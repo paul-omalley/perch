@@ -30,13 +30,13 @@ mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/TrackballRemapper"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
-# ELECOM artwork for the settings window (personal use; the folder is git-ignored).
+# ELECOM artwork for the settings window (personal use only; kept in the private repository).
 for img in Resources/VendorArt/*.png; do
   [ -e "$img" ] && cp "$img" "$APP/Contents/Resources/"
 done
 
 # ELECOM's catalogue of the mice its own app supports (names, button counts, pin positions, pictures).
-# Personal use only; git-ignored. Make it with scripts/extract-elecom-catalog.py.
+# Personal use only; kept in the private repository. Make it with scripts/extract-elecom-catalog.py.
 if [ -f Resources/ElecomCatalog/catalog.json ]; then
   cp Resources/ElecomCatalog/catalog.json "$APP/Contents/Resources/elecom-catalog.json"
   for img in Resources/ElecomCatalog/*.png; do cp "$img" "$APP/Contents/Resources/"; done

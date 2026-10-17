@@ -1,0 +1,5655 @@
+[
+ {
+  "vid": 1390,
+  "pid": 314,
+  "name": "M-XGx30UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM30UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -27.1
+   },
+   {
+    "name": "Button2",
+    "x": 8.3,
+    "y": -28.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -25.1
+   },
+   {
+    "name": "Button4",
+    "x": -9.7,
+    "y": 2.2
+   },
+   {
+    "name": "Button5",
+    "x": -12.9,
+    "y": -8.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.6,
+    "y": -30
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.2,
+    "y": -19.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0,
+   0.4846,
+   0.9
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 315,
+  "name": "M-XGx30DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM30DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -27.3
+   },
+   {
+    "name": "Button2",
+    "x": 8.2,
+    "y": -28.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -25.3
+   },
+   {
+    "name": "Button4",
+    "x": -9.7,
+    "y": 2.2
+   },
+   {
+    "name": "Button5",
+    "x": -12.9,
+    "y": -8.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.5,
+    "y": -30.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.2,
+    "y": -19.6
+   }
+  ],
+  "crop": [
+   0.2538,
+   0.0964,
+   0.4892,
+   0.8073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 316,
+  "name": "M-XGx30BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -27.3
+   },
+   {
+    "name": "Button2",
+    "x": 8.2,
+    "y": -28.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -25.3
+   },
+   {
+    "name": "Button4",
+    "x": -9.7,
+    "y": 2.2
+   },
+   {
+    "name": "Button5",
+    "x": -12.9,
+    "y": -8.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.5,
+    "y": -30.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.2,
+    "y": -19.6
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1,
+   0.4831,
+   0.7982
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 331,
+  "name": "M-XGx31UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM31UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 7.8,
+    "y": -25.6
+   },
+   {
+    "name": "Button2",
+    "x": -8.6,
+    "y": -28.9
+   },
+   {
+    "name": "Button3",
+    "x": -2.6,
+    "y": -25.1
+   },
+   {
+    "name": "Button4",
+    "x": 8.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button5",
+    "x": 11.7,
+    "y": -8
+   },
+   {
+    "name": "WheelUp",
+    "x": -1.1,
+    "y": -30
+   },
+   {
+    "name": "WheelDown",
+    "x": -3.2,
+    "y": -19.3
+   }
+  ],
+  "crop": [
+   0.2554,
+   0,
+   0.4846,
+   0.9018
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 332,
+  "name": "M-XGx31DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM31DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 7.8,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": -8.6,
+    "y": -29.3
+   },
+   {
+    "name": "Button3",
+    "x": -1.8,
+    "y": -25.6
+   },
+   {
+    "name": "Button4",
+    "x": 9.4,
+    "y": 2.9
+   },
+   {
+    "name": "Button5",
+    "x": 12.6,
+    "y": -8.2
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.3,
+    "y": -30.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -2.5,
+    "y": -19.8
+   }
+  ],
+  "crop": [
+   0.2554,
+   0.0945,
+   0.4846,
+   0.8073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 333,
+  "name": "M-XGx31BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM31BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 7.8,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": -8.9,
+    "y": -28.9
+   },
+   {
+    "name": "Button3",
+    "x": -1.8,
+    "y": -25.6
+   },
+   {
+    "name": "Button4",
+    "x": 8.8,
+    "y": 2.2
+   },
+   {
+    "name": "Button5",
+    "x": 12.3,
+    "y": -9.3
+   },
+   {
+    "name": "WheelUp",
+    "x": -1.1,
+    "y": -30.4
+   },
+   {
+    "name": "WheelDown",
+    "x": -2.6,
+    "y": -19.6
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1,
+   0.4831,
+   0.7964
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 317,
+  "name": "M-XGx50MB",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XGM50MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -28.8,
+    "y": -25.6
+   },
+   {
+    "name": "Button2",
+    "x": -15.4,
+    "y": -28
+   },
+   {
+    "name": "Button3",
+    "x": -20.3,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -29.4,
+    "y": 2
+   },
+   {
+    "name": "Button5",
+    "x": -32.3,
+    "y": -7.5
+   },
+   {
+    "name": "Button6",
+    "x": -33.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button7",
+    "x": -32.6,
+    "y": -17.8
+   },
+   {
+    "name": "Button8",
+    "x": 25.7,
+    "y": -12
+   },
+   {
+    "name": "WheelUp",
+    "x": -21.7,
+    "y": -27.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -20.2,
+    "y": -17.1
+   },
+   {
+    "name": "TiltLeft",
+    "x": -24.6,
+    "y": -21.6
+   },
+   {
+    "name": "TiltRight",
+    "x": -16.5,
+    "y": -22.2
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1327,
+   0.8446,
+   0.6945
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 318,
+  "name": "M-XGx50MB",
+  "connect": "bluetooth",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XGM50MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -28.8,
+    "y": -25.6
+   },
+   {
+    "name": "Button2",
+    "x": -15.4,
+    "y": -28
+   },
+   {
+    "name": "Button3",
+    "x": -20.3,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -29.4,
+    "y": 2
+   },
+   {
+    "name": "Button5",
+    "x": -32.3,
+    "y": -7.5
+   },
+   {
+    "name": "Button6",
+    "x": -33.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button7",
+    "x": -32.6,
+    "y": -17.8
+   },
+   {
+    "name": "Button8",
+    "x": 25.7,
+    "y": -12
+   },
+   {
+    "name": "WheelUp",
+    "x": -21.7,
+    "y": -27.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -20.2,
+    "y": -17.1
+   },
+   {
+    "name": "TiltLeft",
+    "x": -24.6,
+    "y": -21.6
+   },
+   {
+    "name": "TiltRight",
+    "x": -16.5,
+    "y": -22.2
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1327,
+   0.8446,
+   0.6945
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 380,
+  "name": "M-SH20UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.6,
+    "y": -22.5
+   },
+   {
+    "name": "Button2",
+    "x": 10.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button3",
+    "x": 3.8,
+    "y": -16.9
+   },
+   {
+    "name": "Button4",
+    "x": -10.5,
+    "y": 4.7
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -9.13
+   },
+   {
+    "name": "WheelUp",
+    "x": 3.2,
+    "y": -23.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 4,
+    "y": -9.8
+   }
+  ],
+  "crop": [
+   0.2585,
+   0,
+   0.4908,
+   0.9145
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 374,
+  "name": "M-SH20DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 377,
+  "name": "M-SH20BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 430,
+  "name": "M-SH20MB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 415,
+  "name": "M-SH20MB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 412,
+  "name": "M-SH21UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.6,
+    "y": -22.5
+   },
+   {
+    "name": "Button2",
+    "x": 10.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button3",
+    "x": 3.8,
+    "y": -16.9
+   },
+   {
+    "name": "Button4",
+    "x": -10.5,
+    "y": 4.7
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -9.13
+   },
+   {
+    "name": "WheelUp",
+    "x": 3.2,
+    "y": -23.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 4,
+    "y": -9.8
+   }
+  ],
+  "crop": [
+   0.2585,
+   0,
+   0.4908,
+   0.9145
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 433,
+  "name": "M-SH21MB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 418,
+  "name": "M-SH21MB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SH20BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -22.7
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -11.5,
+    "y": 1.3
+   },
+   {
+    "name": "Button5",
+    "x": -12.8,
+    "y": -10.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1182,
+   0.4831,
+   0.7618
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 381,
+  "name": "M-SH30UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0,
+   0.4831,
+   0.8636
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 375,
+  "name": "M-SH30DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 378,
+  "name": "M-SH30BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 431,
+  "name": "M-SH30MB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 416,
+  "name": "M-SH30MB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 413,
+  "name": "M-SH31UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0,
+   0.4831,
+   0.8636
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 434,
+  "name": "M-SH31MB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 419,
+  "name": "M-SH31MB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-SH30BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -26
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -24.9
+   },
+   {
+    "name": "Button3",
+    "x": 1.5,
+    "y": -20.4
+   },
+   {
+    "name": "Button4",
+    "x": -10.2,
+    "y": 4.2
+   },
+   {
+    "name": "Button5",
+    "x": -11.2,
+    "y": -8.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -20.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -20.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1327,
+   0.4831,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 386,
+  "name": "M-IT10/11UR",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-IT10UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.9,
+    "y": -25.3
+   },
+   {
+    "name": "Button2",
+    "x": 5.8,
+    "y": -27.5
+   },
+   {
+    "name": "Button3",
+    "x": 1.7,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": -9.7,
+    "y": -15.3
+   },
+   {
+    "name": "Button5",
+    "x": -11.1,
+    "y": -22.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -25.6
+   },
+   {
+    "name": "WheelDown",
+    "x": 2,
+    "y": -14.2
+   }
+  ],
+  "crop": [
+   0.2569,
+   0,
+   0.4846,
+   0.8727
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 387,
+  "name": "M-IT10/11DR",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-IT10DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6,
+    "y": -25.3
+   },
+   {
+    "name": "Button2",
+    "x": 5.4,
+    "y": -28
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": -9.7,
+    "y": -14.9
+   },
+   {
+    "name": "Button5",
+    "x": -11.5,
+    "y": -22.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.5,
+    "y": -26.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.8,
+    "y": -13.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0.1327,
+   0.4846,
+   0.7309
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 388,
+  "name": "M-IT10/11BR",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-IT10BR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.8,
+    "y": -25.3
+   },
+   {
+    "name": "Button2",
+    "x": 4.6,
+    "y": -28
+   },
+   {
+    "name": "Button3",
+    "x": 1.2,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": -10,
+    "y": -14.9
+   },
+   {
+    "name": "Button5",
+    "x": -11.8,
+    "y": -22.4
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.2,
+    "y": -26.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.7,
+    "y": -13.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0.1345,
+   0.4846,
+   0.7327
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 394,
+  "name": "M-IPT10MR",
+  "connect": "unknown",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-IPT10MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4,
+    "y": -27.5
+   },
+   {
+    "name": "Button2",
+    "x": 7.2,
+    "y": -30.4
+   },
+   {
+    "name": "Button3",
+    "x": 4,
+    "y": -22
+   },
+   {
+    "name": "Button4",
+    "x": -7.1,
+    "y": -17.6
+   },
+   {
+    "name": "Button5",
+    "x": -9.1,
+    "y": -25.5
+   },
+   {
+    "name": "Button6",
+    "x": -5.2,
+    "y": 4.7
+   },
+   {
+    "name": "Button7",
+    "x": -6.3,
+    "y": -2.7
+   },
+   {
+    "name": "Button8",
+    "x": 14.5,
+    "y": -19.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 2.2,
+    "y": -28
+   },
+   {
+    "name": "WheelDown",
+    "x": 4.5,
+    "y": -15.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": 0,
+    "y": -21.1
+   },
+   {
+    "name": "TiltRight",
+    "x": 7.5,
+    "y": -22.7
+   },
+   {
+    "name": "Rotary",
+    "x": -15.5,
+    "y": 15.1
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1109,
+   0.4815,
+   0.7655
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 296,
+  "name": "M-XPT1MR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.5,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -23.3
+   },
+   {
+    "name": "Button3",
+    "x": 2.5,
+    "y": -18.7
+   },
+   {
+    "name": "Button4",
+    "x": -9.4,
+    "y": -17.5
+   },
+   {
+    "name": "Button5",
+    "x": -9.4,
+    "y": -22.7
+   },
+   {
+    "name": "Button6",
+    "x": -18.9,
+    "y": 7.1
+   },
+   {
+    "name": "Button7",
+    "x": 14,
+    "y": -15.5
+   },
+   {
+    "name": "Button8",
+    "x": 2.6,
+    "y": -6.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 2.5,
+    "y": -24.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.5,
+    "y": -13.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -1.4,
+    "y": -18.4
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.8,
+    "y": -18.4
+   }
+  ],
+  "crop": [
+   0.2538,
+   0.1582,
+   0.4862,
+   0.6836
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 297,
+  "name": "M-XPT1MR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.5,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -23.3
+   },
+   {
+    "name": "Button3",
+    "x": 2.5,
+    "y": -18.7
+   },
+   {
+    "name": "Button4",
+    "x": -9.4,
+    "y": -17.5
+   },
+   {
+    "name": "Button5",
+    "x": -9.4,
+    "y": -22.7
+   },
+   {
+    "name": "Button6",
+    "x": -18.9,
+    "y": 7.1
+   },
+   {
+    "name": "Button7",
+    "x": 14,
+    "y": -15.5
+   },
+   {
+    "name": "Button8",
+    "x": 2.6,
+    "y": -6.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 2.5,
+    "y": -24.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.5,
+    "y": -13.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -1.4,
+    "y": -18.4
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.8,
+    "y": -18.4
+   }
+  ],
+  "crop": [
+   0.2538,
+   0.1582,
+   0.4862,
+   0.6836
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 304,
+  "name": "M-XPT1MR",
+  "connect": "bluetooth",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -4.5,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -23.3
+   },
+   {
+    "name": "Button3",
+    "x": 2.5,
+    "y": -18.7
+   },
+   {
+    "name": "Button4",
+    "x": -9.4,
+    "y": -17.5
+   },
+   {
+    "name": "Button5",
+    "x": -9.4,
+    "y": -22.7
+   },
+   {
+    "name": "Button6",
+    "x": -18.9,
+    "y": 7.1
+   },
+   {
+    "name": "Button7",
+    "x": 14,
+    "y": -15.5
+   },
+   {
+    "name": "Button8",
+    "x": 2.6,
+    "y": -6.4
+   },
+   {
+    "name": "WheelUp",
+    "x": 2.5,
+    "y": -24.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 2.5,
+    "y": -13.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -1.4,
+    "y": -18.4
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.8,
+    "y": -18.4
+   }
+  ],
+  "crop": [
+   0.2538,
+   0.1582,
+   0.4862,
+   0.6836
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 305,
+  "name": "M-DPT1MR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 19.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -14.6,
+    "y": -27.3
+   },
+   {
+    "name": "Button3",
+    "x": 25.8,
+    "y": -2.2
+   },
+   {
+    "name": "Button4",
+    "x": 31.2,
+    "y": 0.2
+   },
+   {
+    "name": "Button5",
+    "x": 28.5,
+    "y": -10.7
+   },
+   {
+    "name": "Button6",
+    "x": -32.3,
+    "y": -27.1
+   },
+   {
+    "name": "Button7",
+    "x": -9.4,
+    "y": -15.1
+   },
+   {
+    "name": "Button8",
+    "x": 24.2,
+    "y": 9.1
+   },
+   {
+    "name": "WheelUp",
+    "x": 23.8,
+    "y": -6.9
+   },
+   {
+    "name": "WheelDown",
+    "x": 26.8,
+    "y": 2
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.1,
+    "y": -0.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.3,
+    "y": -3.6
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1473,
+   0.8277,
+   0.6691
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 306,
+  "name": "M-DPT1MR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 19.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -14.6,
+    "y": -27.3
+   },
+   {
+    "name": "Button3",
+    "x": 25.8,
+    "y": -2.2
+   },
+   {
+    "name": "Button4",
+    "x": 31.2,
+    "y": 0.2
+   },
+   {
+    "name": "Button5",
+    "x": 28.5,
+    "y": -10.7
+   },
+   {
+    "name": "Button6",
+    "x": -32.3,
+    "y": -27.1
+   },
+   {
+    "name": "Button7",
+    "x": -9.4,
+    "y": -15.1
+   },
+   {
+    "name": "Button8",
+    "x": 24.2,
+    "y": 9.1
+   },
+   {
+    "name": "WheelUp",
+    "x": 23.8,
+    "y": -6.9
+   },
+   {
+    "name": "WheelDown",
+    "x": 26.8,
+    "y": 2
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.1,
+    "y": -0.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.3,
+    "y": -3.6
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1473,
+   0.8277,
+   0.6691
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 307,
+  "name": "M-DPT1MR",
+  "connect": "bluetooth",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DPT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 19.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -14.6,
+    "y": -27.3
+   },
+   {
+    "name": "Button3",
+    "x": 25.8,
+    "y": -2.2
+   },
+   {
+    "name": "Button4",
+    "x": 31.2,
+    "y": 0.2
+   },
+   {
+    "name": "Button5",
+    "x": 28.5,
+    "y": -10.7
+   },
+   {
+    "name": "Button6",
+    "x": -32.3,
+    "y": -27.1
+   },
+   {
+    "name": "Button7",
+    "x": -9.4,
+    "y": -15.1
+   },
+   {
+    "name": "Button8",
+    "x": 24.2,
+    "y": 9.1
+   },
+   {
+    "name": "WheelUp",
+    "x": 23.8,
+    "y": -6.9
+   },
+   {
+    "name": "WheelDown",
+    "x": 26.8,
+    "y": 2
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.1,
+    "y": -0.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.3,
+    "y": -3.6
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1473,
+   0.8277,
+   0.6691
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 254,
+  "name": "M-DT1UR/M-DT2UR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DT1UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.9,
+    "y": 6.7
+   },
+   {
+    "name": "Button2",
+    "x": -13.4,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": 26.5,
+    "y": -3.8
+   },
+   {
+    "name": "Button4",
+    "x": 31.5,
+    "y": -0.5
+   },
+   {
+    "name": "Button5",
+    "x": 28.3,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -33.8,
+    "y": -24
+   },
+   {
+    "name": "Button7",
+    "x": -34.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button8",
+    "x": -33.8,
+    "y": -14.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.8,
+    "y": -8.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 27.5,
+    "y": 0.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.7,
+    "y": -2
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.9,
+    "y": -5.1
+   }
+  ],
+  "crop": [
+   0.0677,
+   0,
+   0.8169,
+   0.8182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 255,
+  "name": "M-DT1DR/M-DT2DR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.9,
+    "y": 6.7
+   },
+   {
+    "name": "Button2",
+    "x": -13.4,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": 26.6,
+    "y": -3.8
+   },
+   {
+    "name": "Button4",
+    "x": 31.5,
+    "y": -0.5
+   },
+   {
+    "name": "Button5",
+    "x": 28.3,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -33.8,
+    "y": -24
+   },
+   {
+    "name": "Button7",
+    "x": -34.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button8",
+    "x": -33.8,
+    "y": -14.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.9,
+    "y": -8.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 27.7,
+    "y": 0.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.8,
+    "y": -2
+   },
+   {
+    "name": "TiltRight",
+    "x": 29.1,
+    "y": -5.1
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1455,
+   0.82,
+   0.6691
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 400,
+  "name": "M-DT1UR/M-DT2UR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DT1UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.9,
+    "y": 6.7
+   },
+   {
+    "name": "Button2",
+    "x": -13.4,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": 26.5,
+    "y": -3.8
+   },
+   {
+    "name": "Button4",
+    "x": 31.5,
+    "y": -0.5
+   },
+   {
+    "name": "Button5",
+    "x": 28.3,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -33.8,
+    "y": -24
+   },
+   {
+    "name": "Button7",
+    "x": -34.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button8",
+    "x": -33.8,
+    "y": -14.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.8,
+    "y": -8.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 27.5,
+    "y": 0.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.7,
+    "y": -2
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.9,
+    "y": -5.1
+   }
+  ],
+  "crop": [
+   0.0677,
+   0,
+   0.8169,
+   0.8182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 397,
+  "name": "M-DT1DR/M-DT2DR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-DT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.9,
+    "y": 6.7
+   },
+   {
+    "name": "Button2",
+    "x": -13.4,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": 26.6,
+    "y": -3.8
+   },
+   {
+    "name": "Button4",
+    "x": 31.5,
+    "y": -0.5
+   },
+   {
+    "name": "Button5",
+    "x": 28.3,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -33.8,
+    "y": -24
+   },
+   {
+    "name": "Button7",
+    "x": -34.3,
+    "y": -19.3
+   },
+   {
+    "name": "Button8",
+    "x": -33.8,
+    "y": -14.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.9,
+    "y": -8.4
+   },
+   {
+    "name": "WheelDown",
+    "x": 27.7,
+    "y": 0.5
+   },
+   {
+    "name": "TiltLeft",
+    "x": 23.8,
+    "y": -2
+   },
+   {
+    "name": "TiltRight",
+    "x": 29.1,
+    "y": -5.1
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1455,
+   0.82,
+   0.6691
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 268,
+  "name": "M-HT1UR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -15.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 24.9,
+    "y": -4.7
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -2.4
+   },
+   {
+    "name": "Button5",
+    "x": 27.1,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -36.3,
+    "y": -17.1
+   },
+   {
+    "name": "Button7",
+    "x": -33.1,
+    "y": -12.2
+   },
+   {
+    "name": "Button8",
+    "x": -11.5,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24,
+    "y": -9.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 26,
+    "y": -0.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.3,
+    "y": -3.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 27.4,
+    "y": -6.2
+   }
+  ],
+  "crop": [
+   0.0738,
+   0,
+   0.8046,
+   0.84
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 269,
+  "name": "M-HT1DR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -15.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 24.9,
+    "y": -4.7
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -2.4
+   },
+   {
+    "name": "Button5",
+    "x": 27.1,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -36.3,
+    "y": -17.1
+   },
+   {
+    "name": "Button7",
+    "x": -33.1,
+    "y": -12.2
+   },
+   {
+    "name": "Button8",
+    "x": -11.5,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24,
+    "y": -9.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 26,
+    "y": -0.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.3,
+    "y": -3.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 27.4,
+    "y": -6.2
+   }
+  ],
+  "crop": [
+   0.0738,
+   0.1236,
+   0.8031,
+   0.7145
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 284,
+  "name": "M-HT1DR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -15.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 24.9,
+    "y": -4.7
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -2.4
+   },
+   {
+    "name": "Button5",
+    "x": 27.1,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -36.3,
+    "y": -17.1
+   },
+   {
+    "name": "Button7",
+    "x": -33.1,
+    "y": -12.2
+   },
+   {
+    "name": "Button8",
+    "x": -11.5,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24,
+    "y": -9.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 26,
+    "y": -0.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.3,
+    "y": -3.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 27.4,
+    "y": -6.2
+   }
+  ],
+  "crop": [
+   0.0738,
+   0.1236,
+   0.8031,
+   0.7145
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 411,
+  "name": "M-HT1UR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.8,
+    "y": 2.9
+   },
+   {
+    "name": "Button2",
+    "x": -15.7,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 24.9,
+    "y": -4.7
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -2.4
+   },
+   {
+    "name": "Button5",
+    "x": 27.1,
+    "y": -12
+   },
+   {
+    "name": "Button6",
+    "x": -36.3,
+    "y": -17.1
+   },
+   {
+    "name": "Button7",
+    "x": -33.1,
+    "y": -12.2
+   },
+   {
+    "name": "Button8",
+    "x": -11.5,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24,
+    "y": -9.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 26,
+    "y": -0.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.3,
+    "y": -3.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 27.4,
+    "y": -6.2
+   }
+  ],
+  "crop": [
+   0.0738,
+   0,
+   0.8046,
+   0.84
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 358,
+  "name": "M-TM10DB",
+  "connect": "wireless",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-TM10BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -7.8,
+    "y": -27.6
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -27.6
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": 0.2,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -26.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.2,
+    "y": -14
+   }
+  ],
+  "crop": [
+   0.2938,
+   0.0873,
+   0.4185,
+   0.8255
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 361,
+  "name": "M-TM10BB",
+  "connect": "bluetooth",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-TM10BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -7.8,
+    "y": -27.6
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -27.6
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": 0.2,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -26.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.2,
+    "y": -14
+   }
+  ],
+  "crop": [
+   0.2938,
+   0.0873,
+   0.4185,
+   0.8255
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 367,
+  "name": "M-TM15BB",
+  "connect": "bluetooth",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-TM15BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -7.8,
+    "y": -27.6
+   },
+   {
+    "name": "Button2",
+    "x": 8,
+    "y": -27.6
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -20.2
+   },
+   {
+    "name": "Button4",
+    "x": 0,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -26.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.2,
+    "y": -14
+   }
+  ],
+  "crop": [
+   0.2923,
+   0.0873,
+   0.42,
+   0.8255
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 286,
+  "name": "M-XGx15BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XGM15BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.3,
+    "y": -25.6
+   },
+   {
+    "name": "Button2",
+    "x": 10.3,
+    "y": -25.8
+   },
+   {
+    "name": "Button3",
+    "x": 1.1,
+    "y": -24
+   },
+   {
+    "name": "Button4",
+    "x": -11.2,
+    "y": 3.6
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -10.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 1.1,
+    "y": -30.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.1,
+    "y": -17.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0.0982,
+   0.4846,
+   0.8018
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 341,
+  "name": "M-RT1DR",
+  "connect": "wireless",
+  "buttons": 10,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-RT1BR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.2,
+    "y": -4.4
+   },
+   {
+    "name": "Button2",
+    "x": 24.2,
+    "y": -17.5
+   },
+   {
+    "name": "Button3",
+    "x": -22.3,
+    "y": -8
+   },
+   {
+    "name": "Button4",
+    "x": -26.5,
+    "y": -9.8
+   },
+   {
+    "name": "Button5",
+    "x": -18.2,
+    "y": -9.8
+   },
+   {
+    "name": "Button6",
+    "x": -22.3,
+    "y": 1.8
+   },
+   {
+    "name": "Button7",
+    "x": -22.3,
+    "y": 10.2
+   },
+   {
+    "name": "Button8",
+    "x": -26.5,
+    "y": 6
+   },
+   {
+    "name": "Button9",
+    "x": -18.2,
+    "y": 6
+   },
+   {
+    "name": "Button10",
+    "x": -22.3,
+    "y": 6
+   },
+   {
+    "name": "WheelUp",
+    "x": -22.3,
+    "y": -13.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -22.3,
+    "y": -3.1
+   }
+  ],
+  "crop": [
+   0.1308,
+   0.1218,
+   0.7846,
+   0.7182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 342,
+  "name": "M-RT1BR",
+  "connect": "bluetooth",
+  "buttons": 10,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-RT1BR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.2,
+    "y": -4.4
+   },
+   {
+    "name": "Button2",
+    "x": 24.2,
+    "y": -17.5
+   },
+   {
+    "name": "Button3",
+    "x": -22.3,
+    "y": -8
+   },
+   {
+    "name": "Button4",
+    "x": -26.5,
+    "y": -9.8
+   },
+   {
+    "name": "Button5",
+    "x": -18.2,
+    "y": -9.8
+   },
+   {
+    "name": "Button6",
+    "x": -22.3,
+    "y": 1.8
+   },
+   {
+    "name": "Button7",
+    "x": -22.3,
+    "y": 10.2
+   },
+   {
+    "name": "Button8",
+    "x": -26.5,
+    "y": 6
+   },
+   {
+    "name": "Button9",
+    "x": -18.2,
+    "y": 6
+   },
+   {
+    "name": "Button10",
+    "x": -22.3,
+    "y": 6
+   },
+   {
+    "name": "WheelUp",
+    "x": -22.3,
+    "y": -13.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -22.3,
+    "y": -3.1
+   }
+  ],
+  "crop": [
+   0.1308,
+   0.1218,
+   0.7846,
+   0.7182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 410,
+  "name": "M-RT1DR",
+  "connect": "wireless",
+  "buttons": 10,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-RT1BR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 24.2,
+    "y": -4.4
+   },
+   {
+    "name": "Button2",
+    "x": 24.2,
+    "y": -17.5
+   },
+   {
+    "name": "Button3",
+    "x": -22.3,
+    "y": -8
+   },
+   {
+    "name": "Button4",
+    "x": -26.5,
+    "y": -9.8
+   },
+   {
+    "name": "Button5",
+    "x": -18.2,
+    "y": -9.8
+   },
+   {
+    "name": "Button6",
+    "x": -22.3,
+    "y": 1.8
+   },
+   {
+    "name": "Button7",
+    "x": -22.3,
+    "y": 10.2
+   },
+   {
+    "name": "Button8",
+    "x": -26.5,
+    "y": 6
+   },
+   {
+    "name": "Button9",
+    "x": -18.2,
+    "y": 6
+   },
+   {
+    "name": "Button10",
+    "x": -22.3,
+    "y": 6
+   },
+   {
+    "name": "WheelUp",
+    "x": -22.3,
+    "y": -13.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -22.3,
+    "y": -3.1
+   }
+  ],
+  "crop": [
+   0.1308,
+   0.1218,
+   0.7846,
+   0.7182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 251,
+  "name": "M-XT3UR",
+  "connect": "wired",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT3UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6,
+    "y": -26.5
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -23.3
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -21.5
+   },
+   {
+    "name": "Button4",
+    "x": -10.8,
+    "y": -19.8
+   },
+   {
+    "name": "Button5",
+    "x": -11.5,
+    "y": -25.1
+   },
+   {
+    "name": "Button6",
+    "x": 14.3,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 1.4,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.4,
+    "y": -16
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -21.6
+   },
+   {
+    "name": "TiltRight",
+    "x": 4.9,
+    "y": -21.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0,
+   0.4862,
+   0.8564
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 399,
+  "name": "M-XT3UR",
+  "connect": "wired",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT3UR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6,
+    "y": -26.5
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -23.3
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -21.5
+   },
+   {
+    "name": "Button4",
+    "x": -10.8,
+    "y": -19.8
+   },
+   {
+    "name": "Button5",
+    "x": -11.5,
+    "y": -25.1
+   },
+   {
+    "name": "Button6",
+    "x": 14.3,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 1.4,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.4,
+    "y": -16
+   },
+   {
+    "name": "TiltLeft",
+    "x": -2.3,
+    "y": -21.6
+   },
+   {
+    "name": "TiltRight",
+    "x": 4.9,
+    "y": -21.6
+   }
+  ],
+  "crop": [
+   0.2554,
+   0,
+   0.4862,
+   0.8564
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 252,
+  "name": "M-XT3DR",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT3DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.6,
+    "y": -26.9
+   },
+   {
+    "name": "Button2",
+    "x": 7.5,
+    "y": -24.7
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -11.7,
+    "y": -18.5
+   },
+   {
+    "name": "Button5",
+    "x": -12.3,
+    "y": -24
+   },
+   {
+    "name": "Button6",
+    "x": 14,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -3.5,
+    "y": -20.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 4.6,
+    "y": -20.5
+   }
+  ],
+  "crop": [
+   0.2523,
+   0.1382,
+   0.4892,
+   0.7182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 396,
+  "name": "M-XT3DR",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT3DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.6,
+    "y": -26.9
+   },
+   {
+    "name": "Button2",
+    "x": 7.5,
+    "y": -24.7
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -11.7,
+    "y": -18.5
+   },
+   {
+    "name": "Button5",
+    "x": -12.3,
+    "y": -24
+   },
+   {
+    "name": "Button6",
+    "x": 14,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -26
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -3.5,
+    "y": -20.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 4.6,
+    "y": -20.5
+   }
+  ],
+  "crop": [
+   0.2523,
+   0.1382,
+   0.4892,
+   0.7182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 253,
+  "name": "M-XT4DR",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT4DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 6.2,
+    "y": -26.9
+   },
+   {
+    "name": "Button2",
+    "x": -8,
+    "y": -24.7
+   },
+   {
+    "name": "Button3",
+    "x": -0.8,
+    "y": -21.8
+   },
+   {
+    "name": "Button4",
+    "x": 11.5,
+    "y": -20
+   },
+   {
+    "name": "Button5",
+    "x": 12.2,
+    "y": -25.5
+   },
+   {
+    "name": "Button6",
+    "x": -14.5,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.8,
+    "y": -27.3
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.8,
+    "y": -16.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4.8,
+    "y": -22
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.1,
+    "y": -22
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1382,
+   0.4923,
+   0.7218
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 398,
+  "name": "M-XT4DR",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XT4DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 6.2,
+    "y": -26.9
+   },
+   {
+    "name": "Button2",
+    "x": -8,
+    "y": -24.7
+   },
+   {
+    "name": "Button3",
+    "x": -0.8,
+    "y": -21.8
+   },
+   {
+    "name": "Button4",
+    "x": 11.5,
+    "y": -20
+   },
+   {
+    "name": "Button5",
+    "x": 12.2,
+    "y": -25.5
+   },
+   {
+    "name": "Button6",
+    "x": -14.5,
+    "y": -15.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.8,
+    "y": -27.3
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.8,
+    "y": -16.4
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4.8,
+    "y": -22
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.1,
+    "y": -22
+   }
+  ],
+  "crop": [
+   0.2569,
+   0.1382,
+   0.4923,
+   0.7218
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 439,
+  "name": "M-MY30MBS",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY30MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.2,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.8,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -17.5,
+    "y": -7.3
+   },
+   {
+    "name": "Button6",
+    "x": -0.9,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -14.5
+   }
+  ],
+  "crop": [
+   0.2785,
+   0.12,
+   0.4262,
+   0.7582
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 440,
+  "name": "M-MY30MBS",
+  "connect": "bluetooth",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY30MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.2,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.8,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -17.5,
+    "y": -7.3
+   },
+   {
+    "name": "Button6",
+    "x": -0.9,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -14.5
+   }
+  ],
+  "crop": [
+   0.2785,
+   0.12,
+   0.4262,
+   0.7582
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 441,
+  "name": "M-MY35MBS",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY35MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.2,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.8,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -17.5,
+    "y": -7.3
+   },
+   {
+    "name": "Button6",
+    "x": -0.9,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -14.5
+   }
+  ],
+  "crop": [
+   0.2785,
+   0.12,
+   0.4246,
+   0.7582
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 442,
+  "name": "M-MY35MBS",
+  "connect": "bluetooth",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY35MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.2,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.8,
+    "y": -23.5
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20.5
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -17.5,
+    "y": -7.3
+   },
+   {
+    "name": "Button6",
+    "x": -0.9,
+    "y": -6.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -14.5
+   }
+  ],
+  "crop": [
+   0.2785,
+   0.12,
+   0.4246,
+   0.7582
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 328,
+  "name": "M-MT1DR",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -25.7,
+    "y": -21.1
+   },
+   {
+    "name": "Button2",
+    "x": -10.6,
+    "y": -21.12
+   },
+   {
+    "name": "Button3",
+    "x": -17.5,
+    "y": -20.9
+   },
+   {
+    "name": "Button4",
+    "x": 26,
+    "y": 2.4
+   },
+   {
+    "name": "Button5",
+    "x": 18.3,
+    "y": -13.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -17.5,
+    "y": -26.7
+   },
+   {
+    "name": "WheelDown",
+    "x": -17.5,
+    "y": -14.7
+   }
+  ],
+  "crop": [
+   0.0523,
+   0.1418,
+   0.8692,
+   0.6745
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 329,
+  "name": "M-MT1BR",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT1DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -25.7,
+    "y": -21.1
+   },
+   {
+    "name": "Button2",
+    "x": -10.6,
+    "y": -21.1
+   },
+   {
+    "name": "Button3",
+    "x": -17.5,
+    "y": -20.9
+   },
+   {
+    "name": "Button4",
+    "x": 26,
+    "y": 2.4
+   },
+   {
+    "name": "Button5",
+    "x": 18.3,
+    "y": -13.5
+   },
+   {
+    "name": "WheelUp",
+    "x": -17.5,
+    "y": -26.7
+   },
+   {
+    "name": "WheelDown",
+    "x": -17.5,
+    "y": -14.7
+   }
+  ],
+  "crop": [
+   0.0523,
+   0.1418,
+   0.8692,
+   0.6745
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 336,
+  "name": "M-MT2DR",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT2DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.3,
+    "y": -8.4
+   },
+   {
+    "name": "Button2",
+    "x": -12.9,
+    "y": -26.7
+   },
+   {
+    "name": "Button3",
+    "x": 22.9,
+    "y": 1.3
+   },
+   {
+    "name": "Button4",
+    "x": 26.3,
+    "y": 5.6
+   },
+   {
+    "name": "Button5",
+    "x": 19.1,
+    "y": 7.3
+   },
+   {
+    "name": "WheelUp",
+    "x": 22.8,
+    "y": -3.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 22.5,
+    "y": 6.9
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1455,
+   0.8277,
+   0.6764
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 337,
+  "name": "M-MT2BR",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT2DR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.3,
+    "y": -8.4
+   },
+   {
+    "name": "Button2",
+    "x": -12.9,
+    "y": -26.7
+   },
+   {
+    "name": "Button3",
+    "x": 22.9,
+    "y": 1.3
+   },
+   {
+    "name": "Button4",
+    "x": 26.3,
+    "y": 5.6
+   },
+   {
+    "name": "Button5",
+    "x": 19.1,
+    "y": 7.3
+   },
+   {
+    "name": "WheelUp",
+    "x": 22.8,
+    "y": -3.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 22.5,
+    "y": 6.9
+   }
+  ],
+  "crop": [
+   0.0677,
+   0.1455,
+   0.8277,
+   0.6764
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 227,
+  "name": "M-XGx10UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0,
+   0.48,
+   0.9073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 282,
+  "name": "M-XGx10UB",
+  "connect": "wired",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10UB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0,
+   0.48,
+   0.9073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 228,
+  "name": "M-XGx10DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0.1164,
+   0.4785,
+   0.7891
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 283,
+  "name": "M-XGx10DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0.1164,
+   0.4785,
+   0.7891
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 229,
+  "name": "M-XGx10BB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0.1164,
+   0.4785,
+   0.7891
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 230,
+  "name": "M-XGx20DL",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-XG20DL_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.9,
+    "y": -24.5
+   },
+   {
+    "name": "Button2",
+    "x": 9.1,
+    "y": -24.5
+   },
+   {
+    "name": "Button3",
+    "x": 1.1,
+    "y": -24.5
+   },
+   {
+    "name": "Button4",
+    "x": -12.2,
+    "y": 3.3
+   },
+   {
+    "name": "Button5",
+    "x": -13.8,
+    "y": -9.8
+   },
+   {
+    "name": "Button6",
+    "x": -12.9,
+    "y": -26.7
+   },
+   {
+    "name": "Button7",
+    "x": -12.9,
+    "y": -20.5
+   },
+   {
+    "name": "Button8",
+    "x": 1.2,
+    "y": -8.2
+   },
+   {
+    "name": "WheelUp",
+    "x": 1.1,
+    "y": -30.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.2,
+    "y": -17.1
+   },
+   {
+    "name": "TiltLeft",
+    "x": -3.2,
+    "y": -24.5
+   },
+   {
+    "name": "TiltRight",
+    "x": 5.2,
+    "y": -24.5
+   }
+  ],
+  "crop": [
+   0.2554,
+   0.0982,
+   0.4877,
+   0.8073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 420,
+  "name": "M-MY40MB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-MY40MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.1,
+    "y": -23.8
+   },
+   {
+    "name": "Button2",
+    "x": 7.2,
+    "y": -23.8
+   },
+   {
+    "name": "Button3",
+    "x": -0.8,
+    "y": -21.8
+   },
+   {
+    "name": "Button4",
+    "x": -15.5,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -16.3,
+    "y": -5.8
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.8,
+    "y": -27.8
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.8,
+    "y": -15.8
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4.3,
+    "y": -21.8
+   },
+   {
+    "name": "TiltRight",
+    "x": 2.6,
+    "y": -21.8
+   }
+  ],
+  "crop": [
+   0.2846,
+   0.0964,
+   0.4169,
+   0.8073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 421,
+  "name": "M-MY40MB",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-MY40MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.1,
+    "y": -23.8
+   },
+   {
+    "name": "Button2",
+    "x": 7.2,
+    "y": -23.8
+   },
+   {
+    "name": "Button3",
+    "x": -0.8,
+    "y": -21.8
+   },
+   {
+    "name": "Button4",
+    "x": -15.5,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -16.3,
+    "y": -5.8
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.8,
+    "y": -27.8
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.8,
+    "y": -15.8
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4.3,
+    "y": -21.8
+   },
+   {
+    "name": "TiltRight",
+    "x": 2.6,
+    "y": -21.8
+   }
+  ],
+  "crop": [
+   0.2846,
+   0.0964,
+   0.4169,
+   0.8073
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 435,
+  "name": "M-MY20MB",
+  "connect": "wireless",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY20MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.1,
+    "y": -20
+   },
+   {
+    "name": "Button2",
+    "x": 7.2,
+    "y": -20
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20
+   },
+   {
+    "name": "Button4",
+    "x": -0.9,
+    "y": -4.2
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -13.8
+   }
+  ],
+  "crop": [
+   0.2846,
+   0.12,
+   0.4154,
+   0.76
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 436,
+  "name": "M-MY20MB",
+  "connect": "bluetooth",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MY20MBS_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -9.1,
+    "y": -20
+   },
+   {
+    "name": "Button2",
+    "x": 7.2,
+    "y": -20
+   },
+   {
+    "name": "Button3",
+    "x": -0.9,
+    "y": -20
+   },
+   {
+    "name": "Button4",
+    "x": -0.9,
+    "y": -4.2
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.9,
+    "y": -26.4
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.9,
+    "y": -13.8
+   }
+  ],
+  "crop": [
+   0.2846,
+   0.12,
+   0.4154,
+   0.76
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 426,
+  "name": "M-HT1MR",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.2,
+    "y": 1.8
+   },
+   {
+    "name": "Button2",
+    "x": -15.2,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 25.7,
+    "y": -5.8
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -3.1
+   },
+   {
+    "name": "Button5",
+    "x": 27.5,
+    "y": -12.9
+   },
+   {
+    "name": "Button6",
+    "x": -35.8,
+    "y": -17.5
+   },
+   {
+    "name": "Button7",
+    "x": -32.9,
+    "y": -12.7
+   },
+   {
+    "name": "Button8",
+    "x": -11.4,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.3,
+    "y": -10.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 25.7,
+    "y": -0.9
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.8,
+    "y": -4
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.2,
+    "y": -7.5
+   }
+  ],
+  "crop": [
+   0.0785,
+   0.12,
+   0.7923,
+   0.72
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 427,
+  "name": "M-HT1MR",
+  "connect": "wireless",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.2,
+    "y": 1.8
+   },
+   {
+    "name": "Button2",
+    "x": -15.2,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 25.7,
+    "y": -5.8
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -3.1
+   },
+   {
+    "name": "Button5",
+    "x": 27.5,
+    "y": -12.9
+   },
+   {
+    "name": "Button6",
+    "x": -35.8,
+    "y": -17.5
+   },
+   {
+    "name": "Button7",
+    "x": -32.9,
+    "y": -12.7
+   },
+   {
+    "name": "Button8",
+    "x": -11.4,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.3,
+    "y": -10.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 25.7,
+    "y": -0.9
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.8,
+    "y": -4
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.2,
+    "y": -7.5
+   }
+  ],
+  "crop": [
+   0.0785,
+   0.12,
+   0.7923,
+   0.72
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 428,
+  "name": "M-HT1MR",
+  "connect": "bluetooth",
+  "buttons": 8,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-HT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.2,
+    "y": 1.8
+   },
+   {
+    "name": "Button2",
+    "x": -15.2,
+    "y": -23.6
+   },
+   {
+    "name": "Button3",
+    "x": 25.7,
+    "y": -5.8
+   },
+   {
+    "name": "Button4",
+    "x": 28.8,
+    "y": -3.1
+   },
+   {
+    "name": "Button5",
+    "x": 27.5,
+    "y": -12.9
+   },
+   {
+    "name": "Button6",
+    "x": -35.8,
+    "y": -17.5
+   },
+   {
+    "name": "Button7",
+    "x": -32.9,
+    "y": -12.7
+   },
+   {
+    "name": "Button8",
+    "x": -11.4,
+    "y": -20.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 24.3,
+    "y": -10.2
+   },
+   {
+    "name": "WheelDown",
+    "x": 25.7,
+    "y": -0.9
+   },
+   {
+    "name": "TiltLeft",
+    "x": 22.8,
+    "y": -4
+   },
+   {
+    "name": "TiltRight",
+    "x": 28.2,
+    "y": -7.5
+   }
+  ],
+  "crop": [
+   0.0785,
+   0.12,
+   0.7923,
+   0.72
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 451,
+  "name": "M-MT1MR",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -24.5,
+    "y": -20.9
+   },
+   {
+    "name": "Button2",
+    "x": -10.9,
+    "y": -20.9
+   },
+   {
+    "name": "Button3",
+    "x": -16.9,
+    "y": -19.6
+   },
+   {
+    "name": "Button4",
+    "x": 22,
+    "y": 6.7
+   },
+   {
+    "name": "Button5",
+    "x": 16.8,
+    "y": -8
+   },
+   {
+    "name": "WheelUp",
+    "x": -17.7,
+    "y": -24.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -17.5,
+    "y": -13.1
+   }
+  ],
+  "crop": [
+   0.0615,
+   0.1655,
+   0.8477,
+   0.6727
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 452,
+  "name": "M-MT1MR",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT1MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -24.5,
+    "y": -20.9
+   },
+   {
+    "name": "Button2",
+    "x": -10.9,
+    "y": -20.9
+   },
+   {
+    "name": "Button3",
+    "x": -16.9,
+    "y": -19.6
+   },
+   {
+    "name": "Button4",
+    "x": 22,
+    "y": 6.7
+   },
+   {
+    "name": "Button5",
+    "x": 16.8,
+    "y": -8
+   },
+   {
+    "name": "WheelUp",
+    "x": -17.7,
+    "y": -24.5
+   },
+   {
+    "name": "WheelDown",
+    "x": -17.5,
+    "y": -13.1
+   }
+  ],
+  "crop": [
+   0.0615,
+   0.1655,
+   0.8477,
+   0.6727
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 453,
+  "name": "M-MT2MR",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT2MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.6,
+    "y": -4.2
+   },
+   {
+    "name": "Button2",
+    "x": -10.6,
+    "y": -26
+   },
+   {
+    "name": "Button3",
+    "x": 23.2,
+    "y": 6.2
+   },
+   {
+    "name": "Button4",
+    "x": 27.2,
+    "y": 9.1
+   },
+   {
+    "name": "Button5",
+    "x": 18.8,
+    "y": 12.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 22.6,
+    "y": 1.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 22.8,
+    "y": 12
+   }
+  ],
+  "crop": [
+   0.0908,
+   0.16,
+   0.8077,
+   0.68
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 454,
+  "name": "M-MT2MR",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-MT2MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": 22.6,
+    "y": -4.2
+   },
+   {
+    "name": "Button2",
+    "x": -10.6,
+    "y": -26
+   },
+   {
+    "name": "Button3",
+    "x": 23.2,
+    "y": 6.2
+   },
+   {
+    "name": "Button4",
+    "x": 27.2,
+    "y": 9.1
+   },
+   {
+    "name": "Button5",
+    "x": 18.8,
+    "y": 12.7
+   },
+   {
+    "name": "WheelUp",
+    "x": 22.6,
+    "y": 1.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 22.8,
+    "y": 12
+   }
+  ],
+  "crop": [
+   0.0908,
+   0.16,
+   0.8077,
+   0.68
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 456,
+  "name": "M-PN10MB",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-PN10MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -23.1
+   },
+   {
+    "name": "Button2",
+    "x": 8.2,
+    "y": -23.1
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -18.2
+   },
+   {
+    "name": "Button4",
+    "x": -16.6,
+    "y": 6.2
+   },
+   {
+    "name": "Button5",
+    "x": -17.2,
+    "y": -2.9
+   },
+   {
+    "name": "Button6",
+    "x": 0,
+    "y": -7.1
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -24.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 0,
+    "y": -11.8
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4,
+    "y": -18.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.8,
+    "y": -18.2
+   }
+  ],
+  "crop": [
+   0.2862,
+   0.1345,
+   0.4277,
+   0.7327
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 457,
+  "name": "M-PN10MB",
+  "connect": "bluetooth",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-PN10MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -23.1
+   },
+   {
+    "name": "Button2",
+    "x": 8.2,
+    "y": -23.1
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -18.2
+   },
+   {
+    "name": "Button4",
+    "x": -16.6,
+    "y": 6.2
+   },
+   {
+    "name": "Button5",
+    "x": -17.2,
+    "y": -2.9
+   },
+   {
+    "name": "Button6",
+    "x": 0,
+    "y": -7.1
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -24.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 0,
+    "y": -11.8
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4,
+    "y": -18.2
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.8,
+    "y": -18.2
+   }
+  ],
+  "crop": [
+   0.2862,
+   0.1345,
+   0.4277,
+   0.7327
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 283,
+  "name": "M-XGx10DB",
+  "connect": "wireless",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-XG10DB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.6,
+    "y": -22.9
+   },
+   {
+    "name": "Button2",
+    "x": 8.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button3",
+    "x": 0.8,
+    "y": -22.9
+   },
+   {
+    "name": "Button4",
+    "x": -11.4,
+    "y": 4.5
+   },
+   {
+    "name": "Button5",
+    "x": -13.7,
+    "y": -8.9
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.8,
+    "y": -29.3
+   },
+   {
+    "name": "WheelDown",
+    "x": 0.8,
+    "y": -15.6
+   }
+  ],
+  "crop": [
+   0.2585,
+   0.1164,
+   0.4785,
+   0.7891
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 481,
+  "name": "M-SHIROW1",
+  "connect": "bluetooth",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-SHIROW_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8,
+    "y": -21.5
+   },
+   {
+    "name": "Button2",
+    "x": 10.2,
+    "y": -21.5
+   },
+   {
+    "name": "Button3",
+    "x": 1.1,
+    "y": -23.3
+   },
+   {
+    "name": "Button4",
+    "x": -15.5,
+    "y": -0.9
+   },
+   {
+    "name": "Button5",
+    "x": -15.7,
+    "y": -8
+   },
+   {
+    "name": "WheelUp",
+    "x": 1.1,
+    "y": -30.9
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.1,
+    "y": -16.4
+   }
+  ],
+  "crop": [
+   0.3,
+   0.0927,
+   0.4492,
+   0.7782
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 466,
+  "name": "M-MY50MB",
+  "connect": "wireless",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-MY50MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -10,
+    "y": -21.6
+   },
+   {
+    "name": "Button2",
+    "x": 9.1,
+    "y": -21.6
+   },
+   {
+    "name": "Button3",
+    "x": -0.2,
+    "y": -17.8
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4
+   },
+   {
+    "name": "Button5",
+    "x": -16.9,
+    "y": -6.9
+   },
+   {
+    "name": "Button6",
+    "x": -0.3,
+    "y": -5.1
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.2,
+    "y": -24.2
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.2,
+    "y": -11.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4,
+    "y": -17.8
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.7,
+    "y": -17.8
+   }
+  ],
+  "crop": [
+   0.2908,
+   0.1345,
+   0.4154,
+   0.7327
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 467,
+  "name": "M-MY50MB",
+  "connect": "bluetooth",
+  "buttons": 6,
+  "wheel": true,
+  "tilt": true,
+  "image": "M-MY50MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -10,
+    "y": -21.6
+   },
+   {
+    "name": "Button2",
+    "x": 9.1,
+    "y": -21.6
+   },
+   {
+    "name": "Button3",
+    "x": -0.2,
+    "y": -17.8
+   },
+   {
+    "name": "Button4",
+    "x": -16.8,
+    "y": 4
+   },
+   {
+    "name": "Button5",
+    "x": -16.9,
+    "y": -6.9
+   },
+   {
+    "name": "Button6",
+    "x": -0.3,
+    "y": -5.1
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.2,
+    "y": -24.2
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.2,
+    "y": -11.3
+   },
+   {
+    "name": "TiltLeft",
+    "x": -4,
+    "y": -17.8
+   },
+   {
+    "name": "TiltRight",
+    "x": 3.7,
+    "y": -17.8
+   }
+  ],
+  "crop": [
+   0.2908,
+   0.1345,
+   0.4154,
+   0.7327
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 462,
+  "name": "M-TM25MB",
+  "connect": "wireless",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-TM25MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.5,
+    "y": -23.8
+   },
+   {
+    "name": "Button2",
+    "x": 8.5,
+    "y": -23.8
+   },
+   {
+    "name": "Button3",
+    "x": -0.2,
+    "y": -20.7
+   },
+   {
+    "name": "Button4",
+    "x": 0,
+    "y": -6.9
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.2,
+    "y": -25.6
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.2,
+    "y": -16.2
+   }
+  ],
+  "crop": [
+   0.3031,
+   0.1073,
+   0.3969,
+   0.7818
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 463,
+  "name": "M-TM25MB",
+  "connect": "bluetooth",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-TM25MB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -8.5,
+    "y": -23.8
+   },
+   {
+    "name": "Button2",
+    "x": 8.5,
+    "y": -23.8
+   },
+   {
+    "name": "Button3",
+    "x": -0.2,
+    "y": -20.7
+   },
+   {
+    "name": "Button4",
+    "x": 0,
+    "y": -6.9
+   },
+   {
+    "name": "WheelUp",
+    "x": -0.2,
+    "y": -25.6
+   },
+   {
+    "name": "WheelDown",
+    "x": -0.2,
+    "y": -16.2
+   }
+  ],
+  "crop": [
+   0.3031,
+   0.1073,
+   0.3969,
+   0.7818
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 455,
+  "name": "M-IT10MR",
+  "connect": "unknown",
+  "buttons": 5,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-IT10MR_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -5.5,
+    "y": -23.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.3,
+    "y": -27.6
+   },
+   {
+    "name": "Button3",
+    "x": 1.4,
+    "y": -19.6
+   },
+   {
+    "name": "Button4",
+    "x": -10.3,
+    "y": -13.1
+   },
+   {
+    "name": "Button5",
+    "x": -11.8,
+    "y": -21.3
+   },
+   {
+    "name": "WheelUp",
+    "x": 0.3,
+    "y": -25.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 1.7,
+    "y": -13.8
+   }
+  ],
+  "crop": [
+   0.2415,
+   0.12,
+   0.5031,
+   0.7636
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 468,
+  "name": "M-EGG40BB",
+  "connect": "bluetooth",
+  "buttons": 4,
+  "wheel": true,
+  "tilt": false,
+  "image": "M-EGG40BB_setting",
+  "pins": [
+   {
+    "name": "Button1",
+    "x": -6.8,
+    "y": -16.5
+   },
+   {
+    "name": "Button2",
+    "x": 6.6,
+    "y": -16.5
+   },
+   {
+    "name": "Button3",
+    "x": 0,
+    "y": -18.9
+   },
+   {
+    "name": "Button4",
+    "x": -0.2,
+    "y": -7.6
+   },
+   {
+    "name": "WheelUp",
+    "x": 0,
+    "y": -23.5
+   },
+   {
+    "name": "WheelDown",
+    "x": 0,
+    "y": -14
+   }
+  ],
+  "crop": [
+   0.2846,
+   0.2073,
+   0.4323,
+   0.6182
+  ]
+ },
+ {
+  "vid": 1390,
+  "pid": 36919,
+  "name": "DST-L080BP",
+  "connect": "wired",
+  "buttons": 8,
+  "wheel": false,
+  "tilt": false,
+  "image": "DST-L080_setting",
+  "pins": [
+   {
+    "name": "Button3",
+    "x": -18,
+    "y": -23.6
+   },
+   {
+    "name": "Button4",
+    "x": -18,
+    "y": 24.4
+   },
+   {
+    "name": "Button5",
+    "x": 16.8,
+    "y": 24.4
+   },
+   {
+    "name": "Button6",
+    "x": -0.3,
+    "y": -0.2
+   },
+   {
+    "name": "Button7",
+    "x": 15.1,
+    "y": -5.8
+   },
+   {
+    "name": "Button8",
+    "x": -15.5,
+    "y": -5.8
+   }
+  ],
+  "crop": [
+   0.2185,
+   0.1764,
+   0.5615,
+   0.6491
+  ]
+ }
+]

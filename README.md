@@ -206,7 +206,7 @@ themselves take no clicks, so they never get in the way of the menus around them
 **Artwork.** The mouse image and pin positions are ELECOM Mouse Assistant's own (the pin
 positions are its `button_location` values, percentages from the image centre). They are copied
 from the installed Mouse Assistant into `Resources/VendorArt/` for this personal app only; that
-folder is git-ignored and bundled by `scripts/build-app.sh`. If the images are missing the app
+folder is kept in this private repository (personal use only) and bundled by `scripts/build-app.sh`. If the images are missing the app
 falls back to a simple drawing.
 
 Testing flags: `--preview magnifier --preview-menubar --snapshot-overlay <png>` shows the lens at a
@@ -308,8 +308,8 @@ Perch talks HID++ 2.0 to Logitech devices through a Bolt receiver (or Bluetooth)
   is held, which drives the same gesture engine as the ELECOM trackballs.
 - **Short press and long press.** Any control can have two actions: "Short press and long press…".
   The long press fires as soon as the hold time is up (default 0.45 s), not on release.
-- **Artwork and pin positions** come from Logitech Options+'s own data on this Mac (personal use,
-  git-ignored), the same way the ELECOM art does.
+- **Artwork and pin positions** come from Logitech Options+'s own data on this Mac (personal use; the
+  pictures are kept in this private repository), the same way the ELECOM art does.
 - `Perch --hidpp-watch [seconds]` takes over every control and prints each press, which is how to
   check a button's control ID.
 
@@ -450,7 +450,7 @@ Plug in a mouse Perch was not built around and it shows up on Home as a quiet "N
 
 - **Identity:** `DeviceKind` is an open string ID (`Sources/RemapperCore/Profiles.swift`). The six built-in mice keep their old names and raw values, so old configs load unchanged. Others get `usb-<vid>-<pid>`, or `logi-<name>` for a Logitech device found over HID++ (a receiver can hold several). What Perch knows lives in `DeviceCatalog` and is saved to `devices.json` beside the config, photos in `device-art/`.
 - **Detection:** `MouseWatcher` lists HID mice (skipping Apple's, virtual devices and Logitech, which `LogitechService` names over HID++; a Logitech mouse or trackball it does not know is offered too). Registered mice have their buttons read without seizing them (the Superstrike's approach), so a bound button is remapped and its click swallowed.
-- **Buttons page:** drawn from the button count the mouse reports, on a generic mouse until it has a photo. ELECOM mice in Mouse Assistant's catalogue (`scripts/extract-elecom-catalog.py` makes `Resources/ElecomCatalog`, git-ignored, personal use) get their model name, real picture and pin positions.
+- **Buttons page:** drawn from the button count the mouse reports, on a generic mouse until it has a photo. ELECOM mice in Mouse Assistant's catalogue (`scripts/extract-elecom-catalog.py` makes `Resources/ElecomCatalog`, kept in the private repository, personal use only) get their model name, real picture and pin positions.
 - **Online lookup (optional):** in the set-up sheet, **Look This Up Online** runs the Claude Code (`claude -p`) you are already signed in to, with only web search and fetch allowed, strict MCP, no session saved, from an empty temp folder, so it uses your Claude plan and needs no key. It sends only the maker, product name, USB ID and button count. If Claude Code is missing or fails, an Anthropic API key (Keychain, `claude-sonnet-5-5` with web search) is the fallback. A parser (`MouseLookup.swift`, tested) keeps only https links, at most 3 images, short text and sane button numbers. You approve name, photo and button names piece by piece; previews are held in memory and a photo is only saved once you pick it and add the mouse. Try it without the UI: `TrackballRemapper --stdout --lookup M-XGx30UB ELECOM 056E 013A 5`.
 - **Not available for these mice:** settings stored inside the mouse (resolution, onboard profiles). Logitech devices found over HID++ still get battery and status; anything else needs per-model reverse engineering.
 - **Test aids:** `PERCH_REGISTRY_DIR` points the registry somewhere else; `--snapshot-sheet <png> --sheet setup|approval` renders the sheets.
@@ -462,7 +462,7 @@ Plug in a mouse Perch was not built around and it shows up on Home as a quiet "N
 A keyboard that speaks VIA (QMK's remapping protocol) shows on Home with a picture drawn from its own key layout, and opens a **Keys** page and a **Macros** page. This replaces the web configurators, including QwertyKeys' CFG site (`cfg.qwertykeys.com`, a VIA fork) for the QK Alice Duo.
 
 - **Connection:** the keyboard's raw-HID interface (usage page 0xFF60, usage 0x61, 32-byte reports). It needs no special permission, but only works over USB: Bluetooth and the 2.4 GHz receiver do not carry it. `KeyboardService` finds boards, `VIATransport` sends a request and waits for the reply that echoes the command.
-- **Definition:** each board's key positions, layout options and custom keycodes come from a VIA definition JSON. Paul's is `Resources/KeyboardDefs/4f57-4110.json` (git-ignored, copied from CFG's `/definitions/v3/<vid<<16|pid>.json`), bundled as `via-def-4f57-4110.json`. Others can go in `~/Library/Application Support/TrackballRemapper/keyboard-definitions/`.
+- **Definition:** each board's key positions, layout options and custom keycodes come from a VIA definition JSON. Paul's is `Resources/KeyboardDefs/4f57-4110.json` (copied from CFG's `/definitions/v3/<vid<<16|pid>.json`), bundled as `via-def-4f57-4110.json`. Others can go in `~/Library/Application Support/TrackballRemapper/keyboard-definitions/`.
 - **Keys page:** click a key, pick a keycode (basic keys, media, layers, macros, lighting, the board's own custom keys, Ctrl+key combos, mod-tap, or any hex code). Changes are written at once, the way VIA does. The layout switches (split backspace and so on) are stored on the keyboard and only change the picture. Keycodes follow the QMK 0.2x numbering (`QMKKeycodes.swift`, checked against the real keymap).
 - **Macros page:** the board's 16 macros (1207 bytes of shared memory on the Alice). Steps are typed text, press, hold, release and wait; reorder by dragging. **Record** captures what you type in the Perch window (never sent to other apps), turns a press-and-release into a tap and plain typing into text, and with **Keep my timing** adds waits. **Save to Keyboard** writes only what changed, then reads it all back to check. Macro text is hidden in the list, as it may be a password. Encoding is QMK's: bytes are typed characters; `01 01/02/03 <key>` is tap/hold/release; `01 04 <lo+1> <hi+1>` is a wait; keycodes over 0xFF use `01 05/06/07` with two bytes (`VIAMacros.swift`, tested against bytes captured from the board).
 - **Safety:** before the first change in a session Perch saves every key and the macro buffer to `~/Library/Application Support/TrackballRemapper/backups/keyboard-<vid>-<pid>-<time>.json`. **Undo Last Change**, **Save a Backup...** and **Restore from a Backup...** are on the Keys page; restoring puts keys and macros back.
@@ -502,7 +502,7 @@ Without an Apple Developer ID the app is ad-hoc signed. It runs normally, but a 
 
 With a Developer ID and a notarytool profile, `CODESIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=<profile> scripts/package.sh` signs with the hardened runtime, notarises and staples, so it opens with no prompt anywhere. That path is written but untested, since no Developer ID is installed here.
 
-The ELECOM artwork is copied from their own app for personal use, so do not publish the package. The code is in a private GitHub repository, `paul-omalley/perch`. The artwork folders (`Resources/VendorArt`, `Resources/ElecomCatalog`, `Resources/KeyboardDefs`) and `dist/` are git-ignored, so a fresh clone builds and runs but falls back to drawings and online lookups; the originals live only on the Mac they were copied to and inside the packaged app, so keep a copy of the DMG (it is in Google Drive, `Apps/Perch`).
+**This repository holds other companies' images.** ELECOM's and Logitech's artwork and ELECOM's model catalogue (`Resources/VendorArt`, `Resources/ElecomCatalog`) and a product photo (`archive/insta360-link`) are committed on purpose, so that a fresh clone is the complete app. They are for the owner's personal use only. The code is in the private GitHub repository `paul-omalley/perch`: never make it public, and do not share a clone or a built package. Built packages (`dist/`) are not committed; the latest DMG is in Google Drive (`Apps/Perch`).
 
 The icon source is `Resources/AppIcon.icon` (Icon Composer format: a bird layer over a mouse layer on a teal gradient). The earlier trackball icon is kept in `archive/AppIcon-trackball.icon`.
 

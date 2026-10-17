@@ -7,7 +7,7 @@ Reads settings/device_setting.json (every mouse it supports: USB IDs, name, butt
 tilt, pin positions) and pulls each model's "setting" picture out of its app.asar. Output:
   Resources/ElecomCatalog/catalog.json
   Resources/ElecomCatalog/elecom-<image>.png
-The folder is git-ignored: the pictures are ELECOM's.
+The pictures are ELECOM's: personal use only, and the repository must stay private.
 """
 import json, os, struct, sys
 

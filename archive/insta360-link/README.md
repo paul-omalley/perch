@@ -5,7 +5,7 @@ positions, privacy, and a "Camera" group of mouse-button actions), then removed 
 `PROTOCOL.md` (also `docs/insta360-link-protocol.md`).
 
 Contents: `Sources/CUVC` (C USB control shim), `Sources/CameraModel.swift` (RemapperCore), `Sources/Camera/*` and
-`Sources/CameraPages.swift` (app), `Insta360-Link.png` (a product photo; kept on the owner's disk but git-ignored, so it is NOT in the repository: fetch Insta360's own picture again if you restore this), `Perch.entitlements`, `Tests/CameraModelTests.swift.txt`.
+`Sources/CameraPages.swift` (app), `Insta360-Link.png` (a retailer's product photo, kept for personal use in the private repository), `Perch.entitlements`, `Tests/CameraModelTests.swift.txt`.
 
 To put it back:
 1. Add the `CUVC` target to `Package.swift` and make `TrackballRemapper` depend on it; move the other sources back in place.
