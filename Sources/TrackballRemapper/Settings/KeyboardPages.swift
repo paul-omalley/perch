@@ -1,0 +1,581 @@
+import AppKit
+import RemapperCore
+import SwiftUI
+import UniformTypeIdentifiers
+
+// MARK: - The keyboard drawn from its definition
+
+/// The keys of a VIA keyboard, drawn where they sit on the board. `label` gives each key's cap text.
+struct KeyboardCanvas: View {
+    let definition: VIADefinition
+    let options: [Int]
+    var label: (VIADefinition.Key) -> QMKKeycode.Label? = { _ in nil }
+    var selection: (row: Int, col: Int)?
+    var onSelect: ((VIADefinition.Key) -> Void)?
+    /// How much a key is used, 0 to 1, to colour it (nil for an ordinary picture).
+    var heat: ((VIADefinition.Key) -> Double?)?
+
+    var body: some View {
+        let keys = definition.visibleKeys(options: options)
+        let box = definition.bounds(of: keys)
+        GeometryReader { geo in
+            let pad: CGFloat = 8
+            let unit = max(8, min((geo.size.width - pad * 2) / max(box.width, 1), (geo.size.height - pad * 2) / max(box.height, 1)))
+            ZStack(alignment: .topLeading) {
+                ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
+                    let c = key.center
+                    let selected = selection.map { $0.row == key.row && $0.col == key.col } ?? false
+                    KeyCap(label: label(key), selected: selected, unit: unit, heat: heat?(key))
+                        .frame(width: max(2, (key.w - 0.08) * unit), height: max(2, (key.h - 0.08) * unit))
+                        .rotationEffect(.degrees(key.r))
+                        .position(x: pad + (c.x - box.minX) * unit, y: pad + (c.y - box.minY) * unit)
+                        .onTapGesture { onSelect?(key) }
+                        .accessibilityLabel(label(key)?.main ?? "Key")
+                }
+            }
+        }
+        .aspectRatio(max(box.width, 1) / max(box.height, 1), contentMode: .fit)
+    }
+}
+
+private struct KeyCap: View {
+    let label: QMKKeycode.Label?
+    let selected: Bool
+    let unit: CGFloat
+    var heat: Double?
+
+    private var fill: Color {
+        guard let kind = label?.kind else { return Color.primary.opacity(0.10) }
+        switch kind {
+        case .none, .transparent: return Color.primary.opacity(0.05)
+        case .modifier, .wrapped, .modTap, .oneShotMod: return Color.blue.opacity(0.30)
+        case .layer, .layerTap, .layerMod: return Color.green.opacity(0.32)
+        case .macro, .tapDance: return Color.orange.opacity(0.34)
+        case .media, .system, .mouse: return Color.purple.opacity(0.28)
+        case .lighting, .custom, .quantum: return Color.pink.opacity(0.26)
+        default: return Color.primary.opacity(0.13)
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(fill)
+            if let heat { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(Color.orange.opacity(0.12 + 0.78 * heat)) }
+            RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous)
+                .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: selected ? 2.5 : 0.8)
+            VStack(spacing: 0) {
+                Text(label?.main ?? "").font(.system(size: max(7, unit * 0.30), weight: .medium)).lineLimit(1).minimumScaleFactor(0.5)
+                if let sub = label?.sub, !sub.isEmpty {
+                    Text(sub).font(.system(size: max(6, unit * 0.22))).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.5)
+                }
+            }
+            .padding(2)
+        }
+        .opacity(label?.kind == .transparent ? 0.7 : 1)
+    }
+}
+
+/// The keyboard's picture on a card: each half (and any pod between them) as a dark case with pale keycaps on it,
+/// laid out the way the board's definition places the keys, in the layout the board is set to.
+struct KeyboardGlyph: View {
+    let kind: DeviceKind
+    @ObservedObject private var service = KeyboardService.shared
+
+    var body: some View {
+        if let photo {
+            Image(nsImage: photo).resizable().scaledToFit()
+                .frame(maxWidth: 280, maxHeight: 140)
+                .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
+                .accessibilityHidden(true)
+        } else if let t = kind.traits, let def = KeyboardDefinitions.load(vendorID: t.vendorID, productID: t.productID) {
+            KeyboardPicture(definition: def, options: options)
+                .frame(maxWidth: 280, maxHeight: 130)
+                .shadow(color: .black.opacity(0.22), radius: 8, y: 6)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        } else {
+            Image(systemName: "keyboard").font(.system(size: 54)).foregroundStyle(.secondary)
+        }
+    }
+
+    /// The photo chosen for this keyboard, if there is one.
+    private var photo: NSImage? {
+        kind.traits?.photo.flatMap { NSImage(contentsOf: DeviceRegistryStore.artURL(for: $0)) }
+    }
+
+    /// What the board reports while it is plugged in, else what it reported last time.
+    private var options: [Int] {
+        if let live = service.board(for: kind)?.layoutOptions, !live.isEmpty { return live }
+        return KeyboardBoard.rememberedOptions(for: kind)
+    }
+}
+
+/// The drawing behind `KeyboardGlyph`.
+private struct KeyboardPicture: View {
+    let definition: VIADefinition
+    let options: [Int]
+
+    /// How far the case reaches past the outer keys, in key units.
+    private static let rim: CGFloat = 0.42
+    private static let margin: CGFloat = 0.55
+
+    // Paul's own board: a Sand Gold case with the KAM Playground keycaps (black, with colourful legends).
+    private static let caseTop = Color(red: 0.66, green: 0.57, blue: 0.48)
+    private static let caseBottom = Color(red: 0.50, green: 0.42, blue: 0.35)
+    private static let capTop = Color(red: 0.16, green: 0.16, blue: 0.18)
+    private static let capSide = Color(red: 0.07, green: 0.07, blue: 0.08)
+
+    var body: some View {
+        let keys = definition.visibleKeys(options: options)
+        let box = definition.bounds(of: keys)
+        let width = box.width + Self.margin * 2, height = box.height + Self.margin * 2
+        let groups = Self.groups(of: keys)
+        Canvas { ctx, size in
+            let unit = min(size.width / max(width, 1), size.height / max(height, 1))
+            let ox = (size.width - box.width * unit) / 2 - box.minX * unit
+            let oy = (size.height - box.height * unit) / 2 - box.minY * unit
+            func point(_ p: CGPoint) -> CGPoint { CGPoint(x: ox + p.x * unit, y: oy + p.y * unit) }
+
+            let caseFill = GraphicsContext.Shading.linearGradient(
+                Gradient(colors: [Self.caseTop, Self.caseBottom]),
+                startPoint: CGPoint(x: size.width / 2, y: 0), endPoint: CGPoint(x: size.width / 2, y: size.height))
+            for group in groups {
+                let hull = Self.hull(of: group.flatMap(\.corners)).map(point)
+                guard hull.count > 2 else { continue }
+                var outline = Path()
+                outline.addLines(hull); outline.closeSubpath()
+                ctx.fill(outline, with: caseFill)
+                ctx.stroke(outline, with: caseFill, style: StrokeStyle(lineWidth: Self.rim * 2 * unit, lineJoin: .round))
+            }
+            for key in keys {
+                let c = point(key.center)
+                let w = max(2, (key.w - 0.1) * unit), h = max(2, (key.h - 0.1) * unit)
+                let turn = CGAffineTransform(translationX: c.x, y: c.y).rotated(by: key.r * .pi / 180)
+                func cap(_ rect: CGRect, _ colour: Color) {
+                    let path = Path(roundedRect: rect, cornerRadius: unit * 0.14, style: .continuous).applying(turn)
+                    ctx.fill(path, with: .color(colour))
+                }
+                cap(CGRect(x: -w / 2, y: -h / 2 + unit * 0.06, width: w, height: h), Self.capSide)      // the cap's side
+                cap(CGRect(x: -w / 2, y: -h / 2, width: w, height: h - unit * 0.06), Self.capTop)        // its top
+            }
+        }
+        .aspectRatio(width / max(height, 1), contentMode: .fit)
+    }
+
+    /// Keys that sit next to one another: a left half, a right half, a pod.
+    private static func groups(of keys: [VIADefinition.Key]) -> [[VIADefinition.Key]] {
+        var parent = Array(keys.indices)
+        func root(_ i: Int) -> Int { var i = i; while parent[i] != i { parent[i] = parent[parent[i]]; i = parent[i] }; return i }
+        for i in keys.indices {
+            for j in keys.indices where j > i {
+                let a = keys[i].center, b = keys[j].center
+                let reach = (keys[i].w + keys[j].w) / 2 + 0.3
+                if hypot(a.x - b.x, a.y - b.y) < reach { parent[root(i)] = root(j) }
+            }
+        }
+        return Dictionary(grouping: keys.indices, by: root).values.map { $0.map { keys[$0] } }
+    }
+
+    /// The smallest convex outline round some points (Andrew's monotone chain).
+    private static func hull(of points: [CGPoint]) -> [CGPoint] {
+        let pts = points.sorted { $0.x == $1.x ? $0.y < $1.y : $0.x < $1.x }
+        guard pts.count > 2 else { return pts }
+        func cross(_ o: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat { (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x) }
+        var lower: [CGPoint] = [], upper: [CGPoint] = []
+        for p in pts {
+            while lower.count >= 2, cross(lower[lower.count - 2], lower[lower.count - 1], p) <= 0 { lower.removeLast() }
+            lower.append(p)
+        }
+        for p in pts.reversed() {
+            while upper.count >= 2, cross(upper[upper.count - 2], upper[upper.count - 1], p) <= 0 { upper.removeLast() }
+            upper.append(p)
+        }
+        return Array(lower.dropLast()) + Array(upper.dropLast())
+    }
+}
+
+// MARK: - Keys page
+
+struct KeyboardKeysPage: View {
+    let kind: DeviceKind
+    @ObservedObject var store: SettingsStore
+    @ObservedObject private var service = KeyboardService.shared
+    @State private var layer = 0
+    @State private var selected: (row: Int, col: Int)?
+    @State private var picking = false
+    @State private var message: String?
+
+    private var board: KeyboardBoard? { service.board(for: kind) }
+
+    var body: some View {
+        if let board {
+            BoardKeys(board: board, kind: kind, store: store, layer: $layer, selected: $selected, picking: $picking, message: $message)
+        } else {
+            Form {
+                Section {
+                    Label("The keyboard isn't connected over USB. Plug it in by cable (Bluetooth and the 2.4 GHz receiver don't carry its settings) and its keys appear here.",
+                          systemImage: "cable.connector").foregroundStyle(.secondary)
+                } header: { Text(kind.title) }
+            }
+            .formStyle(.grouped)
+        }
+    }
+}
+
+private struct BoardKeys: View {
+    @ObservedObject var board: KeyboardBoard
+    let kind: DeviceKind
+    @ObservedObject var store: SettingsStore
+    @Binding var layer: Int
+    @Binding var selected: (row: Int, col: Int)?
+    @Binding var picking: Bool
+    @Binding var message: String?
+
+    @State private var includeMacros = false
+
+    private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? {
+        board.code(layer: layer, row: key.row, col: key.col).map { QMKKeycode.label($0, custom: board.customNames) }
+    }
+
+    private var selectedCode: UInt16? { selected.flatMap { board.code(layer: layer, row: $0.row, col: $0.col) } }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                HStack {
+                    Text(kind.title).perchFont(.title2, .bold)
+                    Spacer()
+                    CardPictureMenu(kind: kind, store: store)
+                    if board.loading { ProgressView(value: board.progress).frame(width: 120) }
+                }
+                if let problem = board.problem {
+                    Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+                if board.hasOlderProtocol {
+                    Label("This keyboard uses an older version of VIA's protocol (\(board.protocolVersion)). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.",
+                          systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                }
+                if let keymap = board.keymap {
+                    Picker("Layer", selection: $layer) {
+                        ForEach(0..<keymap.layers, id: \.self) { Text("Layer \($0)").tag($0) }
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 420)
+
+                    KeyboardCanvas(definition: board.definition, options: board.layoutOptions, label: label,
+                                   selection: selected, onSelect: { selected = ($0.row, $0.col); picking = true })
+                        .frame(maxWidth: .infinity)
+                        .padding(14)
+                        .perchCardSurface()
+
+                    knobsSection
+                    inspector
+                    layoutOptionsSection
+                    safetySection
+                    savedLayoutsSection
+                } else if board.problem == nil {
+                    ProgressView("Reading the keys from the keyboard…")
+                }
+            }
+            .padding(.horizontal, 28).padding(.vertical, 22)
+            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+        }
+        .sheet(isPresented: $picking) {
+            if let selected, let code = selectedCode {
+                KeycodePicker(board: board, layer: layer, row: selected.row, col: selected.col, current: code) { picking = false }
+            }
+        }
+    }
+
+    /// What turning each knob does. A knob's push is one of the keys above; its two turns are chosen here.
+    @ViewBuilder private var knobsSection: some View {
+        let count = board.definition.encoderCount
+        if count > 0 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(count == 1 ? "Knob" : "Knobs").perchFont(.headline)
+                ForEach(0..<count, id: \.self) { index in
+                    HStack(spacing: 14) {
+                        if count > 1 { Text("Knob \(index + 1)").foregroundStyle(.secondary).frame(width: 60, alignment: .leading) }
+                        ForEach([false, true], id: \.self) { clockwise in
+                            let row = KeyboardBoard.encoderRow(index), col = clockwise ? 1 : 0
+                            let code = board.code(layer: layer, row: row, col: col)
+                            VStack(spacing: 4) {
+                                KeyCap(label: code.map { QMKKeycode.label($0, custom: board.customNames) },
+                                       selected: selected.map { $0.row == row && $0.col == col } ?? false, unit: 44)
+                                    .frame(width: 70, height: 44)
+                                    .onTapGesture { selected = (row, col); picking = true }
+                                Text(clockwise ? "Turn right ↻" : "Turn left ↺").perchFont(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var inspector: some View {
+        if let selected, let code = selectedCode {
+            let l = QMKKeycode.label(code, custom: board.customNames)
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.secondary)
+                    Text(QMKKeycode.detail(code, custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.title) }))
+                    Text(String(format: "Keycode 0x%04X", code)).perchFont(.caption).foregroundStyle(.tertiary).monospaced()
+                }
+                Spacer()
+                Text(l.main).font(.title2.weight(.semibold))
+                Button("Change…") { picking = true }
+            }
+            .padding(14)
+            .perchCardSurface()
+        } else {
+            Text("Click a key to see what it does and change it.").foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var layoutOptionsSection: some View {
+        let labels = board.definition.layouts.labels ?? []
+        if !labels.isEmpty, board.layoutOptions.count == labels.count {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Layout").perchFont(.headline)
+                Text("Which of the board's key shapes your keymap is drawn with. This is stored on the keyboard and only changes the picture.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+                ForEach(labels.indices, id: \.self) { i in
+                    if labels[i].choices.isEmpty {
+                        Toggle(labels[i].name, isOn: Binding(
+                            get: { board.layoutOptions[i] != 0 },
+                            set: { var o = board.layoutOptions; o[i] = $0 ? 1 : 0; board.setLayoutOptions(o) }))
+                    } else {
+                        Picker(labels[i].name, selection: Binding(
+                            get: { board.layoutOptions[i] },
+                            set: { var o = board.layoutOptions; o[i] = $0; board.setLayoutOptions(o) })) {
+                            ForEach(labels[i].choices.indices, id: \.self) { Text(labels[i].choices[$0]).tag($0) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var safetySection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Backup").perchFont(.headline)
+            Text(board.backupURL.map { "A copy of every key was saved before your first change: \($0.lastPathComponent)" }
+                 ?? "Perch saves a copy of every key before your first change, so nothing is ever lost.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Undo Last Change") { board.undo() }.disabled(!board.canUndo)
+                Button("Save a Backup…") { exportBackup() }
+                Button("Restore from a Backup…") { restore() }
+            }
+            if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    @ViewBuilder private var savedLayoutsSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Saved layouts").perchFont(.headline)
+            Text("A layout is every layer's keys\(board.definition.encoderCount > 0 ? ", the knob" : "") and, if you choose, the macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+            Toggle("Include macros", isOn: $includeMacros)
+            Text(includeMacros ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
+                               : "Macros are left out when saving, and left as they are when loading.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Save Layout…") { saveLayout() }
+                Button("Load Layout…") { loadLayout() }
+            }
+        }
+    }
+
+    private func saveLayout() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = board.layoutFileName
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try board.layoutText(includeMacros: includeMacros).write(to: url, atomically: true, encoding: .utf8)
+            message = "Saved the layout to \(url.lastPathComponent)."
+        } catch { message = "Could not save the layout: \(error.localizedDescription)" }
+    }
+
+    private func loadLayout() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        let alert = NSAlert()
+        alert.messageText = "Load \(url.lastPathComponent) onto \(kind.title)?"
+        alert.informativeText = "This changes the keyboard's keys to match the file. Perch saves a backup of how they are now first. "
+            + (includeMacros ? "The keyboard's macros will be replaced too." : "Its macros are left alone.")
+        alert.addButton(withTitle: "Load")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        board.applyLayout(data, includeMacros: includeMacros) { result in
+            switch result {
+            case .success(let text): message = text
+            case .failure(let error): message = error.localizedDescription
+            }
+        }
+    }
+
+    private func exportBackup() {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.json]
+        panel.nameFieldStringValue = "\(board.definition.name) keymap.json"
+        if panel.runModal() == .OK, let url = panel.url {
+            do { try board.exportBackup(to: url); message = "Saved." } catch { message = "Could not save: \(error.localizedDescription)" }
+        }
+    }
+
+    private func restore() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        if panel.runModal() == .OK, let url = panel.url {
+            do { let n = try board.restore(from: url); message = n == 0 ? "Nothing to change: the keyboard already matches." : "Restored \(n) keys." }
+            catch { message = error.localizedDescription }
+        }
+    }
+}
+
+// MARK: - Picking a keycode
+
+struct KeycodePicker: View {
+    @ObservedObject var board: KeyboardBoard
+    let layer: Int
+    let row: Int
+    let col: Int
+    let current: UInt16
+    let done: () -> Void
+
+    @State private var search = ""
+    @State private var hex = ""
+    @State private var mods = QMKKeycode.Mods()
+    @State private var base: UInt16 = 0x04
+
+    private var groups: [QMKKeycode.Group] {
+        QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
+                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) })
+    }
+
+    private func apply(_ code: UInt16) {
+        board.setKey(layer: layer, row: row, col: col, code: code)
+        done()
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
+                Spacer()
+                Text("Now: \(QMKKeycode.label(current, custom: board.customNames).main)").foregroundStyle(.secondary)
+            }
+            .padding(16)
+            TextField("Search keys", text: $search).textFieldStyle(.roundedBorder).padding(.horizontal, 16)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(filtered) { group in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(group.title).perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 62, maximum: 92), spacing: 6)], alignment: .leading, spacing: 6) {
+                                ForEach(group.items) { item in
+                                    Button { apply(item.code) } label: {
+                                        Text(item.label).lineLimit(1).minimumScaleFactor(0.6).frame(maxWidth: .infinity, minHeight: 30)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .help("\(item.detail)\n" + String(format: "0x%04X", item.code))
+                                }
+                            }
+                        }
+                    }
+                    if search.isEmpty { builders }
+                }
+                .padding(16)
+            }
+            Divider()
+            HStack {
+                TextField("Keycode in hex (for example 0x0106)", text: $hex).textFieldStyle(.roundedBorder).frame(width: 260)
+                Button("Use") { if let v = parsedHex { apply(v) } }.disabled(parsedHex == nil)
+                Spacer()
+                Button("Cancel", action: done).keyboardShortcut(.cancelAction)
+            }
+            .padding(16)
+        }
+        .frame(width: 640, height: 620)
+    }
+
+    private var filtered: [QMKKeycode.Group] {
+        let q = search.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return groups }
+        return groups.compactMap { g in
+            let items = g.items.filter { $0.label.lowercased().contains(q) || $0.detail.lowercased().contains(q) }
+            return items.isEmpty ? nil : QMKKeycode.Group(title: g.title, items: items)
+        }
+    }
+
+    private var parsedHex: UInt16? {
+        let t = hex.trimmingCharacters(in: .whitespaces).lowercased().replacingOccurrences(of: "0x", with: "")
+        return UInt16(t, radix: 16)
+    }
+
+    /// A key with modifiers held (Ctrl+C), or a key that does one thing on tap and another on hold.
+    @ViewBuilder private var builders: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Build a combination").perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
+            HStack {
+                Toggle("⌃ Ctrl", isOn: bit(.control)); Toggle("⇧ Shift", isOn: bit(.shift)); Toggle("⌥ Alt", isOn: bit(.alt)); Toggle("⌘ Cmd", isOn: bit(.gui))
+                Toggle("Right-hand", isOn: bit(.right))
+            }.toggleStyle(.checkbox)
+            Picker("Key", selection: $base) {
+                ForEach(QMKKeycode.groups(layers: 1, macros: 0, custom: []).filter { ["Letters", "Numbers and symbols", "Editing", "Navigation", "Function keys"].contains($0.title) }.flatMap(\.items)) {
+                    Text($0.label).tag($0.code)
+                }
+            }
+            HStack {
+                Button("Press together (\(QMKKeycode.label(QMKKeycode.wrap(base, with: mods)).main))") { apply(QMKKeycode.wrap(base, with: mods)) }
+                    .disabled(mods.isEmpty)
+                Button("Tap for the key, hold for the modifier") { apply(QMKKeycode.modTap(base, hold: mods)) }
+                    .disabled(mods.isEmpty)
+            }
+        }
+    }
+
+    private func bit(_ m: QMKKeycode.Mods) -> Binding<Bool> {
+        Binding(get: { mods.contains(m) }, set: { if $0 { mods.insert(m) } else { mods.remove(m) } })
+    }
+}
+
+
+/// Choose the picture on this keyboard's card: a photo of the real board, or Perch's drawing of its keys.
+private struct CardPictureMenu: View {
+    let kind: DeviceKind
+    @ObservedObject var store: SettingsStore
+
+    var body: some View {
+        Menu {
+            Button("Choose Photo…") { choose() }
+            if kind.traits?.photo != nil { Button("Use the Drawing Instead") { clear() } }
+        } label: {
+            Label("Card Picture", systemImage: "photo")
+        }
+        .menuStyle(.borderlessButton).fixedSize()
+        .help("A photo of your keyboard for its card on Home. Perch cuts it out of its background.")
+    }
+
+    private func choose() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.message = "Choose a photo of your keyboard, ideally from above on a plain background."
+        guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
+        let prepared = PhotoPrep.prepared(data, mainViewOnly: false)
+        guard let stored = DeviceRegistryStore.storePhoto(prepared, for: kind) else { return }
+        let old = kind.traits?.photo
+        store.update(kind) { $0.photo = stored }
+        if old != stored { DeviceRegistryStore.removePhoto(named: old) }
+    }
+
+    private func clear() {
+        let old = kind.traits?.photo
+        store.update(kind) { $0.photo = nil }
+        DeviceRegistryStore.removePhoto(named: old)
+    }
+}

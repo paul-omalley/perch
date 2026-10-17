@@ -1,0 +1,140 @@
+import Foundation
+
+/// The vibration patterns a Logitech haptic device (Spotlight 2, MX Master 4) can play.
+///
+/// The numbers and Logitech's own names come from the capability list Logi Options+ keeps for the
+/// Spotlight 2 (`supportedWaveforms`). Everything else is ours: friendlier titles, what each one
+/// suits, and a *schematic* of its shape for the picker. The shapes are drawn from the names and
+/// from how the patterns feel, not measured off the motor, so treat them as a guide.
+public struct HapticPattern: Identifiable, Equatable, Sendable {
+    public enum Category: String, CaseIterable, Sendable {
+        case taps, alerts, effects, breathing, timer
+
+        public var title: String {
+            switch self {
+            case .taps: return "Taps and clicks"
+            case .alerts: return "Alerts"
+            case .effects: return "Effects"
+            case .breathing: return "Breathing"
+            case .timer: return "Timer"
+            }
+        }
+    }
+
+    /// How a burst of vibration builds and fades.
+    public enum Envelope: String, Sendable {
+        /// Full strength straight away, then dying away: a tap or a knock.
+        case fall
+        /// Builds up to full strength and stops: a swell into something.
+        case rise
+        /// Builds up and fades away again: breathing in and out.
+        case swell
+        /// Steady for the whole burst: a buzz.
+        case flat
+    }
+
+    /// One burst of vibration, with its start and length as fractions of the whole pattern.
+    public struct Burst: Equatable, Sendable {
+        public var start: Double
+        public var length: Double
+        public var strength: Double
+        public var envelope: Envelope
+
+        public init(_ start: Double, _ length: Double, _ strength: Double, _ envelope: Envelope) {
+            self.start = start; self.length = length; self.strength = strength; self.envelope = envelope
+        }
+    }
+
+    /// The number the device is sent.
+    public let id: Int
+    /// Logitech's name for it, as it appears in their configuration.
+    public let logiName: String
+    public let title: String
+    /// What it is good for.
+    public let suits: String
+    public let category: Category
+    public let bursts: [Burst]
+
+    /// How strong the pattern is overall, 0...1, for sorting and for the picker's strength dots.
+    public var intensity: Double { bursts.map(\.strength).max() ?? 0 }
+}
+
+extension HapticPattern {
+    public static let all: [HapticPattern] = [
+        HapticPattern(id: 0, logiName: "sharp_state_change", title: "Sharp click",
+                      suits: "A crisp confirmation, like a switch flipping.", category: .taps,
+                      bursts: [Burst(0.10, 0.07, 1.0, .fall)]),
+        HapticPattern(id: 1, logiName: "damp_state_change", title: "Soft click",
+                      suits: "A gentle confirmation that won't startle.", category: .taps,
+                      bursts: [Burst(0.10, 0.16, 0.55, .fall)]),
+        HapticPattern(id: 2, logiName: "sharp_collision", title: "Sharp bump",
+                      suits: "Hitting a hard edge or limit.", category: .taps,
+                      bursts: [Burst(0.10, 0.07, 1.0, .fall), Burst(0.28, 0.05, 0.4, .fall)]),
+        HapticPattern(id: 3, logiName: "damp_collision", title: "Soft thud",
+                      suits: "Landing on something, a soft bump.", category: .taps,
+                      bursts: [Burst(0.10, 0.22, 0.7, .fall)]),
+        HapticPattern(id: 4, logiName: "subtle_collision", title: "Light tap",
+                      suits: "The faintest nudge, for hovering or a small cue.", category: .taps,
+                      bursts: [Burst(0.10, 0.05, 0.35, .fall)]),
+
+        HapticPattern(id: 5, logiName: "happy_alert", title: "Happy alert",
+                      suits: "Good news: three taps that climb.", category: .alerts,
+                      bursts: [Burst(0.08, 0.10, 0.40, .flat), Burst(0.30, 0.10, 0.65, .flat), Burst(0.52, 0.22, 0.95, .fall)]),
+        HapticPattern(id: 6, logiName: "angry_alert", title: "Angry alert",
+                      suits: "Something is wrong: three hard, heavy pulses.", category: .alerts,
+                      bursts: [Burst(0.05, 0.22, 1.0, .flat), Burst(0.38, 0.22, 1.0, .flat), Burst(0.70, 0.25, 1.0, .fall)]),
+        HapticPattern(id: 7, logiName: "completed", title: "Completed",
+                      suits: "A job is done: two taps and a longer finish.", category: .alerts,
+                      bursts: [Burst(0.08, 0.08, 0.6, .fall), Burst(0.28, 0.08, 0.6, .fall), Burst(0.50, 0.32, 0.9, .fall)]),
+
+        HapticPattern(id: 8, logiName: "square", title: "Steady buzz",
+                      suits: "One firm, even vibration to get your attention.", category: .effects,
+                      bursts: [Burst(0.10, 0.80, 0.8, .flat)]),
+        HapticPattern(id: 9, logiName: "wave", title: "Wave",
+                      suits: "Two soft swells rolling through.", category: .effects,
+                      bursts: [Burst(0.05, 0.45, 0.8, .swell), Burst(0.50, 0.45, 0.8, .swell)]),
+        HapticPattern(id: 10, logiName: "firework", title: "Firework",
+                      suits: "A celebration: it builds, bursts, then crackles.", category: .effects,
+                      bursts: [Burst(0.05, 0.35, 0.9, .rise), Burst(0.45, 0.09, 1.0, .fall), Burst(0.60, 0.04, 0.5, .fall),
+                               Burst(0.71, 0.04, 0.4, .fall), Burst(0.82, 0.04, 0.3, .fall)]),
+        HapticPattern(id: 11, logiName: "mad", title: "Rattle",
+                      suits: "Urgent, insistent: rapid hard bursts. Good for time's up.", category: .effects,
+                      bursts: (0..<6).map { Burst(0.04 + Double($0) * 0.16, 0.10, 1.0, .flat) }),
+        HapticPattern(id: 12, logiName: "knock", title: "Knock knock",
+                      suits: "Two solid knocks, like someone at the door.", category: .effects,
+                      bursts: [Burst(0.12, 0.08, 0.9, .fall), Burst(0.38, 0.08, 0.9, .fall)]),
+        HapticPattern(id: 13, logiName: "jingle", title: "Jingle",
+                      suits: "A playful run of little taps.", category: .effects,
+                      bursts: zip([0.05, 0.20, 0.35, 0.50, 0.63, 0.80], [0.5, 0.7, 0.5, 0.7, 0.9, 0.6]).map { Burst($0, 0.06, $1, .fall) }),
+        HapticPattern(id: 14, logiName: "ringing", title: "Ringing",
+                      suits: "Like a phone ringing: pulses that die away.", category: .effects,
+                      bursts: zip([0.05, 0.25, 0.45, 0.65, 0.85], [0.9, 0.8, 0.7, 0.5, 0.3]).map { Burst($0, 0.12, $1, .fall) }),
+
+        HapticPattern(id: 15, logiName: "simple_breathing", title: "Simple breath",
+                      suits: "One slow swell and release. Calm.", category: .breathing,
+                      bursts: [Burst(0.05, 0.90, 0.7, .swell)]),
+        HapticPattern(id: 16, logiName: "box_breathing", title: "Box breathing",
+                      suits: "In, hold, out: a breathing guide you can feel.", category: .breathing,
+                      bursts: [Burst(0.02, 0.22, 0.8, .rise), Burst(0.26, 0.22, 0.8, .flat), Burst(0.50, 0.22, 0.8, .fall)]),
+        HapticPattern(id: 17, logiName: "belly_breathing", title: "Deep breath",
+                      suits: "Long, slow swells. The one Logitech uses for its breathing exercise.", category: .breathing,
+                      bursts: [Burst(0.05, 0.42, 0.9, .swell), Burst(0.52, 0.42, 0.9, .swell)]),
+
+        HapticPattern(id: 18, logiName: "timer", title: "Timer beeps",
+                      suits: "Three even beeps. Logitech's own presentation timer alert.", category: .timer,
+                      bursts: [Burst(0.08, 0.14, 0.85, .flat), Burst(0.38, 0.14, 0.85, .flat), Burst(0.68, 0.14, 0.85, .flat)]),
+    ]
+
+    /// The pattern with that number, if it is one the device is known to have.
+    public static func named(_ id: Int) -> HapticPattern? { all.first { $0.id == id } }
+
+    /// A short description for lists: "Deep breath (17)".
+    public static func label(for id: Int) -> String {
+        named(id).map { "\($0.title) (\($0.id))" } ?? "Pattern \(id)"
+    }
+
+    public static func patterns(in category: Category) -> [HapticPattern] { all.filter { $0.category == category } }
+
+    /// The pattern used when none has been chosen.
+    public static let defaultID = 17
+}

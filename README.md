@@ -1,0 +1,536 @@
+# Perch
+
+A menu-bar app that remaps and extends your mice and remotes on macOS: ELECOM trackballs (HUGE,
+IST Pro) and Logitech devices (MX Master 3S, Spotlight 2) side by side, each with its own
+profile and per-app overrides. It also adds Logi-style hold-to-activate screen effects (a spotlight
+dim and a 2x magnifier), a gesture button and short/long-press actions. Perch replaces ELECOM Mouse
+Assistant and Logi Options+ for these devices.
+
+It began as a remapper for the ELECOM trackballs (the "walking skeleton" from the research guide,
+`Obsidian_Vault/01_Projects/Personal Tech/Perch - Mouse Remapper/2026-10-16 Custom Mouse Remapper - Research and Design Guide.md`), which is
+why some internal names, the config folder and the bundle identifier still say TrackballRemapper.
+Keeping the identifier is deliberate: macOS ties your Accessibility, Input Monitoring and Screen
+Recording permissions to it.
+
+The full build and design guide (every subsystem, the rebuild order, what is verified) is in the vault next to the research guide: `Perch - Build and Design Guide.md`.
+
+## What works, and what is verified
+
+| Piece | State |
+|:--|:--|
+| Activation gate (20 counts or >0.5 s to start, short press <=0.5 s, double press <1 s cycles effect) | **Unit tested** (17 tests) |
+| HID report parsing for HUGE (report ID 1) and Bridge G1000 (report ID 2) | **Unit tested**. The G1000 (IST Pro's dongle) has been seen sending live reports and button edges in the app log; the HUGE has never been connected |
+| Non-seizing HID reader | Builds, finds the G1000's 4 interfaces. **Needs Input Monitoring** (macOS refuses with `0xE00002E2` without it) |
+| Active event tap, button swallowing, pointer freeze | Builds. **Untested**: needs Accessibility |
+| Vignette effect | Launches and runs end to end. **Look not yet checked by eye** |
+| Magnifier effect, live (default) or frozen snapshot | Renders on the real display with live, magnified content (checked from a full-display capture, ~29 fps, first frame in ~30 ms). **Confirmed working by hand with the button** |
+| Both pointer modes (freeze pointer / pointer follows) | Implemented, untested |
+| Slow pointer ("sniper"), hold and toggle | **Works, checked live on the IST Pro**: exactly 30% at 0.063 px/count, no jump on release, no reversal, no dead zone. Bound-button path untested (needs your button map) |
+| Shortcut actions, config file, menu, probe mode, preview | Implemented |
+| Settings window: diagram, action catalogue, wheel/tilt bindings, Liquid Glass | Built, rendering checked from real screenshots |
+| Every action kind: shortcuts (held and arrow keys), mouse clicks (all five buttons, double click, click-and-drag), scroll steps, media keys, type text, shell, open app, tilt/wheel bindings | **Verified by the self-test** (`--selftest`): each is fired and the events the system receives are checked. Not yet pressed on the physical mouse. Media keys: events confirmed, but the effect could not be measured because the current output (a USB DAC) has no software volume |
+| Per-device profiles (HUGE vs IST Pro) and per-app profiles | **Unit tested** (11 tests) and **self-tested** through the engine. The HUGE page uses Mouse Assistant's pin positions; the HUGE hardware itself has not been connected |
+| Gesture button (hold, swipe, release) | **Unit tested** (16 tests) and **self-tested** with simulated ball movement. Feedback overlay checked in a real screenshot. Not yet tried on the ball |
+| Launch at login | Registers and unregisters through the system login-item list (checked). Off until you switch it on in Settings > General |
+| App icon | Layered Icon Composer icon, compiled into the bundle |
+
+Not built yet: the IST Pro F13-F20 plan.
+
+## Build and run
+
+```bash
+swift test                    # core logic tests
+scripts/build-app.sh          # builds and signs build/Perch.app
+open build/Perch.app
+```
+
+Perch lives in the menu bar (a bird by default; Perch Settings, Menu bar and Dock, offers six pictures) and shows a Dock icon only while one of its windows is open.
+
+### Signing and permissions
+
+macOS ties permissions to the app's code signature. With no signing identity the build
+script signs ad-hoc and **pins the designated requirement to the bundle identifier**, so
+grants should survive rebuilds. If they do not, run `scripts/make-dev-cert.sh` once (it
+asks for your password) to create a local self-signed identity; the build script then
+uses it automatically.
+
+Grant these in System Settings > Privacy & Security (the menu's **Request permissions...**
+opens them):
+
+| Permission | Needed for |
+|:--|:--|
+| Accessibility | The event tap (swallowing buttons, freezing the pointer) and posting shortcuts |
+| Input Monitoring | Reading raw HID reports (confirmed required: macOS refuses the open without it) |
+| Screen Recording | The magnifier only |
+
+Quit and reopen the app after granting Input Monitoring or Screen Recording.
+
+**Quit ELECOM Mouse Assistant** while using this (the menu warns if it is running). Both
+install an active event tap, so they would double-handle your buttons.
+
+## First run: find your real buttons (probe mode)
+
+1. Menu > **Probe mode**, or `open -n build/Perch.app --args --probe`.
+2. Press each button once, slowly. Read `~/Library/Logs/TrackballRemapper/app.log`
+   (menu > **Open log folder**).
+3. Lines look like `hid button bit=5 DOWN pid=0x010D`. **Bit n is what the config's
+   `hidBit` refers to.** Bits 0 to 4 are left, right, middle, back, forward; on a HUGE
+   bits 5 to 7 are Fn1 to Fn3 (which macOS otherwise hides). `tap otherDown button=N`
+   lines show which buttons macOS itself sees.
+4. Edit the config (menu > **Open config file**) and choose **Reload config**.
+
+## Config
+
+`~/Library/Application Support/TrackballRemapper/config.json`. A syntax error never
+overwrites your file: the app logs it and runs on defaults for that session.
+
+```jsonc
+{
+  "gate":    { "startDistance": 20, "holdThreshold": 0.5, "doublePressWindow": 1.0 },
+  "effects": {
+    "selected": ["vignette", "magnifier"],   // double press cycles through these
+    "pointerMode": "highlightFirst",         // or "cursorFirst"
+    "centerOnStart": false, "freeze": false, "boxing": false,
+    "onlyCurrentScreen": false,              // vignette only
+    "motionScale": 1.0,                      // counts -> points, highlightFirst only
+    "magnifierDiameterPercent": 40, "magnification": 2.0,
+    "vignetteDiameterPercent": 40, "fadeDuration": 0.5
+  },
+  "bindings": [
+    { "trigger": { "kind": "hidBit", "value": 5 }, "action": { "kind": "effects" } },
+    { "trigger": { "kind": "hidBit", "value": 6 },
+      "action": { "kind": "shortcut", "keyCode": 126, "modifiers": ["control"] } }
+  ]
+}
+```
+
+- **Triggers:** `hidBit` (a bit in the report's button byte) or `key` (a macOS virtual key
+  code, for a button you have macro'd to a key such as F13 in Mouse Assistant).
+- **Actions:** `effects` (hold to show), `shortcut` (down on press, up on release, so
+  holding the button holds the shortcut), `none` (swallow the button).
+- **Modifiers:** `command`, `shift`, `option`, `control`, `fn`.
+- **Useful key codes:** Return 36, Space 49, Tab 48, Esc 53, Left 123, Right 124,
+  Down 125, Up 126, F13 105, F14 107, F15 113, F16 106, F17 64, F18 79, F19 80, F20 90.
+
+### Slow pointer (the "sniper" button)
+
+Modelled on ELECOM Mouse Assistant's "Change pointer speed" function (#522), which has
+hold and toggle variants. Bind any button to it:
+
+```jsonc
+{ "trigger": { "kind": "hidBit", "value": 3 },
+  "action":  { "kind": "pointerSpeed", "mode": "hold" } }          // slow while held
+{ "trigger": { "kind": "hidBit", "value": 4 },
+  "action":  { "kind": "pointerSpeed", "mode": "toggle", "speedFactor": 0.5 } }
+```
+
+`pointerSpeed.factor` (default 0.3) sets the speed while slow; `speedFactor` overrides it
+for one button. It is a multiplier on top of macOS's own acceleration, so the very slowest
+movement becomes very fine. Menu > **Slow pointer (test)** tries it without a bound button
+and switches itself off after 15 s.
+
+How it works, and why (all learned from live logs on this Mac):
+
+- **`HIDPointerResolution` does not work.** `IOHIDServiceClientSetProperty` is accepted
+  for some client types but has **no effect on motion** (measured: 100 vs 1600 gave the same
+  cursor-to-count ratio, 0.57 vs 0.52). The simple client rejects the write outright.
+- **Scaling the tap's integer deltas does not work either.** Trackball reports usually move
+  the cursor by under half a pixel, and the integer `deltaX/deltaY` fields round that to 0,
+  so about 90% of the motion was thrown away.
+- **What works:** scale the change in each event's exact `location`, integrate a sub-pixel
+  virtual cursor in floating point (so slow movement never stalls: no dead zone), swallow the
+  original move and post the scaled one. The system's internal position resets to our posted
+  position a few ms later, so `SlowPointer` resyncs when its own move returns through the tap.
+  Re-reading the real cursor for every event was the earlier bug: at 1 kHz it was stale and
+  pulled the pointer backwards.
+- It only slows movement that closely follows a raw report from an ELECOM device, so a
+  trackpad or another mouse is left alone.
+
+On the IST Pro you can also use Mouse Assistant's own on-device "Change pointer speed"
+(true hardware CPI, no software involved), but the Mac never sees that button. This
+software version is what the Huge needs, and it keeps one behaviour across both mice.
+
+### The activation gate and pointer options (copied from Logi Options+)
+
+Nothing appears when the button goes down. The effect starts once you have moved more
+than 20 raw counts (root of summed squares) **or** held longer than 0.5 s. Release before
+that and it was a short press: a second short press within 1 s is a **double press**,
+which cycles to the next effect. Counts are per device, so `startDistance` may need
+retuning for a trackball.
+
+- **`highlightFirst`** (Logi's default): the real pointer is frozen from the moment the
+  button goes down; the effect moves on its own, driven by raw counts at 1 count = 1 point.
+- **`cursorFirst`**: the pointer moves normally and the effect follows it.
+- **`freeze`**: the effect stays after release and is dismissed by a click, a pointer move,
+  or Return/Space/Esc/Delete/arrow keys (those keys are swallowed while frozen).
+- **`centerOnStart`**: warp the pointer to the centre of the screen when the effect starts.
+- **`boxing`**: confine the effect to the screen it started on.
+- A display configuration change dismisses the effect almost instantly.
+
+## The settings window
+
+Menu bar icon > **Settings...** (or `open -n build/Perch.app --args --settings`).
+
+**Liquid Glass, done the way macOS wants it.** The window is a native split view (sidebar,
+content, inspector), which is what makes macOS 26 draw the sidebar and inspector as floating
+glass. Glass is used for the controls that float above content (the pins over the mouse), not
+for content. Two things were needed to get the real look and are easy to lose:
+
+- Use `NSSplitViewController` panes (see `Settings/SettingsWindow.swift`), not a SwiftUI
+  `NavigationSplitView` inside a plain hosting view.
+- Link as a macOS 26 app (`platforms: [.macOS("26.0")]`). With a lower minimum the binary
+  records an older SDK and macOS gives it the legacy look, whatever the code does.
+
+It follows Apple's *Adopting Liquid Glass* guidance (macOS 26 only, so no fallback paths):
+standard split view, toolbar (sidebar and inspector toggles) and grouped forms so the system
+supplies the glass, scroll edge effect and concentric corners; no custom backgrounds on them;
+the mouse pins are glass markers (`glassEffect`) in a `GlassEffectContainer` with zero spacing so
+neighbours never melt together, with system colours for tint; section headers in title-style
+capitalisation; every pin has an accessibility label and value; the pin animation respects
+Reduce Motion; menu items carry SF Symbols. Not done: a layered app icon (Icon Composer).
+
+Pages: **Devices** (a gallery of your mice, like Logi Options+; choose one to see only its own settings: resolution, wheel, scroll direction, haptics, triggers, onboard profile, and for trackballs the ball's scroll mode), **Buttons** (the mouse with a pin on every control, a list of all twelve, and an
+inspector for the selected one; you choose a control in the list, and its pin lights up. The pins
+themselves take no clicks, so they never get in the way of the menus around them), **Effects** (spotlight, magnifier, and the slow pointer and highlighter behaviour that apply to every mouse), **General**.
+
+- Every control shows its **real default** (Main button: Left click, Back: Back, Scroll Up:
+  Scroll up). Choosing the default stores nothing, so the button is never swallowed.
+- The pin for the control chosen in the list is highlighted. A tinted pin has a custom action.
+  Pressing a physical button does not highlight anything (it used to, and was removed). On the HUGE the side view is too crowded to mark in place, so
+  those pins sit in a column beside it, each joined to its real spot by a thin line.
+- More than 100 presets grouped by category, plus a recorded shortcut, open an app/file/URL, a shell
+  command, or typed text. Highlighter, slow pointer and scroll mode can each be hold or toggle.
+  Wheel and tilt notches can be bound too; each notch fires once and the native scrolling for
+  that direction is swallowed.
+
+**Artwork.** The mouse image and pin positions are ELECOM Mouse Assistant's own (the pin
+positions are its `button_location` values, percentages from the image centre). They are copied
+from the installed Mouse Assistant into `Resources/VendorArt/` for this personal app only; that
+folder is git-ignored and bundled by `scripts/build-app.sh`. If the images are missing the app
+falls back to a simple drawing.
+
+Testing flags: `--preview magnifier --preview-menubar --snapshot-overlay <png>` shows the lens at a
+fixed point and saves both the lens window and the whole display as the compositor shows it
+(`<png>` and `<name>_display.png`). `--snapshot-settings <png> [--page buttons|pointer|effects|general]` opens the
+window, captures it with ScreenCaptureKit, saves a PNG and quits.
+
+## Profiles: per mouse and per app
+
+The Buttons page has two menus under the picture: **Device** (the ones connected right now: IST Pro,
+HUGE, MX Master 3S, Spotlight, Spotlight 2) and **App** (All Apps, or an app you have added). There
+is no "all devices" choice, because no two devices share a button layout. Whatever you edit is
+stored for that device (and app) only, and a narrower choice inherits from the wider one, so an app
+profile only holds what is different from the device's own settings. Order of precedence, most
+specific first: that app on that device, then that device in any app. (Settings files from before
+per-device profiles are moved into the IST Pro and HUGE profiles on first launch, with the old file
+kept as `config.before-per-device.json`.)
+
+- The list shows where each control's behaviour comes from ("from Everywhere").
+- Choosing a control's normal behaviour where a more general choice remaps it stores a
+  *passthrough*: the control is left alone there.
+- "Use What It Inherits" removes a control's own entry.
+- The mouse is whichever ELECOM device last sent a report; the app is whichever is in front.
+- A button released after you switch app still runs the action it started with.
+- Add an app from the running apps or from disk; "Remove ... Profile" deletes all its overrides.
+
+Stored in the config as `profiles`: `{ "device": "huge", "app": "com.apple.Safari", "appName":
+"Safari", "bindings": [...] }`. Both fields are optional. Old files load unchanged, with the
+existing `bindings` acting as the "everywhere" set.
+
+## Gesture button
+
+Choose **Gesture button (swipe the ball)** as a control's action, then hold the button and roll the
+ball up, down, left or right, the way Logi's gesture button works.
+
+- **Press without swiping** runs the tap action. Pick Back or Forward there to keep the button's
+  normal job.
+- A swipe counts once the ball has rolled the **distance** (default 100 counts) clearly in one
+  direction (the main axis must be 1.5x the other). Diagonals do nothing.
+- **Trail off: it runs straight away.** The action fires the moment the swipe is long enough, while
+  the button is still held, and only the first swipe counts.
+- **Trail on:** a trail and a Liquid Glass label preview the swipe, and it runs when you let go.
+  Rolling out and straight back cancels. The trail disappears the instant you release.
+- By default the pointer is held still during the gesture (as for scroll mode).
+- Actions that are normally held (highlighter, slow pointer, scroll mode) act as toggles when a
+  swipe runs them.
+- ELECOM's multi-stroke patterns (such as Up then Right) were tried and removed, to keep to the four
+  directions. Old config files that mention `sequences` still load; the entries are ignored.
+
+Stored as `{"kind": "gesture", "gesture": {"threshold": 100, "freezePointer": true,
+"showFeedback": true, "actions": {"tap": {...}, "up": {...}}}}`.
+
+## Appearance
+
+Settings > General > **Appearance**: System, Light or Dark. System follows macOS, including its
+automatic switch at sunset. The window, the pins, the overlays and the gesture label all adapt.
+(`--appearance dark|light` shows one mode without changing the preference, for screenshots.)
+
+The menu bar menu lists connected devices with their battery, then Enabled, Settings (Cmd-,),
+a permissions prompt only when something is missing, and an Advanced submenu holding the
+diagnostic tools.
+
+## Smooth scrolling
+
+Most mouse wheels click line by line. Perch can turn each click into a smooth glide, so any mouse can feel like an MX Master in free spin. It is a per-mouse setting (the mouse's Settings page, under Scroll direction), off until you switch it on: `DeviceSettings.smoothScroll`.
+
+How it works: the engine already knows which mouse was last active. For a mouse with smoothing on, a plain wheel click is swallowed and added to a distance still to travel (a click is 60 pixels at the default distance); every 1/120 of a second a timer sends a fixed share of what is left as a small pixel scroll, which eases out. `SmoothScroller` (`RemapperCore/SmoothScroll.swift`) is the pure maths: distance is conserved, a click against the direction of travel turns it round at once, the result does not depend on the frame rate, and a burst cannot queue more than 6000 pixels. Settings: Glide (the time constant, 0.04 to 0.34 seconds), Distance per click (0.4x to 3x), Acceleration (how much further a fast spin travels) and, under Advanced, trackpad-style scroll phases (off by default, for the same reason as the trackball's scroll mode: some web pages react badly). A short list on the page lets you try it with the mouse being set up.
+
+It only touches a plain wheel. Trackpads, Magic Mouse and anything already smooth (it arrives marked continuous, as a free-spin wheel's can) are left alone, as are Perch's own scrolls and any scroll with Shift, Control, Option or Command held, so zoom and horizontal scrolling behave as before. Turn it off for a mouse that already scrolls smoothly. Verified with real system events by `--selftest` (a click becomes many pixel scrolls adding up to 60 pixels, easing out, the original swallowed, others left alone); how it *feels* across apps is for you to judge.
+
+**Hardware writes are narrow.** A change to a setting that never leaves the Mac (smooth scrolling, the software wheel-flip switches) sends nothing to any device. For anything else, only the device that changed is written, never the others (`DeviceSettings.hardwareSettings` and `devicesNeedingHardwareUpdate`, three tests). This was a real bug: any per-device edit used to re-send every Logitech device's settings, which could make a wheel ratchet clunk or a haptic motor buzz.
+
+## Menu bar icon, Dock icon and main menu
+
+**Menu bar picture.** Perch Settings has a "Menu bar and Dock" section with six choices: Bird, Bird on mouse, Colour bird, Mouse, Trackball and Keyboard (`Settings/MenuBarIcon.swift`). The default is the Bird. The first two are monochrome silhouettes drawn as "template" images, so macOS tints them for a light or dark menu bar; the colour bird keeps its colours; the last three are SF Symbols. The pictures are PNGs in `Resources/MenuBar/`, made by `scripts/make-icons.py` (drawn at 72 pixels for an 18-point icon, so they stay sharp), and copied into the app by `scripts/build-app.sh`. The choice is saved in the app's defaults (`menuBarIcon`) and applied at once through a notification. If you use a menu bar manager such as Ice or Bartender, a new item may start in its hidden section.
+
+**Dock icon.** Perch is an agent app (`LSUIElement`), so it has no Dock icon by default. `DockPresence.swift` switches the activation policy to regular while any ordinary window (settings, welcome) is open or minimised, so the icon shows and the window behaves like any other, and back to accessory when the last one closes. Open and save panels are ignored. It can be turned off in the same section (`dockWhileOpen`). Opening Perch again while it is running shows the settings.
+
+**Main menu.** A regular app needs one, and macOS sends Copy and Paste through the Edit menu, so Perch installs a small menu (Perch, Edit, Window) that makes Command-V work in text fields such as the sync password.
+
+## Logitech devices (HID++)
+
+Perch talks HID++ 2.0 to Logitech devices through a Bolt receiver (or Bluetooth), with no driver:
+
+- **Discovery.** It finds each paired device, reads its name and its list of controls, and shows it
+  in the Mouse menu when it is connected. `Perch --hidpp-probe` prints everything a device reports
+  (read-only).
+- **Taking controls over.** A control is only taken over ("diverted") when you bind something to it.
+  Every other button is left exactly as the device normally behaves. When Perch quits, or a binding
+  is removed, the control is handed back and the device confirms it. A taken-over control with no
+  binding in the current app does its normal job (Back still goes back).
+- **What can be remapped.** MX Master 3S: middle button, SmartShift (top) button, Forward, Back and
+  the thumb gesture button (left and right click cannot be taken over). **Spotlight 2** (force-sensing
+  highlight button, Back and Next side by side, side Action button): the highlight button's light and
+  hard press, Back and Next with their long presses, and the Action button. Its artwork is Logitech's
+  product photo, and the control IDs follow Options+'s slots for this model. **Spotlight** (the
+  original, 2018) is a separate device: pointer button and the long presses of Next and Back.
+- **Gesture button on the MX Master.** Bound to a gesture, the device reports raw movement while it
+  is held, which drives the same gesture engine as the ELECOM trackballs.
+- **Short press and long press.** Any control can have two actions: "Short press and long press…".
+  The long press fires as soon as the hold time is up (default 0.45 s), not on release.
+- **Artwork and pin positions** come from Logitech Options+'s own data on this Mac (personal use,
+  git-ignored), the same way the ELECOM art does.
+- `Perch --hidpp-watch [seconds]` takes over every control and prints each press, which is how to
+  check a button's control ID.
+
+### Devices page and device settings
+
+The **Devices** page shows each connected device with its battery and, for Logitech devices, the
+settings kept on the device itself. Every one starts as "leave it as the device has it": Perch
+only writes a setting after you change it, applies it each time the device connects, and reads
+it back to check (the log says what it read back). "Stop Managing These Settings" clears them.
+
+- **MX Master 3S:** pointer resolution (200 to 8000 DPI), ratchet or free-spin wheel, SmartShift
+  on/off and its sensitivity, scroll direction (Follow macOS / Natural / Traditional), reverse thumb-wheel direction.
+- **Spotlight 2:** haptic feedback on/off and strength, and a grid of all 19 vibration patterns
+  (click one to feel it), grouped as taps, alerts, effects, breathing and timer, each with a
+  sketch of its shape.
+- **Battery** for every Logitech device, refreshed every two minutes.
+- The thumb wheel can be bound (Buttons page: "Thumb wheel: left" and "right"). Each step runs
+  the action once; with only one direction bound, the other still scrolls sideways, in coarser steps.
+- **Haptic pulse** is an action: it buzzes the Spotlight 2 with a chosen pattern. The numbers and
+  Logitech's names (0 sharp_state_change ... 18 timer) come from the capability list Logi Options+
+  keeps for the device; the friendlier titles, uses and shape sketches are Perch's own, drawn from
+  the names and how they feel rather than measured. `Perch --hidpp-haptic 0,1,2` plays patterns
+  from the terminal.
+
+Not built yet: the Spotlight's presentation timer and air-mouse motion, the force-sensing
+thresholds of the highlight button, and the MX Master 4 (it needs to be connected to read its
+controls).
+
+**Do not run Logi Options+ at the same time.** Its background agent (`logioptionsplus_agent`, launchd
+label `com.logi.cp-dev-mgr`) keeps its own settings on the devices (it holds Middle, Forward, SmartShift
+and DPI diverted on an MX Master) and receives the same button reports, so a press would run both its
+action and Perch's. Perch shows a warning on the Logitech pages while the agent is running. To stop it
+for now: `launchctl bootout gui/$(id -u)/com.logi.cp-dev-mgr`. To stop it at login, switch it off in
+System Settings > General > Login Items & Extensions.
+
+## Launch at login and the app icon
+
+Settings > General > **Open Perch at login** uses the system login-item list
+(`SMAppService`), so you can also manage it in System Settings > General > Login Items. For a
+stable location run `scripts/install.sh`, which builds and copies the app to `~/Applications`
+(permissions stay put because they are keyed to the bundle identifier).
+
+The icon is `Resources/AppIcon.icon` (Icon Composer's layered format: a gradient background, a
+socket ring and a glossy ball), compiled by `actool` in `scripts/build-app.sh` into the Liquid
+Glass icon plus an `.icns`.
+
+## The self-test
+
+`open -n build/Perch.app --args --selftest` fires every kind of action for real with
+fresh engines and made-up configs (it never touches your configuration), watches what the system
+receives through a listening event tap, and writes `~/Library/Logs/TrackballRemapper/selftest.txt`. The main log, `app.log`, is set aside as `app.log.1` when Perch starts and it has passed 10 MB, so it cannot grow without limit.
+It opens a small window to absorb the clicks and keys, launches and quits Calculator, and sends
+volume and brightness key events (up then down). Needs the same permissions as the app.
+
+Other test flags: `--config-file <path>` (use a different config, never write the real one),
+`--scope-device istPro|huge`, `--scope-app <bundle id>` (open the Buttons page on a profile),
+`--demo-gesture <png>` (show the gesture overlay and capture it), `--login-item on|off|status`.
+
+## Trying the effects without the button
+
+Menu > **Preview effect (3 s)**, or `open -n build/Perch.app --args --preview vignette`.
+
+## Layout
+
+```
+Sources/RemapperCore/        pure logic, unit tested, no AppKit
+  ActivationGate.swift         the hold-to-activate state machine
+  ReportParser.swift           HID report parsing + button edge detection
+  Config.swift                 Codable config, defaults
+  Profiles.swift               per-mouse and per-app binding profiles, resolution
+  Gestures.swift               gesture model and stroke recogniser
+  Geometry.swift               clamping, radius maths
+Sources/TrackballRemapper/   the app
+  HIDInput.swift               non-seizing IOHIDManager reader
+  EventTap.swift               active head-inserted CGEventTap
+  Engine.swift                 gate + effects + pointer modes + tap decisions
+  ActionRunner.swift           tagged keyboard event posting
+  Overlay/                     per-screen windows, vignette, magnifier, live capture, gesture feedback
+  AppDelegate.swift            menu bar, permissions, probe, health timer
+Tests/RemapperCoreTests/
+scripts/build-app.sh  scripts/install.sh  scripts/make-dev-cert.sh
+```
+
+## Known risks and open questions
+
+- **Pointer freeze.** `highlightFirst` freezes the pointer by swallowing move events in
+  the tap. Not yet confirmed to hold the cursor still on macOS 26.
+- **Warp suppression.** `CGSetLocalEventsSuppressionInterval` is unavailable in current
+  SDKs, so after `centerOnStart` warps the pointer we call
+  `CGAssociateMouseAndMouseCursorPosition(1)` instead. Untested.
+- **Overlays over full-screen apps.** We set `canJoinAllSpaces` + `fullScreenAuxiliary`.
+  Logi does not, so whether its overlays appear there is itself unknown.
+- **Rim placement.** The two 3.75 pt rim bands are drawn inside the lens radius. That is an
+  inference from the Logi decompile, not a certainty.
+- **IST Pro buttons 6 to 8** default to "None" on the mouse itself, so the Mac never sees
+  them until you bind them in Mouse Assistant (the plan is F13 to F20 macros, then use
+  `key` triggers here).
+
+## Look and feel
+
+- Native macOS 26 structure: sidebar, content and inspector panes in a split view, and a real toolbar,
+  so the system draws them as Liquid Glass. Glass is kept to the floating layer: toolbar items
+  (the Mouse and App pickers), the pins over the mouse, the gesture label, and the welcome cards.
+- The Buttons page has a soft accent-coloured stage behind the mouse, numbered badges that fill in
+  when a control has been changed, a "N changed" counter, and an inspector with a header for the
+  chosen control.
+- A welcome window on first launch (and "Permissions…" in the menu) lists Accessibility, Input
+  Monitoring and Screen Recording with live status, plus Start at login.
+- The app icon is an Icon Composer layered icon with light, dark and tinted appearances.
+- Appearance: System, Light or Dark (General tab).
+- **Font:** General > Font offers System, Rounded, Avenir Next, Helvetica Neue and five bundled
+  open-licence sans serifs (Inter, Geist, Manrope, DM Sans, Plus Jakarta Sans; see
+  `Resources/Fonts/README.txt`). It applies to the settings and welcome windows. Menus and the
+  toolbar are drawn by macOS and keep the system font.
+
+## More actions
+
+Beyond the vendors' own lists, the action picker has: screenshots of a window, the front window,
+the screen under the pointer, a 5 second timer, and clipboard versions of each; copy text from the
+screen (OCR); pick a colour (copies its hex code); type today's date in three formats; switch
+light/dark mode; snap the front window to a half, maximise, centre or send it to the next display;
+and a few everyday shortcuts (Force Quit, hide the Dock, paste without formatting, delete word or
+line, next input source, look up). `Perch --system-action <name>` runs one from the terminal.
+
+- **Scroll direction per mouse:** each wheel device chooses Follow macOS / Natural / Traditional. macOS has one natural-scrolling switch shared by the trackpad and every mouse, which Perch deliberately leaves alone; it reads the live state (`SystemScrolling`, updates within 2 s and on the system notification) and flips only that mouse's wheel when its choice differs (`ScrollDirectionPreference.needsFlip`). The MX Master flips in the mouse itself; for others Perch flips the wheel as it passes through, only for the mouse that was last active (within 1.5 s), and never for trackpads or Magic Mice. An older "reverse" switch is migrated to a stated direction on load.
+
+## How the window works
+
+Perch opens on **Home**: a gallery of your devices, with no sidebar or inspector. Choosing a device opens its workspace, where the sidebar has **Settings**, **Buttons** and **Effects**, all for that device, and the Buttons page gets its inspector. The Home button (in the toolbar and at the top of the sidebar) always leads back. **Perch Settings** (the gear on Home) holds permissions, appearance, font and startup.
+
+Effects, slow-pointer, scroll-mode and activation-timing settings are per device: a mouse uses the shared ones until you change something for it, then it has its own copy (a banner on its Effects page says which, with a button to go back to the shared settings).
+
+- **ELECOM IST Pro resolution:** the IST Pro page has the three resolution stages (100 to 12,000 CPI in hundreds) that the button on the mouse cycles through. Perch sends them to the mouse over the same plain feature-report messages ELECOM Mouse Assistant uses (found by watching Mouse Assistant, notes and the raw capture in `docs/captures/`), by cable and through the dongle, and only counts them as set when the mouse echoes each one back. The mouse cannot be asked what it holds, so the page shows what Perch last sent (or ELECOM's defaults, 500 / 1000 / 1500). `Perch --elecom-cpi 500,1000,1500` with `PERCH_ALLOW_ELECOM_WRITE=1` tests it from the terminal.
+
+## Any mouse (detection, registry, online lookup)
+
+Plug in a mouse Perch was not built around and it shows up on Home as a quiet "New mouse found" card (and a dot beside the menu-bar icon). **Set Up** registers it; **Ignore** remembers it is not a mouse to manage (a keyboard with mouse keys, say); **Not Now** hides it for the session.
+
+- **Identity:** `DeviceKind` is an open string ID (`Sources/RemapperCore/Profiles.swift`). The six built-in mice keep their old names and raw values, so old configs load unchanged. Others get `usb-<vid>-<pid>`, or `logi-<name>` for a Logitech device found over HID++ (a receiver can hold several). What Perch knows lives in `DeviceCatalog` and is saved to `devices.json` beside the config, photos in `device-art/`.
+- **Detection:** `MouseWatcher` lists HID mice (skipping Apple's, virtual devices and Logitech, which `LogitechService` names over HID++; a Logitech mouse or trackball it does not know is offered too). Registered mice have their buttons read without seizing them (the Superstrike's approach), so a bound button is remapped and its click swallowed.
+- **Buttons page:** drawn from the button count the mouse reports, on a generic mouse until it has a photo. ELECOM mice in Mouse Assistant's catalogue (`scripts/extract-elecom-catalog.py` makes `Resources/ElecomCatalog`, git-ignored, personal use) get their model name, real picture and pin positions.
+- **Online lookup (optional):** in the set-up sheet, **Look This Up Online** runs the Claude Code (`claude -p`) you are already signed in to, with only web search and fetch allowed, strict MCP, no session saved, from an empty temp folder, so it uses your Claude plan and needs no key. It sends only the maker, product name, USB ID and button count. If Claude Code is missing or fails, an Anthropic API key (Keychain, `claude-sonnet-5-5` with web search) is the fallback. A parser (`MouseLookup.swift`, tested) keeps only https links, at most 3 images, short text and sane button numbers. You approve name, photo and button names piece by piece; previews are held in memory and a photo is only saved once you pick it and add the mouse. Try it without the UI: `TrackballRemapper --stdout --lookup M-XGx30UB ELECOM 056E 013A 5`.
+- **Not available for these mice:** settings stored inside the mouse (resolution, onboard profiles). Logitech devices found over HID++ still get battery and status; anything else needs per-model reverse engineering.
+- **Test aids:** `PERCH_REGISTRY_DIR` points the registry somewhere else; `--snapshot-sheet <png> --sheet setup|approval` renders the sheets.
+- **Mice that send keystrokes instead of buttons (Glorious Model D wired V1, 258A:0033, "Wired Gaming Mouse"):** Perch only sees real mouse buttons. The side buttons on Paul's unit had been programmed in the mouse itself to Ctrl+W and Ctrl+Shift+R, so Perch saw nothing (and Karabiner-Elements grabbed that keyboard-style interface exclusively, error 0xE00002C5). The button map lives in the mouse: SinoWealth vendor feature reports on the keyboard-style interface (primary usage 6). `5 <cmd> 0 0 0 0` on report 5 selects a block (0x12 = buttons), then report 4 is read (88 bytes: 8-byte header + slots of 4 bytes; slot 4 `11 08 00 00` Back, slot 5 `11 10 00 00` Forward, `21 mods usage` keyboard shortcut, `41 00` DPI cycle). Writing sends report 4 with byte 3 = 0x50 (88 minus the 8-byte header). The protocol is the public gloryctl / MouseFlash work; Paul's mouse was reset to Back/Forward on 2026-10-16 (backup of the bytes in `~/Library/Application Support/TrackballRemapper/backups/glorious-model-d-readback-*.txt`). Two different HID matching criteria on one device made every event arrive twice (a "double press" switched magnifier and highlighter), so the watcher uses one criterion.
+- **Photos for registered mice:** the lookup asks for up to 6 candidate image links, but Claude can only read pages, not see pictures, so Perch judges them itself (`PhotoAnalysis`): it separates objects from the background, ranks one-mouse photos first, labels ones that show several views, and offers "Use only the biggest view". A chosen or added photo is trimmed, and, if it is not already transparent, cut out of its background with macOS subject lifting (`PhotoPrep.cutOut`, Vision) so it sits on the window like the built-in mice. **Crop Photo…** in the set-up sheet is a manual fallback. Photos have no pin data, so pins are dragged onto the photo once (**Arrange Pins**).
+
+## Keyboards (VIA / QMK remapping)
+
+A keyboard that speaks VIA (QMK's remapping protocol) shows on Home with a picture drawn from its own key layout, and opens a **Keys** page and a **Macros** page. This replaces the web configurators, including QwertyKeys' CFG site (`cfg.qwertykeys.com`, a VIA fork) for the QK Alice Duo.
+
+- **Connection:** the keyboard's raw-HID interface (usage page 0xFF60, usage 0x61, 32-byte reports). It needs no special permission, but only works over USB: Bluetooth and the 2.4 GHz receiver do not carry it. `KeyboardService` finds boards, `VIATransport` sends a request and waits for the reply that echoes the command.
+- **Definition:** each board's key positions, layout options and custom keycodes come from a VIA definition JSON. Paul's is `Resources/KeyboardDefs/4f57-4110.json` (git-ignored, copied from CFG's `/definitions/v3/<vid<<16|pid>.json`), bundled as `via-def-4f57-4110.json`. Others can go in `~/Library/Application Support/TrackballRemapper/keyboard-definitions/`.
+- **Keys page:** click a key, pick a keycode (basic keys, media, layers, macros, lighting, the board's own custom keys, Ctrl+key combos, mod-tap, or any hex code). Changes are written at once, the way VIA does. The layout switches (split backspace and so on) are stored on the keyboard and only change the picture. Keycodes follow the QMK 0.2x numbering (`QMKKeycodes.swift`, checked against the real keymap).
+- **Macros page:** the board's 16 macros (1207 bytes of shared memory on the Alice). Steps are typed text, press, hold, release and wait; reorder by dragging. **Record** captures what you type in the Perch window (never sent to other apps), turns a press-and-release into a tap and plain typing into text, and with **Keep my timing** adds waits. **Save to Keyboard** writes only what changed, then reads it all back to check. Macro text is hidden in the list, as it may be a password. Encoding is QMK's: bytes are typed characters; `01 01/02/03 <key>` is tap/hold/release; `01 04 <lo+1> <hi+1>` is a wait; keycodes over 0xFF use `01 05/06/07` with two bytes (`VIAMacros.swift`, tested against bytes captured from the board).
+- **Safety:** before the first change in a session Perch saves every key and the macro buffer to `~/Library/Application Support/TrackballRemapper/backups/keyboard-<vid>-<pid>-<time>.json`. **Undo Last Change**, **Save a Backup...** and **Restore from a Backup...** are on the Keys page; restoring puts keys and macros back.
+- **Test aid:** `TrackballRemapper --stdout --keyboard-test` reads the board, changes one key on the spare layer 3 and puts it back, then writes a test macro into empty slot M1 and restores the whole buffer, checking each step by readback.
+- **Other VIA keyboards:** any board with the raw-HID interface is found. With no definition yet it shows a "New keyboard found" card on Home with **Find Online** (looks in VIA's public repository, `github.com/the-via/keyboards`, only when pressed: it lists the repository, fetches the files whose names look like the board and keeps the one whose USB IDs match) and **Choose File...**. Definitions may be in VIA's repository form (a keyboard-layout-editor keymap, `VIADefinitionImport.swift`) or the ready-made key list CFG serves. Encoders are left out of the keymap; boards running Vial (a different protocol) and VIA versions other than 12 are untested. `TrackballRemapper --find-definition <name> <maker> <vendor hex> <product hex>` tests the lookup.
+- **Keyboards are not mice:** a keyboard with mouse keys also shows a mouse interface. Anything with a VIA interface, or already registered as a keyboard, is never offered as a mouse, and an old "Ignore" for its mouse side is dropped.
+- **Home:** devices are in two sections, **Connected** then **Not Connected**, and move as they are plugged in. The Alice's card is drawn in Paul's colours (Sand Gold case, KAM Playground keycaps); its name tidies "QK ALICE" to "QK Alice Duo" (`VIADefinition.displayName`).
+- **Lighting & Settings page:** the keyboard's own menus (on the Alice: underglow and pod lighting; debounce, N-key rollover, SOCD, alternating trigger; firmware) are built from the definition's `menus`: sliders, switches, lists, colours and keycode choices, with each control's `showIf` honoured. A control is a channel and value number read with VIA's custom-value commands (`0x08` get, `0x07` set); changes are sent at once and stored in the keyboard (`0x09`, per channel) a moment after the last one, as VIA does. Checked on the Alice: all 24 values read, and a write read back. The keyboard rescales some values slightly (pod brightness reads about 3% lower than written), so a slider can read a step or two off what you set. Only menus written out in the definition are shown, not VIA's built-in menu names (`"qmk_lighting"` and so on).
+- **Firmware group:** Restart, Update Mode (the keyboard's own DFU switch) and Erase Settings are buttons behind a confirmation; Erase Settings saves a backup first. These three are **not tested on the hardware** (each would take the keyboard away mid-session). Perch does not flash firmware: QwertyKeys' updater sends four `.uf2` files with its own transfer method over WebHID, which has not been reverse-engineered here, and a wrong guess could brick a board. Use their configurator for that (the page links their guide).
+- **Card picture:** a keyboard's Home card is drawn from its key layout (Sand Gold case, KAM Playground keys for Paul's board). **Card Picture** on the Keys page lets you choose a photo instead (cut out of its background like the mice); the product photos found online were exploded promo shots that did not cut out cleanly.
+- **Saved layouts (VIA's own file format):** **Save Layout…** and **Load Layout…** on the Keys page write and read `<name>.layout.json` the way VIA's configurator does (`name`, `vendorProductId`, `layers` of key names such as `KC_A` and `MO(1)`, `macros` as text such as `{KC_LSFT,KC_A}hello{250}`, and `encoders`), so a file from either app loads in the other. The names come from VIA's own keycode tables (`scripts/generate-via-keycodes.py` regenerates `VIAKeycodeTable.swift` from them); a code VIA has no name for is written as hex, which VIA's app cannot load. Every one of the 65,536 codes is tested to survive a write and a read. Macros are left out unless you tick **Include macros** (a file with them holds anything typed in them, passwords included). A file is checked against the keyboard first (same USB IDs, same layers and keys per layer, same macro count, every name readable) and changes nothing if it does not fit; a backup is made before the first change. Checked on the Alice: exported 4 layers of 80 keys, every name read back to the same code, macros read back identical, and loading the file back found nothing to change. Not offered for a board on a VIA protocol older than 12 (Perch's key numbering is for 12 and later).
+- **Knobs:** a rotary encoder is one key in the definition (its push, with an `e<n>` label naming the encoder); its turns are stored apart from the matrix and read and written with VIA's `0x14` and `0x15`. The Keys page shows a **Knob** row (turn left, turn right) per layer, and backups and saved layouts include them. Built from the definition and unit-tested; **not yet tried on a real knob**.
+- **Keychron:** Find Online also searches Keychron's own firmware repository (`Keychron/qmk_firmware`, each board's `via_json/`), because the newer wireless boards (Q Max, K Max and so on) are not in VIA's list. Live-checked: the Q13 Max (`3434:08D0`, 107 keys, 1 knob, 16 custom keys) and Q0 Max (`3434:0800`, 27 keys, 1 knob, 15 custom keys) definitions are found. Their lighting is the standard VIA menu; their Bluetooth, 2.4G and macOS keys come from the definition's custom keycodes. A **Keychron** tab on the Lighting page appears when the board's own feature bits (`0xA2`, then `0xA7 0x01`) say it has them: **debounce** (method and time), **snap click** (pairs of keys that cancel each other) and **wireless power saving** (backlight and sleep times), written to the packet layouts in Keychron's open firmware. Each shows Keychron's default. **Not yet tried on a real Keychron** (none was plugged in): the packets are unit-tested against the firmware's byte layouts only.
+- **History (every device):** a **History** page per device keeps snapshots of everything Perch can read back: for a keyboard its keys, knobs, macros, lighting and settings and Keychron extras; for a mouse the settings and button profiles Perch holds. They are taken when Perch starts, before the first change of a session, and about 20 seconds (keyboards) or 15 seconds (mice) after changes stop, plus any you save by hand (never thinned out, and neither is the one taken before a restore). Retention keeps everything for 3 days, then one a day to 60 days, then one a week to a year. Pick one to see exactly what it differs by from now, in words (macro text and typed text are never shown, only sizes), and **Restore** it: Perch saves how it is now first, writes the differences, reads everything back, and says what still differs. Lighting values the keyboard rounds by a step or two count as restored. Checked on the Alice: saved a snapshot, changed one key on the spare layer, the page showed that one difference, restore put it back and the board read back identical. Files are plain JSON under `~/Library/Application Support/TrackballRemapper/history/<device>/`.
+- **Health (every device):** battery history (Logitech devices, plus Bluetooth devices macOS reads the battery of) with a chart and a "days left" estimate once there are a few hours of readings since the last charge; a **report-rate test** for mice (listens to every mouse while you move one and reports the busiest: median rate, slowest 1%, late reports); and, only if you switch it on for a keyboard, **key use**: per-key press counts (never what you type, the order or when: a total per key per day, paused while a password field is active), a heatmap on the board's base layer, the most pressed and never-pressed keys, and a **chatter detector** that flags a key which comes back down within 30 ms of being let go and, on a Keychron, points at the debounce setting. The decoding of both keyboard report formats, the chatter logic, the battery trend and the rate maths are unit-tested; the report-rate probe saw the Mac's 5 mouse interfaces but needs a moving mouse to be proven, the key counter needs typing on the real keyboard, and the Bluetooth battery read found no Bluetooth devices here, so those three are **not yet proven on live input**. Karabiner-Elements, if it has taken a keyboard over, hides its keys from Perch.
+- **Firmware:** a **Firmware** page shows what a keyboard runs (the Alice's three chips, read live as v1.0.6 each, which is above the v1.0.5 QwertyKeys' own updater needs to run from a Mac; a Keychron's version, build date and chip). For Keychron boards with STM32's bootloader it also walks an update through guarded steps. **File:** Keychron's published `.bin` from their GitHub, or one you downloaded; QMK builds carry their build date inside the file, and Perch compares that exactly with the date the keyboard reports, so it can tell newer, the same build, or older. It will not install an older file, one it cannot date exactly, or one whose name does not mention the model, unless you tick that you know what you are doing (the Keychron repository's `.bin` files date from November 2024 and may be older than what is on your keyboard). **Update mode:** Perch saves a snapshot, restarts the keyboard into its bootloader and waits for a bootloader that was not there before; it refuses if two devices are in update mode, only ever writes the internal-flash memory (never option bytes), and a keyboard you put into update mode yourself must be confirmed as yours. **Check:** writes nothing; checks the file against the chip's real memory layout and that its flash can be read. **Write:** saves the whole current firmware to `firmware-backups/` first (nothing is erased if that fails), erases only the pages the file covers, writes, reads the whole image back and compares, and only then starts the keyboard; afterwards it compares your keys with the snapshot and offers to put them back. Only one step runs at a time. Once erasing has begun the page says plainly that the keyboard has no complete firmware until a write succeeds, and stops offering to leave update mode. It speaks ST's DfuSe protocol to the chip's ROM bootloader over plain USB control transfers (no driver), so a bad flash can be fixed by entering update mode again (Esc while plugging in, or the reset button under the space bar). An independent review against dfu-util's source found and fixed: the status-code table, a retry for the STM32L4 status stall, requiring the proper state after each command, overflow in the layout parser, accepting only a DfuSe interface, and the concurrency and identity holes above. **Not yet run on a real Keychron** (none was plugged in): the protocol is tested against a simulated bootloader, and the USB layer was only proven for ordinary descriptor reads, so the first real run should be with you present, starting with Check Only. The Bluetooth module's firmware is not touched. The Alice is not flashed by Perch (QwertyKeys' updater uses four `.uf2` files through its own method), and its page links their guide.
+- **Not built yet:** macros that need keycodes above 0xFF from the recorder, VIA's built-in menu names, flashing the Alice, and the Bluetooth module's firmware.
+
+## Replacing the vendor apps
+
+Perch is meant to replace ELECOM Mouse Assistant, Logi Options+, G HUB and Scroll Reverser for the devices it supports. Do not run them together with Perch: two programs diverting the same buttons, or flipping the same wheel, fight each other (Perch warns about Mouse Assistant and Options+ in Perch Settings). Where it stands, from the app log and the tests:
+
+| App | Replaceable? | Notes |
+|:--|:--|:--|
+| Scroll Reverser | Yes | Per-mouse wheel direction is built in (Settings page of each mouse). Checked with simulated wheel events only; confirm with a real wheel. |
+| ELECOM Mouse Assistant | Mostly | Buttons, gesture and resolution stages work on the IST Pro. Resolution writes over the wireless dongle are unreliable (about 40% confirmed in the log; the cable is fine). The HUGE is untested on hardware and the wired IST Pro's buttons are not read. |
+| Logi Options+ | For the MX Master 3S, Spotlight 2 and Superstrike | Settings confirmed by read-back in the log. No firmware updates, receiver pairing or Flow. |
+| G HUB | Not yet | Reads and writes the Superstrike's stored profile, but no firmware updates and no lighting. |
+
+Keep Options+ and G HUB installed for firmware updates, but stop them running at login. On this Mac their user-level launch agents are disabled (`launchctl disable gui/$(id -u)/com.logi.cp-dev-mgr` and `.../com.logi.ghub`; `enable` undoes it), their root-level updater daemons are left alone, and Scroll Reverser is removed from the login items. Settings kept on the devices themselves stay when an app is removed.
+
+## Packaging and installing elsewhere
+
+`scripts/package.sh` builds a universal (Apple silicon and Intel) `Perch.app`, then makes `dist/Perch-<version>.dmg` (drag to Applications), a `.zip` and a `.sha256` file. Everything the app needs is inside the bundle: the fonts, ELECOM's artwork and catalogue, the bundled keyboard definitions and the icon. Settings live outside it, in `~/Library/Application Support/TrackballRemapper`, so they stay when the app is replaced. Needs macOS 26 or later. Keychron keyboard definitions are fetched on demand rather than bundled.
+
+Without an Apple Developer ID the app is ad-hoc signed. It runs normally, but a Mac that downloads it (browser, AirDrop, mail) quarantines it and asks you to approve it once: System Settings, Privacy and Security, "Open Anyway", or `xattr -dr com.apple.quarantine /Applications/Perch.app`. The disk image carries a "How to open Perch" note saying so. Copying through Google Drive or a USB stick does not add the quarantine flag. Each Mac also needs Accessibility and Input Monitoring granted once (Screen Recording for the magnifier), because macOS ties those to the Mac. Then use Backup & Sync to bring your settings across.
+
+With a Developer ID and a notarytool profile, `CODESIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=<profile> scripts/package.sh` signs with the hardened runtime, notarises and staples, so it opens with no prompt anywhere. That path is written but untested, since no Developer ID is installed here.
+
+The ELECOM artwork is copied from their own app for personal use, so do not publish the package. The source folder has no commits yet and the artwork folders are git-ignored; the package is the only complete copy of those assets besides this folder.
+
+The icon source is `Resources/AppIcon.icon` (Icon Composer format: a bird layer over a mouse layer on a teal gradient). The earlier trackball icon is kept in `archive/AppIcon-trackball.icon`.
+
+## Backup & Sync
+
+Home, "Backup & Sync". Two separate things that share one set of "items" (global settings, each device's settings, each app profile, device names, and each keyboard's keys, knobs, lighting and Keychron options).
+
+**Backup.** A `.perch` file: plain, readable JSON (`format: perch-backup`, versioned, with the app version and the Mac it came from). The default folder is `Apps/Perch` inside the Google Drive account that has an `Apps` folder (next to the other apps' backups), otherwise `~/Documents/Perch Backups`; any folder can be chosen. File names carry the date and time and never replace an existing file. An optional automatic backup runs once a day and keeps the newest N (default 14); only automatic ones are ever pruned. **Macros** can hold passwords, so they are left out unless "Include macros, sealed with a passphrase" is on and there is a passphrase, which seals them (AES-GCM, key from PBKDF2-SHA256, 600,000 rounds); without one they are not in the file at all. The passphrase can be saved in this Mac's Keychain (account `backup-passphrase`; never written to a file or into a backup), and then every backup, including the automatic daily one, seals the macros without asking. Unsaved, you type it for each backup by hand, and the daily backup leaves macros out and says so. Restoring a sealed backup tries the saved passphrase first, then one you type. Losing the passphrase means losing access to the macros in those backups. Restoring shows a preview first (what is added, changed or removed, and a key-by-key diff for keyboards), saves a full copy of your current settings to `safety/` (newest ten kept) and each mouse's History, then applies. The toast offers Undo.
+
+**Keychain prompts.** The sync password and the backup passphrase are Keychain items (service `Perch`). macOS asks permission when an app it has not seen before reads an item, and an app signed ad hoc (no certificate), as Perch is on this Mac, looks like a new app after every update, so the first read after an update asks once per item (choose Always Allow). Perch keeps that to the minimum (`Keychain.swift`): "is one saved?" is answered from the item's attributes, which never prompt; nothing reads a secret at launch or to draw a page except the sync round that needs the password; a secret is read at most once per launch; if you decline, automatic syncing pauses until you press Sync now instead of asking again; and test copies of Perch (those given their own data folder) use Keychain items of their own and never touch yours. In practice that is one prompt per item per update (not per launch), so the way to keep it rare is to ship updates less often. I tried everything else that looked promising and none of it works: pinning the signing requirement, an accessibility attribute, rewriting the item, an "any application" access list, and signing with a stable self-signed certificate (`scripts/make-dev-cert.sh`, kept for Accessibility-grant stability but not used unless `USE_DEV_CERT=1`). Each build still prompted, because macOS keeps a per-item partition list that is tied to the exact build for code with no Apple Team ID. What would work, untested here: signing with an Apple Development certificate (free through Xcode with an Apple ID), which carries a Team ID; or keeping the secrets outside the Keychain.
+
+**Sync.** Keeps several Macs the same through a WebDAV folder you run (I use `https://sync.omalley.biz/perch-sync`; the password is typed once and kept in the Keychain). It stores one file, `state.json`. How it avoids the usual traps:
+- It reads before it writes, and never writes over a copy it has not read: writes are conditional on the file's ETag (`If-Match`; `If-None-Match: *` to create), retried up to four times if another Mac wrote in between. "Test connection" proves the server enforces that; a server that does not is handled by checking just before writing.
+- A Mac that has never synced and finds an existing copy does nothing until you choose: merge, use the synced copy, or use this Mac.
+- It merges item by item against the last state both sides agreed on. Different things changed on different Macs merge silently; the same thing changed on both is a question (this Mac or the synced copy), and nothing is sent until you answer. Deletions travel.
+- Only `https` is accepted (plain `http` only to this Mac, for testing). Redirects are reported, not followed, so the password never follows one.
+- Keyboards are never written to by sync or by a restore. They wait on the page as "Keyboards waiting for you", with the changes listed, and are applied through the same read-back-verified path History uses.
+- Triggers: shortly after you change something (25 s), at launch, after waking, and a cheap conditional check every five minutes. After a failure automatic tries back off (1 minute doubling to 30); "Sync now" always tries.
+- What stays on each Mac: macros, photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, the password. Use the same Perch version on every Mac.
+
+Marked **Experimental** in the app. Proven against a local server that enforces ETags and preconditions (first sync, second Mac asking, merge, conflict, lost file, wrong password, refused `http`), and against an in-memory server in the tests (including a write racing another Mac). Not yet run across two real Macs, or against `sync.omalley.biz` itself.
+
+Test it without the UI: `--sync-test` runs one headless launch (`PERCH_SYNC_URL`, `PERCH_SYNC_USER`, `PERCH_SYNC_PASSWORD`, optional `PERCH_SYNC_CHOICE=merge|synced|mine`, `PERCH_SYNC_RESOLVE=mine|theirs`; backups with `PERCH_BACKUP_DIR`, `PERCH_BACKUP_NOW`, `PERCH_RESTORE_FILE`), with all state under `PERCH_REGISTRY_DIR`.
+
+**Windows.** The two file formats (`.perch` and `state.json`) are plain JSON and carry no Mac-specific data, so another client could read and write them. Perch itself cannot run there: the app is SwiftUI, IOKit HID and CGEvent. A Windows version would be a separate app that reads the same files.
+
+## Insta360 Link (archived)
+
+Camera support (aim, zoom, preview, exposure, HDR, AI tracking, gestures and camera actions for mouse buttons) was built and
+then taken out on 2026-10-17 to focus on peripherals. Everything is kept, unbuilt, in `archive/insta360-link/` with a README
+on how to put it back; the protocol notes are in `docs/insta360-link-protocol.md`.

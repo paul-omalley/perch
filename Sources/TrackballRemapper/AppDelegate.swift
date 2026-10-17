@@ -1,0 +1,1042 @@
+import AppKit
+import Combine
+import SwiftUI
+import IOKit.hid
+import RemapperCore
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var startInProbeMode = false
+    var openSettingsOnLaunch = false
+    /// `--snapshot-settings <png>`: open the settings window, capture it, and quit.
+    var snapshotSettingsPath: String?
+    /// `--snapshot-welcome <png>`: show the welcome window, capture it, and quit.
+    var snapshotWelcomePath: String?
+    /// `--snapshot-sheet <png> [--sheet setup|approval]`: render the mouse set-up sheets with sample data.
+    var snapshotSheetPath: String?
+    var snapshotSheetKind = "setup"
+    /// `--lookup <name> <maker> <vid-hex> <pid-hex> <buttons>`: run one online lookup, log what came back, quit.
+    var lookupTestArgs: [String]?
+    /// `--health-test`: listen to the mice for a few seconds and report their rates.
+    var healthTest = false
+    /// `--sync-test`: run one real sync round against the server in PERCH_SYNC_URL (see `runSyncTest`), print the result, quit.
+    var syncTest = false
+    /// `--keyboard-test`: read the keyboard, change one key on the spare layer, read it back, put it back, quit.
+    var keyboardTest = false
+    private let welcome = WelcomeWindowController()
+    var snapshotPage = "buttons"
+    /// `--preview vignette|magnifier`: show the effect for 3 s, then quit. For testing.
+    var previewOnLaunch: EffectKind?
+    /// With `--preview`: also capture the overlay under the pointer to this PNG halfway through.
+    var snapshotOverlayPath: String?
+    /// With `--preview`: aim at `menubar` (always has distinctive text) instead of following the pointer.
+    var previewAtMenuBar = false
+    /// `--selftest`: run the action self-test (see `SelfTest`), then quit.
+    var runSelfTest = false
+    /// `--demo-gesture <png>`: start a gesture, roll up then right, capture the screen, quit.
+    var demoGesturePath: String?
+    private var demoEngine: Engine?
+    private var selfTest: SelfTest?
+
+    private var statusItem: NSStatusItem!
+    private var engine: Engine!
+    private let hid = HIDInput()
+    private let logitech = LogitechService()
+    private let standardMouse = StandardMouseInput(kind: .proX2Superstrike)
+    private let elecom = ElecomService()
+    private var signalSources: [DispatchSourceSignal] = []
+    private var lastDeviceSettings: [String: DeviceSettings] = [:]
+    private var deviceSettingsPending: Set<String> = []
+    private var deviceSettingsWork: DispatchWorkItem?
+    private var elecomKinds: Set<DeviceKind> = []
+    private var logitechKinds: Set<DeviceKind> = []
+    private var genericKinds: Set<DeviceKind> = []
+    private var keyboardKinds: Set<DeviceKind> = []
+    private let keyboards = KeyboardService.shared
+    private var usbMice: [DetectedMouse] = []
+    private var logitechMice: [DetectedMouse] = []
+    private let mouseWatcher = MouseWatcher()
+    private var badgeCancellables: Set<AnyCancellable> = []
+    private let tap = EventTap()
+    private var healthTimer: Timer?
+    private var flashTimer: Timer?
+    /// The live configuration lives in the store, so the settings window and the menu
+    /// always agree. Edits flow to the engine immediately and to disk shortly after.
+    private var store = SettingsStore(config: AppConfig.default)
+    private var config: AppConfig {
+        get { store.config }
+        set { store.config = newValue }
+    }
+    private let settingsWindow = SettingsWindowController()
+    private var saveWork: DispatchWorkItem?
+    private var probing = false
+    private var lastPermissionLine = ""
+
+    /// `--config-file <path>` points the app at a different file (testing), so nothing touches
+    /// the real configuration.
+    static let configURL: URL = {
+        let args = CommandLine.arguments
+        if let i = args.firstIndex(of: "--config-file"), i + 1 < args.count {
+            return URL(fileURLWithPath: args[i + 1])
+        }
+        return FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/TrackballRemapper/config.json")
+    }()
+
+    /// Apps that also remap these buttons and would double-handle events.
+    private static let conflictingApps: [(bundleID: String, name: String)] = [
+        ("jp.co.elecom.MouseAssistant", "ELECOM Mouse Assistant"),
+        ("com.logi.cp-dev-mgr", "Logi Options+ agent"),
+    ]
+
+    // MARK: Launch
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        DeviceRegistryStore.load()
+        loadConfig()
+        lastDeviceSettings = store.config.deviceSettings      // devices get theirs as they connect; only later changes are re-sent
+        lastDivertInputs = DivertInputs(bindings: store.config.bindings, profiles: store.config.profiles, invertThumbWheel: store.config.deviceSettings.compactMapValues { $0.invertThumbWheel })
+        engine = Engine(config: config)
+        installStoreCallback()
+        // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
+        MainActor.assumeIsolated {
+            ConfigHistory.shared.attach(store); HealthService.shared.attach(store)
+            BackupService.shared.attach(store); SyncService.shared.attach(store)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { ConfigHistory.shared.recordMice(reason: .connected) } }
+        engine.ensurePointerAttached()   // never start with a pointer left detached by a crash
+        engine.onFlash = { [weak self] text in self?.flash(text) }
+        SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
+
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        statusItem.button?.image = MenuBarIcon.saved.image()
+        NotificationCenter.default.addObserver(forName: MenuBarIcon.didChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.statusItem.button?.image = MenuBarIcon.saved.image() }
+        }
+        DockPresence.start()
+        store.objectWillChange
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.updateBadge() }
+            .store(in: &badgeCancellables)
+        let menu = NSMenu()
+        menu.delegate = self
+        statusItem.menu = menu
+
+        hid.onButton = { [weak self] bit, down, pid in
+            guard let self else { return }
+            if self.probing {
+                Log.info(String(format: "hid button bit=%d %@ pid=0x%04X", bit, down ? "DOWN" : "UP", pid))
+            }
+            self.engine.noteDevice(productID: pid)
+            self.engine.trigger(Trigger(.hidBit, bit), down: down)
+        }
+        hid.onConnectionsChanged = { [weak self] kinds in
+            guard let self else { return }
+            Log.info("connected ELECOM mice: \(kinds.map(\.title).sorted())")
+            self.elecomKinds = kinds
+            self.refreshConnected()
+        }
+        standardMouse.onButton = { [weak self] kind, button, down in
+            guard let self else { return }
+            if self.probing { Log.info("standard mouse button \(button + 1) \(down ? "DOWN" : "UP") on \(kind.title)") }
+            self.engine.noteDevice(kind: kind)
+            self.engine.trigger(Trigger(.hidBit, button), down: down)
+        }
+        standardMouse.onActivity = { [weak self] kind in self?.engine.noteDevice(kind: kind) }
+        // Mice Perch learned from USB: their buttons go through the same path as the gaming mouse's.
+        mouseWatcher.onButton = { [weak self] kind, button, down in
+            guard let self else { return }
+            if self.probing { Log.info("mouse button \(button + 1) \(down ? "DOWN" : "UP") on \(kind.title)") }
+            self.engine.noteDevice(kind: kind)
+            self.engine.trigger(Trigger(.hidBit, button), down: down)
+        }
+        mouseWatcher.onActivity = { [weak self] kind in self?.engine.noteDevice(kind: kind) }
+        mouseWatcher.onMiceChanged = { [weak self] mice in
+            guard let self else { return }
+            Log.info("mice on this Mac: \(mice.map { "\($0.name) (\($0.kind.rawValue), \($0.buttonCount) buttons)" })")
+            self.usbMice = mice
+            self.refreshDetected()
+        }
+        logitech.onUnknownMice = { [weak self] mice in
+            guard let self, mice != self.logitechMice else { return }
+            Log.info("Logitech mice Perch has no built-in support for: \(mice.map(\.name))")
+            self.logitechMice = mice
+            self.refreshDetected()
+            self.mouseWatcher.setAliases(self.logitech.buttonAliases())
+        }
+        store.onRegistryChanged = { [weak self] in
+            guard let self else { return }
+            self.mouseWatcher.setWatched(Set(DeviceCatalog.shared.registeredKinds))
+            self.logitech.refreshKinds()
+            self.mouseWatcher.setAliases(self.logitech.buttonAliases())
+            self.refreshDetected()
+        }
+        engine.onHaptic = { [weak self] waveform in self?.logitech.playHaptic(waveform) }
+        logitech.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
+        logitech.onStatusChanged = { [weak self] statuses in self?.store.logitechStatuses = statuses }
+        logitech.wanted = { [weak self] kind in self?.controlsToTakeOver(for: kind) ?? [:] }
+        logitech.onControl = { [weak self] kind, cid, down in
+            guard let self else { return }
+            self.engine.noteDevice(kind: kind)
+            self.engine.trigger(Trigger(.control, cid), down: down)
+        }
+        logitech.onMotion = { [weak self] kind, dx, dy in
+            self?.engine.noteDevice(kind: kind)
+            self?.engine.rawMotion(dx: dx, dy: dy)
+        }
+        logitech.onConnectionsChanged = { [weak self] kinds in
+            guard let self else { return }
+            Log.info("connected Logitech devices: \(kinds.map(\.title).sorted())")
+            self.logitechKinds = kinds
+            self.refreshConnected()
+        }
+        hid.onMotion = { [weak self] dx, dy, pid in
+            self?.engine.noteDevice(productID: pid)
+            self?.engine.rawMotion(dx: dx, dy: dy)
+        }
+        hid.onWheel = { [weak self] direction, pid in
+            guard let self else { return }
+            if self.probing { Log.info(String(format: "hid wheel %@ pid=0x%04X", direction.title, pid)) }
+            self.engine.noteDevice(productID: pid)
+            self.engine.wheel(direction)
+        }
+        tap.handler = { [weak self] type, event in self?.engine.tapEvent(type: type, event: event) ?? false }
+
+        logPermissions()
+        hid.start()
+        logitech.start()
+        standardMouse.start()
+        mouseWatcher.setWatched(Set(DeviceCatalog.shared.registeredKinds))
+        mouseWatcher.start()
+        keyboards.onDiscovered = { [weak self] kind, traits in self?.store.registerKeyboard(kind, traits: traits) }
+        keyboards.onBoardsChanged = { [weak self] in
+            guard let self else { return }
+            self.keyboardKinds = Set(self.keyboards.boards.map(\.kind))
+            self.refreshDetected()
+        }
+        keyboards.start()
+        elecom.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
+        elecom.onStatusChanged = { [weak self] status in self?.store.elecomStatus = status }
+        elecom.start()
+        // macOS's own scroll direction changed: only mice that follow a chosen direction need rewriting.
+        SystemScrolling.shared.onChange = { [weak self] _ in
+            guard let self else { return }
+            let affected = self.config.deviceSettings.filter { $0.value.scrollDirection.map { $0 != .followSystem } ?? false }.keys
+            self.logitech.reapplySettings(only: Set(affected.map { DeviceKind($0) }))
+        }
+        AppearanceMode.apply()
+        // A plain `kill` or Ctrl-C should still hand the Logitech controls back, so they are
+        // not left dead until the device next sleeps.
+        for sig in [SIGTERM, SIGINT] {
+            signal(sig, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            signalSources.append(source)
+        }
+        tap.start()
+
+        if startInProbeMode { setProbing(true) }
+        if let path = snapshotSettingsPath {
+            DispatchQueue.main.async { [weak self] in self?.openSettings() }
+            // PERCH_SNAPSHOT_HEIGHT makes the window taller first, to see content below the fold.
+            if let h = ProcessInfo.processInfo.environment["PERCH_SNAPSHOT_HEIGHT"].flatMap(Double.init) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                    if let w = NSApp.windows.first(where: { $0.title.contains("Perch") }) {
+                        var f = w.frame; f.size.height = h; f.origin.y = max(0, f.origin.y - (h - w.frame.height))
+                        w.setFrame(f, display: true)
+                    }
+                }
+            }
+            // PERCH_SNAPSHOT_DELAY waits longer, for devices that take a while to answer.
+            let delay = ProcessInfo.processInfo.environment["PERCH_SNAPSHOT_DELAY"].flatMap(Double.init) ?? 2.5
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                Task { @MainActor in
+                    _ = await WindowSnapshot.capture(titleContains: "Perch", to: path)
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
+        if syncTest { runSyncTest(); return }
+        if healthTest {
+            // --health-test: listen to the mice for 8 seconds (move one), report each one's rate, and read Bluetooth batteries.
+            Task { @MainActor in
+                Log.info("health test: listening to every mouse for 8 seconds")
+                HealthService.shared.startPollingTest(seconds: 8)
+                try? await Task.sleep(for: .seconds(9.5))
+                switch HealthService.shared.probe {
+                case .done(let heard):
+                    for r in heard { Log.info("health test: \(r.name) over \(r.transport.isEmpty ? "?" : r.transport): \(r.reports) reports, " + (r.result.map { String(format: "%.0f Hz, median %.2f ms, p99 %.1f ms, late %.0f%%", $0.hertz, $0.medianMilliseconds, $0.p99Milliseconds, $0.lateShare * 100) } ?? "too few to rate")) }
+                case .failed(let why): Log.info("health test: \(why)")
+                default: Log.info("health test: no result")
+                }
+                if let secs = CommandLine.arguments.firstIndex(of: "--keys-for").flatMap({ Int(CommandLine.arguments[$0 + 1]) }), let kb = DeviceKind.allCases.first(where: { $0.isKeyboard && $0.rawValue == "kbd-4f57-4110" }) {
+                    Log.info("health test: counting presses on \(kb.title) for \(secs) s with a throwaway counter (totals only)")
+                    let t = await HealthService.shared.testKeyCounting(kb, seconds: Double(secs))
+                    Log.info("health test: counted \(t.presses) presses on \(t.distinct) different keys; \(t.chatter) looked like bounces")
+                }
+                Log.info("health test: Bluetooth batteries macOS reports: \(BluetoothBattery.readings().map { "\($0.name) \($0.percent)%" })")
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if keyboardTest {
+            keyboards.start()
+            Task { @MainActor in
+                for _ in 0..<40 where !(keyboards.boards.first.map { !$0.loading && $0.keymap != nil } ?? false) { try? await Task.sleep(for: .seconds(0.25)) }
+                guard let board = keyboards.boards.first, let map = board.keymap else {
+                    Log.info("keyboard test: no keyboard read (unknown=\(keyboards.unknown.count))"); NSApp.terminate(nil); return
+                }
+                Log.info("keyboard test: \(board.definition.name) v\(board.protocolVersion) \(map.layers) layers \(map.rows)x\(map.cols), \(board.macroCount) macros (\(board.macroBufferSize) bytes), options \(board.layoutOptions)")
+                Log.info("keyboard test: layer 0 row 0: " + (0..<8).compactMap { map.code(layer: 0, row: 0, col: $0) }.map { String(format: "%04X=%@", $0, QMKKeycode.label($0, custom: board.customNames).main) }.joined(separator: " "))
+                // PERCH_LAYOUT_ONLY: change nothing. Export the layout, check it reads back, and load the same file onto the
+                // keyboard, which must find nothing to change. Macro text is never logged, only whether it matched.
+                if ProcessInfo.processInfo.environment["PERCH_LAYOUT_ONLY"] != nil {
+                    do {
+                        let text = try board.layoutText(includeMacros: false)
+                        let file = try VIALayoutFile.read(Data(text.utf8))
+                        let unnamed = file.layers.joined().filter { $0.hasPrefix("0x") }
+                        Log.info("layout test: exported \(file.layers.count) layers of \(file.layers.first?.count ?? 0) keys, \(file.encoders?.count ?? 0) knobs, \(unnamed.count) keys VIA has no name for \(Set(unnamed).sorted().prefix(6))")
+                        if let path = ProcessInfo.processInfo.environment["PERCH_LAYOUT_SAVE"] { try text.write(toFile: path, atomically: true, encoding: .utf8) }
+                        let fullText = try board.layoutText(includeMacros: true)
+                        let full = try VIALayoutFile.read(Data(fullText.utf8))
+                        let resolved = try full.resolve(vendorID: board.vendorID, productID: board.productID, current: map, macroCount: board.macroCount,
+                                                        encoderCount: board.definition.encoderCount, includeMacros: true)
+                        Log.info("layout test: keys read back from names identical: \(resolved.keymap == map); macros read back from their text identical: \(resolved.macros == board.macros)")
+                        let plain: String = await withCheckedContinuation { c in
+                            board.applyLayout(Data(text.utf8), includeMacros: false) { c.resume(returning: (try? $0.get()) ?? "failed") }
+                        }
+                        Log.info("layout test: loading the keys back: \(plain)")
+                        let withMacros: String = await withCheckedContinuation { c in
+                            board.applyLayout(Data(fullText.utf8), includeMacros: true) { c.resume(returning: (try? $0.get()) ?? "failed") }
+                        }
+                        Log.info("layout test: loading keys and macros back: \(withMacros)")
+                    } catch { Log.info("layout test: \(error.localizedDescription)") }
+                    NSApp.terminate(nil); return
+                }
+                // PERCH_HISTORY_ONLY: exercise the history on the real keyboard using only the spare layer 3. Save a snapshot,
+                // change one key, see the difference, restore from the snapshot, and require the keyboard to read back the same.
+                if ProcessInfo.processInfo.environment["PERCH_HISTORY_ONLY"] != nil {
+                    for _ in 0..<120 where board.menusLoading { try? await Task.sleep(for: .seconds(0.25)) }
+                    try? await Task.sleep(for: .seconds(2))
+                    let history = ConfigHistory.shared, kind = board.kind
+                    let existing = Set(history.snapshots(for: kind).map(\.id))
+                    history.saveByHand(kind, note: "history test: before")
+                    guard let mine = history.snapshots(for: kind).first(where: { $0.note == "history test: before" }), let now = history.current(for: kind) else {
+                        Log.info("history test: could not save or read a snapshot"); NSApp.terminate(nil); return
+                    }
+                    Log.info("history test: saved a snapshot (\(history.snapshots(for: kind).count) kept); differs from now by \(SnapshotDiff.between(now, mine, naming: history.naming(for: kind)).count)")
+                    let original = map.code(layer: 3, row: 0, col: 0) ?? 1
+                    board.setKey(layer: 3, row: 0, col: 0, code: 0x0004)
+                    try? await Task.sleep(for: .seconds(1.5))
+                    let changes = SnapshotDiff.between(history.current(for: kind)!, mine, naming: history.naming(for: kind))
+                    Log.info("history test: after changing one key the snapshot differs by \(changes.count): \(changes.map(\.text))")
+                    let report = await history.restore(mine, kind: kind)
+                    Log.info("history test: restore: \(report.summary) remaining \(report.remaining.map(\.text))")
+                    Log.info(String(format: "history test: layer 3 key reads 0x%04X (was 0x%04X)", board.keymap?.code(layer: 3, row: 0, col: 0) ?? 0xFFFF, original))
+                    // Leave no test snapshots behind.
+                    for s in history.snapshots(for: kind) where !existing.contains(s.id) && (s.note?.hasPrefix("history test") == true || s.note?.hasPrefix("Before restoring") == true) { history.delete(s) }
+                    Log.info("history test: \(history.snapshots(for: kind).count) snapshots kept after cleaning up")
+                    NSApp.terminate(nil); return
+                }
+                let menuOnly = ProcessInfo.processInfo.environment["PERCH_MENU_ONLY"] != nil      // skip the key and macro checks
+                if !menuOnly {
+                // The spare layer: layer 3, first key, normally transparent. Make it an A, read it back, put it back.
+                let before = map.code(layer: 3, row: 0, col: 0) ?? 1
+                board.setKey(layer: 3, row: 0, col: 0, code: 0x0004)
+                try? await Task.sleep(for: .seconds(1))
+                board.load()
+                for _ in 0..<40 where board.loading { try? await Task.sleep(for: .seconds(0.25)) }
+                try? await Task.sleep(for: .seconds(1))
+                Log.info(String(format: "keyboard test: after write, layer 3 key reads 0x%04X (was 0x%04X)", board.keymap?.code(layer: 3, row: 0, col: 0) ?? 0xFFFF, before))
+                board.setKey(layer: 3, row: 0, col: 0, code: before)
+                try? await Task.sleep(for: .seconds(1))
+                board.load()
+                for _ in 0..<40 where board.loading { try? await Task.sleep(for: .seconds(0.25)) }
+                try? await Task.sleep(for: .seconds(1))
+                Log.info(String(format: "keyboard test: restored, layer 3 key reads 0x%04X; backup %@", board.keymap?.code(layer: 3, row: 0, col: 0) ?? 0xFFFF, board.backupURL?.lastPathComponent ?? "none"))
+                // Macros: put a test macro in the empty slot M1, read it back, then put everything back exactly.
+                // Nothing about the macros' contents is logged, only whether they match.
+                let original = board.macros
+                if original.count > 1, original[1].isEmpty {
+                    var changed = original
+                    changed[1] = [.text("perch macro test"), .tap(0x28), .delay(300)]
+                    let wrote: String? = await withCheckedContinuation { c in board.saveMacros(changed) { c.resume(returning: $0) } }
+                    Log.info("keyboard test: macro write \(wrote ?? "ok"); M1 reads back as written: \(board.macros.count > 1 && board.macros[1] == changed[1]); others untouched: \(Array(board.macros.enumerated()).allSatisfy { $0.offset == 1 || $0.element == original[$0.offset] })")
+                    let back: String? = await withCheckedContinuation { c in board.saveMacros(original) { c.resume(returning: $0) } }
+                    Log.info("keyboard test: macros restored \(back ?? "ok"); identical to before: \(board.macros == original)")
+                } else {
+                    Log.info("keyboard test: skipped the macro check (slot M1 is not empty)")
+                }
+                }
+                // The keyboard's own menus: read every value, then nudge one underglow brightness by a single step, read it
+                // back and put it back.
+                try? await Task.sleep(for: .seconds(1))
+                for _ in 0..<120 where board.menusLoading { try? await Task.sleep(for: .seconds(0.25)) }
+                let controls = board.settingControls
+                Log.info("keyboard test: read \(board.menuValues.count) of \(controls.count) menu values")
+                if ProcessInfo.processInfo.environment["PERCH_MENU_PROBE"] != nil {
+                    Log.info("keyboard test: values " + board.menuValues.sorted { $0.key < $1.key }.map { "\($0.key.replacingOccurrences(of: "id_", with: ""))=\($0.value)" }.joined(separator: ", "))
+                }
+                if let control = controls.first(where: { $0.address?.name == "id_qmk_custom_rgblight_brightness" }),
+                   let original = board.menuValues["id_qmk_custom_rgblight_brightness"] {
+                    let nudged = original > 10 ? original - 10 : original + 10
+                    if let target = ProcessInfo.processInfo.environment["PERCH_MENU_RESTORE"].flatMap(Int.init) {
+                        let wrote = await board.settleMenuValue(control, target: target)
+                        Log.info("keyboard test: settled the value on \(target): \(wrote == -1 ? "already reads as that, left alone" : "wrote \(wrote.map(String.init) ?? "nothing that reads back as that")")")
+                        NSApp.terminate(nil); return
+                    }
+                    if ProcessInfo.processInfo.environment["PERCH_MENU_PROBE"] != nil {
+                        let nudgeResult = await board.probeMenuWrite(control, to: nudged, save: true)
+                        Log.info("keyboard test: probe nudge " + nudgeResult)
+                        let restoreResult = await board.probeMenuWrite(control, to: original, save: true)
+                        Log.info("keyboard test: probe restore " + restoreResult)
+                        NSApp.terminate(nil); return
+                    }
+                    board.setMenuValue(control, nudged)
+                    try? await Task.sleep(for: .seconds(1.2))
+                    board.loadMenuValues()
+                    for _ in 0..<120 where board.menusLoading { try? await Task.sleep(for: .seconds(0.25)) }
+                    Log.info("keyboard test: menu write: original \(original), wrote \(nudged), read back \(board.menuValues["id_qmk_custom_rgblight_brightness"] ?? -1)")
+                    // The keyboard scales some values a little, so put it back with a write that reads back as the original.
+                    let settled = await board.settleMenuValue(control, target: original)
+                    board.loadMenuValues()
+                    for _ in 0..<120 where board.menusLoading { try? await Task.sleep(for: .seconds(0.25)) }
+                    Log.info("keyboard test: menu value restored: \(board.menuValues["id_qmk_custom_rgblight_brightness"] == original) (\(settled == nil ? "no write found" : "ok"))")
+                    board.flushMenuSaves()
+                    try? await Task.sleep(for: .seconds(1))
+                } else {
+                    Log.info("keyboard test: no underglow brightness control to test")
+                }
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if let a = lookupTestArgs, a.count == 5 {
+            let request = MouseLookupRequest(maker: a[1], name: a[0], vendorID: Int(a[2], radix: 16) ?? 0,
+                                             productID: Int(a[3], radix: 16) ?? 0, buttonCount: Int(a[4]) ?? 5)
+            Task { @MainActor in
+                Log.info("lookup method: \(MouseLookupClient.availableMethod())")
+                do {
+                    let r = try await MouseLookupClient.lookup(request)
+                    Log.info("lookup result: name=\(r.name) maker=\(r.maker) confidence=\(r.confidence) images=\(r.images.map(\.url.absoluteString)) buttons=\(r.buttonNames) summary=\(r.summary)")
+                    for (i, image) in r.images.enumerated() {
+                        do {
+                            let d = try await MouseLookupClient.fetchImage(image.url)
+                            let report = PhotoPrep.cgImage(d).map { PhotoAnalysis.analyze($0) }
+                            Log.info("image \(i + 1): \(d.count) bytes, objects=\(report?.significantCount ?? -1), oneMouse=\(report?.looksLikeOneMouse ?? false) \(image.url.absoluteString)")
+                            if let dir = ProcessInfo.processInfo.environment["PERCH_LOOKUP_SAVE"] {
+                                try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+                                try? d.write(to: URL(fileURLWithPath: dir).appendingPathComponent("candidate-\(i + 1).bin"))
+                            }
+                        } catch { Log.info("image \(i + 1) failed: \(error.localizedDescription) \(image.url.absoluteString)") }
+                    }
+                } catch { Log.info("lookup failed: \(error.localizedDescription)") }
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if let path = snapshotSheetPath {
+            let sample = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6,
+                                       hasScrollWheel: true, transport: "USB")
+            let view: AnyView
+            if snapshotSheetKind == "approval" {
+                let result = MouseLookupResult(name: "Acme Rodent 3 Pro", maker: "Acme", summary: "Wireless ergonomic mouse with six buttons.",
+                                               confidence: "medium", images: [.init(url: URL(string: "https://example.com/a.png")!, page: URL(string: "https://example.com/p")!, note: "Top view")],
+                                               buttonNames: ["Left click", "Right click", "Wheel click", "Back", "Forward", "DPI"])
+                view = AnyView(MouseLookupApproval(result: result, apply: { _, _, _ in }, cancel: {}))
+            } else {
+                view = AnyView(MouseSetupSheet(store: store, detected: sample, editing: nil) {})
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view.interfaceFontRoot()))
+            window.title = "Perch Sheet Test"
+            window.styleMask = [.titled, .closable]
+            window.center()
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                Task { @MainActor in
+                    _ = await WindowSnapshot.capture(titleContains: "Sheet Test", to: path)
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
+        if let path = snapshotWelcomePath {
+            DispatchQueue.main.async { [weak self] in self?.welcome.show() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                Task { @MainActor in
+                    _ = await WindowSnapshot.capture(titleContains: "Welcome", to: path)
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
+        if let path = demoGesturePath {
+            let trigger = Trigger(.hidBit, 3)
+            let spec = GestureSpec(actions: [
+                "tap": ActionSpec(.mouseClick, button: 3),
+                "up": ActionSpec(.system, systemAction: "missionControl"),
+                "right": ActionSpec(.shortcut, keyCode: 124, modifiers: ["control"], preset: "spaceRight"),
+            ])
+            let e = Engine(config: AppConfig(bindings: [ButtonBinding(trigger, ActionSpec(.gesture, gesture: spec))]))
+            demoEngine = e
+            if let screen = NSScreen.main {
+                CGWarpMouseCursorPosition(CGPoint(x: screen.frame.midX, y: screen.frame.height / 2))
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                e.trigger(trigger, down: true)
+                for _ in 0..<32 { e.rawMotion(dx: 5, dy: 0) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
+                Task { @MainActor in _ = await WindowSnapshot.captureOverlay(to: path) }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) {
+                e.cancelEverything()
+                NSApp.terminate(nil)
+            }
+            return
+        }
+        if runSelfTest {
+            // Nothing from the real app may act on the self-test's synthetic input.
+            let test = SelfTest()
+            selfTest = test
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                test.run { passed, failed in
+                    Log.info("selftest finished: \(passed) passed, \(failed) failed")
+                    NSApp.terminate(nil)
+                }
+            }
+            return
+        }
+        if openSettingsOnLaunch { DispatchQueue.main.async { [weak self] in self?.openSettings() } }
+        if let kind = previewOnLaunch {
+            let fixed: CGPoint? = previewAtMenuBar
+                ? NSScreen.screens.first.map { CGPoint(x: $0.frame.minX + 520, y: $0.frame.maxY - 11) }
+                : nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.engine.preview(kind, at: fixed) }
+            if let overlayPath = snapshotOverlayPath {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                    Task { @MainActor in _ = await WindowSnapshot.captureOverlay(to: overlayPath, at: fixed) }
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4.5) { NSApp.terminate(nil) }
+        }
+
+        if previewOnLaunch == nil, !openSettingsOnLaunch, WelcomeWindowController.shouldShowAtLaunch {
+            DispatchQueue.main.async { [weak self] in self?.welcome.show() }
+        }
+
+        healthTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.health() }
+        Log.info("started; config at \(AppDelegate.configURL.path)")
+    }
+
+    /// Opening Perch again (from Finder or Spotlight) while it is already running shows the settings.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { openSettings() }
+        return true
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
+        engine.cancelEverything()   // lift any held shortcut and remove overlays
+        engine.ensurePointerAttached()
+        tap.stop()
+        hid.stop()
+        standardMouse.stop()
+        mouseWatcher.stop()
+        keyboards.stop()
+        elecom.stop()
+        // Hand every Logitech control back, or buttons we took over would stay dead until the
+        // device next sleeps.
+        logitech.stop()
+    }
+
+    /// Which Logitech controls need taking over: every one with a real binding anywhere that
+    /// applies to this model. A control with a gesture also wants its raw movement.
+    private func controlsToTakeOver(for kind: DeviceKind) -> [Int: Bool] {
+        var plan: [Int: Bool] = [:]
+        let lists = [config.bindings] + config.profiles.filter { $0.device == nil || $0.device == kind }.map(\.bindings)
+        for b in lists.joined() where b.trigger.kind == .control && b.action.kind != .passthrough {
+            plan[b.trigger.value] = (plan[b.trigger.value] ?? false) || b.action.kind == .gesture
+        }
+        return plan
+    }
+
+    /// Log permission state at launch and whenever it changes, so a missing grant
+    /// shows up in the log instead of needing a guess.
+    private func logPermissions() {
+        let line = "permissions: accessibility=\(Permissions.accessibility ? "granted" : "NOT granted"), "
+            + "inputMonitoring=\(Permissions.describe(Permissions.inputMonitoring)), "
+            + "screenRecording=\(Permissions.screenRecording ? "granted" : "NOT granted"), "
+            + "tap=\(tap.isRunning ? "running" : "not running")"
+        if line != lastPermissionLine {
+            lastPermissionLine = line
+            Log.info(line)
+        }
+    }
+
+    private func health() {
+        defer { logPermissions() }
+        store.logitechSummaries = logitech.summaries
+        store.gHubRunning = LogitechService.gHubRunning()
+        let optionsPlus = LogitechService.optionsPlusRunning()
+        if optionsPlus != store.optionsPlusRunning {
+            store.optionsPlusRunning = optionsPlus
+            if optionsPlus { Log.info("warning: Logi Options+ is running; it takes over the same Logitech buttons as Perch") }
+        }
+        let summaries = hid.deviceSummaries
+        store.deviceSummary = hid.isOpen
+            ? (summaries.first.map { $0 + (summaries.count > 1 ? " (+\(summaries.count - 1) more)" : "") } ?? "No ELECOM device found")
+            : "Waiting for Input Monitoring"
+        if tap.isRunning {
+            tap.ensureEnabled()
+        } else if Permissions.accessibility {
+            tap.stop()
+            tap.start()
+        }
+        if !hid.isOpen, Permissions.inputMonitoring == kIOHIDAccessTypeGranted {
+            Log.info("Input Monitoring now granted; reopening HID")
+            hid.restart()
+        }
+    }
+
+    // MARK: Config
+
+    /// An older "reverse the scroll wheel" switch becomes a stated direction, worked out from how macOS is
+    /// set now (reversing natural scrolling is traditional scrolling, and the other way round).
+    static func migrateScrollDirection(_ config: inout AppConfig) -> Bool {
+        var changed = false
+        for (key, var s) in config.deviceSettings where s.reverseVerticalScroll == true && s.scrollDirection == nil {
+            s.scrollDirection = SystemScrolling.read() ? .traditional : .natural
+            s.reverseVerticalScroll = nil
+            s.reverseHorizontalScroll = nil
+            config.deviceSettings[key] = s
+            changed = true
+            Log.info("scroll direction for \(key): the old reverse switch became \(s.scrollDirection?.rawValue ?? "")")
+        }
+        return changed
+    }
+
+    /// A small dot beside the menu-bar icon while a new mouse is waiting to be set up.
+    private func updateBadge() {
+        let waiting = !store.pendingMice.isEmpty
+        statusItem?.button?.attributedTitle = waiting
+            ? NSAttributedString(string: " ●", attributes: [.foregroundColor: NSColor.controlAccentColor, .font: NSFont.systemFont(ofSize: 8)])
+            : NSAttributedString(string: "")
+    }
+
+    /// Every mouse Perch could manage that is on the Mac now: from USB, plus Logitech ones found over HID++.
+    /// USB vendor-product keys of everything that is a keyboard: VIA boards plugged in now, and any Perch has registered.
+    private var keyboardIDs: Set<String> {
+        var ids = keyboards.viaIDs
+        for kind in DeviceCatalog.shared.registeredKinds where kind.isKeyboard {
+            if let t = kind.traits { ids.insert(KeyboardDefinitions.key(t.vendorID, t.productID)) }
+        }
+        return ids
+    }
+
+    private func refreshDetected() {
+        // A keyboard with mouse keys also presents a mouse interface. It is a keyboard, so it is never offered as a mouse.
+        let ids = keyboardIDs
+        let mice = usbMice.filter { !ids.contains(KeyboardDefinitions.key($0.vendorID, $0.productID)) }
+        store.forgetIgnoredKeyboards(ids: ids)
+        store.detectedMice = mice + logitechMice
+        // Registered Logitech mice found over HID++ count as connected through the Logitech service.
+        genericKinds = Set(mice.map(\.kind).filter { DeviceCatalog.shared.traits(for: $0) != nil })
+        refreshConnected()
+    }
+
+    /// One launch's worth of sync, headless: PERCH_SYNC_URL / _USER (password in PERCH_SYNC_PASSWORD), optionally PERCH_SYNC_CHOICE
+    /// (merge, synced, mine) for a first sync and PERCH_SYNC_RESOLVE (mine, theirs) for conflicts. State is kept under
+    /// PERCH_REGISTRY_DIR, so running it again behaves like the next launch of the same Mac.
+    private func runSyncTest() {
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(6))      // let the keyboards be read first
+            let env = ProcessInfo.processInfo.environment
+            let sync = SyncService.shared
+            // Backups first (PERCH_BACKUP_DIR, PERCH_BACKUP_NOW, PERCH_BACKUP_PASSPHRASE, PERCH_RESTORE_FILE, PERCH_RESTORE_PASSPHRASE).
+            let backup = BackupService.shared
+            if let dir = env["PERCH_BACKUP_DIR"] { backup.setFolder(URL(fileURLWithPath: dir, isDirectory: true)) }
+            // Passphrase and macro switches: PERCH_TEST_FAKE_MACROS plants a keyboard with a macro in History, PERCH_BACKUP_INCLUDE_MACROS
+            // turns the setting on, _SAVE_PASSPHRASE keeps one in the Keychain (use PERCH_KEYCHAIN_SUFFIX so the real item is untouched),
+            // _FORGET_PASSPHRASE removes it, and PERCH_BACKUP_AUTO runs the daily backup.
+            if env["PERCH_TEST_FAKE_MACROS"] != nil {
+                let kind = DeviceKind("kbd-4f57-4110")
+                DeviceCatalog.shared.register(DeviceTraits(name: "Test Keyboard", vendorID: 0x4F57, productID: 0x4110, family: .keyboard), as: kind)
+                let state = KeyboardState(vendorID: 0x4F57, productID: 0x4110, protocolVersion: 12, layers: 1, rows: 1, cols: 2, codes: [4, 5], macroCount: 1, macros: Data("hunter2 password".utf8))
+                ConfigHistory.shared.record(DeviceSnapshot(deviceID: kind.rawValue, deviceName: "Test Keyboard", reason: .manual, keyboard: state), force: true)
+                DeviceRegistryStore.save()       // a real keyboard stays registered between launches, so the next launch knows it from the start
+            }
+            if env["PERCH_BACKUP_INCLUDE_MACROS"] != nil { backup.setIncludeMacros(true) }
+            if let phrase = env["PERCH_BACKUP_SAVE_PASSPHRASE"] { print("SYNC-TEST passphrase saved=\(backup.savePassphrase(phrase))") }
+            if env["PERCH_BACKUP_FORGET_PASSPHRASE"] != nil { backup.forgetPassphrase(); print("SYNC-TEST passphrase forgotten, saved=\(backup.hasSavedPassphrase)") }
+            if env["PERCH_BACKUP_AUTO"] != nil {
+                backup.setAutomatic(true)       // runs the daily backup if today has none
+                print("SYNC-TEST automatic backup error=\(backup.lastError ?? "none") files=\(backup.files.map(\.name))")
+            }
+            if env["PERCH_BACKUP_NOW"] != nil {
+                do { let url = try backup.backUp(passphrase: env["PERCH_BACKUP_PASSPHRASE"]); print("SYNC-TEST backup wrote \(url.lastPathComponent)") }
+                catch { print("SYNC-TEST backup FAILED \(error.localizedDescription)") }
+            }
+            if let file = env["PERCH_RESTORE_FILE"] {
+                do {
+                    let inspection = try backup.inspect(URL(fileURLWithPath: file))
+                    print("SYNC-TEST restore preview changed=\(inspection.preview.count(.changed)) added=\(inspection.preview.count(.added)) removed=\(inspection.preview.count(.removed)) hasMacros=\(inspection.bundle.hasMacros) keys=\(inspection.preview.entries.map(\.key))")
+                    let applied = try backup.restore(inspection, passphrase: env["PERCH_RESTORE_PASSPHRASE"])
+                    print("SYNC-TEST restore applied settingsChanged=\(applied.settingsChanged) names=\(applied.names) keyboardsWaiting=\(applied.keyboardsWaiting)")
+                } catch { print("SYNC-TEST restore FAILED \(error.localizedDescription)") }
+            }
+            guard let url = env["PERCH_SYNC_URL"], let user = env["PERCH_SYNC_USER"] else {
+                try? await Task.sleep(for: .seconds(1.5)); NSApp.terminate(nil); return
+            }
+            let report = await sync.test(address: url, user: user, password: "", headers: env["PERCH_SYNC_HEADERS"] ?? "")
+            for step in report.steps { print("SYNC-TEST step \(step.ok ? "ok  " : "FAIL") \(step.title): \(step.detail)") }
+            print("SYNC-TEST connection ok=\(report.ok) conditional=\(report.supportsConditionalWrites) summary=\(report.summary)")
+            guard report.ok else { NSApp.terminate(nil); return }
+            sync.saveConnection(folder: url, username: user, headers: env["PERCH_SYNC_HEADERS"] ?? "", password: nil, conditionalWrites: report.supportsConditionalWrites)
+            sync.setEnabled(true, runNow: false)
+            let choice: FirstSyncChoice? = ["merge": .merge, "synced": .useSyncedCopy, "mine": .useThisMac][env["PERCH_SYNC_CHOICE"] ?? ""]
+            await sync.syncNow(choice: choice)
+            if sync.status == .conflicts, let pick = ["mine": SyncChoice.mine, "theirs": .theirs][env["PERCH_SYNC_RESOLVE"] ?? ""] {
+                await sync.syncNow(resolutions: Dictionary(uniqueKeysWithValues: sync.conflicts.map { ($0.key, pick) }))
+            }
+            print("SYNC-TEST status=\(sync.status) detail=\(sync.detail ?? "-") conflicts=\(sync.conflicts.map(\.key)) waitingKeyboards=\(PendingKeyboards.shared.items.keys.sorted())")
+            try? await Task.sleep(for: .seconds(1.5))     // the config file is written half a second after a change
+            NSApp.terminate(nil)
+        }
+    }
+
+    private func refreshConnected() {
+        store.connectedDevices = elecomKinds.union(logitechKinds).union(genericKinds).union(keyboardKinds)
+    }
+
+    private func loadConfig() {
+        do {
+            let raw = try ConfigStore.loadOrCreate(at: AppDelegate.configURL)
+            var loaded = raw.removingRedundantBindings().migratedToPerDevice()
+            let migratedScroll = Self.migrateScrollDirection(&loaded)
+            store.onChange = nil              // loading is not an edit: do not save or re-apply
+            store.config = loaded
+            reattachStoreCallback()
+            if migratedScroll { persistNow() }
+            if loaded.version != raw.version {
+                // The file moved to the per-device format. Keep the old one beside it, once.
+                let backup = AppDelegate.configURL.deletingLastPathComponent().appendingPathComponent("config.before-per-device.json")
+                if !FileManager.default.fileExists(atPath: backup.path) {
+                    try? FileManager.default.copyItem(at: AppDelegate.configURL, to: backup)
+                }
+                persistNow()
+                Log.info("settings moved to per-device profiles (the old file is kept as \(backup.lastPathComponent))")
+            }
+        } catch {
+            // A syntax error must not overwrite the user's file. The first edit would save over it, so a copy is put
+            // aside first (once per run), and the log says where.
+            let url = AppDelegate.configURL
+            if FileManager.default.fileExists(atPath: url.path) {
+                let f = DateFormatter(); f.locale = Locale(identifier: "en_AU_POSIX"); f.dateFormat = "yyyyMMdd-HHmmss"
+                let aside = url.deletingLastPathComponent().appendingPathComponent("config.invalid-\(f.string(from: Date())).json")
+                if (try? FileManager.default.copyItem(at: url, to: aside)) != nil { Log.info("config error: the unreadable file is kept as \(aside.lastPathComponent)") }
+            }
+            Log.info("config error, using defaults for this run: \(error)")
+            store.onChange = nil
+            store.config = AppConfig.default.migratedToPerDevice()
+            reattachStoreCallback()
+            flash("Config error, see log")
+        }
+    }
+
+    /// Write device settings only when they changed, and a moment after the last change so a
+    /// slider being dragged does not send a write for every pixel.
+    private func deviceSettingsMayHaveChanged(_ cfg: AppConfig) {
+        // Only what is written to a device counts, and only for the device it changed on. Software-only settings (smooth scrolling,
+        // the wheel-flip switches) never reach the hardware: a mouse that is rewritten for nothing can click, buzz or beep.
+        let changed = DeviceSettings.devicesNeedingHardwareUpdate(from: lastDeviceSettings, to: cfg.deviceSettings)
+        lastDeviceSettings = cfg.deviceSettings
+        guard !changed.isEmpty else { return }
+        deviceSettingsPending.formUnion(changed)
+        deviceSettingsWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            let kinds = Set(self.deviceSettingsPending.map { DeviceKind($0) })
+            self.deviceSettingsPending = []
+            Log.info("device settings changed for \(kinds.map(\.rawValue).sorted().joined(separator: ", ")): sending them to those devices only")
+            self.logitech.reapplySettings(only: kinds)
+            if kinds.contains(.istPro) || kinds.contains(.huge) { self.elecom.apply() }
+        }
+        deviceSettingsWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
+
+    /// What decides which Logitech controls Perch takes over: the buttons you bound, and the thumb wheel's setting. Only a change to
+    /// those needs the devices told again, not every slider drag.
+    private struct DivertInputs: Equatable {
+        var bindings: [ButtonBinding]
+        var profiles: [BindingProfile]
+        var invertThumbWheel: [String: Bool]
+    }
+    private var lastDivertInputs: DivertInputs?
+
+    private func reapplyDivertsIfNeeded(_ cfg: AppConfig) {
+        let inputs = DivertInputs(bindings: cfg.bindings, profiles: cfg.profiles, invertThumbWheel: cfg.deviceSettings.compactMapValues { $0.invertThumbWheel })
+        guard inputs != lastDivertInputs else { return }
+        lastDivertInputs = inputs
+        logitech.reapply()
+    }
+
+    private func reattachStoreCallback() {
+        guard engine != nil else { return }
+        installStoreCallback()
+    }
+
+    /// What an edit sets off, wherever the edit came from (the settings window, a sync, a restore, "Reload config").
+    private func installStoreCallback() {
+        store.onChange = { [weak self] cfg in
+            self?.engine.apply(config: cfg)
+            self?.reapplyDivertsIfNeeded(cfg)
+            self?.deviceSettingsMayHaveChanged(cfg)
+            self?.scheduleSave()
+            MainActor.assumeIsolated { ConfigHistory.shared.configChanged(); SyncService.shared.configChanged() }
+        }
+    }
+
+    /// Write to disk half a second after the last edit, so dragging a slider does
+    /// not rewrite the file on every tick.
+    private func scheduleSave() {
+        saveWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.persistNow() }
+        saveWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: work)
+    }
+
+    private func persistNow() {
+        do {
+            try FileManager.default.createDirectory(
+                at: AppDelegate.configURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try ConfigStore.encode(config).write(to: AppDelegate.configURL, options: .atomic)
+        } catch {
+            Log.info("could not save config: \(error)")
+        }
+    }
+
+    // MARK: Menu
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        menu.addItem(header("Perch"))
+
+        // What is connected, with battery where the device reports it.
+        let logi = store.logitechStatuses
+        let elecom = DeviceKind.allCases.filter { !$0.isLogitech && store.connectedDevices.contains($0) }
+        if logi.isEmpty && elecom.isEmpty {
+            menu.addItem(info("No devices connected"))
+        }
+        for kind in elecom {
+            let m = info(kind.isBuiltIn ? "ELECOM \(kind.title)" : kind.title)
+            m.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil)
+            menu.addItem(m)
+        }
+        for status in logi {
+            var title = status.name
+            if let pct = status.batteryPercent { title += "  \(pct)%\(status.charging ? " (charging)" : "")" }
+            let m = info(title)
+            m.image = NSImage(systemSymbolName: status.kind?.symbol ?? "computermouse", accessibilityDescription: nil)
+            menu.addItem(m)
+        }
+        if store.optionsPlusRunning, !logi.isEmpty {
+            menu.addItem(info("Warning: Logi Options+ is running"))
+        }
+        // A mouse that is plugged in but not set up yet.
+        for mouse in store.pendingMice {
+            let m = item("New mouse found: \(mouse.name). Set up…", #selector(openSettings), symbol: "sparkles")
+            menu.addItem(m)
+        }
+
+        menu.addItem(.separator())
+        let enabled = item("Enabled", #selector(toggleEnabled))
+        enabled.state = engine.enabled ? .on : .off
+        menu.addItem(enabled)
+        let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
+        settings.keyEquivalent = ","
+        menu.addItem(settings)
+
+        // Only when something needs attention.
+        let missing = !Permissions.accessibility || Permissions.inputMonitoring != kIOHIDAccessTypeGranted
+        if missing || !tap.isRunning {
+            menu.addItem(.separator())
+            if !Permissions.accessibility { menu.addItem(info("Accessibility permission needed")) }
+            if Permissions.inputMonitoring != kIOHIDAccessTypeGranted { menu.addItem(info("Input Monitoring permission needed")) }
+            menu.addItem(item("Permissions…", #selector(requestPermissions), symbol: "lock.shield"))
+        }
+
+        menu.addItem(.separator())
+        menu.addItem(advancedMenu())
+        menu.addItem(.separator())
+        menu.addItem(item("Quit Perch", #selector(quit), symbol: "power"))
+    }
+
+    /// The tools that were once the whole menu: for testing and diagnosis.
+    private func advancedMenu() -> NSMenuItem {
+        let parent = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
+        parent.image = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: nil)
+        let menu = NSMenu()
+
+        menu.addItem(info("Accessibility: " + (Permissions.accessibility ? "granted" : "not granted")))
+        menu.addItem(info("Input Monitoring: " + Permissions.describe(Permissions.inputMonitoring)))
+        menu.addItem(info("Screen Recording: " + (Permissions.screenRecording ? "granted" : "not granted")))
+        menu.addItem(info("Event tap: " + (tap.isRunning ? "running" : "not running")))
+        menu.addItem(info("ELECOM HID: " + (hid.isOpen ? "open, \(hid.deviceCount) interface(s)" : "not open")))
+        for d in hid.deviceSummaries { menu.addItem(info("   " + d)) }
+        for conflict in runningConflicts() { menu.addItem(info("Warning: \(conflict) is running")) }
+        menu.addItem(.separator())
+
+        let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
+        slow.state = engine.isSlow ? .on : .off
+        menu.addItem(slow)
+        let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
+        let previewMenu = NSMenu()
+        for kind in EffectKind.allCases {
+            let m = item(kind.rawValue.capitalized, #selector(previewEffect(_:)))
+            m.representedObject = kind.rawValue
+            previewMenu.addItem(m)
+        }
+        preview.submenu = previewMenu
+        menu.addItem(preview)
+        menu.addItem(.separator())
+
+        let probe = item("Probe mode (log raw reports, no remapping)", #selector(toggleProbe))
+        probe.state = probing ? .on : .off
+        menu.addItem(probe)
+        menu.addItem(item("Open config file", #selector(openConfig), symbol: "doc.text"))
+        menu.addItem(item("Reload config", #selector(reloadConfig), symbol: "arrow.clockwise"))
+        menu.addItem(item("Open log folder", #selector(openLogs), symbol: "folder"))
+        parent.submenu = menu
+        return parent
+    }
+
+    private func header(_ title: String) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        i.isEnabled = false
+        return i
+    }
+
+    private func info(_ title: String) -> NSMenuItem { header(title) }
+
+    private func item(_ title: String, _ action: Selector, symbol: String? = nil) -> NSMenuItem {
+        let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
+        i.target = self
+        if let symbol { i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
+        return i
+    }
+
+    private func toggle(_ title: String, _ keyPath: WritableKeyPath<EffectSettings, Bool>) -> NSMenuItem {
+        let i = item(title, #selector(toggleSetting(_:)))
+        i.representedObject = keyPath
+        i.state = config.effects[keyPath: keyPath] ? .on : .off
+        return i
+    }
+
+    private func runningConflicts() -> [String] {
+        AppDelegate.conflictingApps.compactMap { app in
+            NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).isEmpty ? nil : app.name
+        }
+    }
+
+    // MARK: Actions
+
+    @objc private func toggleEnabled() {
+        engine.enabled.toggle()
+    }
+
+    /// The welcome window doubles as the permissions checklist.
+    @objc private func requestPermissions() {
+        welcome.show()
+    }
+
+    @objc private func setPointerMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let mode = PointerMode(rawValue: raw) else { return }
+        config.effects.pointerMode = mode
+    }
+
+    @objc private func toggleSetting(_ sender: NSMenuItem) {
+        guard let keyPath = sender.representedObject as? WritableKeyPath<EffectSettings, Bool> else { return }
+        config.effects[keyPath: keyPath].toggle()
+    }
+
+    @objc private func previewEffect(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String, let kind = EffectKind(rawValue: raw) else { return }
+        engine.preview(kind)
+    }
+
+    @objc private func toggleSlow() { engine.toggleSlowForTesting() }
+
+    @objc private func openSettings() {
+        settingsWindow.show(store: store, actions: SettingsActions(
+            preview: { [weak self] kind in self?.engine.preview(kind) },
+            playHaptic: { [weak self] pattern in self?.logitech.playHaptic(pattern) },
+            sendResolution: { [weak self] in self?.elecom.apply(force: true) },
+            saveOnboard: { [weak self] kind, save in
+                guard let self else { return .init(succeeded: false, lines: ["Perch is shutting down."]) }
+                return await self.logitech.updateOnboardProfile(for: kind) { profile in
+                    profile.buttons = save.buttons
+                    if let rate = save.reportRateIndex { profile.reportRateIndex = rate }
+                    if let dpi = save.dpi {
+                        var steps = profile.steps
+                        let i = min(profile.defaultStep, steps.count - 1)
+                        steps[i].x = dpi; steps[i].y = dpi
+                        profile.steps = steps
+                    }
+                }
+            },
+            testSlowPointer: { [weak self] in self?.engine.toggleSlowForTesting() },
+            openConfigFile: { [weak self] in self?.openConfig() },
+            revealConfigFile: {
+                NSWorkspace.shared.activateFileViewerSelecting([AppDelegate.configURL])
+            },
+            resetToDefaults: { [weak self] in
+                self?.engine.cancelEverything()
+                self?.config = AppConfig.default
+            }))
+    }
+
+    @objc private func toggleProbe() { setProbing(!probing) }
+
+    private func setProbing(_ on: Bool) {
+        probing = on
+        engine.mode = on ? .probe : .run
+        engine.cancelEverything()
+        hid.onReport = on ? { pid, name, reportID, bytes in
+            let hex = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+            Log.info(String(format: "hid report pid=0x%04X %@ id=%d [%@]", pid, name, reportID, hex))
+        } : nil
+        Log.info("probe mode \(on ? "ON: logging reports, remapping paused" : "OFF")")
+        flash(on ? "Probe on" : "Probe off")
+    }
+
+    @objc private func openConfig() {
+        _ = try? ConfigStore.loadOrCreate(at: AppDelegate.configURL)
+        NSWorkspace.shared.open(AppDelegate.configURL)
+    }
+
+    @objc private func reloadConfig() {
+        loadConfig()
+        deviceSettingsMayHaveChanged(config)       // what the reloaded file changed on a device is sent, and nothing else
+        engine.update(config: config)
+        flash("Config reloaded")
+    }
+
+    @objc private func openLogs() { NSWorkspace.shared.open(Log.directory) }
+
+    @objc private func quit() { NSApp.terminate(nil) }
+
+    // MARK: Status flash
+
+    private func flash(_ text: String) {
+        statusItem?.button?.title = " " + text
+        flashTimer?.invalidate()
+        flashTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+            self?.statusItem?.button?.title = ""
+        }
+    }
+}

@@ -1,0 +1,229 @@
+import AppKit
+import RemapperCore
+
+// Menu-bar agent: no Dock icon, no main window.
+// Flags:
+//   --probe   start in probe mode (log raw HID reports and tap events, no remapping)
+//   --stdout  also echo the log to the terminal
+//   --preview vignette|magnifier  show the effect for 3 s then quit (testing)
+//   --settings  open the settings window at launch
+
+// --login-item on|off|status: change or print the login item, then exit (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--login-item"), i + 1 < CommandLine.arguments.count {
+    switch CommandLine.arguments[i + 1] {
+    case "on": print(LaunchAtLogin.set(true) ?? "registered")
+    case "off": print(LaunchAtLogin.set(false) ?? "unregistered")
+    default: break
+    }
+    print("state: \(LaunchAtLogin.state)")
+    exit(0)
+}
+
+// --appearance system|light|dark: show the window in one mode without changing the preference (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--appearance"), i + 1 < CommandLine.arguments.count {
+    AppearanceMode.forced = AppearanceMode(rawValue: CommandLine.arguments[i + 1])
+}
+
+// --hidpp-probe: list what the connected Logitech devices can do (read-only), then exit.
+if CommandLine.arguments.contains("--hidpp-probe") {
+    HIDPPProbe().run()
+    exit(0)
+}
+
+// --hidpp-watch [seconds]: take over every Logitech control and print what you press (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--hidpp-watch") {
+    let seconds = (i + 1 < CommandLine.arguments.count ? Double(CommandLine.arguments[i + 1]) : nil) ?? 40
+    MainActor.assumeIsolated {
+        let service = LogitechService()
+        service.divertEverything = true
+        service.echo = { print($0); fflush(stdout) }
+        service.onMotion = { _, dx, dy in print(String(format: "  motion %.0f, %.0f", dx, dy)); fflush(stdout) }
+        service.start()
+        print("watching for \(Int(seconds)) s: press the buttons on your Logitech devices")
+        fflush(stdout)
+        CFRunLoopRunInMode(.defaultMode, seconds, false)
+        service.stop()
+        CFRunLoopRunInMode(.defaultMode, 1.0, false)      // let the hand-back finish
+    }
+    exit(0)
+}
+
+// --hidpp-haptic <pattern>: play one haptic pattern on a connected Spotlight 2 (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--hidpp-haptic"), i + 1 < CommandLine.arguments.count {
+    // A single pattern, or a comma list ("1,2,3") played two seconds apart.
+    let patterns = CommandLine.arguments[i + 1].split(separator: ",").compactMap { Int($0) }
+    MainActor.assumeIsolated {
+        let service = LogitechService()
+        service.echo = { print($0); fflush(stdout) }
+        service.start()
+        CFRunLoopRunInMode(.defaultMode, 4.0, false)
+        for pattern in patterns.isEmpty ? [17] : patterns {
+            print(">>> pattern \(pattern) NOW"); fflush(stdout)
+            service.playHaptic(pattern)
+            CFRunLoopRunInMode(.defaultMode, 2.5, false)
+        }
+        service.stop()
+    }
+    exit(0)
+}
+
+// --onboard-test dry|rewrite: read the Superstrike's onboard profile, save a backup copy, and (rewrite
+// only, with PERCH_ALLOW_ONBOARD_WRITE=1) write the very same bytes back to prove the write path.
+if let i = CommandLine.arguments.firstIndex(of: "--onboard-test"), i + 1 < CommandLine.arguments.count {
+    let mode = CommandLine.arguments[i + 1]
+    MainActor.assumeIsolated {
+        let service = LogitechService()
+        service.echo = { print($0); fflush(stdout) }
+        service.start()
+        CFRunLoopRunInMode(.defaultMode, 6.0, false)
+        var done = false
+        Task { @MainActor in
+            let rewrite = mode == "rewrite" && ProcessInfo.processInfo.environment["PERCH_ALLOW_ONBOARD_WRITE"] == "1"
+            if mode == "rewrite", !rewrite { print("rewrite needs PERCH_ALLOW_ONBOARD_WRITE=1; doing a dry run") }
+            let outcome = await service.updateOnboardProfile(for: .proX2Superstrike, dryRun: !rewrite, force: rewrite) { _ in }
+            print(outcome.succeeded ? "OK" : "FAILED")
+            outcome.lines.forEach { print("  " + $0) }
+            done = true
+        }
+        let deadline = Date().addingTimeInterval(120)
+        while !done, Date() < deadline { CFRunLoopRunInMode(.defaultMode, 0.1, false) }
+        service.stop()
+    }
+    exit(0)
+}
+
+// --elecom-cpi 500,1100,1500: send those IST Pro resolution stages and report what the mouse says.
+// Writes to the mouse, so it needs PERCH_ALLOW_ELECOM_WRITE=1 (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--elecom-cpi"), i + 1 < CommandLine.arguments.count {
+    let stages = CommandLine.arguments[i + 1].split(separator: ",").compactMap { Int($0) }
+    MainActor.assumeIsolated {
+        _ = NSApplication.shared
+        Log.echoToStdout = true
+        let service = ElecomService()
+        service.echo = { print($0); fflush(stdout) }
+        let allowed = ProcessInfo.processInfo.environment["PERCH_ALLOW_ELECOM_WRITE"] == "1"
+        // Without the flag the service is given nothing to send, so finding the mouse writes nothing.
+        service.settingsFor = { _ in DeviceSettings(cpiStages: allowed ? stages : nil) }
+        service.start()
+        CFRunLoopRunInMode(.defaultMode, 3.0, false)      // the mouse is found, and sent to once it has settled
+        print("routes: \(service.status.routes)")
+        if allowed {
+            service.apply(force: true)
+            CFRunLoopRunInMode(.defaultMode, 3.0, false)
+        } else {
+            print("not writing: set PERCH_ALLOW_ELECOM_WRITE=1")
+        }
+        print("status: \(service.status)")
+        service.stop()
+    }
+    exit(0)
+}
+
+// --prep-photo <in> <out.png>: run the photo preparation (trim, cut out of its background) on a file and exit (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--prep-photo"), i + 2 < CommandLine.arguments.count {
+    let url = URL(fileURLWithPath: CommandLine.arguments[i + 1])
+    if let raw = try? Data(contentsOf: url), let image = NSImage(data: raw), let tiff = image.tiffRepresentation,
+       let rep = NSBitmapImageRep(data: tiff), let png = rep.representation(using: .png, properties: [:]) {
+        let raw = CommandLine.arguments.contains("--raw")      // cut out without trimming first
+        let out = raw ? (PhotoPrep.cgImage(png).flatMap { PhotoPrep.cutOut($0) }.flatMap { PhotoPrep.png($0) } ?? png) : PhotoPrep.prepared(png, mainViewOnly: false)
+        try? out.write(to: URL(fileURLWithPath: CommandLine.arguments[i + 2]))
+        print("wrote \(out.count) bytes")
+    } else { print("could not read the photo") }
+    exit(0)
+}
+
+// --find-definition <name> <maker> <vendor hex> <product hex>: look a VIA definition up online and print what was found (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--find-definition"), i + 4 < CommandLine.arguments.count {
+    let a = CommandLine.arguments
+    let vendor = Int(a[i + 3], radix: 16) ?? 0, product = Int(a[i + 4], radix: 16) ?? 0
+    Task {
+        do {
+            let data = try await KeyboardDefinitionFinder.find(name: a[i + 1], maker: a[i + 2], vendorID: vendor, productID: product)
+            let def = try VIADefinition.decodeAny(data)
+            let keys = def.visibleKeys(options: [])
+            print("found: \(def.name) (shown as \(VIADefinition.displayName(vendorID: vendor, productID: product, definitionName: def.name))), matrix \(def.matrix.rows)x\(def.matrix.cols), \(keys.count) keys, \(def.encoderCount) knobs, \(def.menus.count) menus, \(def.customKeycodes?.count ?? 0) custom keys, \(def.optionChoiceCounts.count) layout option groups")
+        } catch { print("not found: \(error.localizedDescription)") }
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+
+// --system-action <name>: run one catalogue system action and exit (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--system-action"), i + 1 < CommandLine.arguments.count {
+    MainActor.assumeIsolated {
+        _ = NSApplication.shared
+        Log.echoToStdout = true
+        SystemActions.flash = { print("flash: \($0)"); fflush(stdout) }
+        SystemActions.run(CommandLine.arguments[i + 1])
+        CFRunLoopRunInMode(.defaultMode, 3.0, false)
+    }
+    exit(0)
+}
+
+// --scope-device istPro|huge and --scope-app <bundle id>: open the Buttons page on that scope (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--scope-device"), i + 1 < CommandLine.arguments.count {
+    SettingsStore.initialScope.device = DeviceKind(rawValue: CommandLine.arguments[i + 1])
+    SettingsStore.initialScopeForced = true
+    SettingsNavigation.initialDevice = DeviceKind(rawValue: CommandLine.arguments[i + 1])
+}
+if let i = CommandLine.arguments.firstIndex(of: "--device"), i + 1 < CommandLine.arguments.count {
+    SettingsNavigation.initialDevice = DeviceKind(rawValue: CommandLine.arguments[i + 1])     // open that device's settings
+}
+if let i = CommandLine.arguments.firstIndex(of: "--scope-app"), i + 1 < CommandLine.arguments.count {
+    SettingsStore.initialScope.app = CommandLine.arguments[i + 1]
+}
+
+// --font system|rounded|avenirNext|helveticaNeue|inter|geist|manrope|dmSans|jakarta: show one font (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--font"), i + 1 < CommandLine.arguments.count {
+    InterfaceFontStore.forced = InterfaceFont(rawValue: CommandLine.arguments[i + 1])
+}
+
+// The app object and its delegate live on the main actor.
+MainActor.assumeIsolated {
+    InterfaceFont.registerBundled()
+    let app = NSApplication.shared
+    let delegate = AppDelegate()
+    delegate.startInProbeMode = CommandLine.arguments.contains("--probe")
+    if let i = CommandLine.arguments.firstIndex(of: "--preview"), i + 1 < CommandLine.arguments.count {
+        delegate.previewOnLaunch = EffectKind(rawValue: CommandLine.arguments[i + 1])
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--snapshot-settings"), i + 1 < CommandLine.arguments.count {
+        delegate.snapshotSettingsPath = CommandLine.arguments[i + 1]
+    }
+    delegate.keyboardTest = CommandLine.arguments.contains("--keyboard-test")
+    delegate.healthTest = CommandLine.arguments.contains("--health-test")
+    delegate.syncTest = CommandLine.arguments.contains("--sync-test")
+    if let i = CommandLine.arguments.firstIndex(of: "--lookup"), i + 5 < CommandLine.arguments.count {
+        delegate.lookupTestArgs = Array(CommandLine.arguments[(i + 1)...(i + 5)])
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--snapshot-sheet"), i + 1 < CommandLine.arguments.count {
+        delegate.snapshotSheetPath = CommandLine.arguments[i + 1]
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--sheet"), i + 1 < CommandLine.arguments.count {
+        delegate.snapshotSheetKind = CommandLine.arguments[i + 1]
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
+        delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
+    }
+    // --page home|general|settings|buttons|effects (the last three need --device, or --scope-device).
+    if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
+        let name = CommandLine.arguments[i + 1]
+        if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
+        if name == "general" { SettingsNavigation.initialGeneral = true }
+        if name == "backup" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialBackup = true }
+        if name == "home" || name == "devices" { SettingsNavigation.initialDevice = nil }
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--snapshot-overlay"), i + 1 < CommandLine.arguments.count {
+        delegate.snapshotOverlayPath = CommandLine.arguments[i + 1]
+    }
+    if let i = CommandLine.arguments.firstIndex(of: "--demo-gesture"), i + 1 < CommandLine.arguments.count {
+        delegate.demoGesturePath = CommandLine.arguments[i + 1]
+    }
+    delegate.runSelfTest = CommandLine.arguments.contains("--selftest")
+    delegate.previewAtMenuBar = CommandLine.arguments.contains("--preview-menubar")
+    delegate.openSettingsOnLaunch = CommandLine.arguments.contains("--settings")
+    Log.echoToStdout = CommandLine.arguments.contains("--stdout")
+    app.delegate = delegate
+    app.setActivationPolicy(.accessory)
+    app.run()
+}

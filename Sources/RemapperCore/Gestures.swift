@@ -1,0 +1,128 @@
+import Foundation
+
+/// A swipe direction on screen. Raw mouse counts have y growing downwards, so "up" is
+/// negative y.
+public enum GestureDirection: String, Codable, CaseIterable, Sendable {
+    case up, down, left, right
+
+    public var title: String { rawValue.capitalized }
+    public var arrow: String {
+        switch self {
+        case .up: return "↑"
+        case .down: return "↓"
+        case .left: return "←"
+        case .right: return "→"
+        }
+    }
+}
+
+/// What a gesture button does: hold it, swipe the ball in one of four directions.
+///
+/// This is Logi's gesture button: four directions plus a plain press. With the trail off the
+/// action runs the moment the swipe is long enough, without waiting for the button to be let
+/// go. With the trail on, the swipe is previewed and runs on release.
+public struct GestureSpec: Codable, Equatable, Sendable {
+    public static let tapKey = "tap"
+
+    /// How far the ball has to travel, in raw counts, to count as a swipe.
+    public var threshold: Double
+    /// Hold the pointer still during the gesture (the swipe moves nothing on screen).
+    public var freezePointer: Bool
+    /// Show the trail and a floating label of what will happen, and run the action on release.
+    /// Off, the action runs as soon as the swipe is long enough.
+    public var showFeedback: Bool
+    /// Actions by key: "tap" (released without a swipe) and "up", "down", "left", "right".
+    public var actions: [String: ActionSpec]
+
+    public init(threshold: Double = 100, freezePointer: Bool = true, showFeedback: Bool = true,
+                actions: [String: ActionSpec] = [:]) {
+        self.threshold = threshold
+        self.freezePointer = freezePointer
+        self.showFeedback = showFeedback
+        self.actions = actions
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        threshold = try c.decodeIfPresent(Double.self, forKey: .threshold) ?? 100
+        freezePointer = try c.decodeIfPresent(Bool.self, forKey: .freezePointer) ?? true
+        showFeedback = try c.decodeIfPresent(Bool.self, forKey: .showFeedback) ?? true
+        actions = try c.decodeIfPresent([String: ActionSpec].self, forKey: .actions) ?? [:]
+        // Older files may carry a "sequences" list (multi-stroke patterns, since removed); it is ignored.
+    }
+
+    public func action(for direction: GestureDirection) -> ActionSpec? { actions[direction.rawValue] }
+    public var tapAction: ActionSpec? { actions[GestureSpec.tapKey] }
+}
+
+/// What a finished gesture amounts to.
+public enum GestureOutcome: Equatable, Sendable {
+    /// Released without a swipe.
+    case tap(ActionSpec?)
+    /// One clear swipe in a direction.
+    case swipe(GestureDirection, ActionSpec?)
+    /// Moved, but not decisively (a diagonal, or out and back): nothing happens.
+    case cancelled
+
+    public var action: ActionSpec? {
+        switch self {
+        case .tap(let a), .swipe(_, let a): return a
+        case .cancelled: return nil
+        }
+    }
+}
+
+/// Turns the raw ball movement during a gesture into a direction. Pure, so it is unit tested.
+///
+/// The direction is judged from the *net* movement so far, so swiping out and rolling back
+/// ends up as no direction at all, a cancel rather than an accidental swipe.
+public struct GestureRecognizer: Sendable {
+    /// How much larger the main axis has to be than the other for a direction to count.
+    public static let dominance = 1.5
+    /// A press moving less than this fraction of the threshold still counts as a tap.
+    public static let tapMovement = 0.5
+
+    public private(set) var netX = 0.0
+    public private(set) var netY = 0.0
+    /// The furthest the ball has been from where it began. Out and back is not a tap.
+    public private(set) var peak = 0.0
+    public var threshold: Double
+
+    public init(threshold: Double = 100) { self.threshold = threshold }
+
+    public mutating func reset() { netX = 0; netY = 0; peak = 0 }
+
+    /// Feed raw movement. Returns true when the direction (or the lack of one) changed.
+    @discardableResult
+    public mutating func move(dx: Double, dy: Double) -> Bool {
+        let before = direction
+        netX += dx; netY += dy
+        peak = max(peak, hypot(netX, netY))
+        return direction != before
+    }
+
+    /// The direction of a displacement if it is long and clear enough.
+    public static func direction(x: Double, y: Double, threshold: Double) -> GestureDirection? {
+        let ax = abs(x), ay = abs(y)
+        let major = max(ax, ay), minor = min(ax, ay)
+        guard major >= threshold, major >= minor * dominance else { return nil }
+        if ax >= ay { return x > 0 ? .right : .left }
+        return y > 0 ? .down : .up
+    }
+
+    /// The direction of the whole movement so far, if decisive.
+    public var direction: GestureDirection? {
+        GestureRecognizer.direction(x: netX, y: netY, threshold: threshold)
+    }
+
+    /// What this gesture means for `spec`, now or on release.
+    public func outcome(for spec: GestureSpec) -> GestureOutcome {
+        if let d = direction { return .swipe(d, spec.action(for: d)) }
+        // A press that barely moved is a tap. A big roll with no clear direction (a diagonal)
+        // is not a tap, or it would fire the tap action by accident.
+        if peak < threshold * GestureRecognizer.tapMovement {
+            return .tap(spec.tapAction)
+        }
+        return .cancelled
+    }
+}

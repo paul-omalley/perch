@@ -1,0 +1,126 @@
+import Foundation
+
+/// A keyboard as sync and backups carry it: its keys, knobs, lighting and settings. Never its macros, which can hold
+/// passwords (a backup can include them, but only inside a passphrase-protected file).
+public struct KeyboardSyncState: Codable, Equatable, Sendable {
+    public var name: String
+    public var vendorID: Int
+    public var productID: Int
+    public var protocolVersion: Int
+    public var layers: Int
+    public var rows: Int
+    public var cols: Int
+    public var codes: [UInt16]
+    public var layoutOptions: [Int]
+    public var encoders: [UInt16]?
+    public var menuValues: [String: Int]
+    public var keychron: KeychronSnapshot?
+
+    public init(name: String, state: KeyboardState) {
+        self.name = name; vendorID = state.vendorID; productID = state.productID; protocolVersion = state.protocolVersion
+        layers = state.layers; rows = state.rows; cols = state.cols; codes = state.codes; layoutOptions = state.layoutOptions
+        encoders = state.encoders; menuValues = state.menuValues; keychron = state.keychron
+    }
+
+    /// As a snapshot state (without macros), for comparing and restoring.
+    public func state(macros: Data? = nil, macroCount: Int = 0) -> KeyboardState {
+        KeyboardState(vendorID: vendorID, productID: productID, protocolVersion: protocolVersion, layers: layers, rows: rows, cols: cols, codes: codes,
+                      layoutOptions: layoutOptions, macroCount: macroCount, macros: macros, encoders: encoders, menuValues: menuValues, keychron: keychron)
+    }
+}
+
+/// What of a registered device travels: how it is named. Its ids, photo, pin positions and where it was learned from stay on each Mac,
+/// so two Macs that differ in those never keep overwriting each other.
+public struct RegistryItem: Codable, Equatable, Sendable {
+    public var name: String
+    public var maker: String
+    public var buttonNames: [String]
+    public init(name: String, maker: String, buttonNames: [String]) { self.name = name; self.maker = maker; self.buttonNames = buttonNames }
+}
+
+/// Perch's settings broken into named items: the unit that sync merges and a backup lists. One item is a device's settings, one
+/// app profile, one keyboard, and so on, so two Macs that changed different things merge without asking.
+///
+/// What is left out, and why: whether the app starts at login, the permissions it holds and window positions (each Mac's own);
+/// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
+/// history snapshots (they would grow without limit); and the sync password.
+public enum SyncItems {
+    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings"]
+
+    public static func profileKey(_ p: BindingProfile) -> String { "profile/\(p.device?.rawValue ?? "any")/\(p.app ?? "any")" }
+
+    /// Everything Perch holds that can travel, as items.
+    public static func items(config: AppConfig, registry: [String: DeviceTraits], keyboards: [String: KeyboardSyncState]) -> [String: JSONValue] {
+        var out: [String: JSONValue] = [:]
+        func put(_ key: String, _ value: some Encodable) { if let v = try? JSONValue.of(value) { out[key] = v } }
+        put("global/gate", config.gate); put("global/effects", config.effects); put("global/pointerSpeed", config.pointerSpeed)
+        put("global/scroll", config.scroll); put("global/bindings", config.bindings)
+        for (id, s) in config.deviceSettings where !s.isEmpty { put("device/\(id)/settings", s) }
+        for (id, o) in config.deviceOverrides where !o.isEmpty { put("device/\(id)/overrides", o) }
+        for p in config.profiles { put(profileKey(p), p) }
+        for (id, t) in registry { put("registry/\(id)", RegistryItem(name: t.name, maker: t.maker, buttonNames: t.buttonNames)) }
+        for (id, k) in keyboards { put("keyboard/\(id)", k) }
+        return out
+    }
+
+    /// Replace the synced parts of `config` with `items`. A global item that is missing is left as it is; a device or profile item
+    /// that is missing has been removed by the other side, so it is removed here too.
+    public static func apply(_ items: [String: JSONValue], to config: inout AppConfig) {
+        func read<T: Decodable>(_ key: String, _ type: T.Type) -> T? { items[key].flatMap { try? $0.decoded(T.self) } }
+        if let v = read("global/gate", GateConfig.self) { config.gate = v }
+        if let v = read("global/effects", EffectSettings.self) { config.effects = v }
+        if let v = read("global/pointerSpeed", PointerSpeedSettings.self) { config.pointerSpeed = v }
+        if let v = read("global/scroll", ScrollSettings.self) { config.scroll = v }
+        if let v = read("global/bindings", [ButtonBinding].self) { config.bindings = v }
+        var settings: [String: DeviceSettings] = [:], overrides: [String: DeviceOverrides] = [:], profiles: [BindingProfile] = []
+        for (key, value) in items.sorted(by: { $0.key < $1.key }) {
+            let parts = key.split(separator: "/", maxSplits: 2).map(String.init)
+            if parts.count == 3, parts[0] == "device" {
+                if parts[2] == "settings", let v = try? value.decoded(DeviceSettings.self) { settings[parts[1]] = v }
+                if parts[2] == "overrides", let v = try? value.decoded(DeviceOverrides.self) { overrides[parts[1]] = v }
+            } else if parts.first == "profile", let v = try? value.decoded(BindingProfile.self) { profiles.append(v) }
+        }
+        config.deviceSettings = settings; config.deviceOverrides = overrides; config.profiles = profiles
+    }
+
+    public static func registry(from items: [String: JSONValue]) -> [String: RegistryItem] {
+        var out: [String: RegistryItem] = [:]
+        for (key, value) in items where key.hasPrefix("registry/") {
+            if let t = try? value.decoded(RegistryItem.self) { out[String(key.dropFirst("registry/".count))] = t }
+        }
+        return out
+    }
+
+    public static func keyboards(from items: [String: JSONValue]) -> [String: KeyboardSyncState] {
+        var out: [String: KeyboardSyncState] = [:]
+        for (key, value) in items where key.hasPrefix("keyboard/") {
+            if let k = try? value.decoded(KeyboardSyncState.self) { out[String(key.dropFirst("keyboard/".count))] = k }
+        }
+        return out
+    }
+
+    /// An item's name in words, for a conflict or a preview. `deviceName` turns a device id into its name.
+    public static func title(_ key: String, deviceName: (String) -> String) -> String {
+        let parts = key.split(separator: "/", maxSplits: 2).map(String.init)
+        switch parts.first {
+        case "global":
+            switch parts.dropFirst().first {
+            case "gate": return "Effect activation (all mice)"
+            case "effects": return "Effects (all mice)"
+            case "pointerSpeed": return "Slow pointer (all mice)"
+            case "scroll": return "Scroll mode (all mice)"
+            default: return "Shared button settings"
+            }
+        case "device":
+            let name = parts.count > 1 ? deviceName(parts[1]) : "A device"
+            return parts.last == "overrides" ? "\(name): pointer and scroll" : "\(name): settings"
+        case "profile":
+            let name = parts.count > 1 && parts[1] != "any" ? deviceName(parts[1]) : "all mice"
+            let app = parts.count > 2 && parts[2] != "any" ? parts[2] : "every app"
+            return "Buttons for \(name) in \(app)"
+        case "registry": return "\(parts.count > 1 ? deviceName(parts[1]) : "A device") (its name and details)"
+        case "keyboard": return "\(parts.count > 1 ? deviceName(parts[1]) : "A keyboard") (keys, knobs and lighting)"
+        default: return key
+        }
+    }
+}

@@ -1,0 +1,40 @@
+# Peripheral software research (2026-10-17)
+
+Six research passes (gaming suites, keyboard firmware tools, macOS input utilities, creative control surfaces, cross-industry device software, analytics and device health) feeding one question: what would make Perch the best personal peripheral manager that can realistically be built on macOS. Findings are from web sources; **[V]** = seen in a source, **[U]** = inference or unverified. The ideas at the bottom are ours, not the sources'.
+
+## What every source agreed on
+
+- **People hate:** account walls, cloud profiles that vanish, heavy background agents (Options+ about 400-500 MB; G HUB about 120% CPU; iCUE and SignalRGB leaks), two apps fighting over one device, silent permission breakage, and "saved to the mouse" that is not really saved [V, anecdotal].
+- **January 2026:** an expired Logitech code-signing certificate stopped Options+ and G HUB launching on macOS, taking button, scroll and gesture remaps with it. Uninstalling would have erased customisations, and G HUB had no backup. This is the best argument for plain local files [V].
+- **People love:** per-app profile switching, shareable setups (Steam Input layouts, Wooting and HITS codes, Karabiner import links), live feedback on screen, settings that stay on the device, and tools that show exactly what they are about to change (Betaflight's "Show CLI" and `diff`).
+- **Open competitors to learn from, not ignore:** OpenLogi (Rust, local-first Options+ alternative, TOML settings, HID++ over IOKit; it conflicts with Options+ on one receiver) and Lazy Mouse (MX Master 3S over BLE with IOKit HID). Read their HID++ notes before building anything Logitech-shaped.
+
+## Verified technical facts worth keeping
+
+- **Logitech HID++ on macOS:** vendor 0x046D, vendor collection usage page 0xFF43, usage 0x0202, report ID 0x11. Send with `IOHIDDeviceSetValue` on the output element (`IOHIDDeviceSetReport` reports success but sends nothing); replies arrive through the input-report callback. Features seen in use: battery 0x1004 (also 0x1000/0x1001), DPI 0x2201, SmartShift 0x2110, button diversion 0x1B04, report rate 0x8060/0x8061, Easy-Switch 0x1814/0x1815, onboard profiles 0x8100, Superstrike tuning 0x1B0C (name from Solaar; payload not verified). The MX Master 3S resets DPI, scroll mode and diversion on power cycle, so the host must reapply on each connection. Test 0x8100 and 0x1B0C on Paul's actual G PRO X2 and MX Master 3S before relying on them.
+- **macOS permissions:** a listen-only event tap needs Input Monitoring; an active tap needs Accessibility. Revoking Accessibility under a live active tap can freeze system input on recent macOS, so watch for revocation and drop the tap. `IOHIDCheckAccess` preflights without prompting. Opening a device and checking for `kIOReturnNotPermitted` is the only reliable test. Grants follow the code-signing identity. A stuck Secure Input (1Password, Terminal) silently blinds every tap.
+- **Not worth attempting:** DriverKit/CoreHID virtual devices (Apple grants the entitlements rarely and slowly), the App Store sandbox, cloud accounts, cross-computer file transfer (Flow), game-event lighting, anything needing Windows-only drivers.
+- **VIA and QMK:** the host cannot switch layers on stock VIA or Keychron firmware (VIA has no set-layer command; Keychron 0xA3 is read-only). Options: rewrite a reserved overlay layer with `0x05` or `0x13` on every app change (write only the diff; EEPROM wear and latency unverified), or a small firmware module with a layer-set raw HID command (the qmk-hid-host and LayerLens pattern). ZSA Keymapp Smart Layers is the benchmark.
+- **Vial** (only on Vial firmware, not on stock VIA): tap dance, combos, key overrides, alt-repeat and QMK settings through its own command set, behind an unlock gesture. Whether the Alice or the Keychrons can run Vial is unverified.
+- **Keychron:** 0xA8 is per-key RGB and 0xA9 analog (sub-commands not verified; read `kc_rgb_matrix_rx` in `Keychron/qmk_firmware` before building). Firmware flashing is a standard STM32 DFU bootloader.
+- **Measuring from HID:** use `IOHIDManager` callbacks, not NSEvent. Timestamps are the `mach_absolute_time` base, so convert with `mach_timebase_info` and calibrate against a timestamp taken in the callback. Polling rate is 1 / median report gap while the device moves (drop gaps over about 50 ms; report p99 and the share of gaps over 1.5x the median). Chatter is a repeat key-down within roughly 15-30 ms of the same key's release, excluding auto-repeat; published thresholds range from under 10 ms to 80 ms. Bluetooth battery is the IORegistry `BatteryPercent`. Count key presses by HID usage code in memory and store daily totals only, never order or timing tied to keys.
+- **Spotlight 2 (Options+ behaviour, from reviews):** pressure-sensitive highlight button, timer with vibration alerts, and a timer window that only shows on the laptop screen with extended displays. Options+ users cannot start or reset the timer from the device. Whether Perch can drive the haptics is unverified.
+
+## The six ideas
+
+1. **Time machine for every device.** Automatic snapshots on every change, a readable diff, one-click restore, read-back verification after every write, an honest "where does this setting live" label (on the device, applied by Perch on each connect, or session only), and "replace a dead mouse" migration. Easy to medium. Builds on the keyboard backups and read-back checks that already exist; it is also the safety net that makes firmware work and advanced editors responsible.
+2. **A context engine with a screen HUD.** Profiles that follow the frontmost app, display, connected device, Focus and time, with a brief toast and a hold-to-peek cheat sheet of the current layer or profile. For keyboards, per-app layers by rewriting an overlay layer. Medium. Perch already scopes mouse settings per app; this extends it to keyboards and makes it visible.
+3. **A scriptable surface.** App Intents for Shortcuts, a `perch://` URL scheme, a local CLI or socket, and an event bus so one device can drive another (a trackball button sets a keyboard layer and a lighting scene), with a trace of every run so automations can be debugged. Medium. Test early that intents appear in Shortcuts on macOS.
+4. **Insight and health, local only.** Battery history and "days left", a measured polling rate and jitter test, chatter detection that proposes the matching Keychron debounce change, and a layout heatmap whose suggestions link to the remap editor. Easy to medium. Counting only, no keystroke content, no account.
+5. **Creator mode.** Spotlight 2 presenter mode (timer and notes HUD that always shows, start and reset from the device, pace feedback), record or stream armed-state indicators, and dial or ball acceleration for volume, timeline scrub and zoom. Medium. Fits a presenter and YouTube workflow and fixes gaps Options+ leaves.
+6. **Depth where only a native app can go.** Superstrike HITS tuning (actuation, rapid trigger, haptics, shareable code), report-rate control, Keychron per-key RGB and scenes, and Vial-style editors if a board turns out to run Vial. Medium to hard; each needs protocol work first.
+
+Build order we would suggest: 1, then 4, then 2 and 3, then 5, then 6.
+
+## Rules the research adds
+
+No account and no network by default. Detect and name another app holding a device (Options+, G HUB, Karabiner) instead of fighting it. Make permission health a first-class screen (tap status, Secure Input holder, revoked grants). Publish CPU and memory numbers. Keep every file plain and open so a user can leave.
+
+## Key sources
+
+QMK Raw HID, `via.h`, `keychron_raw_hid.c`; Solaar feature list; OpenLogi and Lazy Mouse READMEs; LinearMouse PR 1212 (HID++ DPI); Karabiner device conditions and DriverKit notes; Apple developer forums on event tap permissions, Input Monitoring and Secure Input; ZSA Smart Layers and Keymapp; Vial docs and `vial.h`; Betaflight and Oscar Liang on `diff` and presets; Home Assistant architecture and blueprints; Logitech's January 2026 macOS notice; Wacom Settings View; Elgato Stream Deck SDK manifest.

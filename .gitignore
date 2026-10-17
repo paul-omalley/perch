@@ -1,0 +1,16 @@
+.build/
+build/
+.swiftpm/
+*.xcodeproj
+.DS_Store
+
+# ELECOM's own artwork, copied from the installed Mouse Assistant for personal use.
+# Keep it out of version control and out of anything you publish.
+Resources/VendorArt/
+analysis/
+Resources/ElecomCatalog/
+Resources/KeyboardDefs/
+
+# Built packages: they contain the vendor artwork above, so they stay out of version control too.
+dist/
+archive/insta360-link/Insta360-Link.png

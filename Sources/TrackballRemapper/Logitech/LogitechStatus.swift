@@ -1,0 +1,60 @@
+import Foundation
+import RemapperCore
+
+/// What Perch knows about one connected Logitech device, for the Devices page.
+struct LogitechDeviceStatus: Identifiable, Equatable {
+    var id: String
+    var kind: DeviceKind?
+    var name: String
+    var connection: String
+    var batteryPercent: Int?
+    var charging = false
+
+    var hasDPI = false
+    /// Gaming mice use the extended resolution feature (separate x and y, lift-off distance).
+    var usesExtendedDPI = false
+    var dpi: Int?
+    var lod: Int?
+    var dpiMin = 200, dpiMax = 8000, dpiStep = 50
+    /// Every resolution the mouse itself says it supports, lowest first. Empty until it has been read.
+    var dpiChoices: [Int] = []
+
+    var hasSmartShift = false
+    var wheelMode: DeviceSettings.WheelMode?
+    var smartShiftThreshold: Int?
+
+    var hasHiResWheel = false
+    var invertScroll: Bool?
+
+    var hasThumbWheel = false
+    var invertThumbWheel: Bool?
+
+    /// Gaming mice: report rate as an index (0 is 125 Hz ... 6 is 8000 Hz) and which indexes it offers.
+    var hasReportRate = false
+    var reportRateIndex: Int?
+    var reportRateChoices: [Int] = []
+
+    /// PRO X2 Superstrike's adjustable triggers (left, right).
+    struct AnalogButton: Equatable { var actuation: Int; var rapidTrigger: Int; var haptics: Int }
+    var hasAnalogButtons = false
+    var analogButtons: [AnalogButton] = []
+    struct AnalogRange: Equatable { var actuation = 10, rapidTrigger = 5, haptics = 5 }
+    var analogMax = AnalogRange()
+
+    /// Onboard profiles: whether the mouse runs its own stored profile (true) or follows the Mac (false).
+    var hasOnboardProfiles = false
+    var runsOnboard: Bool?
+    /// The mouse's stored profile format; only format 8 is understood well enough to write.
+    var onboardFormat: Int?
+
+    var hasHaptics = false
+    var hapticsEnabled: Bool?
+    var hapticLevel: Int?
+}
+
+enum SettingsText {
+    /// "1000 Hz" for a report-rate index (0 is 125 Hz ... 6 is 8000 Hz).
+    static func hertz(_ index: Int) -> String {
+        DeviceSettings.reportRateHertz.indices.contains(index) ? "\(DeviceSettings.reportRateHertz[index]) Hz" : "rate \(index)"
+    }
+}
