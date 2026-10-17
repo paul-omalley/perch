@@ -502,7 +502,7 @@ Without an Apple Developer ID the app is ad-hoc signed. It runs normally, but a 
 
 With a Developer ID and a notarytool profile, `CODESIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=<profile> scripts/package.sh` signs with the hardened runtime, notarises and staples, so it opens with no prompt anywhere. That path is written but untested, since no Developer ID is installed here.
 
-The ELECOM artwork is copied from their own app for personal use, so do not publish the package. The source folder has no commits yet and the artwork folders are git-ignored; the package is the only complete copy of those assets besides this folder.
+The ELECOM artwork is copied from their own app for personal use, so do not publish the package. The code is in a private GitHub repository, `paul-omalley/perch`. The artwork folders (`Resources/VendorArt`, `Resources/ElecomCatalog`, `Resources/KeyboardDefs`) and `dist/` are git-ignored, so a fresh clone builds and runs but falls back to drawings and online lookups; the originals live only on the Mac they were copied to and inside the packaged app, so keep a copy of the DMG (it is in Google Drive, `Apps/Perch`).
 
 The icon source is `Resources/AppIcon.icon` (Icon Composer format: a bird layer over a mouse layer on a teal gradient). The earlier trackball icon is kept in `archive/AppIcon-trackball.icon`.
 
