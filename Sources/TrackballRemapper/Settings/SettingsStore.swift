@@ -20,9 +20,10 @@ final class SettingsStore: ObservableObject {
     @Published var trackpadPresent = false
     @Published var trackpadWatching = false
 
-    /// Whether a device is connected. The trackpad is built in, so it counts when the Mac has one.
+    /// Whether a device is connected. The trackpad is built in, so it counts when the Mac has one, and a keyboard with a
+    /// trackball when either half is found.
     func isConnected(_ kind: DeviceKind) -> Bool {
-        kind.isTrackpad ? trackpadPresent : connectedDevices.contains(kind)
+        kind.isTrackpad ? trackpadPresent : LinkedDevices.isConnected(kind, among: connectedDevices)
     }
 
     /// Every mouse on the Mac that Perch could manage, found from USB (registered or not).
@@ -129,12 +130,13 @@ final class SettingsStore: ObservableObject {
         if let first = DeviceKind.allCases.first(where: { !$0.isKeyboard && connectedDevices.contains($0) }) { scope.device = first }
     }
 
-    /// The devices to show on the Devices page: the ones connected, and any with settings or buttons of their own.
+    /// The devices to show on the Devices page: the ones connected, and any with settings or buttons of their own. A
+    /// keyboard's trackball is part of its card, so it is listed alone only when the keyboard is not.
     var knownDevices: [DeviceKind] {
-        DeviceKind.allCases.filter { kind in
+        LinkedDevices.homeDevices(DeviceKind.allCases.filter { kind in
             connectedDevices.contains(kind) || kind.isKeyboard || !config.deviceSettings(for: kind).isEmpty
                 || config.profiles.contains { $0.device == kind && !$0.bindings.isEmpty }
-        } + [.trackpad]     // built in, so always listed, with its own status
+        }) + [.trackpad]     // built in, so always listed, with its own status
     }
 
     /// The mice the Mouse menu offers: the ones connected, plus the one being edited, so the

@@ -19,27 +19,15 @@ struct SettingsActions {
 }
 
 /// The pages inside one device's workspace. Everything on them is for that device.
-enum SettingsPage: String, CaseIterable, Identifiable {
-    case settings, buttons, effects
-    /// A keyboard's pages.
-    case keys, macros, menus
-    /// Every device has a history of its settings.
-    case history
-    /// The trackpad's gestures and what each does.
-    case trackpad
-    /// Battery, speed tests and key use.
-    case health
-    /// Which firmware a keyboard runs, and updating it where Perch can.
-    case firmware
-    var id: String { rawValue }
+typealias SettingsPage = DevicePage
 
-    /// The pages a device has: a mouse's settings, buttons and effects; a keyboard's keys.
-    static func pages(for kind: DeviceKind) -> [SettingsPage] {
-        if kind.isTrackpad { return [.trackpad] }
-        guard kind.isKeyboard else { return [.settings, .buttons, .effects, .health, .history] }
+extension DevicePage {
+    /// The groups of pages a device has: a mouse's settings, buttons and effects; a keyboard's keys; and, for a keyboard
+    /// with a trackball, the ball's mouse pages after them.
+    static func sections(for kind: DeviceKind) -> [WorkspaceSection] {
         // Lighting and settings only if the keyboard's definition has menus Perch can show.
-        let hasMenus = kind.traits.flatMap { KeyboardDefinitions.load(vendorID: $0.vendorID, productID: $0.productID) }.map { !$0.menus.isEmpty } ?? false
-        return hasMenus ? [.keys, .macros, .menus, .firmware, .health, .history] : [.keys, .macros, .firmware, .health, .history]
+        let hasMenus = kind.isKeyboard && (kind.traits.flatMap { KeyboardDefinitions.load(vendorID: $0.vendorID, productID: $0.productID) }.map { !$0.menus.isEmpty } ?? false)
+        return LinkedDevices.sections(for: kind, keyboardHasMenus: hasMenus)
     }
 
     var title: String {
@@ -50,9 +38,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .keys: return "Keys"
         case .macros: return "Macros"
         case .menus: return "Lighting"
-        case .history: return "History"
+        case .history, .trackballHistory: return "History"
         case .trackpad: return "Gestures"
-        case .health: return "Health"
+        case .health, .trackballHealth: return "Health"
         case .firmware: return "Firmware"
         }
     }
@@ -65,9 +53,9 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .keys: return "keyboard"
         case .macros: return "record.circle"
         case .menus: return "lightbulb"
-        case .history: return "clock.arrow.circlepath"
+        case .history, .trackballHistory: return "clock.arrow.circlepath"
         case .trackpad: return "hand.tap"
-        case .health: return "waveform.path.ecg"
+        case .health, .trackballHealth: return "waveform.path.ecg"
         case .firmware: return "cpu"
         }
     }
@@ -135,9 +123,11 @@ struct SidebarView: View {
                     SidebarDeviceCard(kind: kind, store: store)
                         .listRowSeparator(.hidden)
                 }
-                Section(kind.title) {
-                    ForEach(SettingsPage.pages(for: kind)) { p in
-                        Label(p.title, systemImage: p.symbol).tag(p)
+                ForEach(Array(SettingsPage.sections(for: kind).enumerated()), id: \.offset) { _, section in
+                    Section(section.heading ?? kind.title) {
+                        ForEach(section.pages) { p in
+                            Label(p.title, systemImage: p.symbol).tag(p)
+                        }
                     }
                 }
             }
@@ -192,7 +182,9 @@ struct SettingsContentRoot: View {
             BackupSyncPage(store: store, nav: nav)
         } else if nav.showingGeneral {
             GeneralTab(actions: actions, goHome: { nav.goHome() })
-        } else if let kind = nav.device {
+        } else if let device = nav.device {
+            // On a keyboard with a trackball the mouse pages are for the ball's own mouse kind.
+            let kind = LinkedDevices.target(of: nav.page, in: device)
             switch nav.page {
             case .settings: DeviceSettingsPage(kind: kind, store: store, actions: actions)
             case .buttons: ButtonsContent(store: store, nav: nav)
@@ -200,9 +192,9 @@ struct SettingsContentRoot: View {
             case .keys: KeyboardKeysPage(kind: kind, store: store)
             case .macros: KeyboardMacrosPage(kind: kind)
             case .menus: KeyboardMenusPage(kind: kind)
-            case .history: HistoryPage(kind: kind, store: store)
+            case .history, .trackballHistory: HistoryPage(kind: kind, store: store)
             case .trackpad: TrackpadPage(store: store)
-            case .health: HealthPage(kind: kind, store: store, nav: nav)
+            case .health, .trackballHealth: HealthPage(kind: kind, store: store, nav: nav)
             case .firmware: FirmwarePage(kind: kind, store: store, nav: nav)
             }
         } else {

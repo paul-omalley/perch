@@ -630,14 +630,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Every mouse Perch could manage that is on the Mac now: from USB, plus Logitech ones found over HID++.
     /// USB vendor-product keys of everything that is a keyboard: VIA boards plugged in now, and any Perch has registered.
-    private var keyboardIDs: Set<String> {
+    private var allKeyboardIDs: Set<String> {
         var ids = keyboards.viaIDs
         for kind in DeviceCatalog.shared.registeredKinds where kind.isKeyboard {
             if let t = kind.traits { ids.insert(KeyboardDefinitions.key(t.vendorID, t.productID)) }
         }
-        // A keyboard with a trackball (the Keyball61) has a real pointing device: its mouse side stays a mouse.
-        return ids.filter { !Self.hasTrackball(key: $0) }
+        return ids
     }
+
+    /// The same, without the keyboards with a trackball built in (the Keyball61): the pointer is a real mouse, so its mouse side stays one.
+    private var keyboardIDs: Set<String> { allKeyboardIDs.filter { !Self.hasTrackball(key: $0) } }
 
     /// Does the board with this "vvvv-pppp" key have a trackball built in?
     private static func hasTrackball(key: String) -> Bool {
@@ -655,7 +657,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             named.name = "\(VIADefinition.displayName(vendorID: mouse.vendorID, productID: mouse.productID, definitionName: mouse.name)) trackball"
             return named
         }
-        store.forgetIgnoredKeyboards(ids: ids)
+        // The trackball of a keyboard Perch knows is part of that keyboard's device, which has no card to set it up from,
+        // so it is set up as soon as it is seen (and an earlier "Ignore" of it no longer applies).
+        let boards = allKeyboardIDs
+        store.forgetIgnoredKeyboards(ids: boards)
+        for mouse in mice where DeviceCatalog.shared.traits(for: mouse.kind) == nil {
+            guard let keyboard = LinkedDevices.keyboard(of: mouse.kind), boards.contains(String(keyboard.rawValue.dropFirst(4))) else { continue }
+            Log.info("\(mouse.name) is the trackball of its keyboard: set up with it")
+            store.register(mouse)
+        }
         store.detectedMice = mice + logitechMice
         // Registered Logitech mice found over HID++ count as connected through the Logitech service.
         genericKinds = Set(mice.map(\.kind).filter { DeviceCatalog.shared.traits(for: $0) != nil })
@@ -842,7 +852,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
         // What is connected, with battery where the device reports it.
         let logi = store.logitechStatuses
-        let elecom = DeviceKind.allCases.filter { !$0.isLogitech && store.connectedDevices.contains($0) }
+        let elecom = LinkedDevices.homeDevices(DeviceKind.allCases.filter { !$0.isLogitech && store.connectedDevices.contains($0) })
         if logi.isEmpty && elecom.isEmpty {
             menu.addItem(info("No devices connected"))
         }

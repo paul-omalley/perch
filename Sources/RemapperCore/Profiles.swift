@@ -95,7 +95,8 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     /// A trackball: the ball can scroll, and Perch has a scroll mode for it.
     public var isTrackball: Bool {
         if isBuiltIn { return self == .istPro || self == .huge }
-        return traits?.isTrackball ?? false
+        // The ball of a keyboard (the Keyball61) is one whatever its registered details say.
+        return (traits?.isTrackball ?? false) || LinkedDevices.keyboard(of: self) != nil
     }
 
     /// A Logitech device by the name it reports over HID++.

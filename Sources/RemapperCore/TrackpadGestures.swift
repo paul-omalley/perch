@@ -193,11 +193,14 @@ public enum TrackpadSystemGestures {
         if threeVertical && on("TrackpadThreeFingerVertSwipeGesture") {
             out.append("macOS also uses three-finger swipes up and down (Mission Control and App Exposé).")
         }
-        if fourSideways && on("TrackpadFourFingerHorizSwipeGesture") {
-            out.append("macOS also uses four-finger swipes left and right (to switch full-screen apps).")
+        // macOS's three-finger swipes also answer to four fingers when nothing is set to four, so a four-finger swipe in Perch overlaps with
+        // macOS whether the macOS gesture is set to four fingers or to three (found on a real Mac: Mission Control and App Exposé on three
+        // fingers still fired for four).
+        if fourSideways && (on("TrackpadFourFingerHorizSwipeGesture") || on("TrackpadThreeFingerHorizSwipeGesture")) {
+            out.append("macOS also reacts to four-finger swipes left and right (switching full-screen apps), whether it is set to three fingers or four.")
         }
-        if fourVertical && on("TrackpadFourFingerVertSwipeGesture") {
-            out.append("macOS also uses four-finger swipes up and down (Mission Control and App Exposé).")
+        if fourVertical && (on("TrackpadFourFingerVertSwipeGesture") || on("TrackpadThreeFingerVertSwipeGesture")) {
+            out.append("macOS also reacts to four-finger swipes up and down (Mission Control and App Exposé), whether it is set to three fingers or four. To avoid it, bind taps or corner taps instead, or move macOS's gestures to four fingers and use three-finger swipes here.")
         }
         if (threeSideways || threeVertical || bound.contains(.threeFingerTap)) && on("TrackpadThreeFingerDrag") {
             out.append("macOS is set to drag with three fingers, which moves things when you swipe or rest three fingers.")

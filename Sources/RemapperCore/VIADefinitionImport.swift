@@ -102,8 +102,10 @@ public extension VIADefinition {
 
     // MARK: Names
 
-    /// Boards with a trackball built in. Its pointer shows as an ordinary mouse with the same USB IDs, so unlike the
-    /// mouse keys of other keyboards it stays offered as a mouse (under its own name).
+    /// Boards with a trackball built in, keyed "vvvv-pppp" (USB vendor and product, lower-case hex). Its pointer shows as
+    /// an ordinary mouse with the same USB IDs, so unlike the mouse keys of other keyboards it stays a mouse (kind
+    /// `usb-vvvv-pppp`, named "<board> trackball"). Perch shows the two as one device: see `LinkedDevices`. Add a board
+    /// here and nowhere else to link it.
     private static let boardsWithPointer: Set<String> = ["5957-0100"]
 
     /// Boards whose own keycodes are saved in layout files by name (`KBC_RST`) rather than as `CUSTOM(n)`.

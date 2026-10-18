@@ -489,6 +489,10 @@ struct TrackpadGestureTests {
     func systemOverlapOthers() {
         #expect(TrackpadSystemGestures.conflicts(bound: [.fourFingerSwipeRight], settings: ["TrackpadFourFingerHorizSwipeGesture": 2]).count == 1)
         #expect(TrackpadSystemGestures.conflicts(bound: [.fourFingerSwipeUp], settings: ["TrackpadFourFingerVertSwipeGesture": 2]).count == 1)
+        // macOS set to three fingers still answers to four, so a four-finger swipe overlaps with it too (seen on a real Mac).
+        #expect(TrackpadSystemGestures.conflicts(bound: [.fourFingerSwipeUp], settings: ["TrackpadThreeFingerVertSwipeGesture": 2]).count == 1)
+        #expect(TrackpadSystemGestures.conflicts(bound: [.fourFingerSwipeLeft], settings: ["TrackpadThreeFingerHorizSwipeGesture": 2]).count == 1)
+        #expect(TrackpadSystemGestures.conflicts(bound: [.fourFingerSwipeUp], settings: [:]).isEmpty)
         #expect(TrackpadSystemGestures.conflicts(bound: [.threeFingerTap], settings: ["TrackpadThreeFingerTapGesture": 2]).count == 1)
         #expect(TrackpadSystemGestures.conflicts(bound: [.twoFingerTap], settings: ["TrackpadRightClick": 1]).count == 1)
         #expect(TrackpadSystemGestures.conflicts(bound: [.cornerTapBottomRight], settings: ["TrackpadCornerSecondaryClick": 2]).count == 1)

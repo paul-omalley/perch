@@ -30,7 +30,8 @@ struct DetectedMouse: Equatable, Hashable {
     /// Traits to register this mouse with, from what the descriptor says.
     var traits: DeviceTraits {
         DeviceTraits(name: name, maker: maker, vendorID: vendorID, productID: productID, family: family,
-                     buttonCount: buttonCount, hasScrollWheel: hasScrollWheel, source: source)
+                     buttonCount: buttonCount, hasScrollWheel: hasScrollWheel,
+                     isTrackball: LinkedDevices.keyboard(of: kind) != nil, source: source)
     }
 }
 

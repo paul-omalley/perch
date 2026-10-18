@@ -302,6 +302,7 @@ private struct RegisteredMouseSection: View {
     @State private var confirmForget = false
 
     private var traits: DeviceTraits? { _ = store.registryRevision; return kind.traits }
+    private var isKeyboardTrackball: Bool { LinkedDevices.keyboard(of: kind) != nil }
 
     var body: some View {
         Section {
@@ -314,12 +315,15 @@ private struct RegisteredMouseSection: View {
             }
             HStack {
                 Button("Edit Details…") { editing = true }
-                Button("Forget This Mouse", role: .destructive) { confirmForget = true }
+                // A keyboard's trackball is set up with its keyboard, so forgetting it would only set it up again.
+                if !isKeyboardTrackball { Button("Forget This Mouse", role: .destructive) { confirmForget = true } }
             }
         } header: {
             Text(kind.title)
         } footer: {
-            Text("Perch knows this mouse from what it reports over USB. Buttons, scroll direction and pointer speed work on it; settings stored inside the mouse (resolution, onboard profiles) are not available for it.")
+            Text(isKeyboardTrackball
+                 ? "This is the trackball of the keyboard, set up with it. Buttons, scroll direction and pointer speed work on it; settings stored inside the keyboard are on its Keys page."
+                 : "Perch knows this mouse from what it reports over USB. Buttons, scroll direction and pointer speed work on it; settings stored inside the mouse (resolution, onboard profiles) are not available for it.")
         }
         .sheet(isPresented: $editing) {
             MouseSetupSheet(store: store, detected: nil, editing: kind) { editing = false }

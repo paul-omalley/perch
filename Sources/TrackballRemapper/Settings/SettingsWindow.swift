@@ -97,9 +97,12 @@ final class SettingsWindowController {
     private func apply(device: DeviceKind?, page: SettingsPage, general: Bool, store: SettingsStore, window w: NSWindow) {
         let inWorkspace = device != nil && !general
 
-        // Opening a different device points the Buttons page at it, in every app.
-        if let device, device != lastDevice {
-            store.scope = BindingScope(device: device)
+        // Opening a different device points the Buttons page at it, in every app. A keyboard with a trackball also has the
+        // ball's pages: they are for the ball's mouse kind, so moving between the two halves changes the device but keeps the app.
+        if let device {
+            let target = LinkedDevices.target(of: page, in: device)
+            if device != lastDevice { store.scope = BindingScope(device: target) }
+            else if store.scope.device != target, LinkedDevices.trackball(of: device) != nil { store.scope.device = target }
         }
         lastDevice = device
 
@@ -111,7 +114,10 @@ final class SettingsWindowController {
                                 scoped: inWorkspace && (page == .buttons || page == .trackpad), in: w.toolbar)
 
         if general { w.subtitle = nav.showingBackup ? "Backup & Sync" : "Perch Settings" }
-        else if let device { w.subtitle = "\(device.title) · \(page.title)" }
+        else if let device {
+            let ball = LinkedDevices.isTrackballPage(page, in: device) ? " · \(LinkedDevices.trackballHeading)" : ""
+            w.subtitle = "\(device.title)\(ball) · \(page.title)"
+        }
         else { w.subtitle = "Home" }
     }
 }
