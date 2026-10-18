@@ -63,6 +63,25 @@ public static class QmkKeycode
         return string.Join("+", names);
     }
 
+    /// <summary>
+    /// What <paramref name="code"/> does when the keyboard's "swap Alt and GUI" setting is on (the macOS position of a Windows/macOS switch): Alt and the Windows key trade
+    /// places, as keys on their own and inside Ctrl+key, mod-tap, one-shot and layer-mod codes. Everything else is unchanged.
+    /// </summary>
+    public static ushort SwappingAltGui(ushort code)
+    {
+        static int SwapBits(int m) => (m & ~0x0C) | ((m & 0x04) << 1) | ((m & 0x08) >> 1);
+        switch (code)
+        {
+            case 0x00E2: return 0x00E3;
+            case 0x00E3: return 0x00E2;
+            case 0x00E6: return 0x00E7;
+            case 0x00E7: return 0x00E6;
+        }
+        if (code >= 0x0100 && code <= 0x3FFF) return (ushort)((code & 0xE0FF) | (SwapBits((code >> 8) & 0x1F) << 8));
+        if ((code >= 0x52A0 && code <= 0x52BF) || (code >= 0x5000 && code <= 0x51FF)) return (ushort)((code & ~0x1F) | SwapBits(code & 0x1F));
+        return code;
+    }
+
     public static ushort Wrap(ushort key, KeyMods mods) => (ushort)((((int)mods & 0x1F) << 8) | (key & 0xFF));
     public static ushort ModTap(ushort tap, KeyMods hold) => (ushort)(ModTapBase | (((int)hold & 0x1F) << 8) | (tap & 0xFF));
     public static ushort LayerTap(ushort tap, int layer) => (ushort)(LayerTapBase | ((layer & 0xF) << 8) | (tap & 0xFF));
@@ -91,8 +110,8 @@ public static class QmkKeycode
             (0x53, "Num", "Num Lock"), (0x54, "KP /", "Keypad /"), (0x55, "KP *", "Keypad *"), (0x56, "KP -", "Keypad -"), (0x57, "KP +", "Keypad +"),
             (0x58, "KP ⏎", "Keypad Enter"), (0x63, "KP .", "Keypad ."), (0x64, "\\", "Non-US backslash"), (0x65, "Menu", "Application / Menu"),
             (0x66, "Power", "Power"), (0x67, "KP =", "Keypad ="),
-            (0xE0, "Ctrl", "Left Control"), (0xE1, "Shift", "Left Shift"), (0xE2, "Alt", "Left Alt / Option"), (0xE3, "⌘", "Left Gui / Command"),
-            (0xE4, "R Ctrl", "Right Control"), (0xE5, "R Shift", "Right Shift"), (0xE6, "R Alt", "Right Alt / Option"), (0xE7, "R ⌘", "Right Gui / Command"),
+            (0xE0, "Ctrl", "Left Control"), (0xE1, "Shift", "Left Shift"), (0xE2, "⌥ Opt", "Left Option"), (0xE3, "⌘ Cmd", "Left Command"),
+            (0xE4, "R Ctrl", "Right Control"), (0xE5, "R Shift", "Right Shift"), (0xE6, "R ⌥ Opt", "Right Option"), (0xE7, "R ⌘ Cmd", "Right Command"),
         };
         foreach (var (c, s, l) in table) m[c] = (s, l);
         for (var i = 0; i < 12; i++) m[(ushort)(0x3A + i)] = ($"F{i + 1}", $"F{i + 1}");

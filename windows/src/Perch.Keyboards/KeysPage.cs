@@ -41,7 +41,7 @@ internal sealed class KeysPage : BoardPage
     private KeyLabel? LabelFor(ViaKey key)
     {
         var code = Board.Code(layer, key.Row, key.Col);
-        return code == null ? null : QmkKeycode.Label(code.Value, CustomNames());
+        return code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.Naming);
     }
 
     private IReadOnlyList<string> CustomNames() => Board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
@@ -66,6 +66,7 @@ internal sealed class KeysPage : BoardPage
         if (Board.HasOlderProtocol)
             parts.Add(Ui.Notice($"This keyboard uses an older version of VIA's protocol ({state.ProtocolVersion}). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.", StatusTone.Warning));
         if (Board.Note != null) parts.Add(Ui.Notice(Board.Note, StatusTone.Warning));
+        if (Board.HasMacSwitch) parts.Add(MacSwitch());
         if (message != null) parts.Add(Ui.Notice(message, messageTone));
 
         parts.Add(Segmented(Enumerable.Range(0, state.LayerCount).Select(l => $"Layer {l}").ToList(), layer, l => { layer = l; Redraw(); }));
@@ -85,6 +86,21 @@ internal sealed class KeysPage : BoardPage
         return Ui.ScrollPage(header, parts.ToArray());
     }
 
+    // ---- the Windows / macOS switch
+
+    private UIElement MacSwitch()
+    {
+        var rows = new List<UIElement>();
+        rows.Add(Ui.ToggleRow("Use the same layout at both switch positions",
+            "The switch only turns on \"swap Alt and GUI\". With this on, Perch turns that setting off again each time you flip it, so the keys are as you set them at either position (the Windows key is Command on a Mac). Perch has to be running to do it.",
+            Board.KeepsLayoutOnMac, on => Board.KeepsLayoutOnMac = on));
+        if (!Board.KeepsLayoutOnMac)
+            rows.Add(Ui.Notice(Board.SwapsAltGui
+                ? "The switch is at macOS, so the keyboard is swapping Option and Command. The keys below show what each one sends now."
+                : "The switch is at Windows. The keys below are as stored: Alt and the Windows key.", StatusTone.Info));
+        return Ui.Section("Windows / macOS switch", null, rows.ToArray());
+    }
+
     // ---- knobs
 
     private UIElement Knobs()
@@ -101,7 +117,7 @@ internal sealed class KeysPage : BoardPage
                 var c = clockwise ? 1 : 0;
                 var cap = new KeyCap(78, 46, 44);
                 var code = Board.Code(layer, r, c);
-                cap.Apply(code == null ? null : QmkKeycode.Label(code.Value, CustomNames()), selected is { } s && s.Row == r && s.Col == c);
+                cap.Apply(code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.Naming), selected is { } s && s.Row == r && s.Col == c);
                 cap.Activated += () => { selected = (r, c); picking = true; Redraw(); };
                 System.Windows.Automation.AutomationProperties.SetName(cap, (count > 1 ? $"Knob {index + 1}, " : "Knob, ") + (clockwise ? "turn right" : "turn left"));
                 var cell = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
@@ -120,12 +136,12 @@ internal sealed class KeysPage : BoardPage
     {
         if (selected is not { } s || Board.Code(layer, s.Row, s.Col) is not { } code)
             return Ui.Text("Click a key to see what it does and change it.", 13, secondary: true).WithMargin(2, 0, 0, 18);
-        var label = QmkKeycode.Label(code, CustomNames());
+        var label = QmkKeycode.Label(Board.Shown(code), CustomNames(), Board.Naming);
         var custom = Board.Definition.CustomKeycodes.Select(c => (c.Name, c.Title)).ToList();
         var left = new StackPanel();
         left.Children.Add(Ui.Caption($"Layer {layer}, {PlaceText(s.Row, s.Col)}"));
-        left.Children.Add(Ui.Text(QmkKeycode.Detail(code, custom), 14).WithMargin(0, 3, 0, 0));
-        left.Children.Add(Ui.Caption($"Keycode 0x{code:X4}").WithMargin(0, 3, 0, 0));
+        left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, Board.Naming), 14).WithMargin(0, 3, 0, 0));
+        left.Children.Add(Ui.Caption($"Stored as keycode 0x{code:X4}" + (Board.Shown(code) != code ? $", sent as 0x{Board.Shown(code):X4} while the switch is at macOS" : "")).WithMargin(0, 3, 0, 0));
         var name = Ui.Text(label.Sub is { Length: > 0 } ? $"{label.Main} ({label.Sub})" : label.Main.Length == 0 ? "None" : label.Main, 20, FontWeights.SemiBold, wrap: false);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(0, 0, 14, 0);
@@ -147,8 +163,8 @@ internal sealed class KeysPage : BoardPage
         var s = selected!.Value;
         var groups = QmkKeycode.Groups(Board.State!.LayerCount, Board.State.MacroCount,
             Board.Definition.CustomKeycodes.Select(c => (c.Name, (string?)c.ShortName, (string?)c.Title)).ToList(),
-            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId));
-        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code));
+            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: Board.Naming);
+        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: Board.Naming);
         return Ui.Section("Choose what this key does", "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.", picker);
     }
 
@@ -156,7 +172,7 @@ internal sealed class KeysPage : BoardPage
     {
         if (KeyGuards.ConfirmationFor(code) is { } warning && !Confirm("Put this on a key?", warning, "Use it")) return;
         picking = false;
-        Board.SetKey(layer, row, col, code);
+        Board.SetKey(layer, row, col, Board.Stored(code));
         Redraw();
     }
 

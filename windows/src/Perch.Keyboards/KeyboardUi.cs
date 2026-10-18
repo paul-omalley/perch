@@ -141,12 +141,13 @@ internal static class KeyboardUi
     {
         private readonly IReadOnlyList<KeycodeGroup> groups;
         private readonly Action<ushort> choose;
+        private readonly KeyNaming naming;
         private readonly StackPanel list = new();
         private readonly TextBox search = new() { PlaceholderText = "Search keys (for example volume, ctrl, F5)" };
 
-        public KeycodePicker(IReadOnlyList<KeycodeGroup> groups, Action<ushort> choose, bool builders = true, bool hex = true, double maxHeight = 340)
+        public KeycodePicker(IReadOnlyList<KeycodeGroup> groups, Action<ushort> choose, bool builders = true, bool hex = true, double maxHeight = 340, KeyNaming naming = KeyNaming.Windows)
         {
-            this.groups = groups; this.choose = choose;
+            this.groups = groups; this.choose = choose; this.naming = naming;
             Children.Add(search);
             var scroll = new ScrollViewer { Content = list, MaxHeight = maxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) };
             Children.Add(scroll);
@@ -188,8 +189,8 @@ internal static class KeyboardUi
             }
             row.Children.Add(Check("Ctrl", KeyMods.Control));
             row.Children.Add(Check("Shift", KeyMods.Shift));
-            row.Children.Add(Check("Alt", KeyMods.Alt));
-            row.Children.Add(Check("Win", KeyMods.Gui));
+            row.Children.Add(Check(naming == KeyNaming.Mac ? "Option" : "Alt", KeyMods.Alt));
+            row.Children.Add(Check(naming == KeyNaming.Mac ? "Command" : "Win", KeyMods.Gui));
             row.Children.Add(Check("Right-hand keys", KeyMods.Right));
             box.Children.Add(row);
             var keys = QmkKeycode.Groups(1, 0).Where(g => g.Title is "Letters" or "Numbers and symbols" or "Editing" or "Navigation" or "Function keys").SelectMany(g => g.Items).ToList();

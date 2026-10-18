@@ -112,6 +112,7 @@ public sealed class KeyboardsFeature : IPerchFeature
                 var title = ViaDefinitionImport.DisplayName(info.Vid, info.Pid, found.Definition.Name);
                 DeviceKinds.RegisterTitle(kind, title);
                 entry = new Entry { Info = info, Kind = kind, Title = title, Source = found.Source, Board = new KeyboardBoard(host, info, found.Definition, found.Source, kind, title) };
+                entry.Board?.StartSwapWatch();
                 Log.Info($"Keyboards: found {title} ({info.Id}) with its {found.Source} definition");
             }
             else

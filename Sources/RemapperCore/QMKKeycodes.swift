@@ -2,6 +2,9 @@ import Foundation
 
 /// QMK's 16-bit keycodes as VIA protocol 12 uses them: what a code means, how to draw it on a key cap, and the
 /// codes the picker offers. Ranges follow QMK 0.2x (`quantum/keycodes.h`).
+/// How modifier keys are named: Option and Command (and their symbols) on a Mac, Alt and Win on a PC.
+public enum KeyNaming: Sendable { case mac, windows }
+
 public enum QMKKeycode {
     public enum Kind: Equatable, Sendable {
         case none, transparent, basic, modifier, wrapped, modTap, layerTap, layer, oneShotMod, layerMod, tapDance
@@ -48,13 +51,25 @@ public enum QMKKeycode {
         public static let gui = Mods(rawValue: 0x08), right = Mods(rawValue: 0x10)
 
         /// The symbols for the modifiers set, in the usual order.
-        public var symbols: String {
-            var s = ""
-            if contains(.control) { s += "⌃" }
-            if contains(.alt) { s += "⌥" }
-            if contains(.shift) { s += "⇧" }
-            if contains(.gui) { s += "⌘" }
-            return s.isEmpty ? "" : (contains(.right) ? "R" + s : s)
+        public var symbols: String { text(.mac) }
+
+        /// The modifiers set, in the usual order: symbols on a Mac, names ("Ctrl+Alt") on a PC.
+        public func text(_ naming: KeyNaming) -> String {
+            if naming == .mac {
+                var s = ""
+                if contains(.control) { s += "⌃" }
+                if contains(.alt) { s += "⌥" }
+                if contains(.shift) { s += "⇧" }
+                if contains(.gui) { s += "⌘" }
+                return s.isEmpty ? "" : (contains(.right) ? "R" + s : s)
+            }
+            let prefix = contains(.right) ? "R" : ""
+            var names: [String] = []
+            if contains(.control) { names.append(prefix + "Ctrl") }
+            if contains(.alt) { names.append(prefix + "Alt") }
+            if contains(.shift) { names.append(prefix + "Shift") }
+            if contains(.gui) { names.append(prefix + "Win") }
+            return names.joined(separator: "+")
         }
     }
 
@@ -83,8 +98,8 @@ public enum QMKKeycode {
             (0x53, "Num", "Num Lock"), (0x54, "KP /", "Keypad /"), (0x55, "KP *", "Keypad *"), (0x56, "KP -", "Keypad -"), (0x57, "KP +", "Keypad +"),
             (0x58, "KP ⏎", "Keypad Enter"), (0x63, "KP .", "Keypad ."), (0x64, "\\", "Non-US backslash"), (0x65, "Menu", "Application / Menu"),
             (0x66, "Power", "Power"), (0x67, "KP =", "Keypad ="),
-            (0xE0, "Ctrl", "Left Control"), (0xE1, "Shift", "Left Shift"), (0xE2, "Alt", "Left Alt / Option"), (0xE3, "⌘", "Left Gui / Command"),
-            (0xE4, "R Ctrl", "Right Control"), (0xE5, "R Shift", "Right Shift"), (0xE6, "R Alt", "Right Alt / Option"), (0xE7, "R ⌘", "Right Gui / Command"),
+            (0xE0, "Ctrl", "Left Control"), (0xE1, "Shift", "Left Shift"), (0xE2, "Option", "Left Option"), (0xE3, "Command", "Left Command"),
+            (0xE4, "R Ctrl", "Right Control"), (0xE5, "R Shift", "Right Shift"), (0xE6, "R Option", "Right Option"), (0xE7, "R Command", "Right Command"),
         ]
         for (c, s, l) in table { m[c] = (s, l) }
         for i in 0..<12 { m[UInt16(0x3A + i)] = ("F\(i + 1)", "F\(i + 1)") }
@@ -92,6 +107,24 @@ public enum QMKKeycode {
         for (i, d) in ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"].enumerated() { m[UInt16(0x59 + i)] = ("KP \(d)", "Keypad \(d)") }
         return m
     }()
+
+    /// Option and Command keys on a key cap: the symbol, with its short name underneath so nobody has to guess.
+    private static let macModifierCaps: [UInt16: (String, String)] = [0xE2: ("⌥", "Opt"), 0xE3: ("⌘", "Cmd"), 0xE6: ("R ⌥", "Opt"), 0xE7: ("R ⌘", "Cmd")]
+
+    private static let windowsModifierNames: [UInt16: (String, String)] = [
+        0xE2: ("Alt", "Left Alt"), 0xE3: ("Win", "Left Windows key"), 0xE6: ("R Alt", "Right Alt"), 0xE7: ("R Win", "Right Windows key"),
+    ]
+
+    /// A basic key's cap text and long name, in the chosen naming (only Alt and the Windows/Command keys differ).
+    private static func basic(_ code: UInt16, _ naming: KeyNaming) -> (String, String)? {
+        naming == .windows ? (windowsModifierNames[code] ?? basicNames[code]) : basicNames[code]
+    }
+
+    /// Mods in front of a key's name: "⌃C" on a Mac, "Ctrl+C" on a PC.
+    private static func joined(_ mods: Mods, _ main: String, _ naming: KeyNaming) -> String {
+        let t = mods.text(naming)
+        return naming == .mac || t.isEmpty ? t + main : t + "+" + main
+    }
 
     private static let mediaNames: [UInt16: (String, String)] = [
         0xA5: ("Power", "System power"), 0xA6: ("Sleep", "System sleep"), 0xA7: ("Wake", "System wake"),
@@ -138,35 +171,55 @@ public enum QMKKeycode {
         0x7C77: ("Lower", "Tri-layer lower"), 0x7C78: ("Upper", "Tri-layer upper"), 0x7C79: ("Repeat", "Repeat key"), 0x7C7A: ("Alt Rep", "Alternate repeat key"),
     ]
 
+    // MARK: Alt and GUI swap
+
+    /// What `code` does when the keyboard's "swap Alt and GUI" setting is on (its macOS switch position, on boards
+    /// that tie the two together): Option and Command trade places, as keys on their own and inside Ctrl+key,
+    /// mod-tap, one-shot and layer-mod codes. Everything else is unchanged.
+    public static func swappingAltGui(_ code: UInt16) -> UInt16 {
+        func swapBits(_ m: UInt16) -> UInt16 { (m & ~0x0C) | ((m & 0x04) << 1) | ((m & 0x08) >> 1) }
+        switch code {
+        case 0x00E2: return 0x00E3
+        case 0x00E3: return 0x00E2
+        case 0x00E6: return 0x00E7
+        case 0x00E7: return 0x00E6
+        case 0x0100...0x3FFF: return (code & 0xE0FF) | (swapBits((code >> 8) & 0x1F) << 8)
+        case 0x52A0...0x52BF: return (code & ~0x1F) | swapBits(code & 0x1F)
+        case 0x5000...0x51FF: return (code & ~0x1F) | swapBits(code & 0x1F)
+        default: return code
+        }
+    }
+
     // MARK: Decoding
 
     /// The key cap text for `code`. `custom` are the keyboard's own keycodes (from its definition), by index.
-    public static func label(_ code: UInt16, custom: [String] = []) -> Label {
+    public static func label(_ code: UInt16, custom: [String] = [], naming: KeyNaming = .mac) -> Label {
         switch code {
         case 0x0000: return Label("", kind: .none)
         case 0x0001: return Label("▽", kind: .transparent)
         case 0x0002...0x00FF:
-            if let (s, _) = basicNames[code] { return Label(s, kind: code >= 0xE0 && code <= 0xE7 ? .modifier : .basic) }
+            if naming == .mac, let cap = macModifierCaps[code] { return Label(cap.0, sub: cap.1, kind: .modifier) }
+            if let (s, _) = basic(code, naming) { return Label(s, kind: code >= 0xE0 && code <= 0xE7 ? .modifier : .basic) }
             if let (s, _) = mediaNames[code] { return Label(s, kind: code <= 0xA7 ? .system : .media) }
             if let (s, _) = mouseNames[code] { return Label(s, kind: .mouse) }
             return Label(String(format: "0x%02X", code), kind: .unknown)
         case 0x0100...0x1FFF:
             let mods = Mods(rawValue: UInt8(code >> 8) & 0x1F), kc = code & 0xFF
-            return Label(mods.symbols + label(kc, custom: custom).main, kind: .wrapped)
+            return Label(joined(mods, label(kc, custom: custom, naming: naming).main, naming), kind: .wrapped)
         case 0x2000...0x3FFF:
             let mods = Mods(rawValue: UInt8(code >> 8) & 0x1F), tap = code & 0xFF
-            return Label(label(tap, custom: custom).main, sub: mods.symbols, kind: .modTap)
+            return Label(label(tap, custom: custom, naming: naming).main, sub: mods.text(naming), kind: .modTap)
         case 0x4000...0x4FFF:
-            return Label(label(code & 0xFF, custom: custom).main, sub: "L\((code >> 8) & 0xF)", kind: .layerTap)
+            return Label(label(code & 0xFF, custom: custom, naming: naming).main, sub: "L\((code >> 8) & 0xF)", kind: .layerTap)
         case 0x5200...0x521F: return Label("TO \(code & 0x1F)", kind: .layer)
         case 0x5220...0x523F: return Label("MO \(code & 0x1F)", kind: .layer)
         case 0x5240...0x525F: return Label("DF \(code & 0x1F)", kind: .layer)
         case 0x5260...0x527F: return Label("TG \(code & 0x1F)", kind: .layer)
         case 0x5280...0x529F: return Label("OSL \(code & 0x1F)", kind: .layer)
-        case 0x52A0...0x52BF: return Label("OS " + Mods(rawValue: UInt8(code & 0x1F)).symbols, kind: .oneShotMod)
+        case 0x52A0...0x52BF: return Label("OS " + Mods(rawValue: UInt8(code & 0x1F)).text(naming), kind: .oneShotMod)
         case 0x52C0...0x52DF: return Label("TT \(code & 0x1F)", kind: .layer)
         case 0x5700...0x57FF: return Label("TD \(code & 0xFF)", kind: .tapDance)
-        case 0x5000...0x51FF: return Label("LM \((code >> 5) & 0xF)", sub: Mods(rawValue: UInt8(code & 0x1F)).symbols, kind: .layerMod)
+        case 0x5000...0x51FF: return Label("LM \((code >> 5) & 0xF)", sub: Mods(rawValue: UInt8(code & 0x1F)).text(naming), kind: .layerMod)
         case 0x7700...0x777F: return Label("M\(code - macroBase)", kind: .macro)
         case 0x7800...0x784F:
             if let (s, _) = lightingNames[code] { return Label(s, kind: .lighting) }
@@ -182,28 +235,28 @@ public enum QMKKeycode {
     }
 
     /// A sentence for the key's inspector.
-    public static func detail(_ code: UInt16, custom: [(name: String, title: String?)] = []) -> String {
+    public static func detail(_ code: UInt16, custom: [(name: String, title: String?)] = [], naming: KeyNaming = .mac) -> String {
         switch code {
         case 0x0000: return "No key: pressing it does nothing."
         case 0x0001: return "Transparent: uses whatever the layer below has for this key."
         case 0x0002...0x00FF:
-            return basicNames[code]?.1 ?? mediaNames[code]?.1 ?? mouseNames[code]?.1 ?? String(format: "Keycode 0x%02X", code)
+            return basic(code, naming)?.1 ?? mediaNames[code]?.1 ?? mouseNames[code]?.1 ?? String(format: "Keycode 0x%02X", code)
         case 0x0100...0x1FFF:
             let mods = Mods(rawValue: UInt8(code >> 8) & 0x1F)
-            return "\(mods.symbols) + \(detail(code & 0xFF))"
+            return "\(mods.text(naming)) + \(detail(code & 0xFF, custom: custom, naming: naming))"
         case 0x2000...0x3FFF:
             let mods = Mods(rawValue: UInt8(code >> 8) & 0x1F)
-            return "Tap: \(detail(code & 0xFF)). Hold: \(mods.symbols)."
-        case 0x4000...0x4FFF: return "Tap: \(detail(code & 0xFF)). Hold: layer \((code >> 8) & 0xF)."
+            return "Tap: \(detail(code & 0xFF, custom: custom, naming: naming)). Hold: \(mods.text(naming))."
+        case 0x4000...0x4FFF: return "Tap: \(detail(code & 0xFF, custom: custom, naming: naming)). Hold: layer \((code >> 8) & 0xF)."
         case 0x5200...0x521F: return "Go to layer \(code & 0x1F) and stay there."
         case 0x5220...0x523F: return "Layer \(code & 0x1F) while held."
         case 0x5240...0x525F: return "Make layer \(code & 0x1F) the default layer."
         case 0x5260...0x527F: return "Toggle layer \(code & 0x1F) on and off."
         case 0x5280...0x529F: return "Layer \(code & 0x1F) for the next key press only."
-        case 0x52A0...0x52BF: return "\(Mods(rawValue: UInt8(code & 0x1F)).symbols) for the next key press only."
+        case 0x52A0...0x52BF: return "\(Mods(rawValue: UInt8(code & 0x1F)).text(naming)) for the next key press only."
         case 0x52C0...0x52DF: return "Layer \(code & 0x1F) while held; tap several times to toggle it."
         case 0x5700...0x57FF: return "Tap dance \(code & 0xFF) (set up in the keyboard's firmware)."
-        case 0x5000...0x51FF: return "Layer \((code >> 5) & 0xF) with \(Mods(rawValue: UInt8(code & 0x1F)).symbols) held."
+        case 0x5000...0x51FF: return "Layer \((code >> 5) & 0xF) with \(Mods(rawValue: UInt8(code & 0x1F)).text(naming)) held."
         case 0x7700...0x777F: return "Runs macro \(code - macroBase) (see the Macros page)."
         case 0x7800...0x784F: return lightingNames[code]?.1 ?? "Lighting"
         case 0x7C00...0x7CFF: return quantumNames[code]?.1 ?? "QMK special function"
@@ -222,7 +275,7 @@ public enum QMKKeycode {
     }
 
     /// The codes offered for typing into a key, grouped.
-    public static func groups(layers: Int, macros: Int, custom: [(name: String, short: String?, title: String?)]) -> [Group] {
+    public static func groups(layers: Int, macros: Int, custom: [(name: String, short: String?, title: String?)], naming: KeyNaming = .mac) -> [Group] {
         var g: [Group] = []
         g.append(Group(title: "Special", items: [
             Item(code: 0x0000, label: "None", detail: "No key"),
@@ -235,7 +288,7 @@ public enum QMKKeycode {
         g.append(Group(title: "Editing", items: items(basicNames, [0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x39, 0x49, 0x4C, 0x65])))
         g.append(Group(title: "Navigation", items: items(basicNames, [0x4A, 0x4B, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x46, 0x47, 0x48])))
         g.append(Group(title: "Function keys", items: items(basicNames, (0x3A...0x45).map(UInt16.init) + (0x68...0x73).map(UInt16.init))))
-        g.append(Group(title: "Modifiers", items: items(basicNames, (0xE0...0xE7).map(UInt16.init))))
+        g.append(Group(title: "Modifiers", items: (0xE0...0xE7).compactMap { c in basic(UInt16(c), naming).map { Item(code: UInt16(c), label: $0.0, detail: $0.1) } }))
         g.append(Group(title: "Keypad", items: items(basicNames, [0x53, 0x54, 0x55, 0x56, 0x57, 0x58] + (0x59...0x63).map(UInt16.init) + [0x67])))
         g.append(Group(title: "Media", items: items(mediaNames, (0xA8...0xB0).map(UInt16.init) + [0xBB, 0xBC, 0xBD, 0xBE])))
         g.append(Group(title: "Launch and web", items: items(mediaNames, [0xB1, 0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBF, 0xC0])))

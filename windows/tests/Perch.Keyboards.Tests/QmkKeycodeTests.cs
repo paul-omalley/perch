@@ -25,7 +25,7 @@ public class QmkKeycodeTests
     {
         Assert.Equal("Win", QmkKeycode.Label(0xE3).Main);
         Assert.Equal("Win", QmkKeycode.Label(0xE3, null, KeyNaming.Windows).Main);
-        Assert.Equal("⌘", QmkKeycode.Label(0xE3, null, KeyNaming.Mac).Main);
+        Assert.Equal("⌘ Cmd", QmkKeycode.Label(0xE3, null, KeyNaming.Mac).Main);
         Assert.Equal("Left Windows key", QmkKeycode.Detail(0xE3));
         Assert.Equal(KeyKind.Modifier, QmkKeycode.Label(0xE3).Kind);
     }

@@ -117,3 +117,12 @@ The ball is a USB mouse with the keyboard's own ids (`usb-5957-0100`), and used 
 
 To check: open the Keyball61, see the Trackball group, bind a mouse button on the Buttons page there (a key on the board sends it), and confirm it runs in the right app. Hold-and-roll features (scroll mode, slow pointer, gestures) work for the ball's mouse buttons the same as for any mouse.
 
+
+## The Windows / macOS switch (QK Alice Duo dongle)
+
+Read with a read-only probe (2026-10-19): moving the switch changes exactly one firmware setting, "swap Alt and GUI" (VIA custom value channel 19, id 3). The
+stored keymap, the other Magic flags and the layers do not change. So Perch reads that one value every 3 seconds (`KeyboardBoard.PollSwap`) and draws the Keys page
+as the keyboard behaves at the switch's position: with the swap on, `QmkKeycode.SwappingAltGui` turns each stored code into the code that is sent, and the caps are
+named for the Mac (Option, Command); with it off they are named for Windows (Alt, Win). The key picker works in the same terms: choosing Command at macOS stores the
+swapped code, so what you pick is what that key does at the position you are looking at. A code typed in hex on the Mac is stored exactly as typed. "Use the same layout at both switch positions" (off until chosen, a `.keep-layout-on-mac` file) makes Perch write the swap back to off (one value, then a save of that channel) each time the
+switch turns it on, so the keys are identical at both positions and are named for the computer Perch runs on. It only works while Perch is running. The Mac app does the same (`KeyboardService.pollSwap`). Keychron boards switch base layers instead of this setting and are not covered.

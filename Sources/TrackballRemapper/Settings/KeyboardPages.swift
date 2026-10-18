@@ -234,7 +234,7 @@ private struct BoardKeys: View {
     @State private var includeMacros = false
 
     private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? {
-        board.code(layer: layer, row: key.row, col: key.col).map { QMKKeycode.label($0, custom: board.customNames) }
+        board.code(layer: layer, row: key.row, col: key.col).map { board.label($0) }
     }
 
     private var selectedCode: UInt16? { selected.flatMap { board.code(layer: layer, row: $0.row, col: $0.col) } }
@@ -251,6 +251,7 @@ private struct BoardKeys: View {
                 if let problem = board.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
+                if board.hasMacSwitch { macSwitchCard }
                 if board.isSplitBoard {
                     Label("This keyboard is split. VIA only answers on the half that has the USB cable in it, so Perch reads and changes the keys through that half. If the keys do not load, check the cable is in the half you mean to configure.",
                           systemImage: "info.circle").foregroundStyle(.secondary)
@@ -290,6 +291,25 @@ private struct BoardKeys: View {
         }
     }
 
+    /// The Windows / macOS switch: which way it is, and the choice to use one layout at both positions.
+    @ViewBuilder private var macSwitchCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Use the same layout at both switch positions", isOn: Binding(get: { board.keepsLayoutOnMac }, set: { board.keepsLayoutOnMac = $0 }))
+            if board.keepsLayoutOnMac {
+                Text("The keys are as you set them whichever way the switch is. Perch turns the switch's \"swap Alt and GUI\" setting off again each time you flip it, so Option and Command stay where they are shown (Command is the Windows key on a PC). Perch has to be running to do this.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            } else {
+                Label(board.swapsAltGui
+                      ? "The switch is at macOS, so the keyboard is swapping Option and Command. The keys below show what each one sends now."
+                      : "The switch is at Windows. The keys below are as stored: Alt and the Windows key.",
+                      systemImage: board.swapsAltGui ? "command" : "pc").foregroundStyle(.secondary)
+                Text("Turn the option on to keep one layout at both positions instead of having the switch swap Option and Command.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
+    }
+
     /// What turning each knob does. A knob's push is one of the keys above; its two turns are chosen here.
     @ViewBuilder private var knobsSection: some View {
         let count = board.definition.encoderCount
@@ -303,7 +323,7 @@ private struct BoardKeys: View {
                             let row = KeyboardBoard.encoderRow(index), col = clockwise ? 1 : 0
                             let code = board.code(layer: layer, row: row, col: col)
                             VStack(spacing: 4) {
-                                KeyCap(label: code.map { QMKKeycode.label($0, custom: board.customNames) },
+                                KeyCap(label: code.map { board.label($0) },
                                        selected: selected.map { $0.row == row && $0.col == col } ?? false, unit: 44)
                                     .frame(width: 70, height: 44)
                                     .onTapGesture { selected = (row, col); picking = true }
@@ -319,12 +339,13 @@ private struct BoardKeys: View {
 
     @ViewBuilder private var inspector: some View {
         if let selected, let code = selectedCode {
-            let l = QMKKeycode.label(code, custom: board.customNames)
+            let l = board.label(code)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.secondary)
-                    Text(QMKKeycode.detail(code, custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.title) }))
-                    Text(String(format: "Keycode 0x%04X", code)).perchFont(.caption).foregroundStyle(.tertiary).monospaced()
+                    Text(board.detail(code))
+                    Text(String(format: "Stored as keycode 0x%04X", code) + (board.shown(code) != code ? String(format: ", sent as 0x%04X while the switch is at macOS", board.shown(code)) : ""))
+                        .perchFont(.caption).foregroundStyle(.tertiary).monospaced()
                 }
                 Spacer()
                 Text(l.main).font(.title2.weight(.semibold))
@@ -458,11 +479,13 @@ struct KeycodePicker: View {
 
     private var groups: [QMKKeycode.Group] {
         QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
-                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) })
+                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.naming)
     }
 
-    private func apply(_ code: UInt16) {
-        board.setKey(layer: layer, row: row, col: col, code: code)
+    /// `code` is what the key should do now. With the switch at macOS the keyboard swaps Option and Command, so the code stored is the swapped one.
+    /// A code typed in hex is stored exactly as typed.
+    private func apply(_ code: UInt16, raw: Bool = false) {
+        board.setKey(layer: layer, row: row, col: col, code: raw ? code : board.stored(code))
         done()
     }
 
@@ -471,7 +494,7 @@ struct KeycodePicker: View {
             HStack {
                 Text("Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
                 Spacer()
-                Text("Now: \(QMKKeycode.label(current, custom: board.customNames).main)").foregroundStyle(.secondary)
+                Text("Now: \(board.label(current).main)").foregroundStyle(.secondary)
             }
             .padding(16)
             TextField("Search keys", text: $search).textFieldStyle(.roundedBorder).padding(.horizontal, 16)
@@ -498,7 +521,7 @@ struct KeycodePicker: View {
             Divider()
             HStack {
                 TextField("Keycode in hex (for example 0x0106)", text: $hex).textFieldStyle(.roundedBorder).frame(width: 260)
-                Button("Use") { if let v = parsedHex { apply(v) } }.disabled(parsedHex == nil)
+                Button("Use") { if let v = parsedHex { apply(v, raw: true) } }.disabled(parsedHex == nil)
                 Spacer()
                 Button("Cancel", action: done).keyboardShortcut(.cancelAction)
             }
@@ -526,7 +549,8 @@ struct KeycodePicker: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Build a combination").perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
             HStack {
-                Toggle("⌃ Ctrl", isOn: bit(.control)); Toggle("⇧ Shift", isOn: bit(.shift)); Toggle("⌥ Alt", isOn: bit(.alt)); Toggle("⌘ Cmd", isOn: bit(.gui))
+                Toggle("⌃ Ctrl", isOn: bit(.control)); Toggle("⇧ Shift", isOn: bit(.shift))
+                Toggle(board.naming == .mac ? "⌥ Option" : "Alt", isOn: bit(.alt)); Toggle(board.naming == .mac ? "⌘ Command" : "Win", isOn: bit(.gui))
                 Toggle("Right-hand", isOn: bit(.right))
             }.toggleStyle(.checkbox)
             Picker("Key", selection: $base) {
@@ -535,7 +559,7 @@ struct KeycodePicker: View {
                 }
             }
             HStack {
-                Button("Press together (\(QMKKeycode.label(QMKKeycode.wrap(base, with: mods)).main))") { apply(QMKKeycode.wrap(base, with: mods)) }
+                Button("Press together (\(QMKKeycode.label(QMKKeycode.wrap(base, with: mods), naming: board.naming).main))") { apply(QMKKeycode.wrap(base, with: mods)) }
                     .disabled(mods.isEmpty)
                 Button("Tap for the key, hold for the modifier") { apply(QMKKeycode.modTap(base, hold: mods)) }
                     .disabled(mods.isEmpty)

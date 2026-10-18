@@ -59,6 +59,26 @@ internal static class KeyboardDefinitions
         catch (Exception e) { Log.Warn("Could not remember the keyboard's layout option: " + e.Message); }
     }
 
+    private static string KeepFile(string dataDir, int vendorId, int productId) =>
+        Path.Combine(dataDir, "keyboard-state", ViaDefinitionImport.FileKey(vendorId, productId) + ".keep-layout-on-mac");
+
+    /// <summary>True when the user asked for one layout at both positions of the keyboard's Windows/macOS switch.</summary>
+    public static bool KeepsLayoutOnMac(string dataDir, int vendorId, int productId)
+    {
+        try { return File.Exists(KeepFile(dataDir, vendorId, productId)); } catch (Exception) { return false; }
+    }
+
+    public static void SetKeepsLayoutOnMac(string dataDir, int vendorId, int productId, bool keep)
+    {
+        try
+        {
+            var path = KeepFile(dataDir, vendorId, productId);
+            if (keep) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, "1"); }
+            else if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception e) { Log.Warn("Could not remember the same-layout choice: " + e.Message); }
+    }
+
     public static LocatedDefinition? Find(string dataDir, int vendorId, int productId)
     {
         try

@@ -440,6 +440,82 @@ internal sealed class KeyboardBoard : IDisposable
         });
     }
 
+    // ---- the Windows / macOS switch
+
+    // Boards with a Windows/macOS switch (the QK Alice Duo's dongle) change one firmware setting when it moves: "swap Alt and GUI". The keymap itself is not
+    // touched, so Perch reads that one setting to know which way the switch is, and can undo it when asked.
+    public const string SwapName = "id_cp_magic_alt_gui";
+    private ViaMenu? swapControl;
+    private ViaMenu? SwapControl => swapControl ??= ViaMenuModel.SettingControls(Definition).FirstOrDefault(c => c.Address?.Name == SwapName);
+    private DispatcherTimer? swapTimer;
+
+    public bool HasMacSwitch => SwapControl != null;
+    /// <summary>True while the board is swapping Alt and the Windows key (its switch is at macOS), so its keys do the opposite of what the keymap says.</summary>
+    public bool SwapsAltGui => MenuValues.TryGetValue(SwapName, out var v) && v == 1;
+    /// <summary>The code as the keyboard really behaves, for drawing key caps.</summary>
+    public ushort Shown(ushort code) => SwapsAltGui && !KeepsLayoutOnMac ? QmkKeycode.SwappingAltGui(code) : code;
+
+    /// <summary>When on, Perch turns the swap off whenever the switch turns it on, so the keys are the same at both switch positions. Perch has to be running to do it.</summary>
+    public bool KeepsLayoutOnMac
+    {
+        get => KeyboardDefinitions.KeepsLayoutOnMac(host.DataDir, VendorId, ProductId);
+        set
+        {
+            KeyboardDefinitions.SetKeepsLayoutOnMac(host.DataDir, VendorId, ProductId, value);
+            if (value) PollSwap();
+            Raise(BoardChange.Keys);
+            Raise(BoardChange.Menus);
+        }
+    }
+
+    /// <summary>The code to store for a key that should do <paramref name="code"/> now (the swap is its own inverse).</summary>
+    public ushort Stored(ushort code) => Shown(code);
+    /// <summary>Windows names (Alt, Win), except while the switch is at macOS and "same layout" is off, when the keys are named for the Mac (Option, Command).</summary>
+    public KeyNaming Naming => !KeepsLayoutOnMac && HasMacSwitch && SwapsAltGui ? KeyNaming.Mac : KeyNaming.Windows;
+
+    /// <summary>Read the swap setting every few seconds, so the picture follows the switch and "keep my layout" can undo it. One small read each time.</summary>
+    public void StartSwapWatch()
+    {
+        if (disposed || SwapControl == null || swapTimer != null) return;
+        host.RunOnUi(() =>
+        {
+            if (disposed || swapTimer != null) return;
+            swapTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            swapTimer.Tick += (_, _) => PollSwap();
+            swapTimer.Start();
+            PollSwap();
+        });
+    }
+
+    private void PollSwap()
+    {
+        var control = SwapControl;
+        if (control?.Address == null || disposed || MenusLoading || pendingMenu.ContainsKey(SwapName)) return;
+        var keep = KeepsLayoutOnMac;
+        var blocked = State?.WriteBlockedReason != null;
+        Post(() =>
+        {
+            var s = OpenSession(out _);
+            if (s == null) return;
+            if (s.ReadMenuValue(control) is not int value) return;
+            if (value == 1 && keep && !blocked)
+            {
+                var (ok, now) = s.WriteMenuValue(control, 0);
+                if (ok) { s.SaveChannel(control.Address.Channel); value = now ?? 0; Log.Info($"Keyboard {Title}: the switch turned the Alt/GUI swap on; turned it off (same layout at both positions)"); }
+            }
+            OnUi(() =>
+            {
+                if (pendingMenu.ContainsKey(SwapName)) return;
+                var had = MenuValues.TryGetValue(SwapName, out var old) ? old : -1;
+                if (had == value) return;
+                MenuValues[SwapName] = value;
+                Log.Info($"Keyboard {Title}: the Alt/GUI swap is now {(value == 1 ? "on (macOS)" : "off (Windows)")}");
+                Raise(BoardChange.Keys);
+                Raise(BoardChange.Menus);
+            });
+        });
+    }
+
     private readonly Dictionary<string, (ViaMenu Control, int Value)> pendingMenu = new();
     private readonly HashSet<byte> pendingSave = new();
     private DispatcherTimer? flushTimer;
@@ -850,7 +926,7 @@ internal sealed class KeyboardBoard : IDisposable
         FlushMenuSaves();
         FlushKeychron();
         disposed = true;
-        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop();
+        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop(); swapTimer?.Stop();
         try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
         OnGone();           // pages bound to this board say so, and nothing is left "busy"
         return Task.Run(() =>

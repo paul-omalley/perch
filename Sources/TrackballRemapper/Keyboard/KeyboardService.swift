@@ -358,9 +358,80 @@ final class KeyboardBoard: ObservableObject, Identifiable {
                       let value = control.decode(bytes) else { continue }
                 found[address.name] = value
             }
-            DispatchQueue.main.async { self.menuValues = found; self.menusLoading = false }
+            DispatchQueue.main.async {
+                self.menuValues = found; self.menusLoading = false
+                self.swapSeen(found[Self.swapName])
+                self.startSwapWatch()
+            }
             Log.info("keyboard \(definition.name): read \(found.count) of \(controls.count) menu values")
         }
+    }
+
+    // MARK: The Windows / macOS switch
+
+    /// Boards with a Windows/macOS switch (the QK Alice Duo's dongle) change one firmware setting when it moves: "swap Alt
+    /// and GUI". The keymap itself is not touched, so Perch reads that setting to know which way the switch is.
+    static let swapName = "id_cp_magic_alt_gui"
+    private var swapControl: VIAMenu? { settingControls.first { $0.address?.name == Self.swapName } }
+    /// True while the board is swapping Option and Command (its switch is at macOS), so its keys do the opposite of what the keymap says.
+    var swapsAltGui: Bool { menuValues[Self.swapName] == 1 }
+    /// True when the board has such a setting at all.
+    var hasMacSwitch: Bool { swapControl != nil }
+
+    private var keepKey: String { "perch.keyboardKeepLayoutOnMac.\(kind.rawValue)" }
+    /// When on, Perch turns the swap off whenever the switch turns it on, so the keys are the same at both switch positions
+    /// (Command where the Windows key is). Perch has to be running to do it.
+    var keepsLayoutOnMac: Bool {
+        get { UserDefaults.standard.bool(forKey: keepKey) }
+        set {
+            objectWillChange.send()
+            UserDefaults.standard.set(newValue, forKey: keepKey)
+            if newValue { swapSeen(menuValues[Self.swapName]) }
+        }
+    }
+
+    private func swapSeen(_ value: Int?) {
+        guard value == 1, keepsLayoutOnMac, let c = swapControl else { return }
+        Log.info("keyboard \(definition.name): the switch turned the Alt/GUI swap on; turning it off (same layout at both positions)")
+        setMenuValue(c, 0)
+    }
+
+    private var swapTimer: Timer?
+    private func startSwapWatch() {
+        guard swapControl != nil, swapTimer == nil else { return }
+        swapTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            self.pollSwap()
+        }
+    }
+
+    /// One small read every few seconds, so the picture follows the switch.
+    private func pollSwap() {
+        guard let control = swapControl, let address = control.address, !menusLoading else { return }
+        work.async { [self] in
+            guard let reply = transport.transact(VIA.requestMenuValue(address), timeout: 0.4, retries: 0),
+                  let bytes = VIA.menuValueBytes(from: reply, address: address, size: control.valueSize),
+                  let value = control.decode(bytes) else { return }
+            DispatchQueue.main.async {
+                guard self.menuPending[Self.swapName] == nil, self.menuValues[Self.swapName] != value else { return }
+                self.menuValues[Self.swapName] = value
+                Log.info("keyboard \(self.definition.name): Alt/GUI swap is now \(value == 1 ? "on (macOS)" : "off (Windows)")")
+                self.swapSeen(value)
+            }
+        }
+    }
+
+    /// The code as the keyboard really behaves at the switch's position, for drawing key caps. The swap is its own inverse, so the same
+    /// function turns a code the user picks (what the key should send now) into the code to store.
+    func shown(_ code: UInt16) -> UInt16 { swapsAltGui && !keepsLayoutOnMac ? QMKKeycode.swappingAltGui(code) : code }
+    func stored(_ code: UInt16) -> UInt16 { shown(code) }
+
+    /// With "same layout" on, the names of the computer Perch runs on (Mac names here). Otherwise Windows names while the switch is at Windows and Mac names at macOS.
+    var naming: KeyNaming { !keepsLayoutOnMac && hasMacSwitch && !swapsAltGui ? .windows : .mac }
+    /// The key cap for a stored code, as it behaves now.
+    func label(_ storedCode: UInt16) -> QMKKeycode.Label { QMKKeycode.label(shown(storedCode), custom: customNames, naming: naming) }
+    func detail(_ storedCode: UInt16) -> String {
+        QMKKeycode.detail(shown(storedCode), custom: (definition.customKeycodes ?? []).map { ($0.name, $0.title) }, naming: naming)
     }
 
     /// Change one control. It is sent at once (changes made while dragging a slider are batched), and saved in the
