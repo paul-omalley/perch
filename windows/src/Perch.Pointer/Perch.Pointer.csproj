@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Perch.Pointer</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+    <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
+    <ProjectReference Include="..\Perch.Pointer.Core\Perch.Pointer.Core.csproj" />
+    <ProjectReference Include="..\Perch.Input\Perch.Input.csproj" />
+  </ItemGroup>
+</Project>

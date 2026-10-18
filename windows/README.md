@@ -1,0 +1,21 @@
+# Perch for Windows
+
+The Windows side of Perch: a tray app that remaps the ELECOM IST Pro's buttons (with no Mouse Assistant running), and the
+middle, side, wheel and tilt controls of any mouse, with per-app profiles. It reads and writes the same `config.json` as the
+Mac app.
+
+- `src/Perch.Core`: config model, binding resolution, action catalogue and Windows action plans, ELECOM driver byte layouts.
+  Pure C#, tested on any OS.
+- `src/Perch.Windows`: the tray app (WinForms): ELECOM engine, hooks, input injection, settings window.
+- `tests/Perch.Core.Tests`: xunit tests, including a round trip of a real Mac `config.json`.
+- `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`.
+- Design: the vault note "Perch for Windows - Design Spec". Evidence and spike results: "Perch for Windows - Feasibility Assessment".
+
+Build and test (any OS with the .NET 8 SDK):
+
+    dotnet test tests/Perch.Core.Tests
+    dotnet build src/Perch.Windows -c Release                              # compile check (Windows targeting works on macOS)
+    dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained -o publish/win-x64
+
+The Windows layer can only be run on Windows; see the README that ships in the zip for the staged bring-up.
+`ElecomAgentService.dll` is ELECOM's and is loaded from the installed Mouse Assistant folder. It is never bundled.

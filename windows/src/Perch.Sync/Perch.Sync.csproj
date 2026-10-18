@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Perch.Sync</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+    <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
+    <ProjectReference Include="..\Perch.Sync.Core\Perch.Sync.Core.csproj" />
+    <!-- A pure library: only its key labels are used, to name keys in the key-use results. -->
+    <ProjectReference Include="..\Perch.Keyboards.Core\Perch.Keyboards.Core.csproj" />
+  </ItemGroup>
+</Project>

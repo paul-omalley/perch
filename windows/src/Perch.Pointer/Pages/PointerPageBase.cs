@@ -1,0 +1,90 @@
+using System.Windows;
+using System.Windows.Threading;
+using Perch.Core.Config;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Ui;
+using Perch.Pointer.Core;
+
+namespace Perch.Pointer.Pages;
+
+/// <summary>
+/// What the pointer feature's two device pages share: building without ever throwing, and editing the config the safe way (a copy of
+/// the live config, only this feature's fields changed, and saved after a short pause so dragging a slider does not write the file
+/// on every step).
+/// </summary>
+internal abstract class PointerPageBase : PerchPage
+{
+    private readonly List<Action<AppConfig>> pending = new();
+    private DispatcherTimer? commitTimer;
+
+    protected PageContext Ctx { get; private set; } = null!;
+    protected IPerchHost Host => Ctx.Host;
+    /// <summary>The device kind of the mouse the page is for.</summary>
+    protected string Device => Ctx.Device?.Kind ?? "";
+    protected string DeviceTitle => Ctx.Device?.Title ?? "this mouse";
+
+    protected abstract IEnumerable<UIElement> Body();
+
+    public sealed override FrameworkElement Build(PageContext ctx)
+    {
+        Ctx = ctx;
+        try
+        {
+            if (ctx.Device == null) return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("Choose a mouse on Home to see its pointer settings.", StatusTone.Info));
+            return Ui.ScrollPage(Ui.PageHeader(Title, Subtitle ?? ctx.Device.Title), Body().ToArray());
+        }
+        catch (Exception e)
+        {
+            Log.Error($"Pointer page '{Id}' failed to build", e);
+            return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("This page could not be shown: " + e.Message, StatusTone.Bad));
+        }
+    }
+
+    public override void Closed() => CommitNow();
+
+    /// <summary>Queue a change to the config. It is applied to a fresh copy of the live config and saved shortly after the last change.</summary>
+    protected void Edit(Action<AppConfig> change)
+    {
+        pending.Add(change);
+        commitTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(350) };
+        commitTimer.Tick -= OnCommitTimer;
+        commitTimer.Tick += OnCommitTimer;
+        commitTimer.Stop();
+        commitTimer.Start();
+    }
+
+    private void OnCommitTimer(object? sender, EventArgs e) => CommitNow();
+
+    protected void CommitNow()
+    {
+        commitTimer?.Stop();
+        if (pending.Count == 0) return;
+        var changes = pending.ToList();
+        pending.Clear();
+        try
+        {
+            var copy = PointerConfig.Copy(Host.Config);
+            foreach (var change in changes) change(copy);
+            Host.UpdateConfig(copy);
+        }
+        catch (Exception e) { Log.Error("Could not save the pointer settings", e); }
+    }
+
+    /// <summary>Says whether this mouse has settings of its own or uses the shared ones, with a way back to the shared ones.</summary>
+    protected UIElement OwnSettingsBanner()
+    {
+        CommitNow();
+        if (PointerConfig.HasOwnSettings(Host.Config, Device))
+        {
+            var button = Ui.ButtonFor("Use the shared settings", () =>
+            {
+                Edit(c => PointerConfig.ClearOwnSettings(c, Device));
+                CommitNow();
+                Ctx.Navigate(Id);
+            });
+            return Ui.Section(null, null, Ui.Row($"These settings are just for the {DeviceTitle}.", "Everything on this page except smooth scrolling and wheel direction, which are always per mouse.", button));
+        }
+        return Ui.Notice($"The {DeviceTitle} is using the settings shared by your mice. Change anything here and it gets its own copy.", StatusTone.Info);
+    }
+}

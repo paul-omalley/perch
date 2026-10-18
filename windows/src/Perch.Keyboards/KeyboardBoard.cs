@@ -1,0 +1,862 @@
+using System.Collections.Concurrent;
+using System.Windows.Threading;
+using Perch.Keyboards.Core;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Hid;
+using KeychronProtocol = Perch.Keyboards.Core.Keychron;
+
+namespace Perch.Keyboards;
+
+internal enum BoardChange { Progress, Loaded, Problem, Keys, Layout, Macros, Menus, Keychron, Firmware, Note, Resumed }
+
+/// <summary>What loading a saved layout would do, worked out without touching the keyboard.</summary>
+internal sealed class LayoutPreview
+{
+    public required ResolvedLayout Resolved { get; init; }
+    public required LayoutChange Change { get; init; }
+    public required List<(int Layer, int Row, int Col, ushort Code)> KeyChanges { get; init; }
+    public required List<(int Layer, int Index, bool Clockwise, ushort Code)> KnobChanges { get; init; }
+    public bool MacrosChange { get; init; }
+    public bool IncludeMacros { get; init; }
+    /// <summary>Changes to keys that are protected (layer 0's top-right key on the Alice, or a Grave key on layer 0): not made without a typed confirmation.</summary>
+    public List<(int Layer, int Row, int Col)> ProtectedChanges { get; init; } = new();
+}
+
+/// <summary>
+/// One VIA keyboard that is plugged in: what it holds (read from it, when a page asks) and the edits Perch makes to it. Every conversation
+/// with the keyboard happens on this board's own worker thread, one request at a time, so a keyboard that does not answer can only ever make
+/// its own page wait. Nothing is written until the person changes something. Macro contents are only ever held in memory here, for the Macros
+/// page, and written back to the keyboard: never logged, never saved to disk.
+/// </summary>
+internal sealed class KeyboardBoard : IDisposable
+{
+    private readonly IPerchHost host;
+    private readonly BlockingCollection<Action> queue = new();
+    private readonly Thread worker;
+    private HidDevice? device;          // worker thread only
+    private HidViaTransport? transport; // worker thread only
+    private ViaSession? session;        // worker thread only
+    private volatile bool disposed;
+    private volatile bool backedUp;
+
+    public string Kind { get; }
+    public int VendorId { get; }
+    public int ProductId { get; }
+    public string Title { get; }
+    public HidInfo Info { get; }
+    public ViaDefinition Definition { get; }
+    public string DefinitionSource { get; }
+
+    // ---- state (read and changed on the UI thread)
+
+    public ViaDeviceState? State { get; private set; }
+    public List<int> LayoutOptions { get; private set; } = new();
+    public List<List<MacroAction>> Macros { get; private set; } = new();
+    public Dictionary<string, int> MenuValues { get; } = new();
+    public bool Loading { get; private set; }
+    public bool MenusLoading { get; private set; }
+    public bool MacrosSaving { get; private set; }
+    public double Progress { get; private set; }
+    public string? Problem { get; private set; }
+    /// <summary>The last thing worth telling the person (a change that was refused, a backup that was made).</summary>
+    public string? Note { get; private set; }
+    public string? BackupPath { get; private set; }
+    public bool CanUndo => undo.Count > 0;
+    public bool CanRestoreMacros => previousMacros != null;
+    public ViaSession.KeychronState? Keychron { get; private set; }
+    public string? KeychronNote { get; private set; }
+    public ViaSession.FirmwareReport? Firmware { get; private set; }
+    public int ProtocolVersion => State?.ProtocolVersion ?? 0;
+    public bool HasOlderProtocol => ProtocolVersion != 0 && ProtocolVersion < 12;
+    public bool IsKeychron => VendorId == KeychronProtocol.VendorId;
+
+    public event Action<BoardChange>? Changed;
+
+    private readonly Stack<(int Layer, int Row, int Col, ushort Old)> undo = new();
+    private byte[]? previousMacros;          // in memory only
+    private bool loadStarted;
+    private bool menusRequested;
+
+    public KeyboardBoard(IPerchHost host, HidInfo info, ViaDefinition definition, string definitionSource, string kind, string title)
+    {
+        this.host = host; Info = info; Definition = definition; DefinitionSource = definitionSource; Kind = kind; Title = title;
+        VendorId = info.Vid; ProductId = info.Pid;
+        worker = new Thread(Work) { IsBackground = true, Name = "Perch keyboard " + kind };
+        worker.Start();
+    }
+
+    private void Work()
+    {
+        foreach (var job in queue.GetConsumingEnumerable())
+        {
+            try { job(); }
+            catch (Exception e) { Log.Error($"Keyboard {Title}: a job failed", e); }
+        }
+    }
+
+    /// <summary>Hand a job to the worker. False if the keyboard has been let go: the board then says plainly that it is not connected, and every "busy" flag is reset.</summary>
+    private bool Post(Action job)
+    {
+        if (disposed) { OnGone(); return false; }
+        try { queue.Add(job); return true; }
+        catch (InvalidOperationException) { OnGone(); return false; }
+    }
+
+    public const string GoneMessage = "The keyboard is not connected. Plug it in by cable and open this page again.";
+
+    /// <summary>True once the keyboard has been unplugged, restarted or otherwise let go of. A page bound to such a board shows <see cref="GoneMessage"/>.</summary>
+    public bool IsGone => disposed;
+
+    private void OnGone()
+    {
+        Loading = false; MenusLoading = false; MacrosSaving = false;
+        Problem = GoneMessage;
+        Raise(BoardChange.Problem);
+    }
+
+    private void OnUi(Action action)
+    {
+        if (disposed) return;
+        host.RunOnUi(() => { if (!disposed) { try { action(); } catch (Exception e) { Log.Error($"Keyboard {Title}: updating the page failed", e); } } });
+    }
+
+    private void Raise(BoardChange change) => Changed?.Invoke(change);
+
+    /// <summary>Opened on the worker, when first needed. Null (with the reason) if Windows will not let Perch have the channel.</summary>
+    private ViaSession? OpenSession(out string? problem)
+    {
+        problem = null;
+        if (session != null && device is { IsOpen: true }) return session;
+        CloseDevice();
+        var d = HidDevice.Open(Info, out var error);
+        if (d == null)
+        {
+            problem = error is 5 or 32
+                ? $"Windows would not let Perch open the keyboard's configuration channel (error {error}). Another program may be holding it: close VIA, QMK Toolbox or any other keyboard tool and try again."
+                : $"Perch could not open the keyboard's configuration channel (Windows error {error}). Unplug the keyboard, plug it back in by cable and try again.";
+            Log.Warn($"Keyboard {Title}: could not open the VIA channel, error {error}");
+            return null;
+        }
+        d.Closed += () => { if (!disposed) { session = null; } };
+        device = d;
+        transport = new HidViaTransport(d);
+        session = new ViaSession(transport);
+        return session;
+    }
+
+    // ---- reading
+
+    public void EnsureLoaded()
+    {
+        if (loadStarted || State != null) return;
+        Load();
+    }
+
+    /// <summary>Read the keyboard (keys, knobs, layout, macros). Writes nothing.</summary>
+    public void Load()
+    {
+        loadStarted = true;
+        Loading = true; Problem = null; Progress = 0;
+        Raise(BoardChange.Progress);
+        var lastProgress = DateTime.MinValue;
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => { Loading = false; Problem = why; Raise(BoardChange.Problem); }); return; }
+            try
+            {
+                var state = s.ReadState(Definition.MatrixRows, Definition.MatrixCols, Definition.EncoderCount, p =>
+                {
+                    if (DateTime.UtcNow - lastProgress < TimeSpan.FromMilliseconds(120)) return;
+                    lastProgress = DateTime.UtcNow;
+                    OnUi(() => { Progress = p; Raise(BoardChange.Progress); });
+                });
+                Log.Info($"Keyboard {Title}: VIA protocol {state.ProtocolVersion}, {state.LayerCount} layers, {state.MacroCount} macros ({state.MacroBufferSize} bytes), {state.Encoders.Count} knob turns read");
+                if (state.WriteBlockedReason != null) Log.Warn($"Keyboard {Title}: writes are refused: {state.WriteBlockedReason}");
+                if (state.MacroProblem != null) Log.Warn($"Keyboard {Title}: {state.MacroProblem}");
+                OnUi(() =>
+                {
+                    State = state;
+                    LayoutOptions = Definition.SelectedOptions(state.LayoutOptionsValue);
+                    KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
+                    Macros = state.MacroBytes == null ? new List<List<MacroAction>>() : ViaMacros.Decode(state.MacroBytes, state.MacroCount);
+                    Loading = false; Problem = null; Progress = 1;
+                    Raise(BoardChange.Loaded);
+                });
+            }
+            catch (ViaProtocolException e)
+            {
+                Log.Warn($"Keyboard {Title}: {e.Message}");
+                OnUi(() => { Loading = false; Problem = e.Message; Raise(BoardChange.Problem); });
+            }
+        });
+    }
+
+    /// <summary>
+    /// The computer woke up or was unlocked: the channel the keyboard was read over is probably dead and what was read may be old. Pending changes that were never sent are
+    /// dropped, the pages are told to drop anything half done, the channel is let go and the keyboard is read again (only if it had been read before).
+    /// </summary>
+    public void Resume()
+    {
+        if (disposed || !loadStarted) return;
+        pendingMenu.Clear(); pendingSave.Clear(); debouncePending = lowPowerPending = false; snapPending.Clear();
+        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop();
+        undo.Clear();
+        MacrosSaving = false;
+        Raise(BoardChange.Resumed);
+        if (!Post(CloseDevice)) return;
+        menusRequested = false;
+        Load();
+    }
+
+    // ---- backup
+
+    private KeyboardBackup? MakeBackup() =>
+        State == null ? null : KeyboardBackup.From(Title, VendorId, ProductId, State.Keymap, LayoutOptions, State.Encoders, Definition.EncoderCount, DateTimeOffset.UtcNow);
+
+    /// <summary>Before the first change of a session, save the keys as they are (never the macros). Worker thread. Returns why not, or null.</summary>
+    private string? EnsureBackup(KeyboardBackup? snapshot)
+    {
+        if (backedUp) return null;
+        if (snapshot == null) return "Perch has not read the keyboard's keys yet, so it cannot save a copy of them first.";
+        try
+        {
+            var dir = Path.Combine(host.DataDir, "keyboard-backups");
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, $"keyboard-{ViaDefinitionImport.FileKey(VendorId, ProductId)}-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+            File.WriteAllText(path, snapshot.ToJson());
+            backedUp = true;
+            Log.Info($"Keyboard {Title}: saved a copy of the keys to {path}");
+            OnUi(() => { BackupPath = path; });
+            return null;
+        }
+        catch (Exception e)
+        {
+            Log.Warn($"Keyboard {Title}: could not save a backup: {e.Message}");
+            return "Perch could not save a copy of your keys first, so it did not change anything: " + e.Message;
+        }
+    }
+
+    // ---- keys
+
+    private void Tell(string? note) { Note = note; Raise(BoardChange.Note); }
+
+    /// <summary>The keyboard was read but something about it was not confirmed (see <see cref="ViaDeviceState.WriteBlockedReason"/>): say so, and let nothing be written.</summary>
+    private bool WritesBlocked()
+    {
+        if (State?.WriteBlockedReason is not { } reason) return false;
+        Tell(reason);
+        return true;
+    }
+
+    /// <summary>Forget the last note (a page does this as it is shown, so an old message does not greet the person).</summary>
+    public void ClearNote() { Note = null; KeychronNote = null; }
+
+    /// <summary>Where a key or knob turn is, in words. A knob turn is addressed as a key on a negative row: row -1 is the first knob, column 0 its anticlockwise turn.</summary>
+    public static string PlaceName(int row, int col) => row < 0 ? $"knob {-row}, turning {(col == 1 ? "right" : "left")}" : $"row {row}, column {col}";
+
+    public static int EncoderRow(int index) => -1 - index;
+
+    /// <summary>The code at a key, or at a knob turn (negative row).</summary>
+    public ushort? Code(int layer, int row, int col)
+    {
+        if (State == null) return null;
+        return row < 0 ? (State.Encoders.TryGetValue(new EncoderSlot(layer, -1 - row, col == 1), out var c) ? c : null) : State.Keymap.Code(layer, row, col);
+    }
+
+    /// <summary>Change one key (or knob turn). Written to the keyboard at once, the way VIA does it, then read back; a copy of every key is saved before the first change.</summary>
+    public void SetKey(int layer, int row, int col, ushort code, bool recordUndo = true)
+    {
+        var st = State;
+        if (st == null) return;
+        var old = Code(layer, row, col);
+        if (old == null || old == code) return;
+        var snapshot = backedUp ? null : MakeBackup();
+        if (!Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => { Problem = why; Raise(BoardChange.Problem); }); return; }
+            var problem = EnsureBackup(snapshot);
+            if (problem != null) { OnUi(() => Tell(problem)); return; }
+            var result = row < 0
+                ? s.SetEncoder(st, Definition.EncoderCount, layer, -1 - row, col == 1, code)
+                : s.SetKey(st, layer, row, col, code);
+            Log.Info($"Keyboard {Title}: set layer {layer} {PlaceName(row, col)} to 0x{code:X4}: {(result.Ok ? "read back" : "not done")}");
+            OnUi(() =>
+            {
+                if (result.Ok)
+                {
+                    if (row < 0) st.Encoders[new EncoderSlot(layer, -1 - row, col == 1)] = code; else st.Keymap.Set(code, layer, row, col);
+                    if (recordUndo) undo.Push((layer, row, col, old.Value));
+                    Tell(null);
+                    Raise(BoardChange.Keys);
+                }
+                else
+                {
+                    Tell((result.Message ?? "The keyboard did not accept that change.") + " Its keys have been read again.");
+                    Load();
+                }
+            });
+        })) Tell(GoneMessage);
+    }
+
+    public void Undo()
+    {
+        if (undo.Count == 0) return;
+        var last = undo.Pop();
+        SetKey(last.Layer, last.Row, last.Col, last.Old, recordUndo: false);
+    }
+
+    public void SetLayoutOptions(IReadOnlyList<int> choices)
+    {
+        var st = State;
+        if (st == null) return;
+        var snapshot = backedUp ? null : MakeBackup();
+        LayoutOptions = choices.ToList();
+        KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => { Problem = why; Raise(BoardChange.Problem); }); return; }
+            var problem = EnsureBackup(snapshot);
+            if (problem != null) { OnUi(() => Tell(problem)); return; }
+            var result = s.SetLayoutOptions(st, Definition, choices);
+            OnUi(() => { if (!result.Ok) { Tell(result.Message); Load(); } Raise(BoardChange.Layout); });
+        });
+    }
+
+    // ---- macros
+
+    /// <summary>
+    /// Write the macros to the keyboard, then read them back to be sure. Only what changed is written, and the bytes of macros that did not change
+    /// are never touched. The old macro memory is kept in memory (not on disk) so the last save can be undone.
+    /// </summary>
+    public void SaveMacros(List<List<MacroAction>> macros, Action<MacroWriteResult> done)
+    {
+        var st = State;
+        if (disposed) { OnGone(); done(new MacroWriteResult(false, GoneMessage, false, null)); return; }
+        if (st == null || MacrosSaving) { done(new MacroWriteResult(false, "The keyboard has not been read yet.", false, null)); return; }
+        MacrosSaving = true;
+        var snapshot = backedUp ? null : MakeBackup();
+        var copy = macros.Select(m => m.ToList()).ToList();
+        Raise(BoardChange.Macros);
+        if (!Post(() =>
+        {
+            var s = OpenSession(out var why);
+            MacroWriteResult result;
+            if (s == null) result = new MacroWriteResult(false, why, false, null);
+            else
+            {
+                var problem = EnsureBackup(snapshot);
+                if (problem != null) result = new MacroWriteResult(false, problem, false, null);
+                else
+                {
+                    var before = st.MacroBytes;
+                    result = s.WriteMacros(st, copy.Select(m => (IReadOnlyList<MacroAction>)m).ToList());
+                    AfterMacroWrite(st, result, before);
+                    // Sizes only: what a macro holds is never written to the log.
+                    Log.Info($"Keyboard {Title}: macro save {(result.Ok ? "done and read back" : "failed")}{(result.RolledBack ? ", old macros put back" : "")}");
+                }
+            }
+            OnUi(() =>
+            {
+                MacrosSaving = false;
+                if (st.MacroBytes != null) Macros = ViaMacros.Decode(st.MacroBytes, st.MacroCount);
+                Raise(BoardChange.Macros);
+                done(result);
+                // Macro memory that is not known to be what it was (or what was written) is read again, never trusted.
+                if (!result.Ok && !result.RolledBack && st.MacroBytes == null) Load();
+            });
+        }))
+        {
+            MacrosSaving = false;
+            done(new MacroWriteResult(false, GoneMessage, false, null));
+        }
+    }
+
+    /// <summary>
+    /// After a macro write: if it went through, or was put back, the bytes that were read back are what the keyboard holds. If it failed and could not be put back,
+    /// nothing is known about the macro memory, so it is forgotten (and any later save refused) until the keyboard has been read again. Worker thread.
+    /// </summary>
+    private void AfterMacroWrite(ViaDeviceState st, MacroWriteResult result, byte[]? before)
+    {
+        if (result.Ok || result.RolledBack)
+        {
+            if (result.BufferNow != null) st.MacroBytes = result.BufferNow;
+            if (result.Ok && before != null && result.BufferNow != null && !before.AsSpan().SequenceEqual(result.BufferNow)) previousMacros = before;
+        }
+        else
+        {
+            st.MacroBytes = null;
+            st.MacroProblem = "The macros were not read back reliably after a failed save, so Perch is reading the keyboard again before it will offer to change them.";
+        }
+    }
+
+    /// <summary>What saving these macros would do, worked out without touching the keyboard: which slots the person did not edit but whose bytes would be written again.</summary>
+    public ViaMacros.MacroPlan? PlanMacros(IReadOnlyList<IReadOnlyList<MacroAction>> macros) =>
+        State is { MacroBytes: { } bytes } st ? ViaMacros.Plan(bytes, st.MacroCount, st.MacroBufferSize, macros) : null;
+
+    /// <summary>Put back the macros as they were before the last save of this session.</summary>
+    public void RestoreMacros(Action<MacroWriteResult> done)
+    {
+        if (previousMacros == null || State == null) { done(new MacroWriteResult(false, "There is nothing to put back.", false, null)); return; }
+        var back = ViaMacros.Decode(previousMacros, State.MacroCount);
+        SaveMacros(back, r => { if (r.Ok) previousMacros = null; done(r); });
+    }
+
+    // ---- lighting and settings (menus)
+
+    public void EnsureMenusLoaded()
+    {
+        if (menusRequested) return;
+        LoadMenuValues();
+    }
+
+    /// <summary>Read every setting's value (never the firmware actions).</summary>
+    public void LoadMenuValues()
+    {
+        menusRequested = true;
+        var controls = ViaMenuModel.SettingControls(Definition);
+        if (controls.Count == 0) return;
+        MenusLoading = true;
+        Raise(BoardChange.Menus);
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            var found = new Dictionary<string, int>();
+            if (s != null)
+                foreach (var control in controls)
+                    if (s.ReadMenuValue(control) is int v && control.Address != null) found[control.Address.Name] = v;
+            Log.Info($"Keyboard {Title}: read {found.Count} of {controls.Count} menu values");
+            OnUi(() =>
+            {
+                MenuValues.Clear();
+                foreach (var (k, v) in found) MenuValues[k] = v;
+                MenusLoading = false;
+                if (s == null) Tell(why);
+                Raise(BoardChange.Menus);
+            });
+        });
+    }
+
+    private readonly Dictionary<string, (ViaMenu Control, int Value)> pendingMenu = new();
+    private readonly HashSet<byte> pendingSave = new();
+    private DispatcherTimer? flushTimer;
+    private DispatcherTimer? saveTimer;
+
+    /// <summary>Change one control. Sent a moment later (changes made while dragging a slider are batched), and stored in the keyboard's memory a moment after the last one, as VIA does.</summary>
+    public void SetMenuValue(ViaMenu control, int value)
+    {
+        if (control.Address == null || State == null || WritesBlocked()) return;
+        // A small chip has little memory that can be written, so a value that is already what the keyboard holds is never sent again.
+        if (MenuValues.TryGetValue(control.Address.Name, out var current) && current == value && !pendingMenu.ContainsKey(control.Address.Name)) return;
+        MenuValues[control.Address.Name] = value;
+        pendingMenu[control.Address.Name] = (control, value);
+        pendingSave.Add(control.Address.Channel);
+        flushTimer ??= MakeTimer(50, FlushMenuWrites);
+        flushTimer.Stop(); flushTimer.Start();
+        saveTimer ??= MakeTimer(800, FlushMenuSaves);
+        saveTimer.Stop(); saveTimer.Start();
+    }
+
+    private static DispatcherTimer MakeTimer(int ms, Action tick)
+    {
+        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(ms) };
+        t.Tick += (_, _) => { t.Stop(); tick(); };
+        return t;
+    }
+
+    private void FlushMenuWrites()
+    {
+        flushTimer?.Stop();
+        if (pendingMenu.Count == 0) return;
+        var batch = pendingMenu.Values.ToList();
+        pendingMenu.Clear();
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => Tell(why)); return; }
+            var failed = 0;
+            var now = new Dictionary<string, int>();
+            foreach (var (control, value) in batch)
+            {
+                var (ok, reads) = s.WriteMenuValue(control, value);
+                if (!ok) failed++;
+                else if (reads is int r && control.Address != null) now[control.Address.Name] = r;
+            }
+            // The keyboard rescales some values a little, so what it says it holds is shown (without redrawing a slider that is being dragged).
+            OnUi(() =>
+            {
+                foreach (var (name, v) in now) if (!pendingMenu.ContainsKey(name)) MenuValues[name] = v;
+                if (failed > 0) Tell($"The keyboard did not accept {failed} of those changes.");
+            });
+        });
+    }
+
+    /// <summary>Store changed settings in the keyboard's memory so they survive unplugging. Also run when the page closes.</summary>
+    public void FlushMenuSaves()
+    {
+        FlushMenuWrites();
+        saveTimer?.Stop();
+        if (pendingSave.Count == 0) return;
+        var channels = pendingSave.OrderBy(c => c).ToList();
+        pendingSave.Clear();
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) return;
+            foreach (var channel in channels) s.SaveChannel(channel);
+        });
+    }
+
+    /// <summary>Run a firmware action (restart, erase settings). The keyboard may stop answering at once, so no reply is waited for twice.</summary>
+    public void RunFirmwareAction(ViaMenu control, FirmwareAction action)
+    {
+        if (WritesBlocked()) return;
+        var snapshot = action == FirmwareAction.ClearSettings && !backedUp ? MakeBackup() : null;
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => Tell(why)); return; }
+            if (action == FirmwareAction.ClearSettings)
+            {
+                var problem = EnsureBackup(snapshot);
+                if (problem != null) { OnUi(() => Tell(problem)); return; }
+            }
+            Log.Info($"Keyboard {Title}: firmware action {action}");
+            var sent = s.RunFirmwareAction(control);
+            // The keyboard is about to restart: let go of its channel so the next read opens it afresh.
+            CloseDevice();
+            OnUi(() =>
+            {
+                // Everything read before is out of date now; it is forgotten and read again once the keyboard is back.
+                ForgetState();
+                Tell(!sent && action != FirmwareAction.Reboot ? "The keyboard did not answer, so it is not clear whether that worked." : action switch
+                {
+                    FirmwareAction.Reboot => "The keyboard is restarting. It reappears in a few seconds.",
+                    FirmwareAction.Bootloader => "The keyboard is in update mode. Unplug it and plug it back in to use it normally.",
+                    _ => "The keyboard's settings were erased and it is restarting. Load a saved layout to put your keys back.",
+                });
+                restartTimer ??= MakeTimer(5000, () => { if (State == null && !disposed) Load(); });
+                restartTimer.Stop(); restartTimer.Start();
+            });
+        });
+    }
+
+    private DispatcherTimer? restartTimer;
+
+    private void CloseDevice()
+    {
+        try { transport?.Dispose(); device?.Dispose(); } catch (Exception e) { Log.Warn("Closing the keyboard's channel failed: " + e.Message); }
+        transport = null; device = null; session = null;
+    }
+
+    /// <summary>Forget what was read from the keyboard (it restarted, or its settings were erased), so nothing is compared with or written over stale state.</summary>
+    private void ForgetState()
+    {
+        State = null; Macros = new List<List<MacroAction>>(); LayoutOptions = new List<int>(); Keychron = null; Firmware = null;
+        MenuValues.Clear(); menusRequested = false; undo.Clear(); previousMacros = null;
+        Loading = true; Progress = 0; Problem = null; loadStarted = true;
+        Raise(BoardChange.Progress);
+    }
+
+    // ---- Keychron and firmware (read only unless a Keychron setting is changed)
+
+    public void LoadKeychron()
+    {
+        if (!IsKeychron) return;
+        Post(() =>
+        {
+            var s = OpenSession(out _);
+            var found = s?.ReadKeychron();
+            Log.Info($"Keyboard {Title}: Keychron extras " + (found == null ? "not offered" : $"features {(int)found.Features}, misc {(int)found.Misc}, debounce {found.Debounce != null}, snap click pairs {found.SnapClicks.Count}, power saving {found.LowPower != null}"));
+            OnUi(() => { Keychron = found; Raise(BoardChange.Keychron); });
+        });
+    }
+
+    private void SendKeychron(byte[] packet, byte sub, string what, byte[]? follow = null)
+    {
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => { KeychronNote = why; Raise(BoardChange.Keychron); }); return; }
+            var accepted = s.SendKeychron(packet, sub, follow);
+            Log.Info($"Keyboard {Title}: set Keychron {what}: {(accepted ? "accepted" : "refused")}");
+            if (!accepted) OnUi(() => { KeychronNote = $"The keyboard did not accept that {what} setting. It has been read again."; LoadKeychron(); });
+        });
+    }
+
+    private DispatcherTimer? keychronTimer;
+    private bool debouncePending, lowPowerPending;
+    private readonly HashSet<int> snapPending = new();
+
+    /// <summary>
+    /// Change the debounce setting from what it is now (so two quick changes, such as a slider and a list, do not undo each other). Sent a moment after the last
+    /// change.
+    /// </summary>
+    public void UpdateDebounce(Func<KeychronProtocol.Debounce, KeychronProtocol.Debounce> change)
+    {
+        if (Keychron?.Debounce is not { } now || WritesBlocked()) return;
+        var next = change(now);
+        if (next == now) return;
+        Keychron = Keychron with { Debounce = next };
+        debouncePending = true;
+        ScheduleKeychron();
+    }
+
+    public void UpdateSnapClick(int index, Func<KeychronProtocol.SnapClick, KeychronProtocol.SnapClick> change)
+    {
+        if (Keychron == null || index < 0 || index >= Keychron.SnapClicks.Count || WritesBlocked()) return;
+        var pair = change(Keychron.SnapClicks[index]);
+        if (pair == Keychron.SnapClicks[index]) return;
+        // The firmware refuses a pair that is on but missing a key.
+        if (pair.Type != KeychronProtocol.SnapClickType.Off && (pair.First == 0 || pair.Second == 0))
+        {
+            var list0 = Keychron.SnapClicks.ToList(); list0[index] = pair; Keychron = Keychron with { SnapClicks = list0 };
+            KeychronNote = "Choose both keys for a snap click pair; it is not sent until you have.";
+            Raise(BoardChange.Keychron);
+            return;
+        }
+        var list = Keychron.SnapClicks.ToList();
+        list[index] = pair;
+        Keychron = Keychron with { SnapClicks = list };
+        snapPending.Add(index);
+        ScheduleKeychron();
+    }
+
+    public void UpdateLowPower(Func<KeychronProtocol.LowPower, KeychronProtocol.LowPower> change)
+    {
+        if (Keychron?.LowPower is not { } now || WritesBlocked()) return;
+        var value = change(now);
+        if (value == now) return;
+        Keychron = Keychron with { LowPower = value };
+        if (!value.IsAcceptable)
+        {
+            KeychronNote = $"The keyboard needs at least {KeychronProtocol.LowPower.MinimumBacklight} seconds before the backlight turns off and {KeychronProtocol.LowPower.MinimumSleep} before it sleeps; it is not sent until it does.";
+            Raise(BoardChange.Keychron);
+            return;
+        }
+        lowPowerPending = true;
+        ScheduleKeychron();
+    }
+
+    private void ScheduleKeychron()
+    {
+        keychronTimer ??= MakeTimer(350, FlushKeychron);
+        keychronTimer.Stop(); keychronTimer.Start();
+    }
+
+    /// <summary>Send the Keychron settings changed since the last send, once each, as they are now.</summary>
+    private void FlushKeychron()
+    {
+        keychronTimer?.Stop();
+        var k = Keychron;
+        if (k == null) { debouncePending = lowPowerPending = false; snapPending.Clear(); return; }
+        if (debouncePending && k.Debounce is { } d)
+        {
+            debouncePending = false;
+            SendKeychron(KeychronProtocol.SetDebounce((byte)d.Type, (byte)Math.Clamp(d.Milliseconds, 0, 255)), KeychronProtocol.SetDebounceSub, "debounce");
+        }
+        foreach (var index in snapPending.OrderBy(i => i).ToList())
+            if (index < k.SnapClicks.Count)
+                SendKeychron(KeychronProtocol.SetSnapClick(index, new[] { k.SnapClicks[index] }), KeychronProtocol.SetSnapClickSub, "snap click", KeychronProtocol.SaveSnapClick());
+        snapPending.Clear();
+        if (lowPowerPending && k.LowPower is { } p)
+        {
+            lowPowerPending = false;
+            SendKeychron(KeychronProtocol.SetLowPower(p), KeychronProtocol.SetLowPowerSub, "power saving");
+        }
+    }
+
+    public void LoadFirmware()
+    {
+        Post(() =>
+        {
+            var s = OpenSession(out _);
+            if (s == null) return;
+            var report = s.ReadFirmware(VendorId == 0x4F57);
+            OnUi(() => { Firmware = report; Raise(BoardChange.Firmware); });
+        });
+    }
+
+    // ---- saved layouts (VIA's file format) and backups
+
+    public string LayoutFileName => new string(Definition.Name.Select(c => char.IsLetterOrDigit(c) ? c : '_').ToArray()).ToLowerInvariant() + ".layout.json";
+
+    /// <summary>The keyboard's keys, knobs and (only if asked) macros as a VIA saved layout. Throws <see cref="ViaLayoutException"/>.</summary>
+    public string LayoutText(bool includeMacros)
+    {
+        var st = State ?? throw ViaLayoutException.NotRead();
+        if (st.ProtocolVersion < 12) throw ViaLayoutException.OlderProtocol(st.ProtocolVersion);
+        var knobs = Enumerable.Range(0, Definition.EncoderCount).Select(i =>
+            Enumerable.Range(0, st.LayerCount).Select(l => (
+                st.Encoders.GetValueOrDefault(new EncoderSlot(l, i, false)),
+                st.Encoders.GetValueOrDefault(new EncoderSlot(l, i, true)))).ToArray()).ToArray();
+        var file = new ViaLayoutFile(Definition.Name, VendorId, ProductId, st.Keymap,
+                                     includeMacros ? Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList() : null, knobs, st.ProtocolVersion);
+        return file.Text(Definition.MatrixCols);
+    }
+
+    /// <summary>
+    /// Check a layout file against the keyboard and say what loading it would change. Nothing is sent. Throws <see cref="ViaLayoutException"/>, including for a
+    /// layout that would put a key on that restarts or erases the keyboard (in its keys, its knobs or its macros): those are refused, never offered.
+    /// </summary>
+    public LayoutPreview PreviewLayout(string json, bool includeMacros)
+    {
+        var st = State ?? throw ViaLayoutException.NotRead();
+        if (st.ProtocolVersion < 12) throw ViaLayoutException.OlderProtocol(st.ProtocolVersion);
+        var file = ViaLayoutFile.Read(json);
+        var resolved = file.Resolve(VendorId, ProductId, st.Keymap, st.MacroCount, Definition.EncoderCount, includeMacros);
+        var macrosChange = false;
+        var hazards = new List<ushort>();
+        if (resolved.Macros != null)
+        {
+            if (st.MacroBytes == null) throw ViaLayoutException.MacroUnstorable(0);
+            var before = Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList();
+            var wanted = resolved.Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList();
+            var bytes = ViaMacros.BufferPreserving(wanted, before, st.MacroBytes, st.MacroBufferSize);
+            if (bytes == null) throw ViaLayoutException.MacroUnstorable(0);
+            macrosChange = !bytes.AsSpan().SequenceEqual(st.MacroBytes);
+            for (var i = 0; i < wanted.Count; i++)
+                if (i >= before.Count || !MacroAction.ListEquals(wanted[i], before[i])) hazards.AddRange(KeyGuards.HazardsIn(wanted[i]));
+        }
+        var keyChanges = resolved.Keymap.Differences(st.Keymap);
+        var knobChanges = new List<(int, int, bool, ushort)>();
+        if (resolved.Encoders != null)
+            for (var i = 0; i < resolved.Encoders.Length; i++)
+                for (var l = 0; l < resolved.Encoders[i].Length; l++)
+                    foreach (var (clockwise, code) in new[] { (false, resolved.Encoders[i][l].Ccw), (true, resolved.Encoders[i][l].Cw) })
+                        if (st.Encoders.GetValueOrDefault(new EncoderSlot(l, i, clockwise)) != code) knobChanges.Add((l, i, clockwise, code));
+        return Preview(st, resolved, keyChanges, knobChanges, macrosChange, includeMacros, hazards);
+    }
+
+    private LayoutPreview Preview(ViaDeviceState st, ResolvedLayout resolved, List<(int Layer, int Row, int Col, ushort Code)> keyChanges,
+                                  List<(int, int, bool, ushort)> knobChanges, bool macrosChange, bool includeMacros, List<ushort> macroHazards)
+    {
+        var (hazards, guarded) = KeyGuards.Assess(VendorId, ProductId, Definition, LayoutOptions, st.Keymap, keyChanges, knobChanges.Select(c => c.Item4), macroHazards);
+        if (hazards.Count > 0) throw ViaLayoutException.Hazardous(hazards);
+        return new LayoutPreview
+        {
+            Resolved = resolved, Change = LayoutChange.Between(st.Keymap, resolved.Keymap, knobChanges.Count), KeyChanges = keyChanges, KnobChanges = knobChanges,
+            MacrosChange = macrosChange, IncludeMacros = includeMacros,
+            ProtectedChanges = guarded,
+        };
+    }
+
+    /// <summary>
+    /// Put a checked layout on the keyboard, one key at a time, stopping at the first one the keyboard will not take, and then putting back the keys it had already
+    /// changed. A copy of the keys is saved before the first change. The keyboard is read again afterwards so the page shows what it really holds.
+    /// <paramref name="done"/> gets a sentence and whether it went well. Changes to protected keys are refused unless <paramref name="protectedConfirmed"/>.
+    /// </summary>
+    public void ApplyLayout(LayoutPreview preview, bool protectedConfirmed, Action<string, bool> done)
+    {
+        var st = State;
+        if (disposed) { OnGone(); done(GoneMessage, false); return; }
+        if (st == null) { done("The keyboard has not been read yet.", false); return; }
+        if (st.WriteBlockedReason != null) { done(st.WriteBlockedReason, false); return; }
+        if (preview.ProtectedChanges.Count > 0 && !protectedConfirmed) { done("That would change a key Perch protects, and it was not confirmed, so nothing was changed.", false); return; }
+        if (preview.Change.IsEmpty && !preview.MacrosChange) { done("The keyboard already matches that layout.", true); return; }
+        var snapshot = backedUp ? null : MakeBackup();
+        var oldKeys = preview.KeyChanges.Select(c => (c.Layer, c.Row, c.Col, Old: st.Keymap.Code(c.Layer, c.Row, c.Col) ?? 0)).ToList();
+        var oldKnobs = preview.KnobChanges.Select(c => (c.Layer, c.Index, c.Clockwise, Old: st.Encoders.GetValueOrDefault(new EncoderSlot(c.Layer, c.Index, c.Clockwise)))).ToList();
+        if (!Post(() =>
+        {
+            var s = OpenSession(out var why);
+            if (s == null) { OnUi(() => done(why ?? "The keyboard is not available.", false)); return; }
+            var problem = EnsureBackup(snapshot);
+            if (problem != null) { OnUi(() => done(problem, false)); return; }
+            var total = preview.KeyChanges.Count + preview.KnobChanges.Count;
+            var keysDone = 0;
+            var knobsDone = 0;
+            string? failure = null;
+            foreach (var c in preview.KeyChanges)
+            {
+                var r = s.SetKey(st, c.Layer, c.Row, c.Col, c.Code);
+                if (!r.Ok) { failure = $"Stopped after {keysDone + knobsDone} of {total} changes: {r.Message}"; break; }
+                keysDone++;
+            }
+            if (failure == null)
+                foreach (var c in preview.KnobChanges)
+                {
+                    var r = s.SetEncoder(st, Definition.EncoderCount, c.Layer, c.Index, c.Clockwise, c.Code);
+                    if (!r.Ok) { failure = $"Stopped after {keysDone + knobsDone} of {total} changes: {r.Message}"; break; }
+                    knobsDone++;
+                }
+            var macroNote = "";
+            if (failure == null && preview.Resolved.Macros != null && preview.MacrosChange)
+            {
+                var before = st.MacroBytes;
+                var r = s.WriteMacros(st, preview.Resolved.Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList());
+                AfterMacroWrite(st, r, before);
+                if (!r.Ok) failure = r.Message; else macroNote = "; macros replaced";
+            }
+            else if (preview.Resolved.Macros != null) macroNote = "; macros already matched";
+            else if (!preview.IncludeMacros) macroNote = "; macros left as they were";
+
+            var rolledBack = "";
+            if (failure != null && (keysDone > 0 || knobsDone > 0))
+            {
+                // Put back what this load had already changed, in reverse, from the values read just before it started (the same ones the copy saved first holds).
+                var stuck = 0;
+                for (var i = knobsDone - 1; i >= 0; i--) { var o = oldKnobs[i]; if (!s.SetEncoder(st, Definition.EncoderCount, o.Layer, o.Index, o.Clockwise, o.Old).Ok) stuck++; }
+                for (var i = keysDone - 1; i >= 0; i--) { var o = oldKeys[i]; if (!s.SetKey(st, o.Layer, o.Row, o.Col, o.Old).Ok) stuck++; }
+                rolledBack = stuck == 0 ? " The keys it had changed were put back."
+                                        : $" Perch could not put {stuck} key{(stuck == 1 ? "" : "s")} back; use \"Restore the copy saved this session\" on this page.";
+            }
+            Log.Info($"Keyboard {Title}: loaded a layout: {keysDone + knobsDone} of {total} key and knob changes{(failure == null ? "" : ", stopped" + (rolledBack.Contains("put back.") ? " and put back" : ""))}");
+            OnUi(() =>
+            {
+                undo.Clear();
+                Load();
+                done(failure != null ? failure + rolledBack
+                     : $"Loaded: {preview.KeyChanges.Count} key{(preview.KeyChanges.Count == 1 ? "" : "s")}"
+                       + (preview.KnobChanges.Count > 0 ? $", {preview.KnobChanges.Count} knob setting{(preview.KnobChanges.Count == 1 ? "" : "s")}" : "")
+                       + " changed" + macroNote + ". A copy of how the keys were is saved.", failure == null);
+            });
+        })) done(GoneMessage, false);
+    }
+
+    /// <summary>
+    /// The changes needed to put a saved backup's keys (and knobs) back. Throws <see cref="ViaLayoutException"/> if it does not fit this keyboard, or would put a
+    /// key on that restarts or erases it.
+    /// </summary>
+    public LayoutPreview PreviewBackup(KeyboardBackup backup)
+    {
+        var st = State ?? throw ViaLayoutException.NotRead();
+        if (backup.VendorID != VendorId || backup.ProductID != ProductId) throw ViaLayoutException.DifferentKeyboard(backup.Name);
+        if (backup.Layers != st.Keymap.Layers || backup.Rows != st.Keymap.Rows || backup.Cols != st.Keymap.Cols)
+            throw ViaLayoutException.KeyCount(0, backup.Layers * backup.Rows * backup.Cols, st.Keymap.Layers * st.Keymap.Rows * st.Keymap.Cols);
+        var target = backup.ToKeymap();
+        var knobChanges = new List<(int, int, bool, ushort)>();
+        if (backup.KnobTurns(Definition.EncoderCount) is { } turns)
+            foreach (var (slot, code) in turns)
+                if (st.Encoders.GetValueOrDefault(slot) != code) knobChanges.Add((slot.Layer, slot.Index, slot.Clockwise, code));
+        return Preview(st, new ResolvedLayout { Keymap = target }, target.Differences(st.Keymap), knobChanges, false, false, new List<ushort>());
+    }
+
+    // ---- ending
+
+    /// <summary>Let go of the keyboard without making the window wait for it.</summary>
+    public void Dispose() => _ = CloseAsync();
+
+    /// <summary>
+    /// Store any setting that was changed a moment ago, then let go of the keyboard. The work of letting go runs off the UI thread, and a caller that needs to wait for it
+    /// (Perch exiting) waits on the returned task for a short, fixed time only: a keyboard that does not answer cannot hold Perch up.
+    /// </summary>
+    public Task CloseAsync()
+    {
+        if (disposed) return Task.CompletedTask;
+        FlushMenuSaves();
+        FlushKeychron();
+        disposed = true;
+        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop();
+        try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
+        OnGone();           // pages bound to this board say so, and nothing is left "busy"
+        return Task.Run(() =>
+        {
+            if (Thread.CurrentThread != worker && !worker.Join(2500)) Log.Warn($"Keyboard {Title}: a request was still waiting when Perch let go of it");
+            CloseDevice();
+        });
+    }
+}

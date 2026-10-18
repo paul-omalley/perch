@@ -1,0 +1,43 @@
+{
+  "appVersion" : "1.2.3",
+  "createdAt" : "2026-09-21T14:13:20Z",
+  "format" : "perch-backup",
+  "host" : "Studio",
+  "items" : {
+    "device\/istPro\/settings" : {
+      "dpi" : 1200
+    },
+    "global\/bindings" : [
+      {
+        "action" : {
+          "kind" : "none"
+        },
+        "trigger" : {
+          "kind" : "hidBit",
+          "value" : 6
+        }
+      }
+    ],
+    "global\/gate" : {
+      "enabled" : true,
+      "holdSeconds" : 0.35,
+      "name" : "café\/path \"quoted\""
+    },
+    "nothing" : null,
+    "profile\/istPro\/com.apple.Safari" : {
+      "app" : "com.apple.Safari",
+      "bindings" : [
+
+      ],
+      "device" : "istPro"
+    },
+    "unicode" : "日本語 mouse"
+  },
+  "schemaVersion" : 1,
+  "sealedMacros" : {
+    "box" : "P48+XtLjpbw+FVCn55\/BUQDYBXmom8Xz68KFDz2pLCt55DFAHWzxXvNrQNOPSoYly0Ea7JZR8y1evZ9G+wWGghHtPRIA63M4Ia1BS23qtiPcLocQn\/XN1Xkg0lg2P2hrlED\/T\/WMDtV53DXRVcZvQrAs1K3YD7fDcdIPlbNKKgafyZVX9K4g4I7rA0GWP+H7oxBSY3uuvrW9UfiynZBC+7ZK1Ocb37jd5ClBpkQd27zxhDII9kjS3OE5qw==",
+    "iterations" : 600000,
+    "kdf" : "pbkdf2-hmac-sha256",
+    "salt" : "fhTUGdqSdyn8H8C0SLGsyA=="
+  }
+}

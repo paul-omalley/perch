@@ -1,0 +1,150 @@
+using System.Windows;
+using Perch.Platform;
+using Perch.Windows.Engine;
+using Perch.Windows.Shell;
+using Perch.Windows.Tray;
+using Wpf.Ui.Appearance;
+using Wpf.Ui.Markup;
+
+namespace Perch.Windows;
+
+/// <summary>The WPF application. It has no window of its own at start: Perch lives in the tray and opens its window on demand.</summary>
+internal sealed class App : Application
+{
+    private PerchEngine? engine;
+    private FeatureHost? features;
+    private TrayIcon? tray;
+    private MainWindow? main;
+    private readonly string configPath;
+
+    /// <summary>Set by a second launch; the first instance opens its window when it fires.</summary>
+    public static EventWaitHandle? ShowSignal { get; set; }
+
+    public App(string configPath)
+    {
+        this.configPath = configPath;
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Dark });
+        Resources.MergedDictionaries.Add(new ControlsDictionary());
+        DispatcherUnhandledException += (_, e) => { Log.Error("UI exception", e.Exception); e.Handled = true; };
+    }
+
+    public PerchEngine Engine => engine!;
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+        Exit += (_, _) => Shutdown_();
+        try { Start(); }
+        catch (Exception ex)
+        {
+            // Without this the dispatcher handler swallows the failure and a tray-less zombie keeps the single-instance lock.
+            Log.Error("Perch failed to start", ex);
+            try { Shutdown_(); } catch { }
+            MessageBox.Show("Perch could not start:\n\n" + ex.Message + "\n\nThe log has the details.", "Perch", MessageBoxButton.OK, MessageBoxImage.Error);
+            Shutdown(1);
+        }
+    }
+
+    private void Start()
+    {
+        AppearanceSettings.Load();
+        AppearanceSettings.Apply();
+
+        // Teach the action planner the kinds the features own before anything is resolved (a plan resolved earlier would be cached as "not available").
+        Perch.Logitech.Core.LogitechRegistration.RegisterKinds();
+        System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Perch.Pointer.PointerFeature).TypeHandle);
+        engine = new PerchEngine(configPath);
+        features = new FeatureHost(engine);
+        StartShowSignalListener();
+        features.Start();     // handlers and filters first, so no press can arrive before something is listening for it
+        engine.Start();
+        if (Environment.GetCommandLineArgs().Contains("--selftest-ui"))
+        {
+            // Devices (Logitech receivers, keyboards) are found a few seconds after start; give them time so their pages are tested too.
+            var wait = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+            wait.Tick += (_, _) => { wait.Stop(); RunSelfTest(); };
+            wait.Start();
+            return;
+        }
+        StartNormally();
+    }
+
+    private void RunSelfTest()
+    {
+        {
+            var w = new MainWindow(engine!, features!);
+            var report = w.SelfTest();
+            var file = Path.Combine(Paths.LogDir, "selftest-ui-" + DateTime.Now.ToString("yyyyMMdd-HHmmss") + ".txt");
+            Directory.CreateDirectory(Paths.LogDir);
+            File.WriteAllText(file, report);
+            Log.Info(report);
+            MessageBox.Show(report.Split('\n')[0] + "\n\n" + file, "Perch UI self-test");
+            Quit();
+        }
+    }
+
+    private void StartNormally()
+    {
+        tray = new TrayIcon(engine!, ShowMain, Quit);
+        if (Environment.GetCommandLineArgs().Contains("--show")) ShowMain();
+        Log.Info("Perch is running");
+    }
+
+    private void StartShowSignalListener()
+    {
+        var signal = ShowSignal;
+        if (signal == null) return;
+        var t = new Thread(() =>
+        {
+            while (!shutDown)
+            {
+                try
+                {
+                    if (!signal.WaitOne(1000)) continue;
+                    Dispatcher.BeginInvoke(() => ShowMain());
+                }
+                catch (Exception) { return; }
+            }
+        }) { IsBackground = true, Name = "Perch show-window listener" };
+        t.Start();
+    }
+
+    public void ShowMain(string? pageId = null)
+    {
+        if (main == null)
+        {
+            main = new MainWindow(engine!, features!);
+            main.Closed += (_, _) => { main = null; MainWindow = null; };
+        }
+        MainWindow = main;       // message boxes and dialogs take their owner from here
+        main.Show();
+        if (main.WindowState == WindowState.Minimized) main.WindowState = WindowState.Normal;
+        main.Activate();
+        if (pageId != null) main.Navigate(pageId);
+    }
+
+    private void Quit()
+    {
+        tray?.Dispose();
+        main?.Close();
+        Shutdown();
+    }
+
+    private bool shutDown;
+
+    private void Shutdown_()
+    {
+        if (shutDown) return;
+        shutDown = true;
+        try { features?.Stop(); } catch (Exception e) { Log.Error("Features did not stop cleanly", e); }
+        try { engine?.Dispose(); } catch (Exception e) { Log.Error("Shutdown failed", e); }
+    }
+
+    /// <summary>Called from the crash handler: put the drivers and devices back as they were.</summary>
+    public void EmergencyStop()
+    {
+        try { features?.Stop(); } catch { }
+        try { engine?.Dispose(); } catch { }
+    }
+}

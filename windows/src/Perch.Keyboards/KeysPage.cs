@@ -1,0 +1,313 @@
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using Perch.Keyboards.Core;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Ui;
+using Wpf.Ui.Controls;
+using static Perch.Keyboards.KeyboardUi;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace Perch.Keyboards;
+
+/// <summary>
+/// The keyboard drawn from its definition, with a layer selector. Click a key, then choose what it does from a searchable list; the change is written to
+/// the keyboard at once, as VIA does it, and read back. Also: knobs, the layout option, backups, and VIA's saved-layout files.
+/// </summary>
+internal sealed class KeysPage : BoardPage
+{
+    private int layer;
+    private (int Row, int Col)? selected;
+    private bool picking;
+    private bool includeMacros;
+    private string? message;
+    private StatusTone messageTone = StatusTone.Info;
+
+    public KeysPage(KeyboardBoard board) : base(board) { }
+
+    public override string Id => "keyboards.keys";
+    public override string Title => "Keys";
+    public override SymbolRegular Icon => SymbolRegular.Keyboard24;
+    public override int Order => 20;
+    public override string? Subtitle => "Click a key to see what it does and change it.";
+
+    protected override void OnShown() { Board.EnsureLoaded(); }
+
+    protected override void OnResumed() { picking = false; message = null; }
+
+    protected override bool NeedsRedraw(BoardChange change) => change != BoardChange.Menus && change != BoardChange.Keychron && change != BoardChange.Firmware;
+
+    private KeyLabel? LabelFor(ViaKey key)
+    {
+        var code = Board.Code(layer, key.Row, key.Col);
+        return code == null ? null : QmkKeycode.Label(code.Value, CustomNames());
+    }
+
+    private IReadOnlyList<string> CustomNames() => Board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
+
+    protected override FrameworkElement Render()
+    {
+        var header = Ui.PageHeader(Board.Title, "Keys");
+        if (NotReady(header) is { } waiting) return waiting;
+        var state = Board.State!;
+        if (layer >= state.LayerCount) layer = 0;
+        var parts = new List<UIElement>();
+
+        if (Board.Problem != null) parts.Add(Ui.Notice(Board.Problem, StatusTone.Bad));
+        if (Board.Loading)
+        {
+            var (element, bar) = Working("Reading the keyboard again...", Board.Progress, Board.Progress <= 0);
+            TrackProgress(bar);
+            parts.Add(element);
+        }
+        if (state.WriteBlockedReason != null) parts.Add(Ui.Notice(state.WriteBlockedReason + " The keys are shown, but nothing can be changed.", StatusTone.Warning));
+        if (KeyboardNotes.KeysNote(Board.VendorId, Board.ProductId) is { } about) parts.Add(Ui.Notice(about, StatusTone.Info));
+        if (Board.HasOlderProtocol)
+            parts.Add(Ui.Notice($"This keyboard uses an older version of VIA's protocol ({state.ProtocolVersion}). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.", StatusTone.Warning));
+        if (Board.Note != null) parts.Add(Ui.Notice(Board.Note, StatusTone.Warning));
+        if (message != null) parts.Add(Ui.Notice(message, messageTone));
+
+        parts.Add(Segmented(Enumerable.Range(0, state.LayerCount).Select(l => $"Layer {l}").ToList(), layer, l => { layer = l; Redraw(); }));
+
+        var keys = Board.Definition.VisibleKeys(Board.LayoutOptions);
+        var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); }) { Selection = selected };
+        canvas.Refresh();
+        parts.Add(Ui.Card(canvas, 14).WithMargin(0, 0, 0, 18));
+
+        if (Board.Definition.EncoderCount > 0) parts.Add(Knobs());
+        parts.Add(Inspector());
+        if (picking && selected != null) parts.Add(Picker());
+        if ((Board.Definition.Labels).Count > 0 && Board.LayoutOptions.Count == Board.Definition.Labels.Count) parts.Add(LayoutOptionsSection());
+        parts.Add(BackupSection());
+        parts.Add(SavedLayoutsSection());
+
+        return Ui.ScrollPage(header, parts.ToArray());
+    }
+
+    // ---- knobs
+
+    private UIElement Knobs()
+    {
+        var count = Board.Definition.EncoderCount;
+        var rows = new List<UIElement>();
+        for (var index = 0; index < count; index++)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            if (count > 1) row.Children.Add(Ui.Text($"Knob {index + 1}", 13, secondary: true).WithMargin(0, 0, 14, 0));
+            foreach (var clockwise in new[] { false, true })
+            {
+                var r = KeyboardBoard.EncoderRow(index);
+                var c = clockwise ? 1 : 0;
+                var cap = new KeyCap(78, 46, 44);
+                var code = Board.Code(layer, r, c);
+                cap.Apply(code == null ? null : QmkKeycode.Label(code.Value, CustomNames()), selected is { } s && s.Row == r && s.Col == c);
+                cap.Activated += () => { selected = (r, c); picking = true; Redraw(); };
+                System.Windows.Automation.AutomationProperties.SetName(cap, (count > 1 ? $"Knob {index + 1}, " : "Knob, ") + (clockwise ? "turn right" : "turn left"));
+                var cell = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
+                cell.Children.Add(cap);
+                cell.Children.Add(Ui.Caption(clockwise ? "Turn right" : "Turn left").WithMargin(0, 4, 0, 0));
+                row.Children.Add(cell);
+            }
+            rows.Add(row);
+        }
+        return Ui.Section(count == 1 ? "Knob" : "Knobs", "What turning each knob does on this layer. A knob's push is one of the keys above.", rows.ToArray());
+    }
+
+    // ---- the selected key
+
+    private UIElement Inspector()
+    {
+        if (selected is not { } s || Board.Code(layer, s.Row, s.Col) is not { } code)
+            return Ui.Text("Click a key to see what it does and change it.", 13, secondary: true).WithMargin(2, 0, 0, 18);
+        var label = QmkKeycode.Label(code, CustomNames());
+        var custom = Board.Definition.CustomKeycodes.Select(c => (c.Name, c.Title)).ToList();
+        var left = new StackPanel();
+        left.Children.Add(Ui.Caption($"Layer {layer}, {PlaceText(s.Row, s.Col)}"));
+        left.Children.Add(Ui.Text(QmkKeycode.Detail(code, custom), 14).WithMargin(0, 3, 0, 0));
+        left.Children.Add(Ui.Caption($"Keycode 0x{code:X4}").WithMargin(0, 3, 0, 0));
+        var name = Ui.Text(label.Sub is { Length: > 0 } ? $"{label.Main} ({label.Sub})" : label.Main.Length == 0 ? "None" : label.Main, 20, FontWeights.SemiBold, wrap: false);
+        name.VerticalAlignment = VerticalAlignment.Center;
+        name.Margin = new Thickness(0, 0, 14, 0);
+        var change = Ui.ButtonFor(picking ? "Close" : "Change...", () => { picking = !picking; Redraw(); }, SymbolRegular.Edit24, accent: !picking);
+        var right = Ui.Horizontal(name, change);
+        right.VerticalAlignment = VerticalAlignment.Center;
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(left, 0);
+        Grid.SetColumn(right, 1);
+        grid.Children.Add(left);
+        grid.Children.Add(right);
+        return Ui.Section(null, null, grid);
+    }
+
+    private UIElement Picker()
+    {
+        var s = selected!.Value;
+        var groups = QmkKeycode.Groups(Board.State!.LayerCount, Board.State.MacroCount,
+            Board.Definition.CustomKeycodes.Select(c => (c.Name, (string?)c.ShortName, (string?)c.Title)).ToList(),
+            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId));
+        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code));
+        return Ui.Section("Choose what this key does", "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.", picker);
+    }
+
+    private void Choose(int row, int col, ushort code)
+    {
+        if (KeyGuards.ConfirmationFor(code) is { } warning && !Confirm("Put this on a key?", warning, "Use it")) return;
+        picking = false;
+        Board.SetKey(layer, row, col, code);
+        Redraw();
+    }
+
+    // ---- layout option
+
+    private UIElement LayoutOptionsSection()
+    {
+        var rows = new List<UIElement>();
+        var labels = Board.Definition.Labels;
+        for (var i = 0; i < labels.Count; i++)
+        {
+            var index = i;
+            var label = labels[i];
+            if (label.Choices.Count == 0)
+                rows.Add(Ui.ToggleRow(label.Name, null, Board.LayoutOptions[index] != 0, on =>
+                {
+                    var o = Board.LayoutOptions.ToList(); o[index] = on ? 1 : 0; Board.SetLayoutOptions(o);
+                }));
+            else
+                rows.Add(Ui.ComboRow(label.Name, null, label.Choices, Math.Clamp(Board.LayoutOptions[index], 0, label.Choices.Count - 1), c => c, choice =>
+                {
+                    var o = Board.LayoutOptions.ToList(); o[index] = label.Choices.ToList().IndexOf(choice); Board.SetLayoutOptions(o);
+                }));
+        }
+        return Ui.Section("Layout", "Which of the board's key shapes your keymap is drawn with. This is stored on the keyboard and only changes the picture.", rows.ToArray());
+    }
+
+    // ---- backups
+
+    private UIElement BackupSection()
+    {
+        var note = Board.BackupPath != null
+            ? $"A copy of every key was saved before your first change: {Path.GetFileName(Board.BackupPath)}"
+            : "Perch saves a copy of every key (never the macros) before your first change, so nothing is ever lost.";
+        var undo = Ui.ButtonFor("Undo last change", () => Board.Undo(), SymbolRegular.ArrowReset24);
+        undo.IsEnabled = Board.CanUndo;
+        var session = Ui.ButtonFor("Restore the copy saved this session", RestoreSessionBackup, SymbolRegular.ArrowReset24);
+        session.IsEnabled = Board.BackupPath != null;
+        return Ui.Section("Backup", note, Stacked("Keys and knobs", "Writes only the keys that differ.",
+            undo, Ui.ButtonFor("Save a backup...", SaveBackup, SymbolRegular.Folder24), Ui.ButtonFor("Restore from a backup...", RestoreBackup, SymbolRegular.ArrowSync24), session));
+    }
+
+    private void SetMessage(string text, StatusTone tone) { message = text; messageTone = tone; Redraw(); }
+
+    private void SaveBackup()
+    {
+        var dialog = new SaveFileDialog { Filter = "Keymap backup (*.json)|*.json", FileName = $"{Board.Definition.Name} keymap.json", Title = "Save a backup of the keys" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var backup = KeyboardBackup.From(Board.Title, Board.VendorId, Board.ProductId, Board.State!.Keymap, Board.LayoutOptions, Board.State.Encoders, Board.Definition.EncoderCount, DateTimeOffset.UtcNow);
+            File.WriteAllText(dialog.FileName, backup.ToJson());
+            SetMessage("Saved the keys to " + Path.GetFileName(dialog.FileName) + ". Macros are not in a backup.", StatusTone.Good);
+        }
+        catch (Exception e) { SetMessage("Could not save the backup: " + e.Message, StatusTone.Bad); }
+    }
+
+    private void RestoreBackup()
+    {
+        var dialog = new OpenFileDialog { Filter = "Keymap backup (*.json)|*.json|All files (*.*)|*.*", Title = "Restore keys from a backup" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            RestoreFrom(dialog.FileName);
+        }
+        catch (ViaLayoutException e) { SetMessage(e.Message, StatusTone.Bad); }
+        catch (Exception e) { SetMessage("Could not read that file: " + e.Message, StatusTone.Bad); }
+    }
+
+    /// <summary>One click: the copy of the keys Perch saved before its first change this session.</summary>
+    private void RestoreSessionBackup()
+    {
+        if (Board.BackupPath == null) return;
+        try { RestoreFrom(Board.BackupPath); }
+        catch (ViaLayoutException e) { SetMessage(e.Message, StatusTone.Bad); }
+        catch (Exception e) { SetMessage("Could not read the copy: " + e.Message, StatusTone.Bad); }
+    }
+
+    private void RestoreFrom(string path)
+    {
+        var backup = KeyboardBackup.FromJson(File.ReadAllText(path));
+        if (backup == null) { SetMessage("That file is not a keymap backup.", StatusTone.Bad); return; }
+        var preview = Board.PreviewBackup(backup);
+        if (preview.Change.IsEmpty) { SetMessage("Nothing to change: the keyboard already matches that backup.", StatusTone.Info); return; }
+        var text = preview.Change.Describe() + (preview.Change.TouchesLayerZero ? "\n\nThis changes keys on layer 0, the layer you type on." : "") + "\n\nPerch saves a copy of how the keys are now first. Macros are not touched.";
+        if (!Confirm($"Restore {Path.GetFileName(path)}?", text, "Restore")) return;
+        Apply(preview);
+    }
+
+    /// <summary>Load or restore, asking for a typed confirmation first if a protected key would change.</summary>
+    private void Apply(LayoutPreview preview)
+    {
+        var confirmed = false;
+        if (preview.ProtectedChanges.Count > 0)
+        {
+            var places = string.Join("; ", preview.ProtectedChanges.Select(c => $"layer {c.Layer}, {PlaceText(c.Row, c.Col)}"));
+            if (!TypedConfirm("This changes a key you set on purpose",
+                    $"This would change a key on layer 0 that Perch protects ({places}). On this keyboard the top-right key of layer 0 is a Grave (backtick) key on purpose.",
+                    "change layer 0"))
+                return;
+            confirmed = true;
+        }
+        Board.ApplyLayout(preview, confirmed, (result, ok) => SetMessage(result, ok ? StatusTone.Good : StatusTone.Bad));
+    }
+
+    // ---- saved layouts
+
+    private UIElement SavedLayoutsSection()
+    {
+        var knob = Board.Definition.EncoderCount > 0 ? ", the knob" : "";
+        var macroNote = includeMacros
+            ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
+            : "Macros are left out when saving, and left as they are when loading.";
+        var toggle = Ui.ToggleRow("Include macros", macroNote, includeMacros, on => { includeMacros = on; Redraw(); });
+        var buttons = Stacked("Layout file", null,
+            Ui.ButtonFor("Save layout...", SaveLayout, SymbolRegular.Folder24),
+            Ui.ButtonFor("Load layout...", LoadLayout, SymbolRegular.ArrowSync24));
+        return Ui.Section("Saved layouts",
+            $"A layout is every layer's keys{knob} and, if you choose, the macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.",
+            toggle, buttons);
+    }
+
+    private void SaveLayout()
+    {
+        var dialog = new SaveFileDialog { Filter = "VIA layout (*.json)|*.json", FileName = Board.LayoutFileName, Title = "Save the layout" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            File.WriteAllText(dialog.FileName, Board.LayoutText(includeMacros));
+            SetMessage("Saved the layout to " + Path.GetFileName(dialog.FileName) + ".", StatusTone.Good);
+        }
+        catch (ViaLayoutException e) { SetMessage(e.Message, StatusTone.Bad); }
+        catch (Exception e) { SetMessage("Could not save the layout: " + e.Message, StatusTone.Bad); }
+    }
+
+    private void LoadLayout()
+    {
+        var dialog = new OpenFileDialog { Filter = "VIA layout (*.json)|*.json|All files (*.*)|*.*", Title = "Load a layout" };
+        if (dialog.ShowDialog() != true) return;
+        try
+        {
+            var preview = Board.PreviewLayout(File.ReadAllText(dialog.FileName), includeMacros);
+            if (preview.Change.IsEmpty && !preview.MacrosChange) { SetMessage("The keyboard already matches that layout.", StatusTone.Good); return; }
+            var text = preview.Change.Describe();
+            if (preview.Change.TouchesLayerZero) text += "\n\nThis changes keys on layer 0, the layer you type on.";
+            text += preview.IncludeMacros ? (preview.MacrosChange ? "\n\nThe keyboard's macros will be replaced too." : "\n\nThe macros already match.") : "\n\nThe keyboard's macros are left alone.";
+            text += "\n\nPerch saves a copy of how the keys are now first.";
+            if (!Confirm($"Load {Path.GetFileName(dialog.FileName)} onto {Board.Title}?", text, "Load")) return;
+            Apply(preview);
+        }
+        catch (ViaLayoutException e) { SetMessage(e.Message, StatusTone.Bad); }
+        catch (Exception e) { SetMessage("Could not read that file: " + e.Message, StatusTone.Bad); }
+    }
+}

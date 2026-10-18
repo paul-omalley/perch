@@ -1,0 +1,519 @@
+using System.Diagnostics;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Perch.Core.Actions;
+using Perch.Core.Config;
+using Perch.Core.Input;
+using Perch.Input;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Pointer.Core;
+using Perch.Pointer.Overlay;
+
+namespace Perch.Pointer;
+
+/// <summary>
+/// Everything the Pointer feature does while Perch runs: the four action kinds (effects, slow pointer, scroll mode, gestures), the
+/// hook filter, the wheel pipeline and the overlays. The decisions live in Perch.Pointer.Core and are tested; this is the thin
+/// layer that wires them to Windows. All state is touched on the UI thread (the engine's worker thread posts to it), except the few
+/// fields the hook thread reads, which the filter keeps volatile.
+///
+/// Safety, in every mode: a held mode ends when its release is lost (a hold that stops moving for 30 s, a toggled scroll mode idle for
+/// two minutes), when Perch is paused, and on exit; the left and right buttons are never seen by any filter; and nothing throws out of
+/// a hook callback.
+/// </summary>
+internal sealed class PointerRuntime
+{
+    private sealed class Handler : IFeatureActionHandler
+    {
+        private readonly PointerRuntime rt;
+        public string Kind { get; }
+        public Handler(PointerRuntime rt, string kind) { this.rt = rt; Kind = kind; }
+        public void Down(ActionSpec action, TriggerEvent source) => rt.Post(() => rt.Dispatch(Kind, action, source, down: true));
+        public void Up(ActionSpec action, TriggerEvent source) => rt.Post(() => rt.Dispatch(Kind, action, source, down: false));
+    }
+
+    private sealed class EffectsOutput : IEffectsOutput
+    {
+        private readonly PointerRuntime rt;
+        public EffectsOutput(PointerRuntime rt) { this.rt = rt; }
+        public PointD PointerPosition() => Cursor();
+        public IReadOnlyList<RectD> ScreenFrames() => rt.frames;
+        public void Show(EffectKind kind, PointD position, bool followsPointer) => rt.ShowEffect(kind, position, followsPointer);
+        public void Move(PointD position) => rt.session?.Move(position);
+        public void Hide(bool fade) { var s = rt.session; rt.session = null; s?.Hide(fade); }
+        public void WarpPointer(PointD position) => PointerNative.SetCursorPos((int)Math.Round(position.X), (int)Math.Round(position.Y));
+        public void SetPointerFrozen(bool frozen) => rt.filter.SetHold(PointerHookFilter.Hold.Effects, frozen, rt.effectsDevice);
+        public void Flash(string text) => FlashHud.Show(text);
+    }
+
+    private sealed class GestureOutput : IGestureOutput
+    {
+        private readonly PointerRuntime rt;
+        public GestureOutput(PointerRuntime rt) { this.rt = rt; }
+        public void BeginFeedback() { rt.feedback?.Finish(0); rt.feedback = new GestureFeedbackOverlay(Cursor(), rt.monitors); }
+        public void AddMovement(double dx, double dy) => rt.feedback?.AddMovement(dx, dy);
+        public void UpdateFeedback(GestureDirection? direction, string? title, bool cancelled = false) => rt.feedback?.Update(direction, title, cancelled);
+        public void FinishFeedback(double labelLingerSeconds) { rt.feedback?.Finish(labelLingerSeconds); rt.feedback = null; }
+        public void SetPointerFrozen(bool frozen) => rt.filter.SetHold(PointerHookFilter.Hold.Gesture, frozen, rt.gestureDevice);
+        public void Fire(ActionSpec action) => rt.FireGestureAction(action);
+        public string? TitleOf(ActionSpec? action) => ActionExecutor.Title(action);
+    }
+
+    private const double SlowTestSeconds = 15;
+
+    private readonly IPerchHost host;
+    private readonly Dispatcher ui = System.Windows.Application.Current.Dispatcher;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly WheelPipeline wheel;
+    private readonly PointerHookFilter filter;
+    private readonly EffectsController effects;
+    private readonly GestureController gesture;
+    private readonly ScrollModeController scrollMode = new();
+    private readonly object scrollGate = new();
+    private readonly PointerTicker scrollTicker;
+    private readonly DispatcherTimer timer;
+    private readonly List<IFeatureActionHandler> handlers = new();
+    private IReadOnlyList<MonitorInfo> monitors = Array.Empty<MonitorInfo>();
+    private IReadOnlyList<RectD> frames = Array.Empty<RectD>();
+    private OverlaySession? session;
+    private GestureFeedbackOverlay? feedback;
+    private EffectSettings currentEffects = new();
+    private string? effectsDevice, gestureDevice, scrollDevice;
+    private int effectsBit, gestureBit, scrollBit, slowBit;
+    private bool slowHeld;
+    private bool dismissWatching;
+    private bool started;
+    private DispatcherTimer? slowTestTimer;
+
+    public PointerRuntime(IPerchHost host)
+    {
+        this.host = host;
+        wheel = new WheelPipeline(host);
+        filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
+            () => Post(() => { effects!.PointerMovedWhileFrozen(Now); AfterEffects(); }),
+            () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }));
+        filter.ScrollMotion = scrollMode.Motion;
+        effects = new EffectsController(new EffectsOutput(this));
+        gesture = new GestureController(new GestureOutput(this));
+        scrollTicker = new PointerTicker("Perch scroll mode", 1.0 / 125, ScrollTick);
+        timer = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(20) };
+        timer.Tick += (_, _) => OnTimer();
+    }
+
+    private double Now => clock.Elapsed.TotalSeconds;
+    private static PointD Cursor() { var (x, y) = PointerNative.Cursor(); return new PointD(x, y); }
+    private void Post(Action a) { try { host.RunOnUi(a); } catch (Exception e) { Log.Warn("Could not queue pointer work: " + e.Message); } }
+    private static bool Matches(string? device, string? target) => device == null || target == null || device == target;
+
+    // ---- the Scroll test card
+
+    /// <summary>The last wheel events and what became of each (filled only while the Pointer page is open or logging is on).</summary>
+    public WheelTrace WheelTrace => wheel.Trace;
+
+    private DispatcherTimer? wheelLogTimer;
+    private double wheelLogUntil;
+    private const double WheelLogSeconds = 120;
+
+    /// <summary>Write each wheel event to the log (wheel data only) for two minutes, then switch itself off.</summary>
+    public void SetWheelLogging(bool on)
+    {
+        wheel.Trace.SetLogging(on);
+        wheelLogTimer?.Stop(); wheelLogTimer = null;
+        if (!on) return;
+        wheelLogUntil = Now + WheelLogSeconds;
+        Log.Info("Wheel logging on for two minutes");
+        wheelLogTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(500) };
+        wheelLogTimer.Tick += (_, _) =>
+        {
+            try
+            {
+                // Written from here, never from the hook, so the log's disk write cannot slow the hook.
+                foreach (var e in wheel.Trace.TakePendingLog()) Log.Info("wheel: " + WheelTrace.Describe(e));
+                if (Now > wheelLogUntil) { SetWheelLogging(false); Log.Info("Wheel logging switched itself off"); }
+            }
+            catch (Exception ex) { Log.Error("Wheel logging failed", ex); }
+        };
+        wheelLogTimer.Start();
+    }
+
+    // ---- start and stop
+
+    public void Start()
+    {
+        if (started) return;
+        started = true;
+        foreach (var kind in PointerKinds.All)
+        {
+            var h = new Handler(this, kind);
+            handlers.Add(h);
+            host.RegisterActionHandler(h);
+        }
+        RefreshMonitors();
+        host.AddPointerFilter(filter);
+        host.RawMouseMove += OnRaw;
+        host.ConfigChanged += OnConfigChanged;
+        host.PausedChanged += OnPausedChanged;
+        host.SystemResumed += OnResumed;
+        SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
+        RefreshConfig();
+        Log.Info("Pointer feature started");
+    }
+
+    public void Stop()
+    {
+        if (!started) return;
+        started = false;
+        SetWheelLogging(false);
+        host.RawMouseMove -= OnRaw;
+        host.ConfigChanged -= OnConfigChanged;
+        host.PausedChanged -= OnPausedChanged;
+        host.SystemResumed -= OnResumed;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        CancelEverything();
+        host.RemovePointerFilter(filter);
+        scrollTicker.Dispose();
+        wheel.Dispose();
+        FlashHud.Close();
+        Log.Info("Pointer feature stopped");
+    }
+
+    private void OnConfigChanged() => Post(RefreshConfig);
+
+    private void RefreshConfig()
+    {
+        try { wheel.SetPolicies(WheelPolicies.Build(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
+    }
+
+    /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
+    private void OnResumed() => Post(CancelEverything);
+
+    private void OnPausedChanged()
+    {
+        if (host.IsPaused) Post(CancelEverything);
+    }
+
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); AfterEffects(); });
+
+    private void RefreshMonitors()
+    {
+        monitors = OverlayWindow.Monitors();
+        frames = monitors.Select(m => new RectD(m.X, m.Y, m.Width, m.Height)).ToList();
+        filter.SetBounds(frames);
+    }
+
+    /// <summary>End everything now and give the pointer back: paused, exiting, or a display change. Never leaves the pointer held.</summary>
+    private void CancelEverything()
+    {
+        // The three holds that freeze the pointer go first, each on its own, so nothing that fails below can leave it stuck.
+        foreach (var h in new[] { PointerHookFilter.Hold.Scroll, PointerHookFilter.Hold.Gesture, PointerHookFilter.Hold.Effects })
+        {
+            try { filter.SetHold(h, false, null); }
+            catch (Exception e) { Log.Error("Could not release the pointer", e); }
+        }
+        Safely("effects", () => effects.CancelAll(fast: true));
+        Safely("gesture", () => gesture.Cancel());
+        Safely("scroll mode", () => SetScrollMode(false, false, null, quiet: true));
+        Safely("slow pointer", () => SetSlow(null, null, quiet: true));
+        Safely("wheel", () => wheel.Cancel());
+        effectsBit = gestureBit = scrollBit = slowBit = 0;
+        Safely("timers", AfterEffects);
+        Safely("raw", UpdateRawWanted);
+    }
+
+    private static void Safely(string what, Action a)
+    {
+        try { a(); }
+        catch (Exception e) { Log.Error($"Could not end the pointer modes cleanly ({what})", e); }
+    }
+
+    // ---- the four action kinds
+
+    /// <summary>Which of the buttons the hook can see (middle, back, forward) started this, so its release can be confirmed from the hook.</summary>
+    private static int HookButton(TriggerEvent e) => e.Trigger is { Kind: Trigger.HidBit, Value: >= 2 and <= 4 } t ? t.Value : 0;
+
+    private void Dispatch(string kind, ActionSpec spec, TriggerEvent source, bool down)
+    {
+        if (!started) return;
+        try
+        {
+            // Wheel notches, and the short and long halves of a press, go down and up together: they act as toggles, as on the Mac.
+            var instant = source.Instant || source.Trigger == null;
+            var mode = instant ? ActivationMode.Toggle : ActivationModes.Of(spec.Mode);
+            var device = source.Device ?? host.RecentMouse;
+            var button = instant ? 0 : HookButton(source);
+            switch (kind)
+            {
+                case ActionKinds.Effects: EffectsAction(mode, down, device, button); break;
+                case ActionKinds.PointerSpeed: SlowAction(spec, mode, down, device, button); break;
+                case ActionKinds.ScrollMode: ScrollAction(mode, down, device, button); break;
+                case ActionKinds.Gesture: if (!instant) GestureAction(spec, source, down, device, button); break;
+            }
+        }
+        catch (Exception e) { Log.Error($"Pointer action '{kind}' failed", e); }
+    }
+
+    // effects
+
+    private void ConfigureEffects(string? device)
+    {
+        var config = host.Config;
+        currentEffects = PointerConfig.Effects(config, device);
+        effects.Configure(currentEffects, PointerConfig.Gate(config, device));
+    }
+
+    private void EffectsAction(ActivationMode mode, bool down, string? device, int button)
+    {
+        if (down && !effects.IsHolding) ConfigureEffects(device);
+        effectsDevice = device;
+        if (mode == ActivationMode.Toggle)
+        {
+            if (down) { ConfigureEffects(device); effects.ToggleClicked(Now); }
+        }
+        else if (down) { effectsBit = button; filter.SetHoldButton(PointerHookFilter.Hold.Effects, button); effects.HoldDown(Now); }
+        else { effectsBit = 0; effects.HoldUp(Now); }
+        AfterEffects();
+    }
+
+    private void AfterEffects()
+    {
+        UpdateTimer();
+        UpdateRawWanted();
+        if (effects.IsFrozen != dismissWatching)
+        {
+            dismissWatching = effects.IsFrozen;
+            filter.SetDismissWatch(dismissWatching);
+        }
+    }
+
+    /// <summary>Raw movement is only raised while a mode is using it.</summary>
+    private void UpdateRawWanted() => RawInputAttributor.RawMovesWanted = scrollMode.Active || gesture.IsActive || effects.IsHolding;
+
+    private void UpdateTimer()
+    {
+        SetRendering(session != null);
+        var want = effects.WantsTicks || gesture.IsActive;
+        if (want && !timer.IsEnabled) timer.Start();
+        else if (!want && timer.IsEnabled) timer.Stop();
+    }
+
+    // While an effect is on screen it is also driven on every rendered frame, so the spotlight follows the ball as smoothly as the
+    // display can show it, not just every 20 ms.
+    private bool rendering;
+
+    private void OnFrame(object? sender, EventArgs e) => OnTimer();
+
+    private void SetRendering(bool on)
+    {
+        if (on == rendering) return;
+        rendering = on;
+        if (on) System.Windows.Media.CompositionTarget.Rendering += OnFrame;
+        else System.Windows.Media.CompositionTarget.Rendering -= OnFrame;
+    }
+
+    private void OnTimer()
+    {
+        try
+        {
+            var t = Now;
+            effects.Tick(t);
+            gesture.Tick(t);
+            AfterEffects();
+        }
+        catch (Exception e) { Log.Error("Effects timer failed", e); }
+    }
+
+    private void ShowEffect(EffectKind kind, PointD position, bool followsPointer)
+    {
+        session?.Hide(false);
+        session = null;
+        OverlaySession? s = null;
+        try
+        {
+            if (kind == EffectKind.Vignette) s = new VignetteSession(currentEffects, position, monitors);
+            else
+            {
+                var m = new MagnifierSession(currentEffects, position, monitors, followsPointer ? Cursor : null);
+                s = m;
+                if (!m.HasPicture) { m.Hide(false); s = null; FlashHud.Show("The magnifier could not copy the screen"); Log.Warn("The magnifier could not copy the screen"); return; }
+            }
+            session = s;
+            s.Show(position);
+            SetRendering(true);
+            Log.Info($"Effect started: {kind}");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Could not show the effect", e);
+            session = null;
+            try { s?.Hide(false); } catch { }       // never leave half-built windows on screen
+        }
+    }
+
+    /// <summary>Show an effect for a few seconds, following the pointer (the Preview buttons on the Effects page).</summary>
+    public void Preview(string? device, EffectKind kind)
+    {
+        ConfigureEffects(device);
+        effectsDevice = device;
+        effects.Preview(kind, Now);
+        AfterEffects();
+    }
+
+    private void OnRaw(string? device, int dx, int dy)
+    {
+        if (!started) return;
+        // Raw counts arrive on the UI thread, for every mouse; each mode takes only the mouse that started it.
+        var t = Now;
+        if (scrollMode.Active && Matches(device, scrollDevice)) scrollMode.Motion.AddRaw(dx, dy, t);
+        if (gesture.IsActive && Matches(device, gestureDevice)) gesture.Moved(dx, dy, t);
+        if (effects.IsHolding && Matches(device, effectsDevice)) { effects.RawMotion(dx, dy, t); AfterEffects(); }
+    }
+
+    // slow pointer
+
+    private bool slowOn;
+    private string? slowFor;
+
+    private void SlowAction(ActionSpec spec, ActivationMode mode, bool down, string? device, int button)
+    {
+        var factor = spec.SpeedFactor ?? PointerConfig.PointerSpeed(host.Config, device).Factor;
+        var next = ActivationModes.Next(mode, down, slowOn);
+        if (next == null) return;
+        slowHeld = mode == ActivationMode.Hold;
+        slowBit = next.Value && slowHeld ? button : 0;
+        SetSlow(next.Value ? factor : null, device, quiet: slowHeld);      // held, you know it is on: the message is for toggles
+    }
+
+    private void SetSlow(double? factor, string? device, bool quiet = false)
+    {
+        var on = factor is { } f && f < 1;
+        slowTestTimer?.Stop(); slowTestTimer = null;
+        if (on == slowOn && !on) return;
+        slowOn = on;
+        slowFor = on ? device : null;
+        filter.SetSlow(on ? factor!.Value : 1.0, device);
+        Log.Info(on ? $"Slow pointer on ({factor!.Value:P0})" : "Slow pointer off");
+        if (!quiet) FlashHud.Show(on ? $"Slow {factor!.Value:P0}" : "Normal speed");
+    }
+
+    /// <summary>Slow the pointer for 15 seconds, then put it back (the "Try it" button), or switch it off if it is on.</summary>
+    public void TestSlow(string? device)
+    {
+        if (slowOn) { SetSlow(null, null); return; }
+        var factor = PointerConfig.PointerSpeed(host.Config, device).Factor;
+        SetSlow(factor, device);
+        slowTestTimer = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromSeconds(SlowTestSeconds) };
+        slowTestTimer.Tick += (_, _) => { Log.Info("Slow pointer test timed out; restoring normal speed"); SetSlow(null, null); };
+        slowTestTimer.Start();
+    }
+
+    // scroll mode
+
+    private int heldButtonHint;
+
+    private void ScrollAction(ActivationMode mode, bool down, string? device, int button)
+    {
+        var next = ActivationModes.Next(mode, down, scrollMode.Active);
+        if (next == null) return;
+        heldButtonHint = button;
+        SetScrollMode(next.Value, mode == ActivationMode.Hold, device, quiet: mode == ActivationMode.Hold);
+        scrollBit = next.Value && mode == ActivationMode.Hold ? button : 0;
+    }
+
+    private void SetScrollMode(bool on, bool held, string? device, bool quiet = false)
+    {
+        if (on == scrollMode.Active)
+        {
+            if (!on) scrollBit = 0;
+            return;
+        }
+        if (on && PointerNative.InjectionBlockedAtPointer())
+        {
+            // The window under the pointer is elevated, so Windows would drop the wheel steps we send and the pointer would be frozen for nothing.
+            Log.Info("Scroll mode not started: the window under the pointer is elevated, which Windows will not let Perch scroll");
+            if (!quiet) FlashHud.Show("Scroll mode cannot reach an administrator window");
+            return;
+        }
+        scrollDevice = on ? device : null;
+        lock (scrollGate)
+        {
+            scrollMode.Configure(PointerConfig.Scroll(host.Config, device));
+            scrollMode.SetActive(on, held, Now);
+        }
+        filter.SetHold(PointerHookFilter.Hold.Scroll, on, device);
+        if (on) filter.SetHoldButton(PointerHookFilter.Hold.Scroll, held ? heldButtonHint : 0);
+        UpdateRawWanted();
+        if (on) scrollTicker.Start(); else { scrollTicker.Stop(); scrollBit = 0; }
+        Log.Info(on ? "Scroll mode on" : "Scroll mode off");
+        if (!quiet) FlashHud.Show(on ? "Scroll mode" : "Pointer mode");
+    }
+
+    /// <summary>About 125 times a second, on the ticker's thread: turn what the ball did into wheel steps.</summary>
+    private void ScrollTick(double dt)
+    {
+        WheelUnits units;
+        bool expired;
+        lock (scrollGate)
+        {
+            var t = Now;
+            units = scrollMode.Tick(t);
+            expired = scrollMode.IdleExpired(t);
+        }
+        if (!units.IsZero) InputSender.WheelUnits(units.Horizontal, units.Vertical);
+        if (expired)
+        {
+            Log.Warn("Scroll mode ended: the ball was still for too long (its release was probably lost)");
+            Post(() => SetScrollMode(false, false, null));
+        }
+    }
+
+    // gestures
+
+    private void GestureAction(ActionSpec spec, TriggerEvent source, bool down, string? device, int button)
+    {
+        if (down)
+        {
+            if (gesture.IsActive) return;
+            gestureDevice = device;
+            gestureBit = button;
+            filter.SetHoldButton(PointerHookFilter.Hold.Gesture, button);
+            gesture.Begin(source.Trigger, GestureSpec.From(spec), Now);
+            Log.Info("Gesture started");
+        }
+        else
+        {
+            var outcome = gesture.End(source.Trigger);
+            gestureBit = 0;
+            if (outcome is { } o) Log.Info($"Gesture ended: {o.Result}{(o.Direction is { } d ? " " + d.Key() : "")}");
+        }
+        filter.SetHoldButton(PointerHookFilter.Hold.Gesture, gesture.IsActive ? gestureBit : 0);
+        UpdateTimer();
+        UpdateRawWanted();
+    }
+
+    /// <summary>Run a gesture's action as an instant press and release. Effects, slow pointer and scroll mode act as toggles.</summary>
+    private void FireGestureAction(ActionSpec action)
+    {
+        var own = ActionExecutor.Run(action);
+        if (own == null) return;
+        Dispatch(own.Kind, own.Spec, default, down: true);
+        Dispatch(own.Kind, own.Spec, default, down: false);
+    }
+
+    // a hook-visible button came up: confirm any hold it started has ended (a second source for a lost release)
+
+    private void ReleaseHeld(int button, string? device)
+    {
+        try
+        {
+            if (button <= 0) return;
+            // The release of button N on another mouse is not this hold's release.
+            if (scrollBit == button && scrollMode.Active && scrollMode.Held && Matches(device, scrollDevice)) { SetScrollMode(false, false, null); }
+            if (slowBit == button && slowHeld && slowOn && Matches(device, slowFor)) { SetSlow(null, null); slowBit = 0; }
+            if (effectsBit == button && effects.IsHolding && Matches(device, effectsDevice)) { effects.HoldUp(Now); effectsBit = 0; AfterEffects(); }
+            if (gestureBit == button && gesture.IsActive && Matches(device, gestureDevice)) { gesture.Cancel(); gestureBit = 0; UpdateTimer(); UpdateRawWanted(); }
+        }
+        catch (Exception e) { Log.Error("Could not confirm a button release", e); }
+    }
+}

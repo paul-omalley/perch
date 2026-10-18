@@ -1,0 +1,57 @@
+PERCH FOR WINDOWS 0.2.3  (full feature build, not yet run on real hardware)
+==========================================================================
+
+What it is
+----------
+The Windows side of Perch. A tray app (a teal "P" near the clock) with a Windows 11 window (Mica, light and dark) that works
+like the Mac app: Home with a card for each device, then that device's pages.
+
+What is in this build
+---------------------
+  Mice: ELECOM IST Pro with Mouse Assistant CLOSED (buttons 5 to 8, wheel, tilt), middle/Back/Forward/wheel/tilt of any mouse,
+        per-mouse and per-app profiles, scroll mode, slow pointer, smooth scrolling, wheel direction, gestures, the spotlight
+        and magnifier effects, ELECOM CPI settings, Logitech MX Master 3S / Spotlight 2 / G PRO X2 Superstrike over HID++
+        (DPI, SmartShift, haptics, controls), other mice by name.
+  Keyboards: VIA keyboards (your Alice): keys per layer, macros, lighting.
+  Perch: History, Health, Backup and Sync (the same .perch bundles and sync server as the Mac), General settings.
+Everything reads and writes the same config.json as the Mac app.
+
+Before you start
+----------------
+1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
+   (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
+2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
+3. Copy this whole "Perch for Windows" folder to your PC, for example to  C:\Perch  . Do not run it from Google Drive.
+   (If an older Perch is running, right-click its tray icon and choose Quit first.)
+
+Step A: the safe checks (5 minutes, no device is changed)
+---------------------------------------------------------
+1. Double-click  "Perch - UI self-test.cmd" . It builds every page once and reports any that fail. Then
+   "Perch - copy logs to Drive.cmd" so Claude can read it. If anything failed, stop and tell Claude.
+2. Double-click  "Perch - diagnose.cmd"  for the device and driver report.
+
+Step B: run it, look, and press things one at a time
+----------------------------------------------------
+1. Double-click  Perch.exe  (More info > Run anyway if Windows warns). Click the teal "P" to open the window.
+2. Home shows a card for every device it found. Click one.
+3. Test in this order, and stop at the first thing that looks wrong:
+   a) IST Pro buttons, wheel and tilt (as in 0.1.2).
+   b) Pointer page: scroll mode, slow pointer (bind a button on the Buttons page first), smooth scrolling.
+   c) Effects page: bind a button to the highlighter and hold it.
+   d) Logitech pages (read-only first: the Logitech overview page lists what it found).
+   e) Keyboard pages: READ-ONLY first. Follow the step list in docs\keyboards.md (it starts with looking only).
+   f) Backup & Sync: make a local backup first; do not turn on sync until the backup works.
+The test steps for each part are in the  docs  folder: pointer.md, logitech.md, keyboards.md, sync.md, devices.md.
+4. When you have tried things, double-click "Perch - copy logs to Drive.cmd" and tell Claude what worked and what did not.
+
+If anything goes wrong
+----------------------
+- Tray > Pause Perch (releases the mouse hooks, hands every Logitech control back, resets the ELECOM driver). Quit Perch does the same.
+- Left and right click are never touched.
+- A keyboard change that looks wrong: Keys page > Undo, or restore the backup Perch made before the first change.
+- "Perch - reset driver.cmd" puts the ELECOM driver back if a button seems dead. Unplugging and replugging the dongle also works.
+- Logs: %APPDATA%\Perch\logs\perch.log  (tray > Open logs folder).
+
+Uninstall
+---------
+Tray > Quit. Delete the folder and %APPDATA%\Perch. Nothing else was installed or changed.

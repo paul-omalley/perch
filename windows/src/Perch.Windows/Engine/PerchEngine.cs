@@ -1,0 +1,439 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using Microsoft.Win32;
+using Perch.Core.Actions;
+using Perch.Core.Config;
+using Perch.Core.Elecom;
+using Perch.Core.Input;
+using Perch.Input;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Windows.Actions;
+using Perch.Windows.Elecom;
+
+namespace Perch.Windows.Engine;
+
+/// <summary>
+/// The heart of Perch for Windows: holds the config, follows the foreground app, runs the ELECOM engine and the hooks,
+/// and turns trigger events into actions. All actions run on one worker thread, in order, so a slow action can never
+/// stall a hook or the driver reader.
+/// </summary>
+internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposable
+{
+    private sealed class Held
+    {
+        public required ActionPlan Plan;
+        public TriggerEvent Source;
+        public double StartedAt;
+        public PressTracker? Press;
+        public PressPlan? PressPlan;
+        public System.Threading.Timer? Timer;
+    }
+
+    /// <summary>A held shortcut is let go after this long, in case its release event was lost (an unplug, say).</summary>
+    private const double MaxHoldSeconds = 30;
+
+    private readonly string configPath;
+    private readonly object configGate = new();
+    private AppConfig config;
+    private readonly ConcurrentDictionary<string, PlannedBindings> cache = new();
+    private int generation;
+    private readonly BlockingCollection<Action> work = new();
+    private readonly Dictionary<Trigger, Held> held = new();     // worker thread only
+    private readonly Thread worker;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly ForegroundTracker foreground = new();
+    private readonly RawInputAttributor? attributor;
+    private readonly HookEngine hooks;
+    private readonly ElecomEngine elecom;
+    private readonly System.Threading.Timer holdWatchdog;
+    private FileSystemWatcher? watcher;
+    private DateTime lastOwnWrite = DateTime.MinValue;
+    private volatile bool paused;
+    private volatile bool disposed;
+
+    private readonly Dictionary<string, IFeatureActionHandler> handlers = new();
+    private readonly object handlerGate = new();
+    private readonly System.Windows.Threading.Dispatcher ui = System.Windows.Application.Current.Dispatcher;
+    private readonly DpapiSecretStore secrets = new(Path.Combine(Paths.DataDir, "secrets.dat"));
+
+    public event Action? StatusChanged;
+    public event Action? ConfigChanged;
+    public event Action<string?>? AppChanged;
+    public event Action? PausedChanged;
+    public event Action? SystemResumed;
+    public event Action<string?, int, int>? RawMouseMove;
+
+    public PerchEngine(string configPath)
+    {
+        this.configPath = configPath;
+        config = LoadConfig();
+        attributor = TryCreateAttributor();
+        hooks = new HookEngine(this);
+        elecom = new ElecomEngine(() => Resolved(DeviceKinds.IstPro).Raw);
+        elecom.ButtonEvent += OnElecomButton;
+        elecom.StatusChanged += () => StatusChanged?.Invoke();
+        elecom.LinkLost += () => Enqueue(CancelAllHeld);
+        foreground.Changed += app => { InvalidateCache(); elecom.Reapply(); StatusChanged?.Invoke(); AppChanged?.Invoke(app); };
+        if (attributor != null) attributor.RawMove += (kind, dx, dy) => RawMouseMove?.Invoke(kind, dx, dy);
+        worker = new Thread(WorkLoop) { IsBackground = true, Name = "Perch actions" };
+        holdWatchdog = new System.Threading.Timer(_ => Enqueue(ReleaseStaleHolds), null, 5000, 5000);
+    }
+
+    private static RawInputAttributor? TryCreateAttributor()
+    {
+        try { return new RawInputAttributor(); }
+        catch (Exception e) { Log.Error("Raw Input attribution unavailable", e); return null; }
+    }
+
+    private AppConfig LoadConfig()
+    {
+        try { return ConfigStore.LoadOrCreate(configPath); }
+        catch (Exception e)
+        {
+            Log.Error("Could not read the config; using the starter config in memory (the file is left untouched)", e);
+            return AppConfig.Starter();
+        }
+    }
+
+    // ---- public surface for the tray and settings
+
+    public AppConfig Config { get { lock (configGate) return config; } }
+    public string ConfigPath => configPath;
+    public string DataDir => Paths.DataDir;
+    public ISecretStore Secrets => secrets;
+    public string? RecentMouse => attributor?.RecentKind;
+    public void RunOnUi(Action action) => ui.BeginInvoke(action);
+    public void NotifyStatusChanged() => StatusChanged?.Invoke();
+
+    public void Fire(TriggerEvent e) => Enqueue(() => Handle(e));
+
+    public void RegisterActionHandler(IFeatureActionHandler handler) { lock (handlerGate) handlers[handler.Kind] = handler; }
+    public void AddPointerFilter(IPointerFilter filter) => hooks.AddFilter(filter);
+    public void RemovePointerFilter(IPointerFilter filter) => hooks.RemoveFilter(filter);
+    public string? CurrentApp => foreground.Current;
+    public bool HooksInstalled => hooks.Installed;
+    public string ElecomStatus => elecom.Status;
+
+    public bool IsPaused
+    {
+        get => paused;
+        set
+        {
+            if (paused == value) return;
+            paused = value;
+            if (value) Enqueue(CancelAllHeld);
+            elecom.SetPaused(value);
+            Log.Info(value ? "Perch paused" : "Perch resumed");
+            StatusChanged?.Invoke();
+            PausedChanged?.Invoke();
+        }
+    }
+
+    public void SetPaused(bool value) => IsPaused = value;
+
+    /// <summary>Reset the ELECOM driver and set it up again.</summary>
+    public void ResetElecom() => elecom.RequestReset();
+
+    public void Start()
+    {
+        worker.Start();
+        hooks.Start();
+        elecom.Start();
+        WatchConfig();
+        SystemEvents.PowerModeChanged += OnPowerModeChanged;
+        SystemEvents.SessionSwitch += OnSessionSwitch;
+        Log.Info("Perch engine started");
+    }
+
+    private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
+    {
+        if (e.Mode != PowerModes.Resume) return;
+        Log.Info("Resumed from sleep: reinstalling the hooks and re-checking the driver");
+        Enqueue(CancelAllHeld);
+        RunOnUi(() => SystemResumed?.Invoke());
+        hooks.Reinstall();
+        elecom.Reapply();
+    }
+
+    private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
+    {
+        if (e.Reason != SessionSwitchReason.SessionUnlock && e.Reason != SessionSwitchReason.ConsoleConnect && e.Reason != SessionSwitchReason.RemoteConnect) return;
+        Log.Info("Session came back: reinstalling the hooks and re-checking the driver");
+        Enqueue(CancelAllHeld);
+        RunOnUi(() => SystemResumed?.Invoke());
+        hooks.Reinstall();
+        elecom.Reapply();
+    }
+
+    /// <summary>Replace the config (after an edit in the settings window), optionally saving it.</summary>
+    public void UpdateConfig(AppConfig newConfig, bool save = true)
+    {
+        lock (configGate) config = newConfig;
+        InvalidateCache();
+        if (save)
+        {
+            try { lastOwnWrite = DateTime.UtcNow; ConfigStore.Save(newConfig, configPath); }
+            catch (Exception e) { Log.Error("Could not save the config", e); }
+        }
+        elecom.Reapply();
+        StatusChanged?.Invoke();
+        ConfigChanged?.Invoke();
+    }
+
+    private void InvalidateCache()
+    {
+        Interlocked.Increment(ref generation);
+        cache.Clear();
+    }
+
+    private void WatchConfig()
+    {
+        try
+        {
+            var dir = Path.GetDirectoryName(configPath)!;
+            Directory.CreateDirectory(dir);
+            watcher = new FileSystemWatcher(dir, Path.GetFileName(configPath)) { NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.FileName };
+            FileSystemEventHandler changed = (_, _) => ReloadFromDisk();
+            watcher.Changed += changed;
+            watcher.Created += changed;
+            watcher.Renamed += (_, _) => ReloadFromDisk();            // editors that save by renaming a temp file over the config
+            watcher.EnableRaisingEvents = true;
+        }
+        catch (Exception e) { Log.Warn("Cannot watch the config file: " + e.Message); }
+    }
+
+    private void ReloadFromDisk()
+    {
+        if ((DateTime.UtcNow - lastOwnWrite).TotalSeconds < 2) return;
+        Thread.Sleep(400);                                             // let the writer finish
+        try
+        {
+            var c = ConfigStore.Decode(File.ReadAllText(configPath));
+            Log.Info("Config file changed on disk; reloaded");
+            UpdateConfig(c, save: false);
+        }
+        catch (Exception e) { Log.Warn("Config file changed but could not be read yet: " + e.Message); }
+    }
+
+    // ---- resolving bindings
+
+    public PlannedBindings Resolved(string? device)
+    {
+        var app = foreground.Current;
+        var key = (device ?? "") + "|" + (app ?? "");
+        if (cache.TryGetValue(key, out var hit)) return hit;
+        var gen = Volatile.Read(ref generation);
+        AppConfig c;
+        lock (configGate) c = config;
+        var built = new PlannedBindings(c.Resolve(device, app));
+        if (gen == Volatile.Read(ref generation)) cache[key] = built;      // do not cache a result built from a config that has since changed
+        return built;
+    }
+
+    // ---- IHookHost (called on the hook thread: keep it quick)
+
+    bool IHookHost.Paused => paused;
+    string? IHookHost.RecentDevice => attributor?.RecentKind;
+    // ---- opt-in raw input requests
+
+    private RawKeyboardMonitor? keyMonitor;
+
+    public IDisposable RequestRawMouseMoves()
+    {
+        RawInputAttributor.AddRawMoveDemand(1);
+        return new RequestHandle(() => RawInputAttributor.AddRawMoveDemand(-1));
+    }
+
+    public IDisposable RequestKeyPresses(IReadOnlyCollection<string> kinds, Action<KeyPress> sink)
+    {
+        keyMonitor ??= new RawKeyboardMonitor();
+        var inner = keyMonitor.Add(kinds, sink);
+        return new RequestHandle(() => RunOnUi(inner.Dispose));
+    }
+
+    private sealed class RequestHandle : IDisposable
+    {
+        private Action? release;
+        public RequestHandle(Action release) { this.release = release; }
+        public void Dispose() { var r = Interlocked.Exchange(ref release, null); r?.Invoke(); }
+    }
+
+    string? IHookHostEx.RecentMoveDevice => attributor?.RecentMoveKind;
+
+    // The hooks only ever see the middle and side buttons, wheel and tilt, so a bad binding cannot take left or right click.
+    bool IHookHost.IsBound(string? device, Trigger trigger) => Resolved(device).IsBound(trigger);
+
+    void IHookHost.Fire(TriggerEvent e) => Enqueue(() => Handle(e));
+
+    // ---- ELECOM driver events (called on the reader thread)
+
+    private void OnElecomButton(ElecomButtonEvent e)
+    {
+        if (paused) return;
+        var ev = new TriggerEvent(DeviceKinds.IstPro, Trigger.Button(e.Slot), e.Pressed, false);
+        Enqueue(() => Handle(ev));
+    }
+
+    // ---- the worker thread
+
+    private void Enqueue(Action a)
+    {
+        if (disposed) return;
+        try { work.Add(a); }
+        catch (InvalidOperationException) { /* shutting down */ }
+    }
+
+    private void WorkLoop()
+    {
+        foreach (var item in work.GetConsumingEnumerable())
+        {
+            try { item(); }
+            catch (Exception e) { Log.Error("Action worker failed", e); }
+        }
+    }
+
+    private double Now => clock.Elapsed.TotalSeconds;
+
+    private void Handle(TriggerEvent e)
+    {
+        var planned = Resolved(e.Device).Get(e.Trigger);
+
+        if (e.Down)
+        {
+            if (planned is not { Runnable: true })
+            {
+                Log.Info($"{DeviceKinds.Title(e.Device)}: {ControlCatalog.Title(e.Trigger, e.Device)} pressed, no action here, ignored");
+                return;
+            }
+            if (held.ContainsKey(e.Trigger)) return;                      // auto-repeat of a button that is already down
+            Log.Info($"{DeviceKinds.Title(e.Device)}: {ControlCatalog.Title(e.Trigger, e.Device)} -> {Perch.Core.Catalog.ActionCatalog.Title(planned.Binding.Action)}  [{CurrentApp ?? "?"}]");
+            Begin(e, planned.Plan);
+            if (e.Instant) End(e.Trigger);                                // a wheel notch is a press and release in one
+        }
+        else End(e.Trigger);
+    }
+
+    private void Begin(TriggerEvent e, ActionPlan plan)
+    {
+        var trigger = e.Trigger;
+        switch (plan)
+        {
+            case FeaturePlan fp:
+            {
+                IFeatureActionHandler? h;
+                lock (handlerGate) handlers.TryGetValue(fp.Kind, out h);
+                if (h == null) { Log.Warn($"No feature handles the action kind '{fp.Kind}'"); return; }
+                h.Down(fp.Spec, e);
+                held[trigger] = new Held { Plan = plan, Source = e, StartedAt = Now };
+                break;
+            }
+
+            case ChordPlan c:
+                InputSender.ChordDown(c.Keys);
+                held[trigger] = new Held { Plan = plan, Source = e, StartedAt = Now };
+                break;
+
+            case PressPlan p:
+            {
+                var tracker = new PressTracker(p.LongSeconds);
+                tracker.Down(Now);
+                var h = new Held { Plan = plan, Source = e, StartedAt = Now, Press = tracker, PressPlan = p };
+                h.Timer = new System.Threading.Timer(_ => Enqueue(() => TickPress(trigger)), null, 25, 25);
+                held[trigger] = h;
+                break;
+            }
+
+            default:
+                ActionRunner.Run(plan);
+                held[trigger] = new Held { Plan = plan, Source = e, StartedAt = Now };   // remembered so the matching release is consumed
+                break;
+        }
+    }
+
+    private void TickPress(Trigger trigger)
+    {
+        if (!held.TryGetValue(trigger, out var h) || h.Press == null || h.PressPlan == null) return;
+        if (h.Press.Tick(Now) == PressTracker.Result.Long) RunPressHalf(h.PressPlan.Long);
+    }
+
+    private void RunPressHalf(ActionPlan? half)
+    {
+        if (half is FeaturePlan fp)
+        {
+            IFeatureActionHandler? fh;
+            lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh);
+            fh?.Down(fp.Spec, default); fh?.Up(fp.Spec, default);
+        }
+        else if (half is ChordPlan c) InputSender.Tap(c.Keys);                 // a press-and-hold half is only ever tapped
+        else if (half != null) ActionRunner.Run(half);
+    }
+
+    private void End(Trigger trigger)
+    {
+        if (!held.Remove(trigger, out var h)) return;
+        h.Timer?.Dispose();
+        switch (h.Plan)
+        {
+            case FeaturePlan fp:
+            {
+                IFeatureActionHandler? fh;
+                lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh);
+                fh?.Up(fp.Spec, h.Source);
+                break;
+            }
+            case ChordPlan c: InputSender.ChordUp(c.Keys); break;
+            case PressPlan p when h.Press != null:
+            {
+                var result = h.Press.Up(Now);
+                if (result == PressTracker.Result.Short) RunPressHalf(p.Short);
+                else if (result == PressTracker.Result.Long) RunPressHalf(p.Long);
+                break;
+            }
+        }
+    }
+
+    /// <summary>Let go of everything that is held without running any action: keys up, timers off. Used on pause, on losing the driver and on exit.</summary>
+    private void CancelAllHeld()
+    {
+        foreach (var (trigger, h) in held.ToList())
+        {
+            h.Timer?.Dispose();
+            if (h.Plan is ChordPlan c) InputSender.ChordUp(c.Keys);
+            else if (h.Plan is FeaturePlan fp) { IFeatureActionHandler? fh; lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh); fh?.Up(fp.Spec, h.Source); }
+            held.Remove(trigger);
+        }
+    }
+
+    private void ReleaseStaleHolds()
+    {
+        foreach (var (trigger, h) in held.ToList())
+        {
+            if (h.Plan is FeaturePlan) continue;                 // features (scroll mode, gestures) keep their own safety limits and always get their release
+            if (Now - h.StartedAt < MaxHoldSeconds) continue;
+            Log.Warn($"Releasing {trigger}: held for over {MaxHoldSeconds:0} seconds (its release was probably lost)");
+            h.Timer?.Dispose();
+            if (h.Plan is ChordPlan c) InputSender.ChordUp(c.Keys);
+            held.Remove(trigger);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        try { watcher?.Dispose(); } catch { }
+        SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        SystemEvents.SessionSwitch -= OnSessionSwitch;
+        holdWatchdog.Dispose();
+        // Stop the sources first, so nothing new can be pressed, then let go of anything held, then stop the worker.
+        hooks.Dispose();
+        elecom.Dispose();
+        foreground.Dispose();
+        attributor?.Dispose();
+        keyMonitor?.Dispose();
+        try { work.Add(CancelAllHeld); } catch (InvalidOperationException) { }
+        disposed = true;
+        work.CompleteAdding();
+        worker.Join(2000);
+    }
+}

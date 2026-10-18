@@ -1,0 +1,95 @@
+# Pointer (scroll mode, slow pointer, smooth scrolling, gestures, effects)
+
+The Pointer feature is the Windows port of the Mac app's pointer features. It adds four action kinds that bindings made on
+the Mac already use (`effects`, `pointerSpeed`, `scrollMode`, `gesture`), a smooth and reversible mouse wheel, and two pages for
+every mouse: **Pointer** and **Effects**. It owns no devices of its own; it adds pages to mice that other features find.
+
+## What it does
+
+| Feature | Behaviour on Windows |
+|:--|:--|
+| Highlighter (spotlight, magnifier) | Hold: nothing shows when the button goes down. Moving the ball more than 20 counts, or holding more than 0.5 s, starts the effect. A quick release is a click; two quick releases inside 1 s cycle the effect. Toggle: one click on, one click off (a second click inside 0.4 s cycles). All numbers are the Mac's, and tunable on the Effects page. |
+| Pointer while an effect is held | "Freeze the pointer, the effect moves" (the hook swallows the mouse's moves and the effect follows the mouse's raw counts, one count is one pixel) or "The pointer moves, the effect follows". Toggle mode always follows the pointer. |
+| Scroll mode | The ball scrolls like a wheel while held or toggled. The pointer stays put. Wheel steps are sent with SendInput at about 125 times a second, two wheel units per scrolled pixel (a 120 unit notch is about 60 pixels, the Mac's figure). |
+| Slow pointer | Hold or toggle. Moves are scaled by the factor (default 30 percent) on a virtual cursor kept in floating point, so slow movement never stalls. |
+| Smooth scrolling | Per mouse, off until switched on, and when switched on it starts as the **Smooth** preset. A notch becomes a quick start and a long, soft, eased tail (one notch is a normal Windows notch, about 100 px, times Distance). Wheel travel is continuous, so a mouse in high-resolution mode (many small steps per notch) glides the same as one that sends whole notches. Several quick notches add up, and spinning fast travels further (Acceleration). Turning the wheel the other way brakes at once. Output is small wheel steps up to 240 times a second, in multiples of the "smallest wheel step" (default 12 of 120; raise it to 120 for apps that ignore small steps), with the fractions carried so tails never stall. Presets: Off, Subtle (the Mac default), Smooth, Silky. Ctrl, Shift, Alt or Windows held leaves the wheel alone. A notch you have bound to an action is left to the binding. Not done in an elevated window (Windows would drop it). |
+| Wheel direction | Per mouse: Follow Windows, Natural or Traditional. Windows mice are traditional, so Natural flips the wheel and Traditional does not. Only the chosen mouse is touched. |
+| Gestures | Hold the button, swipe the ball up, down, left or right (or just tap), release. With feedback on you see a trail and a floating label of what will happen, and it runs on release. With feedback off it runs the moment the swipe is long enough, and you can swipe again without letting go. Actions inside a gesture are run by the same planner as button bindings. |
+
+All the decisions (the activation gate, the toggle click detector, the gesture recogniser, the scroll converter, the slow pointer
+maths, the smooth scroller, the whole effects flow and the gesture flow) live in `Perch.Pointer.Core`, ported from the Swift code
+with its tests. `Perch.Pointer` is thin glue: the hook filter, overlay windows, timers and pages.
+
+## What it stores
+
+Everything is in the shared `config.json`, in the Mac's exact shapes (see `Config.swift`, `DeviceSettings.swift`):
+
+* `effects`, `gate`, `pointerSpeed`, `scroll`: the shared settings for every mouse.
+* `deviceOverrides[kind]`: a mouse's own copy of any of those four. The first change you make on a mouse's page gives it its own
+  copy of what it was using; "Use the shared settings" removes it.
+* `deviceSettings[kind].scrollDirection`, `.smoothScroll` (and the older `.reverseVerticalScroll` and `.reverseHorizontalScroll`,
+  which are read, and replaced when you choose a direction). Other fields of `deviceSettings` (dpi, wheel mode, haptics) belong to
+  other features and are never touched.
+* A binding's `gesture` field is the Mac's `GestureSpec` (`threshold`, `freezePointer`, `showFeedback`, `actions`).
+
+Unknown fields in all of these survive a save. The feature writes nothing to any device. It writes no files of its own.
+
+## Safety
+
+* A filter passes everything through when nothing is active, and never sees the left or right buttons.
+* Every hold ends when Perch is paused, on exit, and on a display change. A held mode whose release was lost ends itself: scroll
+  mode and gestures after 30 s with the ball still, the highlighter likewise; a toggled scroll mode after 2 minutes still. For
+  middle, back and forward buttons the hook also confirms the real release.
+* The "Try it" slow pointer button reverts itself after 15 s.
+* Hook callbacks only decide and return; nothing throws out of them (everything is in try and catch, and logged).
+
+## Testing it on the PC, step by step
+
+Do these in order. Keep a second mouse or the keyboard handy for the first run in case a mode misbehaves (Pause from the tray
+turns every mode off at once).
+
+1. **Pages.** Open Perch, pick a mouse on Home. The sidebar should show Buttons, **Pointer** and **Effects**. Both new pages
+   should build with no red notice, in light and dark. Run `Perch.exe --selftest-ui` and check there are no FAIL lines for
+   `pointer.pointer` or `pointer.effects`.
+2. **Mac bindings load.** Copy a Mac `config.json` with an `effects`, `scrollMode`, `pointerSpeed` and `gesture` binding. On the
+   Buttons page they should say what they do and not "not on Windows yet".
+3. **Slow pointer.** On the Pointer page press "Try it for 15 seconds". The pointer should slow to the set percentage, tiny
+   movements should still move it (no sticking), and it should stop at screen edges and move across a second monitor. After 15 s
+   (or pressing again) it should be normal. Then bind a button to Slow pointer, hold, and check it slows only while held; try toggle.
+4. **Scroll mode.** Bind a button to Scroll mode (hold). Open a long web page. Hold the button and roll the ball: the page scrolls,
+   the pointer does not move, and on release the pointer is exactly where it was with no jump. Check up/down and sideways
+   (a wide sheet), the speed slider, the invert toggles, and "lock to one direction". Try toggle mode too. Check slow rolls still
+   scroll (no dead zone). If a program ignores the small steps (some old apps), note which.
+5. **Spotlight and magnifier.** On the Effects page press "Preview spotlight" then "Preview magnifier" (3 seconds each, following
+   the pointer). Check the hole is round and sized by the slider, the dim and colour change, and the rim colour changes. Bind a button
+   to Effects (hold): press and release quickly (nothing shows), press and move (the effect appears and the pointer freezes), release
+   (fades). Double press cycles. Try "The pointer moves, the effect follows", "Keep the effect after releasing" (a click, a key such as
+   Esc, or moving the pointer takes it away), "Centre the pointer", "Confine to the screen", and a second monitor with a different
+   scale (150 percent next to 100 percent).
+6. **Live magnifier.** With Live on, scroll a page or play a video under the lens: the lens should update at the chosen frame rate
+   and follow the pointer smoothly, and must not show a picture of itself. If it does, turn Live off (snapshot) and tell me.
+7. **Gestures.** Bind a button to a gesture with, say, up = Task View and tap = Back. Hold and roll the ball up: a trail and a label
+   appear, release runs it. A diagonal says Cancelled and does nothing. Turn feedback off and check it runs as soon as the swipe is
+   long enough. Make sure a plain tap runs the tap action and holding without moving does nothing.
+8. **Smooth scrolling.** On a plain wheel mouse switch it on (it should start as Smooth and look clearly eased), scroll a page, and
+   try the presets (Off, Subtle, Smooth, Silky) and then Glide, Distance and Acceleration with the "try" list. One notch should
+   glide and settle; several quick notches should go further and faster; turning back should stop it at once. If an app scrolls
+   choppily or not at all, raise "Smallest wheel step". Do this for both the IST Pro and the Superstrike (with G HUB and Options+
+   running, then quit). Check Ctrl+wheel still zooms and Shift+wheel still scrolls sideways, and that a wheel notch you bound to an action
+   still runs the action. Leave it off for a free-spinning wheel.
+9. **Scroll test card.** At the bottom of the Pointer page, scroll each mouse's wheel over the window. Each notch appears with the
+   time, the mouse Perch named (or "unknown"), the amount (120 is a notch; smaller numbers mean high-resolution mode), and
+   "smoothed" or why not (smoothing off for this mouse, modifier held, bound, elevated window, sent by another program,
+   unattributed). Switch on "Log wheel events" to write the same lines to the log (`wheel:` lines) for two minutes. Send me those lines
+   if the Superstrike is not smoothed.
+10. **Wheel direction.** Choose Natural for a mouse: the wheel should be reversed for that mouse only (the touchpad and other mice
+   unchanged). Choose Traditional or Follow Windows to put it back.
+11. **Pause and exit.** Hold scroll mode and press Pause from the tray: the pointer should move again at once. Quit Perch while a
+    mode is on: nothing should be left frozen or on screen.
+12. **The log.** `%APPDATA%\Perch\logs\perch.log`: look for "Pointer feature started", then the mode lines ("Scroll mode on", "Effect
+    started", "Gesture ended") and no ERROR lines from the pointer filter.
+
+## Things to check closely (could not be run here)
+
+See the assumptions in the report: the hook freezing the cursor without a jump, `SetCursorPos` inside the hook, small wheel steps in
+real apps, full-screen transparent windows across mixed scaling, and whether Windows leaves the lens out of its own screen capture.

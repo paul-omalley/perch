@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>Perch.Devices</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Using Include="System.IO" />
+    <Using Include="System.Net.Http" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Vendor photos and ELECOM's model catalogue, copied from the Mac app's Resources (personal use only, private repository). -->
+    <Resource Include="Assets\VendorArt\*.png" />
+    <Resource Include="Assets\ElecomCatalog\*.png" />
+    <EmbeddedResource Include="Assets\ElecomCatalog\catalog.json" LogicalName="Perch.Devices.elecom-catalog.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+    <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
+    <ProjectReference Include="..\Perch.Devices.Core\Perch.Devices.Core.csproj" />
+  </ItemGroup>
+</Project>

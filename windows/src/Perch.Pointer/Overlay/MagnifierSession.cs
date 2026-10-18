@@ -1,0 +1,189 @@
+using System.Diagnostics;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using Perch.Input;
+using Perch.Platform;
+using Perch.Pointer.Core;
+
+namespace Perch.Pointer.Overlay;
+
+/// <summary>
+/// The magnifier: a circular lens that shows the screen magnified about the pointer (the pixel under the pointer stays put),
+/// with a two band rim (your colour inside, black outside). Per monitor, like the Mac's, so a lens that straddles two monitors
+/// is drawn on both. Two ways to fill it, as on the Mac:
+///  - snapshot (live off): the whole desktop is copied once, before the lens appears, and the lens moves over that frozen picture;
+///  - live: only the patch of screen under the lens (plus a margin the pointer can move through) is copied, up to the chosen frame
+///    rate, so the lens updates as the page changes. This needs the overlay windows to be left out of screen capture (so the lens
+///    never films itself); if Windows will not do that it falls back to the snapshot.
+/// The lens follows the pointer on every rendered frame, whatever the capture rate.
+/// </summary>
+internal sealed class MagnifierSession : OverlaySession
+{
+    private const double BandUnits = 3.75;       // each rim band, in device independent units, as on the Mac
+    private const int MarginPixels = 64;
+
+    private sealed class Lens
+    {
+        public required OverlayWindow Window;
+        public required Canvas Clip;
+        public required Image Picture;
+        public required Ellipse BlackRing, ColourRing;
+        public required EllipseGeometry Mask;
+    }
+
+    private readonly List<Lens> lenses = new();
+    private readonly ScreenGrabber grabber = new();
+    private readonly double diameterPercent;
+    private readonly double magnification;
+    private readonly bool live;
+    private readonly double frameSeconds;
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly IReadOnlyList<MonitorInfo> monitors;
+    private double lastGrab = double.NegativeInfinity;
+    private bool subscribed;
+    private Func<PointD>? followPointer;
+    private PointD position;
+
+    /// <summary>Set up the lens, copy the screen (before any window is shown, so the copy is clean), and report whether it can run.</summary>
+    public MagnifierSession(EffectSettings settings, PointD start, IReadOnlyList<MonitorInfo> monitors, Func<PointD>? followPointer)
+        : base(1, settings.FadeDuration)
+    {
+        this.monitors = monitors;
+        this.followPointer = followPointer;
+        diameterPercent = settings.MagnifierDiameterPercent;
+        magnification = Math.Max(settings.Magnification, 1);
+        position = start;
+        var rim = settings.MagnifierColor;
+        var rimBrush = new SolidColorBrush(Color.FromRgb((byte)Math.Round(Math.Clamp(rim.R, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.G, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.B, 0, 1) * 255)));
+        foreach (var m in monitors)
+        {
+            var window = NewWindow(m);
+            var picture = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.Linear);
+            var mask = new EllipseGeometry();
+            var clip = new Canvas { IsHitTestVisible = false, Clip = mask };
+            clip.Children.Add(picture);
+            var black = new Ellipse { Stroke = Brushes.Black, StrokeThickness = BandUnits, Fill = null, IsHitTestVisible = false };
+            var colour = new Ellipse { Stroke = rimBrush, StrokeThickness = BandUnits, Fill = null, IsHitTestVisible = false };
+            window.Surface.Children.Add(clip);
+            window.Surface.Children.Add(colour);
+            window.Surface.Children.Add(black);
+            window.Relayout += Layout;
+            Windows.Add(window);
+            lenses.Add(new Lens { Window = window, Clip = clip, Picture = picture, BlackRing = black, ColourRing = colour, Mask = mask });
+        }
+        live = settings.MagnifierLive && Windows.All(w => w.ExcludedFromCapture);
+        frameSeconds = 1.0 / Math.Clamp(settings.LiveFrameRate, 1, 120);
+        if (settings.MagnifierLive && !live) Log.Info("Live magnifier needs Windows 10 (version 2004) or newer to keep the lens out of its own picture; showing a snapshot instead");
+        if (live) GrabAround(start);
+        else GrabDesktop();
+        Layout();
+    }
+
+    /// <summary>False if there was no picture to show (the screen could not be copied).</summary>
+    public bool HasPicture => grabber.Bitmap != null;
+
+    protected override void Shown()
+    {
+        if (!subscribed) { CompositionTarget.Rendering += OnFrame; subscribed = true; }
+    }
+
+    protected override void Closing()
+    {
+        if (subscribed) { CompositionTarget.Rendering -= OnFrame; subscribed = false; }
+        grabber.Dispose();
+    }
+
+    public override void Move(PointD p)
+    {
+        position = p;
+        if (!subscribed) Layout();     // before it is on screen there is no frame callback to draw it
+    }
+
+    private double Radius()
+    {
+        var m = monitors.FirstOrDefault(m => position.X >= m.X && position.X < m.X + m.Width && position.Y >= m.Y && position.Y < m.Y + m.Height);
+        var h = m.Height > 0 ? m.Height : (monitors.Count > 0 ? monitors[0].Height : 1080);
+        return Perch.Pointer.Core.Geometry.Radius(diameterPercent, h);
+    }
+
+    private void GrabDesktop()
+    {
+        var x0 = monitors.Min(m => m.X); var y0 = monitors.Min(m => m.Y);
+        var x1 = monitors.Max(m => m.X + m.Width); var y1 = monitors.Max(m => m.Y + m.Height);
+        grabber.Grab(x0, y0, x1 - x0, y1 - y0);
+    }
+
+    /// <summary>Copy the patch of screen the lens shows around a point, with a margin so a moving pointer does not outrun it.</summary>
+    private void GrabAround(PointD p)
+    {
+        var half = (int)Math.Ceiling(Radius() / magnification) + MarginPixels;
+        grabber.Grab((int)Math.Round(p.X) - half, (int)Math.Round(p.Y) - half, half * 2, half * 2);
+        lastGrab = clock.Elapsed.TotalSeconds;
+    }
+
+    private void OnFrame(object? sender, EventArgs e)
+    {
+        try
+        {
+            if (followPointer != null) position = followPointer();
+            if (live)
+            {
+                var now = clock.Elapsed.TotalSeconds;
+                if (now - lastGrab >= frameSeconds || !Covers()) GrabAround(position);
+            }
+            Layout();
+        }
+        catch (Exception ex) { Log.Warn("Magnifier frame failed: " + ex.Message); }
+    }
+
+    /// <summary>Whether the last copy still covers everything the lens would show at the pointer now.</summary>
+    private bool Covers()
+    {
+        if (grabber.Bitmap == null) return false;
+        var need = Radius() / magnification;
+        return position.X - need >= grabber.SourceX && position.X + need <= grabber.SourceX + grabber.Width &&
+               position.Y - need >= grabber.SourceY && position.Y + need <= grabber.SourceY + grabber.Height;
+    }
+
+    private void Layout()
+    {
+        var r = Radius();
+        foreach (var l in lenses)
+        {
+            var w = l.Window;
+            var inv = w.Inv;
+            var p = w.ToSurface(position);
+            var rUnits = r * inv;
+            var local = new PointD(position.X - w.Monitor.X, position.Y - w.Monitor.Y);
+            // Skip the work when the lens is wholly on other monitors.
+            var nearestX = Math.Clamp(local.X, 0, w.Monitor.Width); var nearestY = Math.Clamp(local.Y, 0, w.Monitor.Height);
+            var visible = Math.Sqrt((local.X - nearestX) * (local.X - nearestX) + (local.Y - nearestY) * (local.Y - nearestY)) < r && grabber.Bitmap != null;
+            var vis = visible ? Visibility.Visible : Visibility.Collapsed;
+            l.Clip.Visibility = vis; l.BlackRing.Visibility = vis; l.ColourRing.Visibility = vis;
+            if (!visible) continue;
+
+            l.Mask.Center = p; l.Mask.RadiusX = l.Mask.RadiusY = rUnits;
+            // The picture, scaled about the pointer: a source point s lands at pointer + (s - pointer) * magnification.
+            l.Picture.Source = grabber.Bitmap;
+            var sx = grabber.SourceX - w.Monitor.X; var sy = grabber.SourceY - w.Monitor.Y;
+            Canvas.SetLeft(l.Picture, (local.X + (sx - local.X) * magnification) * inv);
+            Canvas.SetTop(l.Picture, (local.Y + (sy - local.Y) * magnification) * inv);
+            l.Picture.Width = grabber.Width * magnification * inv;
+            l.Picture.Height = grabber.Height * magnification * inv;
+
+            PlaceRing(l.BlackRing, p, rUnits - BandUnits / 2);
+            PlaceRing(l.ColourRing, p, rUnits - BandUnits * 1.5);
+        }
+    }
+
+    private static void PlaceRing(Ellipse e, Point centre, double radius)
+    {
+        radius = Math.Max(radius, 1);
+        e.Width = e.Height = radius * 2;
+        Canvas.SetLeft(e, centre.X - radius);
+        Canvas.SetTop(e, centre.Y - radius);
+    }
+}

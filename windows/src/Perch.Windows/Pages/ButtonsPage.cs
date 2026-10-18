@@ -1,0 +1,362 @@
+using Trigger = Perch.Core.Config.Trigger;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Perch.Windows.Shell;
+using Perch.Core.Actions;
+using Perch.Core.Catalog;
+using Perch.Core.Config;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Ui;
+using Wpf.Ui.Controls;
+using Button = Wpf.Ui.Controls.Button;
+
+namespace Perch.Windows.Pages;
+
+/// <summary>
+/// What each control of a mouse does, for the mouse and, if you like, for one app. Bindings inherit the way they do on the Mac:
+/// the app's own, then the mouse's, then everything's; "leave alone" cancels an inherited one.
+/// </summary>
+internal sealed class ButtonsPage : PerchPage
+{
+    public override string Id => "buttons";
+    public override string Title => "Buttons";
+    public override SymbolRegular Icon => SymbolRegular.Cursor24;
+    public override int Order => 0;
+
+    private PageContext ctx = null!;
+    private string? app;
+    private Trigger? selected;
+    private DeviceLayout? layout;
+    private DeviceDiagram? diagram;
+    private StackPanel rightPane = new();
+    private List<Ctl> controls = new();
+    private string? DeviceKind => ctx.Device?.Kind;
+    private BindingScope Scope => new(DeviceKind, app);
+
+    /// <summary>One control as the list and the pins see it.</summary>
+    private sealed record Ctl(Trigger Trigger, string Name, string? Label, string? Symbol)
+    {
+        public bool IsCritical => Trigger.Kind == Trigger.HidBit && Trigger.Value <= 1;
+    }
+
+    public override FrameworkElement Build(PageContext context)
+    {
+        ctx = context;
+        rightPane = new StackPanel();      // the shell reuses a page instance, and an element can only have one parent
+        diagram = null;
+        layout = DeviceLayout.For(DeviceKind);
+        var host = ctx.Host;
+
+        var appBox = new ComboBox { IsEditable = true, Width = 240 };
+        void FillApps()
+        {
+            var text = appBox.Text;
+            appBox.Items.Clear();
+            appBox.Items.Add("Any app");
+            foreach (var (a, _) in host.Config.KnownApps()) appBox.Items.Add(a);
+            if (host.CurrentApp != null && !appBox.Items.Contains(host.CurrentApp)) appBox.Items.Add(host.CurrentApp);
+            appBox.Text = string.IsNullOrEmpty(text) ? "Any app" : text;
+        }
+        FillApps();
+        void Apply()
+        {
+            var t = appBox.Text.Trim().ToLowerInvariant();
+            var next = t.Length == 0 || t == "any app" ? null : t;
+            if (next == app) return;      // a focus change alone must not rebuild the list under the pointer
+            app = next;
+            Refresh();
+        }
+        appBox.SelectionChanged += (_, _) => { if (appBox.SelectedItem is string s) { appBox.Text = s; Apply(); } };
+        appBox.LostFocus += (_, _) => Apply();
+        appBox.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Apply(); };
+
+        var useCurrent = Ui.ButtonFor("Use the app in front", () => { if (host.CurrentApp != null) { appBox.Text = host.CurrentApp; Apply(); } }, SymbolRegular.Window24);
+        var scopeRow = Ui.Row("In app", "Give this mouse different buttons in one app. \"Any app\" is the default.", Ui.Horizontal(appBox, useCurrent.WithMargin(10, 0, 0, 0)));
+
+        controls = ComputeControls();
+        if (selected == null || controls.All(c => c.Trigger != selected)) selected = controls.FirstOrDefault()?.Trigger;
+
+        var photo = layout != null ? DeviceArt.Full(layout.Kind) : null;
+        FrameworkElement main;
+        if (layout != null && photo != null)
+        {
+            var pins = controls.Select(c => layout.Pins.FirstOrDefault(p => p.Trigger == c.Trigger)).Where(p => p != null).Cast<PinSpec>().ToList();
+            diagram = new DeviceDiagram(layout, pins, photo, t => { selected = t; Refresh(); });
+
+            var stage = new Grid();
+            stage.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            stage.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            var head = StageHeader();
+            Grid.SetRow(head, 0);
+            Grid.SetRow(diagram, 1);
+            diagram.Margin = new Thickness(0, 12, 0, 0);
+            stage.Children.Add(head);
+            stage.Children.Add(diagram);
+            var stageCard = new Border { CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1), Padding = new Thickness(22, 18, 22, 18), Child = stage, Height = 560, Background = AccentWash() };
+            stageCard.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+
+            var two = new Grid();
+            two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 240 });
+            two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
+            Grid.SetColumn(stageCard, 0);
+            Grid.SetColumn(rightPane, 1);
+            rightPane.Margin = new Thickness(16, 0, 0, 0);
+            two.Children.Add(stageCard);
+            two.Children.Add(rightPane);
+            main = two;
+        }
+        else
+        {
+            main = new StackPanel { Children = { DeviceHeader(), rightPane } };
+        }
+
+        var body = new List<UIElement>
+        {
+            Ui.Section(null, null, scopeRow),
+            Ui.Notice("Left and right click are never remapped. An action marked \"not on Windows yet\" is kept in your file but does nothing, and its button keeps its normal behaviour.", StatusTone.Info),
+            main,
+        };
+        Refresh();
+        return Ui.ScrollPage(Ui.PageHeader("Buttons", ctx.Device?.Title), body.ToArray());
+    }
+
+    private static Brush AccentWash()
+    {
+        Color accent;
+        try { accent = Wpf.Ui.Appearance.ApplicationAccentColorManager.PrimaryAccent; }
+        catch { accent = Color.FromRgb(0x00, 0x78, 0xD4); }
+        var wash = new RadialGradientBrush { Center = new Point(0.5, 0.55), GradientOrigin = new Point(0.5, 0.55), RadiusX = 0.75, RadiusY = 0.75 };
+        wash.GradientStops.Add(new GradientStop(Color.FromArgb(0x38, accent.R, accent.G, accent.B), 0));
+        wash.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, accent.R, accent.G, accent.B), 1));
+        wash.Freeze();
+        return wash;
+    }
+
+    /// <summary>Device name, then a dot and a line of status (green when connected), as on the Mac.</summary>
+    private FrameworkElement StageHeader()
+    {
+        var s = new StackPanel();
+        s.Children.Add(Ui.Text(ctx.Device?.Title ?? "Mouse", 20, FontWeights.SemiBold, wrap: false));
+        var line = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Ui.ToneColor(ctx.Device?.Tone ?? StatusTone.Neutral)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) };
+        line.Children.Add(dot);
+        line.Children.Add(Ui.Text(string.IsNullOrEmpty(ctx.Device?.Status) ? "Not connected" : ctx.Device!.Status, 13, null, secondary: true, wrap: false));
+        s.Children.Add(line);
+        return s;
+    }
+
+    private FrameworkElement DeviceHeader()
+    {
+        var photo = Shell.DeviceArt.For(DeviceKind);
+        if (photo == null) return new Border();
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var img = new System.Windows.Controls.Image { Source = photo, Height = 130, Stretch = System.Windows.Media.Stretch.Uniform, Margin = new Thickness(0, 0, 20, 0) };
+        var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(Ui.Text(ctx.Device?.Title ?? "Any mouse", 20, FontWeights.SemiBold));
+        if (!string.IsNullOrEmpty(ctx.Device?.Subtitle)) info.Children.Add(Ui.Text(ctx.Device!.Subtitle!, 13, null, secondary: true).WithMargin(0, 2, 0, 0));
+        info.Children.Add(Ui.Chip(ctx.Device?.Status ?? "", ctx.Device?.Tone ?? StatusTone.Neutral).WithMargin(0, 10, 0, 0));
+        Grid.SetColumn(img, 0); Grid.SetColumn(info, 1);
+        row.Children.Add(img); row.Children.Add(info);
+        var card = Ui.Card(row, 18);
+        card.Margin = new Thickness(0, 0, 0, 18);
+        return card;
+    }
+
+    // ---------------------------------------------------------------- the controls
+
+    private List<Ctl> ComputeControls()
+    {
+        var scope = Scope;
+        var result = new List<Ctl>();
+        if (layout != null)
+            foreach (var p in layout.Pins)
+                if (!(p.Trigger.Kind == Trigger.HidBit && p.Trigger.Value <= 1)) result.Add(new Ctl(p.Trigger, p.Name, p.Label, p.Symbol));
+        foreach (var c in ControlsToShow(ctx.Host.Config, scope))
+            if (result.All(r => r.Trigger != c.Trigger)) result.Add(new Ctl(c.Trigger, c.Title, LabelFor(c.Trigger), SymbolFor(c.Trigger)));
+        return result;
+    }
+
+    private static string? LabelFor(Trigger t) => t.Kind == Trigger.HidBit ? (t.Value + 1).ToString() : t.Kind == Trigger.Wheel ? null : "·";
+
+    private static string? SymbolFor(Trigger t) => t.Kind == Trigger.Wheel ? (WheelDirection)t.Value switch
+    {
+        WheelDirection.Up => "up", WheelDirection.Down => "down", WheelDirection.TiltLeft => "left", _ => "right",
+    } : null;
+
+    private bool IsCustomised(Trigger t) => ctx.Host.Config.OwnBindings(Scope).Any(b => b.Trigger == t);
+
+    private void Refresh()
+    {
+        controls = ComputeControls();
+        if (selected == null || controls.All(c => c.Trigger != selected)) selected = controls.FirstOrDefault()?.Trigger;
+        diagram?.SetState(IsCustomised, selected);
+
+        rightPane.Children.Clear();
+        var config = ctx.Host.Config;
+        var scope = Scope;
+        var changed = controls.Count(c => IsCustomised(c.Trigger));
+
+        var head = new Grid { Margin = new Thickness(4, 0, 4, 8) };
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var count = Ui.Text($"{controls.Count} controls", 13, FontWeights.SemiBold, wrap: false);
+        var chip = Ui.Chip(changed == 0 ? "All default" : $"{changed} changed", changed == 0 ? StatusTone.Neutral : StatusTone.Info);
+        Grid.SetColumn(chip, 1);
+        head.Children.Add(count); head.Children.Add(chip);
+        rightPane.Children.Add(head);
+
+        var list = new StackPanel();
+        foreach (var c in controls) list.Children.Add(ListRow(config, scope, c));
+        var listCard = Ui.Card(list, 6);
+        rightPane.Children.Add(listCard);
+
+        var current = controls.FirstOrDefault(c => c.Trigger == selected);
+        if (current != null) rightPane.Children.Add(Inspector(config, scope, current).WithMargin(0, 14, 0, 0));
+    }
+
+    private FrameworkElement Badge(Ctl c, bool customised, double size)
+    {
+        var disc = new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size / 2), VerticalAlignment = VerticalAlignment.Center };
+        if (customised) disc.SetResourceReference(Border.BackgroundProperty, "AccentFillColorDefaultBrush");
+        else disc.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
+        FrameworkElement glyph;
+        if (c.Label != null) glyph = new System.Windows.Controls.TextBlock { Text = c.Label, FontSize = size * 0.46, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        else glyph = new SymbolIcon(c.Symbol switch { "up" => SymbolRegular.ChevronUp24, "down" => SymbolRegular.ChevronDown24, "left" => SymbolRegular.ChevronLeft24, "right" => SymbolRegular.ChevronRight24, _ => SymbolRegular.Circle24 }) { FontSize = size * 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        if (customised) glyph.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush");
+        else glyph.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextFillColorPrimaryBrush");
+        if (glyph is System.Windows.Controls.TextBlock tb) { if (customised) tb.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "TextOnAccentFillColorPrimaryBrush"); else tb.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "TextFillColorPrimaryBrush"); }
+        disc.Child = glyph;
+        return disc;
+    }
+
+    /// <summary>What a control does here, in words, and whether that is its own setting (true) or inherited / default (false).</summary>
+    private (string Summary, string From, bool Own) Describe(AppConfig config, BindingScope scope, Trigger t)
+    {
+        var own = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == t);
+        if (own != null) return (Describe(own.Action), "", true);
+        var source = config.BindingSource(t, scope);
+        if (source != null)
+        {
+            var eff = config.OwnBindings(source.Value).First(b => b.Trigger == t);
+            return (Describe(eff.Action), "From " + ScopeName(source.Value), false);
+        }
+        return ("Normal behaviour", "", false);
+    }
+
+    private UIElement ListRow(AppConfig config, BindingScope scope, Ctl c)
+    {
+        var (summary, from, own) = Describe(config, scope, c.Trigger);
+        var isSelected = c.Trigger == selected;
+
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
+        text.Children.Add(Ui.Text(c.Name, 13, null, wrap: false));
+        var sub = Ui.Text(string.IsNullOrEmpty(from) ? summary : $"{summary} · {from}", 11.5, null, secondary: true, wrap: false);
+        sub.TextTrimming = TextTrimming.CharacterEllipsis;
+        if (own) sub.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
+        text.Children.Add(sub);
+
+        var inner = new DockPanel { LastChildFill = true };
+        var badge = Badge(c, own, 26);
+        DockPanel.SetDock(badge, Dock.Left);
+        inner.Children.Add(badge);
+        inner.Children.Add(text);
+
+        var row = new Border { Padding = new Thickness(10, 7, 10, 7), CornerRadius = new CornerRadius(5), Child = inner, Cursor = System.Windows.Input.Cursors.Hand, Focusable = true, FocusVisualStyle = null, BorderThickness = new Thickness(3, 0, 0, 0), Margin = new Thickness(0, 1, 0, 1) };
+        if (isSelected)
+        {
+            row.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
+            row.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
+        }
+        else row.Background = Brushes.Transparent;
+        System.Windows.Automation.AutomationProperties.SetName(row, c.Name + ", " + summary);
+        row.MouseLeftButtonUp += (_, _) => { selected = c.Trigger; Refresh(); };
+        row.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; selected = c.Trigger; Refresh(); } };
+        return row;
+    }
+
+    /// <summary>The chosen control, large, with the ways to change it.</summary>
+    private FrameworkElement Inspector(AppConfig config, BindingScope scope, Ctl c)
+    {
+        var (summary, from, own) = Describe(config, scope, c.Trigger);
+        var source = config.BindingSource(c.Trigger, scope);
+        var status = own ? "Changed for " + ScopeName(scope) : string.IsNullOrEmpty(from) ? "Default" : from;
+
+        var hero = new Grid();
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var badge = Badge(c, own, 44);
+        var names = new StackPanel { Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(Ui.Text(c.Name, 16, FontWeights.SemiBold));
+        names.Children.Add(Ui.Chip(status, own ? StatusTone.Info : StatusTone.Neutral).WithMargin(0, 5, 0, 0));
+        Grid.SetColumn(badge, 0); Grid.SetColumn(names, 1);
+        hero.Children.Add(badge); hero.Children.Add(names);
+
+        var stack = new StackPanel();
+        stack.Children.Add(hero);
+        stack.Children.Add(Ui.Text(summary, 13, null, secondary: false).WithMargin(0, 14, 0, 0));
+
+        var info = new Control(c.Trigger, c.Name);
+        var buttons = new List<UIElement> { Ui.ButtonFor("Change…", () => Change(info), SymbolRegular.Edit24, accent: true) };
+        if (own) buttons.Add(Ui.ButtonFor("Clear", () => Edit(info, own2 => own2.RemoveAll(b => b.Trigger == c.Trigger) > 0)));
+        else if (!scope.IsEverything && source != null) buttons.Add(Ui.ButtonFor("Leave alone", () => Edit(info, own2 => { own2.Add(new ButtonBinding(c.Trigger, new ActionSpec(ActionKinds.Passthrough))); return true; })));
+        var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+        foreach (var b in buttons) { ((FrameworkElement)b).Margin = new Thickness(0, 0, 8, 6); row.Children.Add(b); }
+        stack.Children.Add(row);
+
+        if (c.IsCritical && own)
+            stack.Children.Add(Ui.Notice($"This replaces {c.Name.ToLowerInvariant()} on this mouse. Keep another way to click.", StatusTone.Warning).WithMargin(0, 6, 0, 0));
+        return Ui.Card(stack, 16);
+    }
+
+    private sealed record Control(Trigger Trigger, string Title);
+
+    private static IEnumerable<ControlInfo> ControlsToShow(AppConfig config, BindingScope scope)
+    {
+        var shown = ControlCatalog.For(scope.Device).ToList();
+        foreach (var s in config.ScopeChain(scope))
+            foreach (var b in config.OwnBindings(s))
+                if (shown.All(c => c.Trigger != b.Trigger)) shown.Add(new ControlInfo(b.Trigger, ControlCatalog.Title(b.Trigger, scope.Device)));
+        return shown;
+    }
+
+    private static string ScopeName(BindingScope s)
+    {
+        if (s.IsEverything) return "Everything";
+        if (s.Device != null && s.App != null) return $"{DeviceKinds.Title(s.Device)} in {s.App}";
+        return s.App ?? DeviceKinds.Title(s.Device);
+    }
+
+    private static string Describe(ActionSpec a)
+    {
+        if (a.Kind == ActionKinds.Passthrough) return "Leave alone here";
+        var title = ActionCatalog.Title(a);
+        return ActionPlanner.IsRunnable(a) ? title : title + "  (not on Windows yet)";
+    }
+
+    private void Change(Control c)
+    {
+        var scope = Scope;
+        var config = ctx.Host.Config;
+        var current = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == c.Trigger)?.Action ?? config.EffectiveBinding(c.Trigger, scope)?.Action;
+        var dlg = new ActionPickerWindow(c.Title, current) { Owner = Window.GetWindow(rightPane) };
+        if (dlg.ShowDialog() != true || dlg.Result == null) return;
+        var result = dlg.Result;
+        Edit(c, own => { own.RemoveAll(b => b.Trigger == c.Trigger); own.Add(new ButtonBinding(c.Trigger, result)); return true; });
+    }
+
+    private void Edit(Control c, Func<List<ButtonBinding>, bool> change)
+    {
+        var clone = ConfigStore.Decode(ConfigStore.Encode(ctx.Host.Config));
+        var scope = Scope;
+        var own = clone.OwnBindings(scope).ToList();
+        if (!change(own)) return;
+        clone.SetOwnBindings(own, scope, scope.App);
+        ctx.Host.UpdateConfig(clone);
+        Log.Info($"Edited {c.Title} in {ScopeName(scope)}");
+        Refresh();
+    }
+}

@@ -1,0 +1,118 @@
+using Perch.Platform;
+using Perch.Platform.Features;
+
+namespace Perch.Sync;
+
+/// <summary>The services the pages use. All of them live as long as the feature does.</summary>
+internal sealed class SyncServices
+{
+    public required IPerchHost Host { get; init; }
+    public required HistoryService History { get; init; }
+    public required ConfigApplier Applier { get; init; }
+    public required BackupService Backup { get; init; }
+    public required SyncService Sync { get; init; }
+    public required HealthService Health { get; init; }
+    public required KeyUseService KeyUse { get; init; }
+}
+
+/// <summary>
+/// Backup and Sync, History and Health. It owns no devices: a Backup &amp; Sync page for the whole app, and a History page and a Health
+/// page for every device any other feature shows. Everything starts off: nothing is written to a backup folder or sent to a server until
+/// the person asks, and sync needs a server address, a login and a typed password.
+/// </summary>
+public sealed class SyncFeature : IPerchFeature
+{
+    private IPerchHost? host;
+    private SyncServices? services;
+
+    public string Id => "sync";
+
+#pragma warning disable CS0067 // this feature never has devices of its own
+    public event Action? DevicesChanged;
+#pragma warning restore CS0067
+
+    /// <summary>
+    /// A feature that can read keyboard macros may set this so backups made here carry them, sealed with the saved passphrase. Windows Perch
+    /// does not read macros from keyboards itself, so backups made here have none.
+    /// </summary>
+    public static Func<IReadOnlyDictionary<string, Perch.Sync.Core.MacroBlob>>? MacroProvider
+    {
+        get => BackupService.MacroProvider;
+        set => BackupService.MacroProvider = value;
+    }
+
+    internal SyncServices? Services => services;
+
+    public void Start(IPerchHost host)
+    {
+        this.host = host;
+        try
+        {
+            var root = host.DataDir;
+            var syncFolder = Path.Combine(root, "sync");
+            var safety = Path.Combine(root, "safety");
+            var history = new HistoryService(host, Path.Combine(root, "history"), safety);
+            var applier = new ConfigApplier(host, syncFolder, safety, history);
+            var backup = new BackupService(host, applier, syncFolder);
+            var sync = new SyncService(host, applier, syncFolder);
+            var healthFolder = Path.Combine(root, "health");
+            var health = new HealthService(host, healthFolder);
+            var keyUse = new KeyUseService(host, healthFolder);
+            services = new SyncServices { Host = host, History = history, Applier = applier, Backup = backup, Sync = sync, Health = health, KeyUse = keyUse };
+            host.ConfigChanged += OnConfigChanged;
+            host.SystemResumed += OnResumed;
+            history.Start();
+            keyUse.Start();
+            backup.Start();
+            sync.Start();
+        }
+        catch (Exception e)
+        {
+            // Pages show a notice instead; the rest of Perch carries on.
+            Log.Error("Backup and Sync could not start", e);
+        }
+    }
+
+    private void OnConfigChanged()
+    {
+        try
+        {
+            services?.History.OnConfigChanged();
+            services?.Sync.ConfigChanged();
+        }
+        catch (Exception e) { Log.Warn("Backup and Sync could not note a config change: " + e.Message); }
+    }
+
+    private void OnResumed()
+    {
+        try
+        {
+            services?.Sync.Resumed();
+            services?.Health.Resumed();
+            services?.KeyUse.Resumed();
+            services?.Backup.RunAutomaticIfDue();
+        }
+        catch (Exception e) { Log.Warn("Backup and Sync could not handle waking: " + e.Message); }
+    }
+
+    public void Stop()
+    {
+        try
+        {
+            if (host != null) { host.ConfigChanged -= OnConfigChanged; host.SystemResumed -= OnResumed; }
+            services?.Health.Stop();
+            services?.KeyUse.Stop();
+            services?.Sync.Dispose();
+            services?.Backup.Dispose();
+            services?.History.Dispose();
+        }
+        catch (Exception e) { Log.Warn("Backup and Sync did not stop cleanly: " + e.Message); }
+        services = null;
+    }
+
+    public IReadOnlyList<DeviceInfo> Devices() => Array.Empty<DeviceInfo>();
+
+    public IEnumerable<PerchPage> PagesFor(DeviceInfo device) => new PerchPage[] { new HistoryPage(this), new HealthPage(this) };
+
+    public IEnumerable<PerchPage> GlobalPages() => new PerchPage[] { new BackupSyncPage(this) };
+}

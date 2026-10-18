@@ -1,0 +1,112 @@
+# Keyboards (VIA and QMK) in Perch for Windows
+
+What it does: shows a VIA keyboard (Paul's QK Alice Duo, Keychron Q13 Max and Q0 Max) on Home, and gives it three pages: **Keys** (the board drawn
+from its definition, a layer selector, click a key and pick what it does, saved layouts, backups), **Macros** (the 16 macro slots: steps, record, write)
+and **Lighting** (the keyboard's own menus: toggles, sliders, lists, colours, key choices, and Keychron's extras). It is a port of the Mac app's keyboard
+code, and it speaks the same VIA protocol over the keyboard's vendor channel only (usage page `FF60`, usage `0061`, 32-byte reports, Windows output
+length 33 with report id 0). Windows locks the ordinary keyboard interfaces, so nothing else is ever opened.
+
+Firmware flashing (DfuSe, QwertyKeys) is **not** part of this. The Lighting page says so and links QwertyKeys' guide for the Alice. The "update mode"
+firmware control in a definition is shown as "Not offered".
+
+## Where the code is
+
+| Project | What is in it |
+| --- | --- |
+| `src/Perch.Keyboards.Core` (pure, tested) | VIA packets and framing (`Via.cs`), the transport-independent session that reads and writes with checks (`ViaSession.cs`), definitions and the layout-editor import (`ViaDefinition.cs`, `ViaDefinitionImport.cs`), menus and their `showIf` conditions (`ViaMenu.cs`, `ViaMenuModel.cs`), keycode names and the picker (`ViaKeycodeNames.cs`, `ViaKeycodeTable.g.cs`, `QmkKeycodes.cs`), macros (`ViaMacros.cs`, `MacroRecording.cs`), VIA's saved-layout file (`ViaLayoutFile.cs`), Keychron extras and firmware versions (`Keychron.cs`), layout geometry (`KeyboardGeometry.cs`), backups, guards, colours, and where definitions are looked for (`DefinitionLocator.cs`). The Alice's definition is embedded from `KeyboardDefs/4f57-4110.json`. |
+| `src/Perch.Keyboards` (Windows) | `KeyboardsFeature` (finds keyboards through `HidWatcher`), `KeyboardBoard` (one worker thread per keyboard, all the talking), `HidViaTransport`, the pages (`KeysPage`, `MacrosPage`, `LightingPage`, `DefinitionPage`), shared controls (`KeyboardUi`), the online definition finder. |
+| `tests/Perch.Keyboards.Tests` | 174 xunit tests, including a simulated VIA keyboard (`FakeViaKeyboard`) that the session code is run against. |
+
+`tools/gen_via_keycodes.py` regenerates `ViaKeycodeTable.g.cs` from the Mac app's table (which is generated from VIA's own tables), so saved layouts use VIA's names.
+
+## Data it stores
+
+Nothing in `config.json`. Files under `%APPDATA%\Perch`:
+
+* `keyboard-definitions\<vendor>-<product>.json`: a definition you loaded or Perch found online (for example `3434-08d0.json`).
+* `keyboard-state\<vendor>-<product>.layout-options`: the layout option (for example `1,0,1,0`) the keyboard reported last time, so its picture on Home is right while it is unplugged. Home and the sidebar picture is drawn from the definition in memory and never reads the keyboard.
+* `keyboard-backups\keyboard-<vendor>-<product>-<date>-<time>.json`: a copy of **the keys and knobs only**, saved before the first change of a session. The same JSON the Mac writes, but **never with macros**: macros can hold passwords, so Perch keeps them only on the keyboard and in the window where you edit them.
+* `logs\perch.log`: lines such as `Keyboard QK Alice Duo: VIA protocol 12, 4 layers, 16 macros (1207 bytes), 0 knob turns read` and `set layer 3 row 0, column 0 to 0x0004: read back`. **Macro text is never logged** (only sizes and "done and read back"), and nothing a macro holds is ever shown in the slot list.
+
+A saved layout (Keys, Save layout) includes macros only if you tick "Include macros", with a warning that the file then holds anything typed in them.
+
+Where a definition is looked for, first to last: `%APPDATA%\Perch\keyboard-definitions`, a `KeyboardDefs` folder next to `Perch.exe`, `Documents\Perch\keyboard-definitions`, then what is built in (the Alice), then `Downloads` for a file named exactly like `4f57-4110.json`. A file whose own USB ids do not match the keyboard is ignored. A VIA keyboard with no definition shows on Home as "Needs a definition", and its page can load a file or look it up online (VIA's public list and, for a Keychron, Keychron's firmware files; only when you press the button).
+
+## Safety rules the code follows
+
+* Starting Perch only lists devices. A keyboard is opened and read when you open one of its pages. **Nothing is written until you change something.**
+* A reply is only taken as the answer to a request if it repeats what the request was about (the key's layer, row and column; the buffer offset and size; the knob and direction; the channel and value id). Anything that arrives while nothing is waiting, such as a late reply to a request that timed out, is thrown away before the next request and before any retry. So another program sharing the channel (VIA in a browser, Keychron Launcher, OpenRGB) cannot be mistaken for the keyboard's answer.
+* The keys and the macro memory are each read **twice** and must agree; if not, Perch says so and does not offer to change them. After reading, a handful of keys are asked for by position and compared with the keymap, which checks that the definition's matrix really is this keyboard's. If that fails, or the keyboard does not report its layout option, the pages show the keys but **refuse every write** and say why. (The layer count is never guessed.)
+* Every write is one thing you asked for, sent to that keyboard only, and read back. A write that cannot be read back is reported as a failure, never as saved. This covers a key (`0x05`, then `0x04`), a knob turn, the layout option, and a macro save (the whole macro memory read back and compared). Menu values are written, acknowledged and read again, and the value the keyboard reports is shown, because it rescales some (they are not compared for equality). They are stored with `0x09` a moment after the last change.
+* A copy of the keys is saved before the first change; if it cannot be saved, the change is not made.
+* A macro save writes only from the first byte that changed to the last byte that changed. Editing a macro without changing its length touches nothing else. **Editing a macro so that its length changes moves the macros after it, and they are written again**: before the save, Perch names (by number only, never contents) any macro you did not edit whose bytes will be written again, and asks, with Cancel as the default. A macro that did not change keeps exactly its old bytes. If what is written does not read back the same, the old bytes are written back; if that also fails, Perch forgets the macro memory and reads the keyboard again before it will offer another save. The old macro memory is kept in memory only, for "Undo the last save".
+* Loading a layout or a backup shows what would change first (per layer, naming layer 0 when it is touched). A layout, backup or macro that would put **Boot, Reboot, Clear EEPROM or Debug** on a key (or send one from a macro) is refused outright. Changes to the Alice's protected key, **layer 0's top-right key (and any layer 0 Grave key)**, need you to type `change layer 0`. A load stops at the first key the keyboard will not take and **puts back the keys it had already changed**; "Restore the copy saved this session" on the Keys page puts back the copy saved before the first change in one step.
+* Putting Boot, Reboot, Clear EEPROM or Debug on a key from the key list asks first. "Restart" and "Erase settings" on the Lighting page ask first; erase says plainly that macros are not backed up. Firmware actions are recognised by their address (channel 16, value ids 1 to 3) as well as their name, so a definition cannot present one as an ordinary toggle; they are never read as settings. After a restart or erase, everything read is forgotten and the keyboard is read again after a few seconds.
+* A definition with no USB ids is not used unless you confirm it is the right file (and is then saved with the ids written in). A definition beyond sane limits (matrix over 32 by 64, over 512 keys, over 8 knobs, over 64 custom keys, over 400 menu controls) is refused with a message.
+* All talking to a keyboard is on its own worker thread with a 700 ms timeout and one retry, so a keyboard that does not answer cannot block the window. If the keyboard goes away, its pages say "The keyboard is not connected" and nothing is left showing "busy". At exit Perch waits a few seconds at most for the keyboards.
+* Layer 0's top-right key on the Alice is deliberately a backtick (Grave). Perch never writes layer 0 by itself, and never restores it without the typed confirmation above.
+
+## How to test it on the PC (safest first)
+
+Before you start: plug the Alice in by **cable** (not Bluetooth or the 2.4 GHz receiver), and close VIA, QMK Toolbox and QwertyKeys' configurator, in case one holds the channel.
+
+**A. Read only (writes nothing)**
+
+1. Start Perch. Home should show **QK Alice Duo** with a green "Connected". In `perch.log`: `Keyboards: found QK Alice Duo (4f57:4110) with its built in definition`. Nothing else about the keyboard yet.
+2. Open **Keys**. A bar says it is reading, then the board appears drawn from its definition (the two halves, with the pod between). Log: `VIA protocol 12, 4 layers, 16 macros (1207 bytes)`. Click through Layer 0 to 3: layer 3 should be all transparent (▽); layer 0's top-right key should be a backtick. Click a key: the inspector says what it does. **Do not pick anything yet.**
+3. Open **Macros**. 16 slots M0 to M15, each "Empty", "Types N characters" or "N steps". Typed text is hidden. (Leave "Show typed text" off; M4 holds a password.)
+4. Open **Lighting**. Underglow and pod lighting, SOCD, debounce and the rest, with the values the keyboard reports. Log: `read 24 of 24 menu values`. Under "About this keyboard": `VIA 12` and `Host v1.0.6 · Left half v1.0.6 · Right half v1.0.6` (as on the Mac). Do not move anything.
+5. On **Keys**, with "Include macros" off, press **Save layout...** and save the file. Then **Load layout...** with that same file: it should say "The keyboard already matches that layout" and write nothing. (This proves the key names round trip.)
+
+**B. One harmless key change, on the spare layer 3**
+
+6. Layer 3, click keys until the inspector says "Layer 3, row 0, column 0". Press **Change...**, search `A`, choose it. The cap shows A. Log: `set layer 3 row 0, column 0 to 0x0004: read back` and `saved a copy of the keys to ...\keyboard-backups\keyboard-4f57-4110-....json`.
+7. Put it back: press **Undo last change** (or Change... and choose ▽ from "Special"). The cap shows ▽ again and the log says `read back` again. Confirm layer 3 row 0, column 0 is transparent (▽), as before.
+
+**C. Optional: a macro in an empty slot (never M4)**
+
+8. On **Macros**, pick an empty slot **after M4**, for example M15 (a slot before M4 would move M4 in the keyboard's memory and send it again; Perch would then name M4 in a question, and the safe answer is Cancel). Add step "Type text", turn on "Show typed text", type `perch macro test`, **Save to keyboard**. No question should appear. It should say it was saved and read back; log: `macro save done and read back`. Then **Undo the last save**, which writes the earlier macro memory back from Perch's memory. Slot summary returns to "Empty".
+
+**D. Optional: lighting**
+
+9. On **Lighting**, move one pod brightness slider by one step and put it back by hand. The keyboard rescales some values a little (the Mac saw about 3% on pod brightness), so it may read a step or two off; that is the firmware, not a failed write.
+
+**E. Plug and unplug**
+
+10. Unplug the cable: the card goes. Plug it back in: the card returns within a couple of seconds and the pages read again.
+
+Things not to do while testing: write layer 0; touch macro M4; press "Erase settings...".
+
+## What to check if something is wrong
+
+* "Windows would not let Perch open the keyboard's configuration channel (error 5 or 32)": another program has the channel. Close it. Anything else: unplug and replug by cable.
+* "The keyboard did not answer": protocol request unanswered after two tries. Check it is on USB, not wireless. The log has the matching line; nothing was written.
+* A key that reads back differently, or macros that do not read back the same: the page says so and Perch reads the keyboard again (macros: the old bytes are written back first). Report the log lines.
+* Keys drawn in the wrong place, or colours hard to read in dark or light mode: the drawing uses theme brushes (`ControlFillColorDefaultBrush`, `ControlStrokeColorDefaultBrush`, `AccentFillColorDefaultBrush`); tell me which.
+* **Keychron Q13 Max and Q0 Max**: no definition is bundled (only the Alice's was in the Mac app's resources). Use **Look it up online** on the board's page (VIA's list, then Keychron's firmware repository), or save its definition as `3434-08d0.json` or `3434-0800.json` in `%APPDATA%\Perch\keyboard-definitions`. First run: open Keys and Lighting and look; Keychron's own extras (debounce, snap click, wireless power saving) appear only if the board says it has them. Not yet run on real Keychron hardware.
+
+## Keyball61 (Yowkees firmware, USB 5957:0100)
+
+Works the same way as the Alice, from the definition built into Perch (`KeyboardDefs/5957-0100.json`, made from the firmware's own `via.json`): it shows on Home as "Keyball61" and has the Keys, Macros and Lighting pages.
+
+* **Matrix:** 10 rows by 8 columns (five rows per half), so Perch reads layers x 10 x 8 x 2 bytes for the keymap. One layout option, **Ball availability** (None, Right, Left, Dual), changes which keys are drawn: 64, 61, 61 and 58 keys. The product "Keyball61" is the Right or Left choice. The thumb keys are drawn rotated, as on the board. Keys where the ball sits have no switch and are left out of the drawing.
+* **Its own keys:** the sixteen Keyball keycodes (0x7E00 to 0x7E0F) are in a **Keyball** group when you pick a key, with their names (KBC_RST, KBC_SAVE, CPI+100 and so on) and a line saying what each does. KBC_RST resets the CPI, scroll divider and automatic mouse layer settings. They are not treated as dangerous.
+* **CPI and scroll divider cannot be set directly.** VIA has no setting for them. The only way is to put the Keyball keys (CPI+100, CPI-100, Scrl+, Scrl- and so on) on keys, press them on the keyboard, and then press KBSave to keep the result in the keyboard's memory. Perch cannot read their current values.
+* **Split:** VIA talks only to the half with the USB cable. If the other half is not connected to it, its keys may read as empty. The Keys page says so.
+* **Macros:** if the board reports no macro memory (common for this firmware), the Macros page says so and offers nothing to edit.
+* **Alice rules do not apply:** the typed "change layer 0" confirmation and the Grave-key protection are only for the Alice (4f57:4110). The general rules stay: read first, a copy of the keys before the first change, read back after every write, never write at start-up, never write a key that is unchanged, and the Boot, Reboot, Clear EEPROM and Debug keys ask first. Its chip (ATmega32u4) has little EEPROM, so Perch also never sends a lighting value that already matches.
+
+**First run on the Keyball61** (plug the half with the cable into the PC, and close Remap and VIA in the browser):
+
+1. Start Perch. Home shows "Keyball61". Open **Keys**. Choose the Ball availability that matches your board (look under "Layout"; it is read from the keyboard, so it should already be right). Check the drawing looks like the board. Nothing has been written yet.
+2. Compare the keys on each layer with what Remap shows for the same layer (same layer number, same key). Note any layer that differs. Open **Lighting** and look at the underglow values; open **Macros** and read the notice.
+3. Change one harmless key on a layer you do not use (the last layer is usually spare): pick a key that is transparent there, set it to a letter, check it reads back (the log says `read back`), then press **Undo last change**. Check the key is transparent again and that the backup file was saved under `%APPDATA%\Perch\keyboard-backups`.
+4. Only then, if you want to, put a Keyball key such as CPI+100 on a spare key of that layer. Do not press KBC_RST or KBC_SAVE unless you mean to.
+
+**Unverified (no Keyball was available):** that the firmware echoes the bytes Perch checks in replies (as the Alice does); that the keymap and macro reads work with this matrix size and layer count; that the underglow menu addresses (copied from the Alice definition) are the Keyball's; how many layers it has (read from the board, not assumed); the drawing of the thumb keys beyond what the geometry tests check; and that the other half's keys are readable only when the halves are connected.
+
+## Build and test
+
+    dotnet build src/Perch.Keyboards.Core --no-dependencies
+    dotnet test tests/Perch.Keyboards.Tests -p:BuildProjectReferences=false     # --no-dependencies is not accepted by dotnet test
+    dotnet build src/Perch.Keyboards --no-dependencies

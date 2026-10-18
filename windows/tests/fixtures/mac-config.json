@@ -1,0 +1,481 @@
+{
+  "bindings" : [
+
+  ],
+  "deviceOverrides" : {
+    "usb-258a-0033" : {
+      "effects" : {
+        "boxing" : false,
+        "centerOnStart" : false,
+        "fadeDuration" : 0.5,
+        "freeze" : false,
+        "lensShowsCursor" : false,
+        "liveFrameRate" : 30,
+        "magnification" : 3,
+        "magnifierColor" : {
+          "a" : 1,
+          "b" : 0.05546958763600407,
+          "g" : 0.9882754368742646,
+          "r" : 1
+        },
+        "magnifierDiameterPercent" : 50,
+        "magnifierLive" : true,
+        "motionScale" : 1,
+        "onlyCurrentScreen" : true,
+        "pointerMode" : "highlightFirst",
+        "selected" : [
+          "vignette",
+          "magnifier"
+        ],
+        "vignetteColor" : {
+          "a" : 0.8,
+          "b" : 0,
+          "g" : 0,
+          "r" : 0
+        },
+        "vignetteDiameterPercent" : 40
+      }
+    }
+  },
+  "deviceSettings" : {
+    "istPro" : {
+      "cpiStages" : [
+        500,
+        1000,
+        1500
+      ],
+      "scrollDirection" : "traditional",
+      "smoothScroll" : {
+        "acceleration" : 0.3,
+        "distance" : 1,
+        "enabled" : true,
+        "smoothness" : 0.4,
+        "usePhases" : false
+      }
+    },
+    "mxMaster3S" : {
+      "dpi" : 1200,
+      "invertScroll" : false,
+      "wheelMode" : "freeSpin"
+    },
+    "proX2Superstrike" : {
+      "dpi" : 3250,
+      "runOnMouse" : true,
+      "scrollDirection" : "traditional",
+      "smoothScroll" : {
+        "acceleration" : 0.3,
+        "distance" : 1,
+        "enabled" : true,
+        "smoothness" : 0.4,
+        "usePhases" : false
+      },
+      "triggerHaptics" : [
+        3,
+        3
+      ]
+    },
+    "spotlight2" : {
+      "hapticsEnabled" : true
+    },
+    "usb-258a-0033" : {
+      "scrollDirection" : "traditional"
+    }
+  },
+  "effects" : {
+    "boxing" : false,
+    "centerOnStart" : false,
+    "fadeDuration" : 0.5,
+    "freeze" : false,
+    "lensShowsCursor" : false,
+    "liveFrameRate" : 30,
+    "magnification" : 3,
+    "magnifierColor" : {
+      "a" : 1,
+      "b" : 0.05546958763600407,
+      "g" : 0.9882754368742646,
+      "r" : 1
+    },
+    "magnifierDiameterPercent" : 50,
+    "magnifierLive" : true,
+    "motionScale" : 1,
+    "onlyCurrentScreen" : true,
+    "pointerMode" : "highlightFirst",
+    "selected" : [
+      "vignette",
+      "magnifier"
+    ],
+    "vignetteColor" : {
+      "a" : 0.8,
+      "b" : 0,
+      "g" : 0,
+      "r" : 0
+    },
+    "vignetteDiameterPercent" : 40
+  },
+  "gate" : {
+    "doublePressWindow" : 1,
+    "holdThreshold" : 0.5,
+    "startDistance" : 20,
+    "toggleClickWindow" : 0.4
+  },
+  "pointerSpeed" : {
+    "factor" : 0.3
+  },
+  "profiles" : [
+    {
+      "bindings" : [
+        {
+          "action" : {
+            "kind" : "system",
+            "systemAction" : "missionControl"
+          },
+          "note" : "IST Pro Button 7: Mission Control",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 6
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 124,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceRight"
+          },
+          "note" : "Move to space on the right",
+          "trigger" : {
+            "kind" : "wheel",
+            "value" : 3
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 123,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceLeft"
+          },
+          "note" : "Move to space on the left",
+          "trigger" : {
+            "kind" : "wheel",
+            "value" : 2
+          }
+        },
+        {
+          "action" : {
+            "kind" : "effects",
+            "mode" : "toggle"
+          },
+          "note" : "Highlighter \/ magnifier (toggle)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 5
+          }
+        },
+        {
+          "action" : {
+            "gesture" : {
+              "actions" : {
+                "down" : {
+                  "keyCode" : 125,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "appExpose"
+                },
+                "left" : {
+                  "keyCode" : 123,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "spaceLeft"
+                },
+                "right" : {
+                  "keyCode" : 124,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "spaceRight"
+                },
+                "tap" : {
+                  "kind" : "pointerSpeed",
+                  "mode" : "toggle"
+                },
+                "up" : {
+                  "kind" : "system",
+                  "preset" : "missionControl",
+                  "systemAction" : "missionControl"
+                }
+              },
+              "freezePointer" : true,
+              "showFeedback" : false,
+              "threshold" : 100
+            },
+            "kind" : "gesture"
+          },
+          "note" : "Gesture",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 7
+          }
+        },
+        {
+          "action" : {
+            "kind" : "scrollMode",
+            "mode" : "toggle"
+          },
+          "note" : "Scroll mode (ball scrolls) (toggle)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 3
+          }
+        },
+        {
+          "action" : {
+            "kind" : "system",
+            "preset" : "screenshotWindow",
+            "systemAction" : "screenshotWindow"
+          },
+          "note" : "Screenshot of a window (click to choose)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 4
+          }
+        }
+      ],
+      "device" : "istPro"
+    },
+    {
+      "bindings" : [
+        {
+          "action" : {
+            "kind" : "system",
+            "systemAction" : "missionControl"
+          },
+          "note" : "IST Pro Button 7: Mission Control",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 6
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 124,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceRight"
+          },
+          "note" : "Move to space on the right",
+          "trigger" : {
+            "kind" : "wheel",
+            "value" : 3
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 123,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceLeft"
+          },
+          "note" : "Move to space on the left",
+          "trigger" : {
+            "kind" : "wheel",
+            "value" : 2
+          }
+        },
+        {
+          "action" : {
+            "kind" : "effects",
+            "mode" : "toggle"
+          },
+          "note" : "Highlighter \/ magnifier (toggle)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 5
+          }
+        },
+        {
+          "action" : {
+            "gesture" : {
+              "actions" : {
+                "down" : {
+                  "keyCode" : 125,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "appExpose"
+                },
+                "left" : {
+                  "keyCode" : 123,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "spaceLeft"
+                },
+                "right" : {
+                  "keyCode" : 124,
+                  "kind" : "shortcut",
+                  "modifiers" : [
+                    "control"
+                  ],
+                  "preset" : "spaceRight"
+                },
+                "tap" : {
+                  "kind" : "pointerSpeed",
+                  "mode" : "toggle"
+                },
+                "up" : {
+                  "kind" : "system",
+                  "preset" : "missionControl",
+                  "systemAction" : "missionControl"
+                }
+              },
+              "freezePointer" : true,
+              "showFeedback" : false,
+              "threshold" : 100
+            },
+            "kind" : "gesture"
+          },
+          "note" : "Gesture",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 7
+          }
+        },
+        {
+          "action" : {
+            "kind" : "scrollMode",
+            "mode" : "toggle"
+          },
+          "note" : "Scroll mode (ball scrolls) (toggle)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 3
+          }
+        }
+      ],
+      "device" : "huge"
+    },
+    {
+      "bindings" : [
+        {
+          "action" : {
+            "keyCode" : 124,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceRight"
+          },
+          "note" : "Move to space on the right",
+          "trigger" : {
+            "kind" : "control",
+            "value" : 218
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 123,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceLeft"
+          },
+          "note" : "Move to space on the left",
+          "trigger" : {
+            "kind" : "control",
+            "value" : 220
+          }
+        }
+      ],
+      "device" : "spotlight2"
+    },
+    {
+      "bindings" : [
+        {
+          "action" : {
+            "keyCode" : 124,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceRight"
+          },
+          "note" : "Move to space on the right",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 3
+          }
+        },
+        {
+          "action" : {
+            "keyCode" : 123,
+            "kind" : "shortcut",
+            "modifiers" : [
+              "control"
+            ],
+            "preset" : "spaceLeft"
+          },
+          "note" : "Move to space on the left",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 4
+          }
+        }
+      ],
+      "device" : "proX2Superstrike"
+    },
+    {
+      "bindings" : [
+        {
+          "action" : {
+            "kind" : "effects",
+            "mode" : "toggle"
+          },
+          "note" : "Highlighter \/ magnifier (toggle)",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 4
+          }
+        },
+        {
+          "action" : {
+            "kind" : "system",
+            "preset" : "missionControl",
+            "systemAction" : "missionControl"
+          },
+          "note" : "Mission Control",
+          "trigger" : {
+            "kind" : "hidBit",
+            "value" : 3
+          }
+        }
+      ],
+      "device" : "usb-258a-0033"
+    }
+  ],
+  "scroll" : {
+    "horizontal" : true,
+    "invertHorizontal" : false,
+    "invertVertical" : true,
+    "lockAxis" : true,
+    "smoothPhases" : false,
+    "speed" : 0.35
+  },
+  "version" : 2
+}

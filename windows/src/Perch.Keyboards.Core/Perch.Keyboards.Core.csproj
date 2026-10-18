@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Perch.Keyboards.Core</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Keyboard definitions that ship with Perch: <vendor>-<product>.json. Drop another board's definition in this folder to bundle it. -->
+    <EmbeddedResource Include="KeyboardDefs\*.json" LogicalName="KeyboardDefs/%(Filename)%(Extension)" />
+    <None Include="KeyboardDefs\README.txt" />
+  </ItemGroup>
+</Project>

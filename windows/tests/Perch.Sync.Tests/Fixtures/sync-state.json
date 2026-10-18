@@ -1,0 +1,24 @@
+{
+  "format" : "perch-sync",
+  "items" : {
+    "a\/b" : {
+      "modifiedAt" : "2026-09-20T01:00:00Z",
+      "value" : 2,
+      "writerID" : "other"
+    },
+    "global\/gate" : {
+      "modifiedAt" : "2026-09-21T06:53:20Z",
+      "value" : {
+        "enabled" : true,
+        "holdSeconds" : 0.35,
+        "name" : "café\/path \"quoted\""
+      },
+      "writerID" : "mac-uuid"
+    }
+  },
+  "revision" : 3,
+  "schemaVersion" : 1,
+  "updatedAt" : "2026-09-21T06:53:20Z",
+  "writerID" : "mac-uuid",
+  "writerName" : "Studio"
+}
