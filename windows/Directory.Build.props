@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <Version>0.1.0</Version>
+    <Version>1.6.0</Version>
     <Company>Paul O'Malley (personal)</Company>
     <Product>Perch for Windows</Product>
   </PropertyGroup>
