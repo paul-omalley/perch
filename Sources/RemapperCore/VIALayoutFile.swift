@@ -108,10 +108,10 @@ public struct VIALayoutFile: Codable, Equatable, Sendable {
     /// A knob's turns: `[encoder][layer] = (anticlockwise, clockwise)`.
     public typealias EncoderMap = [[(ccw: UInt16, cw: UInt16)]]
 
-    public init(name: String, vendorID: Int, productID: Int, keymap: VIAKeymap, macros: [[MacroAction]]?, encoders: EncoderMap, protocolVersion: Int) throws {
+    public init(name: String, vendorID: Int, productID: Int, keymap: VIAKeymap, macros: [[MacroAction]]?, encoders: EncoderMap, protocolVersion: Int, customNames: [String] = []) throws {
         let per = keymap.rows * keymap.cols
         let layers = (0..<keymap.layers).map { l in
-            (0..<per).map { VIAKeycodeNames.name(for: keymap.codes[l * per + $0], protocolVersion: protocolVersion) }
+            (0..<per).map { VIAKeycodeNames.name(for: keymap.codes[l * per + $0], protocolVersion: protocolVersion, custom: customNames) }
         }
         var texts: [String]?
         if let macros {
@@ -120,8 +120,8 @@ public struct VIALayoutFile: Codable, Equatable, Sendable {
                 return t
             }
         }
-        let knobs = encoders.map { $0.map { [VIAKeycodeNames.name(for: $0.ccw, protocolVersion: protocolVersion),
-                                             VIAKeycodeNames.name(for: $0.cw, protocolVersion: protocolVersion)] } }
+        let knobs = encoders.map { $0.map { [VIAKeycodeNames.name(for: $0.ccw, protocolVersion: protocolVersion, custom: customNames),
+                                             VIAKeycodeNames.name(for: $0.cw, protocolVersion: protocolVersion, custom: customNames)] } }
         self.init(name: name, vendorProductId: vendorID << 16 | productID, layers: layers, macros: texts, encoders: knobs.isEmpty ? nil : knobs)
     }
 
@@ -168,7 +168,7 @@ public struct VIALayoutFile: Codable, Equatable, Sendable {
     }
 
     /// Check the file against the keyboard and turn its names into codes. Nothing is changed on the keyboard here.
-    public func resolve(vendorID: Int, productID: Int, current: VIAKeymap, macroCount: Int, encoderCount: Int, includeMacros: Bool) throws -> Resolved {
+    public func resolve(vendorID: Int, productID: Int, current: VIAKeymap, macroCount: Int, encoderCount: Int, includeMacros: Bool, customNames: [String] = []) throws -> Resolved {
         guard vendorProductId == (vendorID << 16 | productID) else { throw Failure.differentKeyboard(name) }
         guard layers.count == current.layers else { throw Failure.layerCount(file: layers.count, keyboard: current.layers) }
         let per = current.rows * current.cols
@@ -176,7 +176,7 @@ public struct VIALayoutFile: Codable, Equatable, Sendable {
         var unknown: [String] = []
         func code(_ name: String) -> UInt16 {
             if name.isEmpty { return 0 }
-            if let c = VIAKeycodeNames.code(for: name) { return c }
+            if let c = VIAKeycodeNames.code(for: name, custom: customNames) { return c }
             if !unknown.contains(name) { unknown.append(name) }
             return 0
         }

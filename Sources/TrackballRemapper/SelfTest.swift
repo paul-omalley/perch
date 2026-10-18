@@ -73,6 +73,7 @@ final class SelfTest {
         await profiles()
         await gestures()
         await pressStyles()
+        await trackpad()
         await incomplete()
     }
 
@@ -442,6 +443,52 @@ final class SelfTest {
         e.frontmostApp = appID
         let up = await collect(0.2) { e.trigger(bit5, down: false) }
         check("Profiles: a release matches its press even after switching app", keyUps(up) == [kK], "\(keyUps(up))")
+    }
+
+    /// Trackpad gestures. Nothing here touches the pad: the framework's functions are looked up, synthetic frames go through the
+    /// recogniser, and a recognised gesture goes through the same binding lookup and action runner as a mouse button.
+    private func trackpad() async {
+        let found = MultitouchAPI.requiredSymbols.filter { dlsym(dlopen(MultitouchAPI.path, RTLD_NOW), $0) == nil }
+        check("Trackpad: the multitouch framework and the functions Perch needs are there", found.isEmpty, "missing \(found)")
+
+        var recogniser = TrackpadGestureRecognizer()
+        var events: [TrackpadGesture] = []
+        func frame(_ t: Double, _ fingers: [(Int, Double)]) {
+            events += recogniser.process(TrackpadFrame(time: t, fingers: fingers.map { TrackpadFinger(id: $0.0, x: $0.1, y: 0.5, state: 4) })).map(\.gesture)
+        }
+        for i in 0..<10 { frame(Double(i) * 0.008, [(1, 0.4), (2, 0.5), (3, 0.6)]) }
+        frame(0.1, [])
+        check("Trackpad: synthetic frames of a three-finger tap are recognised as one", events == [.threeFingerTap], "\(events)")
+        events = []
+        for i in 0..<30 {
+            let shift = 0.01 * Double(i)
+            frame(1 + Double(i) * 0.008, [(1, 0.4 + shift), (2, 0.5 + shift), (3, 0.6 + shift)])
+        }
+        frame(1.3, [])
+        check("Trackpad: synthetic frames of a three-finger swipe right are recognised as one", events == [.threeFingerSwipeRight], "\(events)")
+
+        let tap = TrackpadGesture.threeFingerTap.trigger
+        let swipe = TrackpadGesture.threeFingerSwipeLeft.trigger
+        let appID = "com.example.selftest"
+        var cfg = config([])
+        cfg.setOwnBindings([bind(tap, ActionSpec(.shortcut, keyCode: kJ)), bind(swipe, ActionSpec(.shortcut, keyCode: kK))], in: BindingScope(device: .trackpad))
+        cfg.setOwnBindings([bind(tap, ActionSpec(.shortcut, keyCode: kL)), ButtonBinding(swipe, ActionSpec(.passthrough))],
+                           in: BindingScope(device: .trackpad, app: appID), appName: "Self Test")
+        let e = Engine(config: cfg)
+        e.frontmostApp = nil
+        let plain = await collect(0.2) { e.trackpadGesture(.threeFingerTap) }
+        check("Trackpad: a bound gesture runs its action", keyDowns(plain) == [kJ] && keyUps(plain) == [kJ], "\(keyDowns(plain))")
+        let unbound = await collect(0.2) { e.trackpadGesture(.fourFingerTap) }
+        check("Trackpad: a gesture with no binding does nothing", unbound.filter(\.ours).isEmpty)
+        e.frontmostApp = appID
+        let inApp = await collect(0.2) { e.trackpadGesture(.threeFingerTap) }
+        check("Trackpad: an app's own binding beats the trackpad's", keyDowns(inApp) == [kL], "\(keyDowns(inApp))")
+        let left = await collect(0.2) { e.trackpadGesture(.threeFingerSwipeLeft) }
+        check("Trackpad: a passthrough in an app leaves the gesture alone there", left.filter(\.ours).isEmpty)
+        e.frontmostApp = nil
+        e.enabled = false
+        let paused = await collect(0.2) { e.trackpadGesture(.threeFingerTap) }
+        check("Trackpad: nothing runs while Perch is paused", paused.filter(\.ours).isEmpty)
     }
 
     /// Roll the ball by `counts` in one direction, in reports of about 5 counts.

@@ -144,6 +144,7 @@ public enum SnapshotDiff {
         case .key: return "Key \(t.value)"
         case .wheel: return WheelDirection(rawValue: t.value)?.title ?? "Wheel \(t.value)"
         case .control: return String(format: "Control 0x%02X", t.value)
+        case .gesture: return TrackpadGesture(rawValue: t.value)?.title ?? "Gesture \(t.value)"
         }
     }
 

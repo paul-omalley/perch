@@ -157,6 +157,9 @@ public struct Trigger: Codable, Hashable, Sendable {
         /// mouse, for example. The control's meaning belongs to the model, so these are
         /// normally stored in that model's profile.
         case control
+        /// A trackpad gesture (a `TrackpadGesture` raw value), stored in the Trackpad device's profile. Older versions of
+        /// Perch do not know this kind and cannot read a file that has one.
+        case gesture
     }
     public var kind: Kind
     public var value: Int

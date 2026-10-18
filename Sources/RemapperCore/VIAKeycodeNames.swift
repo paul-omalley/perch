@@ -74,7 +74,10 @@ public enum VIAKeycodeNames {
 
     // MARK: Code to name
 
-    public static func name(for code: UInt16, protocolVersion: Int = 12) -> String {
+    /// `custom` are the board's own keycode names (from its definition), by index from 0x7E00; with none given a
+    /// board's keycodes are `CUSTOM(n)`, as before.
+    public static func name(for code: UInt16, protocolVersion: Int = 12, custom: [String] = []) -> String {
+        if (0x7E00...0x7EFF).contains(code), custom.indices.contains(Int(code - 0x7E00)), !custom[Int(code - 0x7E00)].isEmpty { return custom[Int(code - 0x7E00)] }
         let t = table(protocolVersion: protocolVersion)
         if let plain = t.byCode[code] { return plain }
         func basic(_ c: UInt16) -> String? { t.byCode[c] }
@@ -111,10 +114,11 @@ public enum VIAKeycodeNames {
     // MARK: Name to code
 
     /// The code a name stands for, or nil if it is not one VIA would read.
-    public static func code(for name: String) -> UInt16? {
+    public static func code(for name: String, custom: [String] = []) -> UInt16? {
         let text = name.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return nil }
         if let direct = anyName[text] ?? anyName[text.uppercased()] { return direct }
+        if let index = custom.firstIndex(of: text), index <= 0xFF { return 0x7E00 + UInt16(index) }
         if let old = VIAKeycodeTable.deprecated.first(where: { $0.name == text.uppercased() }) { return code(for: old.replacement) }
         if text.lowercased().hasPrefix("0x") { return UInt16(text.dropFirst(2), radix: 16) }
         return composite(text.uppercased())

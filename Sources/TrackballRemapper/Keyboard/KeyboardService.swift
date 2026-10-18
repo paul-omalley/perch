@@ -103,6 +103,10 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     static func rememberedOptions(for kind: DeviceKind) -> [Int] { UserDefaults.standard.array(forKey: optionsKey(kind)) as? [Int] ?? [] }
 
     var customNames: [String] { (definition.customKeycodes ?? []).map { $0.shortName ?? $0.name } }
+    /// How the board's own keycodes are named in a saved layout (none for most boards, which use `CUSTOM(n)`).
+    private var layoutCustomNames: [String] { definition.customNamesForLayouts(vendorID: vendorID, productID: productID) }
+    /// A split board: VIA only answers on the half that has the cable.
+    var isSplitBoard: Bool { VIADefinition.isSplit(vendorID: vendorID, productID: productID) }
     var visibleKeys: [VIADefinition.Key] { definition.visibleKeys(options: layoutOptions) }
 
     // MARK: Reading
@@ -677,7 +681,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
                                      encoderCodes[EncoderSlot(layer: l, index: i, clockwise: true)] ?? 0) }
         }
         let file = try VIALayoutFile(name: definition.name, vendorID: vendorID, productID: productID, keymap: map,
-                                     macros: includeMacros ? macros : nil, encoders: knobs, protocolVersion: protocolVersion)
+                                     macros: includeMacros ? macros : nil, encoders: knobs, protocolVersion: protocolVersion,
+                                     customNames: layoutCustomNames)
         return file.text(columns: definition.matrix.cols)
     }
 
@@ -689,7 +694,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
             guard protocolVersion >= 12 else { throw VIALayoutFile.Failure.olderProtocol(protocolVersion) }
             let file = try VIALayoutFile.read(data)
             let resolved = try file.resolve(vendorID: vendorID, productID: productID, current: current, macroCount: macroCount,
-                                            encoderCount: definition.encoderCount, includeMacros: includeMacros)
+                                            encoderCount: definition.encoderCount, includeMacros: includeMacros,
+                                            customNames: layoutCustomNames)
             if let wanted = resolved.macros, VIAMacros.buffer(for: wanted, bufferSize: macroBufferSize) == nil {
                 throw VIALayoutFile.Failure.macroUnstorable(0)
             }

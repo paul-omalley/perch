@@ -102,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MainActor.assumeIsolated {
             ConfigHistory.shared.attach(store); HealthService.shared.attach(store)
             BackupService.shared.attach(store); SyncService.shared.attach(store)
+            TrackpadService.shared.attach(store: store, engine: engine)
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { ConfigHistory.shared.recordMice(reason: .connected) } }
         engine.ensurePointerAttached()   // never start with a pointer left detached by a crash
@@ -634,13 +635,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         for kind in DeviceCatalog.shared.registeredKinds where kind.isKeyboard {
             if let t = kind.traits { ids.insert(KeyboardDefinitions.key(t.vendorID, t.productID)) }
         }
-        return ids
+        // A keyboard with a trackball (the Keyball61) has a real pointing device: its mouse side stays a mouse.
+        return ids.filter { !Self.hasTrackball(key: $0) }
+    }
+
+    /// Does the board with this "vvvv-pppp" key have a trackball built in?
+    private static func hasTrackball(key: String) -> Bool {
+        let parts = key.split(separator: "-").compactMap { Int($0, radix: 16) }
+        return parts.count == 2 && VIADefinition.hasPointingDevice(vendorID: parts[0], productID: parts[1])
     }
 
     private func refreshDetected() {
         // A keyboard with mouse keys also presents a mouse interface. It is a keyboard, so it is never offered as a mouse.
         let ids = keyboardIDs
-        let mice = usbMice.filter { !ids.contains(KeyboardDefinitions.key($0.vendorID, $0.productID)) }
+        // The trackball of a keyboard like that is named for what it is, so it is not mistaken for the keyboard's own card.
+        let mice = usbMice.filter { !ids.contains(KeyboardDefinitions.key($0.vendorID, $0.productID)) }.map { mouse -> DetectedMouse in
+            guard VIADefinition.hasPointingDevice(vendorID: mouse.vendorID, productID: mouse.productID) else { return mouse }
+            var named = mouse
+            named.name = "\(VIADefinition.displayName(vendorID: mouse.vendorID, productID: mouse.productID, definitionName: mouse.name)) trackball"
+            return named
+        }
         store.forgetIgnoredKeyboards(ids: ids)
         store.detectedMice = mice + logitechMice
         // Registered Logitech mice found over HID++ count as connected through the Logitech service.

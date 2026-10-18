@@ -103,6 +103,7 @@ struct DeviceLayout {
     /// The layout to draw for a device scope (the IST Pro when none is chosen).
     static func layout(for device: DeviceKind?) -> DeviceLayout {
         guard let device else { return .istPro }
+        if device.isTrackpad { return .trackpad }
         if !device.isBuiltIn { return .generic(for: device) }
         switch device {
         case .huge: return .huge

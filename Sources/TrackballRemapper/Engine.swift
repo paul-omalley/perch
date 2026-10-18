@@ -15,10 +15,19 @@ import RemapperCore
 final class Engine {
     enum Mode { case run, probe }
 
-    var mode: Mode = .run
-    var enabled = true {
-        didSet { if !enabled { cancelEverything() } }
+    var mode: Mode = .run {
+        didSet { if mode != oldValue { onActiveChanged?() } }
     }
+    var enabled = true {
+        didSet {
+            if !enabled { cancelEverything() }
+            if enabled != oldValue { onActiveChanged?() }
+        }
+    }
+    /// Whether Perch is acting on input (not paused, not probing) changed. The trackpad reader starts and stops with it.
+    var onActiveChanged: (() -> Void)?
+    /// Perch is paused or probing: bindings are not run.
+    var isActive: Bool { mode == .run && enabled }
     /// Shown briefly in the menu bar (effect name, warnings).
     var onFlash: ((String) -> Void)?
 
@@ -417,6 +426,20 @@ final class Engine {
         let scratch = Trigger(.key, -1)
         perform(a, trigger: scratch, down: true)
         perform(a, trigger: scratch, down: false)
+    }
+
+    // MARK: Trackpad
+
+    /// A gesture the trackpad reader recognised. It runs whatever is bound to it for the front app, as an instant press and
+    /// release like a gesture button's swipe. Perch only watches the pad, so a gesture with no binding does nothing here
+    /// and macOS's own gestures are never blocked.
+    func trackpadGesture(_ gesture: TrackpadGesture) {
+        guard isActive else { return }
+        guard let binding = config.trackpadBinding(for: gesture, app: frontmostApp) else { return }
+        // A gesture button's swipes and a short/long press are held states, which an instant gesture cannot have.
+        guard binding.action.kind != .gesture, binding.action.kind != .press else { return }
+        Log.info("trackpad \(gesture.title) -> \(binding.action.kind.rawValue)")
+        fire(binding.action)
     }
 
     // MARK: Wheel and tilt

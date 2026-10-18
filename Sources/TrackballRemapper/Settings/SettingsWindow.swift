@@ -107,7 +107,8 @@ final class SettingsWindowController {
         // The inspector edits one control, so it only belongs on the Buttons page of a device.
         inspectorItem?.animator().isCollapsed = !(inWorkspace && page == .buttons)
 
-        toolbarDelegate?.update(inWorkspace: inWorkspace, onHome: device == nil && !general, buttons: inWorkspace && page == .buttons, in: w.toolbar)
+        toolbarDelegate?.update(inWorkspace: inWorkspace, onHome: device == nil && !general, buttons: inWorkspace && page == .buttons,
+                                scoped: inWorkspace && (page == .buttons || page == .trackpad), in: w.toolbar)
 
         if general { w.subtitle = nav.showingBackup ? "Backup & Sync" : "Perch Settings" }
         else if let device { w.subtitle = "\(device.title) · \(page.title)" }
@@ -134,9 +135,9 @@ private final class SettingsToolbarDelegate: NSObject, NSToolbarDelegate {
     init(store: SettingsStore, goHome: @escaping () -> Void) { self.store = store; self.goHome = goHome }
 
     /// On Home there is no sidebar or inspector to toggle, and nowhere to go home to. The inspector
-    /// and the app picker belong to the Buttons page only.
-    func update(inWorkspace: Bool, onHome: Bool, buttons: Bool, in toolbar: NSToolbar?) {
-        scopeItem?.isHidden = !buttons
+    /// belongs to the Buttons page only; the app picker is also on the Trackpad page.
+    func update(inWorkspace: Bool, onHome: Bool, buttons: Bool, scoped: Bool, in toolbar: NSToolbar?) {
+        scopeItem?.isHidden = !scoped
         homeItem?.isHidden = onHome
         for item in toolbar?.items ?? [] {
             if item.itemIdentifier == .toggleSidebar { item.isHidden = !inWorkspace }

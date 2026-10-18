@@ -320,12 +320,14 @@ private struct InspectorHero: View {
     }
 }
 
-private struct ActionPicker: View {
+struct ActionPicker: View {
     @Binding var row: ButtonRow
     let defaultID: String
     var title = "Action"
     /// The actions inside a gesture or a short/long press cannot themselves be gestures or presses.
     var nested = false
+    /// Choices that make no sense for this control (a trackpad gesture is over in an instant, so it cannot be held).
+    var hidden: Set<String> = []
 
     var body: some View {
         Picker(title, selection: $row.actionID) {
@@ -333,7 +335,7 @@ private struct ActionPicker: View {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }
             ForEach(CatalogCategory.allCases, id: \.self) { category in
-                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press)) }
+                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press)) && !hidden.contains($0.id) }
                 if !items.isEmpty {
                     Section(category.title) {
                         ForEach(items) { item in
@@ -347,7 +349,7 @@ private struct ActionPicker: View {
     }
 }
 
-private struct ParameterEditor: View {
+struct ParameterEditor: View {
     @Binding var row: ButtonRow
     let globalSlowPercent: Double
 

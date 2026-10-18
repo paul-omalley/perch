@@ -19,6 +19,9 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     public static let spotlight1 = DeviceKind("spotlight1")
     public static let spotlight2 = DeviceKind("spotlight2")
     public static let proX2Superstrike = DeviceKind("proX2Superstrike")
+    /// The Mac's trackpads (the built-in one and any Magic Trackpad), as one device whose controls are gestures. It is
+    /// not a mouse, so it is not in `builtIn` or `allCases`; its ID is `trackpad` in the config file.
+    public static let trackpad = DeviceKind("trackpad")
 
     /// The mice Perch has built-in support for, in the order they are listed.
     public static let builtIn: [DeviceKind] = [.istPro, .huge, .mxMaster3S, .spotlight1, .spotlight2, .proX2Superstrike]
@@ -26,7 +29,10 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     /// Every mouse Perch can show: the built-in ones, then any it has registered.
     public static var allCases: [DeviceKind] { builtIn + DeviceCatalog.shared.registeredKinds }
 
-    public var isBuiltIn: Bool { Self.builtIn.contains(self) }
+    public var isBuiltIn: Bool { Self.builtIn.contains(self) || self == .trackpad }
+
+    /// The trackpad: its controls are gestures read from the pad itself, not buttons.
+    public var isTrackpad: Bool { self == .trackpad }
 
     /// What Perch has learned about a mouse it does not know by heart.
     public var traits: DeviceTraits? { isBuiltIn ? nil : DeviceCatalog.shared.traits(for: self) }
@@ -60,11 +66,13 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
         case .spotlight1: return "Spotlight"
         case .spotlight2: return "Spotlight 2"
         case .proX2Superstrike: return "G PRO X2 Superstrike"
+        case .trackpad: return "Trackpad"
         default: return traits?.name ?? rawValue
         }
     }
 
     public var isLogitech: Bool {
+        if self == .trackpad { return false }
         if isBuiltIn { return self != .istPro && self != .huge }
         return traits?.family == .logitech
     }
@@ -76,6 +84,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
 
     /// Whether the device has a scroll wheel.
     public var hasScrollWheel: Bool {
+        if self == .trackpad { return false }
         if isBuiltIn { return self != .spotlight1 && self != .spotlight2 }
         return traits?.hasScrollWheel ?? true
     }

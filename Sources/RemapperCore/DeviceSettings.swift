@@ -46,6 +46,8 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var scrollDirection: ScrollDirectionPreference?
     /// Turn this mouse's line-by-line wheel clicks into a smooth glide, like a free-spinning wheel. Nil leaves the wheel as it is.
     public var smoothScroll: SmoothScrollSettings?
+    /// The trackpad: how its gestures are judged (taps, swipes, corners). Only ever set on the `trackpad` device.
+    public var trackpad: TrackpadGestureSettings?
 
     public init(dpi: Int? = nil, wheelMode: WheelMode? = nil, smartShift: Bool? = nil,
                 smartShiftThreshold: Int? = nil, invertScroll: Bool? = nil, invertThumbWheel: Bool? = nil,
@@ -53,14 +55,15 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
                 liftOffDistance: Int? = nil, triggerActuation: [Int]? = nil, triggerRapid: [Int]? = nil,
                 triggerHaptics: [Int]? = nil, runOnMouse: Bool? = nil,
                 reverseVerticalScroll: Bool? = nil, reverseHorizontalScroll: Bool? = nil, cpiStages: [Int]? = nil,
-                scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil) {
+                scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil,
+                trackpad: TrackpadGestureSettings? = nil) {
         self.dpi = dpi; self.wheelMode = wheelMode; self.smartShift = smartShift
         self.smartShiftThreshold = smartShiftThreshold; self.invertScroll = invertScroll
         self.invertThumbWheel = invertThumbWheel; self.hapticsEnabled = hapticsEnabled
         self.hapticLevel = hapticLevel; self.reportRate = reportRate; self.liftOffDistance = liftOffDistance
         self.triggerActuation = triggerActuation; self.triggerRapid = triggerRapid; self.triggerHaptics = triggerHaptics; self.runOnMouse = runOnMouse
         self.reverseVerticalScroll = reverseVerticalScroll; self.reverseHorizontalScroll = reverseHorizontalScroll; self.cpiStages = cpiStages; self.scrollDirection = scrollDirection
-        self.smoothScroll = smoothScroll
+        self.smoothScroll = smoothScroll; self.trackpad = trackpad
     }
 
     /// The settings that are written to the device itself. The rest (smooth scrolling, and the software switches that flip a wheel
@@ -68,7 +71,7 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     /// motor or ratchet that gets rewritten for nothing can click, buzz or beep.
     public var hardwareSettings: DeviceSettings {
         var h = self
-        h.smoothScroll = nil
+        h.smoothScroll = nil; h.trackpad = nil
         h.reverseVerticalScroll = nil; h.reverseHorizontalScroll = nil
         return h
     }

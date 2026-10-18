@@ -75,10 +75,12 @@ public extension VIADefinition {
                 if decal { key["d"] = true }
                 // A knob is listed as one key whose position is its push and whose "e<n>" label names the encoder; the
                 // turns are stored apart from the matrix.
-                if labels.indices.contains(9), labels[9].hasPrefix("e") { key["ei"] = Int(labels[9].dropFirst()) ?? 0 }
-                if labels.indices.contains(8) {
-                    let choice = labels[8].split(separator: ",").compactMap { Int($0.trimmingCharacters(in: .whitespaces)) }
-                    if choice.count == 2 { optionKeys[String(choice[0]), default: [:]][String(choice[1]), default: []].append(key); continue }
+                // Which label slot holds the option or the knob depends on the file's text alignment: the repository's own
+                // files use the ninth and tenth slots, while a firmware repository's `via.json` (the Keyball's, for one)
+                // keeps keyboard-layout-editor's default alignment, which puts them in the fourth and fifth.
+                if let knob = [9, 4].first(where: { labels.indices.contains($0) && isKnobLabel(labels[$0]) }) { key["ei"] = Int(labels[knob].dropFirst()) ?? 0 }
+                if let choice = [8, 3].compactMap({ labels.indices.contains($0) ? optionChoice(labels[$0]) : nil }).first {
+                    optionKeys[String(choice[0]), default: [:]][String(choice[1]), default: []].append(key); continue
                 }
                 keys.append(key)
             }
@@ -87,11 +89,42 @@ public extension VIADefinition {
         return (keys, optionKeys)
     }
 
+    private static func isKnobLabel(_ text: String) -> Bool {
+        text.hasPrefix("e") && text.dropFirst().allSatisfy(\.isNumber)
+    }
+
+    /// `[group, choice]` from a layout-option label, or nil when the text is not one.
+    private static func optionChoice(_ text: String) -> [Int]? {
+        let parts = text.split(separator: ",", omittingEmptySubsequences: false).map { Int($0.trimmingCharacters(in: .whitespaces)) }
+        guard parts.count == 2, let group = parts[0], let choice = parts[1] else { return nil }
+        return [group, choice]
+    }
+
     // MARK: Names
+
+    /// Boards with a trackball built in. Its pointer shows as an ordinary mouse with the same USB IDs, so unlike the
+    /// mouse keys of other keyboards it stays offered as a mouse (under its own name).
+    private static let boardsWithPointer: Set<String> = ["5957-0100"]
+
+    /// Boards whose own keycodes are saved in layout files by name (`KBC_RST`) rather than as `CUSTOM(n)`.
+    private static let boardsNamingCustomKeycodes: Set<String> = ["5957-0100"]
+
+    /// Split boards, where VIA is only reachable on the half that has the cable.
+    private static let splitBoards: Set<String> = ["5957-0100"]
+
+    static func hasPointingDevice(vendorID: Int, productID: Int) -> Bool { boardsWithPointer.contains(String(format: "%04x-%04x", vendorID, productID)) }
+
+    /// The names to write a board's own keycodes under in a saved layout (empty: `CUSTOM(n)`, as for every other board).
+    func customNamesForLayouts(vendorID: Int, productID: Int) -> [String] {
+        guard Self.boardsNamingCustomKeycodes.contains(String(format: "%04x-%04x", vendorID, productID)) else { return [] }
+        return (customKeycodes ?? []).map(\.name)
+    }
+
+    static func isSplit(vendorID: Int, productID: Int) -> Bool { splitBoards.contains(String(format: "%04x-%04x", vendorID, productID)) }
 
     /// The name to show for a keyboard: a few boards have a proper name, and a shouty one (QK ALICE) is tidied.
     static func displayName(vendorID: Int, productID: Int, definitionName: String) -> String {
-        let known: [String: String] = ["4f57-4110": "QK Alice Duo", "3434-08d0": "Keychron Q13 Max", "3434-0800": "Keychron Q0 Max"]
+        let known: [String: String] = ["4f57-4110": "QK Alice Duo", "5957-0100": "Keyball61", "3434-08d0": "Keychron Q13 Max", "3434-0800": "Keychron Q0 Max"]
         if let name = known[String(format: "%04x-%04x", vendorID, productID)] { return name }
         var trimmed = definitionName.trimmingCharacters(in: .whitespaces)
         if vendorID == 0x3434 {

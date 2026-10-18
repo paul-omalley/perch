@@ -16,6 +16,15 @@ final class SettingsStore: ObservableObject {
     @Published var connectedDevices: Set<DeviceKind> = [] {
         didSet { chooseFirstDeviceIfNeeded() }
     }
+    /// A trackpad is attached to this Mac, and Perch is reading it. Both are set by `TrackpadService`.
+    @Published var trackpadPresent = false
+    @Published var trackpadWatching = false
+
+    /// Whether a device is connected. The trackpad is built in, so it counts when the Mac has one.
+    func isConnected(_ kind: DeviceKind) -> Bool {
+        kind.isTrackpad ? trackpadPresent : connectedDevices.contains(kind)
+    }
+
     /// Every mouse on the Mac that Perch could manage, found from USB (registered or not).
     @Published var detectedMice: [DetectedMouse] = []
     /// Bumps whenever a mouse is registered, changed or forgotten, so views that read `DeviceCatalog` redraw.
@@ -125,7 +134,7 @@ final class SettingsStore: ObservableObject {
         DeviceKind.allCases.filter { kind in
             connectedDevices.contains(kind) || kind.isKeyboard || !config.deviceSettings(for: kind).isEmpty
                 || config.profiles.contains { $0.device == kind && !$0.bindings.isEmpty }
-        }
+        } + [.trackpad]     // built in, so always listed, with its own status
     }
 
     /// The mice the Mouse menu offers: the ones connected, plus the one being edited, so the

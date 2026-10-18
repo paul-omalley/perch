@@ -55,18 +55,19 @@ struct HomeView: View {
                     }
                 }
 
-                if store.knownDevices.isEmpty && store.pendingMice.isEmpty && keyboards.unknown.isEmpty {
-                    ContentUnavailableView("No Devices Found", systemImage: "computermouse",
+                // The trackpad is always listed, so "no devices" is about everything else.
+                if store.knownDevices.allSatisfy(\.isTrackpad) && store.pendingMice.isEmpty && keyboards.unknown.isEmpty {
+                    ContentUnavailableView("No Mice or Keyboards Found", systemImage: "computermouse",
                                            description: Text("Plug in a receiver or switch a device on. Perch finds ELECOM trackballs and Logitech devices on a Lightspeed or Bolt receiver, or Bluetooth."))
-                        .padding(.top, 40)
-                } else {
-                    let connected = store.knownDevices.filter { store.connectedDevices.contains($0) }
-                    let away = store.knownDevices.filter { !store.connectedDevices.contains($0) }
-                    if !connected.isEmpty { section("Connected", connected) }
-                    if !away.isEmpty { section("Not Connected", away) }
+                        .padding(.vertical, 24)
                 }
+                let connected = store.knownDevices.filter { store.isConnected($0) }
+                let away = store.knownDevices.filter { !store.isConnected($0) }
+                if !connected.isEmpty { section("Connected", connected) }
+                if !away.isEmpty { section("Not Connected", away) }
             }
             .animation(.easeInOut(duration: 0.25), value: store.connectedDevices)
+            .onAppear { TrackpadService.shared.refreshPresence() }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)
             .frame(maxWidth: 980, alignment: .leading)
@@ -176,8 +177,9 @@ private struct DeviceCard: View {
     let open: () -> Void
     @State private var hovering = false
 
+    @ObservedObject private var trackpad = TrackpadService.shared
     private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
-    private var connected: Bool { store.connectedDevices.contains(kind) }
+    private var connected: Bool { store.isConnected(kind) }
 
     var body: some View {
         Button(action: open) {
@@ -187,14 +189,18 @@ private struct DeviceCard: View {
                     .opacity(connected ? 1 : 0.45)
                 VStack(spacing: 4) {
                     Text(kind.title).perchFont(.headline)
-                    HStack(spacing: 6) {
-                        Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                        Text(subtitle).perchFont(.caption).foregroundStyle(.secondary)
-                        if let pct = status?.batteryPercent {
-                            Text("·").foregroundStyle(.tertiary)
-                            Image(systemName: (status?.charging ?? false) ? "battery.100percent.bolt" : "battery.50percent")
-                                .foregroundStyle(pct < 20 ? .red : .secondary)
-                            Text("\(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    if kind.isTrackpad {
+                        TrackpadStatusChip(service: trackpad)
+                    } else {
+                        HStack(spacing: 6) {
+                            Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+                            Text(subtitle).perchFont(.caption).foregroundStyle(.secondary)
+                            if let pct = status?.batteryPercent {
+                                Text("·").foregroundStyle(.tertiary)
+                                Image(systemName: (status?.charging ?? false) ? "battery.100percent.bolt" : "battery.50percent")
+                                    .foregroundStyle(pct < 20 ? .red : .secondary)
+                                Text("\(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
@@ -226,7 +232,9 @@ struct DevicePicture: View {
     let kind: DeviceKind
 
     var body: some View {
-        if kind.isKeyboard {
+        if kind.isTrackpad {
+            TrackpadIllustration()
+        } else if kind.isKeyboard {
             KeyboardGlyph(kind: kind)
         } else if let image = VendorArt.cropped(for: DeviceLayout.layout(for: kind)) {
             Image(nsImage: image).resizable().scaledToFit()

@@ -25,6 +25,8 @@ enum SettingsPage: String, CaseIterable, Identifiable {
     case keys, macros, menus
     /// Every device has a history of its settings.
     case history
+    /// The trackpad's gestures and what each does.
+    case trackpad
     /// Battery, speed tests and key use.
     case health
     /// Which firmware a keyboard runs, and updating it where Perch can.
@@ -33,6 +35,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     /// The pages a device has: a mouse's settings, buttons and effects; a keyboard's keys.
     static func pages(for kind: DeviceKind) -> [SettingsPage] {
+        if kind.isTrackpad { return [.trackpad] }
         guard kind.isKeyboard else { return [.settings, .buttons, .effects, .health, .history] }
         // Lighting and settings only if the keyboard's definition has menus Perch can show.
         let hasMenus = kind.traits.flatMap { KeyboardDefinitions.load(vendorID: $0.vendorID, productID: $0.productID) }.map { !$0.menus.isEmpty } ?? false
@@ -48,6 +51,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .macros: return "Macros"
         case .menus: return "Lighting"
         case .history: return "History"
+        case .trackpad: return "Gestures"
         case .health: return "Health"
         case .firmware: return "Firmware"
         }
@@ -62,6 +66,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .macros: return "record.circle"
         case .menus: return "lightbulb"
         case .history: return "clock.arrow.circlepath"
+        case .trackpad: return "hand.tap"
         case .health: return "waveform.path.ecg"
         case .firmware: return "cpu"
         }
@@ -97,7 +102,7 @@ final class SettingsNavigation: ObservableObject {
     func open(_ kind: DeviceKind) {
         showingBackup = false
         showingGeneral = false
-        page = kind.isKeyboard ? .keys : .settings
+        page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
         selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
         device = kind
     }
@@ -147,17 +152,22 @@ private struct SidebarDeviceCard: View {
     @ObservedObject var store: SettingsStore
 
     private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
-    private var connected: Bool { store.connectedDevices.contains(kind) }
+    private var connected: Bool { store.isConnected(kind) }
+    @ObservedObject private var trackpad = TrackpadService.shared
 
     var body: some View {
         VStack(spacing: 6) {
             DevicePicture(kind: kind).frame(height: 96)
-            HStack(spacing: 5) {
-                Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                Text(status?.connection ?? (connected ? "Connected" : "Not connected"))
-                    .perchFont(.caption).foregroundStyle(.secondary)
-                if let pct = status?.batteryPercent {
-                    Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+            if kind.isTrackpad {
+                TrackpadStatusChip(service: trackpad)
+            } else {
+                HStack(spacing: 5) {
+                    Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
+                    Text(status?.connection ?? (connected ? "Connected" : "Not connected"))
+                        .perchFont(.caption).foregroundStyle(.secondary)
+                    if let pct = status?.batteryPercent {
+                        Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    }
                 }
             }
         }
@@ -191,6 +201,7 @@ struct SettingsContentRoot: View {
             case .macros: KeyboardMacrosPage(kind: kind)
             case .menus: KeyboardMenusPage(kind: kind)
             case .history: HistoryPage(kind: kind, store: store)
+            case .trackpad: TrackpadPage(store: store)
             case .health: HealthPage(kind: kind, store: store, nav: nav)
             case .firmware: FirmwarePage(kind: kind, store: store, nav: nav)
             }

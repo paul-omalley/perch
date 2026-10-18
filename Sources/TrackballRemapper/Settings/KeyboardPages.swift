@@ -251,6 +251,10 @@ private struct BoardKeys: View {
                 if let problem = board.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
+                if board.isSplitBoard {
+                    Label("This keyboard is split. VIA only answers on the half that has the USB cable in it, so Perch reads and changes the keys through that half. If the keys do not load, check the cable is in the half you mean to configure.",
+                          systemImage: "info.circle").foregroundStyle(.secondary)
+                }
                 if board.hasOlderProtocol {
                     Label("This keyboard uses an older version of VIA's protocol (\(board.protocolVersion)). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.",
                           systemImage: "exclamationmark.triangle").foregroundStyle(.orange)

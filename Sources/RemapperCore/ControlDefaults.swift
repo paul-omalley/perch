@@ -23,7 +23,7 @@ public enum ControlDefaults {
             case .tiltRight: return "scrollRight"
             case nil: return ActionCatalog.none
             }
-        case .key:
+        case .key, .gesture:
             return ActionCatalog.none
         case .control:
             return LogitechControls.defaultActionID(cid: trigger.value)

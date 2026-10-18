@@ -55,8 +55,9 @@ private struct BoardMacros: View {
                     if board.loading { ProgressView(value: board.progress).frame(width: 120) }
                 }
                 if let problem = board.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                if board.macroCount == 0, !board.loading {
-                    Text("This keyboard has no macro memory.").foregroundStyle(.secondary)
+                if (board.macroCount == 0 || board.macroBufferSize == 0), !board.loading, board.problem == nil {
+                    Label("This keyboard reported no macro memory (\(board.macroCount) macros, \(board.macroBufferSize) bytes), so Perch cannot edit macros on it. Its firmware may have been built without them, or it did not answer that question.",
+                          systemImage: "info.circle").foregroundStyle(.secondary)
                 } else if !drafts.isEmpty {
                     Text("A macro is a short script the keyboard runs when you press a key that holds it. Put one on a key from the Keys page, under Macros.")
                         .perchFont(.caption).foregroundStyle(.secondary)
