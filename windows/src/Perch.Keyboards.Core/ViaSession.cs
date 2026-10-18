@@ -338,6 +338,9 @@ public sealed class ViaSession
         public bool HasSettings => Debounce != null || SnapClicks.Count > 0 || LowPower != null;
     }
 
+    /// <summary>The base layer a Keychron board is using now (0 at the Mac position of its switch, 2 at the Windows position). Read only.</summary>
+    public int? ReadDefaultLayer() => Answer(KeychronOs.RequestDefaultLayer(), 400, 0) is { } r ? KeychronOs.ParseDefaultLayer(r) : null;
+
     /// <summary>Ask a Keychron board which extras it has, and read each one it has. Only ever asked of a board whose vendor is Keychron's.</summary>
     public KeychronState? ReadKeychron()
     {

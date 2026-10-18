@@ -163,6 +163,8 @@ final class SettingsStore: ObservableObject {
     /// both it and Perch would act on a press.
     @Published var optionsPlusRunning = false
     @Published var gHubRunning = false
+    /// ELECOM Mouse Assistant is running: it also takes the ELECOM mouse's buttons.
+    @Published var mouseAssistantRunning = false
     @Published var elecomStatus = ElecomStatus()
     /// Asks the Buttons page to confirm removing the chosen app's profile (the menu lives in the toolbar).
     @Published var confirmRemoveApp = false

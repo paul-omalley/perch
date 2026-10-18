@@ -15,6 +15,7 @@ struct ButtonsContent: View {
                 DeviceHeader(name: layout.name, summary: store.headerSummary,
                              connected: store.connectedDevices.contains(store.scope.device ?? .istPro))
                 if store.optionsPlusRunning, layout.isLogitech { OptionsPlusWarning() }
+                if store.mouseAssistantRunning, (store.scope.device ?? .istPro).isElecom { MouseAssistantWarning() }
                 MouseDiagram(layout: layout, store: store, selected: nav.selected)
             }
             .padding(24)
@@ -59,6 +60,26 @@ struct ButtonsContent: View {
 }
 
 /// Logi Options+ and Perch cannot both run the Logitech buttons.
+private struct MouseAssistantWarning: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("ELECOM Mouse Assistant is running", systemImage: "exclamationmark.triangle.fill")
+                .perchFont(.callout, .semibold)
+                .foregroundStyle(.orange)
+            Text("It takes the same buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run your ELECOM mouse.")
+                .perchFont(.callout)
+                .foregroundStyle(.secondary)
+            Button("Quit Mouse Assistant") { MouseAssistant.quit() }
+            Text("To stop it coming back, turn it off under System Settings > General > Login Items & Extensions > Allow in the Background.")
+                .perchFont(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
 private struct OptionsPlusWarning: View {
     @State private var showHow = false
 

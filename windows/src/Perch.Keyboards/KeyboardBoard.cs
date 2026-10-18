@@ -73,7 +73,8 @@ internal sealed class KeyboardBoard : IDisposable
 
     public event Action<BoardChange>? Changed;
 
-    private readonly Stack<(int Layer, int Row, int Col, ushort Old)> undo = new();
+    // Joined: "undo the entry before this one too" (a pair of layers edited together, or one set of layers copied onto the other).
+    private readonly Stack<(int Layer, int Row, int Col, ushort Old, bool Joined)> undo = new();
     private byte[]? previousMacros;          // in memory only
     private bool loadStarted;
     private bool menusRequested;
@@ -266,7 +267,7 @@ internal sealed class KeyboardBoard : IDisposable
     }
 
     /// <summary>Change one key (or knob turn). Written to the keyboard at once, the way VIA does it, then read back; a copy of every key is saved before the first change.</summary>
-    public void SetKey(int layer, int row, int col, ushort code, bool recordUndo = true)
+    public void SetKey(int layer, int row, int col, ushort code, bool recordUndo = true, bool joined = false)
     {
         var st = State;
         if (st == null) return;
@@ -288,7 +289,7 @@ internal sealed class KeyboardBoard : IDisposable
                 if (result.Ok)
                 {
                     if (row < 0) st.Encoders[new EncoderSlot(layer, -1 - row, col == 1)] = code; else st.Keymap.Set(code, layer, row, col);
-                    if (recordUndo) undo.Push((layer, row, col, old.Value));
+                    if (recordUndo) undo.Push((layer, row, col, old.Value, joined));
                     Tell(null);
                     Raise(BoardChange.Keys);
                 }
@@ -305,7 +306,12 @@ internal sealed class KeyboardBoard : IDisposable
     {
         if (undo.Count == 0) return;
         var last = undo.Pop();
-        SetKey(last.Layer, last.Row, last.Col, last.Old, recordUndo: false);
+        while (true)
+        {
+            SetKey(last.Layer, last.Row, last.Col, last.Old, recordUndo: false);
+            if (!last.Joined || undo.Count == 0) break;
+            last = undo.Pop();
+        }
     }
 
     public void SetLayoutOptions(IReadOnlyList<int> choices)
@@ -639,6 +645,97 @@ internal sealed class KeyboardBoard : IDisposable
 
     // ---- Keychron and firmware (read only unless a Keychron setting is changed)
 
+    // ---- a Keychron's Mac and Windows layers
+
+    /// <summary>The base layer the keyboard is using now, as the board itself reports it: 0 at the Mac position of its switch, 2 at the Windows position.</summary>
+    public int? LiveDefaultLayer { get; private set; }
+    private DispatcherTimer? osTimer;
+    // PERCH_FAKE_KEYCHRON_OS makes any four-layer board act like a Keychron (live layer 2, Windows) so the page can be tried without one.
+    private static bool FakeOs => Environment.GetEnvironmentVariable("PERCH_FAKE_KEYCHRON_OS") != null;
+
+    /// <summary>True for a Keychron that reports its default layer and has the four layers (Mac, Mac Fn, Windows, Windows Fn).</summary>
+    public bool HasOsLayers => (FakeOs || Keychron?.Features.HasFlag(KeychronProtocol.Features.DefaultLayer) == true) && (State?.LayerCount ?? 0) >= 4;
+
+    public string LayerTitle(int layer)
+    {
+        if (!HasOsLayers || KeychronOs.Name(layer, State!.LayerCount) is not { } name) return $"Layer {layer}";
+        return $"Layer {layer} · {name}" + (layer == LiveDefaultLayer ? " ●" : "");
+    }
+
+    /// <summary>Keys on the Windows layers are named for Windows, the others for the Mac, on a board with the two sets.</summary>
+    public KeyNaming NamingForLayer(int layer) => HasOsLayers ? (KeychronOs.IsWindows(layer) ? KeyNaming.Windows : KeyNaming.Mac) : Naming;
+
+    private void StartOsLayerWatch()
+    {
+        if (FakeOs) { LiveDefaultLayer = 2; Raise(BoardChange.Keys); return; }
+        if (disposed || Keychron?.Features.HasFlag(KeychronProtocol.Features.DefaultLayer) != true || osTimer != null) return;
+        host.RunOnUi(() =>
+        {
+            if (disposed || osTimer != null) return;
+            osTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
+            osTimer.Tick += (_, _) => PollDefaultLayer();
+            osTimer.Start();
+            PollDefaultLayer();
+        });
+    }
+
+    /// <summary>One small read-only question every few seconds, so the page follows the switch.</summary>
+    private void PollDefaultLayer()
+    {
+        if (disposed) return;
+        Post(() =>
+        {
+            var s = OpenSession(out _);
+            if (s?.ReadDefaultLayer() is not int layer) return;
+            OnUi(() =>
+            {
+                if (LiveDefaultLayer == layer) return;
+                LiveDefaultLayer = layer;
+                Log.Info($"Keyboard {Title}: the base layer is now {layer} ({(layer >= 2 ? "Windows" : "Mac")} position)");
+                Raise(BoardChange.Keys);
+            });
+        });
+    }
+
+    /// <summary>When on, a change to a key on one system's layer is also made on the other's (0 with 2, 1 with 3).</summary>
+    public bool MirrorsOsLayers
+    {
+        get => KeyboardDefinitions.FlagFile(host.DataDir, VendorId, ProductId, "mirror-os-layers");
+        set { KeyboardDefinitions.SetFlagFile(host.DataDir, VendorId, ProductId, "mirror-os-layers", value); Raise(BoardChange.Keys); }
+    }
+
+    private Dictionary<int, ushort> MacModifiers => KeychronOs.MacModifierIndexes(Definition.CustomKeycodes);
+
+    /// <summary>Change a key, and its twin on the other system's layer too when "edit both together" is on. One Undo takes back both.</summary>
+    public void SetKeyEverywhere(int layer, int row, int col, ushort code)
+    {
+        var count = State?.LayerCount ?? 0;
+        if (HasOsLayers && MirrorsOsLayers && row >= 0 && KeychronOs.Partner(layer, count) is int twin
+            && KeychronOs.Mirrored(code, layer, count, MacModifiers) is ushort other)
+        {
+            var changes = Code(layer, row, col) != code;
+            SetKey(layer, row, col, code);
+            SetKey(twin, row, col, other, joined: changes);
+            return;
+        }
+        SetKey(layer, row, col, code);
+    }
+
+    /// <summary>What copying a system's layers (<paramref name="source"/> is 0 for Mac, 2 for Windows; its Fn layer comes with it) onto the other system's would change.</summary>
+    public List<KeychronOs.Change> MirrorPlan(int source)
+    {
+        if (!HasOsLayers || State == null || (source != 0 && source != 2)) return new List<KeychronOs.Change>();
+        return KeychronOs.Plan(State.Keymap, source, MacModifiers).Concat(KeychronOs.Plan(State.Keymap, source + 1, MacModifiers)).ToList();
+    }
+
+    /// <summary>Make the other system's layers match <paramref name="source"/>'s (base and Fn together). One Undo takes the whole copy back.</summary>
+    public void ApplyMirror(int source)
+    {
+        var changes = MirrorPlan(source);
+        for (var i = 0; i < changes.Count; i++) SetKey(changes[i].Layer, changes[i].Row, changes[i].Col, changes[i].Code, joined: i > 0);
+        Log.Info($"Keyboard {Title}: copied layers from {(source == 0 ? "Mac" : "Windows")} to the other system, {changes.Count} keys changed");
+    }
+
     public void LoadKeychron()
     {
         if (!IsKeychron) return;
@@ -647,7 +744,7 @@ internal sealed class KeyboardBoard : IDisposable
             var s = OpenSession(out _);
             var found = s?.ReadKeychron();
             Log.Info($"Keyboard {Title}: Keychron extras " + (found == null ? "not offered" : $"features {(int)found.Features}, misc {(int)found.Misc}, debounce {found.Debounce != null}, snap click pairs {found.SnapClicks.Count}, power saving {found.LowPower != null}"));
-            OnUi(() => { Keychron = found; Raise(BoardChange.Keychron); });
+            OnUi(() => { Keychron = found; Raise(BoardChange.Keychron); StartOsLayerWatch(); });
         });
     }
 
@@ -926,7 +1023,7 @@ internal sealed class KeyboardBoard : IDisposable
         FlushMenuSaves();
         FlushKeychron();
         disposed = true;
-        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop(); swapTimer?.Stop();
+        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop(); swapTimer?.Stop(); osTimer?.Stop();
         try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
         OnGone();           // pages bound to this board say so, and nothing is left "busy"
         return Task.Run(() =>

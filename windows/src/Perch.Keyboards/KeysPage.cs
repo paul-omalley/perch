@@ -41,7 +41,7 @@ internal sealed class KeysPage : BoardPage
     private KeyLabel? LabelFor(ViaKey key)
     {
         var code = Board.Code(layer, key.Row, key.Col);
-        return code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.Naming);
+        return code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer));
     }
 
     private IReadOnlyList<string> CustomNames() => Board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
@@ -69,7 +69,8 @@ internal sealed class KeysPage : BoardPage
         if (Board.HasMacSwitch) parts.Add(MacSwitch());
         if (message != null) parts.Add(Ui.Notice(message, messageTone));
 
-        parts.Add(Segmented(Enumerable.Range(0, state.LayerCount).Select(l => $"Layer {l}").ToList(), layer, l => { layer = l; Redraw(); }));
+        if (Board.HasOsLayers) parts.Add(OsLayers());
+        parts.Add(Segmented(Enumerable.Range(0, state.LayerCount).Select(l => Board.LayerTitle(l)).ToList(), layer, l => { layer = l; Redraw(); }));
 
         var keys = Board.Definition.VisibleKeys(Board.LayoutOptions);
         var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); }) { Selection = selected };
@@ -101,6 +102,37 @@ internal sealed class KeysPage : BoardPage
         return Ui.Section("Windows / macOS switch", null, rows.ToArray());
     }
 
+    // ---- a Keychron's Mac and Windows layers
+
+    private bool openedOnLive;
+
+    private UIElement OsLayers()
+    {
+        if (!openedOnLive && Board.LiveDefaultLayer is int live) { layer = live; openedOnLive = true; }
+        var rows = new List<UIElement>();
+        if (Board.LiveDefaultLayer is int l)
+            rows.Add(Ui.Notice($"The keyboard's switch is at {(l >= 2 ? "Windows" : "Mac")}: layer {l} is the base layer now (Fn is layer {l + 1}). The ● marks it.", StatusTone.Info));
+        rows.Add(Ui.ToggleRow("Edit the Mac and Windows layers together",
+            "A change to a key on one system's layer is made on the other's too (layer 0 with 2, 1 with 3), so you get one layout whichever way the switch is. Layer keys follow their own system's layers, Keychron's Option and Command keys become the normal Alt and Windows keys, and keys that only exist on one system (Mission Control, Task View and the like) are left alone. One Undo takes back both.",
+            Board.MirrorsOsLayers, on => Board.MirrorsOsLayers = on));
+        rows.Add(Ui.Horizontal(
+            Ui.ButtonFor("Make Windows match Mac...", () => ConfirmMirror(0)).WithMargin(0, 6, 8, 0),
+            Ui.ButtonFor("Make Mac match Windows...", () => ConfirmMirror(2)).WithMargin(0, 6, 0, 0)));
+        return Ui.Section("Mac and Windows layers", null, rows.ToArray());
+    }
+
+    private void ConfirmMirror(int source)
+    {
+        var changes = Board.MirrorPlan(source);
+        var from = source == 0 ? "Mac" : "Windows";
+        var to = source == 0 ? "Windows" : "Mac";
+        if (changes.Count == 0) { message = $"The {to} layers already match."; messageTone = StatusTone.Info; Redraw(); return; }
+        if (!Confirm($"Make the {to} layers match the {from} ones?",
+                $"{changes.Count} key{(changes.Count == 1 ? "" : "s")} on the {to} layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.",
+                $"Change {changes.Count}")) return;
+        Board.ApplyMirror(source);
+    }
+
     // ---- knobs
 
     private UIElement Knobs()
@@ -117,7 +149,7 @@ internal sealed class KeysPage : BoardPage
                 var c = clockwise ? 1 : 0;
                 var cap = new KeyCap(78, 46, 44);
                 var code = Board.Code(layer, r, c);
-                cap.Apply(code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.Naming), selected is { } s && s.Row == r && s.Col == c);
+                cap.Apply(code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer)), selected is { } s && s.Row == r && s.Col == c);
                 cap.Activated += () => { selected = (r, c); picking = true; Redraw(); };
                 System.Windows.Automation.AutomationProperties.SetName(cap, (count > 1 ? $"Knob {index + 1}, " : "Knob, ") + (clockwise ? "turn right" : "turn left"));
                 var cell = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
@@ -136,11 +168,11 @@ internal sealed class KeysPage : BoardPage
     {
         if (selected is not { } s || Board.Code(layer, s.Row, s.Col) is not { } code)
             return Ui.Text("Click a key to see what it does and change it.", 13, secondary: true).WithMargin(2, 0, 0, 18);
-        var label = QmkKeycode.Label(Board.Shown(code), CustomNames(), Board.Naming);
+        var label = QmkKeycode.Label(Board.Shown(code), CustomNames(), Board.NamingForLayer(layer));
         var custom = Board.Definition.CustomKeycodes.Select(c => (c.Name, c.Title)).ToList();
         var left = new StackPanel();
         left.Children.Add(Ui.Caption($"Layer {layer}, {PlaceText(s.Row, s.Col)}"));
-        left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, Board.Naming), 14).WithMargin(0, 3, 0, 0));
+        left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, Board.NamingForLayer(layer)), 14).WithMargin(0, 3, 0, 0));
         left.Children.Add(Ui.Caption($"Stored as keycode 0x{code:X4}" + (Board.Shown(code) != code ? $", sent as 0x{Board.Shown(code):X4} while the switch is at macOS" : "")).WithMargin(0, 3, 0, 0));
         var name = Ui.Text(label.Sub is { Length: > 0 } ? $"{label.Main} ({label.Sub})" : label.Main.Length == 0 ? "None" : label.Main, 20, FontWeights.SemiBold, wrap: false);
         name.VerticalAlignment = VerticalAlignment.Center;
@@ -163,8 +195,8 @@ internal sealed class KeysPage : BoardPage
         var s = selected!.Value;
         var groups = QmkKeycode.Groups(Board.State!.LayerCount, Board.State.MacroCount,
             Board.Definition.CustomKeycodes.Select(c => (c.Name, (string?)c.ShortName, (string?)c.Title)).ToList(),
-            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: Board.Naming);
-        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: Board.Naming);
+            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: Board.NamingForLayer(layer));
+        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: Board.NamingForLayer(layer));
         return Ui.Section("Choose what this key does", "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.", picker);
     }
 
@@ -172,7 +204,7 @@ internal sealed class KeysPage : BoardPage
     {
         if (KeyGuards.ConfirmationFor(code) is { } warning && !Confirm("Put this on a key?", warning, "Use it")) return;
         picking = false;
-        Board.SetKey(layer, row, col, Board.Stored(code));
+        Board.SetKeyEverywhere(layer, row, col, Board.Stored(code));
         Redraw();
     }
 

@@ -71,6 +71,13 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
         }
     }
 
+    /// An ELECOM mouse: the IST Pro and HUGE, or one registered as ELECOM's.
+    public var isElecom: Bool {
+        if self == .trackpad { return false }
+        if isBuiltIn { return self == .istPro || self == .huge }
+        return traits?.family == .elecom
+    }
+
     public var isLogitech: Bool {
         if self == .trackpad { return false }
         if isBuiltIn { return self != .istPro && self != .huge }

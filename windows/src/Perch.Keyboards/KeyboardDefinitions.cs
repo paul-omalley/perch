@@ -79,6 +79,23 @@ internal static class KeyboardDefinitions
         catch (Exception e) { Log.Warn("Could not remember the same-layout choice: " + e.Message); }
     }
 
+    /// <summary>A yes/no choice kept for one keyboard, as a small file in keyboard-state.</summary>
+    public static bool FlagFile(string dataDir, int vendorId, int productId, string name)
+    {
+        try { return File.Exists(Path.Combine(dataDir, "keyboard-state", ViaDefinitionImport.FileKey(vendorId, productId) + "." + name)); } catch (Exception) { return false; }
+    }
+
+    public static void SetFlagFile(string dataDir, int vendorId, int productId, string name, bool on)
+    {
+        try
+        {
+            var path = Path.Combine(dataDir, "keyboard-state", ViaDefinitionImport.FileKey(vendorId, productId) + "." + name);
+            if (on) { Directory.CreateDirectory(Path.GetDirectoryName(path)!); File.WriteAllText(path, "1"); }
+            else if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception e) { Log.Warn($"Could not remember the keyboard's {name} choice: " + e.Message); }
+    }
+
     public static LocatedDefinition? Find(string dataDir, int vendorId, int productId)
     {
         try

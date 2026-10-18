@@ -435,6 +435,13 @@ private struct ConflictBanners: View {
         if store.optionsPlusRunning, relevant({ $0.isLogitech && !$0.usesStandardButtons }) {
             banner("Logi Options+ is running. It also manages Logitech devices, so settings changed here may be overwritten and button presses may do two things. Quit it to let Perch run them.")
         }
+        if store.mouseAssistantRunning, relevant({ $0.isElecom }) {
+            Section {
+                Label("ELECOM Mouse Assistant is running. It also takes your ELECOM mouse's buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run the mouse.",
+                      systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Button("Quit Mouse Assistant") { MouseAssistant.quit() }
+            }
+        }
         if store.gHubRunning, relevant({ $0.usesStandardButtons && $0.isLogitech }) {
             banner("Logitech G HUB is running. It also manages gaming mice, so settings changed here may be overwritten. Quit it to let Perch run them.")
         }

@@ -588,6 +588,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             store.optionsPlusRunning = optionsPlus
             if optionsPlus { Log.info("warning: Logi Options+ is running; it takes over the same Logitech buttons as Perch") }
         }
+        let assistant = MouseAssistant.isRunning
+        if assistant != store.mouseAssistantRunning {
+            store.mouseAssistantRunning = assistant
+            if assistant {
+                Log.info("warning: ELECOM Mouse Assistant is running; it takes over the same ELECOM buttons as Perch")
+                if store.connectedDevices.contains(where: \.isElecom) { flash("ELECOM Mouse Assistant is running: buttons may do two things. Quit it from the Perch menu.") }
+            }
+        }
         let summaries = hid.deviceSummaries
         store.deviceSummary = hid.isOpen
             ? (summaries.first.map { $0 + (summaries.count > 1 ? " (+\(summaries.count - 1) more)" : "") } ?? "No ELECOM device found")
@@ -872,6 +880,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if store.optionsPlusRunning, !logi.isEmpty {
             menu.addItem(info("Warning: Logi Options+ is running"))
         }
+        if store.mouseAssistantRunning, store.connectedDevices.contains(where: \.isElecom) {
+            menu.addItem(item("ELECOM Mouse Assistant is running: quit it", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill"))
+        }
         // A mouse that is plugged in but not set up yet.
         for mouse in store.pendingMice {
             let m = item("New mouse found: \(mouse.name). Set up…", #selector(openSettings), symbol: "sparkles")
@@ -918,7 +929,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(info("Event tap: " + (tap.isRunning ? "running" : "not running")))
         menu.addItem(info("ELECOM HID: " + (hid.isOpen ? "open, \(hid.deviceCount) interface(s)" : "not open")))
         for d in hid.deviceSummaries { menu.addItem(info("   " + d)) }
-        for conflict in runningConflicts() { menu.addItem(info("Warning: \(conflict) is running")) }
+        for conflict in runningConflicts() where conflict != "ELECOM Mouse Assistant" { menu.addItem(info("Warning: \(conflict) is running")) }
+        if MouseAssistant.isRunning { menu.addItem(item("Quit ELECOM Mouse Assistant (it also takes the buttons)", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill")) }
         menu.addItem(.separator())
 
         let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
@@ -977,6 +989,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() {
         engine.enabled.toggle()
+    }
+
+    @objc private func quitMouseAssistant() {
+        MouseAssistant.quit()
+        flash("Asked ELECOM Mouse Assistant to quit")
     }
 
     /// Stops every macro that is playing and lets go of every key and button they hold.

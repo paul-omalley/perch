@@ -63,7 +63,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     @Published private(set) var backupURL: URL?
     @Published private(set) var canUndo = false
 
-    private var undoStack: [(layer: Int, row: Int, col: Int, old: UInt16)] = []
+    /// `joined` means "undo the entry before this one too": a pair of layers edited together, or a whole copy of one set of layers onto the other.
+    private var undoStack: [(layer: Int, row: Int, col: Int, old: UInt16, joined: Bool)] = []
     private var backedUp = false
 
     /// One turn of a knob on one layer. A knob's turns are stored apart from the matrix, so Perch addresses them as
@@ -162,13 +163,13 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     // MARK: Editing
 
     /// Change one key. Written to the keyboard at once, the way VIA does it; a backup is made before the first change.
-    func setKey(layer: Int, row: Int, col: Int, code: UInt16, recordUndo: Bool = true) {
+    func setKey(layer: Int, row: Int, col: Int, code: UInt16, recordUndo: Bool = true, joined: Bool = false) {
         if row < 0 { setEncoder(layer: layer, index: -1 - row, clockwise: col == 1, code: code, recordUndo: recordUndo); return }
         guard var map = keymap, let old = map.code(layer: layer, row: row, col: col), old != code else { return }
         ensureBackup()
         map.set(code, layer: layer, row: row, col: col)
         keymap = map
-        if recordUndo { undoStack.append((layer, row, col, old)); canUndo = true }
+        if recordUndo { undoStack.append((layer, row, col, old, joined)); canUndo = true }
         noteChanged()
         work.async { [self] in
             let reply = transport.transact(VIA.setKeycode(layer: layer, row: row, col: col, code: code))
@@ -184,7 +185,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         guard let old = encoderCodes[slot], old != code else { return }
         ensureBackup()
         encoderCodes[slot] = code
-        if recordUndo { undoStack.append((layer, Self.encoderRow(index), clockwise ? 1 : 0, old)); canUndo = true }
+        if recordUndo { undoStack.append((layer, Self.encoderRow(index), clockwise ? 1 : 0, old, false)); canUndo = true }
         noteChanged()
         work.async { [self] in
             if transport.transact(VIA.setEncoder(layer: layer, index: index, clockwise: clockwise, code: code)) == nil {
@@ -195,9 +196,13 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     }
 
     func undo() {
-        guard let last = undoStack.popLast() else { return }
+        guard var last = undoStack.popLast() else { return }
+        while true {
+            setKey(layer: last.layer, row: last.row, col: last.col, code: last.old, recordUndo: false)
+            guard last.joined, let before = undoStack.popLast() else { break }
+            last = before
+        }
         canUndo = !undoStack.isEmpty
-        setKey(layer: last.layer, row: last.row, col: last.col, code: last.old, recordUndo: false)
     }
 
     func setLayoutOptions(_ choices: [Int]) {
@@ -257,8 +262,91 @@ final class KeyboardBoard: ObservableObject, Identifiable {
             }
             Log.info("keyboard \(definition.name): Keychron features \(features.rawValue), misc \(found.misc.rawValue), firmware \(found.firmware ?? "unknown"), "
                      + "debounce \(found.debounce != nil), snap click pairs \(found.snapClicks.count), power saving \(found.lowPower != nil)")
-            DispatchQueue.main.async { self.keychron = found }
+            DispatchQueue.main.async { self.keychron = found; self.startOSLayerWatch() }
         }
+    }
+
+    // MARK: Keychron: the Mac and Windows layers
+
+    /// The base layer the keyboard is using now, as the board itself reports it: 0 at the Mac position of its switch, 2 at the Windows position.
+    @Published private(set) var liveDefaultLayer: Int?
+    private var osTimer: Timer?
+    /// PERCH_FAKE_KEYCHRON_OS makes any four-layer board act like a Keychron (live layer 2, Windows) so the page can be tried without one.
+    private var fakeOS: Bool { ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON_OS"] != nil }
+
+    /// True for a Keychron that reports its default layer and has the four layers (Mac, Mac Fn, Windows, Windows Fn).
+    var hasOSLayers: Bool { (fakeOS || keychron?.features.contains(.defaultLayer) == true) && (keymap?.layers ?? 0) >= 4 }
+
+    /// "Layer 2 · Windows" for a layer of such a board, else "Layer 2".
+    func layerTitle(_ layer: Int) -> String {
+        guard hasOSLayers, let name = KeychronOS.name(of: layer, layerCount: keymap?.layers ?? 0) else { return "Layer \(layer)" }
+        return "Layer \(layer) · \(name)"
+    }
+
+    /// Keys on the Windows layers are named for Windows, the others for the Mac, on a board with the two sets.
+    func namingForLayer(_ layer: Int) -> KeyNaming { hasOSLayers ? (KeychronOS.isWindows(layer) ? .windows : .mac) : naming }
+
+    func label(_ storedCode: UInt16, layer: Int) -> QMKKeycode.Label {
+        QMKKeycode.label(shown(storedCode), custom: customNames, naming: namingForLayer(layer))
+    }
+
+    private func startOSLayerWatch() {
+        if fakeOS { liveDefaultLayer = 2; return }
+        guard keychron?.features.contains(.defaultLayer) == true, osTimer == nil else { return }
+        pollDefaultLayer()
+        osTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            self.pollDefaultLayer()
+        }
+    }
+
+    /// One small read-only question every few seconds, so the page follows the switch.
+    private func pollDefaultLayer() {
+        work.async { [self] in
+            guard let layer = transport.transact(KeychronOS.requestDefaultLayer(), timeout: 0.4, retries: 0).flatMap(KeychronOS.defaultLayer(from:)) else { return }
+            DispatchQueue.main.async {
+                guard self.liveDefaultLayer != layer else { return }
+                self.liveDefaultLayer = layer
+                Log.info("keyboard \(self.definition.name): base layer is now \(layer) (\(layer >= 2 ? "Windows" : "Mac") position)")
+            }
+        }
+    }
+
+    private var mirrorKey: String { "perch.keyboardMirrorOSLayers.\(kind.rawValue)" }
+    /// When on, a change to a key on one system's layer is also made on the other's (0 with 2, 1 with 3).
+    var mirrorsOSLayers: Bool {
+        get { UserDefaults.standard.bool(forKey: mirrorKey) }
+        set { objectWillChange.send(); UserDefaults.standard.set(newValue, forKey: mirrorKey) }
+    }
+
+    private var macModifiers: [Int: UInt16] {
+        KeychronOS.macModifierIndexes(custom: (definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) })
+    }
+
+    /// Change a key, and its twin on the other system's layer too when "edit both together" is on. One Undo takes back both.
+    func setKeyEverywhere(layer: Int, row: Int, col: Int, code: UInt16) {
+        let count = keymap?.layers ?? 0
+        guard hasOSLayers, mirrorsOSLayers, row >= 0, let twin = KeychronOS.partner(of: layer, layerCount: count),
+              case .code(let other) = KeychronOS.mirrored(code, from: layer, layerCount: count, macModifiers: macModifiers) else {
+            setKey(layer: layer, row: row, col: col, code: code); return
+        }
+        let before = undoStack.count
+        setKey(layer: layer, row: row, col: col, code: code)
+        let changed = undoStack.count > before
+        setKey(layer: twin, row: row, col: col, code: other, joined: changed)
+    }
+
+    /// What copying a system's layers (`source` is 0 for Mac, 2 for Windows; its Fn layer comes with it) onto the other system's would change.
+    func mirrorPlan(from source: Int) -> [KeychronOS.Change] {
+        guard hasOSLayers, let map = keymap, source == 0 || source == 2 else { return [] }
+        return KeychronOS.plan(map, from: source, macModifiers: macModifiers) + KeychronOS.plan(map, from: source + 1, macModifiers: macModifiers)
+    }
+
+    /// Make the other system's layers match `source`'s (base and Fn together). One Undo takes the whole copy back.
+    func applyMirror(from source: Int) {
+        let changes = mirrorPlan(from: source)
+        for (i, c) in changes.enumerated() { setKey(layer: c.layer, row: c.row, col: c.col, code: c.code, joined: i > 0) }
+        Log.info("keyboard \(definition.name): copied layers from \(source == 0 ? "Mac" : "Windows") to the other system, \(changes.count) keys changed")
     }
 
     func setDebounce(_ new: Keychron.Debounce) {

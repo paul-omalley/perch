@@ -232,9 +232,10 @@ private struct BoardKeys: View {
     @Binding var message: String?
 
     @State private var includeMacros = false
+    @State private var openedOnLive = false
 
     private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? {
-        board.code(layer: layer, row: key.row, col: key.col).map { board.label($0) }
+        board.code(layer: layer, row: key.row, col: key.col).map { board.label($0, layer: layer) }
     }
 
     private var selectedCode: UInt16? { selected.flatMap { board.code(layer: layer, row: $0.row, col: $0.col) } }
@@ -252,6 +253,7 @@ private struct BoardKeys: View {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
                 if board.hasMacSwitch { macSwitchCard }
+                if board.hasOSLayers { osLayersCard }
                 if board.isSplitBoard {
                     Label("This keyboard is split. VIA only answers on the half that has the USB cable in it, so Perch reads and changes the keys through that half. If the keys do not load, check the cable is in the half you mean to configure.",
                           systemImage: "info.circle").foregroundStyle(.secondary)
@@ -262,9 +264,9 @@ private struct BoardKeys: View {
                 }
                 if let keymap = board.keymap {
                     Picker("Layer", selection: $layer) {
-                        ForEach(0..<keymap.layers, id: \.self) { Text("Layer \($0)").tag($0) }
+                        ForEach(0..<keymap.layers, id: \.self) { Text(layerText($0)).tag($0) }
                     }
-                    .pickerStyle(.segmented).frame(maxWidth: 420)
+                    .pickerStyle(.segmented).frame(maxWidth: board.hasOSLayers ? 780 : 420)
 
                     KeyboardCanvas(definition: board.definition, options: board.layoutOptions, label: label,
                                    selection: selected, onSelect: { selected = ($0.row, $0.col); picking = true })
@@ -284,6 +286,8 @@ private struct BoardKeys: View {
             .padding(.horizontal, 28).padding(.vertical, 22)
             .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .onAppear { if let live = board.liveDefaultLayer, !openedOnLive { layer = live; openedOnLive = true } }
+        .onChange(of: board.liveDefaultLayer) { _, live in if let live, !openedOnLive { layer = live; openedOnLive = true } }
         .sheet(isPresented: $picking) {
             if let selected, let code = selectedCode {
                 KeycodePicker(board: board, layer: layer, row: selected.row, col: selected.col, current: code) { picking = false }
@@ -308,6 +312,46 @@ private struct BoardKeys: View {
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
+    }
+
+    /// The layer's name for the picker, with a dot on the one the keyboard is using now.
+    private func layerText(_ l: Int) -> String {
+        guard board.hasOSLayers else { return "Layer \(l)" }
+        return board.layerTitle(l) + (l == board.liveDefaultLayer ? " ●" : "")
+    }
+
+    /// A Keychron's Mac/Windows switch: which system it is on, and keeping both sets of layers alike.
+    @ViewBuilder private var osLayersCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let live = board.liveDefaultLayer {
+                Label("The keyboard's switch is at \(live >= 2 ? "Windows" : "Mac"): layer \(live) is the base layer now (\(live >= 2 ? "Fn is layer 3" : "Fn is layer 1")). The ● marks it.",
+                      systemImage: live >= 2 ? "pc" : "command").foregroundStyle(.secondary)
+            }
+            Toggle("Edit the Mac and Windows layers together", isOn: Binding(get: { board.mirrorsOSLayers }, set: { board.mirrorsOSLayers = $0 }))
+            Text("A change to a key on one system's layer is made on the other's too (layer 0 with 2, 1 with 3), so you get one layout whichever way the switch is. Layer keys follow their own system's layers, Keychron's Option and Command keys become the normal Alt and Windows keys, and keys that only exist on one system (Mission Control, Task View and the like) are left alone. One Undo takes back both.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button("Make Windows match Mac…") { confirmMirror(from: 0) }
+                Button("Make Mac match Windows…") { confirmMirror(from: 2) }
+            }
+        }
+        .padding(14).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
+    }
+
+    private func confirmMirror(from source: Int) {
+        let changes = board.mirrorPlan(from: source)
+        let from = source == 0 ? "Mac" : "Windows", to = source == 0 ? "Windows" : "Mac"
+        let alert = NSAlert()
+        if changes.isEmpty {
+            alert.messageText = "The \(to) layers already match"
+            alert.informativeText = "Nothing needs changing."
+            alert.runModal(); return
+        }
+        alert.messageText = "Make the \(to) layers match the \(from) ones?"
+        alert.informativeText = "\(changes.count) key\(changes.count == 1 ? "" : "s") on the \(to) layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone."
+        alert.addButton(withTitle: "Change \(changes.count)")
+        alert.addButton(withTitle: "Cancel")
+        if alert.runModal() == .alertFirstButtonReturn { board.applyMirror(from: source) }
     }
 
     /// What turning each knob does. A knob's push is one of the keys above; its two turns are chosen here.
@@ -339,7 +383,7 @@ private struct BoardKeys: View {
 
     @ViewBuilder private var inspector: some View {
         if let selected, let code = selectedCode {
-            let l = board.label(code)
+            let l = board.label(code, layer: layer)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.secondary)
@@ -479,13 +523,13 @@ struct KeycodePicker: View {
 
     private var groups: [QMKKeycode.Group] {
         QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
-                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.naming)
+                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.namingForLayer(layer))
     }
 
     /// `code` is what the key should do now. With the switch at macOS the keyboard swaps Option and Command, so the code stored is the swapped one.
     /// A code typed in hex is stored exactly as typed.
     private func apply(_ code: UInt16, raw: Bool = false) {
-        board.setKey(layer: layer, row: row, col: col, code: raw ? code : board.stored(code))
+        board.setKeyEverywhere(layer: layer, row: row, col: col, code: raw ? code : board.stored(code))
         done()
     }
 
@@ -494,7 +538,7 @@ struct KeycodePicker: View {
             HStack {
                 Text("Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
                 Spacer()
-                Text("Now: \(board.label(current).main)").foregroundStyle(.secondary)
+                Text("Now: \(board.label(current, layer: layer).main)").foregroundStyle(.secondary)
             }
             .padding(16)
             TextField("Search keys", text: $search).textFieldStyle(.roundedBorder).padding(.horizontal, 16)

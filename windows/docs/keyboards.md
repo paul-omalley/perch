@@ -126,3 +126,18 @@ as the keyboard behaves at the switch's position: with the swap on, `QmkKeycode.
 named for the Mac (Option, Command); with it off they are named for Windows (Alt, Win). The key picker works in the same terms: choosing Command at macOS stores the
 swapped code, so what you pick is what that key does at the position you are looking at. A code typed in hex on the Mac is stored exactly as typed. "Use the same layout at both switch positions" (off until chosen, a `.keep-layout-on-mac` file) makes Perch write the swap back to off (one value, then a save of that channel) each time the
 switch turns it on, so the keys are identical at both positions and are named for the computer Perch runs on. It only works while Perch is running. The Mac app does the same (`KeyboardService.pollSwap`). Keychron boards switch base layers instead of this setting and are not covered.
+
+## Keychron's physical Mac/Windows switch (written 2026-10-19 from Keychron's open firmware, NOT yet tried on a board)
+
+The switch is a DIP switch the firmware reads at start-up and whenever it moves: `default_layer_set(1 << (active ? 2 : 0))` (a few boards invert it with
+`INVERT_OS_SWITCH_STATE`). So a Keychron holds two sets of layers, 0 and 1 (Mac, Mac Fn) and 2 and 3 (Windows, Windows Fn), and nothing in software can hold the switch
+in a position. A board that has `FEATURE_DEFAULT_LAYER` (bit 0 of the 0xA2 answer) also answers `KC_GET_DEFAULT_LAYER` (0xA3) with the highest layer of its default layer
+state: 0 or 2. Perch asks that every 3 seconds (`KeyboardBoard.PollDefaultLayer`, read only), marks the live layer with a dot, opens the Keys page on it, and names the keys
+per layer (Mac layers: ⌘ Cmd and ⌥ Opt; Windows layers: Win and Alt). "Edit the Mac and Windows layers together" makes a change on one layer also on its twin (0 with 2, 1 with 3):
+`KeychronOs.Mirrored` points layer keys (MO, TG, TO, OSL, DF, TT, LT, LM) at the other system's layers, turns Keychron's custom Option and Command keycodes (found by name in the
+definition) into standard Alt and GUI, and leaves other custom keys (Mission Control, Task View) alone. "Make Windows match Mac" (and the reverse) previews the number of keys, then
+copies base and Fn layers. One Undo takes back a pair or a whole copy. The Mac app does the same (`KeychronOS.swift`, `KeyboardService`).
+To try the page without a Keychron, set PERCH_FAKE_KEYCHRON_OS=1 (any four-layer board then acts like one, live layer 2); the copy and edit-together actions do write to that board.
+
+To check on the first real board: the answer to 0xA2 has bit 0; 0xA3 gives 0 or 2 and follows the switch; the definition's custom keycode names for Option and Command are
+matched (log the found indexes); the stock Windows layer has Win before Alt, so "Make Windows match Mac" should swap them; MO(1) on layer 0 and MO(3) on layer 2.
