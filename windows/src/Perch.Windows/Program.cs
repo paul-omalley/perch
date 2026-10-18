@@ -31,6 +31,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // The installer (Velopack) runs the app with special arguments at install, update and uninstall; this handles them and exits.
+        // Uninstalling also removes "Start with Windows", so nothing is left behind pointing at a deleted file.
+        Velopack.VelopackApp.Build()
+            .OnBeforeUninstallFastCallback(_ => { try { Startup.Set(false); } catch { } })
+            .Run();
+
         Log.Init(Paths.LogFile);
         Log.Info($"Perch for Windows {Diagnose.Version} starting ({string.Join(' ', args)})");
 

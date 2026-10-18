@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 0.6.0  (full feature build, not yet run on real hardware)
+PERCH FOR WINDOWS 0.7.0  (full feature build, not yet run on real hardware)
 ==========================================================================
 
 What it is
@@ -21,8 +21,12 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Copy this whole "Perch for Windows" folder to your PC, for example to  C:\Perch  . Do not run it from Google Drive.
-   (If an older Perch is running, right-click its tray icon and choose Quit first.)
+3. Install it (easiest): double-click  Perch-Windows-0.7.0-Setup.exe . It installs for your user only (no administrator needed), adds
+   Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
+   your PC" because the installer is not signed: click More info, then Run anyway.
+   Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .
+   Do not run it from Google Drive. (If an older Perch is running, right-click its tray icon and choose Quit first.)
+   After installing, the helper scripts below live in  %LOCALAPPDATA%\Perch\current  .
 
 Step A: the safe checks (5 minutes, no device is changed)
 ---------------------------------------------------------

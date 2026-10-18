@@ -17,3 +17,17 @@ rm -f dist/Perch-Windows-"$VERSION".zip
 ( cd dist/stage && zip -qr ../Perch-Windows-"$VERSION".zip "Perch for Windows" )
 shasum -a 256 dist/Perch-Windows-"$VERSION".zip
 ls -la dist/Perch-Windows-"$VERSION".zip
+
+# ---- optional: a Setup.exe installer (needs the Velopack CLI: dotnet tool install vpk --tool-path <dir>, then put <dir> on PATH or set VPK)
+VPK="${VPK:-$(command -v vpk || true)}"
+if [ -n "$VPK" ]; then
+  rm -rf dist/installer && mkdir -p dist/installer
+  "$VPK" '[win]' pack --runtime win-x64 --packId Perch --packVersion "$VERSION" --packTitle "Perch" --packAuthors "Paul O'Malley" \
+    --packDir dist/stage/"Perch for Windows" --mainExe Perch.exe --icon src/Perch.Windows/Assets/Perch.ico \
+    --shortcuts StartMenuRoot,Desktop --outputDir dist/installer
+  cp dist/installer/*Setup.exe dist/Perch-Windows-"$VERSION"-Setup.exe
+  shasum -a 256 dist/Perch-Windows-"$VERSION"-Setup.exe
+  ls -la dist/Perch-Windows-"$VERSION"-Setup.exe
+else
+  echo "(no Velopack CLI found: skipped the Setup.exe installer)"
+fi
