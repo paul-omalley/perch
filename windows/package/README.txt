@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 0.5.0  (full feature build, not yet run on real hardware)
+PERCH FOR WINDOWS 0.6.0  (full feature build, not yet run on real hardware)
 ==========================================================================
 
 What it is
@@ -41,8 +41,9 @@ Step B: run it, look, and press things one at a time
    d) Logitech pages (read-only first: the Logitech overview page lists what it found).
    e) Keyboard pages: READ-ONLY first. Follow the step list in docs\keyboards.md (it starts with looking only).
    f) Backup & Sync: make a local backup first; do not turn on sync until the backup works.
+   h) Macros (new in 0.6.0): open Macros under Perch, make a small macro (Win+R, wait, type calc, Enter), bind it to a mouse button with "Run macro" on the Buttons page, and follow docs\macros.md. Do not put passwords in macros.
    g) Touchpad (new in 0.4.0): pick the Touchpad card on Home, bind a three-finger tap to something harmless, then follow docs\touchpad.md.
-The test steps for each part are in the  docs  folder: pointer.md, logitech.md, keyboards.md, sync.md, devices.md, touchpad.md.
+The test steps for each part are in the  docs  folder: pointer.md, logitech.md, keyboards.md, sync.md, devices.md, touchpad.md, macros.md.
 4. When you have tried things, double-click "Perch - copy logs to Drive.cmd" and tell Claude what worked and what did not.
 
 If anything goes wrong

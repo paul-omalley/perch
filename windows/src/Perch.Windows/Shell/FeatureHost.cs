@@ -8,6 +8,7 @@ using Perch.Platform.Features;
 using Perch.Pointer;
 using Perch.Sync;
 using Perch.Touchpad;
+using Perch.Macros;
 using Perch.Windows.Engine;
 
 namespace Perch.Windows.Shell;
@@ -23,6 +24,7 @@ internal sealed class FeatureHost
         new KeyboardsFeature(),
         new PointerFeature(),
         new TouchpadFeature(),
+        new MacrosFeature(),
         new SyncFeature(),
     };
 

@@ -125,7 +125,7 @@ public interface IPerchHost
     /// <summary>
     /// Count-only access to key presses of the chosen keyboards (device kinds such as "kbd-4f57-4110"), for the Health page's key use.
     /// The sink gets one <see cref="KeyPress"/> per key down or up, on the UI thread, and must return quickly and keep only totals:
-    /// never the order of keys, never text. Nothing is delivered while a password field has the keyboard focus or when that cannot be
+    /// never the order of keys, never text (the one exception is the macro recorder, which asks for every keyboard with kind <c>"*"</c> while the person has pressed Record, and shows that it is recording). Nothing is delivered while a password field has the keyboard focus or when that cannot be
     /// determined. Nothing is read from the keyboard until this is called; dispose the handle to stop. Call on the UI thread.
     /// </summary>
     IDisposable RequestKeyPresses(IReadOnlyCollection<string> kinds, Action<KeyPress> sink);

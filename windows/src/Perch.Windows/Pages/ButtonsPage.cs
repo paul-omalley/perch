@@ -330,9 +330,10 @@ internal sealed class ButtonsPage : PerchPage
         return s.App ?? DeviceKinds.Title(s.Device);
     }
 
-    private static string Describe(ActionSpec a)
+    private string Describe(ActionSpec a)
     {
         if (a.Kind == ActionKinds.Passthrough) return "Leave alone here";
+        if (Perch.Macros.MacroCatalog.IsMacro(a)) return Perch.Macros.MacroCatalog.Title(ctx.Host.Config, a);
         var title = ActionCatalog.Title(a);
         return ActionPlanner.IsRunnable(a) ? title : title + "  (not on Windows yet)";
     }
@@ -342,7 +343,7 @@ internal sealed class ButtonsPage : PerchPage
         var scope = Scope;
         var config = ctx.Host.Config;
         var current = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == c.Trigger)?.Action ?? config.EffectiveBinding(c.Trigger, scope)?.Action;
-        var dlg = new ActionPickerWindow(c.Title, current) { Owner = Window.GetWindow(rightPane) };
+        var dlg = new ActionPickerWindow(c.Title, current, Perch.Macros.MacroCatalog.List(ctx.Host)) { Owner = Window.GetWindow(rightPane) };
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         var result = dlg.Result;
         Edit(c, own => { own.RemoveAll(b => b.Trigger == c.Trigger); own.Add(new ButtonBinding(c.Trigger, result)); return true; });

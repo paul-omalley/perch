@@ -27,9 +27,12 @@ internal sealed class ActionPickerWindow : FluentWindow
 
     public ActionSpec? Result { get; private set; }
 
-    public ActionPickerWindow(string controlTitle, ActionSpec? current)
+    private readonly IReadOnlyList<(string Id, string Name)> macros;
+
+    public ActionPickerWindow(string controlTitle, ActionSpec? current, IReadOnlyList<(string Id, string Name)>? macros = null)
     {
         original = current;
+        this.macros = macros ?? Array.Empty<(string, string)>();
         Title = "Action for " + controlTitle;
         Width = 560; SizeToContent = SizeToContent.Height; MaxHeight = 760;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -93,18 +96,22 @@ internal sealed class ActionPickerWindow : FluentWindow
                 all.Add(new Choice(e.Id, e.Title, ActionCatalog.CategoryTitle(cat), false));
             }
         }
+        foreach (var (id, name) in macros) all.Add(new Choice(MacroPrefix + id, "Run macro: " + name, "Macros", false));
         all.Add(new Choice(ActionCatalog.Shortcut, "Keyboard shortcut…", "Launch & automate", true));
         all.Add(new Choice(ActionCatalog.Launch, "Open an app, file or web page…", "Launch & automate", true));
         all.Add(new Choice(ActionCatalog.Shell, "Run a command…", "Launch & automate", true));
         all.Add(new Choice(ActionCatalog.TypeText, "Type some text…", "Launch & automate", true));
     }
 
+    private const string MacroPrefix = "macro:";
+
     private static string Describe(ActionSpec a) => ActionCatalog.Title(a);
 
     /// <summary>True if the current action is one of the choices in the list (so it can be edited here).</summary>
-    private static bool IsEditable(ActionSpec a)
+    private bool IsEditable(ActionSpec a)
     {
         if (a.Kind == ActionKinds.None) return true;
+        if (Perch.Macros.MacroCatalog.IsMacro(a)) return macros.Any(m => m.Id == a.Target);
         if (a.Kind is ActionKinds.Launch or ActionKinds.Shell or ActionKinds.TypeText) return true;
         if (a.Kind == ActionKinds.Shortcut && !string.IsNullOrWhiteSpace(a.Target)) return true;
         var id = a.Preset ?? a.SystemAction;
@@ -135,6 +142,7 @@ internal sealed class ActionPickerWindow : FluentWindow
         if (current != null)
         {
             if (!IsEditable(current)) id = KeepId;
+            else if (Perch.Macros.MacroCatalog.IsMacro(current)) id = MacroPrefix + current.Target;
             else if (current.Kind == ActionKinds.None) id = ActionCatalog.Disable;
             else if (current.Kind == ActionKinds.Shortcut && !string.IsNullOrWhiteSpace(current.Target)) id = ActionCatalog.Shortcut;
             else if (current.Kind == ActionKinds.Launch) id = ActionCatalog.Launch;
@@ -172,6 +180,7 @@ internal sealed class ActionPickerWindow : FluentWindow
         var c = Selected;
         if (c == null) { System.Windows.MessageBox.Show(this, "Pick an action from the list.", "Perch"); return; }
         if (c.Id == KeepId) { Result = original; DialogResult = true; return; }
+        if (c.Id.StartsWith(MacroPrefix, StringComparison.Ordinal)) { Result = Perch.Macros.MacroCatalog.SpecFor(c.Id.Substring(MacroPrefix.Length)); DialogResult = true; return; }
         var text = target.Text.Trim();
         if (c.NeedsTarget && c.Id != ActionCatalog.TypeText && text.Length == 0) { System.Windows.MessageBox.Show(this, "Please fill in the box.", "Perch"); return; }
         var spec = c.Id == ActionCatalog.Disable ? new ActionSpec(ActionKinds.None)

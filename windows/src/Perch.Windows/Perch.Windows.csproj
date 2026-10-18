@@ -31,5 +31,6 @@
     <ProjectReference Include="..\Perch.Sync\Perch.Sync.csproj" />
     <ProjectReference Include="..\Perch.Devices\Perch.Devices.csproj" />
     <ProjectReference Include="..\Perch.Touchpad\Perch.Touchpad.csproj" />
+    <ProjectReference Include="..\Perch.Macros\Perch.Macros.csproj" />
   </ItemGroup>
 </Project>

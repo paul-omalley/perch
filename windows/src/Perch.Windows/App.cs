@@ -54,6 +54,7 @@ internal sealed class App : Application
         // Teach the action planner the kinds the features own before anything is resolved (a plan resolved earlier would be cached as "not available").
         Perch.Logitech.Core.LogitechRegistration.RegisterKinds();
         System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Perch.Pointer.PointerFeature).TypeHandle);
+        Perch.Macros.MacroActions.Runner = new MacroActionRunner();      // macros run their action steps through the same code as a plain binding
         engine = new PerchEngine(configPath);
         features = new FeatureHost(engine);
         StartShowSignalListener();
@@ -129,6 +130,11 @@ internal sealed class App : Application
         tray?.Dispose();
         main?.Close();
         Shutdown();
+    }
+
+    private sealed class MacroActionRunner : Perch.Macros.IMacroActionRunner
+    {
+        public void Run(Perch.Core.Actions.ActionPlan plan) => Perch.Windows.Actions.ActionRunner.Run(plan);
     }
 
     private bool shutDown;

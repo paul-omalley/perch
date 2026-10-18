@@ -89,7 +89,7 @@ public sealed class RawKeyboardMonitor : IDisposable
         var header = *(RAWINPUTHEADER*)stack;
         if (header.Type != Win32.RIM_TYPEKEYBOARD) return;
         if (!kinds.TryGetValue(header.Device, out var kind)) { kind = Classify(header.Device); kinds[header.Device] = kind; }
-        if (kind == null) return;
+        kind ??= "kbd-unknown";       // a keyboard with no USB ids (a laptop's own) can only be asked for as "*"
 
         // RAWKEYBOARD: MakeCode(2) Flags(2) Reserved(2) VKey(2) Message(4) Extra(4)
         var make = *(ushort*)(stack + headerSize);
@@ -99,14 +99,14 @@ public sealed class RawKeyboardMonitor : IDisposable
         var e0 = (flags & 2) != 0;
 
         var interested = false;
-        foreach (var r in requests) if (r.Kinds.Contains(kind)) { interested = true; break; }
+        foreach (var r in requests) if (r.Kinds.Contains(kind) || r.Kinds.Contains("*")) { interested = true; break; }
         if (!interested) return;
         if (watcher.PasswordFocusedOrUnknown) return;       // nothing is counted while a password field might have the keyboard
         if (ScanCodeMap.Usage(make, e0, vkey) is not { } usage) return;
 
         var ns = (ulong)(Stopwatch.GetTimestamp() * (1_000_000_000.0 / Stopwatch.Frequency));
         var press = new KeyPress(kind, usage, down, ns);
-        foreach (var r in requests.ToArray()) if (r.Kinds.Contains(kind)) { try { r.Sink(press); } catch (Exception) { } }
+        foreach (var r in requests.ToArray()) if (r.Kinds.Contains(kind) || r.Kinds.Contains("*")) { try { r.Sink(press); } catch (Exception) { } }
     }
 
     /// <summary>The device kind of a keyboard by its USB ids, in the form the keyboards feature uses ("kbd-4f57-4110"); null if it has none.</summary>
