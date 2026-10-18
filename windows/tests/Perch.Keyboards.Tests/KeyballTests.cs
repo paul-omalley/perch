@@ -155,13 +155,10 @@ public class KeyballTests
     }
 
     [Fact]
-    public void TheLightingMenuIsTheUnderglowOne()
+    public void ThereIsNoLightingMenuBecauseTheBoardHasNoLeds()
     {
-        var d = Keyball();
-        var controls = ViaMenuModel.SettingControls(d);
-        Assert.NotEmpty(controls);
-        Assert.Contains(controls, c => c.Address!.Name == "id_qmk_rgblight_brightness");
-        Assert.Contains(controls, c => c.Address!.Name == "id_qmk_rgblight_effect");
+        // Paul's Keyball61 has no LEDs fitted, so offering an underglow menu would only be misleading.
+        Assert.Empty(ViaMenuModel.SettingControls(Keyball()));
     }
 
     [Fact]
@@ -188,5 +185,13 @@ public class KeyballTests
         // The layout planner only ever lists differences, so a layout equal to the keyboard writes nothing.
         Assert.Empty(state.Keymap.Clone().Differences(state.Keymap));
         Assert.Empty(k.Writes);
+    }
+
+    [Fact]
+    public void TheTrackballIsLinkedToTheKeyboardAndOtherBoardsHaveNone()
+    {
+        Assert.Equal("usb-5957-0100", ViaDefinitionImport.PointerKindFor(0x5957, 0x0100));
+        Assert.Null(ViaDefinitionImport.PointerKindFor(0x4F57, 0x4110));
+        Assert.Null(ViaDefinitionImport.PointerKindFor(0x3434, 0x08D0));
     }
 }

@@ -137,6 +137,7 @@ internal sealed class MainWindow : FluentWindow
         pages.Clear();
         built.Clear();
         devicePageIds.Clear();
+        pageDevice.Clear();
         sidebar.Children.Clear();
 
         Register(new HomePage(features, SelectDevice));
@@ -160,6 +161,23 @@ internal sealed class MainWindow : FluentWindow
                 Register(p);
                 devicePageIds.Add(p.Id);
                 sidebar.Children.Add(Item(p.Id, p.Title, p.Icon, indent: 22));
+            }
+
+            // A keyboard with a pointing device built in (a Keyball's trackball) is one device: its mouse pages follow, under a small heading.
+            if (d.PointerKind != null)
+            {
+                var pointer = features.AllDevices().FirstOrDefault(x => x.Kind == d.PointerKind)
+                              ?? new DeviceInfo { Kind = d.PointerKind, Title = d.Title + " trackball", Class = DeviceClass.Mouse, Status = d.Status, Tone = d.Tone };
+                var pointerPages = new List<PerchPage> { new ButtonsPage() };
+                // History and Health are about the whole device and already listed above.
+                pointerPages.AddRange(features.PagesFor(pointer).Where(p => !p.Id.StartsWith("sync.", StringComparison.Ordinal)));
+                sidebar.Children.Add(SubHeader("Trackball"));
+                foreach (var p in pointerPages.OrderBy(p => p.Order).ThenBy(p => p.Title))
+                {
+                    Register(p);
+                    pageDevice[p.Id] = pointer;
+                    sidebar.Children.Add(Item(p.Id, p.Title, p.Icon, indent: 22));
+                }
             }
         }
 
@@ -234,6 +252,8 @@ internal sealed class MainWindow : FluentWindow
 
     private readonly Dictionary<string, Button> items = new();
     private readonly List<string> devicePageIds = new();
+    /// <summary>Pages that belong to a different device than the one picked in the rail (a keyboard's trackball), so they are built for that device.</summary>
+    private readonly Dictionary<string, DeviceInfo> pageDevice = new();
 
     private FrameworkElement Item(string id, string title, SymbolRegular icon, double indent = 0)
     {
@@ -246,6 +266,13 @@ internal sealed class MainWindow : FluentWindow
         b.Click += (_, _) => Navigate(id);
         items[id] = b;
         return b;
+    }
+
+    private static FrameworkElement SubHeader(string text)
+    {
+        var t = Ui.Text(text, 11, FontWeights.SemiBold, secondary: true, wrap: false);
+        t.Margin = new Thickness(34, 8, 0, 2);
+        return t;
     }
 
     private static FrameworkElement Header(string text)
@@ -290,6 +317,13 @@ internal sealed class MainWindow : FluentWindow
         {
             if (d.Class == DeviceClass.Mouse) Try(new ButtonsPage(), d);
             foreach (var p in features.PagesFor(d)) Try(p, d);
+            if (d.PointerKind != null)
+            {
+                var pointer = features.AllDevices().FirstOrDefault(x => x.Kind == d.PointerKind)
+                              ?? new DeviceInfo { Kind = d.PointerKind, Title = d.Title + " trackball", Class = DeviceClass.Mouse, Status = d.Status, Tone = d.Tone };
+                Try(new ButtonsPage(), pointer);
+                foreach (var p in features.PagesFor(pointer).Where(p => !p.Id.StartsWith("sync.", StringComparison.Ordinal))) Try(p, pointer);
+            }
         }
         sb.Insert(0, bad == 0 ? "UI self-test: all pages built.\n" : $"UI self-test: {bad} page(s) failed.\n");
         return sb.ToString();
@@ -305,14 +339,16 @@ internal sealed class MainWindow : FluentWindow
         FrameworkElement content;
         try
         {
-            try { content = page.Build(new PageContext { Host = engine, Device = device, Navigate = Navigate }); }
+            var pageFor = pageDevice.TryGetValue(page.Id, out var linked) ? linked : device;
+            try { content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = Navigate }); }
             catch (InvalidOperationException) when (built.Contains(page))
             {
                 // A page that keeps an element between builds cannot be built twice. Ask for fresh page objects and build once more.
                 RebuildSidebar();
                 page = Find(id) ?? page;
                 current = page;
-                content = page.Build(new PageContext { Host = engine, Device = device, Navigate = Navigate });
+                pageFor = pageDevice.TryGetValue(page.Id, out var linked2) ? linked2 : device;
+                content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = Navigate });
             }
             built.Add(page);
         }

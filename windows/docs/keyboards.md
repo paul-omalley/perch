@@ -99,14 +99,21 @@ Works the same way as the Alice, from the definition built into Perch (`Keyboard
 **First run on the Keyball61** (plug the half with the cable into the PC, and close Remap and VIA in the browser):
 
 1. Start Perch. Home shows "Keyball61". Open **Keys**. Choose the Ball availability that matches your board (look under "Layout"; it is read from the keyboard, so it should already be right). Check the drawing looks like the board. Nothing has been written yet.
-2. Compare the keys on each layer with what Remap shows for the same layer (same layer number, same key). Note any layer that differs. Open **Lighting** and look at the underglow values; open **Macros** and read the notice.
+2. Compare the keys on each layer with what Remap shows for the same layer (same layer number, same key). Note any layer that differs. Open **Macros** and read the notice.
 3. Change one harmless key on a layer you do not use (the last layer is usually spare): pick a key that is transparent there, set it to a letter, check it reads back (the log says `read back`), then press **Undo last change**. Check the key is transparent again and that the backup file was saved under `%APPDATA%\Perch\keyboard-backups`.
 4. Only then, if you want to, put a Keyball key such as CPI+100 on a spare key of that layer. Do not press KBC_RST or KBC_SAVE unless you mean to.
 
-**Unverified (no Keyball was available):** that the firmware echoes the bytes Perch checks in replies (as the Alice does); that the keymap and macro reads work with this matrix size and layer count; that the underglow menu addresses (copied from the Alice definition) are the Keyball's; how many layers it has (read from the board, not assumed); the drawing of the thumb keys beyond what the geometry tests check; and that the other half's keys are readable only when the halves are connected.
+**Unverified (no Keyball was available):** that the firmware echoes the bytes Perch checks in replies (as the Alice does); that the keymap and macro reads work with this matrix size and layer count; how many layers it has (read from the board, not assumed); the drawing of the thumb keys beyond what the geometry tests check; and that the other half's keys are readable only when the halves are connected.
 
 ## Build and test
 
     dotnet build src/Perch.Keyboards.Core --no-dependencies
     dotnet test tests/Perch.Keyboards.Tests -p:BuildProjectReferences=false     # --no-dependencies is not accepted by dotnet test
     dotnet build src/Perch.Keyboards --no-dependencies
+
+## The Keyball61's trackball is part of the keyboard (0.5.0)
+
+The ball is a USB mouse with the keyboard's own ids (`usb-5957-0100`), and used to show up as a second device. It is now one device: pick "Keyball61" on Home and the rail lists the keyboard's pages (Keys, Macros, History, Health) and then a small **Trackball** group (Buttons, Pointer, Effects, Settings) for the ball. Bindings and settings are still stored under each kind (`kbd-5957-0100` for keys, `usb-5957-0100` for the ball), so the config file does not change and Mac bindings keep applying. The ball is no longer listed on its own while its keyboard is connected; if only the mouse part is found it appears as before.
+
+To check: open the Keyball61, see the Trackball group, bind a mouse button on the Buttons page there (a key on the board sends it), and confirm it runs in the right app. Hold-and-roll features (scroll mode, slow pointer, gestures) work for the ball's mouse buttons the same as for any mouse.
+

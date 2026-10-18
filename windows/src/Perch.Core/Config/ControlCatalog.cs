@@ -27,6 +27,7 @@ public static class ControlCatalog
                 try { foreach (var c in p(device)) if (own.All(x => x.Trigger != c.Trigger)) own.Add(c); } catch { /* a provider must never break the page */ }
         var standard = Standard(device);
         if (own.Count == 0) return standard;
+        if (device == "trackpad") return own;      // a touchpad has gestures only: no wheel to turn or tilt
         var wheel = standard.Where(c => c.Trigger.Kind == Trigger.Wheel);
         return own.Concat(wheel).ToList();
     }

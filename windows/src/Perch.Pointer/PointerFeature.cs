@@ -39,6 +39,7 @@ public sealed class PointerFeature : IPerchFeature
     public IEnumerable<PerchPage> PagesFor(DeviceInfo device)
     {
         if (device.Class != DeviceClass.Mouse) yield break;
+        if (device.Kind == "trackpad") yield break;      // a touchpad has no wheel, ball or highlighter button to tune
         yield return new PointerPage();
         yield return new EffectsPage();
     }

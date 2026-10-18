@@ -9,7 +9,7 @@ rm -rf dist/stage && mkdir -p dist/stage/"Perch for Windows"
 dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o dist/stage/"Perch for Windows"
 cp package/README.txt package/*.cmd dist/stage/"Perch for Windows"/
 mkdir -p dist/stage/"Perch for Windows"/docs
-for f in pointer logitech keyboards sync devices; do [ -f docs/$f.md ] && cp docs/$f.md dist/stage/"Perch for Windows"/docs/; done
+for f in pointer logitech keyboards sync devices touchpad; do [ -f docs/$f.md ] && cp docs/$f.md dist/stage/"Perch for Windows"/docs/; done
 if [ -f "$HOME/Library/Application Support/TrackballRemapper/config.json" ]; then
   cp "$HOME/Library/Application Support/TrackballRemapper/config.json" dist/stage/"Perch for Windows"/config.seed.json
 fi

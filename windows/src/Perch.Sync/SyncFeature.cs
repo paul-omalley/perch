@@ -112,7 +112,9 @@ public sealed class SyncFeature : IPerchFeature
 
     public IReadOnlyList<DeviceInfo> Devices() => Array.Empty<DeviceInfo>();
 
-    public IEnumerable<PerchPage> PagesFor(DeviceInfo device) => new PerchPage[] { new HistoryPage(this), new HealthPage(this) };
+    public IEnumerable<PerchPage> PagesFor(DeviceInfo device) =>
+        device.Kind == "trackpad" ? new PerchPage[] { new HistoryPage(this) }        // a touchpad has no battery, report rate or key use to check
+                                  : new PerchPage[] { new HistoryPage(this), new HealthPage(this) };
 
     public IEnumerable<PerchPage> GlobalPages() => new PerchPage[] { new BackupSyncPage(this) };
 }

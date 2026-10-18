@@ -119,6 +119,13 @@ public static class ViaDefinitionImport
         ["5957-0100"] = "Keyball61",
     };
 
+    /// <summary>Keyboards with a pointing device built in, by file key: the device kind the pointing device has (the Keyball61's trackball is a USB mouse with the keyboard's ids).</summary>
+    private static readonly Dictionary<string, string> BuiltInPointers = new() { ["5957-0100"] = "usb-5957-0100" };
+
+    /// <summary>The kind of the pointing device built into this keyboard, or null if it has none.</summary>
+    public static string? PointerKindFor(int vendorId, int productId) =>
+        BuiltInPointers.TryGetValue($"{vendorId:x4}-{productId:x4}", out var kind) ? kind : null;
+
     /// <summary>The name to show for a keyboard: a few boards have a proper name, and a shouty one (QK ALICE) is tidied.</summary>
     public static string DisplayName(int vendorId, int productId, string definitionName)
     {

@@ -7,6 +7,7 @@ using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Pointer;
 using Perch.Sync;
+using Perch.Touchpad;
 using Perch.Windows.Engine;
 
 namespace Perch.Windows.Shell;
@@ -21,6 +22,7 @@ internal sealed class FeatureHost
         new LogitechFeature(),
         new KeyboardsFeature(),
         new PointerFeature(),
+        new TouchpadFeature(),
         new SyncFeature(),
     };
 
@@ -62,7 +64,18 @@ internal sealed class FeatureHost
         }
     }
 
+    /// <summary>Every device as the features list it, including a keyboard's built-in pointing device (which <see cref="Devices"/> leaves out).</summary>
+    public IReadOnlyList<DeviceInfo> AllDevices() => Collect();
+
+    /// <summary>The devices to show: a pointing device that is built into a keyboard is part of that keyboard, not a device of its own.</summary>
     public IReadOnlyList<DeviceInfo> Devices()
+    {
+        var all = Collect();
+        var linked = all.Where(d => d.PointerKind != null).Select(d => d.PointerKind!).ToHashSet();
+        return linked.Count == 0 ? all : all.Where(d => !linked.Contains(d.Kind)).ToList();
+    }
+
+    private IReadOnlyList<DeviceInfo> Collect()
     {
         var all = new List<DeviceInfo>();
         foreach (var f in features)

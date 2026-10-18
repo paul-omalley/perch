@@ -25,6 +25,12 @@ public sealed class DeviceInfo
     /// <summary>The feature that owns this device (its <see cref="IPerchFeature.Id"/>).</summary>
     public string Feature { get; init; } = "";
     /// <summary>
+    /// For a keyboard with a built-in pointing device (a Keyball's trackball): the device kind of that pointing device (<c>usb-5957-0100</c>).
+    /// The shell then shows the two as one device, with the keyboard's pages and the pointing device's pages (Buttons, Pointer, Effects and so on),
+    /// and does not list the pointing device on its own. Bindings and settings stay under each kind, so the config does not change.
+    /// </summary>
+    public string? PointerKind { get; init; }
+    /// <summary>
     /// Optional picture for devices the shell has no photo of (a keyboard drawn from its layout, for example). Called with the height
     /// in device-independent pixels the shell wants; returns a fresh element each time (an element cannot be shown twice) or null.
     /// Called on the UI thread, so keep it cheap. Colours must come from theme resources so it works in light and dark.

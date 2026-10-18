@@ -142,6 +142,7 @@ public sealed class KeyboardsFeature : IPerchFeature
         return all.Select(e => new DeviceInfo
         {
             Kind = e.Kind, Title = e.Title, Class = DeviceClass.Keyboard, Feature = Id,
+            PointerKind = ViaDefinitionImport.IdsOfKind(e.Kind) is { } ids ? ViaDefinitionImport.PointerKindFor(ids.VendorId, ids.ProductId) : null,
             Subtitle = e.Board == null ? "A VIA keyboard that Perch has no key layout for yet" : "VIA keyboard over USB",
             Art = e.Board == null ? null : ArtFor(e.Board.Definition, e.Board),
             Status = e.Board == null ? "Needs a definition" : "Connected",
@@ -177,7 +178,8 @@ public sealed class KeyboardsFeature : IPerchFeature
         }
         yield return new KeysPage(entry.Board);
         yield return new MacrosPage(entry.Board);
-        yield return new LightingPage(entry.Board);
+        // A board with no lighting or settings menus in its definition (a Keyball61 with no LEDs fitted) gets no empty Lighting page.
+        if (entry.Board.Definition.Menus.Count > 0) yield return new LightingPage(entry.Board);
     }
 
     public IEnumerable<PerchPage> GlobalPages() => Array.Empty<PerchPage>();
