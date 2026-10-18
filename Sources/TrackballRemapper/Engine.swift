@@ -287,7 +287,32 @@ final class Engine {
             if down { beginPress(trigger, action.press ?? PressSpec()) } else { endPress(trigger) }
         case .haptic:
             if down { onHaptic?(action.waveform ?? HapticPattern.defaultID) }
+        case .macro:
+            // A wheel notch has no release, so it is over as soon as it starts.
+            runMacro(action, owner: trigger, down: down, instant: trigger.kind == .wheel)
         case .none, .passthrough:
+            break
+        }
+    }
+
+    // MARK: Macros
+
+    /// A control bound to a macro. Going down starts it; letting go ends a repeat-while-held loop (it finishes the pass it is in).
+    /// Controls that are never held (a wheel notch, a gesture) pass `instant`, and then there is no release to wait for. The macro
+    /// plays on its own task, never here, so this returns at once.
+    private func runMacro(_ action: ActionSpec, owner: Trigger?, down: Bool, instant: Bool) {
+        let key = owner.map { "\($0.kind.rawValue):\($0.value)" }
+        if !down {
+            if let key, !instant { MacroPlayer.shared.release(owner: key) }
+            return
+        }
+        switch config.resolveMacro(action) {
+        case .found(let macro):
+            if MacroPlayer.shared.start(macro, owner: instant ? nil : key, instant: instant) == .busy { onFlash?("Too many macros running") }
+        case .notFound(let id):
+            Log.info("macro not found (\(id.prefix(8)))")
+            onFlash?(MacroLookup.notFoundTitle)
+        case .unset:
             break
         }
     }
@@ -420,7 +445,12 @@ final class Engine {
 
     /// Run a gesture's action as an instant press and release. Effects, slow pointer and
     /// scroll mode have no "held" state here, so they act as toggles.
-    private func fire(_ action: ActionSpec) {
+    private func fire(_ action: ActionSpec, allowMacro: Bool = false) {
+        // A macro is never inside a gesture or a short/long press, so a macro cannot start a chain of them.
+        if action.kind == .macro {
+            if allowMacro { runMacro(action, owner: nil, down: true, instant: true) } else { Log.info("a macro cannot run inside a gesture or press; ignored") }
+            return
+        }
         var a = action
         if [.effects, .pointerSpeed, .scrollMode].contains(a.kind) { a.mode = .toggle }
         let scratch = Trigger(.key, -1)
@@ -439,7 +469,7 @@ final class Engine {
         // A gesture button's swipes and a short/long press are held states, which an instant gesture cannot have.
         guard binding.action.kind != .gesture, binding.action.kind != .press else { return }
         Log.info("trackpad \(gesture.title) -> \(binding.action.kind.rawValue)")
-        fire(binding.action)
+        fire(binding.action, allowMacro: true)
     }
 
     // MARK: Wheel and tilt
@@ -1263,6 +1293,7 @@ final class Engine {
             heldSyntheticButton = nil
         }
         pressedBindings.removeAll()
+        MacroPlayer.shared.stopAll()        // lets go of every key and button a macro holds, before this returns
         cancelPresses()
         gesture = nil
         feedback?.finish(labelLinger: 0)

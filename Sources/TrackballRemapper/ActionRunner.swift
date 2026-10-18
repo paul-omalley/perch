@@ -31,10 +31,17 @@ enum ActionRunner {
     /// Press goes down on button down and up on button up, so a held button holds
     /// the shortcut.
     static func postKey(keyCode: Int, modifiers: [String]?, down: Bool) {
+        postKey(keyCode: keyCode, flags: flags(for: modifiers), down: down)
+    }
+
+    /// The same with the flags already worked out, which is what a macro holding its own modifier keys needs. `modifierKey` posts
+    /// it as a modifier changing (Shift going down or up) rather than as a key.
+    static func postKey(keyCode: Int, flags base: CGEventFlags, down: Bool, modifierKey: Bool = false) {
         guard let event = CGEvent(keyboardEventSource: nil,
                                   virtualKey: CGKeyCode(keyCode),
                                   keyDown: down) else { return }
-        var f = flags(for: modifiers)
+        if modifierKey { event.type = .flagsChanged }
+        var f = base
         // Real arrow, Home/End and Page keys carry the Fn flag (arrows also the numeric
         // pad flag). Without them a synthetic Ctrl+Up is not recognised as the
         // Mission Control hotkey, which is why Button 7 originally did nothing.
@@ -131,6 +138,14 @@ extension ActionRunner {
                 e.post(tap: .cghidEventTap)
             }
         }
+    }
+
+    /// One burst of scrolling in lines (as a mouse wheel sends it): positive y is up, positive x is right. For macros.
+    static func postScrollLines(x: Int, y: Int) {
+        guard let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2,
+                              wheel1: Int32(clamping: y), wheel2: Int32(clamping: -x), wheel3: 0) else { return }
+        e.setIntegerValueField(.eventSourceUserData, value: sourceTag)
+        e.post(tap: .cghidEventTap)
     }
 
     /// One notch of scrolling in a direction.

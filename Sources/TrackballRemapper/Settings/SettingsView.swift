@@ -70,6 +70,7 @@ final class SettingsNavigation: ObservableObject {
     static var initialPage: SettingsPage = .settings
     static var initialGeneral = false
     static var initialBackup = false
+    static var initialMacros = false
 
     /// The device whose workspace is open, or nil for Home.
     @Published var device: DeviceKind? = SettingsNavigation.initialDevice
@@ -78,17 +79,27 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingGeneral = SettingsNavigation.initialGeneral
     /// Backup & Sync, opened from Home. It sits inside the "general" area, so the sidebar stays folded away.
     @Published var showingBackup = SettingsNavigation.initialBackup
+    /// Macros, opened from Home. Like Backup & Sync, it belongs to Perch as a whole rather than to one device.
+    @Published var showingMacros = SettingsNavigation.initialMacros
     @Published var selected = Trigger(.hidBit, 3)
 
     var isHome: Bool { device == nil && !showingGeneral }
 
     func openBackup() {
+        showingMacros = false
         showingBackup = true
+        showingGeneral = true
+    }
+
+    func openMacros() {
+        showingBackup = false
+        showingMacros = true
         showingGeneral = true
     }
 
     func open(_ kind: DeviceKind) {
         showingBackup = false
+        showingMacros = false
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
         selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
@@ -98,6 +109,7 @@ final class SettingsNavigation: ObservableObject {
     func goHome() {
         device = nil
         showingBackup = false
+        showingMacros = false
         showingGeneral = false
     }
 }
@@ -178,7 +190,9 @@ struct SettingsContentRoot: View {
     }
 
     @ViewBuilder private var content: some View {
-        if nav.showingBackup {
+        if nav.showingMacros {
+            MacrosPage(store: store, nav: nav)
+        } else if nav.showingBackup {
             BackupSyncPage(store: store, nav: nav)
         } else if nav.showingGeneral {
             GeneralTab(actions: actions, goHome: { nav.goHome() })

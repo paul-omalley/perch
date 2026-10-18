@@ -170,15 +170,16 @@ private struct ControlListRow: View {
         let row = store.config.row(for: control.trigger, in: scope)
         let custom = store.config.isCustomised(control.trigger, in: scope)
         let source = store.config.inheritedSource(for: control.trigger, in: scope)
+        let summary = row.summary(macros: store.config.macroList)
         HStack(spacing: 10) {
             ControlBadge(control: control, customised: custom, size: 26)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(control.name).perchFont(.body)
-                Text(custom ? row.summary
-                     : source.map { "\(row.summary) · from \(store.name(of: $0))" } ?? "\(row.summary) · default")
+                Text(custom ? summary
+                     : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "\(summary) · default")
                     .perchFont(.caption)
-                    .foregroundStyle(custom ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.secondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -220,7 +221,7 @@ struct ControlInspector: View {
                     .pickerStyle(.segmented)
                 }
 
-                ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100)
+                ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList)
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if let hint = hint(for: row.wrappedValue, trigger: trigger) { Text(hint) }
@@ -263,6 +264,9 @@ struct ControlInspector: View {
         if [ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText].contains(row.actionID) && row.target.isEmpty {
             return "Fill in the field below. Until you do, this button does nothing."
         }
+        if row.actionID == ActionCatalog.macro && row.target.isEmpty {
+            return "Choose a macro below. Until you do, this button does nothing."
+        }
         if control.isWheel {
             return "Each notch runs the action once, and the page no longer scrolls for this direction."
         }
@@ -286,6 +290,10 @@ struct ControlInspector: View {
             return "Runs with /bin/zsh as you, each time the button is pressed."
         case ActionCatalog.typeText:
             return "Types the text wherever the cursor is."
+        case ActionCatalog.macro:
+            return control.isWheel
+                ? "Plays the macro once for each notch. Macros are made on the Macros page, which is on Home."
+                : "Plays the macro when pressed. How it repeats (once, while held, or start and stop) is set in the macro. Macros are made on the Macros page, which is on Home."
         default:
             return nil
         }
@@ -324,7 +332,7 @@ struct ActionPicker: View {
     @Binding var row: ButtonRow
     let defaultID: String
     var title = "Action"
-    /// The actions inside a gesture or a short/long press cannot themselves be gestures or presses.
+    /// The actions inside a gesture or a short/long press cannot themselves be gestures or presses, or macros (a macro must not nest).
     var nested = false
     /// Choices that make no sense for this control (a trackpad gesture is over in an instant, so it cannot be held).
     var hidden: Set<String> = []
@@ -335,7 +343,7 @@ struct ActionPicker: View {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }
             ForEach(CatalogCategory.allCases, id: \.self) { category in
-                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press)) && !hidden.contains($0.id) }
+                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
                 if !items.isEmpty {
                     Section(category.title) {
                         ForEach(items) { item in
@@ -352,6 +360,8 @@ struct ActionPicker: View {
 struct ParameterEditor: View {
     @Binding var row: ButtonRow
     let globalSlowPercent: Double
+    /// The macros there are, for the "Run a macro" choice. Left empty where a macro cannot be chosen.
+    var macros: [PerchMacro] = []
 
     var body: some View {
         switch row.actionID {
@@ -388,6 +398,9 @@ struct ParameterEditor: View {
         case ActionCatalog.haptic:
             HapticPatternChooser(waveform: $row.waveform)
 
+        case ActionCatalog.macro:
+            MacroChooser(target: $row.target, macros: macros)
+
         default:
             EmptyView()
         }
@@ -407,8 +420,19 @@ struct ParameterEditor: View {
 
 extension ButtonRow {
     /// A short description for the list and for tooltips.
-    var summary: String {
+    var summary: String { summary(macros: []) }
+
+    /// Whether this row plays a macro that is not there (deleted, or not synced yet).
+    func macroIsMissing(in macros: [PerchMacro]) -> Bool {
+        actionID == ActionCatalog.macro && !target.isEmpty && !macros.contains { $0.id.lowercased() == target.lowercased() }
+    }
+
+    /// The same, naming the macro a "Run a macro" row plays.
+    func summary(macros: [PerchMacro]) -> String {
         switch actionID {
+        case ActionCatalog.macro:
+            if target.isEmpty { return "Run a macro (not set)" }
+            return macros.first { $0.id.lowercased() == target.lowercased() }.map { "Macro: \($0.name)" } ?? MacroLookup.notFoundTitle
         case ActionCatalog.none:
             return "Nothing"
         case ActionCatalog.highlighter, ActionCatalog.slowPointer, ActionCatalog.scrollMode:

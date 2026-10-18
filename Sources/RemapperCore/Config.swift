@@ -200,6 +200,9 @@ public struct ActionSpec: Codable, Equatable, Sendable {
         case press
         /// Play a haptic pattern on a device that can (Spotlight 2). See `waveform`.
         case haptic
+        /// Play a macro. `target` is the macro's id (see `PerchMacro`). Older versions of Perch do not know this kind and
+        /// cannot read a file that has one.
+        case macro
     }
     public var kind: Kind
     /// macOS virtual key code, for `shortcut`.
@@ -270,6 +273,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var deviceSettings: [String: DeviceSettings]
     /// Effect, slow-pointer and scroll-mode settings a mouse has of its own, by `DeviceKind` raw value.
     public var deviceOverrides: [String: DeviceOverrides]
+    /// The macros that bindings can play, or nil while there are none (the file then has no `macros` key at all). Use `macroList`
+    /// to read and change them. A build before macros ignores the key, and drops it the next time it saves.
+    public var macros: [PerchMacro]?
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -277,12 +283,14 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 scroll: ScrollSettings = ScrollSettings(),
                 bindings: [ButtonBinding], profiles: [BindingProfile] = [],
                 deviceSettings: [String: DeviceSettings] = [:],
-                deviceOverrides: [String: DeviceOverrides] = [:]) {
+                deviceOverrides: [String: DeviceOverrides] = [:],
+                macros: [PerchMacro]? = nil) {
         self.version = version; self.gate = gate; self.effects = effects
         self.pointerSpeed = pointerSpeed; self.scroll = scroll; self.bindings = bindings
         self.profiles = profiles
         self.deviceSettings = deviceSettings
         self.deviceOverrides = deviceOverrides
+        self.macros = macros
     }
 
     // Files written by earlier versions have no `pointerSpeed`; fall back to defaults
@@ -298,6 +306,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         profiles = try c.decodeIfPresent([BindingProfile].self, forKey: .profiles) ?? []
         deviceSettings = try c.decodeIfPresent([String: DeviceSettings].self, forKey: .deviceSettings) ?? [:]
         deviceOverrides = try c.decodeIfPresent([String: DeviceOverrides].self, forKey: .deviceOverrides) ?? [:]
+        macros = try c.decodeIfPresent([PerchMacro].self, forKey: .macros)
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

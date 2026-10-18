@@ -77,6 +77,7 @@ public enum ActionCatalog {
     public static let gesture = "gesture"
     public static let press = "press"
     public static let haptic = "haptic"
+    public static let macro = "macro"
 
     /// Choices that support hold versus toggle.
     public static let modeIDs: Set<String> = [highlighter, slowPointer, scrollMode]
@@ -221,6 +222,7 @@ public enum ActionCatalog {
             CatalogEntry(launch, "Open an app, file or web page…", .launch, nil),
             CatalogEntry(shell, "Run a shell command…", .launch, nil),
             CatalogEntry(typeText, "Type some text…", .launch, nil),
+            CatalogEntry(macro, "Run a macro…", .launch, nil),
 
             // Other
             CatalogEntry(disable, "Do nothing (disable)", .other, ActionSpec(.none)),

@@ -31,6 +31,7 @@ The full build and design guide (every subsystem, the rebuild order, what is ver
 | Every action kind: shortcuts (held and arrow keys), mouse clicks (all five buttons, double click, click-and-drag), scroll steps, media keys, type text, shell, open app, tilt/wheel bindings | **Verified by the self-test** (`--selftest`): each is fired and the events the system receives are checked. Not yet pressed on the physical mouse. Media keys: events confirmed, but the effect could not be measured because the current output (a USB DAC) has no software volume |
 | Per-device profiles (HUGE vs IST Pro) and per-app profiles | **Unit tested** (11 tests) and **self-tested** through the engine. The HUGE page uses Mouse Assistant's pin positions; the HUGE hardware itself has not been connected |
 | Gesture button (hold, swipe, release) | **Unit tested** (16 tests) and **self-tested** with simulated ball movement. Feedback overlay checked in a real screenshot. Not yet tried on the ball |
+| Macros (a control plays a list of steps) | **Unit tested** (core, with a fake runner and clock). Never run in the real app: see Macros, "What is not verified" |
 | Launch at login | Registers and unregisters through the system login-item list (checked). Off until you switch it on in Settings > General |
 | App icon | Layered Icon Composer icon, compiled into the bundle |
 
@@ -108,6 +109,7 @@ overwrites your file: the app logs it and runs on defaults for that session.
   code, for a button you have macro'd to a key such as F13 in Mouse Assistant).
 - **Actions:** `effects` (hold to show), `shortcut` (down on press, up on release, so
   holding the button holds the shortcut), `none` (swallow the button).
+  `macro` plays a macro (`target` is its id; see Macros).
 - **Modifiers:** `command`, `shift`, `option`, `control`, `fn`.
 - **Useful key codes:** Return 36, Space 49, Tab 48, Esc 53, Left 123, Right 124,
   Down 125, Up 126, F13 105, F14 107, F15 113, F16 106, F17 64, F18 79, F19 80, F20 90.
@@ -382,11 +384,15 @@ Sources/RemapperCore/        pure logic, unit tested, no AppKit
   Profiles.swift               per-mouse and per-app binding profiles, resolution
   Gestures.swift               gesture model and stroke recogniser
   Geometry.swift               clamping, radius maths
+  Macros.swift                 the macro file format: PerchMacro, MacroStep, limits, checks, binding lookup
+  MacroPlayback.swift          planner, loop rules, and the scheduler (given a runner and a clock)
 Sources/TrackballRemapper/   the app
   HIDInput.swift               non-seizing IOHIDManager reader
   EventTap.swift               active head-inserted CGEventTap
   Engine.swift                 gate + effects + pointer modes + tap decisions
   ActionRunner.swift           tagged keyboard event posting
+  MacroPlayer.swift            plays macros for real: the runner that posts events, Pause/sleep/quit hooks
+  MacroRecordingSession.swift  the recorder: an event tap, secure-input pause, 2 minute limit
   Overlay/                     per-screen windows, vignette, magnifier, live capture, gesture feedback
   AppDelegate.swift            menu bar, permissions, probe, health timer
 Tests/RemapperCoreTests/
@@ -503,6 +509,41 @@ Everything in the app was built and unit-tested but not tried on a real trackpad
 - Taps wait for the last finger to lift, so they run a moment after the touch, never before.
 - The settings (thresholds and bindings) are per Mac only through Backup & Sync's normal items (`device/trackpad/settings`, `profile/trackpad/...`).
 
+## Macros
+
+A **macro** is a named list of steps (keys, typed text, waits, mouse clicks, scrolls, and any of Perch's ordinary shortcut, system, media, launch, type-text, click and scroll actions) that a control plays when you use it: a mouse button, a wheel notch, or a trackpad gesture. It is a full macro, not one shortcut. The shared file format, which Perch for Windows reads and writes too so a macro made on one is on the other, is `docs/perch-macros-format.md`; the code follows it exactly.
+
+**Making and using one.** Home, **Macros** (next to Backup & Sync). **New** makes one; **Duplicate** and **Delete** do what they say (deleting one that a button still plays leaves that button showing **Macro not found** until you choose another). Each macro has a name, a mode, and a list of steps. Then give a control the action **Run a macro…** (under Launch & Automate in any action list: a mouse button or wheel notch on the Buttons page, or a gesture on the Trackpad page) and choose the macro. The row shows the macro's name, or **Macro not found** in orange if it has gone. A macro cannot be chosen inside a gesture button's swipes or a short/long press, so macros cannot nest.
+
+- **Modes.** *Once per press.* *Repeat while held*: loops while the button is down and finishes the pass it is in when you let go; a wheel notch or gesture has no "held", so it plays once. *Start and stop with each press*: one press starts a loop, the next stops it, straight away. *Repeat a set number of times* (1 to 1000). The pause between repeats is 0 to 60 000 ms and never less than 10 ms in effect. **If it is already playing** (pressing again): ignore it, start again from the top, or stop it (a start-and-stop macro always stops).
+- **Steps.** Press a key (tap, hold or release, by USB key usage, so `0x04` is A and `0xE0` to `0xE7` are the modifiers; choose it from the list or press **Capture** and press the key), type text, wait (10 to 60 000 ms), a mouse button (click once to three times, hold, release; at the current pointer position), scroll (lines, up and right positive), or one of Perch's actions. Rows can be dragged, moved with the arrows, added below, and removed.
+- **Recording.** **Record** listens to the keyboard and **Stop** turns what you pressed into key steps with waits for the gaps (rounded to 10 ms; with **Keep my timing** off, 50 ms between every step). The page shows **Recording…** with how many keys it has heard, never what they were, and nothing is stored until Stop. It stops by itself after 2 minutes. It pauses itself, and says so, while a password field (or any app's Secure Keyboard Entry) has the keyboard, using the same secure-input check as the key-use counter, and records nothing then. It uses an event tap, so it hears keys a window would never see (Command-Space), and swallows them so nothing types into another app; without the Accessibility permission it falls back to hearing only keys pressed inside Perch's window. Mouse clicks are not recorded; add them as steps.
+- **Test.** **Test** waits 3 seconds (so you can switch to the app to try it in), then plays the macro once for real; while it plays the button reads **Running… Stop**. A repeat-while-held macro plays once in a test.
+- **Stop all macros.** On the Macros page and in the menu bar menu (when any macros exist). Pausing Perch (Enabled off), the Mac sleeping, a fast-user-switch, and quitting Perch also stop every macro at once, and every key and mouse button a macro was holding is let go before they return.
+
+**Where macros live.** `config.json`, a top-level `macros` array (the key is absent until you make one), and a binding `{"kind": "macro", "target": "<macro id>"}`. The id is a lower-case UUID that is never reused; ids compare ignoring case. A step whose type Perch does not know, or whose fields it cannot read, is kept exactly as written and skipped when playing, and unknown members on a macro or a step survive a save, so a macro round-trips through Perch untouched. They are in **Backup & Sync** as the item `global/macros`, in the clear, like the plain **Type some text** action (not in a backup's sealed section, which is for a keyboard's own macros), and they are not in History, which tracks each device's own settings and not the global ones.
+
+**Do not put passwords in macros.** Text is stored in plain text in your config and in backups, and the Macros page says so.
+
+**Safety rules (the same on Windows).** A macro never runs the shell action or another macro, whatever a file says (checked when planning and again when posting). Playing happens on a task of its own, never on the thread that reads the mouse, and every event a macro posts is tagged so Perch's own tap ignores it. At most 8 macros play at once; one run ends after 10 minutes; nothing loops faster than every 10 ms. Anything a macro holds stays held across its repeat passes and is let go, last pressed first, only when the whole run ends or is cancelled (finished, stop, toggle off, pause, sleep, quit, the 10 minute cap). The log says only `macro started`, `macro finished` or `macro stopped` with the first 8 characters of the id, never a step, a key or any text. A system or open-an-app step is handed to the main thread and the macro carries on without waiting, so add a **Wait** after one if the next step depends on it.
+
+**The catch: do not go back to an older build.** A build from before macros decodes the action kind strictly, so a config with a `macro` binding makes it fall back to defaults for that run (the real file is set aside, as for any config it cannot read). An older build that does read the file (no `macro` binding) ignores `macros` and drops it the next time it saves. Update every Mac before you use macros.
+
+### Trying it, step by step
+
+1. Open Perch, **Macros**, **New**. Name it "Calculator".
+2. Press **Record**. Press Command-Space (Spotlight should not open, because the recorder swallows it), wait a second, type `calc`, press Return, then press **Stop**. The steps appear: Hold left Command, Press Space, Release left Command, waits, the letters, Return. Check the macro's problems list is empty.
+3. Press **Test**, switch to the desktop within 3 seconds, and watch Spotlight open, type `calc` and launch Calculator.
+4. Bind it to a mouse button: Home, a mouse, Buttons, pick a spare button, Action **Run a macro…**, choose Calculator. Press the button.
+5. Bind it to a trackpad gesture: Home, Trackpad, **Three-finger tap**, **Change…**, **Run a macro…**, Calculator. Tap with three fingers.
+6. Make a second macro that types a letter in TextEdit. Try each mode: **Repeat while held** (hold the button: it types again and again, and stops after the pass when you let go), **Repeat a set number of times**, and **Start and stop with each press**. Try **If it is already playing**: ignore, restart, stop.
+7. While a start-and-stop macro that holds Shift is running, turn **Enabled** off in the menu bar menu: it stops, and Shift is not left down. Try **Stop all macros** in the menu too, and quit Perch while a loop is playing.
+8. Delete a macro that a button plays: the button's row turns orange and says **Macro not found**.
+
+### What is not verified
+
+Everything is built and unit-tested (parsing and round trips of the format, validation, planning and the loop rules, the scheduler through a fake runner and clock, binding resolution, and Backup and Sync), and the engine hook has a `--selftest` section that checks the same flows through the engine with a runner that only writes things down. **None of it has run in the real app.** Specifically not tried: posting the events themselves (modifier keys sent as modifier changes with flags, a key tap with a held modifier, the Unicode text path, mouse clicks and scrolling from a background thread, the Fn and number-pad flags on arrow keys); whether macOS honours a synthetic Command-Space for Spotlight; the recorder's event tap hearing and swallowing system shortcuts, the secure-input pause, the 2 minute stop and the fallback without Accessibility; the Macros page layout and the Test countdown; the picker and the **Macro not found** row; the sleep, session-switch and quit hooks; that **Enabled** off and **Stop all macros** let go of keys in a real run; and the numbers with a real mouse (a held button loop's pace, 8 at once). The self-test section itself has not been run (running it launches the app).
+
 ## Keyboards (VIA / QMK remapping)
 
 A keyboard that speaks VIA (QMK's remapping protocol) shows on Home with a picture drawn from its own key layout, and opens a **Keys** page and a **Macros** page. This replaces the web configurators, including QwertyKeys' CFG site (`cfg.qwertykeys.com`, a VIA fork) for the QK Alice Duo.
@@ -576,9 +617,9 @@ The icon source is `Resources/AppIcon.icon` (Icon Composer format: a bird layer 
 
 ## Backup & Sync
 
-Home, "Backup & Sync". Two separate things that share one set of "items" (global settings, each device's settings, each app profile, device names, and each keyboard's keys, knobs, lighting and Keychron options).
+Home, "Backup & Sync". Two separate things that share one set of "items" (global settings, the Perch macros, each device's settings, each app profile, device names, and each keyboard's keys, knobs, lighting and Keychron options).
 
-**Backup.** A `.perch` file: plain, readable JSON (`format: perch-backup`, versioned, with the app version and the Mac it came from). The default folder is `Apps/Perch` inside the Google Drive account that has an `Apps` folder (next to the other apps' backups), otherwise `~/Documents/Perch Backups`; any folder can be chosen. File names carry the date and time and never replace an existing file. An optional automatic backup runs once a day and keeps the newest N (default 14); only automatic ones are ever pruned. **Macros** can hold passwords, so they are left out unless "Include macros, sealed with a passphrase" is on and there is a passphrase, which seals them (AES-GCM, key from PBKDF2-SHA256, 600,000 rounds); without one they are not in the file at all. The passphrase can be saved in this Mac's Keychain (account `backup-passphrase`; never written to a file or into a backup), and then every backup, including the automatic daily one, seals the macros without asking. Unsaved, you type it for each backup by hand, and the daily backup leaves macros out and says so. Restoring a sealed backup tries the saved passphrase first, then one you type. Losing the passphrase means losing access to the macros in those backups. Restoring shows a preview first (what is added, changed or removed, and a key-by-key diff for keyboards), saves a full copy of your current settings to `safety/` (newest ten kept) and each mouse's History, then applies. The toast offers Undo.
+**Backup.** A `.perch` file: plain, readable JSON (`format: perch-backup`, versioned, with the app version and the Mac it came from). The default folder is `Apps/Perch` inside the Google Drive account that has an `Apps` folder (next to the other apps' backups), otherwise `~/Documents/Perch Backups`; any folder can be chosen. File names carry the date and time and never replace an existing file. An optional automatic backup runs once a day and keeps the newest N (default 14); only automatic ones are ever pruned. **Keyboard macros** (the ones stored in a keyboard) can hold passwords, so they are left out unless "Include macros, sealed with a passphrase" is on and there is a passphrase, which seals them (AES-GCM, key from PBKDF2-SHA256, 600,000 rounds); without one they are not in the file at all. The passphrase can be saved in this Mac's Keychain (account `backup-passphrase`; never written to a file or into a backup), and then every backup, including the automatic daily one, seals the macros without asking. Unsaved, you type it for each backup by hand, and the daily backup leaves macros out and says so. Restoring a sealed backup tries the saved passphrase first, then one you type. Losing the passphrase means losing access to the macros in those backups. Restoring shows a preview first (what is added, changed or removed, and a key-by-key diff for keyboards), saves a full copy of your current settings to `safety/` (newest ten kept) and each mouse's History, then applies. The toast offers Undo.
 
 **Keychain prompts.** The sync password and the backup passphrase are Keychain items (service `Perch`). macOS asks permission when an app it has not seen before reads an item, and an app signed ad hoc (no certificate), as Perch is on this Mac, looks like a new app after every update, so the first read after an update asks once per item (choose Always Allow). Perch keeps that to the minimum (`Keychain.swift`): "is one saved?" is answered from the item's attributes, which never prompt; nothing reads a secret at launch or to draw a page except the sync round that needs the password; a secret is read at most once per launch; if you decline, automatic syncing pauses until you press Sync now instead of asking again; and test copies of Perch (those given their own data folder) use Keychain items of their own and never touch yours. In practice that is one prompt per item per update (not per launch), so the way to keep it rare is to ship updates less often. I tried everything else that looked promising and none of it works: pinning the signing requirement, an accessibility attribute, rewriting the item, an "any application" access list, and signing with a stable self-signed certificate (`scripts/make-dev-cert.sh`, kept for Accessibility-grant stability but not used unless `USE_DEV_CERT=1`). Each build still prompted, because macOS keeps a per-item partition list that is tied to the exact build for code with no Apple Team ID. What would work, untested here: signing with an Apple Development certificate (free through Xcode with an Apple ID), which carries a Team ID; or keeping the secrets outside the Keychain.
 
@@ -589,7 +630,9 @@ Home, "Backup & Sync". Two separate things that share one set of "items" (global
 - Only `https` is accepted (plain `http` only to this Mac, for testing). Redirects are reported, not followed, so the password never follows one.
 - Keyboards are never written to by sync or by a restore. They wait on the page as "Keyboards waiting for you", with the changes listed, and are applied through the same read-back-verified path History uses.
 - Triggers: shortly after you change something (25 s), at launch, after waking, and a cheap conditional check every five minutes. After a failure automatic tries back off (1 minute doubling to 30); "Sync now" always tries.
-- What stays on each Mac: macros, photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, the password. Use the same Perch version on every Mac.
+- What stays on each Mac: a keyboard's own macros, photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, the password. Use the same Perch version on every Mac.
+
+Perch macros (the Macros page) are a different thing and do travel, in the clear, as the item `global/macros`, like the plain "Type some text" action: do not put passwords in them.
 
 Marked **Experimental** in the app. Proven against a local server that enforces ETags and preconditions (first sync, second Mac asking, merge, conflict, lost file, wrong password, refused `http`), and against an in-memory server in the tests (including a write racing another Mac). Not yet run across two real Macs, or against `sync.omalley.biz` itself.
 

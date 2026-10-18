@@ -97,6 +97,8 @@ public struct ButtonRow: Equatable, Sendable {
             self.init(actionID: ActionCatalog.shell, target: a.target ?? "")
         case .typeText:
             self.init(actionID: ActionCatalog.typeText, target: a.target ?? "")
+        case .macro:
+            self.init(actionID: ActionCatalog.macro, target: a.target ?? "")
         case .none:
             self.init(actionID: ActionCatalog.disable)
         case .passthrough:
@@ -157,6 +159,8 @@ public struct ButtonRow: Equatable, Sendable {
             return binding(ActionSpec(.shell, target: target))
         case ActionCatalog.typeText:
             return binding(ActionSpec(.typeText, target: target))
+        case ActionCatalog.macro:
+            return binding(ActionSpec(.macro, target: target), "Run a macro")
         case ActionCatalog.disable:
             return binding(ActionSpec(.none), "Disabled")
         case ActionCatalog.gesture:

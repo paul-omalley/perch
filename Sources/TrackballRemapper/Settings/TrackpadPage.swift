@@ -305,10 +305,11 @@ struct TrackpadPage: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 Text(g.title).perchFont(.body)
-                Text(custom ? r.summary
-                     : source.map { "\(r.summary) · from \(store.name(of: $0))" } ?? "Nothing · left to macOS")
+                let summary = r.summary(macros: store.config.macroList)
+                Text(custom ? summary
+                     : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "Nothing · left to macOS")
                     .perchFont(.caption)
-                    .foregroundStyle(custom ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(r.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.secondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -339,7 +340,7 @@ private struct GestureActionEditor: View {
         Form {
             Section {
                 ActionPicker(row: row, defaultID: ActionCatalog.none, hidden: Self.hidden)
-                ParameterEditor(row: row, globalSlowPercent: 30)
+                ParameterEditor(row: row, globalSlowPercent: 30, macros: store.config.macroList)
             } header: {
                 Text(gesture.title)
             } footer: {
@@ -363,6 +364,12 @@ private struct GestureActionEditor: View {
         }
         if [ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText].contains(row.actionID) && row.target.isEmpty {
             return "Fill in the field above. Until you do, this gesture does nothing."
+        }
+        if row.actionID == ActionCatalog.macro && row.target.isEmpty {
+            return "Choose a macro above. Until you do, this gesture does nothing."
+        }
+        if row.actionID == ActionCatalog.macro {
+            return "Plays the macro once each time the gesture happens. A repeat-while-held macro plays once, because a gesture is over in an instant."
         }
         if store.config.isCustomised(gesture.trigger, in: store.scope) {
             return "macOS's own gesture, if it has one, still happens as well."

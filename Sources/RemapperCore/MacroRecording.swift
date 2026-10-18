@@ -13,9 +13,22 @@ public enum MacKeys {
         122: 0x3A, 120: 0x3B, 99: 0x3C, 118: 0x3D, 96: 0x3E, 97: 0x3F, 98: 0x40, 100: 0x41, 101: 0x42, 109: 0x43, 103: 0x44, 111: 0x45,
         115: 0x4A, 116: 0x4B, 117: 0x4C, 119: 0x4D, 121: 0x4E, 124: 0x4F, 123: 0x50, 125: 0x51, 126: 0x52,
         59: 0xE0, 56: 0xE1, 58: 0xE2, 55: 0xE3, 62: 0xE4, 60: 0xE5, 61: 0xE6, 54: 0xE7,
+        // F13 to F20, Help, and the number pad.
+        105: 0x68, 107: 0x69, 113: 0x6A, 106: 0x6B, 64: 0x6C, 79: 0x6D, 80: 0x6E, 90: 0x6F, 114: 0x49,
+        71: 0x53, 75: 0x54, 67: 0x55, 78: 0x56, 69: 0x57, 76: 0x58,
+        83: 0x59, 84: 0x5A, 85: 0x5B, 86: 0x5C, 87: 0x5D, 88: 0x5E, 89: 0x5F, 91: 0x60, 92: 0x61, 82: 0x62, 65: 0x63, 81: 0x67,
     ]
 
     public static func usage(forMacKeyCode code: UInt16) -> UInt16? { table[code] }
+
+    private static let reverse: [UInt16: UInt16] = Dictionary(table.map { ($0.value, $0.key) }, uniquingKeysWith: { first, _ in first })
+
+    /// The Mac virtual key code that types a USB keyboard usage: the other way round from `usage(forMacKeyCode:)`. Nil for a
+    /// usage the Mac table does not have, which a macro skips.
+    public static func macKeyCode(forUsage usage: Int) -> UInt16? {
+        guard (0...0xFFFF).contains(usage) else { return nil }
+        return reverse[UInt16(usage)]
+    }
 
     /// Is this usage a modifier (Ctrl, Shift, Alt or Cmd, either side)?
     public static func isModifier(_ usage: UInt16) -> Bool { (0xE0...0xE7).contains(usage) }
@@ -85,5 +98,34 @@ public struct MacroRecorder: Sendable {
         // Anything still held when recording stopped is let go, so the macro cannot leave a key stuck.
         for u in held.sorted() { out.append(.up(u)) }
         return out
+    }
+}
+
+public extension MacroRecorder {
+    /// What was recorded as macro steps: every press and release as a `key` step, with `wait` steps for the gaps. With `keepTiming`
+    /// the gaps are the real ones, rounded to 10 ms (a gap under 10 ms makes no wait, and one over a minute is split into several);
+    /// without it every step is 50 ms after the one before. Anything still held when recording stopped is let go at the end, and
+    /// there are never more steps than a macro may have.
+    func macroSteps(keepTiming: Bool, fixedGapMs: Int = 50) -> [MacroStep] {
+        var out: [MacroStep] = []
+        var previous: Double?
+        func wait(_ ms: Int) {
+            var left = ms
+            while left >= MacroLimits.minWaitMilliseconds {
+                let chunk = min(left, MacroLimits.maxWaitMilliseconds)
+                out.append(.wait(chunk)); left -= chunk
+            }
+        }
+        var down = Set<UInt16>()
+        for e in events {
+            if let previous {
+                if keepTiming { wait(Int(((e.time - previous) * 1000 / 10).rounded()) * 10) } else { wait(fixedGapMs) }
+            }
+            out.append(.key(Int(e.usage), e.isDown ? .down : .up))
+            if e.isDown { down.insert(e.usage) } else { down.remove(e.usage) }
+            previous = e.time
+        }
+        for u in down.sorted() { out.append(.key(Int(u), .up)) }
+        return Array(out.prefix(MacroLimits.maxSteps))
     }
 }

@@ -24,14 +24,14 @@ struct KeyboardMacrosPage: View {
 }
 
 /// One step while it is being edited. The id keeps a row steady as steps move.
-private struct MacroStep: Identifiable, Equatable {
+private struct DraftMacroStep: Identifiable, Equatable {
     let id = UUID()
     var action: MacroAction
 }
 
 private struct BoardMacros: View {
     @ObservedObject var board: KeyboardBoard
-    @State private var drafts: [[MacroStep]] = []
+    @State private var drafts: [[DraftMacroStep]] = []
     @State private var selected = 0
     @State private var message: String?
     @State private var recording = false
@@ -79,7 +79,7 @@ private struct BoardMacros: View {
     private func syncFromBoard() {
         let macros = board.macros
         guard !macros.isEmpty else { return }
-        drafts = macros.map { $0.map { MacroStep(action: $0) } }
+        drafts = macros.map { $0.map { DraftMacroStep(action: $0) } }
         selected = min(selected, drafts.count - 1)
     }
 
@@ -197,7 +197,7 @@ private struct BoardMacros: View {
 
     // MARK: Actions
 
-    private func add(_ action: MacroAction) { drafts[selected].append(MacroStep(action: action)) }
+    private func add(_ action: MacroAction) { drafts[selected].append(DraftMacroStep(action: action)) }
 
     private func save() {
         message = nil
@@ -246,7 +246,7 @@ private struct BoardMacros: View {
 // MARK: - One step
 
 private struct StepRow: View {
-    @Binding var step: MacroStep
+    @Binding var step: DraftMacroStep
     let remove: () -> Void
 
     var body: some View {
@@ -295,7 +295,7 @@ private struct StepRow: View {
 }
 
 /// A key in a macro: shows its name, and opens a grid of keys to change it.
-private struct MacroKeyButton: View {
+struct MacroKeyButton: View {
     let code: UInt16
     let pick: (UInt16) -> Void
     @State private var open = false

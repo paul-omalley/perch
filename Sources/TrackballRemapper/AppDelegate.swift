@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         lastDeviceSettings = store.config.deviceSettings      // devices get theirs as they connect; only later changes are re-sent
         lastDivertInputs = DivertInputs(bindings: store.config.bindings, profiles: store.config.profiles, invertThumbWheel: store.config.deviceSettings.compactMapValues { $0.invertThumbWheel })
         engine = Engine(config: config)
+        MacroPlayer.shared.isAllowed = { [weak self] in self?.engine.isActive ?? false }      // nothing starts while paused or probing
         installStoreCallback()
         // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
         MainActor.assumeIsolated {
@@ -881,6 +882,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let enabled = item("Enabled", #selector(toggleEnabled))
         enabled.state = engine.enabled ? .on : .off
         menu.addItem(enabled)
+        if !config.macroList.isEmpty {
+            let stop = item("Stop all macros", #selector(stopAllMacros), symbol: "stop.circle")
+            stop.isEnabled = !MacroPlayer.shared.running.isEmpty
+            menu.addItem(stop)
+        }
         let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
         settings.keyEquivalent = ","
         menu.addItem(settings)
@@ -971,6 +977,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func toggleEnabled() {
         engine.enabled.toggle()
+    }
+
+    /// Stops every macro that is playing and lets go of every key and button they hold.
+    @objc private func stopAllMacros() {
+        MacroPlayer.shared.stopAll()
+        flash("Macros stopped")
     }
 
     /// The welcome window doubles as the permissions checklist.

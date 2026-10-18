@@ -22,6 +22,10 @@ struct HomeView: View {
                             .perchFont(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
+                    Button { nav.openMacros() } label: {
+                        Label("Macros", systemImage: "list.bullet.rectangle")
+                    }
+                    .help("Make macros: lists of keys, text, clicks and waits that a button or gesture can play")
                     Button { nav.openBackup() } label: {
                         Label("Backup & Sync", systemImage: "arrow.triangle.2.circlepath")
                     }

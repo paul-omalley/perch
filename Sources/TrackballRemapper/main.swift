@@ -205,12 +205,13 @@ MainActor.assumeIsolated {
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
         delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
     }
-    // --page home|general|settings|buttons|effects (the last three need --device, or --scope-device).
+    // --page home|general|backup|macros|settings|buttons|effects (the last three need --device, or --scope-device).
     if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
         let name = CommandLine.arguments[i + 1]
         if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
         if name == "general" { SettingsNavigation.initialGeneral = true }
         if name == "backup" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialBackup = true }
+        if name == "macros" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialMacros = true }
         if name == "home" || name == "devices" { SettingsNavigation.initialDevice = nil }
     }
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-overlay"), i + 1 < CommandLine.arguments.count {

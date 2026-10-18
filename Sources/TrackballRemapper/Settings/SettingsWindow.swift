@@ -113,7 +113,7 @@ final class SettingsWindowController {
         toolbarDelegate?.update(inWorkspace: inWorkspace, onHome: device == nil && !general, buttons: inWorkspace && page == .buttons,
                                 scoped: inWorkspace && (page == .buttons || page == .trackpad), in: w.toolbar)
 
-        if general { w.subtitle = nav.showingBackup ? "Backup & Sync" : "Perch Settings" }
+        if general { w.subtitle = nav.showingMacros ? "Macros" : (nav.showingBackup ? "Backup & Sync" : "Perch Settings") }
         else if let device {
             let ball = LinkedDevices.isTrackballPage(page, in: device) ? " · \(LinkedDevices.trackballHeading)" : ""
             w.subtitle = "\(device.title)\(ball) · \(page.title)"

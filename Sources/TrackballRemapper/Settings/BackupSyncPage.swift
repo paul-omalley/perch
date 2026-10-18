@@ -254,8 +254,8 @@ struct BackupSyncPage: View {
     private var travelsCard: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 8) {
-                Text("**Travels:** your button actions and gestures, effects, per-app profiles, each device's settings, device names, and each keyboard's keys, knobs, lighting and Keychron options.")
-                Text("**Stays on each Mac:** macros (unless sealed in a backup), photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, and the sync password.")
+                Text("**Travels:** your button actions and gestures, effects, per-app profiles, each device's settings, device names, each keyboard's keys, knobs, lighting and Keychron options, and the macros on the Macros page. Those macros travel in plain text, like the Type some text action, so keep passwords out of them.")
+                Text("**Stays on each Mac:** a keyboard's own macros (unless sealed in a backup), photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, and the sync password.")
                 Text("**Keyboards** are never written to by sync or restore. They wait here until you apply them.")
                 Text("Use the same version of Perch on every Mac. The backup and sync files are plain JSON, so another app could read them one day.")
             }

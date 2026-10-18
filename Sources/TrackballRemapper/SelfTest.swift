@@ -74,6 +74,7 @@ final class SelfTest {
         await gestures()
         await pressStyles()
         await trackpad()
+        await macros()
         await incomplete()
     }
 
@@ -607,6 +608,135 @@ final class SelfTest {
         e.cancelEverything()
         loose.cancelEverything()
         try? await Task.sleep(nanoseconds: 300_000_000)
+    }
+
+    // MARK: Macros
+
+    /// Stands in for the real runner, so these checks send no input at all: they see what a macro asked for, not what it did.
+    private final class WrittenDownMacroRunner: MacroRunner {
+        private let lock = NSLock()
+        private var all: [MacroOp] = []
+        func perform(_ op: MacroOp) { lock.lock(); all.append(op); lock.unlock() }
+        var ops: [MacroOp] { lock.lock(); defer { lock.unlock() }; return all }
+        func clear() { lock.lock(); all.removeAll(); lock.unlock() }
+    }
+
+    private func macros() async {
+        let runner = WrittenDownMacroRunner()
+        MacroPlayer.runnerFactory = { runner }
+        defer { MacroPlayer.shared.stopAll(); MacroPlayer.runnerFactory = { MacroEventRunner() } }
+        func settle(_ seconds: Double = 0.4) async { try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000)) }
+
+        // The model: a macro with a step and a member this version does not know comes out of the config file as it went in.
+        let unknown = (try? JSONDecoder().decode(MacroStep.self, from: Data(#"{"type":"zoom","by":2}"#.utf8))) ?? .wait(10)
+        let spotlight = PerchMacro(id: "selftest-spotlight", name: "Spotlight calc", ifRunning: .restart, steps: [
+            .key(0xE3, .down), .key(0x2C), .key(0xE3, .up), .wait(20), .text("calc"), .key(0x28), unknown])
+        var cfg = config([bind(bit3, ActionSpec(.macro, target: spotlight.id))])
+        cfg.macroList = [spotlight]
+        let reread = (try? ConfigStore.decode(ConfigStore.encode(cfg))) ?? AppConfig(bindings: [])
+        check("Macros: a macro, with a step Perch does not know, survives the config file", reread == cfg && !reread.macroList[0].steps[6].isKnown)
+
+        // The planner.
+        let expected: [MacroOp] = [.key(usage: 0xE3, down: true), .key(usage: 0x2C, down: true), .key(usage: 0x2C, down: false), .key(usage: 0xE3, down: false),
+                                   .wait(ms: 20), .text("calc"), .key(usage: 0x28, down: true), .key(usage: 0x28, down: false)]
+        check("Macros: the steps become the operations they say, and the step Perch does not know is skipped", MacroPlanner.pass(spotlight) == expected)
+        check("Macros: a binding finds its macro, and a missing one is 'Macro not found'",
+              cfg.resolveMacro(cfg.bindings[0].action).macro?.id == spotlight.id
+                && cfg.resolveMacro(ActionSpec(.macro, target: "gone")).title == "Macro not found")
+
+        // A button bound to it, through the engine, with the fake runner.
+        let e = Engine(config: cfg)
+        e.frontmostApp = nil
+        runner.clear()
+        e.trigger(bit3, down: true); e.trigger(bit3, down: false)
+        await settle()
+        check("Macros: a bound button plays its macro through the runner", runner.ops == expected.filter { if case .wait = $0 { return false } else { return true } },
+              "\(runner.ops)")
+
+        // One that is not there.
+        var flashed = ""
+        var lost = config([bind(bit3, ActionSpec(.macro, target: "gone"))])
+        lost.macroList = [spotlight]
+        let missing = Engine(config: lost)
+        missing.onFlash = { flashed = $0 }
+        runner.clear()
+        missing.trigger(bit3, down: true); missing.trigger(bit3, down: false)
+        await settle(0.2)
+        check("Macros: a binding whose macro is missing plays nothing and says so", runner.ops.isEmpty && flashed == "Macro not found", "\(flashed)")
+
+        // Repeat while held: loops while the button is down, finishes the pass when it is let go, and holds nothing.
+        let loop = PerchMacro(id: "selftest-loop", name: "Loop", mode: .repeatWhileHeld, steps: [.key(0xE1, .down), .key(0x04), .wait(40), .key(0xE1, .up)])
+        var held = config([bind(bit3, ActionSpec(.macro, target: loop.id))])
+        held.macroList = [loop]
+        let h = Engine(config: held)
+        runner.clear()
+        h.trigger(bit3, down: true)
+        await settle(0.3)
+        h.trigger(bit3, down: false)
+        await settle(0.3)
+        let heldOps = runner.ops
+        let downs = heldOps.filter { $0 == .key(usage: 0x04, down: true) }.count
+        check("Macros: a repeat-while-held macro loops while the button is down", downs >= 3, "\(downs) passes")
+        await settle(0.2)
+        check("Macros: letting go ends the loop at the end of a pass, with nothing held",
+              runner.ops.count == heldOps.count && runner.ops.last == .key(usage: 0xE1, down: false) && !MacroPlayer.shared.isRunning(loop.id))
+
+        // Pause stops it and lets go.
+        let sticky = PerchMacro(id: "selftest-toggle", name: "Toggle", mode: .toggle, steps: [.key(0xE1, .down), .wait(60_000)])
+        var tog = config([bind(bit3, ActionSpec(.macro, target: sticky.id))])
+        tog.macroList = [sticky]
+        let t = Engine(config: tog)
+        runner.clear()
+        t.trigger(bit3, down: true); t.trigger(bit3, down: false)
+        await settle(0.2)
+        check("Macros: a toggle macro starts on one press", MacroPlayer.shared.isRunning(sticky.id) && runner.ops == [.key(usage: 0xE1, down: true)])
+        t.enabled = false
+        check("Macros: pausing Perch stops it and lets go of what it held, at once",
+              runner.ops.last == .key(usage: 0xE1, down: false))
+        await settle(0.2)
+        check("Macros: nothing is left running after a pause", !MacroPlayer.shared.isRunning(sticky.id))
+        runner.clear()
+        t.trigger(bit3, down: true)
+        await settle(0.2)
+        check("Macros: nothing starts while Perch is paused", runner.ops.isEmpty)
+
+        // A wheel notch and a trackpad gesture have no held, so a repeat-while-held macro plays once.
+        var notch = config([bind(Trigger(.wheel, WheelDirection.up.rawValue), ActionSpec(.macro, target: loop.id))])
+        notch.macroList = [loop]
+        let w = Engine(config: notch)
+        runner.clear()
+        w.wheel(.up)
+        await settle(0.4)
+        check("Macros: a wheel notch plays a repeat-while-held macro once", runner.ops.filter { $0 == .key(usage: 0x04, down: true) }.count == 1, "\(runner.ops)")
+        var pad = config([])
+        pad.setOwnBindings([bind(TrackpadGesture.threeFingerTap.trigger, ActionSpec(.macro, target: loop.id))], in: BindingScope(device: .trackpad))
+        pad.macroList = [loop]
+        let p = Engine(config: pad)
+        p.frontmostApp = nil
+        runner.clear()
+        p.trackpadGesture(.threeFingerTap)
+        await settle(0.4)
+        check("Macros: a trackpad gesture plays its macro, once", runner.ops.filter { $0 == .key(usage: 0x04, down: true) }.count == 1, "\(runner.ops)")
+
+        // A macro never runs inside a gesture button's swipe or a short/long press, so macros cannot chain.
+        var nested = config([bind(bit3, ActionSpec(.gesture, gesture: GestureSpec(showFeedback: false, actions: ["tap": ActionSpec(.macro, target: spotlight.id)])))])
+        nested.macroList = [spotlight]
+        let n = Engine(config: nested)
+        runner.clear()
+        n.trigger(bit3, down: true); n.trigger(bit3, down: false)
+        await settle(0.3)
+        check("Macros: a macro inside a gesture button does not run", runner.ops.isEmpty, "\(runner.ops)")
+
+        // Never a shell command, whatever the file says.
+        let sneaky = PerchMacro(id: "selftest-sneaky", name: "Sneaky", steps: [.action(ActionSpec(.shell, target: "touch /tmp/perch-selftest-should-not-exist")), .action(ActionSpec(.macro, target: spotlight.id)), .key(0x04)])
+        var sn = config([bind(bit3, ActionSpec(.macro, target: sneaky.id))])
+        sn.macroList = [sneaky]
+        let s = Engine(config: sn)
+        runner.clear()
+        s.trigger(bit3, down: true); s.trigger(bit3, down: false)
+        await settle(0.3)
+        check("Macros: a shell command or another macro as a step is never run",
+              runner.ops == [.key(usage: 0x04, down: true), .key(usage: 0x04, down: false)], "\(runner.ops)")
     }
 
     private func incomplete() async {

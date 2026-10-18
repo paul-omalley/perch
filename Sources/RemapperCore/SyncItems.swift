@@ -45,7 +45,7 @@ public struct RegistryItem: Codable, Equatable, Sendable {
 /// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
 /// history snapshots (they would grow without limit); and the sync password.
 public enum SyncItems {
-    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings"]
+    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros"]
 
     public static func profileKey(_ p: BindingProfile) -> String { "profile/\(p.device?.rawValue ?? "any")/\(p.app ?? "any")" }
 
@@ -55,6 +55,9 @@ public enum SyncItems {
         func put(_ key: String, _ value: some Encodable) { if let v = try? JSONValue.of(value) { out[key] = v } }
         put("global/gate", config.gate); put("global/effects", config.effects); put("global/pointerSpeed", config.pointerSpeed)
         put("global/scroll", config.scroll); put("global/bindings", config.bindings)
+        // Macros travel with the settings in the clear, the way the plain "Type some text" action does, so a backup or a sync holds
+        // whatever text they type. They are never put in a backup's sealed section, which is for keyboard macros.
+        put("global/macros", config.macroList)
         for (id, s) in config.deviceSettings where !s.isEmpty { put("device/\(id)/settings", s) }
         for (id, o) in config.deviceOverrides where !o.isEmpty { put("device/\(id)/overrides", o) }
         for p in config.profiles { put(profileKey(p), p) }
@@ -72,6 +75,7 @@ public enum SyncItems {
         if let v = read("global/pointerSpeed", PointerSpeedSettings.self) { config.pointerSpeed = v }
         if let v = read("global/scroll", ScrollSettings.self) { config.scroll = v }
         if let v = read("global/bindings", [ButtonBinding].self) { config.bindings = v }
+        if let v = read("global/macros", [PerchMacro].self) { config.macroList = v }
         var settings: [String: DeviceSettings] = [:], overrides: [String: DeviceOverrides] = [:], profiles: [BindingProfile] = []
         for (key, value) in items.sorted(by: { $0.key < $1.key }) {
             let parts = key.split(separator: "/", maxSplits: 2).map(String.init)
@@ -109,6 +113,7 @@ public enum SyncItems {
             case "effects": return "Effects (all mice)"
             case "pointerSpeed": return "Slow pointer (all mice)"
             case "scroll": return "Scroll mode (all mice)"
+            case "macros": return "Macros (all devices)"
             default: return "Shared button settings"
             }
         case "device":

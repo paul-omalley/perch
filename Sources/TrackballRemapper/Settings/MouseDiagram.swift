@@ -177,7 +177,7 @@ struct MouseDiagram: View {
                                 size: c.isWheel ? layout.wheelPin : layout.buttonPin,
                                 isSelected: selected == c.trigger,
                                 isCustom: store.config.isCustomised(c.trigger, in: store.scope),
-                                summary: store.config.row(for: c.trigger, in: store.scope).summary)
+                                summary: store.config.row(for: c.trigger, in: store.scope).summary(macros: store.config.macroList))
                         .position(pin(c))
                         dragHandle(c, pin: pin(c), unplace: unplace)
                       }
