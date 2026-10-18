@@ -204,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         tap.handler = { [weak self] type, event in self?.engine.tapEvent(type: type, event: event) ?? false }
 
-        logPermissions()
+        logPermissions(accessibility: Permissions.accessibility, inputMonitoring: Permissions.inputMonitoring, screenRecording: Permissions.screenRecording)
         hid.start()
         logitech.start()
         standardMouse.start()
@@ -568,10 +568,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Log permission state at launch and whenever it changes, so a missing grant
     /// shows up in the log instead of needing a guess.
-    private func logPermissions() {
-        let line = "permissions: accessibility=\(Permissions.accessibility ? "granted" : "NOT granted"), "
-            + "inputMonitoring=\(Permissions.describe(Permissions.inputMonitoring)), "
-            + "screenRecording=\(Permissions.screenRecording ? "granted" : "NOT granted"), "
+    private func logPermissions(accessibility: Bool, inputMonitoring: IOHIDAccessType, screenRecording: Bool) {
+        let line = "permissions: accessibility=\(accessibility ? "granted" : "NOT granted"), "
+            + "inputMonitoring=\(Permissions.describe(inputMonitoring)), "
+            + "screenRecording=\(screenRecording ? "granted" : "NOT granted"), "
             + "tap=\(tap.isRunning ? "running" : "not running")"
         if line != lastPermissionLine {
             lastPermissionLine = line
@@ -579,15 +579,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    private func health() {
-        defer { logPermissions() }
-        store.logitechSummaries = logitech.summaries
-        store.gHubRunning = LogitechService.gHubRunning()
-        let optionsPlus = LogitechService.optionsPlusRunning()
-        if optionsPlus != store.optionsPlusRunning {
-            store.optionsPlusRunning = optionsPlus
-            if optionsPlus { Log.info("warning: Logi Options+ is running; it takes over the same Logitech buttons as Perch") }
+    // What the slow checks last found. They run off the main thread (see `refreshSlowChecks`).
+    private var knownAccessibility = Permissions.accessibility
+    private var knownInputMonitoring = Permissions.inputMonitoring
+    private var slowChecksBusy = false
+
+    /// Checks that can take a while: looking for Options+ and G HUB (a `pgrep` process each) and asking macOS about the three permissions.
+    /// The event tap runs on the main thread, so anything slow done there stalls every mouse movement (worst when the Mac is busy), and this
+    /// used to run there every 3 seconds. Now it runs on a background queue and the answers are applied on the main thread.
+    private func refreshSlowChecks() {
+        guard !slowChecksBusy else { return }
+        slowChecksBusy = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let gHub = LogitechService.gHubRunning()
+            let optionsPlus = LogitechService.optionsPlusRunning()
+            let accessibility = Permissions.accessibility, input = Permissions.inputMonitoring, screen = Permissions.screenRecording
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.slowChecksBusy = false
+                self.knownAccessibility = accessibility; self.knownInputMonitoring = input
+                self.store.gHubRunning = gHub
+                if optionsPlus != self.store.optionsPlusRunning {
+                    self.store.optionsPlusRunning = optionsPlus
+                    if optionsPlus { Log.info("warning: Logi Options+ is running; it takes over the same Logitech buttons as Perch") }
+                }
+                self.logPermissions(accessibility: accessibility, inputMonitoring: input, screenRecording: screen)
+            }
         }
+    }
+
+    private func health() {
+        refreshSlowChecks()
+        store.logitechSummaries = logitech.summaries
         let assistant = MouseAssistant.isRunning
         if assistant != store.mouseAssistantRunning {
             store.mouseAssistantRunning = assistant
@@ -602,11 +625,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             : "Waiting for Input Monitoring"
         if tap.isRunning {
             tap.ensureEnabled()
-        } else if Permissions.accessibility {
+        } else if knownAccessibility {
             tap.stop()
             tap.start()
         }
-        if !hid.isOpen, Permissions.inputMonitoring == kIOHIDAccessTypeGranted {
+        if !hid.isOpen, knownInputMonitoring == kIOHIDAccessTypeGranted {
             Log.info("Input Monitoring now granted; reopening HID")
             hid.restart()
         }
