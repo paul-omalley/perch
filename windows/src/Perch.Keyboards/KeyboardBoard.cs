@@ -181,6 +181,7 @@ internal sealed class KeyboardBoard : IDisposable
                     State = state;
                     LayoutOptions = Definition.SelectedOptions(state.LayoutOptionsValue);
                     KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
+                    RememberKeys();
                     Macros = state.MacroBytes == null ? new List<List<MacroAction>>() : ViaMacros.Decode(state.MacroBytes, state.MacroCount);
                     Loading = false; Problem = null; Progress = 1;
                     Raise(BoardChange.Loaded);
@@ -266,6 +267,12 @@ internal sealed class KeyboardBoard : IDisposable
         return row < 0 ? (State.Encoders.TryGetValue(new EncoderSlot(layer, -1 - row, col == 1), out var c) ? c : null) : State.Keymap.Code(layer, row, col);
     }
 
+    /// <summary>Keep the keys as last read, so the keyboard can still be looked at when it is on Bluetooth or unplugged.</summary>
+    private void RememberKeys()
+    {
+        if (State != null) KeyboardDefinitions.SaveLastKeys(host.DataDir, VendorId, ProductId, State.Keymap, LayoutOptions);
+    }
+
     /// <summary>Change one key (or knob turn). Written to the keyboard at once, the way VIA does it, then read back; a copy of every key is saved before the first change.</summary>
     public void SetKey(int layer, int row, int col, ushort code, bool recordUndo = true, bool joined = false)
     {
@@ -291,6 +298,7 @@ internal sealed class KeyboardBoard : IDisposable
                     if (row < 0) st.Encoders[new EncoderSlot(layer, -1 - row, col == 1)] = code; else st.Keymap.Set(code, layer, row, col);
                     if (recordUndo) undo.Push((layer, row, col, old.Value, joined));
                     Tell(null);
+                    RememberKeys();
                     Raise(BoardChange.Keys);
                 }
                 else
@@ -653,8 +661,11 @@ internal sealed class KeyboardBoard : IDisposable
     // PERCH_FAKE_KEYCHRON_OS makes any four-layer board act like a Keychron (live layer 2, Windows) so the page can be tried without one.
     private static bool FakeOs => Environment.GetEnvironmentVariable("PERCH_FAKE_KEYCHRON_OS") != null;
 
-    /// <summary>True for a Keychron that reports its default layer and has the four layers (Mac, Mac Fn, Windows, Windows Fn).</summary>
-    public bool HasOsLayers => (FakeOs || Keychron?.Features.HasFlag(KeychronProtocol.Features.DefaultLayer) == true) && (State?.LayerCount ?? 0) >= 4;
+    /// <summary>True for a Keychron with the four layers (Mac, Mac Fn, Windows, Windows Fn).</summary>
+    // A Keychron whose firmware does not answer the default-layer question (the Q13 Pro as shipped does not) still has the two sets of layers, so the tools also
+    // switch on for a Keychron with four layers and Keychron's own Option and Command keycodes in its definition.
+    public bool HasOsLayers => (State?.LayerCount ?? 0) >= 4
+        && (FakeOs || Keychron?.Features.HasFlag(KeychronProtocol.Features.DefaultLayer) == true || (IsKeychron && MacModifiers.Count > 0));
 
     public string LayerTitle(int layer)
     {

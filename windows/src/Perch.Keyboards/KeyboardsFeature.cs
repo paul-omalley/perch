@@ -140,7 +140,9 @@ public sealed class KeyboardsFeature : IPerchFeature
     {
         List<Entry> all;
         lock (gate) all = entries.Values.OrderBy(e => e.Title).ToList();
-        return all.Select(e => new DeviceInfo
+        var present = all.Select(e => e.Kind).ToHashSet();
+        var remembered = RememberedNotPresent(present);
+        return remembered.Concat(all.Select(e => new DeviceInfo
         {
             Kind = e.Kind, Title = e.Title, Class = DeviceClass.Keyboard, Feature = Id,
             PointerKind = ViaDefinitionImport.IdsOfKind(e.Kind) is { } ids ? ViaDefinitionImport.PointerKindFor(ids.VendorId, ids.ProductId) : null,
@@ -148,7 +150,27 @@ public sealed class KeyboardsFeature : IPerchFeature
             Art = e.Board == null ? null : ArtFor(e.Board.Definition, e.Board),
             Status = e.Board == null ? "Needs a definition" : "Connected",
             Tone = e.Board == null ? StatusTone.Warning : StatusTone.Good,
-        }).ToList();
+        })).ToList();
+    }
+
+    /// <summary>Keyboards read before that are not on a cable now (on Bluetooth, or unplugged): listed so their last-known keys can still be looked at.</summary>
+    private List<DeviceInfo> RememberedNotPresent(HashSet<string> present)
+    {
+        var list = new List<DeviceInfo>();
+        if (host == null) return list;
+        foreach (var (vid, pid) in KeyboardDefinitions.RememberedKeyboards(host.DataDir))
+        {
+            var kind = ViaDefinitionImport.Kind(vid, pid);
+            if (present.Contains(kind) || KeyboardDefinitions.Find(host.DataDir, vid, pid) is not { } found) continue;
+            var title = ViaDefinitionImport.DisplayName(vid, pid, found.Definition.Name);
+            DeviceKinds.RegisterTitle(kind, title);
+            list.Add(new DeviceInfo
+            {
+                Kind = kind, Title = title, Class = DeviceClass.Keyboard, Feature = Id,
+                Subtitle = "Not on a cable now. Showing the keys as last read.", Status = "Not connected by cable", Tone = StatusTone.Neutral,
+            });
+        }
+        return list;
     }
 
     /// <summary>
@@ -171,7 +193,14 @@ public sealed class KeyboardsFeature : IPerchFeature
         if (host == null || device.Feature != Id && !device.Kind.StartsWith("kbd-", StringComparison.Ordinal)) yield break;
         Entry? entry;
         lock (gate) entries.TryGetValue(device.Kind, out entry);
-        if (entry == null) yield break;
+        if (entry == null)
+        {
+            // Not on a cable now: its last-known keys, read only, if Perch has read it before.
+            if (ViaDefinitionImport.IdsOfKind(device.Kind) is { } ids && KeyboardDefinitions.LoadLastKeys(host.DataDir, ids.VendorId, ids.ProductId) is { } last
+                && KeyboardDefinitions.Find(host.DataDir, ids.VendorId, ids.ProductId) is { } located)
+                yield return new LastKnownKeysPage(located.Definition, last, ids.VendorId);
+            yield break;
+        }
         if (entry.Board == null)
         {
             yield return new DefinitionPage(this, entry.Info, entry.Title);

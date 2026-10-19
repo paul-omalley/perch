@@ -96,6 +96,60 @@ internal static class KeyboardDefinitions
         catch (Exception e) { Log.Warn($"Could not remember the keyboard's {name} choice: " + e.Message); }
     }
 
+    // ---- the last keys read from a keyboard, so it can still be looked at when it is on Bluetooth or unplugged
+
+    public sealed record LastKeys(ViaKeymap Keymap, List<int> Options, DateTime Saved);
+
+    private static string LastKeysFile(string dataDir, int vendorId, int productId) =>
+        Path.Combine(dataDir, "keyboard-state", ViaDefinitionImport.FileKey(vendorId, productId) + ".last-keys");
+
+    /// <summary>Keep the keys as they were last read (and the layout option), a small text file: a header line, then the keymap as base64.</summary>
+    public static void SaveLastKeys(string dataDir, int vendorId, int productId, ViaKeymap map, IReadOnlyList<int> options)
+    {
+        try
+        {
+            var path = LastKeysFile(dataDir, vendorId, productId);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, $"{map.Layers} {map.Rows} {map.Cols} {string.Join(",", options)} {DateTime.UtcNow.Ticks}\n{Convert.ToBase64String(map.ToBytes())}\n");
+        }
+        catch (Exception e) { Log.Warn("Could not remember the keyboard's keys: " + e.Message); }
+    }
+
+    public static LastKeys? LoadLastKeys(string dataDir, int vendorId, int productId)
+    {
+        try
+        {
+            var path = LastKeysFile(dataDir, vendorId, productId);
+            if (!File.Exists(path)) return null;
+            var lines = File.ReadAllLines(path);
+            var head = lines[0].Split(' ');
+            var map = ViaKeymap.FromBytes(int.Parse(head[0]), int.Parse(head[1]), int.Parse(head[2]), Convert.FromBase64String(lines[1]));
+            if (map == null) return null;
+            var options = head[3].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
+            return new LastKeys(map, options, new DateTime(long.Parse(head[4]), DateTimeKind.Utc));
+        }
+        catch (Exception) { return null; }
+    }
+
+    /// <summary>Every keyboard whose keys Perch has read before, as (vendor, product) ids.</summary>
+    public static List<(int VendorId, int ProductId)> RememberedKeyboards(string dataDir)
+    {
+        var found = new List<(int, int)>();
+        try
+        {
+            var dir = Path.Combine(dataDir, "keyboard-state");
+            if (!Directory.Exists(dir)) return found;
+            foreach (var file in Directory.GetFiles(dir, "*.last-keys"))
+            {
+                var name = Path.GetFileNameWithoutExtension(file);       // 3434-06d0
+                if (name.Length == 9 && int.TryParse(name[..4], System.Globalization.NumberStyles.HexNumber, null, out var v)
+                    && int.TryParse(name[5..], System.Globalization.NumberStyles.HexNumber, null, out var p)) found.Add((v, p));
+            }
+        }
+        catch (Exception) { }
+        return found;
+    }
+
     public static LocatedDefinition? Find(string dataDir, int vendorId, int productId)
     {
         try

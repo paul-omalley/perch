@@ -108,10 +108,13 @@ internal sealed class KeysPage : BoardPage
 
     private UIElement OsLayers()
     {
-        if (!openedOnLive && Board.LiveDefaultLayer is int live) { layer = live; openedOnLive = true; }
+        // Open on the live layer; when the board cannot say, on the layers for this computer (Windows layers here).
+        if (!openedOnLive) { layer = Board.LiveDefaultLayer ?? 2; openedOnLive = true; }
         var rows = new List<UIElement>();
         if (Board.LiveDefaultLayer is int l)
             rows.Add(Ui.Notice($"The keyboard's switch is at {(l >= 2 ? "Windows" : "Mac")}: layer {l} is the base layer now (Fn is layer {l + 1}). The ● marks it.", StatusTone.Info));
+        else
+            rows.Add(Ui.Notice("This keyboard's firmware does not say which way its switch is, so Perch cannot mark the live layer. Layers 0 and 1 are the ones used at the Mac position of the switch, 2 and 3 at the Windows position.", StatusTone.Info));
         rows.Add(Ui.ToggleRow("Edit the Mac and Windows layers together",
             "A change to a key on one system's layer is made on the other's too (layer 0 with 2, 1 with 3), so you get one layout whichever way the switch is. Layer keys follow their own system's layers, Keychron's Option and Command keys become the normal Alt and Windows keys, and keys that only exist on one system (Mission Control, Task View and the like) are left alone. One Undo takes back both.",
             Board.MirrorsOsLayers, on => Board.MirrorsOsLayers = on));
@@ -127,8 +130,12 @@ internal sealed class KeysPage : BoardPage
         var from = source == 0 ? "Mac" : "Windows";
         var to = source == 0 ? "Windows" : "Mac";
         if (changes.Count == 0) { message = $"The {to} layers already match."; messageTone = StatusTone.Info; Redraw(); return; }
+        string Cap(ushort code, int l) { var m = QmkKeycode.Label(Board.Shown(code), CustomNames(), Board.NamingForLayer(l)).Main; return m.Length == 0 ? "none" : m; }
+        var lines = changes.Take(14).Select(c => $"Layer {c.Layer}, row {c.Row} column {c.Col}: {(Board.Code(c.Layer, c.Row, c.Col) is ushort was ? Cap(was, c.Layer) : "?")} to {Cap(c.Code, c.Layer)}").ToList();
+        var more = changes.Count > lines.Count ? $"\n...and {changes.Count - lines.Count} more." : "";
+        var warning = changes.Count > 20 ? "\n\nThe two sets differ in more than the modifier keys (macros, the function row and so on), and this copy replaces all of it. Editing keys together, one at a time, changes only what you pick." : "";
         if (!Confirm($"Make the {to} layers match the {from} ones?",
-                $"{changes.Count} key{(changes.Count == 1 ? "" : "s")} on the {to} layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.",
+                $"{changes.Count} key{(changes.Count == 1 ? "" : "s")} on the {to} layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.\n\n" + string.Join("\n", lines) + more + warning,
                 $"Change {changes.Count}")) return;
         Board.ApplyMirror(source);
     }

@@ -274,8 +274,13 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// PERCH_FAKE_KEYCHRON_OS makes any four-layer board act like a Keychron (live layer 2, Windows) so the page can be tried without one.
     private var fakeOS: Bool { ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON_OS"] != nil }
 
-    /// True for a Keychron that reports its default layer and has the four layers (Mac, Mac Fn, Windows, Windows Fn).
-    var hasOSLayers: Bool { (fakeOS || keychron?.features.contains(.defaultLayer) == true) && (keymap?.layers ?? 0) >= 4 }
+    /// True for a Keychron with the four layers (Mac, Mac Fn, Windows, Windows Fn).
+    /// A Keychron whose firmware does not answer the default-layer question (the Q13 Pro as shipped does not) still has the two sets of layers, so the
+    /// tools also switch on for a Keychron with four layers and Keychron's own Option and Command keycodes in its definition.
+    var hasOSLayers: Bool {
+        guard (keymap?.layers ?? 0) >= 4 else { return false }
+        return fakeOS || keychron?.features.contains(.defaultLayer) == true || (vendorID == Keychron.vendorID && !macModifiers.isEmpty)
+    }
 
     /// "Layer 2 · Windows" for a layer of such a board, else "Layer 2".
     func layerTitle(_ layer: Int) -> String {

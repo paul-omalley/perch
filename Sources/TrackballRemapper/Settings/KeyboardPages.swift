@@ -200,6 +200,7 @@ struct KeyboardKeysPage: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
     @ObservedObject private var service = KeyboardService.shared
+    @ObservedObject private var history = ConfigHistory.shared
     @State private var layer = 0
     @State private var selected: (row: Int, col: Int)?
     @State private var picking = false
@@ -210,6 +211,9 @@ struct KeyboardKeysPage: View {
     var body: some View {
         if let board {
             BoardKeys(board: board, kind: kind, store: store, layer: $layer, selected: $selected, picking: $picking, message: $message)
+        } else if let t = kind.traits, let definition = KeyboardDefinitions.load(vendorID: t.vendorID, productID: t.productID),
+                  let snapshot = history.snapshots(for: kind).first(where: { $0.keyboard != nil }), let state = snapshot.keyboard {
+            LastKnownKeys(kind: kind, definition: definition, state: state, date: snapshot.date)
         } else {
             Form {
                 Section {
@@ -218,6 +222,47 @@ struct KeyboardKeysPage: View {
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
+        }
+    }
+}
+
+/// A keyboard that is not on a cable now (Bluetooth, or unplugged): its keys as Perch last read them, read only. Bluetooth and a 2.4 GHz receiver do not
+/// carry a keyboard's settings channel on most boards, so nothing can be read or changed until it is plugged in.
+private struct LastKnownKeys: View {
+    let kind: DeviceKind
+    let definition: VIADefinition
+    let state: KeyboardState
+    let date: Date
+    @State private var layer = 0
+
+    private var customNames: [String] { (definition.customKeycodes ?? []).map { $0.shortName ?? $0.name } }
+    private var hasOSLayers: Bool {
+        (kind.traits?.vendorID == Keychron.vendorID) && state.layers >= 4
+            && !KeychronOS.macModifierIndexes(custom: (definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }).isEmpty
+    }
+    private func title(_ l: Int) -> String { hasOSLayers ? (KeychronOS.name(of: l, layerCount: state.layers).map { "Layer \(l) · \($0)" } ?? "Layer \(l)") : "Layer \(l)" }
+
+    var body: some View {
+        let map = state.keymap
+        let options = state.layoutOptions.isEmpty ? KeyboardBoard.rememberedOptions(for: kind) : state.layoutOptions
+        let naming: KeyNaming = hasOSLayers && KeychronOS.isWindows(layer) ? .windows : .mac
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(kind.title).perchFont(.title2, .bold)
+                Label("Last read from the keyboard on \(date.formatted(date: .abbreviated, time: .shortened)). It isn't on a cable now (Bluetooth and the 2.4 GHz receiver don't carry its keys), so this is read only. Plug it in to change anything.",
+                      systemImage: "cable.connector").foregroundStyle(.secondary)
+                Picker("Layer", selection: $layer) {
+                    ForEach(0..<map.layers, id: \.self) { Text(title($0)).tag($0) }
+                }
+                .pickerStyle(.segmented).frame(maxWidth: hasOSLayers ? 780 : 420)
+                KeyboardCanvas(definition: definition, options: options,
+                               label: { key in map.code(layer: layer, row: key.row, col: key.col).map { QMKKeycode.label($0, custom: customNames, naming: naming) } })
+                    .frame(maxWidth: .infinity)
+                    .padding(14)
+                    .perchCardSurface()
+            }
+            .padding(.horizontal, 28).padding(.vertical, 22)
+            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
         }
     }
 }
@@ -326,6 +371,9 @@ private struct BoardKeys: View {
             if let live = board.liveDefaultLayer {
                 Label("The keyboard's switch is at \(live >= 2 ? "Windows" : "Mac"): layer \(live) is the base layer now (\(live >= 2 ? "Fn is layer 3" : "Fn is layer 1")). The ● marks it.",
                       systemImage: live >= 2 ? "pc" : "command").foregroundStyle(.secondary)
+            } else {
+                Label("This keyboard's firmware does not say which way its switch is, so Perch cannot mark the live layer. Layers 0 and 1 are the ones used at the Mac position of the switch, 2 and 3 at the Windows position.",
+                      systemImage: "questionmark.circle").foregroundStyle(.secondary)
             }
             Toggle("Edit the Mac and Windows layers together", isOn: Binding(get: { board.mirrorsOSLayers }, set: { board.mirrorsOSLayers = $0 }))
             Text("A change to a key on one system's layer is made on the other's too (layer 0 with 2, 1 with 3), so you get one layout whichever way the switch is. Layer keys follow their own system's layers, Keychron's Option and Command keys become the normal Alt and Windows keys, and keys that only exist on one system (Mission Control, Task View and the like) are left alone. One Undo takes back both.")
@@ -347,8 +395,15 @@ private struct BoardKeys: View {
             alert.informativeText = "Nothing needs changing."
             alert.runModal(); return
         }
+        // Each change as "Layer 2, row 5 column 2: Win to ⌥ Opt", so nothing is a surprise.
+        let lines = changes.prefix(14).map { c -> String in
+            let was = board.code(layer: c.layer, row: c.row, col: c.col).map { board.label($0, layer: c.layer).main } ?? "?"
+            return "Layer \(c.layer), row \(c.row) column \(c.col): \(was.isEmpty ? "none" : was) to \(board.label(c.code, layer: c.layer).main.isEmpty ? "none" : board.label(c.code, layer: c.layer).main)"
+        }
+        let more = changes.count > lines.count ? "\n…and \(changes.count - lines.count) more." : ""
+        let warning = changes.count > 20 ? "\n\nThe two sets differ in more than the modifier keys (macros, the function row and so on), and this copy replaces all of it. Editing keys together, one at a time, changes only what you pick." : ""
         alert.messageText = "Make the \(to) layers match the \(from) ones?"
-        alert.informativeText = "\(changes.count) key\(changes.count == 1 ? "" : "s") on the \(to) layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone."
+        alert.informativeText = "\(changes.count) key\(changes.count == 1 ? "" : "s") on the \(to) layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.\n\n" + lines.joined(separator: "\n") + more + warning
         alert.addButton(withTitle: "Change \(changes.count)")
         alert.addButton(withTitle: "Cancel")
         if alert.runModal() == .alertFirstButtonReturn { board.applyMirror(from: source) }

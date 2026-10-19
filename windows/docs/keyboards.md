@@ -141,3 +141,17 @@ To try the page without a Keychron, set PERCH_FAKE_KEYCHRON_OS=1 (any four-layer
 
 To check on the first real board: the answer to 0xA2 has bit 0; 0xA3 gives 0 or 2 and follows the switch; the definition's custom keycode names for Option and Command are
 matched (log the found indexes); the stock Windows layer has Win before Alt, so "Make Windows match Mac" should swap them; MO(1) on layer 0 and MO(3) on layer 2.
+
+### What the Q13 Pro showed (2026-10-20, tried on a real board)
+
+Its shipped firmware answers VIA (protocol 12, 4 layers) but replies "unhandled" (0xFF) to every Keychron command from 0xA0 to 0xBF, so the live layer cannot be read, and
+its keymap, lighting values and other VIA answers are identical at both switch positions (only the uptime counter differs). The Keychron layer tools therefore also switch on for a
+Keychron with four layers and Keychron's custom Option and Command keycodes in its definition, whether or not the board answers 0xA2. The live-layer dot only appears on a board that does answer.
+On that board the Mac and Windows layers differ in more than modifiers (macros, the function row, the bottom row), so "Make Windows match Mac" lists every key it will change before it writes.
+
+### Looking at a keyboard that is on Bluetooth or unplugged (1.8.1)
+
+Most boards (the Q13 Pro tested 2026-10-20: over Bluetooth it exposes only the standard keyboard interface, no 0xFF60 channel) do not carry VIA's channel wirelessly, so nothing can be read
+or changed until a cable is in. Perch keeps the keys as last read (`keyboard-state/<id>.last-keys`: layers, rows, columns, layout option, time, then the keymap in base64; updated after each load and
+change) and lists a remembered keyboard that is not on a cable, with a read-only Keys page drawn from the definition and those keys (`LastKnownKeysPage`), named for the Mac or Windows layers on a Keychron.
+The Mac app does the same from the keyboard snapshots it already keeps in history. Keychron's Max range, which relays the channel over its wireless link in firmware, is untried.
