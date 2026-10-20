@@ -227,6 +227,7 @@ private struct DeviceCard: View {
 
     private var subtitle: String {
         if let status { return status.connection }
+        if let t = KeyboardService.shared.wirelessTransport(for: kind) { return "Connected over \(t)" }
         return connected ? "Connected" : "Not connected"
     }
 }

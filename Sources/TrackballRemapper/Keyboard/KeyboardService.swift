@@ -916,6 +916,71 @@ final class KeyboardService: ObservableObject {
     private var manager: IOHIDManager?
     private var devices: [UnsafeMutableRawPointer: String] = [:]
 
+    // MARK: Keyboards that are here but not on a cable
+
+    /// Keyboards Perch knows that are connected without VIA's settings channel (on Bluetooth, or a receiver): "vvvv-pppp" to how ("Bluetooth"),
+    /// so they show as connected and their last-known keys can be looked at. A board on a cable is in `viaIDs` instead.
+    @Published private(set) var wirelessIDs: [String: String] = [:]
+    var onPresenceChanged: (() -> Void)?
+    private var presenceManager: IOHIDManager?
+    private var presentDevices: [UnsafeMutableRawPointer: (key: String, transport: String)] = [:]
+
+    func kinds(forWireless ids: [String: String]) -> Set<DeviceKind> {
+        Set(ids.keys.compactMap { id -> DeviceKind? in
+            let parts = id.split(separator: "-").compactMap { Int($0, radix: 16) }
+            guard parts.count == 2 else { return nil }
+            let kind = DeviceKind.keyboard(vendorID: parts[0], productID: parts[1])
+            return DeviceCatalog.shared.traits(for: kind)?.family == .keyboard ? kind : nil
+        })
+    }
+
+    /// "Bluetooth" (or "wireless") for a keyboard that is connected without the settings channel, else nil.
+    func wirelessTransport(for kind: DeviceKind) -> String? {
+        guard let t = kind.traits else { return nil }
+        return wirelessIDs[KeyboardDefinitions.key(t.vendorID, t.productID)]
+    }
+
+    func startPresence() {
+        guard presenceManager == nil else { return }
+        let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        IOHIDManagerSetDeviceMatching(mgr, [kIOHIDPrimaryUsagePageKey: 0x01, kIOHIDPrimaryUsageKey: 0x06] as CFDictionary)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        IOHIDManagerRegisterDeviceMatchingCallback(mgr, { context, _, _, device in
+            guard let context else { return }
+            Unmanaged<KeyboardService>.fromOpaque(context).takeUnretainedValue().presenceAdded(device)
+        }, context)
+        IOHIDManagerRegisterDeviceRemovalCallback(mgr, { context, _, _, device in
+            guard let context else { return }
+            Unmanaged<KeyboardService>.fromOpaque(context).takeUnretainedValue().presenceRemoved(device)
+        }, context)
+        IOHIDManagerScheduleWithRunLoop(mgr, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
+        _ = IOHIDManagerOpen(mgr, IOOptionBits(kIOHIDOptionsTypeNone))
+        presenceManager = mgr
+    }
+
+    private func presenceAdded(_ device: IOHIDDevice) {
+        func prop<T>(_ key: String) -> T? { IOHIDDeviceGetProperty(device, key as CFString) as? T }
+        let vendor: Int = prop(kIOHIDVendorIDKey) ?? 0, product: Int = prop(kIOHIDProductIDKey) ?? 0
+        let transport: String = prop(kIOHIDTransportKey) ?? ""
+        guard vendor != 0, !transport.isEmpty, transport != "USB" else { return }          // a cable is read through VIA
+        presentDevices[Unmanaged.passUnretained(device).toOpaque()] = (KeyboardDefinitions.key(vendor, product), transport.contains("Bluetooth") ? "Bluetooth" : "wirelessly")
+        publishPresence()
+    }
+
+    private func presenceRemoved(_ device: IOHIDDevice) {
+        guard presentDevices.removeValue(forKey: Unmanaged.passUnretained(device).toOpaque()) != nil else { return }
+        publishPresence()
+    }
+
+    private func publishPresence() {
+        var ids: [String: String] = [:]
+        for d in presentDevices.values { ids[d.key] = d.transport }
+        guard ids != wirelessIDs else { return }
+        wirelessIDs = ids
+        Log.info("keyboards connected without a cable: \(ids.isEmpty ? "none" : ids.map { "\($0.key) (\($0.value))" }.sorted().joined(separator: ", "))")
+        onPresenceChanged?()
+    }
+
     func start() {
         guard manager == nil else { return }
         let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))

@@ -156,6 +156,7 @@ private struct SidebarDeviceCard: View {
     private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
     private var connected: Bool { store.isConnected(kind) }
     @ObservedObject private var trackpad = TrackpadService.shared
+    @ObservedObject private var keyboardService = KeyboardService.shared
 
     var body: some View {
         VStack(spacing: 6) {
@@ -165,7 +166,7 @@ private struct SidebarDeviceCard: View {
             } else {
                 HStack(spacing: 5) {
                     Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                    Text(status?.connection ?? (connected ? "Connected" : "Not connected"))
+                    Text(status?.connection ?? (keyboardService.wirelessTransport(for: kind).map { "Connected over \($0). Plug in to change keys." } ?? (connected ? "Connected" : "Not connected")))
                         .perchFont(.caption).foregroundStyle(.secondary)
                     if let pct = status?.batteryPercent {
                         Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)

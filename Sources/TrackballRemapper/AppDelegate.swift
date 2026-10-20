@@ -213,10 +213,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         keyboards.onDiscovered = { [weak self] kind, traits in self?.store.registerKeyboard(kind, traits: traits) }
         keyboards.onBoardsChanged = { [weak self] in
             guard let self else { return }
-            self.keyboardKinds = Set(self.keyboards.boards.map(\.kind))
+            self.keyboardKinds = Set(self.keyboards.boards.map(\.kind)).union(self.keyboards.kinds(forWireless: self.keyboards.wirelessIDs))
             self.refreshDetected()
         }
+        keyboards.onPresenceChanged = { [weak self] in self?.keyboards.onBoardsChanged?() }
         keyboards.start()
+        keyboards.startPresence()
         elecom.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
         elecom.onStatusChanged = { [weak self] status in self?.store.elecomStatus = status }
         elecom.start()
