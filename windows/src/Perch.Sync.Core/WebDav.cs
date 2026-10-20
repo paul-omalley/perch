@@ -66,7 +66,7 @@ public sealed class WebDavException : Exception
         WebDavErrorKind.Forbidden => "The server accepted the login but will not let this account do that (no permission to write to the folder?).",
         WebDavErrorKind.NotFound => "The folder was not found on the server.",
         WebDavErrorKind.ParentMissing => "The server says the folder does not exist yet.",
-        WebDavErrorKind.PreconditionFailed => "The synced copy changed while Perch was working.",
+        WebDavErrorKind.PreconditionFailed => detail == null ? "The synced copy changed while Perch was working." : $"The synced copy changed while Perch was working ({detail}).",
         WebDavErrorKind.Redirected => $"The server redirected to {detail}. Use that address instead (a redirect from http to https is the usual cause).",
         WebDavErrorKind.TooLarge => "The synced copy is too big for the server or for Perch's limit.",
         WebDavErrorKind.Server => $"The server answered {code}{(string.IsNullOrEmpty(detail) ? "" : ": " + detail)}.",
@@ -185,6 +185,22 @@ public sealed class WebDavClient
     }
 
     private static readonly Regex ETagPattern = new(@"<[^>]*getetag[^>]*>\s*([^<]*?)\s*<", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// Do two ETags name the same version? A server can write one version two ways (a weak <c>W/"abc"</c> on a download and <c>"abc"</c> in a listing, with or without
+    /// quotes, or with quotes escaped in XML), and that must not look like a change.
+    /// </summary>
+    public static bool SameETag(string? a, string? b)
+    {
+        static string? Plain(string? s)
+        {
+            var t = s?.Trim().Replace("&quot;", "\"");
+            if (string.IsNullOrEmpty(t)) return null;
+            if (t.StartsWith("W/", StringComparison.Ordinal)) t = t[2..];
+            return t.Trim('"');
+        }
+        return Plain(a) == Plain(b);
+    }
 
     /// <summary>The ETag out of a PROPFIND answer.</summary>
     public static string? ParseETag(string xml)

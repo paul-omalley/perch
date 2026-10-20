@@ -141,11 +141,11 @@ struct BackupSyncPage: View {
                 Button("Change…") { chooseFolder() }
                 Button("Show") { reveal(backup.folder) }.disabled(!backup.folderExists)
             }
-            Toggle("Include macros, sealed with a passphrase", isOn: Binding(get: { backup.settings.includeMacros }, set: { backup.setIncludeMacros($0) }))
+            Toggle("Include keyboard macros in Perch backups, sealed with a passphrase", isOn: Binding(get: { backup.settings.includeMacros }, set: { backup.setIncludeMacros($0) }))
             if backup.settings.includeMacros {
                 passphraseControls
             } else {
-                Text("Macros are left out. Everything else is plain, readable JSON.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)").perchFont(.caption).foregroundStyle(.secondary)
             }
             HStack {
                 Button { backUpNow() } label: { Label("Back up now", systemImage: "arrow.down.doc") }
@@ -245,6 +245,10 @@ struct BackupSyncPage: View {
                             Button("Disconnect", role: .destructive) { sync.disconnect() }
                         } message: { Text("This Mac forgets the server and the password. The copy on the server and the settings on this Mac are not changed.") }
                     if case .failed = sync.status { Text("Automatic tries slow down after a failure; Sync now always tries.").perchFont(.caption).foregroundStyle(.secondary) }
+                }
+                if case .failed(let message) = sync.status, message.contains("changed while Perch was working") {
+                    Label("Perch checks the server's copy just before it writes, so it never overwrites something it has not read. That check kept failing. If another Mac or PC is syncing at the same moment, wait a minute and press Sync now. If it keeps happening, the brackets above show what Perch read and what the server said, and Test connection (below) shows how the server handles overwrite checks.",
+                          systemImage: "info.circle").perchFont(.caption).foregroundStyle(.secondary)
                 }
             }
         }

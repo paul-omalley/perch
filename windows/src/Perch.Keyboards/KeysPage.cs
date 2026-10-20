@@ -245,13 +245,13 @@ internal sealed class KeysPage : BoardPage
     {
         var note = Board.BackupPath != null
             ? $"A copy of every key was saved before your first change: {Path.GetFileName(Board.BackupPath)}"
-            : "Perch saves a copy of every key (never the macros) before your first change, so nothing is ever lost.";
+            : "Perch saves a copy of every key before your first change, so nothing is ever lost. These copies hold keys and knobs only, never macros. For a backup of everything (all your devices and settings), use Backup and Sync.";
         var undo = Ui.ButtonFor("Undo last change", () => Board.Undo(), SymbolRegular.ArrowReset24);
         undo.IsEnabled = Board.CanUndo;
         var session = Ui.ButtonFor("Restore the copy saved this session", RestoreSessionBackup, SymbolRegular.ArrowReset24);
         session.IsEnabled = Board.BackupPath != null;
-        return Ui.Section("Backup", note, Stacked("Keys and knobs", "Writes only the keys that differ.",
-            undo, Ui.ButtonFor("Save a backup...", SaveBackup, SymbolRegular.Folder24), Ui.ButtonFor("Restore from a backup...", RestoreBackup, SymbolRegular.ArrowSync24), session));
+        return Ui.Section("Keys safety copy", note, Stacked("Keys and knobs", "Writes only the keys that differ.",
+            undo, Ui.ButtonFor("Save keys to a file...", SaveBackup, SymbolRegular.Folder24), Ui.ButtonFor("Restore keys from a file...", RestoreBackup, SymbolRegular.ArrowSync24), session));
     }
 
     private void SetMessage(string text, StatusTone tone) { message = text; messageTone = tone; Redraw(); }
@@ -325,12 +325,12 @@ internal sealed class KeysPage : BoardPage
         var macroNote = includeMacros
             ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
             : "Macros are left out when saving, and left as they are when loading.";
-        var toggle = Ui.ToggleRow("Include macros", macroNote, includeMacros, on => { includeMacros = on; Redraw(); });
+        var toggle = Ui.ToggleRow("Include this keyboard's macros in layout files", macroNote + " This only covers the layout files you save or load here, and resets each time. Backup and Sync has its own, separate macro setting.", includeMacros, on => { includeMacros = on; Redraw(); });
         var buttons = Stacked("Layout file", null,
             Ui.ButtonFor("Save layout...", SaveLayout, SymbolRegular.Folder24),
             Ui.ButtonFor("Load layout...", LoadLayout, SymbolRegular.ArrowSync24));
-        return Ui.Section("Saved layouts",
-            $"A layout is every layer's keys{knob} and, if you choose, the macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.",
+        return Ui.Section("Layout files (VIA format)",
+            $"A layout file is every layer's keys{knob} and, if you choose, this keyboard's macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.",
             toggle, buttons);
     }
 

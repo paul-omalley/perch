@@ -90,7 +90,7 @@ public final class SyncEngine: Sendable {
         var lastError: Error = WebDAVError.preconditionFailed
         for attempt in 0..<4 {
             do { return try await once(local: local, base: base, choice: choice, resolutions: resolutions, useCache: attempt == 0) }
-            catch WebDAVError.preconditionFailed { lastError = WebDAVError.preconditionFailed; continue }       // someone wrote in between: read again
+            catch let e as WebDAVError where e.isStale { lastError = e; continue }       // someone wrote in between: read again
         }
         throw lastError
     }
@@ -170,7 +170,7 @@ public final class SyncEngine: Sendable {
         let data = try SyncDocument.encoder().encode(doc)
         if !conditionalWrites {
             let current = try await client.etag(Self.fileName)
-            if current != etag { throw WebDAVError.preconditionFailed }
+            if !WebDAVClient.sameETag(current, etag) { throw WebDAVError.staleWrite(read: etag, now: current) }
         }
         let returned = try await client.put(Self.fileName, data, ifMatch: etag, conditional: conditionalWrites)
         if let returned { return returned }

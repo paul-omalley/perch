@@ -49,3 +49,26 @@ struct AltGuiSwapTests {
         #expect(QMKKeycode.label(0x2804, naming: .windows).sub == "Win")
     }
 }
+
+struct ETagTests {
+    @Test func theSameVersionWrittenTwoWaysIsTheSame() {
+        #expect(WebDAVClient.sameETag("\"abc\"", "\"abc\""))
+        #expect(WebDAVClient.sameETag("W/\"abc\"", "\"abc\""))
+        #expect(WebDAVClient.sameETag("abc", "\"abc\""))
+        #expect(WebDAVClient.sameETag("&quot;abc&quot;", "\"abc\""))
+        #expect(WebDAVClient.sameETag(" \"abc\" ", "\"abc\""))
+        #expect(WebDAVClient.sameETag(nil, nil))
+    }
+
+    @Test func aDifferentVersionIsNotTheSame() {
+        #expect(!WebDAVClient.sameETag("\"abc\"", "\"abd\""))
+        #expect(!WebDAVClient.sameETag("\"abc\"", nil))
+        #expect(!WebDAVClient.sameETag(nil, "\"abc\""))
+    }
+
+    @Test func aStaleWriteIsRetriedLikeAPreconditionFailure() {
+        #expect(WebDAVError.preconditionFailed.isStale)
+        #expect(WebDAVError.staleWrite(read: "a", now: "b").isStale)
+        #expect(!WebDAVError.unauthorized.isStale)
+    }
+}

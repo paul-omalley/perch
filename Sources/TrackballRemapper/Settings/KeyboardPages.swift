@@ -483,14 +483,15 @@ private struct BoardKeys: View {
 
     @ViewBuilder private var safetySection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Backup").perchFont(.headline)
-            Text(board.backupURL.map { "A copy of every key was saved before your first change: \($0.lastPathComponent)" }
-                 ?? "Perch saves a copy of every key before your first change, so nothing is ever lost.")
+            Text("Keys safety copy").perchFont(.headline)
+            Text((board.backupURL.map { "A copy of every key was saved before your first change: \($0.lastPathComponent). " }
+                 ?? "Perch saves a copy of every key before your first change, so nothing is ever lost. ")
+                 + "These copies hold keys and knobs only, never macros. For a backup of everything (all your devices and settings), use Backup & Sync.")
                 .perchFont(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Undo Last Change") { board.undo() }.disabled(!board.canUndo)
-                Button("Save a Backup…") { exportBackup() }
-                Button("Restore from a Backup…") { restore() }
+                Button("Save Keys to a File…") { exportBackup() }
+                Button("Restore Keys from a File…") { restore() }
             }
             if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }
         }
@@ -498,12 +499,13 @@ private struct BoardKeys: View {
 
     @ViewBuilder private var savedLayoutsSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Saved layouts").perchFont(.headline)
-            Text("A layout is every layer's keys\(board.definition.encoderCount > 0 ? ", the knob" : "") and, if you choose, the macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.")
+            Text("Layout files (VIA format)").perchFont(.headline)
+            Text("A layout file is every layer's keys\(board.definition.encoderCount > 0 ? ", the knob" : "") and, if you choose, this keyboard's macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.")
                 .perchFont(.caption).foregroundStyle(.secondary)
-            Toggle("Include macros", isOn: $includeMacros)
-            Text(includeMacros ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
-                               : "Macros are left out when saving, and left as they are when loading.")
+            Toggle("Include this keyboard's macros in layout files", isOn: $includeMacros)
+            Text((includeMacros ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
+                                : "Macros are left out when saving, and left as they are when loading.")
+                 + " This only covers the layout files you save or load here, and resets each time. Backup & Sync has its own, separate macro setting.")
                 .perchFont(.caption).foregroundStyle(.secondary)
             HStack {
                 Button("Save Layout…") { saveLayout() }

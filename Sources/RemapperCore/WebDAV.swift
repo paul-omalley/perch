@@ -61,6 +61,9 @@ public struct WebDAVConfig: Equatable, Sendable {
 }
 
 public enum WebDAVError: Error, LocalizedError, Equatable, Sendable {
+    /// The file changed between reading and writing, so a write was refused or held back.
+    public var isStale: Bool { if case .preconditionFailed = self { return true }; if case .staleWrite = self { return true }; return false }
+
     case insecure
     case badAddress
     case unauthorized
@@ -68,6 +71,8 @@ public enum WebDAVError: Error, LocalizedError, Equatable, Sendable {
     case notFound
     case parentMissing
     case preconditionFailed
+    /// Perch read the file with one ETag and, just before writing, the server named another.
+    case staleWrite(read: String?, now: String?)
     case redirected(String)
     case tooLarge
     case server(Int, String)
@@ -84,6 +89,7 @@ public enum WebDAVError: Error, LocalizedError, Equatable, Sendable {
         case .notFound: return "The folder was not found on the server."
         case .parentMissing: return "The server says the folder does not exist yet."
         case .preconditionFailed: return "The synced copy changed while Perch was working."
+        case .staleWrite(let read, let now): return "The synced copy changed while Perch was working (Perch read the file as \(read ?? "none"), then the server named it \(now ?? "none"))."
         case .redirected(let to): return "The server redirected to \(to). Use that address instead (a redirect from http to https is the usual cause)."
         case .tooLarge: return "The synced copy is too big for the server or for Perch's limit."
         case .server(let code, let snippet): return "The server answered \(code)\(snippet.isEmpty ? "" : ": \(snippet)")."
@@ -186,6 +192,17 @@ public final class WebDAVClient: Sendable {
               let range = Range(match.range(at: 1), in: text) else { return nil }
         let value = String(text[range]).replacingOccurrences(of: "&quot;", with: "\"")
         return value.isEmpty ? nil : value
+    }
+
+    /// Do two ETags name the same version? A server can write one version two ways (a weak `W/"abc"` on a download and `"abc"` in a listing, with or
+    /// without quotes, or with quotes escaped in XML), and that must not look like a change.
+    public static func sameETag(_ a: String?, _ b: String?) -> Bool {
+        func plain(_ s: String?) -> String? {
+            guard var t = s?.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "&quot;", with: "\""), !t.isEmpty else { return nil }
+            if t.hasPrefix("W/") { t.removeFirst(2) }
+            return t.trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        }
+        return plain(a) == plain(b)
     }
 
     public func delete(_ name: String) async throws {

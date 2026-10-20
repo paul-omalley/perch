@@ -144,7 +144,7 @@ public sealed class SyncEngine
         if (!conditionalWrites)
         {
             var current = await client.ETagAsync(FileName, cancel).ConfigureAwait(false);
-            if (current != etag) throw new WebDavException(WebDavErrorKind.PreconditionFailed);
+            if (!WebDavClient.SameETag(current, etag)) throw new WebDavException(WebDavErrorKind.PreconditionFailed, $"Perch read the file as {etag ?? "none"}, then the server named it {current ?? "none"}");
         }
         var returned = await client.PutAsync(FileName, data, etag, conditionalWrites, cancel).ConfigureAwait(false);
         return returned ?? await client.ETagAsync(FileName, cancel).ConfigureAwait(false);
