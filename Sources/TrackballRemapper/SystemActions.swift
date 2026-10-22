@@ -15,14 +15,19 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "snapLeft", "snapRight", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "toggleCursorRing", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
     nonisolated(unsafe) static var flash: ((String) -> Void)?
 
+    /// Turns the always-on cursor ring on or off. Set by the app.
+    nonisolated(unsafe) static var toggleRing: (() -> Void)?
+
     static func run(_ name: String) {
         switch name {
+        case "toggleCursorRing": DispatchQueue.main.async { toggleRing?() }
+        case "ringLens", "ringLensToggle": break   // held actions: the engine drives them, since they need the release
         case "missionControl": openApp("/System/Applications/Mission Control.app")
         case "launchpad": openApp("/System/Applications/Apps.app")
         case "sleepDisplay": runTool("/usr/bin/pmset", ["displaysleepnow"])

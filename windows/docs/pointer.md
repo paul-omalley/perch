@@ -14,6 +14,8 @@ every mouse: **Pointer** and **Effects**. It owns no devices of its own; it adds
 | Slow pointer | Hold or toggle. Moves are scaled by the factor (default 30 percent) on a virtual cursor kept in floating point, so slow movement never stalls. |
 | Smooth scrolling | Per mouse, off until switched on, and when switched on it starts as the **Smooth** preset. A notch becomes a quick start and a long, soft, eased tail (one notch is a normal Windows notch, about 100 px, times Distance). Wheel travel is continuous, so a mouse in high-resolution mode (many small steps per notch) glides the same as one that sends whole notches. Several quick notches add up, and spinning fast travels further (Acceleration). Turning the wheel the other way brakes at once. Output is small wheel steps up to 240 times a second, in multiples of the "smallest wheel step" (default 12 of 120; raise it to 120 for apps that ignore small steps), with the fractions carried so tails never stall. Presets: Off, Subtle (the Mac default), Smooth, Silky. Ctrl, Shift, Alt or Windows held leaves the wheel alone. A notch you have bound to an action is left to the binding. Not done in an elevated window (Windows would drop it). |
 | Wheel direction | Per mouse: Follow Windows, Natural or Traditional. Windows mice are traditional, so Natural flips the wheel and Traditional does not. Only the chosen mouse is touched. |
+| Cursor ring | A ring that follows the pointer, in one small transparent window (`RingWindow`) so it costs almost nothing. It reacts to the left and right buttons (read with `GetAsyncKeyState`, so a release that happens in another app cannot leave it stuck): it shrinks or grows, tilts in 3D (the outline is turned about the vertical axis with perspective, `RingMath`, so the left side dips for the left button and the right side for the right), springs back, and can ripple. Shape, line, size, weight, glow, tint, opacity, a different colour per button, hiding while the pointer rests or moves, and pulsing to catch your eye are all settings. It is **one of the effects that take turns** (the Cursor ring effect holds the real ring on while it lasts), or it can be shown at all times, in which case it leaves the cycle. The tray menu has a Cursor ring item, and any button can be bound to "Turn the ring around the pointer on or off". |
+| Cursor ring magnifier | A lens that opens while a chosen key is held (default Right Alt), or while a button or key bound to "Cursor ring magnifier" (held, or press to open and close) is. It takes the ring's colour and shape, is live, and the wheel changes its zoom (never, only while Shift is held, or always). |
 | Gestures | Hold the button, swipe the ball up, down, left or right (or just tap), release. With feedback on you see a trail and a floating label of what will happen, and it runs on release. With feedback off it runs the moment the swipe is long enough, and you can swipe again without letting go. Actions inside a gesture are run by the same planner as button bindings. |
 
 All the decisions (the activation gate, the toggle click detector, the gesture recogniser, the scroll converter, the slow pointer
@@ -25,6 +27,9 @@ with its tests. `Perch.Pointer` is thin glue: the hook filter, overlay windows, 
 Everything is in the shared `config.json`, in the Mac's exact shapes (see `Config.swift`, `DeviceSettings.swift`):
 
 * `effects`, `gate`, `pointerSpeed`, `scroll`: the shared settings for every mouse.
+* `ring`: the cursor ring, one for the whole PC (Mac shape: `alwaysOn`, `shape`, `style`, `diameter`, `glow`, the click colours, `hide`, `magnifierKey` and so on). Two Mac-only fields are kept so they survive: the toggle shortcut and pinch zoom.
+* `sharedWheel`: `scrollDirection` and `smoothScroll` for every mouse that has not chosen its own. A mouse can opt out (Follow Windows, or smooth scrolling off). The touchpad never gets them.
+* `effects.magnifierShape`, `.magnifierScrollMode` (never, withShift, whileOpen; the older `.magnifierScrollZoom` flag is still written) and `.magnifierCrisp`.
 * `deviceOverrides[kind]`: a mouse's own copy of any of those four. The first change you make on a mouse's page gives it its own
   copy of what it was using; "Use the shared settings" removes it.
 * `deviceSettings[kind].scrollDirection`, `.smoothScroll` (and the older `.reverseVerticalScroll` and `.reverseHorizontalScroll`,
@@ -90,6 +95,11 @@ turns every mode off at once).
     started", "Gesture ended") and no ERROR lines from the pointer filter.
 
 ## Things to check closely (could not be run here)
+
+The cursor ring and its lens were written and unit tested (the shapes, the 3D tilt, the springs, the settings and the cycle) but never run on a
+PC: check that the ring follows the pointer without lag across monitors of different scale, that its glow looks right (it is a blurred copy of the
+outline), that a Right Alt hold opens the lens (and what your keyboard layout's AltGr does), that the wheel changes the zoom with Shift held, and that
+the ring does not appear in the live lens.
 
 See the assumptions in the report: the hook freezing the cursor without a jump, `SetCursorPos` inside the hook, small wheel steps in
 real apps, full-screen transparent windows across mixed scaling, and whether Windows leaves the lens out of its own screen capture.

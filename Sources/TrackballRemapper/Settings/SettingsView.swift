@@ -81,25 +81,38 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingBackup = SettingsNavigation.initialBackup
     /// Macros, opened from Home. Like Backup & Sync, it belongs to Perch as a whole rather than to one device.
     @Published var showingMacros = SettingsNavigation.initialMacros
+    /// The cursor ring and its magnifier, opened from Home. Like Macros, it belongs to Perch as a whole.
+    @Published var showingEffects = false
+    /// The slow pointer and scroll mode every device starts from, opened from Home.
+    @Published var showingPointer = false
+    /// The wheel direction, smooth scrolling and ball scrolling every device starts from, opened from Home.
+    @Published var showingWheel = false
     @Published var selected = Trigger(.hidBit, 3)
 
     var isHome: Bool { device == nil && !showingGeneral }
 
-    func openBackup() {
-        showingMacros = false
-        showingBackup = true
+    /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
+    private func openGeneralPage(effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false) {
+        showingEffects = effects
+        showingPointer = pointer
+        showingWheel = wheel
+        showingMacros = macros
+        showingBackup = backup
         showingGeneral = true
     }
 
-    func openMacros() {
-        showingBackup = false
-        showingMacros = true
-        showingGeneral = true
-    }
+    func openBackup() { openGeneralPage(backup: true) }
+    func openMacros() { openGeneralPage(macros: true) }
+    func openEffects() { openGeneralPage(effects: true) }
+    func openPointer() { openGeneralPage(pointer: true) }
+    func openWheel() { openGeneralPage(wheel: true) }
 
     func open(_ kind: DeviceKind) {
         showingBackup = false
         showingMacros = false
+        showingEffects = false
+        showingPointer = false
+        showingWheel = false
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
         selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
@@ -110,6 +123,9 @@ final class SettingsNavigation: ObservableObject {
         device = nil
         showingBackup = false
         showingMacros = false
+        showingEffects = false
+        showingPointer = false
+        showingWheel = false
         showingGeneral = false
     }
 }
@@ -191,7 +207,13 @@ struct SettingsContentRoot: View {
     }
 
     @ViewBuilder private var content: some View {
-        if nav.showingMacros {
+        if nav.showingWheel {
+            SharedWheelPage(store: store, nav: nav)
+        } else if nav.showingPointer {
+            SharedPointerPage(store: store, nav: nav, actions: actions)
+        } else if nav.showingEffects {
+            EffectsTab(kind: nil, store: store, nav: nav, actions: actions)
+        } else if nav.showingMacros {
             MacrosPage(store: store, nav: nav)
         } else if nav.showingBackup {
             BackupSyncPage(store: store, nav: nav)
@@ -203,7 +225,7 @@ struct SettingsContentRoot: View {
             switch nav.page {
             case .settings: DeviceSettingsPage(kind: kind, store: store, actions: actions)
             case .buttons: ButtonsContent(store: store, nav: nav)
-            case .effects: EffectsTab(kind: kind, store: store, actions: actions)
+            case .effects: EffectsTab(kind: kind, store: store, nav: nav, actions: actions)
             case .keys: KeyboardKeysPage(kind: kind, store: store)
             case .macros: KeyboardMacrosPage(kind: kind)
             case .menus: KeyboardMenusPage(kind: kind)
@@ -298,7 +320,7 @@ struct ChoiceSliderRow: View {
 
 /// Slow pointer (sniper) speed for one mouse; a button can override it on the Buttons page.
 struct SlowPointerSection: View {
-    let kind: DeviceKind
+    let kind: DeviceKind?
     @ObservedObject var store: SettingsStore
     let actions: SettingsActions
 
@@ -318,7 +340,7 @@ struct SlowPointerSection: View {
 
 /// What the ball does as a scroll wheel, for one trackball.
 struct ScrollModeSection: View {
-    let kind: DeviceKind
+    let kind: DeviceKind?
     @ObservedObject var store: SettingsStore
 
     var body: some View {
@@ -348,120 +370,189 @@ struct ScrollModeSection: View {
 
 // MARK: - Effects
 
-private struct EffectsTab: View {
-    let kind: DeviceKind
+struct EffectsTab: View {
+    /// nil is the shared settings every mouse and the trackpad start from.
+    let kind: DeviceKind?
     @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
     let actions: SettingsActions
 
     private var effects: EffectSettings { store.config.effects(for: kind) }
 
+    /// The overview lists the effects; each one's own settings are on a page of their own, with a way back.
+    enum Page: String { case spotlight = "Spotlight", magnifier = "Magnifier", ring = "Cursor Ring" }
+    @State private var page: Page?
+
     var body: some View {
         Form {
-            ownSettingsBanner
-
-            SlowPointerSection(kind: kind, store: store, actions: actions)
-
-            Section {
-                Picker("While the button is held", selection: store.effects(kind, \.pointerMode)) {
-                    Text("Freeze the pointer, the effect moves (Logi's default)").tag(PointerMode.highlightFirst)
-                    Text("The pointer moves, the effect follows").tag(PointerMode.cursorFirst)
+            if let page {
+                backBar(page)
+                switch page {
+                case .spotlight: spotlightSettings
+                case .magnifier: magnifierSettings
+                case .ring: CursorRingSections(store: store)
                 }
-                .pickerStyle(.radioGroup)
-                Text("Toggle mode always follows the pointer, since nothing is being held.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
-            } header: {
-                Text("Highlighter in Hold Mode")
-            }
-
-            Section("Effects") {
-                effectToggle(.vignette, title: "Spotlight (dims the screen around the pointer)")
-                effectToggle(.magnifier, title: "Magnifier (a lens that magnifies the screen around the pointer)")
-                Text("A double click or double press cycles through the ticked effects, in this order.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
-                HStack {
-                    Button("Preview spotlight") { actions.preview(.vignette) }
-                    Button("Preview magnifier") { actions.preview(.magnifier) }
-                    Text("(3 seconds, follows your pointer)").perchFont(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            Section("Spotlight") {
-                SliderRow(title: "Size", value: store.effects(kind, \.vignetteDiameterPercent),
-                          range: 10...100, step: 1, format: "%.0f%% of screen height")
-                SliderRow(title: "Dimming", value: Binding(
-                            get: { effects.vignetteColor.a * 100 },
-                            set: { v in store.config.updateEffects(for: kind) { $0.vignetteColor.a = v / 100 } }),
-                          range: 10...100, step: 1, format: "%.0f%%")
-                ColorPicker("Colour", selection: Binding(
-                    get: { effects.vignetteColor.color },
-                    set: { c in store.config.updateEffects(for: kind) { $0.vignetteColor = $0.vignetteColor.withColor(c) } }),
-                            supportsOpacity: false)
-                Toggle("Dim only the screen the pointer is on", isOn: store.effects(kind, \.onlyCurrentScreen))
-            }
-
-            Section("Magnifier") {
-                SliderRow(title: "Size", value: store.effects(kind, \.magnifierDiameterPercent),
-                          range: 10...100, step: 1, format: "%.0f%% of screen height")
-                SliderRow(title: "Magnification", value: store.effects(kind, \.magnification),
-                          range: 1.25...6, step: 0.25, format: "%.2fx",
-                          help: "Logi Options+ is fixed at 2x.")
-                ColorPicker("Rim colour", selection: Binding(
-                    get: { effects.magnifierColor.color },
-                    set: { c in store.config.updateEffects(for: kind) { $0.magnifierColor = $0.magnifierColor.withColor(c) } }),
-                            supportsOpacity: false)
-                Toggle("Live: update as the screen changes", isOn: store.effects(kind, \.magnifierLive))
-                if effects.magnifierLive {
-                    SliderRow(title: "Frame rate", value: store.effects(kind, \.liveFrameRate),
-                              range: 10...60, step: 5, format: "%.0f fps",
-                              help: "Higher is smoother and uses more power. The lens follows the pointer instantly at any frame rate.")
-                    Toggle("Show the pointer inside the lens", isOn: store.effects(kind, \.lensShowsCursor))
-                } else {
-                    Text("Off gives Logi's behaviour: a single frozen snapshot taken when the lens appears.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
-                }
-            }
-
-            Section("Behaviour") {
-                SliderRow(title: "Fade in and out", value: store.effects(kind, \.fadeDuration),
-                          range: 0.05...1.5, step: 0.05, format: "%.2f s")
-                Toggle("Keep the effect after releasing the button (hold mode)", isOn: store.effects(kind, \.freeze))
-                Toggle("Centre the pointer when an effect starts", isOn: store.effects(kind, \.centerOnStart))
-                Toggle("Confine the effect to the screen it started on", isOn: store.effects(kind, \.boxing))
-            }
-
-            Section {
-                DisclosureGroup("Timing and Sensitivity") {
-                    SliderRow(title: "Movement before a held button starts the effect",
-                              value: store.gate(kind, \.startDistance),
-                              range: 5...100, step: 1, format: "%.0f counts",
-                              help: "Logi uses 20. Counts are raw steps from the mouse, so this depends on the mouse.")
-                    SliderRow(title: "Hold time before it starts on its own",
-                              value: store.gate(kind, \.holdThreshold),
-                              range: 0.2...1.5, step: 0.05, format: "%.2f s")
-                    SliderRow(title: "Double press window (hold mode)",
-                              value: store.gate(kind, \.doublePressWindow),
-                              range: 0.3...2, step: 0.05, format: "%.2f s")
-                    SliderRow(title: "Double click window (toggle mode)",
-                              value: store.gate(kind, \.toggleClickWindow),
-                              range: 0.2...1, step: 0.05, format: "%.2f s",
-                              help: "Turning an effect off waits this long to see if a second click is coming.")
-                }
+            } else {
+                overview
             }
         }
         .formStyle(.grouped)
     }
 
+    private func backBar(_ page: Page) -> some View {
+        Section {
+            HStack {
+                Button { self.page = nil } label: { Label("Effects", systemImage: "chevron.left") }
+                Spacer()
+                Text(page.rawValue).perchFont(.headline)
+                Spacer()
+                Button("Preview") { actions.preview(page == .spotlight ? .vignette : (page == .magnifier ? .magnifier : .ring)) }
+            }
+            if page == .ring { Text("The cursor ring is the same on every device.").perchFont(.caption).foregroundStyle(.secondary) }
+        }
+    }
+
+    @ViewBuilder private var overview: some View {
+        ownSettingsBanner
+
+        if kind != nil { SlowPointerSection(kind: kind, store: store, actions: actions) }
+
+        Section {
+            Picker("While the button is held", selection: store.effects(kind, \.pointerMode)) {
+                Text("Freeze the pointer, the effect moves (Logi's default)").tag(PointerMode.highlightFirst)
+                Text("The pointer moves, the effect follows").tag(PointerMode.cursorFirst)
+            }
+            .pickerStyle(.radioGroup)
+            Text("Toggle mode always follows the pointer, since nothing is being held.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+        } header: {
+            Text("Highlighter in Hold Mode")
+        }
+
+        Section {
+            effectRow(.vignette, "Spotlight", "Dims the screen around the pointer", .spotlight)
+            effectRow(.magnifier, "Magnifier", "A lens that magnifies the screen around the pointer", .magnifier)
+            effectRow(.ring, "Cursor ring", ringAlwaysOn ? "On all the time, so it is not one of the effects that take turns" : "A ring around the pointer, with its own magnifier", .ring)
+            Text("A double click or double press cycles through the ticked effects, in this order. Open an effect's settings with its Settings button.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+        } header: {
+            Text("Effects")
+        }
+
+        Section("Behaviour") {
+            SliderRow(title: "Fade in and out", value: store.effects(kind, \.fadeDuration),
+                      range: 0.05...1.5, step: 0.05, format: "%.2f s")
+            Toggle("Keep the effect after releasing the button (hold mode)", isOn: store.effects(kind, \.freeze))
+            Toggle("Centre the pointer when an effect starts", isOn: store.effects(kind, \.centerOnStart))
+            Toggle("Confine the effect to the screen it started on", isOn: store.effects(kind, \.boxing))
+        }
+
+        Section {
+            DisclosureGroup("Timing and Sensitivity") {
+                SliderRow(title: "Movement before a held button starts the effect",
+                          value: store.gate(kind, \.startDistance),
+                          range: 5...100, step: 1, format: "%.0f counts",
+                          help: "Logi uses 20. Counts are raw steps from the mouse, so this depends on the mouse.")
+                SliderRow(title: "Hold time before it starts on its own",
+                          value: store.gate(kind, \.holdThreshold),
+                          range: 0.2...1.5, step: 0.05, format: "%.2f s")
+                SliderRow(title: "Double press window (hold mode)",
+                          value: store.gate(kind, \.doublePressWindow),
+                          range: 0.3...2, step: 0.05, format: "%.2f s")
+                SliderRow(title: "Double click window (toggle mode)",
+                          value: store.gate(kind, \.toggleClickWindow),
+                          range: 0.2...1, step: 0.05, format: "%.2f s",
+                          help: "Turning an effect off waits this long to see if a second click is coming.")
+            }
+        }
+    }
+
+    private var ringAlwaysOn: Bool { store.config.ring.alwaysOn }
+
+    /// One effect: whether it takes part in the cycle, a preview, and a way to its own settings.
+    private func effectRow(_ effect: EffectKind, _ title: String, _ detail: String, _ page: Page) -> some View {
+        HStack(spacing: 10) {
+            effectToggle(effect, title: title)
+                .disabled(effect == .ring && ringAlwaysOn)
+            Spacer(minLength: 8)
+            Text(detail).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing)
+            Button("Preview") { actions.preview(effect) }
+            Button { self.page = page } label: { Label("Settings", systemImage: "chevron.right").labelStyle(.titleAndIcon) }
+        }
+    }
+
+    @ViewBuilder private var spotlightSettings: some View {
+        Section("Spotlight") {
+            SliderRow(title: "Size", value: store.effects(kind, \.vignetteDiameterPercent),
+                      range: 10...100, step: 1, format: "%.0f%% of screen height")
+            SliderRow(title: "Dimming", value: Binding(
+                        get: { effects.vignetteColor.a * 100 },
+                        set: { v in store.config.updateEffects(for: kind) { $0.vignetteColor.a = v / 100 } }),
+                      range: 10...100, step: 1, format: "%.0f%%")
+            ColorPicker("Colour", selection: Binding(
+                get: { effects.vignetteColor.color },
+                set: { c in store.config.updateEffects(for: kind) { $0.vignetteColor = $0.vignetteColor.withColor(c) } }),
+                        supportsOpacity: false)
+            Toggle("Dim only the screen the pointer is on", isOn: store.effects(kind, \.onlyCurrentScreen))
+        }
+    }
+
+    @ViewBuilder private var magnifierSettings: some View {
+        Section("Magnifier") {
+            Picker("Lens shape", selection: store.effects(kind, \.magnifierShape)) {
+                Text("Circle").tag(LensShape.circle)
+                Text("Rounded square").tag(LensShape.roundedSquare)
+            }
+            .pickerStyle(.segmented)
+            Picker("Scroll changes the zoom", selection: Binding(
+                get: { effects.magnifierScrollMode },
+                set: { m in store.config.updateEffects(for: kind) { $0.magnifierScrollMode = m; $0.magnifierScrollZoom = m == .whileOpen } })) {
+                Text("Never").tag(ScrollZoomMode.off)
+                Text("Only while Shift is held").tag(ScrollZoomMode.withShift)
+                Text("Whenever the lens is open").tag(ScrollZoomMode.whileOpen)
+            }
+            SliderRow(title: "Size", value: store.effects(kind, \.magnifierDiameterPercent),
+                      range: 10...100, step: 1, format: "%.0f%% of screen height")
+            SliderRow(title: "Magnification", value: store.effects(kind, \.magnification),
+                      range: 1.25...6, step: 0.25, format: "%.2fx",
+                      help: "Logi Options+ is fixed at 2x.")
+            ColorPicker("Rim colour", selection: Binding(
+                get: { effects.magnifierColor.color },
+                set: { c in store.config.updateEffects(for: kind) { $0.magnifierColor = $0.magnifierColor.withColor(c) } }),
+                        supportsOpacity: false)
+            Toggle("Live: update as the screen changes", isOn: store.effects(kind, \.magnifierLive))
+            if effects.magnifierLive {
+                SliderRow(title: "Frame rate", value: store.effects(kind, \.liveFrameRate),
+                          range: 10...60, step: 5, format: "%.0f fps",
+                          help: "Higher is smoother and uses more power. The lens follows the pointer instantly at any frame rate.")
+                Toggle("Show the pointer inside the lens", isOn: store.effects(kind, \.lensShowsCursor))
+            } else {
+                Text("Off gives Logi's behaviour: a single frozen snapshot taken when the lens appears.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     /// Whether this mouse has settings of its own or is using the shared ones.
     private var ownSettingsBanner: some View {
         Section {
-            if store.config.hasOwnSettings(kind) {
-                HStack {
-                    Label("These settings are just for the \(kind.title).", systemImage: "person.crop.circle.badge.checkmark")
-                    Spacer()
-                    Button("Use the Shared Settings") { store.config.clearOwnSettings(for: kind) }
+            if let kind {
+                if store.config.hasOwnSettings(kind) {
+                    HStack {
+                        Label("These settings are just for the \(kind.title).", systemImage: "person.crop.circle.badge.checkmark")
+                        Spacer()
+                        Button("Use the Shared Settings") { store.config.clearOwnSettings(for: kind) }
+                    }
+                } else {
+                    HStack {
+                        Label("The \(kind.title) is using the shared settings. Change anything here and it gets its own.", systemImage: "person.2")
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Button("Edit the Shared Settings") { nav.openEffects() }
+                    }
                 }
             } else {
-                Label("The \(kind.title) is using the settings shared by your mice. Change anything here and it gets its own.",
+                Label("These are the shared settings. Every mouse and the trackpad uses them until you change something on its own Effects page.",
                       systemImage: "person.2")
                     .foregroundStyle(.secondary)
             }
@@ -629,4 +720,56 @@ struct OnboardSave {
     var buttons: [OnboardButtonAction]
     var reportRateIndex: Int?
     var dpi: Int?
+}
+
+
+/// A title and a way back, at the top of a page of settings every device shares.
+private struct SharedPageHeader: View {
+    let title: String
+    let detail: String
+    @ObservedObject var nav: SettingsNavigation
+
+    var body: some View {
+        Section {
+            HStack(alignment: .top) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).perchFont(.title, .bold)
+                    Text(detail).perchFont(.callout).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Button { nav.goHome() } label: { Label("Home", systemImage: "house") }
+            }
+        }
+    }
+}
+
+/// How fast the pointer goes when slowed, for every mouse and the trackpad until one is given its own.
+struct SharedPointerPage: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+    let actions: SettingsActions
+
+    var body: some View {
+        Form {
+            SharedPageHeader(title: "Pointer Speed", detail: "Shared by every mouse and the trackpad until you change something on a device's own Effects page.", nav: nav)
+            SlowPointerSection(kind: nil, store: store, actions: actions)
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// The wheel and the ball: direction, smooth scrolling and scroll mode, for every mouse until one is given its own choice.
+struct SharedWheelPage: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+
+    var body: some View {
+        Form {
+            SharedPageHeader(title: "Wheel & Scrolling", detail: "Shared by every mouse until you change something on its own Settings page. Nothing here is written to a mouse; Perch does it as the scrolls pass through.", nav: nav)
+            ScrollDirectionSection(kind: nil, store: store)
+            SmoothScrollSection(kind: nil, store: store)
+            ScrollModeSection(kind: nil, store: store)
+        }
+        .formStyle(.grouped)
+    }
 }

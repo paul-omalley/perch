@@ -17,6 +17,7 @@ final class OverlaySession {
     private let targetAlpha: CGFloat
     private let fadeDuration: TimeInterval
     private var closed = false
+    private var releasedRingSuppression = false
 
     // Live magnifier: stream only the display the pointer is on.
     private var liveSettings: (frameRate: Double, showsCursor: Bool)?
@@ -52,6 +53,18 @@ final class OverlaySession {
                               fadeDuration: settings.fadeDuration)
     }
 
+    /// The Ring effect: a bigger, tinted ring on every screen. The always-on ring steps aside until this one has gone.
+    static func ring(settings: RingSettings, fadeDuration: TimeInterval) -> OverlaySession {
+        // No windows of its own: the effect is the real cursor ring, held on for as long as the session lasts.
+        CursorRingService.shared.pushForced()
+        return OverlaySession(kind: .ring, panels: [], targetAlpha: 1, fadeDuration: fadeDuration)
+    }
+
+    /// The scroll wheel changed the lens's zoom (positive notches zoom in).
+    func zoomBy(steps: Double) {
+        for p in panels { (p.view as? MagnifierView)?.zoomBy(steps: steps) }
+    }
+
     static func magnifier(settings: EffectSettings, images: [CGDirectDisplayID: CGImage]) -> OverlaySession? {
         let panels = NSScreen.screens.compactMap { screen -> Panel? in
             guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
@@ -62,7 +75,9 @@ final class OverlaySession {
                                      rim: settings.magnifierColor,
                                      diameterPercent: settings.magnifierDiameterPercent,
                                      magnification: settings.magnification,
-                                     screenHeight: screen.frame.height)
+                                     screenHeight: screen.frame.height,
+                                     shape: settings.magnifierShape,
+                                     crisp: settings.magnifierCrisp)
             return makePanel(screen: screen, view: view)
         }
         guard !panels.isEmpty else { return nil }
@@ -154,8 +169,15 @@ final class OverlaySession {
             stopLive()
             for p in panels { p.window.orderOut(nil); p.window.close() }
             panels.removeAll()
+            releaseRingSuppression()
             completion?()
         }
+    }
+
+    private func releaseRingSuppression() {
+        guard kind == .ring, !releasedRingSuppression else { return }
+        releasedRingSuppression = true
+        CursorRingService.shared.popForced()
     }
 
     /// Logi uses a ~1 ms fade when the display configuration changes.

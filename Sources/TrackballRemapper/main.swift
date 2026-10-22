@@ -20,6 +20,21 @@ if let i = CommandLine.arguments.firstIndex(of: "--login-item"), i + 1 < Command
 }
 
 // --appearance system|light|dark: show the window in one mode without changing the preference (testing).
+// --ring-demo <prefix>  show the ring (with the saved ring settings) at the pointer and save close-up screenshots of it still, with the left button
+//                       down, and with the right button down, as <prefix>-idle.png and so on, then quit. Launch it with `open -a Perch --args ...` so it
+//                       has Perch's Screen Recording permission (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--ring-demo"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await RingDemo.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+// --render-ring <png>  draw the ring in its states (still, left down, right down, one per shape) into a picture and quit (testing, needs no permission)
+if let i = CommandLine.arguments.firstIndex(of: "--render-ring"), i + 1 < CommandLine.arguments.count {
+    RingRender.sheet(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))
+    exit(0)
+}
 if let i = CommandLine.arguments.firstIndex(of: "--appearance"), i + 1 < CommandLine.arguments.count {
     AppearanceMode.forced = AppearanceMode(rawValue: CommandLine.arguments[i + 1])
 }

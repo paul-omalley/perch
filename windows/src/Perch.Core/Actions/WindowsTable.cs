@@ -80,6 +80,11 @@ public static class WindowsTable
         ["typeDate"] = H("typeDate"), ["typeDateTime"] = H("typeDateTime"), ["typeDateLong"] = H("typeDateLong"),
         ["toggleDarkMode"] = H("toggleDarkMode"),
 
+        // The cursor ring: the Pointer feature plugs these in at start-up (they need a press and a release), so this answer is only for a build without it
+        ["ringLens"] = No("The cursor ring is provided by the Pointer feature"),
+        ["ringLensToggle"] = No("The cursor ring is provided by the Pointer feature"),
+        ["toggleCursorRing"] = No("The cursor ring is provided by the Pointer feature"),
+
         // System
         ["spotlight"] = K("win+s"),
         ["emoji"] = K("win+period"),

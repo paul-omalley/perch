@@ -11,7 +11,7 @@ text = swift.read_text()
 consts = {
     "highlighter": "highlighter", "slowPointer": "slowPointer", "scrollMode": "scrollMode",
     "customShortcut": "shortcut", "launch": "launch", "shell": "shell", "typeText": "text",
-    "disable": "disable", "gesture": "gesture", "press": "press", "haptic": "haptic", "none": "none",
+    "disable": "disable", "gesture": "gesture", "press": "press", "haptic": "haptic", "none": "none", "macro": "macro",
 }
 cats = {"pointer": "Pointer", "mouse": "Mouse", "scroll": "Scroll", "windows": "Windows", "editing": "Editing",
         "browser": "Browser", "capture": "Capture", "tools": "Tools", "media": "Media", "system": "System",

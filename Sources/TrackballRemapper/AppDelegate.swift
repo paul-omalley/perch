@@ -99,6 +99,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine = Engine(config: config)
         MacroPlayer.shared.isAllowed = { [weak self] in self?.engine.isActive ?? false }      // nothing starts while paused or probing
         installStoreCallback()
+        CursorRingService.shared.apply(config.ring)
+        GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
+        SystemActions.toggleRing = { [weak self] in self?.toggleRing() }
         // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
         MainActor.assumeIsolated {
             ConfigHistory.shared.attach(store); HealthService.shared.attach(store)
@@ -852,6 +855,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func installStoreCallback() {
         store.onChange = { [weak self] cfg in
             self?.engine.apply(config: cfg)
+            CursorRingService.shared.apply(cfg.ring)
             self?.reapplyDivertsIfNeeded(cfg)
             self?.deviceSettingsMayHaveChanged(cfg)
             self?.scheduleSave()
@@ -961,6 +965,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
         slow.state = engine.isSlow ? .on : .off
         menu.addItem(slow)
+        let ring = item("Cursor ring", #selector(toggleRing), symbol: "circle.dashed")
+        ring.state = config.ring.alwaysOn ? .on : .off
+        menu.addItem(ring)
         let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
         let previewMenu = NSMenu()
         for kind in EffectKind.allCases {
@@ -1048,6 +1055,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleSlow() { engine.toggleSlowForTesting() }
+
+    @objc private func toggleRing() {
+        config.ring.alwaysOn.toggle()
+        flash(config.ring.alwaysOn ? "Cursor ring on" : "Cursor ring off")
+    }
 
     @objc private func openSettings() {
         settingsWindow.show(store: store, actions: SettingsActions(

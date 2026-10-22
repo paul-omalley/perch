@@ -66,7 +66,7 @@ public enum LinkedDevices {
 
     /// The pages in the sidebar for a device. A keyboard with a trackball gets its mouse pages in a second group.
     public static func sections(for kind: DeviceKind, keyboardHasMenus: Bool) -> [WorkspaceSection] {
-        if kind.isTrackpad { return [WorkspaceSection(heading: nil, pages: [.trackpad])] }
+        if kind.isTrackpad { return [WorkspaceSection(heading: nil, pages: [.trackpad, .effects])] }
         guard kind.isKeyboard else {
             return [WorkspaceSection(heading: nil, pages: [.settings, .buttons, .effects, .health, .history])]
         }

@@ -126,7 +126,7 @@ final class Engine {
     private static let probeKeyCodes: Set<Int> = [105, 107, 113, 106, 64, 79, 80, 90]
 
     var currentEffect: EffectKind {
-        let list = effects.selected.isEmpty ? [EffectKind.vignette] : effects.selected
+        let list = effects.cycle(ringAlwaysOn: config.ring.alwaysOn)
         return list[effectIndex % list.count]
     }
 
@@ -192,7 +192,7 @@ final class Engine {
         let bindingsChanged = newConfig.bindings != config.bindings || newConfig.profiles != config.profiles
         if bindingsChanged { cancelEverything() }
         config = newConfig
-        effectIndex = min(effectIndex, max(newConfig.effects.selected.count - 1, 0))
+        effectIndex = min(effectIndex, max(effects.cycle(ringAlwaysOn: newConfig.ring.alwaysOn).count - 1, 0))
     }
 
     /// Replace the whole configuration and reset all state (used by "Reload config").
@@ -262,7 +262,11 @@ final class Engine {
             case .toggle: if down { setScrollMode(!scrollModeActive) }
             }
         case .system:
-            if down, let name = action.systemAction { SystemActions.run(name) }
+            switch action.systemAction {
+            case "ringLens": DispatchQueue.main.async { down ? CursorRingService.shared.lensDown(from: trigger) : CursorRingService.shared.lensUp(from: trigger) }
+            case "ringLensToggle": if down { DispatchQueue.main.async { CursorRingService.shared.lensToggle() } }
+            default: if down, let name = action.systemAction { SystemActions.run(name) }
+            }
         case .mouseClick:
             let button = action.button ?? 0
             if action.clickCount == 2 {
@@ -468,6 +472,7 @@ final class Engine {
         guard let binding = config.trackpadBinding(for: gesture, app: frontmostApp) else { return }
         // A gesture button's swipes and a short/long press are held states, which an instant gesture cannot have.
         guard binding.action.kind != .gesture, binding.action.kind != .press else { return }
+        activeDevice = .trackpad            // its effect, pointer-speed and scroll settings apply to what the gesture starts
         Log.info("trackpad \(gesture.title) -> \(binding.action.kind.rawValue)")
         fire(binding.action, allowMacro: true)
     }
@@ -777,6 +782,12 @@ final class Engine {
             s.show(at: position)
             if effectFollowsPointer { s.startFollowingPointer() }
 
+        case .ring:
+            let s = OverlaySession.ring(settings: config.ring, fadeDuration: effects.fadeDuration)
+            session = s
+            s.show(at: position)
+            if effectFollowsPointer { s.startFollowingPointer() }
+
         case .magnifier:
             guard Permissions.screenRecording else {
                 Log.info("magnifier needs Screen Recording; open the menu and choose Request permissions")
@@ -825,7 +836,7 @@ final class Engine {
     }
 
     private func cycleEffect() {
-        let count = max(effects.selected.count, 1)
+        let count = effects.cycle(ringAlwaysOn: config.ring.alwaysOn).count
         effectIndex = (effectIndex + 1) % count
         Log.info("double press: effect is now \(currentEffect.rawValue)")
         onFlash?(currentEffect.rawValue.capitalized)
@@ -1005,6 +1016,13 @@ final class Engine {
             return scaleMove(type: type, event: event)
 
         case .scrollWheel:
+            if CursorRingService.shared.handleScroll(event) { return true }
+            // While the lens is up, the wheel changes its zoom instead of scrolling the page behind it.
+            if let s = session, s.kind == .magnifier, effects.magnifierScrollMode.takes(shift: event.flags.contains(.maskShift)) {
+                let steps = event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1)
+                if steps != 0 { s.zoomBy(steps: steps) }
+                return true
+            }
             reverseScrollIfWanted(event)
             let vertical = event.getIntegerValueField(.scrollWheelEventDeltaAxis1) != 0
                 || event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) != 0
@@ -1054,7 +1072,7 @@ final class Engine {
         let s = config.deviceSettings(for: device)
         // The mouse's chosen direction against what macOS is doing; older settings said "reverse" outright.
         var flipVertical = s.reverseVerticalScroll == true, flipHorizontal = s.reverseHorizontalScroll == true
-        if let preference = s.scrollDirection, preference != .followSystem {
+        if let preference = config.scrollDirection(for: device), preference != .followSystem {
             let flip = preference.needsFlip(systemIsNatural: SystemScrolling.isNaturalNow)
             flipVertical = flip; flipHorizontal = flip
         }
@@ -1095,7 +1113,7 @@ final class Engine {
     /// not while a modifier is held, so zoom and horizontal scroll behave as before). Returns true to swallow the original click.
     func smoothScrollIfWanted(_ event: CGEvent) -> Bool {
         guard let device = activeDevice, now - lastDeviceActivity < Engine.scrollAttributionWindow,
-              let s = config.deviceSettings(for: device).smoothScroll, s.enabled else { return false }
+              let s = config.smoothScroll(for: device), s.enabled else { return false }
         guard !ActionRunner.isOurs(event),
               event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0,
               event.getIntegerValueField(.scrollWheelEventScrollPhase) == 0,

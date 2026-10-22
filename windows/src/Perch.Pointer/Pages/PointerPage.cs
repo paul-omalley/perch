@@ -12,10 +12,19 @@ namespace Perch.Pointer.Pages;
 /// <summary>Slow pointer, scroll mode, smooth scrolling and wheel direction for one mouse (the Mac's settings tab, for the pointer).</summary>
 internal sealed class PointerPage : PointerPageBase
 {
-    public override string Id => "pointer.pointer";
-    public override string Title => "Pointer";
-    public override SymbolRegular Icon => SymbolRegular.CursorHover24;
-    public override int Order => 10;
+    /// <summary>Which part of the settings a page shows: a mouse's page has them all, the shared pages one half each.</summary>
+    public enum Part { All, Speed, Wheel }
+
+    private readonly Part part;
+    private readonly bool shared;
+
+    public PointerPage(Part part = Part.All, bool shared = false) { this.part = part; this.shared = shared; }
+
+    public override string Id => !shared ? "pointer.pointer" : part == Part.Speed ? "pointer.shared.speed" : "pointer.shared.wheel";
+    public override string Title => !shared ? "Pointer" : part == Part.Speed ? "Pointer speed (all devices)" : "Wheel and scrolling (all devices)";
+    public override SymbolRegular Icon => part == Part.Wheel ? SymbolRegular.ArrowSort24 : SymbolRegular.CursorHover24;
+    public override int Order => shared ? (part == Part.Speed ? 31 : 32) : 10;
+    protected override bool IsShared => shared;
     public override string? Subtitle => null;
 
     private SmoothScrollSettings smooth = new();
@@ -25,47 +34,47 @@ internal sealed class PointerPage : PointerPageBase
     protected override IEnumerable<UIElement> Body()
     {
         var host = Host;
-        var pointerSpeed = PointerConfig.PointerSpeed(host.Config, Device);
-        var scroll = PointerConfig.Scroll(host.Config, Device);
-        smooth = PointerConfig.SmoothScroll(host.Config, Device) ?? new SmoothScrollSettings();
+        var pointerSpeed = PointerConfig.PointerSpeed(host.Config, Scope);
+        var scroll = PointerConfig.Scroll(host.Config, Scope);
+        smooth = (shared ? PointerConfig.SharedWheel(host.Config).SmoothScroll : PointerConfig.SmoothScroll(host.Config, Device))?.Clone() ?? new SmoothScrollSettings();
         smoothBody = new StackPanel();
 
         yield return OwnSettingsBanner();
 
         // ---- slow pointer
-        yield return Ui.Section("Slow pointer (sniper)", "Hold or toggle a button set to Slow pointer to slow the pointer for fine work. Games and apps that read the mouse directly are not slowed.",
+        if (part != Part.Wheel) yield return Ui.Section("Slow pointer (sniper)", "Hold or toggle a button set to Slow pointer to slow the pointer for fine work. Games and apps that read the mouse directly are not slowed.",
             PageRows.Slider("Speed while slow", "A fraction of normal speed, applied on top of Windows's own pointer acceleration. Lower is finer. A button can override this on the Buttons page.",
-                5, 100, Math.Round(pointerSpeed.Factor * 100), v => Edit(c => PointerConfig.UpdatePointerSpeed(c, Device, s => s.Factor = Math.Round(v) / 100)),
+                5, 100, Math.Round(pointerSpeed.Factor * 100), v => Edit(c => PointerConfig.UpdatePointerSpeed(c, Scope, s => s.Factor = Math.Round(v) / 100)),
                 v => $"{v:0}%", 1),
             Ui.Row("Try it", "Slows the pointer for 15 seconds so you can feel the speed. Press again to stop early.",
-                Ui.ButtonFor("Try it for 15 seconds", () => { CommitNow(); PointerFeature.Current?.TestSlow(Device); })));
+                Ui.ButtonFor("Try it for 15 seconds", () => { CommitNow(); PointerFeature.Current?.TestSlow(Scope); })));
 
         // ---- scroll mode
-        yield return Ui.Section("Scroll mode (the ball scrolls)", "Used whenever a button is set to Scroll mode. The pointer stays put while the ball scrolls the page.",
+        if (part != Part.Speed) yield return Ui.Section("Scroll mode (the ball scrolls)", "Used whenever a button is set to Scroll mode. The pointer stays put while the ball scrolls the page.",
             PageRows.Slider("Speed", "How far the page scrolls for each step of the ball. Raise it for faster scrolling.",
-                0.05, 1.5, Math.Round(scroll.Speed / 0.05) * 0.05, v => Edit(c => PointerConfig.UpdateScroll(c, Device, s => s.Speed = Math.Round(v / 0.05) * 0.05)),
+                0.05, 1.5, Math.Round(scroll.Speed / 0.05) * 0.05, v => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.Speed = Math.Round(v / 0.05) * 0.05)),
                 v => $"{v:0.00} px per count", 0.05),
-            Ui.ToggleRow("Invert vertical direction", null, scroll.InvertVertical, on => Edit(c => PointerConfig.UpdateScroll(c, Device, s => s.InvertVertical = on))),
-            Ui.ToggleRow("Invert horizontal direction", null, scroll.InvertHorizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Device, s => s.InvertHorizontal = on))),
-            Ui.ToggleRow("Allow sideways scrolling", null, scroll.Horizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Device, s => s.Horizontal = on))),
+            Ui.ToggleRow("Invert vertical direction", null, scroll.InvertVertical, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.InvertVertical = on))),
+            Ui.ToggleRow("Invert horizontal direction", null, scroll.InvertHorizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.InvertHorizontal = on))),
+            Ui.ToggleRow("Allow sideways scrolling", null, scroll.Horizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.Horizontal = on))),
             Ui.ToggleRow("Lock to one direction at a time", "Stops a slightly wobbly roll from drifting sideways while you scroll down a page.", scroll.LockAxis,
-                on => Edit(c => PointerConfig.UpdateScroll(c, Device, s => s.LockAxis = on))));
+                on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.LockAxis = on))));
 
-        // ---- smooth scrolling (always for this mouse only)
+        // ---- smooth scrolling (for this mouse only, or the one every mouse starts from)
         BuildSmooth();
-        yield return Ui.Section("Smooth scrolling", "Turns each click of the wheel into a smooth glide, so any mouse can feel like a free-spinning wheel. Leave it off for a mouse that already scrolls smoothly. Scrolling with Ctrl, Shift, Alt or Windows held is left alone, so zoom and sideways scroll behave as before.",
+        if (part != Part.Speed) yield return Ui.Section("Smooth scrolling", "Turns each click of the wheel into a smooth glide, so any mouse can feel like a free-spinning wheel. Leave it off for a mouse that already scrolls smoothly. Scrolling with Ctrl, Shift, Alt or Windows held is left alone, so zoom and sideways scroll behave as before.",
             smoothBody);
 
-        // ---- wheel direction (always for this mouse only)
-        var pref = PointerConfig.ScrollDirection(host.Config, Device);
+        // ---- wheel direction (for this mouse only, or the one every mouse starts from)
+        var pref = shared ? PointerConfig.SharedWheel(host.Config).ScrollDirection ?? ScrollDirectionPreference.FollowSystem : PointerConfig.ScrollDirection(host.Config, Device);
         var prefs = new[] { ScrollDirectionPreference.FollowSystem, ScrollDirectionPreference.Natural, ScrollDirectionPreference.Traditional };
         var meaning = Ui.Caption(MeaningOf(pref));
-        var combo = Ui.ComboRow("Wheel direction", "Which way this mouse's wheel goes. Only this mouse is changed; the touchpad and other mice are left alone.",
+        var combo = Ui.ComboRow("Wheel direction", shared ? "Which way a mouse's wheel goes unless it has chosen for itself. The touchpad is left alone." : "Which way this mouse's wheel goes. Only this mouse is changed; the touchpad and other mice are left alone.",
             prefs, Array.IndexOf(prefs, pref), p => p switch { ScrollDirectionPreference.Natural => "Natural", ScrollDirectionPreference.Traditional => "Traditional", _ => "Follow Windows" },
-            p => { meaning.Text = MeaningOf(p); Edit(c => PointerConfig.SetScrollDirection(c, Device, p)); });
-        yield return Ui.Section("Scroll direction", null, combo, meaning.WithMargin(0, 8, 0, 0));
+            p => { meaning.Text = MeaningOf(p); Edit(c => { if (shared) PointerConfig.UpdateSharedWheel(c, w => w.ScrollDirection = p == ScrollDirectionPreference.FollowSystem ? null : p); else PointerConfig.SetScrollDirection(c, Device, p); }); });
+        if (part != Part.Speed) yield return Ui.Section("Scroll direction", null, combo, meaning.WithMargin(0, 8, 0, 0));
 
-        yield return ScrollTestCard();
+        if (part != Part.Speed && !shared) yield return ScrollTestCard();
     }
 
     private static string MeaningOf(ScrollDirectionPreference p) => p switch
@@ -75,7 +84,15 @@ internal sealed class PointerPage : PointerPageBase
         _ => "Follow Windows: the wheel is left as Windows has it (traditional).",
     };
 
-    private void SaveSmooth() { var copy = smooth.Clone(); Edit(c => PointerConfig.SetSmoothScroll(c, Device, copy)); }
+    private void SaveSmooth()
+    {
+        var copy = smooth.Clone();
+        Edit(c =>
+        {
+            if (shared) PointerConfig.UpdateSharedWheel(c, w => w.SmoothScroll = copy.Equals(new SmoothScrollSettings()) ? null : copy);
+            else PointerConfig.SetSmoothScroll(c, Device, copy);
+        });
+    }
 
     private void BuildSmooth()
     {

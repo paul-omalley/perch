@@ -14,6 +14,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem elecomItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem appItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem pauseItem = new("Pause Perch");
+    private readonly WF.ToolStripMenuItem ringItem = new("Cursor ring") { CheckOnClick = false };
 
     public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
     {
@@ -26,6 +27,8 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Open Perch", null, (_, _) => show(null));
         pauseItem.Click += (_, _) => engine.IsPaused = !engine.IsPaused;
         menu.Items.Add(pauseItem);
+        ringItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleCursorRing();
+        menu.Items.Add(ringItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Reset ELECOM driver", null, (_, _) => engine.ResetElecom());
         menu.Items.Add("Open logs folder", null, (_, _) => Open(Paths.LogDir));
@@ -49,6 +52,7 @@ internal sealed class TrayIcon : IDisposable
         elecomItem.Text = Trim(engine.ElecomStatus, 80);
         appItem.Text = "In front: " + (engine.CurrentApp ?? "unknown");
         pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
+        ringItem.Checked = Perch.Pointer.PointerFeature.CursorRingOn;
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
     }
 

@@ -95,7 +95,29 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var isEmpty: Bool { self == DeviceSettings() }
 }
 
+/// The wheel choices every mouse starts from. A mouse that has made its own choice keeps it.
+public struct SharedWheelSettings: Codable, Equatable, Sendable {
+    public var scrollDirection: ScrollDirectionPreference?
+    public var smoothScroll: SmoothScrollSettings?
+    public init(scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil) {
+        self.scrollDirection = scrollDirection; self.smoothScroll = smoothScroll
+    }
+    public var isEmpty: Bool { self == SharedWheelSettings() }
+}
+
 public extension AppConfig {
+    /// The wheel direction that applies to a mouse: its own choice, else the shared one. The trackpad is never touched.
+    func scrollDirection(for kind: DeviceKind) -> ScrollDirectionPreference? {
+        if let own = deviceSettings(for: kind).scrollDirection { return own }
+        return kind.isTrackpad ? nil : sharedWheel.scrollDirection
+    }
+
+    /// Smooth scrolling for a mouse: its own settings, else the shared ones.
+    func smoothScroll(for kind: DeviceKind) -> SmoothScrollSettings? {
+        if let own = deviceSettings(for: kind).smoothScroll { return own }
+        return kind.isTrackpad ? nil : sharedWheel.smoothScroll
+    }
+
     /// Settings for one device (empty if none have been chosen).
     func deviceSettings(for kind: DeviceKind) -> DeviceSettings {
         deviceSettings[kind.rawValue] ?? DeviceSettings()
@@ -161,7 +183,8 @@ public extension AppConfig {
         device.flatMap { deviceOverrides[$0.rawValue]?.gate } ?? gate
     }
 
-    mutating func updateGate(for device: DeviceKind, _ change: (inout GateConfig) -> Void) {
+    mutating func updateGate(for device: DeviceKind?, _ change: (inout GateConfig) -> Void) {
+        guard let device else { change(&gate); return }
         var o = deviceOverrides[device.rawValue] ?? DeviceOverrides()
         var value = o.gate ?? gate
         change(&value)
@@ -172,7 +195,8 @@ public extension AppConfig {
     func hasOwnSettings(_ device: DeviceKind) -> Bool { !(deviceOverrides[device.rawValue]?.isEmpty ?? true) }
 
     /// Change the effect settings for one mouse. The first change gives it its own copy of what it was using.
-    mutating func updateEffects(for device: DeviceKind, _ change: (inout EffectSettings) -> Void) {
+    mutating func updateEffects(for device: DeviceKind?, _ change: (inout EffectSettings) -> Void) {
+        guard let device else { change(&effects); return }
         var o = deviceOverrides[device.rawValue] ?? DeviceOverrides()
         var value = o.effects ?? effects
         change(&value)
@@ -180,7 +204,8 @@ public extension AppConfig {
         deviceOverrides[device.rawValue] = o
     }
 
-    mutating func updatePointerSpeed(for device: DeviceKind, _ change: (inout PointerSpeedSettings) -> Void) {
+    mutating func updatePointerSpeed(for device: DeviceKind?, _ change: (inout PointerSpeedSettings) -> Void) {
+        guard let device else { change(&pointerSpeed); return }
         var o = deviceOverrides[device.rawValue] ?? DeviceOverrides()
         var value = o.pointerSpeed ?? pointerSpeed
         change(&value)
@@ -188,7 +213,8 @@ public extension AppConfig {
         deviceOverrides[device.rawValue] = o
     }
 
-    mutating func updateScroll(for device: DeviceKind, _ change: (inout ScrollSettings) -> Void) {
+    mutating func updateScroll(for device: DeviceKind?, _ change: (inout ScrollSettings) -> Void) {
+        guard let device else { change(&scroll); return }
         var o = deviceOverrides[device.rawValue] ?? DeviceOverrides()
         var value = o.scroll ?? scroll
         change(&value)

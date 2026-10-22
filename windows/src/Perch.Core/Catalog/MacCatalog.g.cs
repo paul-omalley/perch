@@ -11,6 +11,8 @@ public static partial class MacCatalog
         new("gesture", "Gesture button (swipe the ball)…", CatalogCategory.Pointer, null),
         new("press", "Short press and long press…", CatalogCategory.Pointer, null),
         new("haptic", "Haptic pulse (Spotlight 2)…", CatalogCategory.Pointer, null),
+        new("ringLens", "Cursor ring magnifier (hold)", CatalogCategory.Pointer, Spec.System("ringLens")),
+        new("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", CatalogCategory.Pointer, Spec.System("ringLensToggle")),
         new("leftClick", "Left click", CatalogCategory.Mouse, Spec.Click(0)),
         new("rightClick", "Right click", CatalogCategory.Mouse, Spec.Click(1)),
         new("middleClick", "Middle click", CatalogCategory.Mouse, Spec.Click(2)),
@@ -91,6 +93,7 @@ public static partial class MacCatalog
         new("typeDateTime", "Type today's date and time (2026-10-16 14:30)", CatalogCategory.Tools, Spec.System("typeDateTime")),
         new("typeDateLong", "Type today's date in full (16 October 2026)", CatalogCategory.Tools, Spec.System("typeDateLong")),
         new("toggleDarkMode", "Switch between light and dark mode", CatalogCategory.Tools, Spec.System("toggleDarkMode")),
+        new("toggleCursorRing", "Turn the ring around the pointer on or off", CatalogCategory.Tools, Spec.System("toggleCursorRing")),
         new("playPause", "Play / pause", CatalogCategory.Media, Spec.Media("playPause")),
         new("nextTrack", "Next track", CatalogCategory.Media, Spec.Media("next")),
         new("previousTrack", "Previous track", CatalogCategory.Media, Spec.Media("previous")),
@@ -113,6 +116,7 @@ public static partial class MacCatalog
         new("launch", "Open an app, file or web page…", CatalogCategory.Launch, null),
         new("shell", "Run a shell command…", CatalogCategory.Launch, null),
         new("text", "Type some text…", CatalogCategory.Launch, null),
+        new("macro", "Run a macro…", CatalogCategory.Launch, null),
         new("disable", "Do nothing (disable)", CatalogCategory.Other, Spec.None()),
     };
 }

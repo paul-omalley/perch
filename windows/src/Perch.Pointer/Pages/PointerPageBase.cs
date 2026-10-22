@@ -24,6 +24,12 @@ internal abstract class PointerPageBase : PerchPage
     protected string Device => Ctx.Device?.Kind ?? "";
     protected string DeviceTitle => Ctx.Device?.Title ?? "this mouse";
 
+    /// <summary>True for a page of the settings every mouse starts from (it is about no one device).</summary>
+    protected virtual bool IsShared => false;
+
+    /// <summary>Which settings the page edits: a mouse's own (its device kind), or null for the shared ones.</summary>
+    protected string? Scope => IsShared ? null : Device;
+
     protected abstract IEnumerable<UIElement> Body();
 
     public sealed override FrameworkElement Build(PageContext ctx)
@@ -31,8 +37,8 @@ internal abstract class PointerPageBase : PerchPage
         Ctx = ctx;
         try
         {
-            if (ctx.Device == null) return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("Choose a mouse on Home to see its pointer settings.", StatusTone.Info));
-            return Ui.ScrollPage(Ui.PageHeader(Title, Subtitle ?? ctx.Device.Title), Body().ToArray());
+            if (ctx.Device == null && !IsShared) return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("Choose a mouse on Home to see its pointer settings.", StatusTone.Info));
+            return Ui.ScrollPage(Ui.PageHeader(Title, Subtitle ?? ctx.Device?.Title ?? "Shared by every mouse until one is given its own"), Body().ToArray());
         }
         catch (Exception e)
         {
@@ -75,6 +81,7 @@ internal abstract class PointerPageBase : PerchPage
     protected UIElement OwnSettingsBanner()
     {
         CommitNow();
+        if (IsShared) return Ui.Notice("These are the shared settings. Every mouse uses them until you change something on its own page, and then it gets its own copy.", StatusTone.Info);
         if (PointerConfig.HasOwnSettings(Host.Config, Device))
         {
             var button = Ui.ButtonFor("Use the shared settings", () =>

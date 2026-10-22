@@ -12,6 +12,12 @@ public static class PointerKinds
     /// <summary>The action kinds this feature runs.</summary>
     public static readonly string[] All = { ActionKinds.Effects, ActionKinds.PointerSpeed, ActionKinds.ScrollMode, ActionKinds.Gesture };
 
+    /// <summary>The kind the cursor ring's system actions are carried out under (see <see cref="RingActions"/>).</summary>
+    public const string RingKind = "ring";
+
+    /// <summary>The named system actions the cursor ring owns: hold to open its lens, press to open and close it, and turn the ring on and off.</summary>
+    public static readonly string[] RingActions = { "ringLens", "ringLensToggle", "toggleCursorRing" };
+
     private static readonly object gate = new();
     private static bool registered;
 
@@ -30,6 +36,8 @@ public static class PointerKinds
                 var k = kind;
                 ActionPlanner.RegisterKind(k, spec => new FeaturePlan(FeatureId, k, spec));
             }
+            foreach (var name in RingActions)
+                ActionPlanner.RegisterSystemAction(name, spec => new FeaturePlan(FeatureId, RingKind, spec));
         }
     }
 }

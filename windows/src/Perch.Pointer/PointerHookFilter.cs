@@ -21,6 +21,8 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
     private readonly Action<int, string?> onPhysicalRelease;
     private readonly Action onFrozenMove;
     private readonly Action onFrozenDismiss;
+    private readonly Action<int>? onLensWheel;
+    private volatile int lensScroll = -1;        // -1 while the cursor ring's lens is closed, else the ScrollZoomMode it follows
 
     // Written on the UI thread (and cleared by the hook thread on a real release), read on the hook thread.
     private int holds;
@@ -42,8 +44,9 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
 
     public MotionMerger? ScrollMotion { get; set; }
 
-    public PointerHookFilter(IPerchHost host, WheelPipeline wheel, Action<int, string?> onPhysicalRelease, Action onFrozenMove, Action onFrozenDismiss)
+    public PointerHookFilter(IPerchHost host, WheelPipeline wheel, Action<int, string?> onPhysicalRelease, Action onFrozenMove, Action onFrozenDismiss, Action<int>? onLensWheel = null)
     {
+        this.onLensWheel = onLensWheel;
         this.host = host; this.wheel = wheel; this.onPhysicalRelease = onPhysicalRelease;
         this.onFrozenMove = onFrozenMove; this.onFrozenDismiss = onFrozenDismiss;
     }
@@ -75,6 +78,9 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
     }
 
     public bool IsSlow => Volatile.Read(ref slowFactor) < 1.0;
+
+    /// <summary>While the cursor ring's lens is open the wheel can change its zoom instead of scrolling the page, as the mode says.</summary>
+    public void SetLensScroll(bool open, ScrollZoomMode mode) => lensScroll = open ? (int)mode : -1;
 
     public void SetBounds(IEnumerable<RectD> frames) => bounds = frames.ToArray();
 
@@ -140,7 +146,16 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
 
     public bool OnWheel(int delta, bool horizontal, string? device)
     {
-        try { return wheel.Handle(delta, horizontal, device); }
+        try
+        {
+            var lensMode = lensScroll;
+            if (lensMode >= 0 && !horizontal && ((ScrollZoomMode)lensMode).Takes((PointerNative.GetAsyncKeyState(0x10) & 0x8000) != 0))
+            {
+                onLensWheel?.Invoke(delta);
+                return true;                      // the lens took it: the page behind does not scroll
+            }
+            return wheel.Handle(delta, horizontal, device);
+        }
         catch (Exception e) { HookLog.Error("Wheel filter failed", e); return false; }
     }
 

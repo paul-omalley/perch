@@ -21,20 +21,9 @@ struct HomeView: View {
                         Text("Choose a device to change its settings, buttons and effects.")
                             .perchFont(.callout).foregroundStyle(.secondary)
                     }
-                    Spacer()
-                    Button { nav.openMacros() } label: {
-                        Label("Macros", systemImage: "list.bullet.rectangle")
-                    }
-                    .help("Make macros: lists of keys, text, clicks and waits that a button or gesture can play")
-                    Button { nav.openBackup() } label: {
-                        Label("Backup & Sync", systemImage: "arrow.triangle.2.circlepath")
-                    }
-                    .help("Back up your settings, and keep your Macs in step")
-                    Button { nav.showingGeneral = true } label: {
-                        Label("Perch Settings", systemImage: "gearshape")
-                    }
-                    .help("Permissions, appearance, font and startup")
                 }
+
+                SharedSection(nav: nav)
 
                 ConflictBanners(store: store, kind: nil)
 
@@ -457,17 +446,27 @@ private struct ConflictBanners: View {
 
 /// Smooth scrolling for one mouse: each wheel click glides out like a free-spinning wheel. Off until switched on, and only for the
 /// mouse it is switched on for, so a mouse that already scrolls smoothly (an MX Master in free spin) can be left alone.
-private struct SmoothScrollSection: View {
-    let kind: DeviceKind
+struct SmoothScrollSection: View {
+    /// nil edits the choice every mouse starts from.
+    let kind: DeviceKind?
     @ObservedObject var store: SettingsStore
 
-    private var current: SmoothScrollSettings { store.config.deviceSettings(for: kind).smoothScroll ?? SmoothScrollSettings() }
+    private var shared: SmoothScrollSettings? { store.config.sharedWheel.smoothScroll }
+    private var current: SmoothScrollSettings {
+        guard let kind else { return shared ?? SmoothScrollSettings() }
+        return store.config.smoothScroll(for: kind) ?? SmoothScrollSettings()
+    }
 
     private func update(_ change: (inout SmoothScrollSettings) -> Void) {
-        var s = store.config.deviceSettings(for: kind)
         var smooth = current
         change(&smooth)
-        s.smoothScroll = smooth == SmoothScrollSettings() ? nil : smooth       // all defaults and off: nothing to keep
+        guard let kind else {
+            store.config.sharedWheel.smoothScroll = smooth == SmoothScrollSettings() ? nil : smooth
+            return
+        }
+        var s = store.config.deviceSettings(for: kind)
+        // All defaults and off: nothing to keep, unless the shared choice is on and this mouse is opting out of it.
+        s.smoothScroll = smooth == SmoothScrollSettings() && shared?.enabled != true ? nil : smooth
         store.config.setDeviceSettings(s, for: kind)
     }
 
@@ -528,17 +527,26 @@ private struct SmoothScrollTryArea: View {
 /// phone, or the old way), and Perch flips it only if macOS's own setting would give the other. The
 /// macOS setting is one switch for the trackpad and every mouse, so it is left alone; the trackpad is
 /// never touched.
-private struct ScrollDirectionSection: View {
-    let kind: DeviceKind
+struct ScrollDirectionSection: View {
+    /// nil edits the choice every mouse starts from.
+    let kind: DeviceKind?
     @ObservedObject var store: SettingsStore
     @ObservedObject private var system = SystemScrolling.shared
 
     private var preference: Binding<ScrollDirectionPreference> {
         Binding(
-            get: { store.config.deviceSettings(for: kind).scrollDirection ?? .followSystem },
+            get: {
+                guard let kind else { return store.config.sharedWheel.scrollDirection ?? .followSystem }
+                return store.config.scrollDirection(for: kind) ?? .followSystem
+            },
             set: { choice in
+                guard let kind else {
+                    store.config.sharedWheel.scrollDirection = choice == .followSystem ? nil : choice
+                    return
+                }
                 var s = store.config.deviceSettings(for: kind)
-                s.scrollDirection = choice == .followSystem ? nil : choice
+                // "Follow macOS" is kept only when it overrides a shared choice; otherwise it is simply no choice.
+                s.scrollDirection = choice == .followSystem && store.config.sharedWheel.scrollDirection == nil ? nil : choice
                 // An older "reverse" switch is replaced by the choice.
                 s.reverseVerticalScroll = nil; s.reverseHorizontalScroll = nil
                 if kind.reversesWheelInHardware { s.invertScroll = nil }
@@ -564,7 +572,7 @@ private struct ScrollDirectionSection: View {
 
     private var meaning: String {
         switch preference.wrappedValue {
-        case .followSystem: return "This mouse goes however macOS is set."
+        case .followSystem: return kind == nil ? "Every mouse goes however macOS is set." : "This mouse goes however macOS is set."
         case .natural: return "Natural: the page follows the wheel, like dragging it with a finger. Rolling toward you moves the page down."
         case .traditional: return "Traditional: rolling the wheel toward you scrolls down the page, the old way."
         }
@@ -572,9 +580,9 @@ private struct ScrollDirectionSection: View {
 
     private var macOSNote: String {
         let state = system.isNatural ? "on" : "off"
-        var text = "macOS natural scrolling is \(state) right now. It is one setting for the trackpad and every mouse, so Perch leaves it alone and flips only this mouse's wheel when its choice differs."
+        var text = "macOS natural scrolling is \(state) right now. It is one setting for the trackpad and every mouse, so Perch leaves it alone and flips only a mouse's wheel when its choice differs."
         if preference.wrappedValue.needsFlip(systemIsNatural: system.isNatural) {
-            text += kind.reversesWheelInHardware ? " This mouse is flipping it itself at the moment." : " Perch is flipping this mouse's wheel at the moment."
+            text += kind?.reversesWheelInHardware == true ? " This mouse is flipping it itself at the moment." : " Perch is flipping this mouse's wheel at the moment."
         }
         return text
     }
@@ -847,5 +855,47 @@ private struct BatteryView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")
         .accessibilityValue("\(percent) percent\(charging ? ", charging" : "")")
+    }
+}
+
+
+/// What every device shares, and Perch itself: tiles under the title rather than loose buttons.
+private struct SharedSection: View {
+    @ObservedObject var nav: SettingsNavigation
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Shared by Every Device").perchFont(.headline)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+                tile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
+                tile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
+                tile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
+                tile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
+                tile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
+                tile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }
+            }
+            Text("Change things here once, then adjust any device on its own pages.")
+                .perchFont(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func tile(_ title: String, _ detail: String, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: symbol).font(.title3).frame(width: 28).foregroundStyle(.tint)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).perchFont(.callout, .semibold)
+                    Text(detail).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: 76, maxHeight: 76, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title). \(detail)")
     }
 }

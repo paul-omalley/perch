@@ -70,6 +70,27 @@ public enum EffectKind
     Vignette,
     /// <summary>A circular lens that magnifies the screen.</summary>
     Magnifier,
+    /// <summary>The cursor ring around the pointer. A build before this one cannot read a file that lists it, so the Mac only adds it when chosen.</summary>
+    Ring,
+}
+
+/// <summary>The shape of the magnifier's lens.</summary>
+[JsonConverter(typeof(CamelEnum<LensShape>))]
+public enum LensShape { Circle, RoundedSquare }
+
+/// <summary>When the scroll wheel (or a two-finger scroll) changes the lens's zoom instead of scrolling the page behind it.</summary>
+[JsonConverter(typeof(CamelEnum<ScrollZoomMode>))]
+public enum ScrollZoomMode { Off, WithShift, WhileOpen }
+
+public static class ScrollZoomModes
+{
+    /// <summary>Whether a wheel event, with or without Shift held, should change the zoom instead of scrolling the page.</summary>
+    public static bool Takes(this ScrollZoomMode mode, bool shift) => mode switch
+    {
+        ScrollZoomMode.Off => false,
+        ScrollZoomMode.WithShift => shift,
+        _ => true,
+    };
 }
 
 public sealed class EffectSettings
@@ -102,10 +123,33 @@ public sealed class EffectSettings
     public double LiveFrameRate { get; set; } = 30;
     /// <summary>Not used on Windows (the screen capture does not include the pointer), but kept so the Mac's value survives.</summary>
     public bool LensShowsCursor { get; set; }
+    public LensShape MagnifierShape { get; set; } = LensShape.Circle;
+    /// <summary>The Mac's older on/off flag for scroll zoom. Still written so an older build reads the file; <see cref="MagnifierScrollMode"/> supersedes it.</summary>
+    public bool MagnifierScrollZoom { get; set; }
+    public ScrollZoomMode MagnifierScrollMode
+    {
+        // A file from before the mode existed has only the flag: on keeps scrolling the zoom whenever the lens is up.
+        get => scrollMode ?? (MagnifierScrollZoom ? ScrollZoomMode.WhileOpen : ScrollZoomMode.WithShift);
+        set => scrollMode = value;
+    }
+    private ScrollZoomMode? scrollMode;
+    /// <summary>Show the lens's picture as sharp pixels instead of smoothed.</summary>
+    public bool MagnifierCrisp { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     public EffectSettings Clone() => PointerConfig.Roundtrip(this);
+
+    /// <summary>
+    /// The effects a double press cycles through: the ticked ones, except the ring while it is on all the time (then it is a separate
+    /// thing, not one of the effects that take turns). Never empty.
+    /// </summary>
+    public List<EffectKind> Cycle(bool ringAlwaysOn)
+    {
+        var list = Selected.Where(k => !(k == EffectKind.Ring && ringAlwaysOn)).ToList();
+        if (list.Count == 0) list.Add(EffectKind.Vignette);
+        return list;
+    }
 }
 
 /// <summary>The slow pointer ("sniper") speed, as a fraction of normal: 0.3 is 30 percent.</summary>

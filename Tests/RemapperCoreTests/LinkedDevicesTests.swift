@@ -83,7 +83,7 @@ struct LinkedDevicesTests {
     @Test func aMouseAndTheTrackpadKeepTheirPages() {
         #expect(LinkedDevices.pages(for: .istPro, keyboardHasMenus: false) == [.settings, .buttons, .effects, .health, .history])
         #expect(LinkedDevices.pages(for: ball, keyboardHasMenus: false) == [.settings, .buttons, .effects, .health, .history])
-        #expect(LinkedDevices.pages(for: .trackpad, keyboardHasMenus: false) == [.trackpad])
+        #expect(LinkedDevices.pages(for: .trackpad, keyboardHasMenus: false) == [.trackpad, .effects])
     }
 
     @Test func theKeyballHasTheKeyboardPagesThenATrackballGroup() {

@@ -77,6 +77,7 @@ internal sealed class PointerRuntime
     private IReadOnlyList<MonitorInfo> monitors = Array.Empty<MonitorInfo>();
     private IReadOnlyList<RectD> frames = Array.Empty<RectD>();
     private OverlaySession? session;
+    private readonly CursorRingService ring;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -92,8 +93,10 @@ internal sealed class PointerRuntime
         wheel = new WheelPipeline(host);
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
             () => Post(() => { effects!.PointerMovedWhileFrozen(Now); AfterEffects(); }),
-            () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }));
+            () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }),
+            delta => Post(() => ring.ZoomLens(delta / 120.0)));
         filter.ScrollMotion = scrollMode.Motion;
+        ring = new CursorRingService(() => monitors, (open, mode) => filter.SetLensScroll(open, mode));
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
         scrollTicker = new PointerTicker("Perch scroll mode", 1.0 / 125, ScrollTick);
@@ -143,7 +146,7 @@ internal sealed class PointerRuntime
     {
         if (started) return;
         started = true;
-        foreach (var kind in PointerKinds.All)
+        foreach (var kind in PointerKinds.All.Append(PointerKinds.RingKind))
         {
             var h = new Handler(this, kind);
             handlers.Add(h);
@@ -174,6 +177,7 @@ internal sealed class PointerRuntime
         host.RemovePointerFilter(filter);
         scrollTicker.Dispose();
         wheel.Dispose();
+        ring.Stop();
         FlashHud.Close();
         Log.Info("Pointer feature stopped");
     }
@@ -184,6 +188,8 @@ internal sealed class PointerRuntime
     {
         try { wheel.SetPolicies(WheelPolicies.Build(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
+        try { ring.Apply(PointerConfig.Ring(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -217,6 +223,7 @@ internal sealed class PointerRuntime
         Safely("scroll mode", () => SetScrollMode(false, false, null, quiet: true));
         Safely("slow pointer", () => SetSlow(null, null, quiet: true));
         Safely("wheel", () => wheel.Cancel());
+        Safely("cursor ring lens", () => ring.ReleaseHolds());
         effectsBit = gestureBit = scrollBit = slowBit = 0;
         Safely("timers", AfterEffects);
         Safely("raw", UpdateRawWanted);
@@ -249,6 +256,7 @@ internal sealed class PointerRuntime
                 case ActionKinds.PointerSpeed: SlowAction(spec, mode, down, device, button); break;
                 case ActionKinds.ScrollMode: ScrollAction(mode, down, device, button); break;
                 case ActionKinds.Gesture: if (!instant) GestureAction(spec, source, down, device, button); break;
+                case PointerKinds.RingKind: RingAction(spec, source, down, instant); break;
             }
         }
         catch (Exception e) { Log.Error($"Pointer action '{kind}' failed", e); }
@@ -260,7 +268,7 @@ internal sealed class PointerRuntime
     {
         var config = host.Config;
         currentEffects = PointerConfig.Effects(config, device);
-        effects.Configure(currentEffects, PointerConfig.Gate(config, device));
+        effects.Configure(currentEffects, PointerConfig.Gate(config, device), PointerConfig.Ring(config).AlwaysOn);
     }
 
     private void EffectsAction(ActivationMode mode, bool down, string? device, int button)
@@ -332,6 +340,7 @@ internal sealed class PointerRuntime
         try
         {
             if (kind == EffectKind.Vignette) s = new VignetteSession(currentEffects, position, monitors);
+            else if (kind == EffectKind.Ring) s = new RingEffectSession(ring, currentEffects.FadeDuration);
             else
             {
                 var m = new MagnifierSession(currentEffects, position, monitors, followsPointer ? Cursor : null);
@@ -369,6 +378,35 @@ internal sealed class PointerRuntime
         if (gesture.IsActive && Matches(device, gestureDevice)) gesture.Moved(dx, dy, t);
         if (effects.IsHolding && Matches(device, effectsDevice)) { effects.RawMotion(dx, dy, t); AfterEffects(); }
     }
+
+    // the cursor ring's own actions: open the lens (held, or toggled), and turn the ring on and off
+
+    private void RingAction(ActionSpec spec, TriggerEvent source, bool down, bool instant)
+    {
+        switch (spec.SystemAction)
+        {
+            case "ringLens":
+                // A control that goes down and up in one go (a wheel notch) cannot hold anything, so it toggles instead.
+                if (instant) { if (down) ring.LensToggle(); break; }
+                var holder = source.Trigger?.ToString() ?? "control";
+                if (down) ring.LensDown(holder); else ring.LensUp(holder);
+                break;
+            case "ringLensToggle": if (down) ring.LensToggle(); break;
+            case "toggleCursorRing": if (down) ToggleRing(); break;
+        }
+    }
+
+    /// <summary>Turn "show the ring at all times" on or off (the tray menu and any button bound to it).</summary>
+    public void ToggleRing()
+    {
+        var copy = PointerConfig.Copy(host.Config);
+        var on = !PointerConfig.Ring(copy).AlwaysOn;
+        PointerConfig.UpdateRing(copy, r => r.AlwaysOn = on);
+        host.UpdateConfig(copy);
+        FlashHud.Show(on ? "Cursor ring on" : "Cursor ring off");
+    }
+
+    public bool RingIsOn => PointerConfig.Ring(host.Config).AlwaysOn;
 
     // slow pointer
 

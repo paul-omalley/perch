@@ -60,11 +60,14 @@ public sealed class EffectsController
     /// <summary>True while the controller needs <see cref="Tick"/> (about every 20 ms).</summary>
     public bool WantsTicks => holding || toggle.IsOn || toggle.HasPendingOff || previewEnd != null;
 
+    /// <summary>Whether the cursor ring is shown at all times, which takes it out of the cycle of effects.</summary>
+    private bool ringAlwaysOn;
+
     public EffectKind CurrentEffect
     {
         get
         {
-            var list = effects.Selected.Count == 0 ? new List<EffectKind> { EffectKind.Vignette } : effects.Selected;
+            var list = effects.Cycle(ringAlwaysOn);
             return list[effectIndex % list.Count];
         }
     }
@@ -72,10 +75,11 @@ public sealed class EffectsController
     /// <summary>
     /// The settings for the mouse in use. How a held button starts an effect (the gate) is never changed in the middle of a press.
     /// </summary>
-    public void Configure(EffectSettings settings, GateConfig gateConfig)
+    public void Configure(EffectSettings settings, GateConfig gateConfig, bool ringAlwaysOn = false)
     {
         effects = settings;
-        effectIndex = Math.Min(effectIndex, Math.Max(settings.Selected.Count - 1, 0));
+        this.ringAlwaysOn = ringAlwaysOn;
+        effectIndex = Math.Min(effectIndex, Math.Max(settings.Cycle(ringAlwaysOn).Count - 1, 0));
         if (!gate.IsDown)
         {
             gate.Config = gateConfig;
@@ -261,9 +265,9 @@ public sealed class EffectsController
 
     private void CycleEffect()
     {
-        var count = Math.Max(effects.Selected.Count, 1);
+        var count = effects.Cycle(ringAlwaysOn).Count;
         effectIndex = (effectIndex + 1) % count;
-        output.Flash(CurrentEffect == EffectKind.Vignette ? "Spotlight" : "Magnifier");
+        output.Flash(CurrentEffect switch { EffectKind.Vignette => "Spotlight", EffectKind.Ring => "Cursor ring", _ => "Magnifier" });
     }
 
     private IReadOnlyList<RectD> AllowedFrames()

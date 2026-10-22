@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
 using Perch.Pointer.Core;
@@ -11,72 +12,157 @@ using TextBox = Wpf.Ui.Controls.TextBox;
 namespace Perch.Pointer.Pages;
 
 /// <summary>
-/// The highlighter and magnifier for one mouse (the Mac's Effects tab): which effects, their sizes and colours, how the pointer
-/// behaves while a button is held, the fade, and how a held button starts an effect.
+/// The effects (the Mac's Effects tab), for one mouse or, as a page of its own, for every mouse: which effects take turns, how the
+/// pointer behaves while a button is held, how a held button starts one, and a settings page for each effect (Spotlight, Magnifier,
+/// Cursor ring) with a way back. The shared page edits the settings every mouse starts from. The cursor ring is one setting for the
+/// whole PC, so the same ring page appears everywhere.
 /// </summary>
 internal sealed class EffectsPage : PointerPageBase
 {
-    public override string Id => "pointer.effects";
-    public override string Title => "Effects";
+    private enum Sub { Spotlight, Magnifier, Ring }
+
+    private readonly bool shared;
+    // Made afresh on every build: the shell reuses a page object, and a WPF element can only have one parent.
+    private StackPanel container = new();
+
+    public EffectsPage(bool shared = false) { this.shared = shared; }
+
+    public override string Id => shared ? "pointer.shared.effects" : "pointer.effects";
+    public override string Title => shared ? "Effects (all devices)" : "Effects";
     public override SymbolRegular Icon => SymbolRegular.Sparkle24;
-    public override int Order => 20;
+    public override int Order => shared ? 30 : 20;
+    protected override bool IsShared => shared;
 
     protected override IEnumerable<UIElement> Body()
     {
-        var host = Host;
-        var fx = PointerConfig.Effects(host.Config, Device);
-        var gate = PointerConfig.Gate(host.Config, Device);
-        void Fx(Action<EffectSettings> change) => Edit(c => PointerConfig.UpdateEffects(c, Device, change));
-        void Gate(Action<GateConfig> change) => Edit(c => PointerConfig.UpdateGate(c, Device, change));
+        container = new StackPanel();
+        Show(null);
+        yield return container;
+    }
+
+    /// <summary>Show the overview, or one effect's settings. Pending edits are saved first, so the page is built from what was just changed.</summary>
+    private void Show(Sub? sub)
+    {
+        CommitNow();
+        container.Children.Clear();
+        IEnumerable<UIElement> content;
+        try { content = (sub == null ? Overview() : Detail(sub.Value)).ToList(); }
+        catch (Exception e) { Log.Error("The effects page failed to build", e); content = new[] { Ui.Notice("This part could not be shown: " + e.Message, StatusTone.Bad) }; }
+        foreach (var e in content) container.Children.Add(e);
+    }
+
+    private EffectSettings Fx() => PointerConfig.Effects(Host.Config, Scope);
+    private void Fx(Action<EffectSettings> change) => Edit(c => PointerConfig.UpdateEffects(c, Scope, change));
+    private void Gate(Action<GateConfig> change) => Edit(c => PointerConfig.UpdateGate(c, Scope, change));
+    private void Ring(Action<RingSettings> change) => Edit(c => PointerConfig.UpdateRing(c, change));
+
+    // ---- the overview
+
+    private IEnumerable<UIElement> Overview()
+    {
+        var fx = Fx();
+        var gate = PointerConfig.Gate(Host.Config, Scope);
+        var ringAlwaysOn = PointerConfig.Ring(Host.Config).AlwaysOn;
 
         yield return OwnSettingsBanner();
 
-        // ---- how the pointer behaves while a button is held
         var modes = new[] { PointerMode.HighlightFirst, PointerMode.CursorFirst };
         yield return Ui.Section("Highlighter in hold mode", "Toggle mode always follows the pointer, since nothing is being held.",
             Ui.ComboRow("While the button is held", null, modes, Array.IndexOf(modes, fx.PointerMode),
                 m => m == PointerMode.HighlightFirst ? "Freeze the pointer, the effect moves" : "The pointer moves, the effect follows",
                 m => Fx(e => e.PointerMode = m), 330));
 
-        // ---- which effects, and previews. At least one effect always stays on; the switches show what the file now says.
+        // Which effects take turns. At least one always stays on; the switches show what the file now says.
         var selected = fx.Selected.ToList();
-        var spotlightRow = Ui.ToggleRow("Spotlight", "Dims the screen around the pointer.", selected.Contains(EffectKind.Vignette), _ => { });
-        var magnifierRow = Ui.ToggleRow("Magnifier", "A lens that magnifies the screen around the pointer.", selected.Contains(EffectKind.Magnifier), _ => { });
-        var spotlightSwitch = SwitchOf(spotlightRow);
-        var magnifierSwitch = SwitchOf(magnifierRow);
+        var switches = new Dictionary<EffectKind, ToggleSwitch>();
         var syncing = false;
-        void Wire(ToggleSwitch sw, EffectKind kind)
-        {
-            sw.Checked += (_, _) => Changed(kind, true);
-            sw.Unchecked += (_, _) => Changed(kind, false);
-        }
         void Changed(EffectKind kind, bool on)
         {
             if (syncing) return;
             selected = EffectSelection.Toggle(selected, kind, on);
             var result = selected.ToList();
-            Edit(c => PointerConfig.UpdateEffects(c, Device, e => e.Selected = result.ToList()));
+            Fx(e => e.Selected = result.ToList());
             syncing = true;
-            spotlightSwitch.IsChecked = selected.Contains(EffectKind.Vignette);
-            magnifierSwitch.IsChecked = selected.Contains(EffectKind.Magnifier);
+            foreach (var (k, sw) in switches) sw.IsChecked = selected.Contains(k);
             syncing = false;
         }
-        Wire(spotlightSwitch, EffectKind.Vignette);
-        Wire(magnifierSwitch, EffectKind.Magnifier);
-        yield return Ui.Section("Effects", "A double click or double press cycles through the ticked effects, in this order.",
-            spotlightRow, magnifierRow,
-            Ui.Row("Preview", "Three seconds, following your pointer.", Ui.Horizontal(
-                Ui.ButtonFor("Preview spotlight", () => Preview(EffectKind.Vignette)),
-                Ui.ButtonFor("Preview magnifier", () => Preview(EffectKind.Magnifier)))));
+        UIElement EffectRow(EffectKind kind, string title, string detail, Sub page)
+        {
+            var sw = new ToggleSwitch { IsChecked = selected.Contains(kind), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0) };
+            if (kind == EffectKind.Ring && ringAlwaysOn) { sw.IsEnabled = false; detail = "On all the time, so it is not one of the effects that take turns."; }
+            sw.Checked += (_, _) => Changed(kind, true);
+            sw.Unchecked += (_, _) => Changed(kind, false);
+            switches[kind] = sw;
+            var preview = Ui.ButtonFor("Preview", () => Preview(kind));
+            preview.Margin = new Thickness(0, 0, 8, 0);
+            var settings = Ui.ButtonFor("Settings", () => Show(page), SymbolRegular.ChevronRight24);
+            return Ui.Row(title, detail, Ui.Horizontal(preview, settings, sw));
+        }
+        yield return Ui.Section("Effects", "A double click or double press cycles through the ticked effects, in this order. Preview shows one for three seconds, following your pointer.",
+            EffectRow(EffectKind.Vignette, "Spotlight", "Dims the screen around the pointer.", Sub.Spotlight),
+            EffectRow(EffectKind.Magnifier, "Magnifier", "A lens that magnifies the screen around the pointer.", Sub.Magnifier),
+            EffectRow(EffectKind.Ring, "Cursor ring", "A ring around the pointer, with its own magnifier.", Sub.Ring));
 
-        // ---- spotlight
+        yield return Ui.Section("Behaviour", null,
+            PageRows.Slider("Fade in and out", null, 0.05, 1.5, fx.FadeDuration, v => Fx(e => e.FadeDuration = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
+            Ui.ToggleRow("Keep the effect after releasing the button (hold mode)", "A click, a key (Return, Space, Esc, Backspace, arrows) or moving the pointer takes it away.", fx.Freeze, on => Fx(e => e.Freeze = on)),
+            Ui.ToggleRow("Centre the pointer when an effect starts", null, fx.CenterOnStart, on => Fx(e => e.CenterOnStart = on)),
+            Ui.ToggleRow("Confine the effect to the screen it started on", null, fx.Boxing, on => Fx(e => e.Boxing = on)));
+
+        yield return Ui.Section("Timing and sensitivity", "How a held button starts an effect. The counts are raw steps from the mouse, so they depend on the mouse.",
+            PageRows.Slider("Movement before a held button starts the effect", "Logi uses 20.", 5, 100, gate.StartDistance, v => Gate(g => g.StartDistance = Math.Round(v)), v => $"{v:0} counts", 1),
+            PageRows.Slider("Hold time before it starts on its own", null, 0.2, 1.5, gate.HoldThreshold, v => Gate(g => g.HoldThreshold = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
+            PageRows.Slider("Double press window (hold mode)", null, 0.3, 2, gate.DoublePressWindow, v => Gate(g => g.DoublePressWindow = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
+            PageRows.Slider("Double click window (toggle mode)", "Turning an effect off waits this long to see if a second click is coming.", 0.2, 1, gate.ToggleClickWindow,
+                v => Gate(g => g.ToggleClickWindow = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05));
+    }
+
+    private void Preview(EffectKind kind)
+    {
+        CommitNow();
+        PointerFeature.Current?.Preview(Scope, kind);
+    }
+
+    // ---- one effect's settings
+
+    private IEnumerable<UIElement> Detail(Sub sub)
+    {
+        var effect = sub switch { Sub.Spotlight => EffectKind.Vignette, Sub.Magnifier => EffectKind.Magnifier, _ => EffectKind.Ring };
+        var title = sub switch { Sub.Spotlight => "Spotlight", Sub.Magnifier => "Magnifier", _ => "Cursor ring" };
+        var back = Ui.ButtonFor("Effects", () => Show(null), SymbolRegular.ChevronLeft24);
+        back.Margin = new Thickness(0, 0, 8, 0);
+        var preview = Ui.ButtonFor("Preview", () => Preview(effect));
+        yield return Ui.Section(null, sub == Sub.Ring ? "The cursor ring is the same on every device." : null,
+            Ui.Row(title, "Back to the list of effects.", Ui.Horizontal(back, preview)));
+        switch (sub)
+        {
+            case Sub.Spotlight: foreach (var e in SpotlightSettings()) yield return e; break;
+            case Sub.Magnifier: foreach (var e in MagnifierSettings()) yield return e; break;
+            default: foreach (var e in RingSettingsSections()) yield return e; break;
+        }
+    }
+
+    private IEnumerable<UIElement> SpotlightSettings()
+    {
+        var fx = Fx();
         yield return Ui.Section("Spotlight", null,
             PageRows.Slider("Size", "Hole diameter, as a share of the screen height.", 10, 100, fx.VignetteDiameterPercent, v => Fx(e => e.VignetteDiameterPercent = Math.Round(v)), v => $"{v:0}%", 1),
             PageRows.Slider("Dimming", null, 10, 100, Math.Round(fx.VignetteColor.A * 100), v => Fx(e => e.VignetteColor.A = Math.Round(v) / 100), v => $"{v:0}%", 1),
             ColourRow("Colour", "A hex colour such as #000000.", fx.VignetteColor, hex => Fx(e => e.VignetteColor.TrySetHex(hex))),
             Ui.ToggleRow("Dim only the screen the pointer is on", null, fx.OnlyCurrentScreen, on => Fx(e => e.OnlyCurrentScreen = on)));
+    }
 
-        // ---- magnifier
+    private static readonly ScrollZoomMode[] ScrollModes = { ScrollZoomMode.Off, ScrollZoomMode.WithShift, ScrollZoomMode.WhileOpen };
+    private static string ScrollModeName(ScrollZoomMode m) => m switch
+    {
+        ScrollZoomMode.Off => "Never",
+        ScrollZoomMode.WithShift => "Only while Shift is held",
+        _ => "Whenever the lens is open",
+    };
+
+    private IEnumerable<UIElement> MagnifierSettings()
+    {
+        var fx = Fx();
         var liveRates = PageRows.Slider("Frame rate", "Higher is smoother and uses more power. The lens follows the pointer on every frame at any rate.",
             10, 60, fx.LiveFrameRate, v => Fx(e => e.LiveFrameRate = Math.Round(v / 5) * 5), v => $"{v:0} fps", 5);
         var liveHost = new StackPanel();
@@ -87,39 +173,107 @@ internal sealed class EffectsPage : PointerPageBase
             else liveHost.Children.Add(Ui.Caption("Off gives a single frozen snapshot, taken when the lens appears.").WithMargin(0, 6, 0, 0));
         }
         ShowLive(fx.MagnifierLive);
+        var shapes = new[] { LensShape.Circle, LensShape.RoundedSquare };
         yield return Ui.Section("Magnifier", "Live needs Windows 10 (version 2004) or newer. It copies only the patch of screen under the lens.",
+            Ui.ComboRow("Lens shape", null, shapes, Array.IndexOf(shapes, fx.MagnifierShape), s => s == LensShape.Circle ? "Circle" : "Rounded square", s => Fx(e => e.MagnifierShape = s)),
+            Ui.ComboRow("Scroll changes the zoom", "While the lens is showing. With Shift held, an ordinary scroll still scrolls the page.", ScrollModes, Array.IndexOf(ScrollModes, fx.MagnifierScrollMode), ScrollModeName,
+                m => Fx(e => { e.MagnifierScrollMode = m; e.MagnifierScrollZoom = m == ScrollZoomMode.WhileOpen; }), 230),
             PageRows.Slider("Size", "Lens diameter, as a share of the screen height.", 10, 100, fx.MagnifierDiameterPercent, v => Fx(e => e.MagnifierDiameterPercent = Math.Round(v)), v => $"{v:0}%", 1),
             PageRows.Slider("Magnification", null, 1.25, 6, fx.Magnification, v => Fx(e => e.Magnification = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25),
             ColourRow("Rim colour", "A hex colour such as #FFFFFF. A black band always sits outside it.", fx.MagnifierColor, hex => Fx(e => e.MagnifierColor.TrySetHex(hex))),
+            Ui.ToggleRow("Show the picture as sharp pixels", "Off smooths the magnified picture.", fx.MagnifierCrisp, on => Fx(e => e.MagnifierCrisp = on)),
             Ui.ToggleRow("Live: update as the screen changes", null, fx.MagnifierLive, on => { Fx(e => e.MagnifierLive = on); ShowLive(on); }),
             liveHost);
-
-        // ---- behaviour
-        yield return Ui.Section("Behaviour", null,
-            PageRows.Slider("Fade in and out", null, 0.05, 1.5, fx.FadeDuration, v => Fx(e => e.FadeDuration = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
-            Ui.ToggleRow("Keep the effect after releasing the button (hold mode)", "A click, a key (Return, Space, Esc, Backspace, arrows) or moving the pointer takes it away.", fx.Freeze, on => Fx(e => e.Freeze = on)),
-            Ui.ToggleRow("Centre the pointer when an effect starts", null, fx.CenterOnStart, on => Fx(e => e.CenterOnStart = on)),
-            Ui.ToggleRow("Confine the effect to the screen it started on", null, fx.Boxing, on => Fx(e => e.Boxing = on)));
-
-        // ---- timing
-        yield return Ui.Section("Timing and sensitivity", "How a held button starts an effect. The counts are raw steps from the mouse, so they depend on the mouse.",
-            PageRows.Slider("Movement before a held button starts the effect", "Logi uses 20.", 5, 100, gate.StartDistance, v => Gate(g => g.StartDistance = Math.Round(v)), v => $"{v:0} counts", 1),
-            PageRows.Slider("Hold time before it starts on its own", null, 0.2, 1.5, gate.HoldThreshold, v => Gate(g => g.HoldThreshold = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
-            PageRows.Slider("Double press window (hold mode)", null, 0.3, 2, gate.DoublePressWindow, v => Gate(g => g.DoublePressWindow = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05),
-            PageRows.Slider("Double click window (toggle mode)", "Turning an effect off waits this long to see if a second click is coming.", 0.2, 1, gate.ToggleClickWindow,
-                v => Gate(g => g.ToggleClickWindow = Math.Round(v / 0.05) * 0.05), v => $"{v:0.00} s", 0.05));
     }
 
-    private static ToggleSwitch SwitchOf(Grid row) => row.Children.OfType<ToggleSwitch>().First();
+    // ---- the cursor ring
 
-    private void Preview(EffectKind kind)
+    private static readonly RingShape[] Shapes = { RingShape.Square, RingShape.Squircle, RingShape.Rhombus, RingShape.Circle };
+    private static readonly ClickBehavior[] Clicks = { ClickBehavior.Shrink, ClickBehavior.Grow, ClickBehavior.None };
+    private static readonly HideBehavior[] Hides = { HideBehavior.Never, HideBehavior.WhenResting, HideBehavior.WhenMoving };
+    private static readonly AttentionBehavior[] Attentions = { AttentionBehavior.Never, AttentionBehavior.Sometimes, AttentionBehavior.Often };
+
+    /// <summary>A row of named values that set one slider's number in one go (Tiny, Small, Large and so on).</summary>
+    private UIElement Presets(string title, (string Name, double Value)[] presets, double current, Action<RingSettings, double> apply)
     {
-        CommitNow();
-        PointerFeature.Current?.Preview(Device, kind);
+        var wrap = new WrapPanel();
+        foreach (var (name, value) in presets)
+        {
+            var v = value;
+            var b = Ui.ButtonFor(name, () => { Ring(r => apply(r, v)); Show(Sub.Ring); });
+            if (Math.Abs(v - current) < 0.01) b.Appearance = ControlAppearance.Primary;
+            b.Margin = new Thickness(0, 2, 6, 2);
+            wrap.Children.Add(b);
+        }
+        return Ui.Row(title, null, wrap);
+    }
+
+    private IEnumerable<UIElement> RingSettingsSections()
+    {
+        var r = PointerConfig.Ring(Host.Config);
+
+        yield return Ui.Section("Cursor ring", "Preview shows it for three seconds. The ring is drawn in a small window that follows the pointer.",
+            Ui.ToggleRow("Show the ring around the pointer at all times", r.AlwaysOn
+                ? "The ring is on all the time, so it is not one of the effects that take turns when you double press. Turn this off to put it back in the cycle."
+                : "Off: the ring only appears when it is the effect you have chosen. Turn this on to keep it permanently, as a separate thing from the effects. The tray menu and any button can also turn it on and off.",
+                r.AlwaysOn, on => { Ring(x => x.AlwaysOn = on); Show(Sub.Ring); }));
+
+        yield return Ui.Section("Ring look", null,
+            Ui.ComboRow("Shape", null, Shapes, Array.IndexOf(Shapes, r.Shape), s => s == RingShape.Circle ? "Ellipse" : s.ToString(), s => Ring(x => x.Shape = s)),
+            Ui.ComboRow("Line", null, new[] { RingStyle.Solid, RingStyle.Dashed }, r.Style == RingStyle.Solid ? 0 : 1, s => s.ToString(), s => Ring(x => x.Style = s)),
+            PageRows.Slider("Size", null, 16, 160, r.Diameter, v => Ring(x => x.Diameter = Math.Round(v)), v => $"{v:0} pt", 1),
+            Presets("Size presets", RingSettings.SizePresets, r.Diameter, (x, v) => x.Diameter = v),
+            PageRows.Slider("Border weight", null, 1, 24, r.Thickness, v => Ring(x => x.Thickness = Math.Round(v * 2) / 2), v => $"{v:0.0} pt", 0.5),
+            Presets("Weight presets", RingSettings.WeightPresets, r.Thickness, (x, v) => x.Thickness = v),
+            PageRows.Slider("Glow", null, 0, 40, r.Glow, v => Ring(x => x.Glow = Math.Round(v)), v => v < 0.5 ? "none" : $"{v:0} pt", 1),
+            Presets("Glow presets", RingSettings.GlowPresets, r.Glow, (x, v) => x.Glow = v),
+            PageRows.Slider("Opacity", null, 10, 100, Math.Round(r.Opacity * 100), v => Ring(x => x.Opacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5),
+            PageRows.Slider("Tint inside the ring", null, 0, 50, Math.Round(r.Fill * 100), v => Ring(x => x.Fill = Math.Round(v) / 100), v => $"{v:0}%", 1));
+
+        var colours = new List<UIElement> { Ui.ToggleRow("Use the Windows accent colour", "Follows the accent colour you chose in Windows.", r.UseAccent, on => { Ring(x => x.UseAccent = on); Show(Sub.Ring); }) };
+        if (!r.UseAccent) colours.Add(ColourRow("Ring colour", "A hex colour such as #FFC71A.", r.Color, hex => Ring(x => x.Color.TrySetHex(hex))));
+        colours.Add(Ui.ToggleRow("A different colour for the left button", null, r.LeftClickColorEnabled, on => { Ring(x => x.LeftClickColorEnabled = on); Show(Sub.Ring); }));
+        if (r.LeftClickColorEnabled) colours.Add(ColourRow("Left button colour", null, r.LeftClickColor, hex => Ring(x => x.LeftClickColor.TrySetHex(hex))));
+        colours.Add(Ui.ToggleRow("A different colour for the right button", null, r.RightClickColorEnabled, on => { Ring(x => x.RightClickColorEnabled = on); Show(Sub.Ring); }));
+        if (r.RightClickColorEnabled) colours.Add(ColourRow("Right button colour", null, r.RightClickColor, hex => Ring(x => x.RightClickColor.TrySetHex(hex))));
+        yield return Ui.Section("Ring colour", null, colours.ToArray());
+
+        var clicks = new List<UIElement>
+        {
+            Ui.ComboRow("When a button is down", null, Clicks, Array.IndexOf(Clicks, r.ClickBehavior), c => c == ClickBehavior.None ? "Nothing" : c.ToString(),
+                c => { Ring(x => x.ClickBehavior = c); Show(Sub.Ring); }),
+        };
+        if (r.ClickBehavior == ClickBehavior.Shrink)
+            clicks.Add(PageRows.Slider("Shrinks to", null, 40, 100, Math.Round(r.PressedScale * 100), v => Ring(x => x.PressedScale = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5));
+        clicks.Add(Ui.ToggleRow("Tilt in 3D", "The left side dips for the left button, the right side for the right.", r.ClickUsesPerspective, on => Ring(x => x.ClickUsesPerspective = on)));
+        clicks.Add(Ui.ToggleRow("Send out a ripple when a button is let go", null, r.Ripple, on => Ring(x => x.Ripple = on)));
+        yield return Ui.Section("Ring clicks", null, clicks.ToArray());
+
+        yield return Ui.Section("Showing and hiding the ring", null,
+            Ui.ComboRow("Hide the ring", null, Hides, Array.IndexOf(Hides, r.Hide),
+                h => h switch { HideBehavior.WhenResting => "When the pointer rests", HideBehavior.WhenMoving => "While the pointer moves", _ => "Never" }, h => Ring(x => x.Hide = h), 230),
+            Ui.ComboRow("Beg for attention while the pointer rests", null, Attentions, Array.IndexOf(Attentions, r.Attention), a => a.ToString(), a => Ring(x => x.Attention = a)),
+            Ui.ComboRow("When it appears", null, new[] { PulseBehavior.Animated, PulseBehavior.Still }, r.Pulse == PulseBehavior.Animated ? 0 : 1, p => p == PulseBehavior.Animated ? "Pulse" : "Just appear", p => Ring(x => x.Pulse = p)));
+
+        var magnifier = new List<UIElement> { Ui.ToggleRow("Magnify while a key is held", null, r.MagnifierEnabled, on => { Ring(x => x.MagnifierEnabled = on); Show(Sub.Ring); }) };
+        if (r.MagnifierEnabled)
+        {
+            var keys = MagnifierKeys.Offered;
+            var key = Array.IndexOf(keys, r.MagnifierKey);
+            magnifier.Add(Ui.ComboRow("Hold", "Any mouse button or key can open it too: on the Buttons page choose \"Cursor ring magnifier\" for it, held or as a toggle.", keys, key < 0 ? keys.Length - 1 : key, k => k.Title(), k => Ring(x => x.MagnifierKey = k), 260));
+            magnifier.Add(PageRows.Slider("Lens size", null, 80, 700, r.MagnifierLength, v => Ring(x => x.MagnifierLength = Math.Round(v / 10) * 10), v => $"{v:0} pt", 10));
+            magnifier.Add(PageRows.Slider("Zoom", null, RingSettings.MinMagnification, RingSettings.MaxMagnification, r.MagnifierScale, v => Ring(x => x.MagnifierScale = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25));
+            magnifier.Add(Presets("Zoom presets", RingSettings.ScalePresets, r.MagnifierScale, (x, v) => x.MagnifierScale = v));
+            magnifier.Add(Ui.ComboRow("Picture", null, new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,
+                q => q == MagnifierQuality.Crisp ? "Crisp (sharp pixels)" : "Smooth", q => Ring(x => x.MagnifierQuality = q), 220));
+            magnifier.Add(Ui.ComboRow("Scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
+        }
+        yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It works with the ring on or off. Windows opens menus when Alt is let go on its own, so a Ctrl or Shift key may suit you better than Alt.",
+            magnifier.ToArray());
     }
 
     /// <summary>A colour as a swatch and a hex box. Typing a colour that cannot be read puts the old one back.</summary>
-    private static UIElement ColourRow(string title, string description, RGBA colour, Action<string> changed)
+    private static UIElement ColourRow(string title, string? description, RGBA colour, Action<string> changed)
     {
         Brush BrushOf(string hex)
         {

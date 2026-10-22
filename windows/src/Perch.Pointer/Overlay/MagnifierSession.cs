@@ -7,6 +7,8 @@ using Perch.Input;
 using Perch.Platform;
 using Perch.Pointer.Core;
 
+using Geometry = System.Windows.Media.Geometry;
+
 namespace Perch.Pointer.Overlay;
 
 /// <summary>
@@ -29,14 +31,15 @@ internal sealed class MagnifierSession : OverlaySession
         public required OverlayWindow Window;
         public required Canvas Clip;
         public required Image Picture;
-        public required Ellipse BlackRing, ColourRing;
-        public required EllipseGeometry Mask;
+        public required Shape BlackRing, ColourRing;
+        public required Geometry Mask;
     }
 
     private readonly List<Lens> lenses = new();
     private readonly ScreenGrabber grabber = new();
     private readonly double diameterPercent;
-    private readonly double magnification;
+    private double magnification;
+    private readonly LensShape shape;
     private readonly bool live;
     private readonly double frameSeconds;
     private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -53,7 +56,8 @@ internal sealed class MagnifierSession : OverlaySession
         this.monitors = monitors;
         this.followPointer = followPointer;
         diameterPercent = settings.MagnifierDiameterPercent;
-        magnification = Math.Max(settings.Magnification, 1);
+        magnification = Math.Clamp(settings.Magnification, 1, Perch.Pointer.Core.RingSettings.MaxMagnification);
+        shape = settings.MagnifierShape;
         position = start;
         var rim = settings.MagnifierColor;
         var rimBrush = new SolidColorBrush(Color.FromRgb((byte)Math.Round(Math.Clamp(rim.R, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.G, 0, 1) * 255), (byte)Math.Round(Math.Clamp(rim.B, 0, 1) * 255)));
@@ -61,12 +65,14 @@ internal sealed class MagnifierSession : OverlaySession
         {
             var window = NewWindow(m);
             var picture = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
-            RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.Linear);
-            var mask = new EllipseGeometry();
+            RenderOptions.SetBitmapScalingMode(picture, settings.MagnifierCrisp ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
+            Geometry mask = shape == LensShape.Circle ? new EllipseGeometry() : new RectangleGeometry();
             var clip = new Canvas { IsHitTestVisible = false, Clip = mask };
             clip.Children.Add(picture);
-            var black = new Ellipse { Stroke = Brushes.Black, StrokeThickness = BandUnits, Fill = null, IsHitTestVisible = false };
-            var colour = new Ellipse { Stroke = rimBrush, StrokeThickness = BandUnits, Fill = null, IsHitTestVisible = false };
+            Shape black = shape == LensShape.Circle ? new Ellipse() : new Rectangle();
+            Shape colour = shape == LensShape.Circle ? new Ellipse() : new Rectangle();
+            black.Stroke = Brushes.Black; black.StrokeThickness = BandUnits; black.Fill = null; black.IsHitTestVisible = false;
+            colour.Stroke = rimBrush; colour.StrokeThickness = BandUnits; colour.Fill = null; colour.IsHitTestVisible = false;
             window.Surface.Children.Add(clip);
             window.Surface.Children.Add(colour);
             window.Surface.Children.Add(black);
@@ -165,7 +171,8 @@ internal sealed class MagnifierSession : OverlaySession
             l.Clip.Visibility = vis; l.BlackRing.Visibility = vis; l.ColourRing.Visibility = vis;
             if (!visible) continue;
 
-            l.Mask.Center = p; l.Mask.RadiusX = l.Mask.RadiusY = rUnits;
+            if (l.Mask is EllipseGeometry ellipse) { ellipse.Center = p; ellipse.RadiusX = ellipse.RadiusY = rUnits; }
+            else if (l.Mask is RectangleGeometry rect) { rect.Rect = new Rect(p.X - rUnits, p.Y - rUnits, rUnits * 2, rUnits * 2); rect.RadiusX = rect.RadiusY = rUnits * CornerShare; }
             // The picture, scaled about the pointer: a source point s lands at pointer + (s - pointer) * magnification.
             l.Picture.Source = grabber.Bitmap;
             var sx = grabber.SourceX - w.Monitor.X; var sy = grabber.SourceY - w.Monitor.Y;
@@ -179,11 +186,23 @@ internal sealed class MagnifierSession : OverlaySession
         }
     }
 
-    private static void PlaceRing(Ellipse e, Point centre, double radius)
+    /// <summary>How round the corners of a rounded-square lens are, as a share of its half width.</summary>
+    private const double CornerShare = 0.28;
+
+    private static void PlaceRing(Shape e, Point centre, double radius)
     {
         radius = Math.Max(radius, 1);
         e.Width = e.Height = radius * 2;
+        if (e is Rectangle r) r.RadiusX = r.RadiusY = radius * CornerShare;
         Canvas.SetLeft(e, centre.X - radius);
         Canvas.SetTop(e, centre.Y - radius);
+    }
+
+    /// <summary>The wheel changed the zoom: each notch is 12 percent, kept between 1.25x and the largest the ring allows.</summary>
+    public void ZoomBy(double steps)
+    {
+        if (steps == 0) return;
+        magnification = Math.Clamp(magnification * Math.Pow(1.12, steps), 1.25, Perch.Pointer.Core.RingSettings.MaxMagnification);
+        if (!subscribed) Layout();
     }
 }

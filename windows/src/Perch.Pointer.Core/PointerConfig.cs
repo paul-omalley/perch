@@ -39,6 +39,22 @@ public static class PointerConfig
     public static ScrollSettings Scroll(AppConfig c, string? device) => OverridesFor(c, device)?.Scroll ?? SharedScroll(c);
     public static GateConfig Gate(AppConfig c, string? device) => OverridesFor(c, device)?.Gate ?? SharedGate(c);
 
+    // ---- the cursor ring (one for the whole PC) and the wheel choices every mouse starts from
+
+    public const string RingSection = "ring", SharedWheelSection = "sharedWheel";
+
+    public static RingSettings Ring(AppConfig c) => c.GetSection<RingSettings>(RingSection) ?? new RingSettings();
+    public static void UpdateRing(AppConfig c, Action<RingSettings> change) { var r = Ring(c); change(r); c.SetSection(RingSection, r); }
+
+    public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
+    public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
+    {
+        var w = SharedWheel(c);
+        change(w);
+        if (w.IsEmpty) { if (c.Extra?.Remove(SharedWheelSection) == true && c.Extra.Count == 0) c.Extra = null; }
+        else c.SetSection(SharedWheelSection, w);
+    }
+
     public static bool HasOwnSettings(AppConfig c, string device) => !(OverridesFor(c, device)?.IsEmpty ?? true);
 
     private static void Edit(AppConfig c, string device, Action<DeviceOverrides> change)
@@ -51,27 +67,31 @@ public static class PointerConfig
     }
 
     /// <summary>Change the effect settings for one mouse. The first change gives it its own copy of what it was using.</summary>
-    public static void UpdateEffects(AppConfig c, string device, Action<EffectSettings> change)
+    public static void UpdateEffects(AppConfig c, string? device, Action<EffectSettings> change)
     {
         var shared = SharedEffects(c);
+        if (device == null) { var copy = shared.Clone(); change(copy); c.SetSection(EffectsSection, copy); return; }
         Edit(c, device, o => { var v = o.Effects ?? shared.Clone(); change(v); o.Effects = v; });
     }
 
-    public static void UpdatePointerSpeed(AppConfig c, string device, Action<PointerSpeedSettings> change)
+    public static void UpdatePointerSpeed(AppConfig c, string? device, Action<PointerSpeedSettings> change)
     {
         var shared = SharedPointerSpeed(c);
+        if (device == null) { var copy = shared.Clone(); change(copy); c.SetSection(PointerSpeedSection, copy); return; }
         Edit(c, device, o => { var v = o.PointerSpeed ?? shared.Clone(); change(v); o.PointerSpeed = v; });
     }
 
-    public static void UpdateScroll(AppConfig c, string device, Action<ScrollSettings> change)
+    public static void UpdateScroll(AppConfig c, string? device, Action<ScrollSettings> change)
     {
         var shared = SharedScroll(c);
+        if (device == null) { var copy = shared.Clone(); change(copy); c.SetSection(ScrollSection, copy); return; }
         Edit(c, device, o => { var v = o.Scroll ?? shared.Clone(); change(v); o.Scroll = v; });
     }
 
-    public static void UpdateGate(AppConfig c, string device, Action<GateConfig> change)
+    public static void UpdateGate(AppConfig c, string? device, Action<GateConfig> change)
     {
         var shared = SharedGate(c);
+        if (device == null) { var copy = shared.Clone(); change(copy); c.SetSection(GateSection, copy); return; }
         Edit(c, device, o => { var v = o.Gate ?? shared.Clone(); change(v); o.Gate = v; });
     }
 
@@ -116,21 +136,31 @@ public static class PointerConfig
         c.SetSection(DeviceSettingsSection, all);
     }
 
-    public static ScrollDirectionPreference ScrollDirection(AppConfig c, string kind)
+    /// <summary>The wheel direction a mouse has chosen for itself, or null if it has made no choice (it then uses the shared one).</summary>
+    public static ScrollDirectionPreference? OwnScrollDirection(AppConfig c, string kind)
     {
         var text = DeviceObject(c, kind)?["scrollDirection"] is JsonValue v && v.TryGetValue<string>(out var str) ? str : null;
         return text switch
         {
             "natural" => ScrollDirectionPreference.Natural,
             "traditional" => ScrollDirectionPreference.Traditional,
-            _ => ScrollDirectionPreference.FollowSystem,
+            "followSystem" => ScrollDirectionPreference.FollowSystem,
+            _ => null,
         };
     }
+
+    /// <summary>The wheel direction in force for a mouse: its own choice, else the shared one, else follow the system.</summary>
+    public static ScrollDirectionPreference ScrollDirection(AppConfig c, string kind) =>
+        OwnScrollDirection(c, kind) ?? SharedWheel(c).ScrollDirection ?? ScrollDirectionPreference.FollowSystem;
 
     public static bool ReverseVertical(AppConfig c, string kind) => ReadBool(DeviceObject(c, kind), "reverseVerticalScroll") == true;
     public static bool ReverseHorizontal(AppConfig c, string kind) => ReadBool(DeviceObject(c, kind), "reverseHorizontalScroll") == true;
 
-    public static SmoothScrollSettings? SmoothScroll(AppConfig c, string kind) => Read<SmoothScrollSettings>(DeviceObject(c, kind), "smoothScroll");
+    /// <summary>The smooth scrolling a mouse has set for itself, or null if it has made no choice.</summary>
+    public static SmoothScrollSettings? OwnSmoothScroll(AppConfig c, string kind) => Read<SmoothScrollSettings>(DeviceObject(c, kind), "smoothScroll");
+
+    /// <summary>Smooth scrolling in force for a mouse: its own settings, else the shared ones.</summary>
+    public static SmoothScrollSettings? SmoothScroll(AppConfig c, string kind) => OwnSmoothScroll(c, kind) ?? SharedWheel(c).SmoothScroll;
 
     /// <summary>
     /// Choose which way a mouse's wheel goes. "Follow system" removes the choice. Like the Mac, this replaces an older "reverse"
@@ -138,10 +168,12 @@ public static class PointerConfig
     /// </summary>
     public static void SetScrollDirection(AppConfig c, string kind, ScrollDirectionPreference pref)
     {
+        // "Follow system" is kept only when it overrides a shared choice; otherwise it is simply no choice.
+        var keepFollow = SharedWheel(c).ScrollDirection is { } shared && shared != ScrollDirectionPreference.FollowSystem;
         EditDevice(c, kind, dev =>
         {
-            if (pref == ScrollDirectionPreference.FollowSystem) dev.Remove("scrollDirection");
-            else dev["scrollDirection"] = pref == ScrollDirectionPreference.Natural ? "natural" : "traditional";
+            if (pref == ScrollDirectionPreference.FollowSystem && !keepFollow) dev.Remove("scrollDirection");
+            else dev["scrollDirection"] = pref == ScrollDirectionPreference.Natural ? "natural" : pref == ScrollDirectionPreference.Traditional ? "traditional" : "followSystem";
             dev.Remove("reverseVerticalScroll");
             dev.Remove("reverseHorizontalScroll");
         });
@@ -150,9 +182,11 @@ public static class PointerConfig
     /// <summary>Set a mouse's smooth scrolling. All defaults and off means nothing to keep, so the entry is removed.</summary>
     public static void SetSmoothScroll(AppConfig c, string kind, SmoothScrollSettings? settings)
     {
+        // All defaults and off means nothing to keep, unless the shared choice is on and this mouse is opting out of it.
+        var optingOut = SharedWheel(c).SmoothScroll is { Enabled: true };
         EditDevice(c, kind, dev =>
         {
-            if (settings == null || settings.Equals(new SmoothScrollSettings())) dev.Remove("smoothScroll");
+            if (settings == null || (settings.Equals(new SmoothScrollSettings()) && !optingOut)) dev.Remove("smoothScroll");
             else dev["smoothScroll"] = JsonSerializer.SerializeToNode(settings, ConfigJson.Options);
         });
     }

@@ -35,6 +35,38 @@ internal sealed class HomePage : PerchPage
         if (elecom.Contains("Mouse Assistant is running"))
             content.Add(Ui.Notice(elecom, StatusTone.Warning));
 
+        // What every device shares: set things here once, then adjust a device on its own pages.
+        content.Add(Ui.Text("Shared by every device", 16, FontWeights.SemiBold).WithMargin(2, 4, 0, 8));
+        var tiles = new WrapPanel();
+        void Tile(string title, string detail, SymbolRegular symbol, string page)
+        {
+            if (!features.GlobalPages().Any(p => p.Id == page) && page != "general") return;
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(Ui.Text(title, 14, FontWeights.SemiBold, wrap: false));
+            text.Children.Add(Ui.Text(detail, 12, null, secondary: true).WithMargin(0, 2, 0, 0));
+            var icon = new SymbolIcon(symbol) { FontSize = 22, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(icon); row.Children.Add(text);
+            var card = Ui.Card(row, 14);
+            card.Width = 300; card.Height = 76;
+            card.Margin = new Thickness(0, 0, 14, 14);
+            card.Cursor = System.Windows.Input.Cursors.Hand;
+            card.MouseLeftButtonUp += (_, _) => ctx.Navigate(page);
+            card.Focusable = true;
+            card.FocusVisualStyle = null;
+            System.Windows.Automation.AutomationProperties.SetName(card, title + ". " + detail);
+            card.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; ctx.Navigate(page); } };
+            tiles.Children.Add(card);
+        }
+        Tile("Effects", "Spotlight, magnifier and the cursor ring", SymbolRegular.Sparkle24, "pointer.shared.effects");
+        Tile("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed");
+        Tile("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel");
+        Tile("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros");
+        Tile("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup");
+        Tile("Perch settings", "Startup, appearance and permissions", SymbolRegular.Settings24, "general");
+        content.Add(tiles);
+        content.Add(Ui.Caption("Change things here once, then adjust any device on its own pages.").WithMargin(2, 0, 0, 12));
+
         // Devices.
         var devices = features.Devices();
         content.Add(Ui.Text("Your devices", 16, FontWeights.SemiBold).WithMargin(2, 4, 0, 8));

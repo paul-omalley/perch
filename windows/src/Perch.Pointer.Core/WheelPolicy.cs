@@ -19,6 +19,7 @@ public static class WheelPolicies
     public static Dictionary<string, WheelPolicy> Build(AppConfig config, bool systemIsNatural = false)
     {
         var result = new Dictionary<string, WheelPolicy>();
+        var sharedPolicy = SharedPolicy(config, systemIsNatural);
         foreach (var kind in PointerConfig.DeviceSettingsKinds(config))
         {
             // The MX Master 3S reverses its own wheel in hardware (the Logitech feature sets it), so flipping here too would flip it back.
@@ -30,9 +31,22 @@ public static class WheelPolicies
             if (!hardwareFlip && pref != ScrollDirectionPreference.FollowSystem) { flipV = flipH = pref.NeedsFlip(systemIsNatural); }
             var smooth = PointerConfig.SmoothScroll(config, kind);
             var policy = new WheelPolicy(flipV, flipH, smooth is { Enabled: true } ? smooth : null);
-            if (!policy.IsEmpty) result[kind] = policy;
+            // A mouse with a choice of its own keeps its entry even when it does nothing, so it is not given the shared policy instead.
+            if (!policy.IsEmpty || !sharedPolicy.IsEmpty) result[kind] = policy;
         }
+        if (!sharedPolicy.IsEmpty) result[SharedKey] = sharedPolicy;
         return result;
+    }
+
+    /// <summary>The key of the policy every mouse without an entry of its own gets (the shared wheel settings).</summary>
+    public const string SharedKey = "*";
+
+    /// <summary>What the shared wheel settings alone do: used for a mouse that has no device settings of its own.</summary>
+    public static WheelPolicy SharedPolicy(AppConfig config, bool systemIsNatural = false)
+    {
+        var shared = PointerConfig.SharedWheel(config);
+        var flip = shared.ScrollDirection is { } p && p != ScrollDirectionPreference.FollowSystem && p.NeedsFlip(systemIsNatural);
+        return new WheelPolicy(flip, flip, shared.SmoothScroll is { Enabled: true } ? shared.SmoothScroll : null);
     }
 
     /// <summary>The Logitech mice whose receiver can hide which mouse a wheel event came from.</summary>
@@ -48,6 +62,7 @@ public static class WheelPolicies
         via = null;
         if (device == null || policies.Count == 0) return null;
         if (policies.TryGetValue(device, out var exact)) return exact;
+        if (device != "trackpad" && !device.StartsWith("usb-046d-", StringComparison.Ordinal) && policies.TryGetValue(SharedKey, out var shared)) return shared;
         if (device.StartsWith("usb-046d-", StringComparison.Ordinal))
         {
             var candidates = LogitechMouseKinds.Where(policies.ContainsKey).ToList();

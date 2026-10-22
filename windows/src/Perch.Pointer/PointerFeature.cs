@@ -44,5 +44,17 @@ public sealed class PointerFeature : IPerchFeature
         yield return new EffectsPage();
     }
 
-    public IEnumerable<PerchPage> GlobalPages() => Array.Empty<PerchPage>();
+    /// <summary>Whether "show the cursor ring at all times" is on.</summary>
+    public static bool CursorRingOn => Current?.RingIsOn ?? false;
+
+    /// <summary>Turn "show the cursor ring at all times" on or off (the tray menu).</summary>
+    public static void ToggleCursorRing() => Current?.ToggleRing();
+
+    /// <summary>The settings every mouse starts from, as pages of their own: effects (with the cursor ring), pointer speed, and the wheel.</summary>
+    public IEnumerable<PerchPage> GlobalPages()
+    {
+        yield return new EffectsPage(shared: true);
+        yield return new PointerPage(PointerPage.Part.Speed, shared: true);
+        yield return new PointerPage(PointerPage.Part.Wheel, shared: true);
+    }
 }

@@ -20,13 +20,22 @@ final class MagnifierView: EffectView {
     private let blackRing = CAShapeLayer()
 
     private let radius: CGFloat
-    private let magnification: CGFloat
+    private let shape: LensShape
+    private var zoom: EasedValue
+    private var targetMagnification: Double
+    private var pointer: CGPoint?
+    private var animationTimer: Timer?
+    private var clock: Double { CACurrentMediaTime() }
 
     init(frame: NSRect, image: CGImage, scale: CGFloat, rim: RGBA,
-         diameterPercent: Double, magnification: Double, screenHeight: CGFloat) {
+         diameterPercent: Double, magnification: Double, screenHeight: CGFloat, shape: LensShape = .circle, crisp: Bool = false) {
         radius = CGFloat(Geometry.radius(percent: diameterPercent, screenHeight: Double(screenHeight)))
-        self.magnification = CGFloat(magnification)
+        self.shape = shape
+        targetMagnification = magnification
+        zoom = EasedValue(1.0, duration: 0.18)
         super.init(frame: frame)
+        zoom.move(to: magnification, at: clock)          // the lens glides in from 1x
+        animateZoom()
 
         let size = frame.size
         withoutAnimation {
@@ -34,7 +43,7 @@ final class MagnifierView: EffectView {
             imageLayer.contentsGravity = .resize
             imageLayer.contentsScale = scale
             imageLayer.bounds = CGRect(origin: .zero, size: size)
-            imageLayer.magnificationFilter = .linear
+            imageLayer.magnificationFilter = crisp ? .nearest : .linear
 
             lensMask.fillColor = CGColor(gray: 0, alpha: 1)
             lens.frame = CGRect(origin: .zero, size: size)
@@ -63,7 +72,36 @@ final class MagnifierView: EffectView {
         withoutAnimation { imageLayer.contents = surface }
     }
 
+    /// The wheel changed the zoom: glide to the new level.
+    func zoomBy(steps: Double) {
+        targetMagnification = Magnification.adjusted(targetMagnification, steps: steps)
+        zoom = { var z = zoom; z = EasedValue(z.value(at: clock), duration: 0.12); z.move(to: targetMagnification, at: clock); return z }()
+        animateZoom()
+    }
+
+    /// Redraw for a moment so a glide finishes even when the pointer is not moving.
+    private func animateZoom() {
+        animationTimer?.invalidate()
+        let end = clock + zoom.duration + 0.05
+        animationTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60, repeats: true) { [weak self] timer in
+            guard let self else { timer.invalidate(); return }
+            self.setPointer(self.pointer)
+            if self.clock > end { timer.invalidate(); self.animationTimer = nil }
+        }
+    }
+
+    private func lensPath(centre: CGPoint, radius r: CGFloat) -> CGPath {
+        switch shape {
+        case .circle: return circlePath(centre: centre, radius: r)
+        case .roundedSquare:
+            return CGPath(roundedRect: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2),
+                          cornerWidth: radius * 0.3, cornerHeight: radius * 0.3, transform: nil)
+        }
+    }
+
     override func setPointer(_ local: CGPoint?) {
+        pointer = local
+        let magnification = CGFloat(zoom.value(at: clock))
         withoutAnimation {
             guard let p = local else {
                 lens.isHidden = true
@@ -82,10 +120,10 @@ final class MagnifierView: EffectView {
             imageLayer.position = p
             imageLayer.setAffineTransform(CGAffineTransform(scaleX: magnification, y: magnification))
 
-            lensMask.path = circlePath(centre: p, radius: radius)
+            lensMask.path = lensPath(centre: p, radius: radius)
             let band = MagnifierView.bandWidth
-            blackRing.path = circlePath(centre: p, radius: radius - band / 2)
-            colourRing.path = circlePath(centre: p, radius: radius - band * 1.5)
+            blackRing.path = lensPath(centre: p, radius: radius - band / 2)
+            colourRing.path = lensPath(centre: p, radius: radius - band * 1.5)
         }
     }
 }

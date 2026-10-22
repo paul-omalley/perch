@@ -235,22 +235,22 @@ final class SettingsStore: ObservableObject {
 
     /// Bindings to one mouse's own effect, slow-pointer, scroll-mode and timing settings. The first
     /// change gives the mouse its own copy; until then it shows the shared ones.
-    func effects<T>(_ device: DeviceKind, _ keyPath: WritableKeyPath<EffectSettings, T>) -> Binding<T> {
+    func effects<T>(_ device: DeviceKind?, _ keyPath: WritableKeyPath<EffectSettings, T>) -> Binding<T> {
         Binding(get: { self.config.effects(for: device)[keyPath: keyPath] },
                 set: { v in self.config.updateEffects(for: device) { $0[keyPath: keyPath] = v } })
     }
 
-    func pointerSpeed<T>(_ device: DeviceKind, _ keyPath: WritableKeyPath<PointerSpeedSettings, T>) -> Binding<T> {
+    func pointerSpeed<T>(_ device: DeviceKind?, _ keyPath: WritableKeyPath<PointerSpeedSettings, T>) -> Binding<T> {
         Binding(get: { self.config.pointerSpeed(for: device)[keyPath: keyPath] },
                 set: { v in self.config.updatePointerSpeed(for: device) { $0[keyPath: keyPath] = v } })
     }
 
-    func scroll<T>(_ device: DeviceKind, _ keyPath: WritableKeyPath<ScrollSettings, T>) -> Binding<T> {
+    func scroll<T>(_ device: DeviceKind?, _ keyPath: WritableKeyPath<ScrollSettings, T>) -> Binding<T> {
         Binding(get: { self.config.scroll(for: device)[keyPath: keyPath] },
                 set: { v in self.config.updateScroll(for: device) { $0[keyPath: keyPath] = v } })
     }
 
-    func gate<T>(_ device: DeviceKind, _ keyPath: WritableKeyPath<GateConfig, T>) -> Binding<T> {
+    func gate<T>(_ device: DeviceKind?, _ keyPath: WritableKeyPath<GateConfig, T>) -> Binding<T> {
         Binding(get: { self.config.gate(for: device)[keyPath: keyPath] },
                 set: { v in self.config.updateGate(for: device) { $0[keyPath: keyPath] = v } })
     }

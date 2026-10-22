@@ -100,6 +100,8 @@ public enum ActionCatalog {
             CatalogEntry(gesture, "Gesture button (swipe the ball)…", .pointer, nil),
             CatalogEntry(press, "Short press and long press…", .pointer, nil),
             CatalogEntry(haptic, "Haptic pulse (Spotlight 2)…", .pointer, nil),
+            CatalogEntry("ringLens", "Cursor ring magnifier (hold)", .pointer, sys("ringLens")),
+            CatalogEntry("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", .pointer, sys("ringLensToggle")),
 
             // Mouse buttons
             CatalogEntry("leftClick", "Left click", .mouse, click(0)),
@@ -194,6 +196,7 @@ public enum ActionCatalog {
             CatalogEntry("typeDateTime", "Type today's date and time (2026-10-16 14:30)", .tools, sys("typeDateTime")),
             CatalogEntry("typeDateLong", "Type today's date in full (16 October 2026)", .tools, sys("typeDateLong")),
             CatalogEntry("toggleDarkMode", "Switch between light and dark mode", .tools, sys("toggleDarkMode")),
+            CatalogEntry("toggleCursorRing", "Turn the ring around the pointer on or off", .tools, sys("toggleCursorRing")),
 
             // Media & display
             CatalogEntry("playPause", "Play / pause", .media, media("playPause")),

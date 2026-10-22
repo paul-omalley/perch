@@ -18,8 +18,25 @@ public static class ActionPlanner
         lock (extGate) extensions[kind] = planner;
     }
 
+    private static readonly Dictionary<string, Func<ActionSpec, ActionPlan>> systemExtensions = new();
+
+    /// <summary>
+    /// Let a feature supply the plan for one named system action (for example "ringLens"), so it can be held as well as pressed. A feature
+    /// that registers one is told when the control goes down and up, as for its own action kinds.
+    /// </summary>
+    public static void RegisterSystemAction(string name, Func<ActionSpec, ActionPlan> planner)
+    {
+        lock (extGate) systemExtensions[name] = planner;
+    }
+
     public static ActionPlan Plan(ActionSpec a)
     {
+        if (a.Kind == ActionKinds.System && a.SystemAction != null)
+        {
+            Func<ActionSpec, ActionPlan>? sys;
+            lock (extGate) systemExtensions.TryGetValue(a.SystemAction, out sys);
+            if (sys != null) return sys(a);
+        }
         Func<ActionSpec, ActionPlan>? ext;
         lock (extGate) extensions.TryGetValue(a.Kind, out ext);
         if (ext != null) return ext(a);

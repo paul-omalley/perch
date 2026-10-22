@@ -25,6 +25,13 @@ public enum PointerMode: String, Codable, Sendable, CaseIterable {
 public enum EffectKind: String, Codable, Sendable, CaseIterable {
     case vignette   // dim the screen, leave a spotlight hole
     case magnifier  // circular 2x lens over a frozen snapshot
+    /// A big ring that finds the pointer. A build before this one cannot read a config that lists it, so it is only added when chosen.
+    case ring
+}
+
+/// The shape of the magnifier's lens.
+public enum LensShape: String, Codable, Sendable, CaseIterable {
+    case circle, roundedSquare
 }
 
 public struct EffectSettings: Codable, Equatable, Sendable {
@@ -62,6 +69,14 @@ public struct EffectSettings: Codable, Equatable, Sendable {
     public var liveFrameRate: Double
     /// Live magnifier: show the mouse pointer inside the lens.
     public var lensShowsCursor: Bool
+    /// The lens is a circle or a rounded square.
+    public var magnifierShape: LensShape
+    /// While the lens is showing, the scroll wheel changes the magnification instead of scrolling the page.
+    public var magnifierScrollZoom: Bool
+    /// When the scroll wheel (or a two-finger scroll) changes the zoom. Supersedes `magnifierScrollZoom`, which is still written so older builds read the file.
+    public var magnifierScrollMode: ScrollZoomMode
+    /// Show the lens's picture as sharp pixels instead of smoothed.
+    public var magnifierCrisp: Bool
 
     public init(
         selected: [EffectKind] = [.vignette, .magnifier],
@@ -79,7 +94,11 @@ public struct EffectSettings: Codable, Equatable, Sendable {
         fadeDuration: Double = 0.5,
         magnifierLive: Bool = true,
         liveFrameRate: Double = 30,
-        lensShowsCursor: Bool = false
+        lensShowsCursor: Bool = false,
+        magnifierShape: LensShape = .circle,
+        magnifierScrollZoom: Bool = false,
+        magnifierScrollMode: ScrollZoomMode = .withShift,
+        magnifierCrisp: Bool = false
     ) {
         self.selected = selected
         self.pointerMode = pointerMode
@@ -97,6 +116,10 @@ public struct EffectSettings: Codable, Equatable, Sendable {
         self.magnifierLive = magnifierLive
         self.liveFrameRate = liveFrameRate
         self.lensShowsCursor = lensShowsCursor
+        self.magnifierShape = magnifierShape
+        self.magnifierScrollZoom = magnifierScrollZoom
+        self.magnifierScrollMode = magnifierScrollMode
+        self.magnifierCrisp = magnifierCrisp
     }
 
     // Every field is optional on decode, so config files written by earlier versions (and
@@ -120,6 +143,12 @@ public struct EffectSettings: Codable, Equatable, Sendable {
         magnifierLive = try c.decodeIfPresent(Bool.self, forKey: .magnifierLive) ?? d.magnifierLive
         liveFrameRate = try c.decodeIfPresent(Double.self, forKey: .liveFrameRate) ?? d.liveFrameRate
         lensShowsCursor = try c.decodeIfPresent(Bool.self, forKey: .lensShowsCursor) ?? d.lensShowsCursor
+        magnifierShape = try c.decodeIfPresent(LensShape.self, forKey: .magnifierShape) ?? d.magnifierShape
+        magnifierScrollZoom = try c.decodeIfPresent(Bool.self, forKey: .magnifierScrollZoom) ?? d.magnifierScrollZoom
+        magnifierCrisp = try c.decodeIfPresent(Bool.self, forKey: .magnifierCrisp) ?? d.magnifierCrisp
+        // A file from before the mode existed has only the on/off flag: on keeps scrolling the zoom whenever the lens is up.
+        magnifierScrollMode = try c.decodeIfPresent(ScrollZoomMode.self, forKey: .magnifierScrollMode)
+            ?? (magnifierScrollZoom ? .whileOpen : d.magnifierScrollMode)
     }
 }
 
@@ -276,6 +305,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     /// The macros that bindings can play, or nil while there are none (the file then has no `macros` key at all). Use `macroList`
     /// to read and change them. A build before macros ignores the key, and drops it the next time it saves.
     public var macros: [PerchMacro]?
+    /// The cursor ring: one for the whole Mac, since there is one pointer.
+    public var ring: RingSettings
+    /// How the wheel behaves on every mouse that has not been given its own choice. Software only: nothing here is written to a device.
+    public var sharedWheel: SharedWheelSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -284,7 +317,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 bindings: [ButtonBinding], profiles: [BindingProfile] = [],
                 deviceSettings: [String: DeviceSettings] = [:],
                 deviceOverrides: [String: DeviceOverrides] = [:],
-                macros: [PerchMacro]? = nil) {
+                macros: [PerchMacro]? = nil,
+                ring: RingSettings = RingSettings(),
+                sharedWheel: SharedWheelSettings = SharedWheelSettings()) {
+        self.ring = ring
+        self.sharedWheel = sharedWheel
         self.version = version; self.gate = gate; self.effects = effects
         self.pointerSpeed = pointerSpeed; self.scroll = scroll; self.bindings = bindings
         self.profiles = profiles
@@ -306,7 +343,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
         profiles = try c.decodeIfPresent([BindingProfile].self, forKey: .profiles) ?? []
         deviceSettings = try c.decodeIfPresent([String: DeviceSettings].self, forKey: .deviceSettings) ?? [:]
         deviceOverrides = try c.decodeIfPresent([String: DeviceOverrides].self, forKey: .deviceOverrides) ?? [:]
+        ring = try c.decodeIfPresent(RingSettings.self, forKey: .ring) ?? RingSettings()
         macros = try c.decodeIfPresent([PerchMacro].self, forKey: .macros)
+        sharedWheel = try c.decodeIfPresent(SharedWheelSettings.self, forKey: .sharedWheel) ?? SharedWheelSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3
