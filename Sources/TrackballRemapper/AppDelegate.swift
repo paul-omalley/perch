@@ -100,6 +100,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MacroPlayer.shared.isAllowed = { [weak self] in self?.engine.isActive ?? false }      // nothing starts while paused or probing
         installStoreCallback()
         CursorRingService.shared.apply(config.ring)
+        CursorRingService.shared.onZoomChanged = { [weak self] level in self?.config.ring.magnifierScale = level }
+        engine.onMagnificationChanged = { [weak self] level, device in self?.saveMagnification(level, for: device) }
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
         SystemActions.toggleRing = { [weak self] in self?.toggleRing() }
         // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
@@ -1055,6 +1057,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func toggleSlow() { engine.toggleSlowForTesting() }
+
+    /// The wheel changed the magnifier's zoom: keep it as the setting. A mouse that already has effect settings of its own keeps it there;
+    /// otherwise it goes to the shared ones, so using the wheel never gives a mouse a copy of its own.
+    private func saveMagnification(_ level: Double, for device: DeviceKind?) {
+        if let device, config.deviceOverrides[device.rawValue]?.effects != nil {
+            config.updateEffects(for: device) { $0.magnification = level }
+        } else {
+            config.effects.magnification = level
+        }
+    }
 
     @objc private func toggleRing() {
         config.ring.alwaysOn.toggle()

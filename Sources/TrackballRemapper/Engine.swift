@@ -125,6 +125,9 @@ final class Engine {
     /// F13, F14, F15, F16, F17, F18, F19, F20.
     private static let probeKeyCodes: Set<Int> = [105, 107, 113, 106, 64, 79, 80, 90]
 
+    /// The magnifier's zoom was changed with the wheel while it was up, for the mouse (or trackpad) in use: the app saves it as that setting.
+    var onMagnificationChanged: ((Double, DeviceKind?) -> Void)?
+
     var currentEffect: EffectKind {
         let list = effects.cycle(ringAlwaysOn: config.ring.alwaysOn)
         return list[effectIndex % list.count]
@@ -805,6 +808,7 @@ final class Engine {
                     return
                 }
                 self.session = s
+                s.onZoomed = { [weak self] level in self.map { $0.onMagnificationChanged?(level, $0.activeDevice) } }
                 s.show(at: self.position)
                 if self.effectFollowsPointer { s.startFollowingPointer() }
             }

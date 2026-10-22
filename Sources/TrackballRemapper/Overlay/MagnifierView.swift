@@ -72,6 +72,9 @@ final class MagnifierView: EffectView {
         withoutAnimation { imageLayer.contents = surface }
     }
 
+    /// The level the lens is gliding to.
+    var zoomTarget: Double { targetMagnification }
+
     /// The wheel changed the zoom: glide to the new level.
     func zoomBy(steps: Double) {
         targetMagnification = Magnification.adjusted(targetMagnification, steps: steps)

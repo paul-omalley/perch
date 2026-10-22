@@ -23,6 +23,7 @@ internal sealed class CursorRingService
 
     private readonly Func<IReadOnlyList<MonitorInfo>> monitors;
     private readonly Action<bool, ScrollZoomMode>? lensChanged;
+    private readonly Action<double>? zoomChanged;
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly DispatcherTimer timer;
     private readonly RingMotion motion = new();
@@ -38,8 +39,9 @@ internal sealed class CursorRingService
     private double lastWindowScale = 1;
     private MagnifierSession? lens;
 
-    public CursorRingService(Func<IReadOnlyList<MonitorInfo>> monitors, Action<bool, ScrollZoomMode>? lensChanged)
+    public CursorRingService(Func<IReadOnlyList<MonitorInfo>> monitors, Action<bool, ScrollZoomMode>? lensChanged, Action<double>? zoomChanged = null)
     {
+        this.zoomChanged = zoomChanged;
         this.monitors = monitors;
         this.lensChanged = lensChanged;
         timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(8) };
@@ -263,5 +265,13 @@ internal sealed class CursorRingService
     }
 
     /// <summary>The wheel (or a two-finger scroll) changed the lens's zoom: positive notches zoom in.</summary>
-    public void ZoomLens(double steps) => lens?.ZoomBy(steps);
+    public void ZoomLens(double steps)
+    {
+        if (lens is not { } l) return;
+        l.ZoomBy(steps);
+        zoomChanged?.Invoke(Math.Round(l.Zoom, 2));      // the setting follows what the wheel did
+    }
+
+    /// <summary>How the wheel treats the ring's lens (from its settings).</summary>
+    public ScrollZoomMode ScrollMode => settings.MagnifierScrollZoom;
 }

@@ -112,8 +112,7 @@ struct CursorRingSections: View {
                         Text("Crisp (sharp pixels)").tag(MagnifierQuality.crisp); Text("Smooth").tag(MagnifierQuality.smooth)
                     }
                     .pickerStyle(.segmented)
-                    Toggle("Pinch on a trackpad to change the zoom while it is open", isOn: binding(\.magnifierPinchZoom))
-                    Picker("Scroll changes the zoom", selection: binding(\.magnifierScrollZoom)) {
+                    Picker("Scroll wheel or two-finger scroll changes the zoom", selection: binding(\.magnifierScrollZoom)) {
                         Text("Never").tag(ScrollZoomMode.off)
                         Text("Only while Shift is held").tag(ScrollZoomMode.withShift)
                         Text("Whenever the lens is open").tag(ScrollZoomMode.whileOpen)

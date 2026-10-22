@@ -62,6 +62,10 @@ internal abstract class PointerPageBase : PerchPage
 
     private void OnCommitTimer(object? sender, EventArgs e) => CommitNow();
 
+    /// <summary>When this page last saved its own edits, so a change it made itself is not mistaken for one made elsewhere.</summary>
+    protected long LastCommitTick { get; private set; }
+    protected bool HasPendingEdits => pending.Count > 0;
+
     protected void CommitNow()
     {
         commitTimer?.Stop();
@@ -72,7 +76,9 @@ internal abstract class PointerPageBase : PerchPage
         {
             var copy = PointerConfig.Copy(Host.Config);
             foreach (var change in changes) change(copy);
+            LastCommitTick = Environment.TickCount64;
             Host.UpdateConfig(copy);
+            LastCommitTick = Environment.TickCount64;
         }
         catch (Exception e) { Log.Error("Could not save the pointer settings", e); }
     }

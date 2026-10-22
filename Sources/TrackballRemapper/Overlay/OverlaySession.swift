@@ -61,8 +61,12 @@ final class OverlaySession {
     }
 
     /// The scroll wheel changed the lens's zoom (positive notches zoom in).
+    /// Told the level the lens is now zooming to, so the setting can follow what you did with the wheel.
+    var onZoomed: ((Double) -> Void)?
+
     func zoomBy(steps: Double) {
         for p in panels { (p.view as? MagnifierView)?.zoomBy(steps: steps) }
+        if let level = panels.lazy.compactMap({ ($0.view as? MagnifierView)?.zoomTarget }).first { onZoomed?((level * 100).rounded() / 100) }
     }
 
     static func magnifier(settings: EffectSettings, images: [CGDirectDisplayID: CGImage]) -> OverlaySession? {

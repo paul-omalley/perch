@@ -55,6 +55,9 @@ public static class PointerConfig
         else c.SetSection(SharedWheelSection, w);
     }
 
+    /// <summary>Whether a mouse has effect settings of its own (not just a gate or scroll copy).</summary>
+    public static bool HasOwnEffects(AppConfig c, string? device) => OverridesFor(c, device)?.Effects != null;
+
     public static bool HasOwnSettings(AppConfig c, string device) => !(OverridesFor(c, device)?.IsEmpty ?? true);
 
     private static void Edit(AppConfig c, string device, Action<DeviceOverrides> change)

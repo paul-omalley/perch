@@ -24,6 +24,9 @@ internal sealed class EffectsPage : PointerPageBase
     private readonly bool shared;
     // Made afresh on every build: the shell reuses a page object, and a WPF element can only have one parent.
     private StackPanel container = new();
+    private Sub? shown;
+    private string zoomSignature = "";
+    private Action? unsubscribe;
 
     public EffectsPage(bool shared = false) { this.shared = shared; }
 
@@ -37,6 +40,11 @@ internal sealed class EffectsPage : PointerPageBase
     {
         container = new StackPanel();
         Show(null);
+        // A zoom changed with the wheel while this page is open shows here as it happens.
+        unsubscribe?.Invoke();
+        Action changed = OnConfigChanged;
+        Host.ConfigChanged += changed;
+        unsubscribe = () => Host.ConfigChanged -= changed;
         yield return container;
     }
 
@@ -44,11 +52,31 @@ internal sealed class EffectsPage : PointerPageBase
     private void Show(Sub? sub)
     {
         CommitNow();
+        shown = sub;
+        zoomSignature = ZoomSignature();
         container.Children.Clear();
         IEnumerable<UIElement> content;
         try { content = (sub == null ? Overview() : Detail(sub.Value)).ToList(); }
         catch (Exception e) { Log.Error("The effects page failed to build", e); content = new[] { Ui.Notice("This part could not be shown: " + e.Message, StatusTone.Bad) }; }
         foreach (var e in content) container.Children.Add(e);
+    }
+
+    private string ZoomSignature() => $"{PointerConfig.Effects(Host.Config, Scope).Magnification:0.00}|{PointerConfig.Ring(Host.Config).MagnifierScale:0.00}";
+
+    private void OnConfigChanged()
+    {
+        // Only a change from somewhere else counts: not an edit still waiting to be saved, nor one this page has just saved.
+        Host.RunOnUi(() =>
+        {
+            if (HasPendingEdits || Environment.TickCount64 - LastCommitTick < 700) return;
+            if (ZoomSignature() != zoomSignature) Show(shown);
+        });
+    }
+
+    public override void Closed()
+    {
+        unsubscribe?.Invoke(); unsubscribe = null;
+        base.Closed();
     }
 
     private EffectSettings Fx() => PointerConfig.Effects(Host.Config, Scope);
@@ -176,10 +204,10 @@ internal sealed class EffectsPage : PointerPageBase
         var shapes = new[] { LensShape.Circle, LensShape.RoundedSquare };
         yield return Ui.Section("Magnifier", "Live needs Windows 10 (version 2004) or newer. It copies only the patch of screen under the lens.",
             Ui.ComboRow("Lens shape", null, shapes, Array.IndexOf(shapes, fx.MagnifierShape), s => s == LensShape.Circle ? "Circle" : "Rounded square", s => Fx(e => e.MagnifierShape = s)),
-            Ui.ComboRow("Scroll changes the zoom", "While the lens is showing. With Shift held, an ordinary scroll still scrolls the page.", ScrollModes, Array.IndexOf(ScrollModes, fx.MagnifierScrollMode), ScrollModeName,
+            Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", "While the lens is showing. With Shift held, an ordinary scroll still scrolls the page.", ScrollModes, Array.IndexOf(ScrollModes, fx.MagnifierScrollMode), ScrollModeName,
                 m => Fx(e => { e.MagnifierScrollMode = m; e.MagnifierScrollZoom = m == ScrollZoomMode.WhileOpen; }), 230),
             PageRows.Slider("Size", "Lens diameter, as a share of the screen height.", 10, 100, fx.MagnifierDiameterPercent, v => Fx(e => e.MagnifierDiameterPercent = Math.Round(v)), v => $"{v:0}%", 1),
-            PageRows.Slider("Magnification", null, 1.25, 6, fx.Magnification, v => Fx(e => e.Magnification = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25),
+            PageRows.Slider("Magnification", null, 1.25, 8, fx.Magnification, v => Fx(e => e.Magnification = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25),
             ColourRow("Rim colour", "A hex colour such as #FFFFFF. A black band always sits outside it.", fx.MagnifierColor, hex => Fx(e => e.MagnifierColor.TrySetHex(hex))),
             Ui.ToggleRow("Show the picture as sharp pixels", "Off smooths the magnified picture.", fx.MagnifierCrisp, on => Fx(e => e.MagnifierCrisp = on)),
             Ui.ToggleRow("Live: update as the screen changes", null, fx.MagnifierLive, on => { Fx(e => e.MagnifierLive = on); ShowLive(on); }),
@@ -266,7 +294,7 @@ internal sealed class EffectsPage : PointerPageBase
             magnifier.Add(Presets("Zoom presets", RingSettings.ScalePresets, r.MagnifierScale, (x, v) => x.MagnifierScale = v));
             magnifier.Add(Ui.ComboRow("Picture", null, new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,
                 q => q == MagnifierQuality.Crisp ? "Crisp (sharp pixels)" : "Smooth", q => Ring(x => x.MagnifierQuality = q), 220));
-            magnifier.Add(Ui.ComboRow("Scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
+            magnifier.Add(Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
         }
         yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It works with the ring on or off. Windows opens menus when Alt is let go on its own, so a Ctrl or Shift key may suit you better than Alt.",
             magnifier.ToArray());

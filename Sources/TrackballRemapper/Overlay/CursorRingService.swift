@@ -19,6 +19,9 @@ final class CursorRingService {
     private var lastPulse = CACurrentMediaTime()
 
     // The magnifier opened by holding a key.
+    /// The lens's zoom was changed with the wheel, a two-finger scroll or a pinch: the app saves it as the ring's zoom setting.
+    var onZoomChanged: ((Double) -> Void)?
+
     private var lens: OverlaySession?
     private var lensToken = 0
     private var lensKeyDown = false
@@ -172,7 +175,7 @@ final class CursorRingService {
     /// The wheel or a two-finger scroll while the lens is open: changes the zoom (and is kept from scrolling the page) when the setting says so.
     /// Returns true when it took the event. Called from the event tap, which can stop the page from seeing it.
     func handleScroll(_ event: CGEvent) -> Bool {
-        guard lens != nil, settings.magnifierPinchZoom || settings.magnifierScrollZoom != .off else { return false }
+        guard lens != nil, settings.magnifierScrollZoom != .off else { return false }
         switch settings.magnifierScrollZoom {
         case .off: return false
         case .withShift: guard event.flags.contains(.maskShift) else { return false }
@@ -235,6 +238,7 @@ final class CursorRingService {
             let e = self.lensSettings(at: pointer)
             guard let session = OverlaySession.magnifier(settings: e, images: images) else { return }
             self.lens = session
+            session.onZoomed = { [weak self] level in self?.onZoomChanged?(level) }
             session.show(at: pointer)
             session.startFollowingPointer()
             self.updateVisibility(force: true)                  // the ring gives way to the lens

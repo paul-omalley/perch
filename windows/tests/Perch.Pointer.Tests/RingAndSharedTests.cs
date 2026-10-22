@@ -215,3 +215,18 @@ public class RingMathTests
         Assert.Equal(0, m.Tilt.Target);
     }
 }
+
+public class ZoomKeptAsSettingTests
+{
+    [Fact]
+    public void OnlyAMouseWithEffectSettingsOfItsOwnKeepsAZoomThere()
+    {
+        var c = new AppConfig();
+        Assert.False(PointerConfig.HasOwnEffects(c, "istPro"));
+        PointerConfig.UpdateGate(c, "istPro", g => g.StartDistance = 30);          // a gate copy is not an effects copy
+        Assert.False(PointerConfig.HasOwnEffects(c, "istPro"));
+        PointerConfig.UpdateEffects(c, "istPro", e => e.Magnification = 3);
+        Assert.True(PointerConfig.HasOwnEffects(c, "istPro"));
+        Assert.False(PointerConfig.HasOwnEffects(c, null));
+    }
+}

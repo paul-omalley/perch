@@ -41,7 +41,7 @@ internal sealed class PointerRuntime
         public IReadOnlyList<RectD> ScreenFrames() => rt.frames;
         public void Show(EffectKind kind, PointD position, bool followsPointer) => rt.ShowEffect(kind, position, followsPointer);
         public void Move(PointD position) => rt.session?.Move(position);
-        public void Hide(bool fade) { var s = rt.session; rt.session = null; s?.Hide(fade); }
+        public void Hide(bool fade) { var s = rt.session; rt.session = null; s?.Hide(fade); rt.UpdateLensScroll(); rt.FlushZoom(); }
         public void WarpPointer(PointD position) => PointerNative.SetCursorPos((int)Math.Round(position.X), (int)Math.Round(position.Y));
         public void SetPointerFrozen(bool frozen) => rt.filter.SetHold(PointerHookFilter.Hold.Effects, frozen, rt.effectsDevice);
         public void Flash(string text) => FlashHud.Show(text);
@@ -94,9 +94,9 @@ internal sealed class PointerRuntime
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
             () => Post(() => { effects!.PointerMovedWhileFrozen(Now); AfterEffects(); }),
             () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }),
-            delta => Post(() => ring.ZoomLens(delta / 120.0)));
+            delta => Post(() => ZoomWheel(delta / 120.0)));
         filter.ScrollMotion = scrollMode.Motion;
-        ring = new CursorRingService(() => monitors, (open, mode) => filter.SetLensScroll(open, mode));
+        ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
         scrollTicker = new PointerTicker("Perch scroll mode", 1.0 / 125, ScrollTick);
@@ -349,6 +349,7 @@ internal sealed class PointerRuntime
             }
             session = s;
             s.Show(position);
+            UpdateLensScroll();
             SetRendering(true);
             Log.Info($"Effect started: {kind}");
         }
@@ -377,6 +378,56 @@ internal sealed class PointerRuntime
         if (scrollMode.Active && Matches(device, scrollDevice)) scrollMode.Motion.AddRaw(dx, dy, t);
         if (gesture.IsActive && Matches(device, gestureDevice)) gesture.Moved(dx, dy, t);
         if (effects.IsHolding && Matches(device, effectsDevice)) { effects.RawMotion(dx, dy, t); AfterEffects(); }
+    }
+
+    // the wheel and the lens: zoom with the wheel or a two-finger scroll, and keep the zoom as the setting
+
+    /// <summary>Which lens the wheel zooms, if either is open, and by what rule (the ring's lens first).</summary>
+    private void UpdateLensScroll()
+    {
+        if (ring.LensOpen) filter.SetLensScroll(true, ring.ScrollMode);
+        else if (session is MagnifierSession) filter.SetLensScroll(true, currentEffects.MagnifierScrollMode);
+        else { filter.SetLensScroll(false, ScrollZoomMode.Off); FlushZoom(); }
+    }
+
+    private void ZoomWheel(double steps)
+    {
+        if (ring.LensOpen) { ring.ZoomLens(steps); return; }
+        if (session is not MagnifierSession m) return;
+        m.ZoomBy(steps);
+        SaveMagnification(Math.Round(m.Zoom, 2));
+    }
+
+    private bool zoomUnsaved;
+
+    /// <summary>Keep the zoom in the settings as it changes, in memory so a page that is open follows it; it is written to disk when the lens closes.</summary>
+    private void SaveRingZoom(double level) => ChangeConfigQuietly(c => PointerConfig.UpdateRing(c, r => r.MagnifierScale = level));
+
+    private void SaveMagnification(double level) => ChangeConfigQuietly(c =>
+    {
+        // A mouse that already has effect settings of its own keeps the zoom there; otherwise it goes to the shared ones, so the wheel never gives a mouse its own copy.
+        var device = PointerConfig.HasOwnEffects(c, effectsDevice) ? effectsDevice : null;
+        PointerConfig.UpdateEffects(c, device, e => e.Magnification = level);
+    });
+
+    private void ChangeConfigQuietly(Action<Perch.Core.Config.AppConfig> change)
+    {
+        try
+        {
+            var copy = PointerConfig.Copy(host.Config);
+            change(copy);
+            zoomUnsaved = true;
+            host.UpdateConfig(copy, save: false);
+        }
+        catch (Exception e) { Log.Warn("Could not keep the zoom: " + e.Message); }
+    }
+
+    private void FlushZoom()
+    {
+        if (!zoomUnsaved || ring.LensOpen || session is MagnifierSession) return;
+        zoomUnsaved = false;
+        try { host.UpdateConfig(PointerConfig.Copy(host.Config), save: true); }
+        catch (Exception e) { Log.Warn("Could not save the zoom: " + e.Message); }
     }
 
     // the cursor ring's own actions: open the lens (held, or toggled), and turn the ring on and off

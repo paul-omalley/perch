@@ -88,6 +88,9 @@ internal sealed class MagnifierSession : OverlaySession
         Layout();
     }
 
+    /// <summary>The level the lens is zooming to now.</summary>
+    public double Zoom => magnification;
+
     /// <summary>False if there was no picture to show (the screen could not be copied).</summary>
     public bool HasPicture => grabber.Bitmap != null;
 

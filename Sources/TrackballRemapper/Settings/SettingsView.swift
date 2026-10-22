@@ -504,7 +504,7 @@ struct EffectsTab: View {
                 Text("Rounded square").tag(LensShape.roundedSquare)
             }
             .pickerStyle(.segmented)
-            Picker("Scroll changes the zoom", selection: Binding(
+            Picker("Scroll wheel or two-finger scroll changes the zoom", selection: Binding(
                 get: { effects.magnifierScrollMode },
                 set: { m in store.config.updateEffects(for: kind) { $0.magnifierScrollMode = m; $0.magnifierScrollZoom = m == .whileOpen } })) {
                 Text("Never").tag(ScrollZoomMode.off)
@@ -514,7 +514,7 @@ struct EffectsTab: View {
             SliderRow(title: "Size", value: store.effects(kind, \.magnifierDiameterPercent),
                       range: 10...100, step: 1, format: "%.0f%% of screen height")
             SliderRow(title: "Magnification", value: store.effects(kind, \.magnification),
-                      range: 1.25...6, step: 0.25, format: "%.2fx",
+                      range: 1.25...8, step: 0.25, format: "%.2fx",
                       help: "Logi Options+ is fixed at 2x.")
             ColorPicker("Rim colour", selection: Binding(
                 get: { effects.magnifierColor.color },
