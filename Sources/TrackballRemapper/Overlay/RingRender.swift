@@ -219,6 +219,78 @@ enum KeysSoundCheck {
     }
 }
 
+/// Draws every menu bar picture, off and with each Keep Awake mark, large enough to judge by eye.
+enum MenuBarDemo {
+    @MainActor static func run(prefix: String) {
+        let icons = MenuBarIcon.allCases, styles = AwakeIconStyle.allCases
+        let cell = 18 * 8, pad = 24
+        let w = (styles.count + 1) * (cell + pad) + pad, h = icons.count * (cell + pad) + pad
+        for dark in [false, true] {
+            guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: w, pixelsHigh: h, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+                  let ctx = NSGraphicsContext(bitmapImageRep: rep) else { continue }
+            NSGraphicsContext.saveGraphicsState(); NSGraphicsContext.current = ctx
+            (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.93, alpha: 1)).setFill(); NSRect(x: 0, y: 0, width: w, height: h).fill()
+            for (row, icon) in icons.enumerated() {
+                for col in 0...styles.count {
+                    let image = col == 0 ? icon.image() : icon.image(awake: true, style: styles[col - 1])
+                    let rect = NSRect(x: pad + col * (cell + pad), y: h - (row + 1) * (cell + pad), width: cell, height: cell)
+                    // A template picture is drawn in the menu bar's ink colour: black on light, white on dark.
+                    let tinted = NSImage(size: NSSize(width: cell, height: cell), flipped: false) { r in
+                        image.draw(in: r)
+                        if icon.isTemplate { (dark ? NSColor.white : NSColor.black).set(); r.fill(using: .sourceIn) }
+                        return true
+                    }
+                    tinted.draw(in: rect)
+                }
+            }
+            NSGraphicsContext.restoreGraphicsState()
+            try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "\(prefix)-\(dark ? "dark" : "light").png"))
+        }
+    }
+}
+
+/// Runs each Keep Awake mode against the real caffeinate tool and logs what the system sees.
+enum KeepAwakeCheck {
+    static func run(_ command: String) -> String {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", command]
+        let pipe = Pipe(); p.standardOutput = pipe
+        try? p.run(); p.waitUntilExit()
+        return String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+    @MainActor static func run() async {
+        let k = KeepAwakeService.shared
+        func state(_ label: String) {
+            let procs = run("for p in $(pgrep -x caffeinate); do ps -o args= -p $p; done | tr '\\n' ';'")
+            let assertion = run("pmset -g assertions | grep -c 'caffeinate'")
+            Log.info("keep awake check: \(label): on=\(k.isOn) text='\(k.statusText())' processes=[\(procs)] pmset-lines=\(assertion)")
+        }
+        k.apply(KeepAwakeSettings())
+        state("start")
+        k.turnOn(minutes: 5); try? await Task.sleep(nanoseconds: 800_000_000); state("5 minutes")
+        k.turnOff(); try? await Task.sleep(nanoseconds: 800_000_000); state("turned off")
+        k.turnOn(); try? await Task.sleep(nanoseconds: 800_000_000); state("indefinitely")
+        k.turnOff()
+        let until = KeepAwakeSchedules.parseTime("11:59pm") ?? Date().addingTimeInterval(3600)
+        _ = k.turnOn(until: until); try? await Task.sleep(nanoseconds: 800_000_000); state("until 11:59pm")
+        k.turnOff()
+        if let app = KeepAwakeService.openApps().first(where: { $0.localizedName == "Finder" }) ?? KeepAwakeService.openApps().first {
+            k.turnOn(whileOpen: app); try? await Task.sleep(nanoseconds: 800_000_000); state("while \(app.localizedName ?? "?") is open")
+            k.turnOff()
+        }
+        let cal = Calendar.current, now = Date()
+        let names = KeepAwakeSchedules.dayNames
+        let today = names[(cal.component(.weekday, from: now) + 5) % 7]
+        let from = cal.date(byAdding: .minute, value: -5, to: now)!, to = cal.date(byAdding: .minute, value: 5, to: now)!
+        func hm(_ d: Date) -> String { String(format: "%02d:%02d", cal.component(.hour, from: d), cal.component(.minute, from: d)) }
+        var s = KeepAwakeSettings(); s.schedules = [KeepAwakeSchedule(days: [today], from: hm(from), to: hm(to))]
+        k.apply(s); try? await Task.sleep(nanoseconds: 800_000_000); state("schedule window now")
+        k.turnOff(); try? await Task.sleep(nanoseconds: 800_000_000); state("schedule turned off by hand (should stay off)")
+        k.apply(KeepAwakeSettings())
+        state("end")
+        k.shutdown()
+    }
+}
+
 /// Shows the real ring on the real screen and photographs it, to check how it looks in the window system (the 3D tilt, the glow over real content).
 enum RingDemo {
     @MainActor static func run(prefix: String) async {

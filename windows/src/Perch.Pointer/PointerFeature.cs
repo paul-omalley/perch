@@ -58,6 +58,26 @@ public sealed class PointerFeature : IPerchFeature
     public static DateTime? KeepAwakeEndsAt => Current?.KeepAwake.EndsAt;
     public static void ToggleKeepAwake() => Current?.ToggleKeepAwake();
     public static void KeepAwakeFor(int? minutes) { var rt = Current; if (rt == null) return; rt.KeepAwake.TurnOn(minutes, useDefault: false); Overlay.FlashHud.Show(minutes is { } m ? "Keep Awake on for " + KeepAwakeSettings.Title(m) : "Keep Awake on"); }
+    /// <summary>How Keep Awake is on, in words ("until 5:00 pm, 2h 5m left", "while Teams is running"); "off" when it is not.</summary>
+    public static string KeepAwakeDescription => Current?.KeepAwake.Description ?? "off";
+    /// <summary>Turn Keep Awake on until a typed time such as "5pm". Returns an error to show, or null when it worked.</summary>
+    public static string? KeepAwakeUntil(string typed)
+    {
+        var rt = Current; if (rt == null) return "Perch is not ready yet.";
+        if (KeepAwakeSchedules.ParseTime(typed, DateTime.Now) is not { } end) return "That is not a time I can read. Try 5pm, 5:30 pm or 17:30.";
+        rt.KeepAwake.TurnOnUntil(end);
+        Overlay.FlashHud.Show("Keep Awake on, " + rt.KeepAwake.Description);
+        return null;
+    }
+    /// <summary>Turn Keep Awake on while an app is running. Returns an error to show, or null when it worked.</summary>
+    public static string? KeepAwakeWhile(int pid)
+    {
+        var rt = Current; if (rt == null) return "Perch is not ready yet.";
+        if (!rt.KeepAwake.TurnOnWhileRunning(pid)) return "That app has already quit.";
+        Overlay.FlashHud.Show("Keep Awake on, " + rt.KeepAwake.Description);
+        return null;
+    }
+    public static IReadOnlyList<(int Pid, string Name, string Title)> KeepAwakeApps() => Perch.Pointer.Presenting.KeepAwakeService.RunningApps();
     public static bool DesktopHidden => Current?.Desktop.DesktopHidden ?? false;
     public static void ToggleHideDesktop() => Current?.ToggleHideDesktop();
     public static bool FocusDimOn => Current?.Desktop.DimOn ?? false;

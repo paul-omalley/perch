@@ -2,6 +2,8 @@ using Perch.Platform;
 using Perch.Windows.Engine;
 using WF = System.Windows.Forms;
 using GDI = System.Drawing;
+using System.Runtime.InteropServices;
+using Perch.Windows.Shell;
 
 namespace Perch.Windows.Tray;
 
@@ -10,6 +12,8 @@ internal sealed class TrayIcon : IDisposable
 {
     private readonly PerchEngine engine;
     private readonly WF.NotifyIcon icon;
+    private readonly WF.Timer awakeWatch = new() { Interval = 1000 };
+    private bool lastAwake; private TrayAwakeStyle lastStyle;
     private readonly WF.ToolStripMenuItem statusItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem elecomItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem appItem = new() { Enabled = false };
@@ -51,10 +55,12 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Quit Perch", null, (_, _) => quit());
         menu.Opening += (_, _) => Refresh();
 
-        icon = new WF.NotifyIcon { Icon = MakeIcon(), Text = "Perch", ContextMenuStrip = menu, Visible = true };
+        icon = new WF.NotifyIcon { Icon = MakeIcon(TrayAwakeStyle.None), Text = "Perch", ContextMenuStrip = menu, Visible = true };
         icon.DoubleClick += (_, _) => show(null);
         icon.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) show(null); };
         engine.StatusChanged += () => engine.RunOnUi(Refresh);
+        awakeWatch.Tick += (_, _) => RefreshIcon();
+        awakeWatch.Start();
         Refresh();
     }
 
@@ -72,16 +78,16 @@ internal sealed class TrayIcon : IDisposable
         focusDimItem.Checked = Perch.Pointer.PointerFeature.FocusDimOn;
         mirrorItem.Checked = Perch.Pointer.PointerFeature.MirrorOn;
         RefreshKeepAwake();
+        RefreshIcon();
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
     }
 
-    /// <summary>Keep Awake's submenu: off, or on with how long is left, and the times it can be turned on for.</summary>
+    /// <summary>Keep Awake's submenu: off, or on with how it ends, and the ways it can be turned on.</summary>
     private void RefreshKeepAwake()
     {
         var on = Perch.Pointer.PointerFeature.KeepAwakeOn;
-        var end = Perch.Pointer.PointerFeature.KeepAwakeEndsAt;
         keepAwakeItem.Checked = on;
-        keepAwakeItem.Text = on ? (end is { } e ? "Keep Awake (" + Perch.Pointer.Core.KeepAwakeSettings.Countdown((int)Math.Ceiling((e - DateTime.Now).TotalSeconds)) + " left)" : "Keep Awake (until turned off)") : "Keep Awake";
+        keepAwakeItem.Text = on ? "Keep Awake (" + Perch.Pointer.PointerFeature.KeepAwakeDescription + ")" : "Keep Awake";
         keepAwakeItem.DropDownItems.Clear();
         if (on) keepAwakeItem.DropDownItems.Add("Turn off", null, (_, _) => Perch.Pointer.PointerFeature.ToggleKeepAwake());
         keepAwakeItem.DropDownItems.Add("Until I turn it off", null, (_, _) => Perch.Pointer.PointerFeature.KeepAwakeFor(null));
@@ -89,6 +95,42 @@ internal sealed class TrayIcon : IDisposable
         {
             var m = minutes;
             keepAwakeItem.DropDownItems.Add(Perch.Pointer.Core.KeepAwakeSettings.Title(m), null, (_, _) => Perch.Pointer.PointerFeature.KeepAwakeFor(m));
+        }
+        keepAwakeItem.DropDownItems.Add(new WF.ToolStripSeparator());
+        keepAwakeItem.DropDownItems.Add("Until a time...", null, (_, _) => AskKeepAwakeUntil());
+        var whileApp = new WF.ToolStripMenuItem("While an app is running");
+        whileApp.DropDownOpening += (_, _) =>
+        {
+            whileApp.DropDownItems.Clear();
+            var apps = Perch.Pointer.PointerFeature.KeepAwakeApps();
+            if (apps.Count == 0) whileApp.DropDownItems.Add(new WF.ToolStripMenuItem("No apps with a window") { Enabled = false });
+            foreach (var app in apps.GroupBy(a => a.Name).Select(g => g.First()))
+            {
+                var a = app;
+                whileApp.DropDownItems.Add(Trim(a.Name + " (" + a.Title + ")", 60), null, (_, _) =>
+                {
+                    if (Perch.Pointer.PointerFeature.KeepAwakeWhile(a.Pid) is { } error) WF.MessageBox.Show(error, "Keep Awake");
+                });
+            }
+        };
+        whileApp.DropDownItems.Add("Loading...");
+        keepAwakeItem.DropDownItems.Add(whileApp);
+    }
+
+    /// <summary>A small box that asks for a time ("5pm", "17:30") and turns Keep Awake on until then.</summary>
+    private static void AskKeepAwakeUntil()
+    {
+        using var form = new WF.Form { Text = "Keep Awake until", FormBorderStyle = WF.FormBorderStyle.FixedDialog, StartPosition = WF.FormStartPosition.CenterScreen, MaximizeBox = false, MinimizeBox = false, ClientSize = new System.Drawing.Size(320, 110), TopMost = true };
+        var label = new WF.Label { Text = "Keep the PC awake until (for example 5pm or 17:30):", Left = 12, Top = 12, Width = 296, Height = 32 };
+        var box = new WF.TextBox { Left = 12, Top = 48, Width = 296 };
+        var ok = new WF.Button { Text = "Keep awake", Left = 12, Top = 76, Width = 120, DialogResult = WF.DialogResult.OK };
+        var cancel = new WF.Button { Text = "Cancel", Left = 188, Top = 76, Width = 120, DialogResult = WF.DialogResult.Cancel };
+        form.Controls.AddRange(new WF.Control[] { label, box, ok, cancel });
+        form.AcceptButton = ok; form.CancelButton = cancel;
+        while (form.ShowDialog() == WF.DialogResult.OK)
+        {
+            if (Perch.Pointer.PointerFeature.KeepAwakeUntil(box.Text) is not { } error) return;
+            WF.MessageBox.Show(error, "Keep Awake");
         }
     }
 
@@ -98,32 +140,97 @@ internal sealed class TrayIcon : IDisposable
         catch (Exception e) { Log.Error("Could not open " + path, e); }
     }
 
-    /// <summary>A simple icon drawn in code: a rounded teal square with a white P.</summary>
-    private static GDI.Icon MakeIcon()
+    /// <summary>The picture near the clock: the plain icon, or the one with Keep Awake's mark when it is on.</summary>
+    private void RefreshIcon()
+    {
+        var awake = Perch.Pointer.PointerFeature.KeepAwakeOn;
+        var style = AppearanceSettings.AwakeStyle;
+        if (awake == lastAwake && style == lastStyle && icon.Icon != null) return;
+        lastAwake = awake; lastStyle = style;
+        var old = icon.Icon;
+        icon.Icon = MakeIcon(awake ? style : TrayAwakeStyle.None);
+        old?.Dispose();
+    }
+
+    [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
+
+    private static readonly GDI.Color Teal = GDI.Color.FromArgb(0x1E, 0x88, 0xA8);
+    private static readonly GDI.Color Amber = GDI.Color.FromArgb(0xEE, 0x8C, 0x24);
+
+    private static GDI.Drawing2D.GraphicsPath Rounded(float x, float y, float w, float h, float r)
+    {
+        var path = new GDI.Drawing2D.GraphicsPath();
+        path.AddArc(x, y, 2 * r, 2 * r, 180, 90); path.AddArc(x + w - 2 * r, y, 2 * r, 2 * r, 270, 90);
+        path.AddArc(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r, 0, 90); path.AddArc(x, y + h - 2 * r, 2 * r, 2 * r, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    /// <summary>The Perch square with its white P, drawn into a box of the given size.</summary>
+    private static void DrawPerch(GDI.Graphics g, GDI.RectangleF box, GDI.Color fill)
+    {
+        var k = box.Width / 32f;
+        using var path = Rounded(box.X + k, box.Y + k, box.Width - 2 * k, box.Height - 2 * k, 5 * k);
+        using var brush = new GDI.SolidBrush(fill);
+        g.FillPath(brush, path);
+        using var font = new GDI.Font("Segoe UI", 17 * k, GDI.FontStyle.Bold, GDI.GraphicsUnit.Pixel);
+        using var white = new GDI.SolidBrush(GDI.Color.White);
+        var size = g.MeasureString("P", font);
+        g.DrawString("P", font, white, box.X + (box.Width - size.Width) / 2 + 0.5f * k, box.Y + (box.Height - size.Height) / 2 + k);
+    }
+
+    /// <summary>A small coffee cup (body, rim and handle) fitted into the box.</summary>
+    private static void DrawCup(GDI.Graphics g, GDI.RectangleF box, GDI.Color ink)
+    {
+        var bodyW = box.Width * 0.76f;
+        var left = box.X; var right = box.X + bodyW; var top = box.Y; var bottom = box.Bottom;
+        using var brush = new GDI.SolidBrush(ink);
+        var pts = new[]
+        {
+            new GDI.PointF(left, top), new GDI.PointF(right, top), new GDI.PointF(right - bodyW * 0.12f, bottom - box.Height * 0.12f),
+            new GDI.PointF(right - bodyW * 0.3f, bottom), new GDI.PointF(left + bodyW * 0.3f, bottom), new GDI.PointF(left + bodyW * 0.12f, bottom - box.Height * 0.12f),
+        };
+        g.FillPolygon(brush, pts);
+        using var pen = new GDI.Pen(ink, Math.Max(box.Height * 0.17f, 1.5f));
+        g.DrawArc(pen, right - bodyW * 0.18f, top + box.Height * 0.14f, box.Width * 0.3f, box.Height * 0.52f, -90, 180);
+    }
+
+    /// <summary>The icon drawn in code: a rounded teal square with a white P, or the same with Keep Awake's mark.</summary>
+    private static GDI.Icon MakeIcon(TrayAwakeStyle awake)
     {
         using var bmp = new GDI.Bitmap(32, 32);
         using (var g = GDI.Graphics.FromImage(bmp))
         {
             g.SmoothingMode = GDI.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint = GDI.Text.TextRenderingHint.AntiAliasGridFit;
-            using var path = new GDI.Drawing2D.GraphicsPath();
-            path.AddArc(1, 1, 10, 10, 180, 90); path.AddArc(21, 1, 10, 10, 270, 90);
-            path.AddArc(21, 21, 10, 10, 0, 90); path.AddArc(1, 21, 10, 10, 90, 90);
-            path.CloseFigure();
-            using var fill = new GDI.SolidBrush(GDI.Color.FromArgb(0x1E, 0x88, 0xA8));
-            g.FillPath(fill, path);
-            using var font = new GDI.Font("Segoe UI", 17, GDI.FontStyle.Bold, GDI.GraphicsUnit.Pixel);
-            using var white = new GDI.SolidBrush(GDI.Color.White);
-            var size = g.MeasureString("P", font);
-            g.DrawString("P", font, white, (32 - size.Width) / 2 + 0.5f, (32 - size.Height) / 2 + 1);
+            switch (awake)
+            {
+                case TrayAwakeStyle.OnCup:
+                    DrawPerch(g, new GDI.RectangleF(8, 0, 17, 17), Teal);
+                    DrawCup(g, new GDI.RectangleF(3, 15, 23, 15), Amber);
+                    break;
+                case TrayAwakeStyle.CupBadge:
+                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Teal);
+                    using (var ring = new GDI.SolidBrush(GDI.Color.FromArgb(0x20, 0x20, 0x20))) g.FillEllipse(ring, 12, 12, 20, 20);
+                    using (var disc = new GDI.SolidBrush(Amber)) g.FillEllipse(disc, 13.5f, 13.5f, 17, 17);
+                    DrawCup(g, new GDI.RectangleF(16.2f, 17.5f, 11.5f, 9.5f), GDI.Color.White);
+                    break;
+                case TrayAwakeStyle.Solid:
+                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Amber);
+                    break;
+                default:
+                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Teal);
+                    break;
+            }
         }
         var h = bmp.GetHicon();
-        using var temp = GDI.Icon.FromHandle(h);
-        return (GDI.Icon)temp.Clone();
+        try { using var temp = GDI.Icon.FromHandle(h); return (GDI.Icon)temp.Clone(); }
+        finally { DestroyIcon(h); }
     }
 
     public void Dispose()
     {
+        awakeWatch.Stop(); awakeWatch.Dispose();
         icon.Visible = false;
         icon.Dispose();
     }

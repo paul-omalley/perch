@@ -27,6 +27,9 @@ struct KeepAwakePage: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject private var service = KeepAwakeService.shared
+    @State private var scheduleText = ""
+    @State private var scheduleError: String?
+    @State private var message: String?
 
     private func binding<T>(_ keyPath: WritableKeyPath<KeepAwakeSettings, T>) -> Binding<T> {
         Binding(get: { store.config.keepAwake[keyPath: keyPath] }, set: { store.config.keepAwake[keyPath: keyPath] = $0 })
@@ -36,19 +39,49 @@ struct KeepAwakePage: View {
         let s = store.config.keepAwake
         Form {
             Section {
-                PresentingHeader(title: "Keep Awake", detail: "Stop the Mac sleeping, for a set time or until you turn it off. It is never on when Perch starts.", nav: nav)
+                PresentingHeader(title: "Keep Awake", detail: "Stop the Mac sleeping for a set time, until a clock time, while an app is open, on a weekly schedule, or until you turn it off. It uses Apple's own caffeinate tool.", nav: nav)
                 Toggle("Keep the Mac awake", isOn: Binding(get: { service.isOn }, set: { $0 ? service.turnOn() : service.turnOff() }))
                 if service.isOn { status }
+                if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }
                 HStack {
-                    Text("Keep it awake for")
+                    Text("Start it")
                     Spacer()
-                    Menu("Choose a time") {
-                        ForEach(KeepAwakeSettings.durationChoices, id: \.self) { m in Button(KeepAwakeSettings.title(minutes: m)) { service.turnOn(minutes: m) } }
+                    Menu("Choose…") {
+                        ForEach(KeepAwakeSettings.durationChoices, id: \.self) { m in Button("For \(KeepAwakeSettings.title(minutes: m))") { service.turnOn(minutes: m) } }
                         Divider()
-                        Button("Until I turn it off") { service.turnOn(minutes: nil); }
+                        Button("Until a time…") { message = KeepAwakePrompt.askUntil() }
+                        Menu("While an app is open") {
+                            ForEach(KeepAwakeService.openApps(), id: \.processIdentifier) { app in
+                                Button(app.localizedName ?? "App") { service.turnOn(whileOpen: app) }
+                            }
+                        }
+                        Divider()
+                        Button("Until I turn it off") { service.turnOn(minutes: nil) }
                     }
                     .menuStyle(.borderlessButton).fixedSize()
                 }
+            }
+
+            Section("Schedules") {
+                if s.schedules.isEmpty {
+                    Text("No schedules. Add one to have Keep Awake turn itself on and off, for example on weekdays from 09:00 to 17:00.").perchFont(.caption).foregroundStyle(.secondary)
+                }
+                ForEach(Array(s.schedules.enumerated()), id: \.offset) { index, schedule in
+                    HStack {
+                        Toggle(schedule.summary, isOn: Binding(get: { store.config.keepAwake.schedules.indices.contains(index) ? store.config.keepAwake.schedules[index].enabled : false },
+                                                                set: { if store.config.keepAwake.schedules.indices.contains(index) { store.config.keepAwake.schedules[index].enabled = $0 } }))
+                        Spacer()
+                        Button(role: .destructive) { if store.config.keepAwake.schedules.indices.contains(index) { store.config.keepAwake.schedules.remove(at: index) } } label: { Image(systemName: "trash") }
+                            .buttonStyle(.borderless).accessibilityLabel("Delete this schedule")
+                    }
+                }
+                HStack {
+                    TextField("Add a schedule", text: $scheduleText, prompt: Text("Weekdays from 09:00 to 17:00")).onSubmit(addSchedule)
+                    Button("Add", action: addSchedule).disabled(scheduleText.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                if let scheduleError { Text(scheduleError).perchFont(.caption).foregroundStyle(.red) }
+                Text("Type days and a start and end time (24 hour): \"Monday to Friday from 09:00 to 17:00\", \"weekends 10:00 to 12:00\", or \"every day except Saturday and Sunday from 09:00 to 17:00\". Turning Keep Awake off by hand pauses that day's window until it ends. A manual start always wins over a schedule.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
             }
 
             Section("When it is turned on") {
@@ -56,6 +89,7 @@ struct KeepAwakePage: View {
                     Text("Until turned off").tag(0)
                     ForEach(KeepAwakeSettings.durationChoices, id: \.self) { Text(KeepAwakeSettings.title(minutes: $0)).tag($0) }
                 }
+                Toggle("Turn it on when Perch starts", isOn: binding(\.startOnLaunch))
                 LabeledContent("Shortcut to turn it on and off") {
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
@@ -67,27 +101,30 @@ struct KeepAwakePage: View {
                 Toggle("Let the screen saver and display sleep start", isOn: binding(\.allowScreenSaver))
                 Text(s.allowScreenSaver ? "The Mac itself stays awake, but the screen can dim, sleep or show the screen saver." : "The screen stays awake too, so the screen saver never starts.")
                     .perchFont(.caption).foregroundStyle(.secondary)
-                Toggle("Let the Mac sleep while the screen is locked", isOn: binding(\.lockScreenAllowsSleep))
                 Toggle("Turn it off when the battery gets low", isOn: binding(\.stopOnLowBattery))
                 if s.stopOnLowBattery {
                     SliderRow(title: "Low battery is", value: Binding(get: { Double(s.lowBatteryPercent) }, set: { store.config.keepAwake.lowBatteryPercent = Int($0) }),
                               range: 5...50, step: 5, format: "%.0f%%", help: "Only when the Mac is not on the charger. A Mac with no battery ignores this.")
                 }
-                Text("A MacBook still sleeps when its lid is closed: Keep Awake cannot stop that.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("A MacBook still sleeps when its lid is closed: Keep Awake cannot stop that. It ends when Perch quits.").perchFont(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
     }
 
+    private func addSchedule() {
+        guard let schedule = KeepAwakeSchedules.parse(scheduleText) else {
+            scheduleError = "Perch could not read that. Include a start and end time like 09:00 to 17:00, and optionally days (Monday to Friday, weekdays, weekends)."
+            return
+        }
+        scheduleError = nil
+        store.config.keepAwake.schedules.append(schedule)
+        scheduleText = ""
+    }
+
     @ViewBuilder private var status: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
-            if let reason = service.pausedFor {
-                Label("On, but not holding the Mac awake right now: \(reason).", systemImage: "pause.circle").foregroundStyle(.orange)
-            } else if let end = service.endsAt {
-                Label("Keeping the Mac awake for \(KeepAwakeSettings.countdown(seconds: Int(end.timeIntervalSinceNow.rounded(.up)))) more", systemImage: "timer")
-            } else {
-                Label("Keeping the Mac awake until you turn it off", systemImage: "cup.and.saucer.fill")
-            }
+            Label("Keeping the Mac awake \(service.statusText())", systemImage: service.endsAt == nil ? "cup.and.saucer.fill" : "timer")
         }
         .perchFont(.callout).foregroundStyle(.secondary)
     }

@@ -18,12 +18,18 @@ public struct KeepAwakeSettings: Codable, Equatable, Sendable {
     public var lowBatteryPercent: Int
     public var toggleKeyCode: Int?
     public var toggleModifiers: [String]
+    /// Turn Keep Awake on (for the usual time) when Perch starts.
+    public var startOnLaunch: Bool
+    /// Weekly windows in which Keep Awake turns itself on and off. A manual turn-off pauses the window that is running.
+    public var schedules: [KeepAwakeSchedule]
 
     public init(defaultMinutes: Int? = nil, allowScreenSaver: Bool = false, lockScreenAllowsSleep: Bool = true, stopOnLowBattery: Bool = true,
-                lowBatteryPercent: Int = 20, toggleKeyCode: Int? = nil, toggleModifiers: [String] = []) {
+                lowBatteryPercent: Int = 20, toggleKeyCode: Int? = nil, toggleModifiers: [String] = [], startOnLaunch: Bool = false,
+                schedules: [KeepAwakeSchedule] = []) {
         self.defaultMinutes = defaultMinutes; self.allowScreenSaver = allowScreenSaver; self.lockScreenAllowsSleep = lockScreenAllowsSleep
         self.stopOnLowBattery = stopOnLowBattery; self.lowBatteryPercent = lowBatteryPercent
         self.toggleKeyCode = toggleKeyCode; self.toggleModifiers = toggleModifiers
+        self.startOnLaunch = startOnLaunch; self.schedules = schedules
     }
 
     public init(from decoder: Decoder) throws {
@@ -34,12 +40,14 @@ public struct KeepAwakeSettings: Codable, Equatable, Sendable {
         allowScreenSaver = get(.allowScreenSaver, d.allowScreenSaver); lockScreenAllowsSleep = get(.lockScreenAllowsSleep, d.lockScreenAllowsSleep)
         stopOnLowBattery = get(.stopOnLowBattery, d.stopOnLowBattery); lowBatteryPercent = get(.lowBatteryPercent, d.lowBatteryPercent)
         toggleKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .toggleKeyCode)) ?? nil; toggleModifiers = get(.toggleModifiers, d.toggleModifiers)
+        startOnLaunch = get(.startOnLaunch, d.startOnLaunch); schedules = get(.schedules, d.schedules)
     }
 
     public var clamped: KeepAwakeSettings {
         var s = self
         s.lowBatteryPercent = min(max(lowBatteryPercent, 5), 90)
         if let m = defaultMinutes { s.defaultMinutes = min(max(m, 1), 7 * 24 * 60) }
+        s.schedules = schedules.filter { $0.isValid }
         return s
     }
 
@@ -74,6 +82,130 @@ public enum KeepAwakeRules {
     public static func shouldStopForBattery(settings: KeepAwakeSettings, batteryPercent: Int?, charging: Bool) -> Bool {
         guard settings.stopOnLowBattery, let level = batteryPercent else { return false }
         return !charging && level <= settings.lowBatteryPercent
+    }
+}
+
+/// One weekly window for Keep Awake: on these days, from this time to that time (each "HH:mm", 24 hour, the same day).
+public struct KeepAwakeSchedule: Codable, Equatable, Sendable {
+    /// Lower case day names, "monday" to "sunday".
+    public var days: [String]
+    public var from: String
+    public var to: String
+    public var enabled: Bool
+
+    public init(days: [String], from: String, to: String, enabled: Bool = true) {
+        self.days = days; self.from = from; self.to = to; self.enabled = enabled
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        days = (try? c.decodeIfPresent([String].self, forKey: .days)) ?? []
+        from = (try? c.decodeIfPresent(String.self, forKey: .from)) ?? "09:00"
+        to = (try? c.decodeIfPresent(String.self, forKey: .to)) ?? "17:00"
+        enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? true
+    }
+
+    /// Minutes after midnight for "HH:mm", or nil.
+    public static func minutes(_ text: String) -> Int? {
+        let parts = text.split(separator: ":")
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]), (0...23).contains(h), (0...59).contains(m) else { return nil }
+        return h * 60 + m
+    }
+
+    public var isValid: Bool {
+        guard let a = Self.minutes(from), let b = Self.minutes(to), a < b else { return false }
+        return !days.isEmpty && days.allSatisfy { KeepAwakeSchedules.dayNames.contains($0) }
+    }
+
+    /// In words: "Weekdays 09:00 to 17:00".
+    public var summary: String { "\(KeepAwakeSchedules.describe(days: days)) \(from) to \(to)" }
+}
+
+/// Typed times, typed schedules, and the question "is a schedule on now?" for Keep Awake. No system calls, so all of it is tested.
+public enum KeepAwakeSchedules {
+    public static let dayNames = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
+
+    /// A typed time ("5pm", "5:30 pm", "17:30", "9") as the next moment that clock time comes round, or nil if it is not a time.
+    /// With am or pm, or a 24 hour time ("17:30", "09"), it is the next time that exact time comes; a bare 12 hour time ("5", "9:15") is the next
+    /// time either half of the day matches it.
+    public static func parseTime(_ text: String, now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let t = text.trimmingCharacters(in: .whitespaces).lowercased()
+        guard let regex = try? NSRegularExpression(pattern: #"^(\d{1,2})(?::(\d\d))? *(am|pm)?$"#),
+              let m = regex.firstMatch(in: t, range: NSRange(t.startIndex..., in: t)) else { return nil }
+        func group(_ i: Int) -> String? { Range(m.range(at: i), in: t).map { String(t[$0]) } }
+        guard let hourText = group(1), let inputHour = Int(hourText) else { return nil }
+        let ampm = group(3)
+        var hour = inputHour
+        if ampm == "pm" && inputHour < 12 { hour += 12 }
+        if ampm == "am" && inputHour == 12 { hour = 0 }
+        let minute = group(2).flatMap { Int($0) } ?? 0
+        guard (0...23).contains(hour), (0...59).contains(minute) else { return nil }
+        if ampm != nil, !(1...12).contains(inputHour) { return nil }
+        guard var target = calendar.date(bySettingHour: hour, minute: minute, second: 0, of: now) else { return nil }
+        let explicit = ampm != nil || hour > 12 || hourText.hasPrefix("0")
+        while target <= now { target = calendar.date(byAdding: .hour, value: explicit ? 24 : 12, to: target) ?? target.addingTimeInterval(explicit ? 86400 : 43200) }
+        return target
+    }
+
+    /// A typed schedule: "Monday to Friday from 09:00 to 17:00", "weekdays 9:00 to 17:30", "every day except Saturday and Sunday from 09:00 to 17:00".
+    /// Needs a start and an end time ("H:mm" or "HH:mm"); no days means every day.
+    public static func parse(_ text: String) -> KeepAwakeSchedule? {
+        let lower = text.lowercased()
+        guard let regex = try? NSRegularExpression(pattern: #"(\d{1,2}):(\d{2})"#) else { return nil }
+        let times: [String] = regex.matches(in: lower, range: NSRange(lower.startIndex..., in: lower)).compactMap { m in
+            guard let h = Range(m.range(at: 1), in: lower), let mi = Range(m.range(at: 2), in: lower) else { return nil }
+            return String(format: "%02d:%@", Int(lower[h]) ?? 0, String(lower[mi]))
+        }
+        guard times.count >= 2 else { return nil }
+        var mentioned = dayNames.filter { lower.contains($0) }
+        if lower.contains("weekday") { mentioned = Array(dayNames[0..<5]) }
+        if lower.contains("weekend") { mentioned = ["saturday", "sunday"] }
+        if let a = lower.range(of: " to "), mentioned.count == 2, !lower.contains("except"), !lower.contains("weekend"),
+           let first = dayNames.firstIndex(of: mentioned[0]), let second = dayNames.firstIndex(of: mentioned[1]),
+           let at = lower.range(of: mentioned[0]), at.lowerBound < a.lowerBound, a.lowerBound < (lower.range(of: mentioned[1])?.lowerBound ?? lower.endIndex), first < second {
+            mentioned = Array(dayNames[first...second])            // "monday to friday" is the days in between too
+        }
+        let days: [String]
+        if lower.contains("except") {
+            guard !mentioned.isEmpty else { return nil }
+            days = dayNames.filter { !mentioned.contains($0) }
+        } else {
+            days = mentioned.isEmpty ? dayNames : mentioned
+        }
+        let schedule = KeepAwakeSchedule(days: days, from: times[0], to: times[1])
+        return schedule.isValid ? schedule : nil
+    }
+
+    /// "Every day", "Weekdays", "Weekends", "Monday, Wednesday" and so on.
+    public static func describe(days: [String]) -> String {
+        let set = Set(days)
+        if set == Set(dayNames) { return "Every day" }
+        if set == Set(dayNames[0..<5]) { return "Weekdays" }
+        if set == Set(["saturday", "sunday"]) { return "Weekends" }
+        return dayNames.filter { set.contains($0) }.map { $0.prefix(1).uppercased() + $0.dropFirst().prefix(2) }.joined(separator: ", ")
+    }
+
+    /// The end of the schedule window that covers `now`, or nil when none does. The first matching window wins.
+    public static func activeWindowEnd(_ schedules: [KeepAwakeSchedule], now: Date = Date(), calendar: Calendar = .current) -> Date? {
+        let weekday = dayNames[(calendar.component(.weekday, from: now) + 5) % 7]
+        let minuteNow = calendar.component(.hour, from: now) * 60 + calendar.component(.minute, from: now)
+        for s in schedules where s.enabled && s.isValid && s.days.contains(weekday) {
+            guard let a = KeepAwakeSchedule.minutes(s.from), let b = KeepAwakeSchedule.minutes(s.to), a <= minuteNow, minuteNow < b else { continue }
+            return calendar.date(bySettingHour: b / 60, minute: b % 60, second: 0, of: now)
+        }
+        return nil
+    }
+}
+
+/// The command line for the `caffeinate` tool that holds the Mac awake.
+public enum CaffeinateCommand {
+    /// `-i` keeps the system awake and `-d` keeps the display awake too (so the screen saver does not start). `-t` is a timer in seconds.
+    /// `-w` ends it when that process ends: the app being waited for, or Perch itself so a crash never leaves the Mac held awake.
+    public static func arguments(allowScreenSaver: Bool, seconds: Int?, waitForPID: Int32?) -> [String] {
+        var args = [allowScreenSaver ? "-i" : "-di"]
+        if let seconds { args += ["-t", String(max(seconds, 1))] }
+        if let waitForPID { args += ["-w", String(waitForPID)] }
+        return args
     }
 }
 

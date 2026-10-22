@@ -1,38 +1,47 @@
 import AppKit
-import IOKit.pwr_mgt
 import IOKit.ps
 import RemapperCore
 
-/// Keep Awake: stops the Mac sleeping (and, unless told otherwise, the screen saver starting) for a set time or until turned off. It holds a power
-/// assertion, the same thing `caffeinate` does, and lets go of it when the screen is locked or the battery runs low if those settings say so.
-/// Whether it is on is not saved: Perch never starts with the Mac held awake.
+/// Keep Awake: stops the Mac sleeping (and, unless told otherwise, the screen saver starting) by running Apple's own `/usr/bin/caffeinate`
+/// tool. It can run for a set time, until a clock time, while another app is open, until it is turned off, or by weekly schedule.
+/// It ends when Perch quits (`caffeinate -w`), so a crash never leaves the Mac held awake. Whether it is on is not saved.
 final class KeepAwakeService: ObservableObject {
     static let shared = KeepAwakeService()
 
     @Published private(set) var isOn = false
-    /// When the timer ends, or nil for until it is turned off.
+    /// When the timer ends, or nil for until it is turned off (or the app closes).
     @Published private(set) var endsAt: Date?
-    /// Why it is on but not holding the Mac awake right now ("the screen is locked", "the battery is low"), or nil.
-    @Published private(set) var pausedFor: String?
+    /// What is keeping it on, in words ("while Keynote is open", "weekday schedule"), or nil for a plain start.
+    @Published private(set) var reason: String?
+
+    private enum Why { case manual, app(String), schedule }
 
     private var settings = KeepAwakeSettings()
-    private var assertion: IOPMAssertionID = 0
-    private var holding = false
-    private var endTimer: Timer?
+    private var process: Process?
     private var batteryTimer: Timer?
-    private var locked = false
-    private var observers: [NSObjectProtocol] = []
+    private var scheduleTimer: Timer?
+    private var why = Why.manual
+    /// A schedule window the user turned off by hand stays off until that window ends.
+    private var suppressedUntil: Date?
+    private var didStartOnLaunch = false
 
-    private init() {
-        let center = DistributedNotificationCenter.default()
-        observers.append(center.addObserver(forName: NSNotification.Name("com.apple.screenIsLocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = true; self?.update() })
-        observers.append(center.addObserver(forName: NSNotification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main) { [weak self] _ in self?.locked = false; self?.update() })
-    }
+    private init() {}
+
+    // MARK: Settings
 
     func apply(_ s: KeepAwakeSettings) {
         settings = s.clamped
         GlobalHotKey.keepAwake.register(keyCode: settings.toggleKeyCode, modifiers: settings.toggleModifiers)
-        if isOn { update() }                         // a change to the screen saver rule takes effect now
+        if scheduleTimer == nil {
+            scheduleTimer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.checkSchedules() }
+        }
+        if !didStartOnLaunch {
+            didStartOnLaunch = true
+            if settings.startOnLaunch { turnOn(); return }
+        }
+        if isOn, case .schedule = why, KeepAwakeSchedules.activeWindowEnd(settings.schedules) == nil { turnOff() }
+        else if isOn { restartForSettingsChange() }     // the screen saver rule changed: the running tool has the old flags
+        checkSchedules()
     }
 
     // MARK: Turning it on and off
@@ -40,64 +49,122 @@ final class KeepAwakeService: ObservableObject {
     /// Turn it on for a number of minutes, or for the usual time when `minutes` is nil and there is one, or until turned off.
     func turnOn(minutes: Int? = nil) {
         let length = minutes ?? settings.defaultMinutes
-        endTimer?.invalidate()
-        endsAt = length.map { Date().addingTimeInterval(Double($0) * 60) }
-        if let endsAt {
-            endTimer = Timer.scheduledTimer(withTimeInterval: max(endsAt.timeIntervalSinceNow, 1), repeats: false) { [weak self] _ in self?.turnOff() }
-        }
-        isOn = true
-        batteryTimer?.invalidate()
-        batteryTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.update() }
-        update()
+        start(seconds: length.map { $0 * 60 }, waitFor: nil, why: .manual, reason: nil)
         Log.info("keep awake on (\(length.map { "\($0) min" } ?? "until turned off"))")
+    }
+
+    /// Turn it on until a clock time. Returns false if that time has already passed.
+    @discardableResult
+    func turnOn(until date: Date) -> Bool {
+        let seconds = Int(date.timeIntervalSinceNow.rounded(.up))
+        guard seconds > 0 else { return false }
+        start(seconds: seconds, waitFor: nil, why: .manual, reason: nil)
+        Log.info("keep awake on until \(date)")
+        return true
+    }
+
+    /// Turn it on for as long as another app is open.
+    func turnOn(whileOpen app: NSRunningApplication) {
+        let name = app.localizedName ?? "that app"
+        start(seconds: nil, waitFor: app.processIdentifier, why: .app(name), reason: "while \(name) is open")
+        Log.info("keep awake on while \(name) is open")
     }
 
     func turnOff() {
         guard isOn else { return }
-        isOn = false; endsAt = nil; pausedFor = nil
-        endTimer?.invalidate(); endTimer = nil
-        batteryTimer?.invalidate(); batteryTimer = nil
-        release()
+        // Turning it off by hand in the middle of a schedule window leaves that window off.
+        if let end = KeepAwakeSchedules.activeWindowEnd(settings.schedules) { suppressedUntil = end }
+        stop()
         Log.info("keep awake off")
     }
 
     func toggle() { isOn ? turnOff() : turnOn() }
 
-    // MARK: The assertion
+    /// Called as Perch quits.
+    func shutdown() { stop() }
 
-    /// Hold or let go according to the rules: on a locked screen or a low battery it lets go.
-    private func update() {
-        guard isOn else { return }
-        let battery = Self.battery()
-        if KeepAwakeRules.shouldStopForBattery(settings: settings, batteryPercent: battery.percent, charging: battery.charging) {
-            turnOff()
-            NotificationCenter.default.post(name: .perchKeepAwakeStopped, object: "the battery is low")
+    // MARK: The caffeinate tool
+
+    private func start(seconds: Int?, waitFor pid: Int32?, why: Why, reason: String?) {
+        stopTool()
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
+        p.arguments = CaffeinateCommand.arguments(allowScreenSaver: settings.allowScreenSaver, seconds: seconds, waitForPID: pid ?? ProcessInfo.processInfo.processIdentifier)
+        p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { [weak self, weak p] _ in
+            DispatchQueue.main.async { if let self, let p, self.process === p { self.finished() } }     // timer ran out, the app closed, or it was killed
+        }
+        do { try p.run() } catch {
+            Log.info("keep awake could not run caffeinate: \(error.localizedDescription)")
             return
         }
-        let hold = KeepAwakeRules.shouldHold(settings: settings, locked: locked, batteryPercent: battery.percent, charging: battery.charging)
-        pausedFor = hold ? nil : (locked ? "the screen is locked" : "the battery is low")
-        hold ? acquire() : release()
+        process = p
+        self.why = why
+        self.reason = reason
+        endsAt = seconds.map { Date().addingTimeInterval(Double($0)) }
+        isOn = true
+        batteryTimer?.invalidate()
+        batteryTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.checkBattery() }
+        checkBattery()
     }
 
-    private func acquire() {
-        // Letting the screen saver run still keeps the Mac itself awake; otherwise the display is kept awake too, which stops the saver.
-        let type = settings.allowScreenSaver ? kIOPMAssertPreventUserIdleSystemSleep : kIOPMAssertionTypePreventUserIdleDisplaySleep as String
-        if holding, currentType == type { return }
-        release()
-        var id: IOPMAssertionID = 0
-        let result = IOPMAssertionCreateWithName(type as CFString, IOPMAssertionLevel(kIOPMAssertionLevelOn), "Perch is keeping the Mac awake" as CFString, &id)
-        if result == kIOReturnSuccess { assertion = id; holding = true; currentType = type }
-        else { Log.info("keep awake could not hold the Mac awake (\(result))") }
+    /// Stop the tool Perch started, and nothing else (another `caffeinate` someone started is left alone).
+    private func stopTool() {
+        guard let p = process else { return }
+        process = nil
+        if p.isRunning { p.terminate() }
     }
 
-    private var currentType = ""
-
-    private func release() {
-        if holding { IOPMAssertionRelease(assertion) }
-        holding = false; assertion = 0; currentType = ""
+    private func stop() {
+        stopTool()
+        resetState()
     }
 
-    // MARK: The battery
+    private func finished() {
+        process = nil
+        resetState()
+        Log.info("keep awake finished")
+    }
+
+    private func resetState() {
+        isOn = false; endsAt = nil; reason = nil; why = .manual
+        batteryTimer?.invalidate(); batteryTimer = nil
+    }
+
+    private func restartForSettingsChange() {
+        guard isOn else { return }
+        let seconds = endsAt.map { max(Int($0.timeIntervalSinceNow.rounded(.up)), 1) }
+        let wait = process.flatMap { _ in appPID }
+        start(seconds: seconds, waitFor: wait, why: why, reason: reason)
+    }
+
+    /// The app being waited for, when that is what it is on for.
+    private var appPID: Int32? {
+        guard case .app(let name) = why else { return nil }
+        return NSWorkspace.shared.runningApplications.first { $0.localizedName == name && $0.activationPolicy == .regular }?.processIdentifier
+    }
+
+    // MARK: Schedules and the battery
+
+    private func checkSchedules() {
+        let now = Date()
+        if let until = suppressedUntil, now >= until { suppressedUntil = nil }
+        guard !isOn, suppressedUntil == nil, let end = KeepAwakeSchedules.activeWindowEnd(settings.schedules, now: now) else { return }
+        let battery = Self.battery()
+        if KeepAwakeRules.shouldStopForBattery(settings: settings, batteryPercent: battery.percent, charging: battery.charging) { return }
+        let seconds = Int(end.timeIntervalSince(now).rounded(.up))
+        guard seconds > 0 else { return }
+        start(seconds: seconds, waitFor: nil, why: .schedule, reason: "by schedule")
+        Log.info("keep awake on by schedule until \(end)")
+    }
+
+    private func checkBattery() {
+        guard isOn else { return }
+        let battery = Self.battery()
+        guard KeepAwakeRules.shouldStopForBattery(settings: settings, batteryPercent: battery.percent, charging: battery.charging) else { return }
+        turnOff()
+        NotificationCenter.default.post(name: .perchKeepAwakeStopped, object: "the battery is low")
+    }
 
     /// The battery level and whether the Mac is on the charger; a nil level for a Mac with no battery.
     static func battery() -> (percent: Int?, charging: Bool) {
@@ -112,9 +179,57 @@ final class KeepAwakeService: ObservableObject {
         }
         return (nil, true)
     }
+
+    // MARK: Words for the menu and the page
+
+    /// "Until 5:00 pm" style status: why it is on and how long is left.
+    func statusText(now: Date = Date()) -> String {
+        var parts: [String] = []
+        if let reason { parts.append(reason) }
+        if let end = endsAt {
+            let left = max(Int(end.timeIntervalSince(now).rounded(.up)), 0)
+            let time = end.formatted(date: .omitted, time: .shortened)
+            let day = Calendar.current.isDateInToday(end) ? "" : (Calendar.current.isDateInTomorrow(end) ? "tomorrow " : end.formatted(.dateTime.weekday(.abbreviated)) + " ")
+            parts.append("until \(day)\(time), \(KeepAwakeSettings.countdown(seconds: left)) left")
+        } else if reason == nil {
+            parts.append("until you turn it off")
+        }
+        return parts.joined(separator: ", ")
+    }
+
+    /// Apps that can be waited for: the ones with a Dock icon, except Perch.
+    static func openApps() -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications
+            .filter { $0.activationPolicy == .regular && $0.processIdentifier != ProcessInfo.processInfo.processIdentifier && $0.localizedName != nil }
+            .sorted { ($0.localizedName ?? "").localizedCaseInsensitiveCompare($1.localizedName ?? "") == .orderedAscending }
+    }
 }
 
 extension Notification.Name {
     /// Keep Awake turned itself off (the object is the reason, in words), so the app can say so.
     static let perchKeepAwakeStopped = Notification.Name("PerchKeepAwakeStopped")
+}
+
+/// Asking for a clock time, shared by the menu and the settings page.
+enum KeepAwakePrompt {
+    /// Ask "until when?" and turn Keep Awake on until then. Returns a message to show, or nil if cancelled.
+    @MainActor static func askUntil() -> String? {
+        let alert = NSAlert()
+        alert.messageText = "Keep the Mac awake until when?"
+        alert.informativeText = "Type a time such as 5pm, 5:30 pm or 17:30. If it has already passed today it means tomorrow."
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+        field.placeholderString = "5pm"
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Keep Awake")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
+        alert.window.initialFirstResponder = field
+        while alert.runModal() == .alertFirstButtonReturn {
+            if let date = KeepAwakeSchedules.parseTime(field.stringValue), KeepAwakeService.shared.turnOn(until: date) {
+                return "Keep Awake on until \(date.formatted(date: .omitted, time: .shortened))"
+            }
+            alert.informativeText = "That is not a time Perch understands. Try 5pm, 5:30 pm or 17:30."
+        }
+        return nil
+    }
 }

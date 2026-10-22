@@ -59,3 +59,79 @@ import Testing
         #expect(FocusDimRules.anchor(mode: .activeWindow, windows: [], frontPid: 10) == nil)
     }
 }
+
+// MARK: - Keep Awake: typed times, schedules and the caffeinate command
+
+import Foundation
+@testable import RemapperCore
+import Testing
+
+@Suite("Keep Awake times and schedules")
+struct KeepAwakeScheduleTests {
+    private var cal: Calendar { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }
+    /// Thursday 22 Oct 2026, 14:00 UTC.
+    private var now: Date { cal.date(from: DateComponents(year: 2026, month: 10, day: 22, hour: 14, minute: 0))! }
+    private func hm(_ d: Date?) -> String { d.map { String(format: "%02d:%02d d%d", cal.component(.hour, from: $0), cal.component(.minute, from: $0), cal.component(.day, from: $0)) } ?? "nil" }
+
+    @Test func typedTimes() {
+        #expect(hm(KeepAwakeSchedules.parseTime("5pm", now: now, calendar: cal)) == "17:00 d22")
+        #expect(hm(KeepAwakeSchedules.parseTime("5:30 pm", now: now, calendar: cal)) == "17:30 d22")
+        #expect(hm(KeepAwakeSchedules.parseTime("17:30", now: now, calendar: cal)) == "17:30 d22")
+        #expect(hm(KeepAwakeSchedules.parseTime("9am", now: now, calendar: cal)) == "09:00 d23")      // already past today: tomorrow
+        #expect(hm(KeepAwakeSchedules.parseTime("12am", now: now, calendar: cal)) == "00:00 d23")
+        #expect(hm(KeepAwakeSchedules.parseTime("5", now: now, calendar: cal)) == "17:00 d22")        // bare 12 hour: next 5 o'clock
+        #expect(hm(KeepAwakeSchedules.parseTime("09", now: now, calendar: cal)) == "09:00 d23")       // leading zero means 24 hour
+    }
+
+    @Test func notATime() {
+        for bad in ["", "soon", "25:00", "13pm", "5:99", "0pm"] { #expect(KeepAwakeSchedules.parseTime(bad, now: now, calendar: cal) == nil, "\(bad)") }
+    }
+
+    @Test func typedSchedules() {
+        #expect(KeepAwakeSchedules.parse("Monday to Friday from 09:00 to 17:00")?.days == Array(KeepAwakeSchedules.dayNames[0..<5]))
+        #expect(KeepAwakeSchedules.parse("weekdays 9:00 to 17:30")?.to == "17:30")
+        #expect(KeepAwakeSchedules.parse("weekdays 9:00 to 17:30")?.from == "09:00")
+        #expect(KeepAwakeSchedules.parse("every day except Saturday and Sunday from 09:00 to 17:00")?.days == Array(KeepAwakeSchedules.dayNames[0..<5]))
+        #expect(KeepAwakeSchedules.parse("weekends 10:00 to 12:00")?.days == ["saturday", "sunday"])
+        #expect(KeepAwakeSchedules.parse("from 09:00 to 17:00")?.days.count == 7)
+        #expect(KeepAwakeSchedules.parse("Monday, Wednesday 08:00 to 12:00")?.days == ["monday", "wednesday"])
+        #expect(KeepAwakeSchedules.parse("Monday 09:00") == nil)                 // one time only
+        #expect(KeepAwakeSchedules.parse("Monday 17:00 to 09:00") == nil)        // ends before it starts
+        #expect(KeepAwakeSchedules.parse("every day except from 09:00 to 17:00") == nil)
+    }
+
+    @Test func activeWindow() {
+        let weekdays = KeepAwakeSchedule(days: Array(KeepAwakeSchedules.dayNames[0..<5]), from: "09:00", to: "17:00")
+        #expect(hm(KeepAwakeSchedules.activeWindowEnd([weekdays], now: now, calendar: cal)) == "17:00 d22")           // Thursday 14:00
+        let early = cal.date(from: DateComponents(year: 2026, month: 10, day: 22, hour: 8, minute: 59))!
+        #expect(KeepAwakeSchedules.activeWindowEnd([weekdays], now: early, calendar: cal) == nil)
+        let atEnd = cal.date(from: DateComponents(year: 2026, month: 10, day: 22, hour: 17, minute: 0))!
+        #expect(KeepAwakeSchedules.activeWindowEnd([weekdays], now: atEnd, calendar: cal) == nil)                    // the end is exclusive
+        let saturday = cal.date(from: DateComponents(year: 2026, month: 10, day: 24, hour: 12, minute: 0))!
+        #expect(KeepAwakeSchedules.activeWindowEnd([weekdays], now: saturday, calendar: cal) == nil)
+        var off = weekdays; off.enabled = false
+        #expect(KeepAwakeSchedules.activeWindowEnd([off], now: now, calendar: cal) == nil)
+    }
+
+    @Test func describing() {
+        #expect(KeepAwakeSchedules.describe(days: KeepAwakeSchedules.dayNames) == "Every day")
+        #expect(KeepAwakeSchedules.describe(days: Array(KeepAwakeSchedules.dayNames[0..<5])) == "Weekdays")
+        #expect(KeepAwakeSchedules.describe(days: ["monday", "wednesday"]) == "Mon, Wed")
+    }
+
+    @Test func caffeinateArguments() {
+        #expect(CaffeinateCommand.arguments(allowScreenSaver: false, seconds: nil, waitForPID: nil) == ["-di"])
+        #expect(CaffeinateCommand.arguments(allowScreenSaver: true, seconds: 600, waitForPID: 42) == ["-i", "-t", "600", "-w", "42"])
+    }
+
+    @Test func settingsRoundTripAndTolerance() throws {
+        var s = KeepAwakeSettings(); s.startOnLaunch = true
+        s.schedules = [KeepAwakeSchedule(days: ["monday"], from: "09:00", to: "17:00")]
+        let back = try JSONDecoder().decode(KeepAwakeSettings.self, from: JSONEncoder().encode(s))
+        #expect(back == s)
+        let old = try JSONDecoder().decode(KeepAwakeSettings.self, from: Data(#"{"stopOnLowBattery":false}"#.utf8))
+        #expect(old.schedules.isEmpty && !old.startOnLaunch && !old.stopOnLowBattery)
+        s.schedules.append(KeepAwakeSchedule(days: ["noday"], from: "09:00", to: "17:00"))
+        #expect(s.clamped.schedules.count == 1)                                                          // an invalid window is dropped
+    }
+}

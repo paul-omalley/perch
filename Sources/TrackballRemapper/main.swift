@@ -54,6 +54,19 @@ if CommandLine.arguments.contains("--keys-sound-check") {
     }
     RunLoop.main.run()
 }
+// --menubar-demo <prefix>    draw every menu bar picture, off and with each Keep Awake mark, to <prefix>-light.png and <prefix>-dark.png (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--menubar-demo"), CommandLine.arguments.count > i + 1 {
+    _ = NSApplication.shared
+    MainActor.assumeIsolated { MenuBarDemo.run(prefix: CommandLine.arguments[i + 1]) }
+    exit(0)
+}
+if CommandLine.arguments.contains("--keep-awake-check") {
+    Task { @MainActor in
+        await KeepAwakeCheck.run()
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 // --render-ring <png>  draw the ring in its states (still, left down, right down, one per shape) into a picture and quit (testing, needs no permission)
 if let i = CommandLine.arguments.firstIndex(of: "--render-ring"), i + 1 < CommandLine.arguments.count {
     RingRender.sheet(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))

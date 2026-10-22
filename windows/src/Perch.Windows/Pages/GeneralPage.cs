@@ -21,6 +21,7 @@ internal sealed class GeneralPage : PerchPage
     {
         var host = ctx.Host;
         var modes = new[] { AppearanceMode.System, AppearanceMode.Light, AppearanceMode.Dark };
+        var styles = new[] { TrayAwakeStyle.OnCup, TrayAwakeStyle.CupBadge, TrayAwakeStyle.Solid, TrayAwakeStyle.None };
         var rows = new List<UIElement>
         {
             Ui.ToggleRow("Start Perch when I sign in", "Adds Perch to your Windows start-up apps. It opens quietly in the tray.", Startup.IsEnabled, on =>
@@ -30,6 +31,9 @@ internal sealed class GeneralPage : PerchPage
             Ui.ComboRow("Appearance", "Follows Windows by default.", modes, Array.IndexOf(modes, AppearanceSettings.Mode),
                         m => m switch { AppearanceMode.System => "Match Windows", AppearanceMode.Light => "Light", _ => "Dark" },
                         m => AppearanceSettings.Set(m)),
+            Ui.ComboRow("Tray icon when Keep Awake is on", "How the icon near the clock shows that Keep Awake is on.", styles, Array.IndexOf(styles, AppearanceSettings.AwakeStyle),
+                        t => t switch { TrayAwakeStyle.OnCup => "On a cup", TrayAwakeStyle.CupBadge => "Cup badge", TrayAwakeStyle.Solid => "Solid amber", _ => "No change" },
+                        t => AppearanceSettings.SetAwakeStyle(t)),
         };
         var files = new List<UIElement>
         {

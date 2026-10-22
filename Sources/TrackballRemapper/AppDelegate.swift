@@ -127,10 +127,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = MenuBarIcon.saved.image()
+        refreshMenuBarIcon()
         NotificationCenter.default.addObserver(forName: MenuBarIcon.didChange, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.statusItem.button?.image = MenuBarIcon.saved.image() }
+            MainActor.assumeIsolated { self?.refreshMenuBarIcon() }
         }
+        // The menu bar picture shows when Keep Awake is on.
+        KeepAwakeService.shared.$isOn
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshMenuBarIcon() }
+            .store(in: &badgeCancellables)
         DockPresence.start()
         store.objectWillChange
             .receive(on: DispatchQueue.main)
@@ -561,6 +566,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) {
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
         engine.cancelEverything()   // lift any held shortcut and remove overlays
+        KeepAwakeService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
         hid.stop()
@@ -671,6 +677,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// A small dot beside the menu-bar icon while a new mouse is waiting to be set up.
+    /// The menu bar picture: the chosen one, with Keep Awake's mark when it is on, and a tooltip that says so.
+    private func refreshMenuBarIcon() {
+        let awake = KeepAwakeService.shared.isOn
+        statusItem?.button?.image = MenuBarIcon.saved.image(awake: awake)
+        statusItem?.button?.toolTip = awake ? "Perch: Keep Awake is on (\(KeepAwakeService.shared.statusText()))" : "Perch"
+    }
+
     private func updateBadge() {
         let waiting = !store.pendingMice.isEmpty
         statusItem?.button?.attributedTitle = waiting
@@ -995,6 +1008,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             awakeMenu.addItem(m)
         }
         awakeMenu.addItem(.separator())
+        awakeMenu.addItem(item("Until a time…", #selector(keepAwakeUntil)))
+        let appsItem = NSMenuItem(title: "While an app is open", action: nil, keyEquivalent: "")
+        let appsMenu = NSMenu()
+        for app in KeepAwakeService.openApps() {
+            let a = item(app.localizedName ?? "App", #selector(keepAwakeWhileOpen(_:)))
+            a.representedObject = app
+            a.image = app.icon.map { icon in let i = icon.copy() as! NSImage; i.size = NSSize(width: 16, height: 16); return i }
+            appsMenu.addItem(a)
+        }
+        appsItem.submenu = appsMenu
+        awakeMenu.addItem(appsItem)
+        awakeMenu.addItem(.separator())
+        if KeepAwakeService.shared.isOn {
+            let status = NSMenuItem(title: KeepAwakeService.shared.statusText(), action: nil, keyEquivalent: ""); status.isEnabled = false
+            awakeMenu.addItem(status)
+        }
         awakeMenu.addItem(item(KeepAwakeService.shared.isOn ? "Turn off" : "Until turned off", #selector(toggleKeepAwake)))
         awake.submenu = awakeMenu
         menu.addItem(awake)
@@ -1119,6 +1148,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func keepAwakeFor(_ sender: NSMenuItem) {
         KeepAwakeService.shared.turnOn(minutes: sender.tag)
         flash("Keep Awake on for \(KeepAwakeSettings.title(minutes: sender.tag))")
+    }
+
+    @objc private func keepAwakeUntil() {
+        if let message = KeepAwakePrompt.askUntil() { flash(message) }
+    }
+
+    @objc private func keepAwakeWhileOpen(_ sender: NSMenuItem) {
+        guard let app = sender.representedObject as? NSRunningApplication else { return }
+        KeepAwakeService.shared.turnOn(whileOpen: app)
+        flash("Keep Awake on while \(app.localizedName ?? "that app") is open")
     }
 
     @objc private func toggleHideDesktop() {

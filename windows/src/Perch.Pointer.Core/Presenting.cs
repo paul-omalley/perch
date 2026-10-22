@@ -23,6 +23,10 @@ public sealed class KeepAwakeSettings
     /// <summary>The Mac's shortcut. Kept so it survives; Windows turns it on and off from the tray and any button.</summary>
     public int? ToggleKeyCode { get; set; }
     public List<string> ToggleModifiers { get; set; } = new();
+    /// <summary>Turn Keep Awake on (for the usual time) when Perch starts.</summary>
+    public bool StartOnLaunch { get; set; }
+    /// <summary>Weekly windows in which Keep Awake turns itself on and off. A manual turn-off pauses the window that is running.</summary>
+    public List<KeepAwakeSchedule> Schedules { get; set; } = new();
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
@@ -33,6 +37,7 @@ public sealed class KeepAwakeSettings
         var s = Clone();
         s.LowBatteryPercent = Math.Clamp(LowBatteryPercent, 5, 90);
         if (DefaultMinutes is { } m) s.DefaultMinutes = Math.Clamp(m, 1, 7 * 24 * 60);
+        s.Schedules = s.Schedules.Where(x => x.IsValid).ToList();
         return s;
     }
 
@@ -54,6 +59,172 @@ public sealed class KeepAwakeSettings
         int h = s / 3600, m = s % 3600 / 60, sec = s % 60;
         return h > 0 ? $"{h}:{m:00}:{sec:00}" : $"{m}:{sec:00}";
     }
+}
+
+/// <summary>One weekly window for Keep Awake: on these days, from this time to that time (each "HH:mm", 24 hour, the same day).</summary>
+[JsonConverter(typeof(KeepAwakeScheduleConverter))]
+public sealed class KeepAwakeSchedule
+{
+    /// <summary>Lower case day names, "monday" to "sunday".</summary>
+    public List<string> Days { get; set; } = new();
+    public string From { get; set; } = "09:00";
+    public string To { get; set; } = "17:00";
+    public bool Enabled { get; set; } = true;
+
+    public KeepAwakeSchedule() { }
+    public KeepAwakeSchedule(IEnumerable<string> days, string from, string to, bool enabled = true) { Days = days.ToList(); From = from; To = to; Enabled = enabled; }
+
+    /// <summary>Minutes after midnight for "HH:mm", or null.</summary>
+    public static int? Minutes(string text)
+    {
+        var parts = (text ?? "").Split(':');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out var h) || !int.TryParse(parts[1], out var m) || h is < 0 or > 23 || m is < 0 or > 59) return null;
+        return h * 60 + m;
+    }
+
+    public bool IsValid => Minutes(From) is { } a && Minutes(To) is { } b && a < b && Days.Count > 0 && Days.All(d => KeepAwakeSchedules.DayNames.Contains(d));
+
+    /// <summary>In words: "Weekdays 09:00 to 17:00".</summary>
+    public string Summary => $"{KeepAwakeSchedules.Describe(Days)} {From} to {To}";
+}
+
+/// <summary>Reads a schedule leniently (a missing or wrong-typed field takes its default) so one odd entry never throws the whole section away.</summary>
+internal sealed class KeepAwakeScheduleConverter : JsonConverter<KeepAwakeSchedule>
+{
+    public override KeepAwakeSchedule Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+    {
+        var s = new KeepAwakeSchedule();
+        using var doc = JsonDocument.ParseValue(ref reader);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object) return new KeepAwakeSchedule { Days = new() };
+        foreach (var p in doc.RootElement.EnumerateObject())
+        {
+            switch (p.Name)
+            {
+                case "days" when p.Value.ValueKind == JsonValueKind.Array:
+                    s.Days = p.Value.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(x => x.GetString()!).ToList(); break;
+                case "from" when p.Value.ValueKind == JsonValueKind.String: s.From = p.Value.GetString()!; break;
+                case "to" when p.Value.ValueKind == JsonValueKind.String: s.To = p.Value.GetString()!; break;
+                case "enabled" when p.Value.ValueKind is JsonValueKind.True or JsonValueKind.False: s.Enabled = p.Value.GetBoolean(); break;
+            }
+        }
+        return s;
+    }
+
+    public override void Write(Utf8JsonWriter writer, KeepAwakeSchedule value, JsonSerializerOptions options)
+    {
+        writer.WriteStartObject();
+        writer.WriteStartArray("days"); foreach (var d in value.Days) writer.WriteStringValue(d); writer.WriteEndArray();
+        writer.WriteString("from", value.From); writer.WriteString("to", value.To); writer.WriteBoolean("enabled", value.Enabled);
+        writer.WriteEndObject();
+    }
+}
+
+/// <summary>Typed times, typed schedules, and the question "is a schedule on now?" for Keep Awake. Mirrors KeepAwakeSchedules in the Mac's Presenting.swift.</summary>
+public static class KeepAwakeSchedules
+{
+    public static readonly string[] DayNames = { "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday" };
+
+    private static readonly System.Text.RegularExpressions.Regex TimePattern = new(@"^(\d{1,2})(?::(\d\d))? *(am|pm)?$");
+    private static readonly System.Text.RegularExpressions.Regex ClockPattern = new(@"(\d{1,2}):(\d{2})");
+
+    /// <summary>
+    /// A typed time ("5pm", "5:30 pm", "17:30", "9") as the next moment that clock time comes round, or null if it is not a time. With am or pm, or a 24 hour
+    /// time ("17:30", "09"), it is the next time that exact time comes; a bare 12 hour time ("5", "9:15") is the next time either half of the day matches it.
+    /// </summary>
+    public static DateTime? ParseTime(string text, DateTime now)
+    {
+        var t = (text ?? "").Trim().ToLowerInvariant();
+        var m = TimePattern.Match(t);
+        if (!m.Success) return null;
+        var hourText = m.Groups[1].Value;
+        var inputHour = int.Parse(hourText);
+        var ampm = m.Groups[3].Success ? m.Groups[3].Value : null;
+        var hour = inputHour;
+        if (ampm == "pm" && inputHour < 12) hour += 12;
+        if (ampm == "am" && inputHour == 12) hour = 0;
+        var minute = m.Groups[2].Success ? int.Parse(m.Groups[2].Value) : 0;
+        if (hour is < 0 or > 23 || minute is < 0 or > 59) return null;
+        if (ampm != null && inputHour is < 1 or > 12) return null;
+        var target = new DateTime(now.Year, now.Month, now.Day, hour, minute, 0, now.Kind);
+        var explicitTime = ampm != null || hour > 12 || hourText.StartsWith('0');
+        while (target <= now) target = target.AddHours(explicitTime ? 24 : 12);
+        return target;
+    }
+
+    /// <summary>
+    /// A typed schedule: "Monday to Friday from 09:00 to 17:00", "weekdays 9:00 to 17:30", "every day except Saturday and Sunday from 09:00 to 17:00".
+    /// Needs a start and an end time ("H:mm" or "HH:mm"); no days means every day.
+    /// </summary>
+    public static KeepAwakeSchedule? Parse(string text)
+    {
+        var lower = (text ?? "").ToLowerInvariant();
+        var times = ClockPattern.Matches(lower).Select(x => $"{int.Parse(x.Groups[1].Value):00}:{x.Groups[2].Value}").ToList();
+        if (times.Count < 2) return null;
+        var mentioned = DayNames.Where(d => lower.Contains(d)).ToList();
+        if (lower.Contains("weekday")) mentioned = DayNames.Take(5).ToList();
+        if (lower.Contains("weekend")) mentioned = new List<string> { "saturday", "sunday" };
+        var to = lower.IndexOf(" to ", StringComparison.Ordinal);
+        if (to >= 0 && mentioned.Count == 2 && !lower.Contains("except") && !lower.Contains("weekend"))
+        {
+            var first = Array.IndexOf(DayNames, mentioned[0]); var second = Array.IndexOf(DayNames, mentioned[1]);
+            var at = lower.IndexOf(mentioned[0], StringComparison.Ordinal); var next = lower.IndexOf(mentioned[1], StringComparison.Ordinal);
+            if (at < to && to < next && first < second) mentioned = DayNames.Skip(first).Take(second - first + 1).ToList();   // "monday to friday" is the days in between too
+        }
+        List<string> days;
+        if (lower.Contains("except"))
+        {
+            if (mentioned.Count == 0) return null;
+            days = DayNames.Where(d => !mentioned.Contains(d)).ToList();
+        }
+        else days = mentioned.Count == 0 ? DayNames.ToList() : mentioned;
+        var schedule = new KeepAwakeSchedule(days, times[0], times[1]);
+        return schedule.IsValid ? schedule : null;
+    }
+
+    /// <summary>"Every day", "Weekdays", "Weekends", "Mon, Wed" and so on.</summary>
+    public static string Describe(IEnumerable<string> days)
+    {
+        var set = new HashSet<string>(days);
+        if (set.SetEquals(DayNames)) return "Every day";
+        if (set.SetEquals(DayNames.Take(5))) return "Weekdays";
+        if (set.SetEquals(new[] { "saturday", "sunday" })) return "Weekends";
+        return string.Join(", ", DayNames.Where(set.Contains).Select(d => char.ToUpperInvariant(d[0]) + d.Substring(1, 2)));
+    }
+
+    /// <summary>The end of the schedule window that covers <paramref name="now"/>, or null when none does. The first matching window wins.</summary>
+    public static DateTime? ActiveWindowEnd(IEnumerable<KeepAwakeSchedule> schedules, DateTime now)
+    {
+        var weekday = DayNames[((int)now.DayOfWeek + 6) % 7];
+        var minuteNow = now.Hour * 60 + now.Minute;
+        foreach (var s in schedules)
+        {
+            if (!s.Enabled || !s.IsValid || !s.Days.Contains(weekday)) continue;
+            if (KeepAwakeSchedule.Minutes(s.From) is not { } a || KeepAwakeSchedule.Minutes(s.To) is not { } b || a > minuteNow || minuteNow >= b) continue;
+            return new DateTime(now.Year, now.Month, now.Day, b / 60, b % 60, 0, now.Kind);
+        }
+        return null;
+    }
+
+    /// <summary>A time left in words: "2h 5m", "45m", "30s".</summary>
+    public static string Left(int seconds)
+    {
+        var s = Math.Max(seconds, 0);
+        if (s >= 3600) return $"{s / 3600}h {s % 3600 / 60}m";
+        if (s >= 60) return $"{(s + 59) / 60}m";
+        return $"{s}s";
+    }
+
+    /// <summary>When it ends in words: "5:00 pm", "tomorrow 9:00 am", "Fri 9:00 am".</summary>
+    public static string EndsText(DateTime end, DateTime now)
+    {
+        var clock = end.ToString("h:mm tt", System.Globalization.CultureInfo.InvariantCulture).ToLowerInvariant();
+        if (end.Date == now.Date) return clock;
+        if (end.Date == now.Date.AddDays(1)) return "tomorrow " + clock;
+        return end.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture) + " " + clock;
+    }
+
+    /// <summary>"until 5:00 pm, 2h 5m left".</summary>
+    public static string UntilText(DateTime end, DateTime now) => $"until {EndsText(end, now)}, {Left((int)Math.Ceiling((end - now).TotalSeconds))} left";
 }
 
 /// <summary>The rules for Keep Awake, with no system calls so they are tested.</summary>

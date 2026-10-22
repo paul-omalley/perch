@@ -109,8 +109,7 @@ internal sealed class KeepAwakePage : PresentingPageBase
         if (service != null && on)
         {
             var text = service.PausedFor is { } reason ? $"On, but not holding the PC awake right now: {reason}."
-                : service.EndsAt is { } end ? $"Keeping the PC awake for {KeepAwakeSettings.Countdown((int)Math.Ceiling((end - DateTime.Now).TotalSeconds))} more."
-                : "Keeping the PC awake until you turn it off.";
+                : $"Keeping the PC awake {service.Description}.";
             top.Add(Ui.Notice(text, service.PausedFor != null ? StatusTone.Warning : StatusTone.Info));
         }
         var wrap = new WrapPanel();
@@ -123,6 +122,67 @@ internal sealed class KeepAwakePage : PresentingPageBase
         }
         top.Add(Ui.Row("Keep it awake for", null, wrap));
         yield return Ui.Section("Keep Awake", "It can also be turned on from the tray menu, and from any button (Tools > Turn Keep Awake on or off).", top.ToArray());
+
+        // Until a time, and while an app is running.
+        var untilBox = new System.Windows.Controls.TextBox { Width = 120 };
+        var untilNote = new System.Windows.Controls.TextBlock { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        void StartUntil()
+        {
+            var error = PointerFeature.KeepAwakeUntil(untilBox.Text);
+            untilNote.Text = error ?? ""; untilNote.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+            if (error == null) untilBox.Text = "";
+        }
+        untilBox.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) StartUntil(); };
+        var apps = PointerFeature.KeepAwakeApps().GroupBy(a => a.Name).Select(g => g.First()).ToList();
+        var appChoice = apps.Count > 0 ? 0 : -1;
+        var appNote = new System.Windows.Controls.TextBlock { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        var whileRows = new List<UIElement>();
+        if (apps.Count == 0) whileRows.Add(Ui.Caption("No apps with a window are open right now. Open the app first, then come back here."));
+        else
+        {
+            whileRows.Add(Ui.ComboRow("App", "Keep Awake turns off when this app quits.", apps, 0, a => a.Name + " (" + (a.Title.Length > 40 ? a.Title[..39] + "..." : a.Title) + ")", a => appChoice = apps.IndexOf(a), 360));
+            whileRows.Add(Ui.Row("Keep it awake while it is open", null, Ui.ButtonFor("Start", () =>
+            {
+                var error = appChoice >= 0 ? PointerFeature.KeepAwakeWhile(apps[appChoice].Pid) : "Pick an app first.";
+                appNote.Text = error ?? ""; appNote.Visibility = error == null ? Visibility.Collapsed : Visibility.Visible;
+            })));
+        }
+        whileRows.Add(appNote);
+        yield return Ui.Section("Until a time", "Type a time such as 5pm, 5:30 pm or 17:30. If that time has already passed today it means the next one.",
+            Ui.Row("Keep it awake until", null, Ui.Horizontal(untilBox, Ui.ButtonFor("Start", StartUntil))), untilNote);
+        yield return Ui.Section("While an app is running", null, whileRows.ToArray());
+
+        // Weekly schedules.
+        var scheduleRows = new List<UIElement>();
+        for (var i = 0; i < s.Schedules.Count; i++)
+        {
+            var index = i; var item = s.Schedules[i];
+            scheduleRows.Add(Ui.Row(item.Summary, item.IsValid ? (item.Enabled ? "On" : "Off") : "Not valid, so it is ignored",
+                Ui.Horizontal(
+                    Ui.ButtonFor(item.Enabled ? "Turn off" : "Turn on", () => K(x => { if (index < x.Schedules.Count) x.Schedules[index].Enabled = !item.Enabled; }, rebuild: true)),
+                    Ui.ButtonFor("Delete", () => K(x => { if (index < x.Schedules.Count) x.Schedules.RemoveAt(index); }, rebuild: true)))));
+        }
+        if (s.Schedules.Count == 0) scheduleRows.Add(Ui.Caption("No schedules yet."));
+        var phrase = new System.Windows.Controls.TextBox { Width = 330 };
+        var phraseNote = new System.Windows.Controls.TextBlock { Margin = new Thickness(0, 4, 0, 0), TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed };
+        void AddSchedule()
+        {
+            var parsed = KeepAwakeSchedules.Parse(phrase.Text);
+            if (parsed == null)
+            {
+                phraseNote.Text = "I could not read that. Give a start and an end time in 24 hour form, and optionally the days. For example: Monday to Friday from 09:00 to 17:00.";
+                phraseNote.Visibility = Visibility.Visible;
+                return;
+            }
+            K(x => x.Schedules.Add(new KeepAwakeSchedule(parsed.Days, parsed.From, parsed.To)), rebuild: true);
+        }
+        phrase.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) AddSchedule(); };
+        scheduleRows.Add(Ui.Row("Add a schedule", "For example: weekdays 09:00 to 17:00, or every day except Saturday and Sunday from 08:30 to 18:00.", Ui.Horizontal(phrase, Ui.ButtonFor("Add", AddSchedule))));
+        scheduleRows.Add(phraseNote);
+        yield return Ui.Section("Schedules", "Keep Awake turns itself on and off in these windows (checked every half minute while Perch is running). If you turn it off by hand, it stays off until that window has ended. Turning it on by hand always comes first.", scheduleRows.ToArray());
+
+        yield return Ui.Section("When Perch starts", null,
+            Ui.ToggleRow("Turn Keep Awake on when Perch starts", "For the time chosen below under \"Keep it on for\".", s.StartOnLaunch, v => K(x => x.StartOnLaunch = v)));
 
         var choices = new List<int?> { null }; choices.AddRange(KeepAwakeSettings.DurationChoices.Select(x => (int?)x));
         yield return Ui.Section("When it is turned on", null,

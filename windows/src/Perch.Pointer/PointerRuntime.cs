@@ -106,6 +106,7 @@ internal sealed class PointerRuntime
         mirror = new MirrorService(ui, () => monitors);
         desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
         keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
+        keepAwake.StartedItself += why => FlashHud.Show("Keep Awake turned on by " + why);
         mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         effects = new EffectsController(new EffectsOutput(this));
@@ -504,7 +505,7 @@ internal sealed class PointerRuntime
     public void ToggleKeepAwake()
     {
         keepAwake.Toggle();
-        FlashHud.Show(keepAwake.IsOn ? (keepAwake.EndsAt is { } end ? "Keep Awake on until " + end.ToString("h:mm tt") : "Keep Awake on") : "Keep Awake off");
+        FlashHud.Show(keepAwake.IsOn ? "Keep Awake on, " + keepAwake.Description : "Keep Awake off");
     }
 
     public void ToggleHideDesktop() { desktop.ToggleDesktop(); FlashHud.Show(desktop.DesktopHidden ? "Desktop hidden" : "Desktop shown"); }

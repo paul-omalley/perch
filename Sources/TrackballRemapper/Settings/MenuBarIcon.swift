@@ -62,11 +62,139 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
     }
 }
 
+
+/// How the menu bar picture shows that Keep Awake is on. A preference of this Mac.
+enum AwakeIconStyle: String, CaseIterable, Identifiable {
+    case birdOnCup, cupBadge, filled, none
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .birdOnCup: return "Bird on a cup"
+        case .cupBadge: return "Cup badge"
+        case .filled: return "Solid"
+        case .none: return "No change"
+        }
+    }
+
+    private static let key = "menuBarAwakeStyle"
+    static var saved: AwakeIconStyle {
+        get { AwakeIconStyle(rawValue: UserDefaults.standard.string(forKey: key) ?? "") ?? .birdOnCup }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: key)
+            NotificationCenter.default.post(name: MenuBarIcon.didChange, object: nil)
+        }
+    }
+}
+
+extension MenuBarIcon {
+    /// The amber used for a Keep Awake mark on the colour bird (the monochrome pictures are tinted by macOS instead).
+    private static let coffee = NSColor(srgbRed: 0.93, green: 0.55, blue: 0.14, alpha: 1)
+
+    /// The picture with Keep Awake's mark when it is on (or the plain picture when it is off or the style is "No change").
+    func image(awake: Bool, style: AwakeIconStyle = AwakeIconStyle.saved) -> NSImage {
+        guard awake, style != .none else { return image() }
+        let base = image()
+        let template = isTemplate
+        let size = NSSize(width: 18, height: 18)
+        let out = NSImage(size: size, flipped: false) { rect in
+            let ink: NSColor = template ? .black : MenuBarIcon.coffee
+            switch style {
+            case .birdOnCup:
+                // The picture sits on the rim of a cup, a little smaller to make room.
+                base.draw(in: NSRect(x: 3.5, y: 7.2, width: 11, height: 11), from: .zero, operation: .sourceOver, fraction: 1)
+                Self.drawCup(in: NSRect(x: 2.5, y: 0.6, width: 13, height: 8.2), ink: ink)
+            case .cupBadge:
+                base.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+                // Clear a ring around the badge so it reads against the picture, then draw the cup in it.
+                NSGraphicsContext.current?.compositingOperation = .clear
+                NSBezierPath(ovalIn: NSRect(x: 7.5, y: -1.5, width: 12, height: 12)).fill()
+                NSGraphicsContext.current?.compositingOperation = .sourceOver
+                Self.drawCup(in: NSRect(x: 8.6, y: 0.4, width: 8.8, height: 6.6), ink: ink)
+            case .filled:
+                ink.setFill()
+                NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 4.5, yRadius: 4.5).fill()
+                if template {
+                    base.draw(in: rect.insetBy(dx: 2.6, dy: 2.6), from: .zero, operation: .destinationOut, fraction: 1)
+                } else {
+                    base.draw(in: rect.insetBy(dx: 2.6, dy: 2.6), from: .zero, operation: .sourceOver, fraction: 1)
+                }
+            case .none:
+                break
+            }
+            return true
+        }
+        out.isTemplate = template
+        return out
+    }
+
+    /// A small coffee cup (body, rim and handle) fitted into `rect`.
+    private static func drawCup(in rect: NSRect, ink: NSColor) {
+        ink.setFill(); ink.setStroke()
+        let bodyW = rect.width * 0.76
+        let body = NSBezierPath()
+        let left = rect.minX, right = rect.minX + bodyW, top = rect.maxY, bottom = rect.minY
+        body.move(to: NSPoint(x: left, y: top))
+        body.line(to: NSPoint(x: right, y: top))
+        body.line(to: NSPoint(x: right - bodyW * 0.1, y: bottom + rect.height * 0.28))
+        body.curve(to: NSPoint(x: right - bodyW * 0.32, y: bottom), controlPoint1: NSPoint(x: right - bodyW * 0.14, y: bottom + rect.height * 0.06), controlPoint2: NSPoint(x: right - bodyW * 0.2, y: bottom))
+        body.line(to: NSPoint(x: left + bodyW * 0.32, y: bottom))
+        body.curve(to: NSPoint(x: left + bodyW * 0.1, y: bottom + rect.height * 0.28), controlPoint1: NSPoint(x: left + bodyW * 0.2, y: bottom), controlPoint2: NSPoint(x: left + bodyW * 0.14, y: bottom + rect.height * 0.06))
+        body.close()
+        body.fill()
+        // The handle.
+        let handle = NSBezierPath()
+        handle.lineWidth = max(rect.height * 0.17, 1)
+        handle.move(to: NSPoint(x: right - 0.2, y: top - rect.height * 0.22))
+        handle.curve(to: NSPoint(x: right - bodyW * 0.08, y: bottom + rect.height * 0.4),
+                     controlPoint1: NSPoint(x: rect.maxX + 0.6, y: top - rect.height * 0.15), controlPoint2: NSPoint(x: rect.maxX + 0.2, y: bottom + rect.height * 0.4))
+        handle.stroke()
+    }
+}
+
 /// A row of choices for the menu bar picture, each shown as it will look.
 struct MenuBarIconPicker: View {
     @State private var chosen = MenuBarIcon.saved
+    @State private var awake = AwakeIconStyle.saved
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            iconRow
+            VStack(alignment: .leading, spacing: 6) {
+                Text("When Keep Awake is on").perchFont(.callout, .semibold)
+                awakeRow
+            }
+        }
+    }
+
+    private var awakeRow: some View {
+        HStack(spacing: 10) {
+            ForEach(AwakeIconStyle.allCases) { style in
+                Button {
+                    awake = style
+                    AwakeIconStyle.saved = style
+                } label: {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 4) {
+                            Image(nsImage: chosen.image(awake: false)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 20, height: 20).opacity(0.45)
+                            Image(systemName: "arrow.right").font(.system(size: 8)).foregroundStyle(.tertiary)
+                            Image(nsImage: chosen.image(awake: true, style: style)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 26, height: 26)
+                        }
+                        .foregroundStyle(.primary)
+                        .frame(width: 92, height: 44)
+                        .background(.quaternary.opacity(awake == style ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(awake == style ? Color.accentColor : .clear, lineWidth: 2))
+                        Text(style.title).perchFont(.caption).foregroundStyle(awake == style ? .primary : .secondary)
+                    }
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Keep Awake icon: \(style.title)")
+                .accessibilityAddTraits(awake == style ? .isSelected : [])
+            }
+        }
+    }
+
+    private var iconRow: some View {
         HStack(spacing: 10) {
             ForEach(MenuBarIcon.allCases) { icon in
                 Button {
