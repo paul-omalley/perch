@@ -1,4 +1,4 @@
-PERCH FOR WINDOWS 1.13.0  (full feature build, not yet run on real hardware)
+PERCH FOR WINDOWS 1.14.0  (full feature build, not yet run on real hardware)
 ==========================================================================
 
 What it is
@@ -21,7 +21,7 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Install it (easiest): double-click  Perch-Windows-1.13.0-Setup.exe . It installs for your user only (no administrator needed), adds
+3. Install it (easiest): double-click  Perch-Windows-1.14.0-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .
@@ -58,6 +58,12 @@ If anything goes wrong
 - "Perch - reset driver.cmd" puts the ELECOM driver back if a button seems dead. Unplugging and replugging the dongle also works.
 - Logs: %APPDATA%\Perch\logs\perch.log  (tray > Open logs folder).
 
+Automation (Stream Deck, scripts, links)
+----------------------------------------
+- perch.exe is in the cli folder (cli\perch.exe), next to the app's other files but not beside Perch.exe: "perch keep-awake on --minutes 30", "perch focus-dim toggle", "perch set scroll.direction natural", "perch state".
+- perch:// links work too, for example perch://keep-awake/on?minutes=30. Only the safe commands run from a link unless you allow more.
+- Settings > Automation has the switches, the token, the tool's path and an "Add perch to my PATH" button. docs\automation.md has the details.
+
 Uninstall
 ---------
-Tray > Quit. Delete the folder and %APPDATA%\Perch. Nothing else was installed or changed.
+Tray > Quit. Delete the folder and %APPDATA%\Perch. If you turned automation on, "perch://" is registered under HKCU\Software\Classes\perch (the installer's uninstall removes it, and the "Add perch to my PATH" entry); with the zip, switch "Allow perch:// links" off in Settings > Automation first. Nothing else was installed or changed.

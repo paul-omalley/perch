@@ -1,0 +1,13 @@
+{
+  "name": "perch-streamdeck",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Perch plugin for Elgato Stream Deck (Mac and Windows).",
+  "scripts": {
+    "test": "node --test test/",
+    "mock": "node tools/mock-perch.js",
+    "icons": "node tools/make-icons.js",
+    "package": "tools/package.sh"
+  }
+}

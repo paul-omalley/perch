@@ -878,6 +878,7 @@ private struct SharedSection: View {
             LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 tile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
                 tile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
+                tile("Automation", "Stream Deck, Shortcuts, scripts and links", "bolt.horizontal") { nav.openAutomation() }
                 tile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
                 tile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
                 tile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }

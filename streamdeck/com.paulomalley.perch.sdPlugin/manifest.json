@@ -1,0 +1,309 @@
+{
+  "Name": "Perch",
+  "Author": "Paul O'Malley",
+  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor ring, scrolling and any Perch action.",
+  "Version": "1.0.0.0",
+  "UUID": "com.paulomalley.perch",
+  "Icon": "imgs/plugin",
+  "Category": "Perch",
+  "CategoryIcon": "imgs/category",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Software": {
+    "MinimumVersion": "6.5"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Nodejs": {
+    "Version": "20"
+  },
+  "Actions": [
+    {
+      "Name": "Keep Awake",
+      "UUID": "com.paulomalley.perch.keepawake",
+      "Icon": "imgs/keepawake-list",
+      "Tooltip": "Keep the computer awake. Press to turn on (the way you choose below) and again to turn off. Shows the time left.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "PropertyInspectorPath": "ui/keepawake.html",
+      "States": [
+        {
+          "Image": "imgs/keepawake-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/keepawake-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Focus Dim",
+      "UUID": "com.paulomalley.perch.focusdim",
+      "Icon": "imgs/focusdim-list",
+      "Tooltip": "Dim everything except the active window.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/focusdim-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/focusdim-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Hide Desktop",
+      "UUID": "com.paulomalley.perch.hidedesktop",
+      "Icon": "imgs/hidedesktop-list",
+      "Tooltip": "Hide the desktop icons behind your wallpaper.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/hidedesktop-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/hidedesktop-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Mirror",
+      "UUID": "com.paulomalley.perch.mirror",
+      "Icon": "imgs/mirror-list",
+      "Tooltip": "Show or hide the camera mirror.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/mirror-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/mirror-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Keystrokes",
+      "UUID": "com.paulomalley.perch.keystrokes",
+      "Icon": "imgs/keystrokes-list",
+      "Tooltip": "Show your keystrokes on screen and play keyboard sounds.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/keystrokes-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/keystrokes-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Cursor Ring",
+      "UUID": "com.paulomalley.perch.cursorring",
+      "Icon": "imgs/cursorring-list",
+      "Tooltip": "Always show the ring around the cursor.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/cursorring-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/cursorring-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Pause Perch",
+      "UUID": "com.paulomalley.perch.pause",
+      "Icon": "imgs/pause-list",
+      "Tooltip": "Pause every Perch remap and effect. Lit while paused.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/pause-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/pause-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Scroll Direction",
+      "UUID": "com.paulomalley.perch.scrolldirection",
+      "Icon": "imgs/scrolldirection-list",
+      "Tooltip": "Each press changes the wheel direction: natural, traditional, then the system's own.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/scrolldirection",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Smooth Scrolling",
+      "UUID": "com.paulomalley.perch.smoothscroll",
+      "Icon": "imgs/smoothscroll-list",
+      "Tooltip": "Turn smooth scrolling on or off for every mouse.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "States": [
+        {
+          "Image": "imgs/smoothscroll-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/smoothscroll-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Run Action",
+      "UUID": "com.paulomalley.perch.runaction",
+      "Icon": "imgs/runaction-list",
+      "Tooltip": "Run any Perch button action by its id (for example snapLeft).",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "PropertyInspectorPath": "ui/runaction.html",
+      "States": [
+        {
+          "Image": "imgs/runaction",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Perch Command",
+      "UUID": "com.paulomalley.perch.command",
+      "Icon": "imgs/command-list",
+      "Tooltip": "Send any Perch automation command, with JSON arguments if it needs them.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "PropertyInspectorPath": "ui/command.html",
+      "States": [
+        {
+          "Image": "imgs/command",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    }
+  ]
+}

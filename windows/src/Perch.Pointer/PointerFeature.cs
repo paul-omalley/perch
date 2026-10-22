@@ -78,6 +78,16 @@ public sealed class PointerFeature : IPerchFeature
         return null;
     }
     public static IReadOnlyList<(int Pid, string Name, string Title)> KeepAwakeApps() => Perch.Pointer.Presenting.KeepAwakeService.RunningApps();
+    /// <summary>Automation: turn Keep Awake on for the usual time (or off), with a short message on screen.</summary>
+    public static void KeepAwakeUsual() { var rt = Current; if (rt == null) return; rt.KeepAwake.TurnOn(); Overlay.FlashHud.Show("Keep Awake on, " + rt.KeepAwake.Description); }
+    public static void KeepAwakeOff() { var rt = Current; if (rt == null) return; if (rt.KeepAwake.IsOn) { rt.KeepAwake.TurnOff(); Overlay.FlashHud.Show("Keep Awake off"); } }
+    public static void SetFocusDim(bool on) { if (FocusDimOn != on) ToggleFocusDim(); }
+    public static void SetHideDesktop(bool on) { if (DesktopHidden != on) ToggleHideDesktop(); }
+    public static void SetMirror(bool on) { if (MirrorOn != on) ToggleMirror(); }
+    public static void SetKeystrokes(bool on) { if (KeystrokesOn != on) ToggleKeystrokes(); }
+    public static void SetCursorRing(bool on) { if (CursorRingOn != on) ToggleCursorRing(); }
+    /// <summary>A short message in the corner of the screen (a refused link, a command that did something).</summary>
+    public static void Flash(string message) => Overlay.FlashHud.Show(message);
     public static bool DesktopHidden => Current?.Desktop.DesktopHidden ?? false;
     public static void ToggleHideDesktop() => Current?.ToggleHideDesktop();
     public static bool FocusDimOn => Current?.Desktop.DimOn ?? false;

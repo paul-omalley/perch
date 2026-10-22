@@ -12,6 +12,8 @@ why some internal names, the config folder and the bundle identifier still say T
 Keeping the identifier is deliberate: macOS ties your Accessibility, Input Monitoring and Screen
 Recording permissions to it.
 
+Since 1.9 Perch is also a presentation and peripheral manager: a cursor ring, Keystrokes (key caps and keyboard sounds), Keep Awake, Hide Desktop, Focus Dim and Mirror, and since 1.14 it can be controlled from a Stream Deck, Apple Shortcuts, Power Automate Desktop, scripts and `perch://` links. There is a Windows version in `windows/` (same config, same features, same automation protocol). Both are in each GitHub release, with the Stream Deck plugin.
+
 The full build and design guide (every subsystem, the rebuild order, what is verified) is in the vault next to the research guide: `Perch - Build and Design Guide.md`.
 
 ## What works, and what is verified
@@ -590,6 +592,34 @@ Supported the way the Alice is: through a bundled definition, `Resources/Keyboar
 
 **Unverified:** the whole page has only been checked against fixtures, because no Keyball was plugged in. In particular not yet seen on the board: that VIA answers as expected from this firmware, that the keymap reads the right number of layers, that the "Ball availability" choice is what the firmware stores (its pictures follow the firmware's own `via.json`), that macros are or are not present, and the joined device in the window: the one Home card, the Trackball group of pages, the trackball's automatic set-up and its buttons, scroll mode and per-app profiles (all built from logic checked in unit tests, none seen on the real board).
 
+## Cursor ring
+
+A ring that follows the pointer (shapes, glow, per-button colours, a 3D click tilt, ripple, hide-at-rest and attention pulses). It is one of the effects that take turns (Spotlight, Magnifier, Cursor ring), or can be on all the time. Its magnifier opens while a chosen modifier is held, or from any button bound to "Cursor ring magnifier", and the lens takes the ring's colour and shape (circle, squircle, square, rhombus, ellipse). The magnifier only opens while the ring is on. Settings: Home, Effects.
+
+## Keystrokes
+
+Key caps on screen (Retro, Flat or Glass; all keys or only shortcuts; any or every screen) and Klack-style keyboard sounds (several packs, each key always sounds the same, stereo spread, key-up sounds, volume). A listen-only event tap: nothing typed is kept, and nothing is shown or heard while a password field has the keyboard. The sound packs are decoded from an installed Klack by `scripts/import-klack-sounds.py` and stay in the private repository. Settings: Home, Keystrokes.
+
+## Presenting tools
+
+Each has a Home tile, a settings page, a menu bar item and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`). None is saved as on: Perch never starts with the Mac held awake or the desktop hidden.
+
+- **Keep Awake** runs Apple's own `/usr/bin/caffeinate` (`-di`, or `-i` when the screen saver may start; `-t` for a timer; `-w` so it ends if Perch quits). Modes: a time (15 minutes to 12 hours), until a clock time (`5pm`, `17:30`), while an app is open, until turned off, and weekly schedules typed as "Monday to Friday from 09:00 to 17:00" (a manual start wins; a manual off pauses that day's window). It can start when Perch starts and stops on low battery. Windows has no `caffeinate`, so it uses `SetThreadExecutionState` with the same modes. The menu bar icon shows when it is on (bird on a cup, cup badge, or solid; Windows has the same three on the tray icon).
+- **Hide Desktop** covers the desktop icons with your own wallpaper (captured with ScreenCaptureKit; needs Screen Recording).
+- **Focus Dim** dims everything but the active window (or the active app's windows). It fades from one window to the next, waits a moment (0.15 s) before following a new window and ignores system prompts and background helpers, so something grabbing the focus for a split second does not make the screen flash. Style: Dim, Blur or Dim and blur (blur amount adjustable; the blur uses a private window-server call and falls back to dimming if it is ever missing). Windows dims only.
+- **Mirror** shows your camera in a small floating window in the ring's shapes. It chooses a landscape format itself (1280x720 or the nearest) and holds the camera there, because a camera with portrait formats, such as the Insta360 Link with portrait resolution on, is otherwise flipped into portrait by a generic preset.
+
+## Automation, the `perch` tool and Stream Deck
+
+Perch runs a small local control server (127.0.0.1 only, a token for every call but `/ping`, a request carrying an `Origin` or a wrong `Host` is refused). The protocol, every command and the settings it can reach are in `docs/perch-automation.md`. Mac and Windows speak exactly the same protocol, and everything below sits on it:
+
+- **`perch` command-line tool** (Mac: `Perch.app/Contents/Resources/bin/perch`, with a button in Settings, Automation to link it into `~/.local/bin`; Windows: `cli\perch.exe` in the install folder, with an "Add to PATH" button). `perch keep-awake on --minutes 30`, `perch keep-awake on --until 5pm`, `perch keep-awake on --app Keynote`, `perch focus-dim toggle`, `perch set scroll.direction natural`, `perch get scroll.smooth`, `perch action snapLeft`, `perch macro "Morning setup"`, `perch state`, `perch commands`. Exit codes 0 ok, 1 refused or failed, 2 bad usage, 3 Perch not running, 4 not authorised; `--json` for the raw reply, `--launch` to start Perch first. Apple Shortcuts uses Run Shell Script with the full path; Power Automate Desktop uses Run application.
+- **`perch://` links**: `perch://keep-awake/on?minutes=30`, `perch://focus-dim/toggle`, `perch://setting/set?key=scroll.direction&value=natural`. On by default for the harmless commands only (the toggles, pause and the listed settings). Button actions and macros need the tool or a Stream Deck unless "Let links run any command" is switched on, which it is not by default (web pages and documents can open links).
+- **Stream Deck plugin** (`streamdeck/`, built to `Perch.streamDeckPlugin` and attached to each release; Stream Deck 6.5 or newer, Mac and Windows). Double-click the file to install; a **Perch** group appears. Keep Awake (toggle with the usual time, minutes, until a time or while an app, with a countdown), Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring, Pause Perch, Scroll Direction (cycles natural, traditional, system), Smooth Scrolling, Run Action (any action id) and Perch Command (any command id with JSON arguments). Toggles show on and off art from the state, polled about once a second, and grey out with "Perch not running" when Perch is off. Build it with `streamdeck/tools/package.sh`; see `streamdeck/README.md`.
+- **Settings, Automation** (per computer, never synced): Allow automation (on), Allow perch:// links (on), Let links run any command (off), the port, copy token, make a new token, and the command list.
+
+Commands: `keep-awake`, `focus-dim`, `hide-desktop`, `mirror`, `keystrokes` and `cursor-ring` each take `on`, `off` or `toggle` (`keep-awake on` also takes `minutes`, `until` or `app`); `perch pause`, `resume`, `toggle`; `setting get` and `setting set` for `scroll.direction`, `scroll.smooth`, `pointer.slowFactor`, `keep-awake.allowScreenSaver`, `focus-dim.mode`, `focus-dim.strength`, `keystrokes.sound`, `keystrokes.volume`; and the guarded `action run` and `macro run`.
+
 ## Replacing the vendor apps
 
 Perch is meant to replace ELECOM Mouse Assistant, Logi Options+, G HUB and Scroll Reverser for the devices it supports. Do not run them together with Perch: two programs diverting the same buttons, or flipping the same wheel, fight each other (Perch warns about Mouse Assistant and Options+ in Perch Settings). Where it stands, from the app log and the tests:
@@ -605,7 +635,7 @@ Keep Options+ and G HUB installed for firmware updates, but stop them running at
 
 ## Packaging and installing elsewhere
 
-`scripts/package.sh` builds a universal (Apple silicon and Intel) `Perch.app`, then makes `dist/Perch-<version>.dmg` (drag to Applications), a `.zip` and a `.sha256` file. Everything the app needs is inside the bundle: the fonts, ELECOM's artwork and catalogue, the bundled keyboard definitions and the icon. Settings live outside it, in `~/Library/Application Support/TrackballRemapper`, so they stay when the app is replaced. Needs macOS 26 or later. Keychron keyboard definitions are fetched on demand rather than bundled.
+Each release has seven files: the Mac dmg, zip and sha256, the Windows `Setup.exe`, zip and sha256, and `Perch.streamDeckPlugin`. Windows is built with `windows/tools/package.sh <version>` (needs the .NET SDK and the Velopack `vpk` tool) and the plugin with `streamdeck/tools/package.sh` (needs node and npm). `scripts/package.sh` builds a universal (Apple silicon and Intel) `Perch.app`, then makes `dist/Perch-<version>.dmg` (drag to Applications), a `.zip` and a `.sha256` file. Everything the app needs is inside the bundle: the fonts, ELECOM's artwork and catalogue, the bundled keyboard definitions and the icon. Settings live outside it, in `~/Library/Application Support/TrackballRemapper`, so they stay when the app is replaced. Needs macOS 26 or later. Keychron keyboard definitions are fetched on demand rather than bundled.
 
 Without an Apple Developer ID the app is ad-hoc signed. It runs normally, but a Mac that downloads it (browser, AirDrop, mail) quarantines it and asks you to approve it once: System Settings, Privacy and Security, "Open Anyway", or `xattr -dr com.apple.quarantine /Applications/Perch.app`. The disk image carries a "How to open Perch" note saying so. Copying through Google Drive or a USB stick does not add the quarantine flag. Each Mac also needs Accessibility and Input Monitoring granted once (Screen Recording for the magnifier), because macOS ties those to the Mac. Then use Backup & Sync to bring your settings across.
 

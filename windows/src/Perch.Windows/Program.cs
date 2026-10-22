@@ -1,4 +1,5 @@
 using Perch.Platform;
+using Perch.Windows.Control;
 using Perch.Windows.Elecom;
 
 namespace Perch.Windows;
@@ -28,13 +29,28 @@ internal static class Program
         catch (Exception e) { Log.Warn("Could not use config.seed.json: " + e.Message); }
     }
 
+    /// <summary>The perch:// link this launch is for: the word after --link, or a bare perch:// argument.</summary>
+    private static string? FindLink(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            if (args[i] == "--link" && i + 1 < args.Length) return args[i + 1];
+            if (args[i].StartsWith("perch://", StringComparison.OrdinalIgnoreCase)) return args[i];
+        }
+        return null;
+    }
+
     [STAThread]
     private static int Main(string[] args)
     {
         // The installer (Velopack) runs the app with special arguments at install, update and uninstall; this handles them and exits.
         // Uninstalling also removes "Start with Windows", so nothing is left behind pointing at a deleted file.
         Velopack.VelopackApp.Build()
-            .OnBeforeUninstallFastCallback(_ => { try { Startup.Set(false); } catch { } })
+            .OnBeforeUninstallFastCallback(_ =>
+            {
+                try { Startup.Set(false); } catch { }
+                try { ProtocolRegistration.Remove(); ProtocolRegistration.RemoveFromPath(); } catch { }
+            })
             .Run();
 
         Log.Init(Paths.LogFile);
@@ -61,15 +77,26 @@ internal static class Program
             return 0;
         }
 
+        // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.
+        var link = FindLink(args);
+        if (link != null && AutomationService.TryForward(link)) return 0;
+
         using var mutex = new Mutex(true, @"Local\Perch.Windows.SingleInstance", out var first);
         // A second launch asks the running Perch to open its window (the tray icon may be hidden in the overflow area).
         var showSignal = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Perch.Windows.ShowMain");
         if (!first)
         {
+            if (link != null)
+            {
+                // Perch is starting up and not listening yet: try a few more times, quietly.
+                for (var i = 0; i < 8 && !AutomationService.TryForward(link); i++) Thread.Sleep(500);
+                return 0;
+            }
             try { showSignal.Set(); } catch (Exception e) { Log.Warn("Could not signal the running Perch: " + e.Message); }
             return 0;
         }
         App.ShowSignal = showSignal;
+        App.PendingLink = link;
 
         SeedConfigIfMissing(configPath);
         var app = new App(configPath);

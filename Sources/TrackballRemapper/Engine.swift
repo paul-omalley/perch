@@ -452,6 +452,24 @@ final class Engine {
 
     /// Run a gesture's action as an instant press and release. Effects, slow pointer and
     /// scroll mode have no "held" state here, so they act as toggles.
+    /// Run a catalogue action by id, as automation asks. Returns why it could not, or nil when it ran.
+    func runCatalogAction(id: String) -> String? {
+        guard let entry = ActionCatalog.entry(id) else { return "Unknown action \"\(id)\"." }
+        guard let spec = entry.spec else { return "\(entry.title) needs a button to hold or toggle it, so it cannot run on its own." }
+        guard isActive else { return "Perch is paused." }
+        fire(spec)
+        return nil
+    }
+
+    /// Run a macro by its id or its name, as automation asks. Returns why it could not, or nil when it started.
+    func runMacro(named name: String) -> String? {
+        let needle = name.lowercased()
+        guard let macro = config.macroList.first(where: { $0.id == needle || $0.name.lowercased() == needle }) else { return "There is no macro called \"\(name)\"." }
+        guard isActive else { return "Perch is paused." }
+        fire(ActionSpec(.macro, target: macro.id), allowMacro: true)
+        return nil
+    }
+
     private func fire(_ action: ActionSpec, allowMacro: Bool = false) {
         // A macro is never inside a gesture or a short/long press, so a macro cannot start a chain of them.
         if action.kind == .macro {

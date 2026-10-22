@@ -1,0 +1,4 @@
+node_modules/
+com.paulomalley.perch.sdPlugin/node_modules/
+*.streamDeckPlugin
+dist/

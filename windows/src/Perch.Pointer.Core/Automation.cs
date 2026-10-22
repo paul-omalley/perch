@@ -1,0 +1,404 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+
+namespace Perch.Pointer.Core;
+
+// Perch automation: the commands that the `perch` tool, perch:// links, Power Automate Desktop and the Stream Deck plugin can run, and how they
+// are written down. No system calls here, so all of it is tested. It mirrors Sources/RemapperCore/Automation.swift; the protocol is in
+// docs/perch-automation.md.
+
+public enum AutomationSafety
+{
+    /// <summary>Harmless toggles: allowed from perch:// links as well as from the control server.</summary>
+    Safe,
+    /// <summary>Can send keystrokes, launch things or change settings that matter: the control server only (with the token), unless links may run any command.</summary>
+    Guarded,
+}
+
+public sealed record AutomationCommandInfo(string Id, string Title, AutomationSafety Safety, IReadOnlyList<string> Args, string Summary)
+{
+    public JsonObject ToJson() => new()
+    {
+        ["id"] = Id, ["title"] = Title, ["safety"] = Safety == AutomationSafety.Safe ? "safe" : "guarded",
+        ["args"] = new JsonArray(Args.Select(a => (JsonNode?)JsonValue.Create(a)).ToArray()), ["summary"] = Summary,
+    };
+}
+
+/// <summary>One thing to run: a command id and its arguments (text, numbers and booleans).</summary>
+public sealed class AutomationInvocation : IEquatable<AutomationInvocation>
+{
+    public string Command { get; }
+    public IReadOnlyDictionary<string, JsonNode?> Args { get; }
+
+    public AutomationInvocation(string command, IDictionary<string, JsonNode?>? args = null)
+    {
+        Command = command;
+        Args = args == null ? new Dictionary<string, JsonNode?>() : new Dictionary<string, JsonNode?>(args);
+    }
+
+    public string? String(string key)
+    {
+        if (!Args.TryGetValue(key, out var v) || v is not JsonValue value) return null;
+        if (value.TryGetValue<string>(out var s)) return s;
+        if (value.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+        if (value.TryGetValue<double>(out var n)) return n == Math.Round(n) && Math.Abs(n) < 1e15 ? ((long)n).ToString(CultureInfo.InvariantCulture) : n.ToString("R", CultureInfo.InvariantCulture);
+        return null;
+    }
+
+    public double? Number(string key)
+    {
+        if (!Args.TryGetValue(key, out var v) || v is not JsonValue value) return null;
+        if (value.TryGetValue<double>(out var n)) return n;
+        if (value.TryGetValue<string>(out var s) && Automation.TryDouble(s, out var parsed)) return parsed;
+        return null;
+    }
+
+    public bool Has(string key) => Args.ContainsKey(key);
+
+    private static string Canon(JsonNode? n) => n?.ToJsonString() ?? "null";
+    public bool Equals(AutomationInvocation? other) =>
+        other != null && Command == other.Command && Args.Count == other.Args.Count &&
+        Args.All(kv => other.Args.TryGetValue(kv.Key, out var o) && Canon(kv.Value) == Canon(o));
+    public override bool Equals(object? obj) => Equals(obj as AutomationInvocation);
+    public override int GetHashCode() => Command.GetHashCode();
+    public override string ToString() => Command + " " + new JsonObject(Args.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()).ToJsonString();
+}
+
+public sealed record AutomationError(string Message);
+
+/// <summary>What a command did: a message to show, or an error. A failure is either a mistake in the request (400) or something that went wrong (500).</summary>
+public sealed record AutomationResult(bool Ok, string Message, string? Error = null, bool ServerFault = false, JsonNode? Value = null)
+{
+    public static AutomationResult Done(string message, JsonNode? value = null) => new(true, message, null, false, value);
+    public static AutomationResult Bad(string error) => new(false, "", error);
+    public static AutomationResult Failed(string error) => new(false, "", error, true);
+}
+
+/// <summary>What the control server says about Perch right now. Clients poll it.</summary>
+public sealed record AutomationFeature(bool On, string? Detail = null, string? EndsAt = null)
+{
+    public JsonObject ToJson()
+    {
+        var o = new JsonObject { ["on"] = On };
+        if (Detail != null) o["detail"] = Detail;
+        if (EndsAt != null) o["endsAt"] = EndsAt;
+        return o;
+    }
+
+    public static AutomationFeature FromJson(JsonNode? n) =>
+        new(n?["on"]?.GetValue<bool>() ?? false, n?["detail"]?.GetValue<string>(), n?["endsAt"]?.GetValue<string>());
+}
+
+public sealed class AutomationState
+{
+    public string App { get; init; } = "Perch";
+    public string Version { get; init; } = "";
+    public string Platform { get; init; } = "windows";
+    public bool Paused { get; init; }
+    public AutomationFeature KeepAwake { get; init; } = new(false);
+    public AutomationFeature FocusDim { get; init; } = new(false);
+    public AutomationFeature HideDesktop { get; init; } = new(false);
+    public AutomationFeature Mirror { get; init; } = new(false);
+    public AutomationFeature Keystrokes { get; init; } = new(false);
+    public AutomationFeature CursorRing { get; init; } = new(false);
+    public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
+
+    public JsonObject ToJson() => new()
+    {
+        ["app"] = App, ["version"] = Version, ["platform"] = Platform, ["paused"] = Paused,
+        ["features"] = new JsonObject
+        {
+            ["keepAwake"] = KeepAwake.ToJson(), ["focusDim"] = FocusDim.ToJson(), ["hideDesktop"] = HideDesktop.ToJson(),
+            ["mirror"] = Mirror.ToJson(), ["keystrokes"] = Keystrokes.ToJson(), ["cursorRing"] = CursorRing.ToJson(),
+        },
+        ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
+    };
+
+    public static AutomationState FromJson(JsonNode n) => new()
+    {
+        App = n["app"]?.GetValue<string>() ?? "Perch", Version = n["version"]?.GetValue<string>() ?? "", Platform = n["platform"]?.GetValue<string>() ?? "",
+        Paused = n["paused"]?.GetValue<bool>() ?? false,
+        KeepAwake = AutomationFeature.FromJson(n["features"]?["keepAwake"]), FocusDim = AutomationFeature.FromJson(n["features"]?["focusDim"]),
+        HideDesktop = AutomationFeature.FromJson(n["features"]?["hideDesktop"]), Mirror = AutomationFeature.FromJson(n["features"]?["mirror"]),
+        Keystrokes = AutomationFeature.FromJson(n["features"]?["keystrokes"]), CursorRing = AutomationFeature.FromJson(n["features"]?["cursorRing"]),
+        Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
+    };
+}
+
+public enum AutomationSettingType { Choice, Bool, Number }
+
+public sealed record AutomationSettingKind(AutomationSettingType Type, IReadOnlyList<string>? Choices = null, double Min = 0, double Max = 0)
+{
+    public static AutomationSettingKind Choice(params string[] choices) => new(AutomationSettingType.Choice, choices);
+    public static readonly AutomationSettingKind Boolean = new(AutomationSettingType.Bool);
+    public static AutomationSettingKind Range(double min, double max) => new(AutomationSettingType.Number, null, min, max);
+}
+
+public static class Automation
+{
+    public const int DefaultPort = 47615;
+
+    /// <summary>The features with on, off and toggle, by their name in a command.</summary>
+    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring" };
+
+    private static readonly Dictionary<string, string> ToggleTitles = new()
+    {
+        ["keep-awake"] = "Keep Awake", ["focus-dim"] = "Focus Dim", ["hide-desktop"] = "Hide Desktop", ["mirror"] = "Mirror",
+        ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring",
+    };
+
+    public static readonly IReadOnlyList<AutomationCommandInfo> Commands = BuildCommands();
+
+    private static List<AutomationCommandInfo> BuildCommands()
+    {
+        var list = new List<AutomationCommandInfo>();
+        foreach (var feature in Toggles)
+        {
+            var name = ToggleTitles.GetValueOrDefault(feature, feature);
+            list.Add(new($"{feature}.on", $"{name} on", AutomationSafety.Safe, feature == "keep-awake" ? new[] { "minutes", "until", "app" } : Array.Empty<string>(), $"Turn {name} on"));
+            list.Add(new($"{feature}.off", $"{name} off", AutomationSafety.Safe, Array.Empty<string>(), $"Turn {name} off"));
+            list.Add(new($"{feature}.toggle", $"{name} on or off", AutomationSafety.Safe, Array.Empty<string>(), $"Switch {name} on or off"));
+        }
+        list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
+        list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
+        list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
+        list.Add(new("setting.get", "Read a setting", AutomationSafety.Safe, new[] { "key" }, "Read one of the settings Perch lets automation use"));
+        list.Add(new("setting.set", "Change a setting", AutomationSafety.Safe, new[] { "key", "value" }, "Change one of the settings Perch lets automation use"));
+        list.Add(new("action.run", "Run a button action", AutomationSafety.Guarded, new[] { "id" }, "Run any action from the catalogue, for example snapLeft"));
+        list.Add(new("macro.run", "Run a macro", AutomationSafety.Guarded, new[] { "id" }, "Run a macro by its id or name"));
+        return list;
+    }
+
+    public static AutomationCommandInfo? Info(string command) => Commands.FirstOrDefault(c => c.Id == command);
+
+    /// <summary>The tier of a command: null for a command that does not exist.</summary>
+    public static AutomationSafety? SafetyOf(string command) => Info(command)?.Safety;
+
+    // ---- settings
+
+    /// <summary>The settings automation may read and change (all of them harmless).</summary>
+    public static readonly IReadOnlyList<(string Key, AutomationSettingKind Kind, string Summary)> Settings = new (string, AutomationSettingKind, string)[]
+    {
+        ("scroll.direction", AutomationSettingKind.Choice("natural", "traditional", "system"), "The shared wheel direction mice start from"),
+        ("scroll.smooth", AutomationSettingKind.Boolean, "Shared smooth scrolling"),
+        ("pointer.slowFactor", AutomationSettingKind.Range(0.1, 1), "Slow pointer speed, as a fraction of normal"),
+        ("keep-awake.allowScreenSaver", AutomationSettingKind.Boolean, "Let the screen saver start while Keep Awake is on"),
+        ("focus-dim.mode", AutomationSettingKind.Choice("activeWindow", "allWindows"), "What Focus Dim keeps bright"),
+        ("focus-dim.strength", AutomationSettingKind.Range(0.1, 0.95), "How dark Focus Dim is"),
+        ("keystrokes.sound", AutomationSettingKind.Boolean, "Keyboard sounds on or off"),
+        ("keystrokes.volume", AutomationSettingKind.Range(0, 1), "Keyboard sound volume"),
+    };
+
+    public static AutomationSettingKind? SettingKind(string key) => Settings.Where(s => s.Key == key).Select(s => (AutomationSettingKind?)s.Kind).FirstOrDefault();
+
+    /// <summary>true or false from the ways people write it.</summary>
+    public static bool? ParseBool(string text) => text.ToLowerInvariant() switch
+    {
+        "true" or "on" or "yes" or "1" => true,
+        "false" or "off" or "no" or "0" => false,
+        _ => null,
+    };
+
+    internal static bool TryDouble(string text, out double value)
+    {
+        value = 0;
+        if (string.IsNullOrWhiteSpace(text) || text != text.Trim()) return false;
+        if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return false;
+        return !double.IsNaN(value) && !double.IsInfinity(value);
+    }
+
+    /// <summary>A typed value as a JSON value: numbers, true and false (and on, off, yes, no) become numbers and booleans, anything else stays text.</summary>
+    public static JsonNode Coerce(string text)
+    {
+        if (TryDouble(text, out var n)) return JsonValue.Create(n);
+        return text.ToLowerInvariant() switch
+        {
+            "true" or "on" or "yes" => JsonValue.Create(true),
+            "false" or "off" or "no" => JsonValue.Create(false),
+            _ => JsonValue.Create(text),
+        };
+    }
+
+    private static string? AsText(JsonNode? value)
+    {
+        if (value is not JsonValue v) return null;
+        if (v.TryGetValue<string>(out var s)) return s;
+        if (v.TryGetValue<bool>(out var b)) return b ? "true" : "false";
+        if (v.TryGetValue<double>(out var n)) return n.ToString("R", CultureInfo.InvariantCulture);
+        return null;
+    }
+
+    /// <summary>The value of a setting checked and tidied, or an error in words.</summary>
+    public static (JsonNode? Value, AutomationError? Error) CheckedSetting(string key, JsonNode? value)
+    {
+        var kind = SettingKind(key);
+        if (kind == null) return (null, new AutomationError($"Unknown setting \"{key}\"."));
+        var text = AsText(value) ?? "";
+        switch (kind.Type)
+        {
+            case AutomationSettingType.Bool:
+                return ParseBool(text) is { } b ? (JsonValue.Create(b), null) : (null, new AutomationError($"{key} is on or off."));
+            case AutomationSettingType.Number:
+                return TryDouble(text, out var n) && n >= kind.Min && n <= kind.Max
+                    ? (JsonValue.Create(n), null)
+                    : (null, new AutomationError($"{key} is a number from {FormatNumber(kind.Min)} to {FormatNumber(kind.Max)}."));
+            default:
+                var match = kind.Choices!.FirstOrDefault(c => string.Equals(c, text, StringComparison.OrdinalIgnoreCase));
+                return match != null ? (JsonValue.Create(match), null) : (null, new AutomationError($"{key} is one of {string.Join(", ", kind.Choices!)}."));
+        }
+    }
+
+    private static string FormatNumber(double n) => n.ToString("0.##", CultureInfo.InvariantCulture);
+
+    // ---- checking a command
+
+    /// <summary>Why an invocation cannot run, or null when it is well formed.</summary>
+    public static string? Problem(AutomationInvocation invocation, DateTime? now = null)
+    {
+        var info = Info(invocation.Command);
+        if (info == null) return $"Unknown command \"{invocation.Command}\".";
+        switch (invocation.Command)
+        {
+            case "keep-awake.on":
+            {
+                var given = new[] { "minutes", "until", "app" }.Count(invocation.Has);
+                if (given > 1) return "Give only one of minutes, until or app.";
+                if (invocation.Has("minutes"))
+                {
+                    if (invocation.Number("minutes") is not { } m) return "minutes is a number.";
+                    if (m < 1 || m > 10080) return "minutes is from 1 to 10080.";
+                }
+                if (invocation.String("until") is { } until && KeepAwakeSchedules.ParseTime(until, now ?? DateTime.Now) == null)
+                    return $"\"{until}\" is not a time Perch understands. Try 5pm, 5:30 pm or 17:30.";
+                if (invocation.String("app") is { } app && string.IsNullOrWhiteSpace(app)) return "app needs the name of an open app.";
+                break;
+            }
+            case "setting.get":
+            {
+                if (invocation.String("key") is not { } key) return "setting.get needs a key.";
+                if (SettingKind(key) == null) return $"Unknown setting \"{key}\".";
+                break;
+            }
+            case "setting.set":
+            {
+                if (invocation.String("key") is not { } key) return "setting.set needs a key.";
+                if (!invocation.Args.TryGetValue("value", out var value) || value == null) return "setting.set needs a value.";
+                var (_, error) = CheckedSetting(key, value);
+                if (error != null) return error.Message;
+                break;
+            }
+            case "action.run":
+            case "macro.run":
+                if (string.IsNullOrEmpty(invocation.String("id"))) return $"{info.Id} needs an id.";
+                break;
+        }
+        return null;
+    }
+
+    /// <summary>Whether a link may run this: safe commands always (when links are allowed), guarded ones only when links may run any command.</summary>
+    public static bool LinkMayRun(AutomationInvocation invocation, bool allowAny) =>
+        SafetyOf(invocation.Command) is { } safety && (safety == AutomationSafety.Safe || allowAny);
+
+    // ---- writing a command down
+
+    /// <summary>perch://keep-awake/on?minutes=30 as a command, or null when it is not a Perch link.</summary>
+    public static AutomationInvocation? FromUrl(string url)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || !uri.Scheme.Equals("perch", StringComparison.OrdinalIgnoreCase)) return null;
+        var feature = uri.Host.ToLowerInvariant();
+        if (feature.Length == 0) return null;
+        var verbs = uri.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        if (verbs.Length != 1) return null;
+        var args = new Dictionary<string, JsonNode?>();
+        var query = uri.Query.StartsWith('?') ? uri.Query[1..] : uri.Query;
+        foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var eq = pair.IndexOf('=');
+            if (eq < 0) { args[Uri.UnescapeDataString(pair)] = JsonValue.Create(true); continue; }
+            args[Uri.UnescapeDataString(pair[..eq])] = Coerce(Uri.UnescapeDataString(pair[(eq + 1)..]));
+        }
+        return new AutomationInvocation($"{feature}.{Uri.UnescapeDataString(verbs[0]).ToLowerInvariant()}", args);
+    }
+
+    /// <summary>The words typed after perch, as a command: keep-awake on --minutes 30, set scroll.direction natural, get scroll.smooth,
+    /// action snapLeft, macro "Morning setup". --json and --launch belong to the tool and are left out. Null when there is no command in it.</summary>
+    public static AutomationInvocation? FromArguments(IEnumerable<string> arguments)
+    {
+        var words = arguments.Where(a => a != "--json" && a != "--launch").ToList();
+        var positional = new List<string>();
+        var args = new Dictionary<string, JsonNode?>();
+        for (var i = 0; i < words.Count; i++)
+        {
+            var w = words[i];
+            if (w.StartsWith("--", StringComparison.Ordinal) && w.Length > 2)
+            {
+                var body = w[2..];
+                var eq = body.IndexOf('=');
+                if (eq >= 0) args[body[..eq]] = Coerce(body[(eq + 1)..]);
+                else if (i + 1 < words.Count && !words[i + 1].StartsWith("--", StringComparison.Ordinal)) { args[body] = Coerce(words[i + 1]); i++; }
+                else args[body] = JsonValue.Create(true);
+            }
+            else positional.Add(w);
+        }
+        if (positional.Count == 0) return null;
+        var first = positional[0].ToLowerInvariant();
+        switch (first)
+        {
+            case "set":
+                return positional.Count >= 3 ? new AutomationInvocation("setting.set", new Dictionary<string, JsonNode?> { ["key"] = positional[1], ["value"] = Coerce(positional[2]) }) : null;
+            case "get":
+                return positional.Count >= 2 ? new AutomationInvocation("setting.get", new Dictionary<string, JsonNode?> { ["key"] = positional[1] }) : null;
+            case "action":
+                return positional.Count >= 2 ? new AutomationInvocation("action.run", new Dictionary<string, JsonNode?> { ["id"] = positional[1] }) : null;
+            case "macro":
+                return positional.Count >= 2 ? new AutomationInvocation("macro.run", new Dictionary<string, JsonNode?> { ["id"] = string.Join(" ", positional.Skip(1)) }) : null;
+            case "state":
+            case "commands":
+            case "ping":
+                return null;
+            default:
+                return positional.Count >= 2 ? new AutomationInvocation($"{first}.{positional[1].ToLowerInvariant()}", args) : null;
+        }
+    }
+
+    /// <summary>The same text for a message: "5pm" and the like are kept as typed.</summary>
+    public static JsonObject ReplyJson(AutomationResult result, AutomationState? state)
+    {
+        var o = new JsonObject { ["ok"] = result.Ok };
+        if (result.Ok) o["message"] = result.Message; else o["error"] = result.Error ?? "That did not work.";
+        if (result.Value != null) o["value"] = result.Value.DeepClone();
+        if (state != null) o["state"] = state.ToJson();
+        return o;
+    }
+}
+
+/// <summary>The three per-computer switches for automation (kept in windows-settings.json, never synced).</summary>
+public sealed record AutomationSwitches(bool Enabled = true, bool LinksEnabled = true, bool LinksRunAny = false);
+
+/// <summary>What the app does for the commands: run them and describe itself. Called from the server's threads; the app puts the work on its UI thread.</summary>
+public interface IAutomationHost
+{
+    Task<AutomationState> SnapshotAsync();
+    Task<AutomationResult> ExecuteAsync(AutomationInvocation invocation);
+}
+
+/// <summary>perch:// links: parse, check the switches and the tier, run. Returns a short notice to show when the link was refused or did not work, else null.</summary>
+public static class AutomationLinks
+{
+    public static async Task<string?> RunAsync(string url, AutomationSwitches switches, IAutomationHost host)
+    {
+        if (!switches.Enabled || !switches.LinksEnabled) return "perch:// links are switched off in Settings, Automation.";
+        var invocation = Automation.FromUrl(url);
+        if (invocation == null) return "That is not a Perch link.";
+        if (Automation.SafetyOf(invocation.Command) == null) return $"Perch does not know the command \"{invocation.Command}\".";
+        if (!Automation.LinkMayRun(invocation, switches.LinksRunAny))
+            return "A link tried to run a command that links are not allowed to run. You can allow it in Settings, Automation.";
+        if (Automation.Problem(invocation) is { } problem) return problem;
+        try
+        {
+            var result = await host.ExecuteAsync(invocation).ConfigureAwait(false);
+            return result.Ok ? null : result.Error ?? "That link did not work.";
+        }
+        catch (Exception e) { return "That link did not work: " + e.Message; }
+    }
+}

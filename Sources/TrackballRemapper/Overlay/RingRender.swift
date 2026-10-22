@@ -1,5 +1,6 @@
 import ScreenCaptureKit
 import AppKit
+import AVFoundation
 import RemapperCore
 
 /// Draws the ring into a picture, for checking how it looks without putting anything on the screen.
@@ -329,6 +330,52 @@ enum DimBlurDemo {
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
         a.close(); b.close()
+    }
+}
+
+/// Lists each camera's capture formats and what each session preset makes it use (testing: why does the Link go into portrait?).
+enum CameraFormatsDemo {
+    static func describe(_ f: AVCaptureDevice.Format) -> String {
+        let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+        let fps = f.videoSupportedFrameRateRanges.map { "\(Int($0.maxFrameRate))" }.joined(separator: "/")
+        let sub = String(format: "%08x", CMFormatDescriptionGetMediaSubType(f.formatDescription))
+        return "\(d.width)x\(d.height)@\(fps) \(d.height > d.width ? "PORTRAIT" : "landscape") \(sub)"
+    }
+
+    @MainActor static func run() async {
+        let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified).devices
+        Log.info("camera demo: default camera is \(AVCaptureDevice.default(for: .video)?.localizedName ?? "none")")
+        for device in devices {
+            Log.info("camera demo: \(device.localizedName) (\(device.uniqueID)) has \(device.formats.count) formats")
+            for f in device.formats { Log.info("camera demo:    \(describe(f))") }
+        }
+        guard let link = devices.first(where: { $0.localizedName.contains("Link") }) else { return }
+        // Mirror's own way of starting the camera, from a camera another app left in portrait.
+        if let portrait = link.formats.first(where: { let d = CMVideoFormatDescriptionGetDimensions($0.formatDescription); return d.height > d.width }), (try? link.lockForConfiguration()) != nil {
+            link.activeFormat = portrait; link.unlockForConfiguration()
+            Log.info("camera demo: left the camera in \(describe(link.activeFormat))")
+        }
+        if let input = try? AVCaptureDeviceInput(device: link) {
+            let mirror = MirrorService.makeSession(device: link, input: input)
+            mirror.startRunning()
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            Log.info("camera demo: MIRROR'S SESSION -> \(describe(link.activeFormat))")
+            mirror.stopRunning()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        }
+        for preset in [AVCaptureSession.Preset.high, .medium, .hd1280x720, .hd1920x1080, .hd4K3840x2160, .photo, .low] {
+            guard let input = try? AVCaptureDeviceInput(device: link) else { continue }
+            let s = AVCaptureSession(); s.beginConfiguration()
+            guard s.canSetSessionPreset(preset) else { Log.info("camera demo: preset \(preset.rawValue) not offered"); continue }
+            s.sessionPreset = preset
+            if s.canAddInput(input) { s.addInput(input) }
+            s.commitConfiguration()
+            s.startRunning()
+            try? await Task.sleep(nanoseconds: 1_800_000_000)
+            Log.info("camera demo: preset \(preset.rawValue) -> \(describe(link.activeFormat))")
+            s.stopRunning()
+            try? await Task.sleep(nanoseconds: 800_000_000)
+        }
     }
 }
 

@@ -1,0 +1,90 @@
+// The Perch plugin for Stream Deck: one action per kind of button, one shared poller for the state, and the glue between them.
+// The logic is in core.js (so it can be tested without a Stream Deck) and the pictures in icons.js.
+
+import streamDeck, { SingletonAction } from "@elgato/streamdeck";
+import { KINDS, PerchClient, PerchOffline, StatePoller, commandFor, viewFor } from "./core.js";
+import { GLYPH_NAMES, dataUrl, keySvg } from "./icons.js";
+
+const client = new PerchClient();
+let latest = null;                                   // the last state from Perch, or null while it cannot be reached
+const buttons = new Map();                           // action id -> { action, kind, settings, shown }
+const GLYPH_FOR = { keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
+                    cursorRing: "cursorRing", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command" };
+for (const g of Object.values(GLYPH_FOR)) if (!GLYPH_NAMES.includes(g)) throw new Error(`No drawing for ${g}`);
+
+/** Draw one button for the current state, sending Stream Deck only what changed. */
+function render(button, now = Date.now()) {
+  const view = viewFor(button.kind, latest, button.settings, now);
+  const shown = button.shown ?? {};
+  const key = `${view.state}|${view.title}|${view.offline}`;
+  if (key === shown.key) return;
+  button.shown = { key };
+  const { action } = button;
+  if (!action.isKey()) return;
+  if (view.offline !== shown.offline) {
+    // Offline: a greyed picture. Back online: let the manifest's own pictures show again.
+    action.setImage(view.offline ? dataUrl(keySvg(GLYPH_FOR[button.kind], "offline")) : undefined);
+  }
+  button.shown.offline = view.offline;
+  action.setState(view.state);
+  action.setTitle(view.title);
+}
+
+function renderAll() { for (const button of buttons.values()) render(button); }
+
+const poller = new StatePoller(client, (state) => { latest = state; renderAll(); });
+
+/** One class per kind of button; they differ only in the id in the manifest and the kind. */
+function makeAction(kindName) {
+  return class extends SingletonAction {
+    manifestId = KINDS[kindName].id;
+
+    onWillAppear(ev) {
+      buttons.set(ev.action.id, { action: ev.action, kind: kindName, settings: ev.payload.settings ?? {}, shown: null });
+      poller.start();
+      render(buttons.get(ev.action.id));
+    }
+
+    onWillDisappear(ev) {
+      buttons.delete(ev.action.id);
+      if (buttons.size === 0) poller.stop();
+    }
+
+    onDidReceiveSettings(ev) {
+      const button = buttons.get(ev.action.id);
+      if (!button) return;
+      button.settings = ev.payload.settings ?? {};
+      button.shown = null;
+      render(button);
+    }
+
+    async onKeyDown(ev) {
+      const button = buttons.get(ev.action.id);
+      const settings = button?.settings ?? ev.payload.settings ?? {};
+      const request = commandFor(kindName, settings, latest);
+      if (request.error) {
+        streamDeck.logger.warn(`${kindName}: ${request.error}`);
+        await ev.action.showAlert();
+        return;
+      }
+      try {
+        const reply = await client.command(request.command, request.args);
+        if (reply.ok) { if (reply.state) { latest = reply.state; renderAll(); } await ev.action.showOk(); }
+        else { streamDeck.logger.warn(`${request.command}: ${reply.error ?? "refused"}`); await ev.action.showAlert(); }
+      } catch (error) {
+        if (!(error instanceof PerchOffline)) streamDeck.logger.error(`${request.command}: ${error}`);
+        await ev.action.showAlert();
+      }
+      poller.refreshNow();
+    }
+  };
+}
+
+for (const kindName of Object.keys(KINDS)) streamDeck.actions.registerAction(new (makeAction(kindName))());
+
+// The countdown on Keep Awake changes every second even when Perch's state is the same, so redraw once a second between polls.
+setInterval(renderAll, 1000).unref?.();
+
+// The newer settings behaviour needs Stream Deck 7.1; the older one works on every version the manifest allows.
+streamDeck.settings.useLegacySettingsBehavior = true;
+streamDeck.connect();

@@ -369,6 +369,28 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         else if (half != null) ActionRunner.Run(half);
     }
 
+    /// <summary>Run an action once, as if its button was pressed and let go (automation: the perch tool, links and the Stream Deck). Call it on the UI thread.</summary>
+    public string? RunOnce(ActionSpec spec)
+    {
+        var plan = ActionPlanner.Plan(spec);
+        switch (plan)
+        {
+            case UnavailablePlan u: return u.Reason;
+            case NothingPlan: return null;
+            case FeaturePlan fp:
+            {
+                IFeatureActionHandler? fh;
+                lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh);
+                if (fh == null) return $"Nothing handles the action kind '{fp.Kind}'.";
+                fh.Down(fp.Spec, default); fh.Up(fp.Spec, default);
+                return null;
+            }
+            case PressPlan p: RunPressHalf(p.Short ?? p.Long); return null;
+            case ChordPlan c: InputSender.Tap(c.Keys); return null;
+            default: ActionRunner.Run(plan); return null;
+        }
+    }
+
     private void End(Trigger trigger)
     {
         if (!held.Remove(trigger, out var h)) return;

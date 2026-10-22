@@ -419,3 +419,31 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         return (w, w / aspect.ratio)
     }
 }
+
+// MARK: - Choosing a camera format
+
+/// Which of a camera's capture formats Mirror should use. A session preset ("high", "1080p") lets macOS choose by pixel count, and a camera that offers portrait
+/// formats too (the Insta360 Link with portrait resolution on) can be flipped into portrait by it. Mirror picks a landscape format itself. Pure, so it is tested.
+public enum CameraFormatChoice {
+    public struct Format: Equatable, Sendable {
+        public var width: Int, height: Int, maxFrameRate: Double
+        public init(width: Int, height: Int, maxFrameRate: Double) { self.width = width; self.height = height; self.maxFrameRate = maxFrameRate }
+        public var isLandscape: Bool { width > height }
+        public var area: Int { width * height }
+        public var isSixteenNine: Bool { abs(Double(width) / Double(height) - 16.0 / 9.0) < 0.02 }
+    }
+
+    /// The index of the format to use, or nil when the camera has no landscape format (then the caller falls back to a preset).
+    /// Landscape only; a picture of at least 1280 wide where there is one, smallest first (a mirror does not need more, and a small one is
+    /// light on the camera, the USB bus and the Mac); wide (16:9) before 4:3; and one that can do at least 24 frames a second.
+    public static func best(_ formats: [Format]) -> Int? {
+        let landscape = formats.enumerated().filter { $0.element.isLandscape && $0.element.maxFrameRate >= 24 }
+        guard !landscape.isEmpty else { return nil }
+        let enough = landscape.filter { $0.element.width >= 1280 }
+        let pool = enough.isEmpty ? landscape : enough
+        let wide = pool.filter { $0.element.isSixteenNine }
+        let chosen = wide.isEmpty ? pool : wide
+        if enough.isEmpty { return chosen.max { $0.element.area < $1.element.area }?.offset }       // nothing big enough: the biggest there is
+        return chosen.min { $0.element.area < $1.element.area }?.offset
+    }
+}

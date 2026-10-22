@@ -4,7 +4,7 @@ import RemapperCore
 import SwiftUI
 
 /// A title, a way home, and a line about what the page is for: the top of each presenting-tool page.
-private struct PresentingHeader: View {
+struct PresentingHeader: View {
     let title: String
     let detail: String
     @ObservedObject var nav: SettingsNavigation

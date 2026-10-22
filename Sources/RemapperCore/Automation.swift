@@ -1,0 +1,241 @@
+import Foundation
+
+// Perch automation: the commands that the `perch` tool, perch:// links, Apple Shortcuts, Power Automate Desktop and the Stream Deck plugin can
+// run, and how they are written down. No system calls here, so all of it is tested. The protocol is in docs/perch-automation.md.
+
+public enum AutomationSafety: String, Codable, Sendable {
+    /// Harmless toggles: allowed from perch:// links as well as from the control server.
+    case safe
+    /// Can send keystrokes, launch things or change settings that matter: the control server only (with the token), unless links are allowed to run any command.
+    case guarded
+}
+
+public struct AutomationCommandInfo: Codable, Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var safety: AutomationSafety
+    public var args: [String]
+    public var summary: String
+    public init(id: String, title: String, safety: AutomationSafety, args: [String] = [], summary: String) {
+        self.id = id; self.title = title; self.safety = safety; self.args = args; self.summary = summary
+    }
+}
+
+/// One thing to run: a command id and its arguments.
+public struct AutomationInvocation: Equatable, Sendable {
+    public var command: String
+    public var args: [String: JSONValue]
+    public init(command: String, args: [String: JSONValue] = [:]) { self.command = command; self.args = args }
+
+    public func string(_ key: String) -> String? {
+        switch args[key] { case .string(let s)?: return s; case .number(let n)?: return n == n.rounded() ? String(Int(n)) : String(n); case .bool(let b)?: return b ? "true" : "false"; default: return nil }
+    }
+    public func number(_ key: String) -> Double? {
+        switch args[key] { case .number(let n)?: return n; case .string(let s)?: return Double(s); default: return nil }
+    }
+}
+
+/// What the control server says about Perch right now. Clients poll it.
+public struct AutomationState: Codable, Equatable, Sendable {
+    public struct Feature: Codable, Equatable, Sendable {
+        public var on: Bool
+        public var detail: String?
+        public var endsAt: String?
+        public init(on: Bool, detail: String? = nil, endsAt: String? = nil) { self.on = on; self.detail = detail; self.endsAt = endsAt }
+    }
+    public struct Features: Codable, Equatable, Sendable {
+        public var keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature
+        public init(keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature) {
+            self.keepAwake = keepAwake; self.focusDim = focusDim; self.hideDesktop = hideDesktop; self.mirror = mirror; self.keystrokes = keystrokes; self.cursorRing = cursorRing
+        }
+    }
+    public var app: String
+    public var version: String
+    public var platform: String
+    public var paused: Bool
+    public var features: Features
+    public var settings: [String: JSONValue]
+    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, settings: [String: JSONValue]) {
+        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.settings = settings
+    }
+}
+
+public enum Automation {
+    public static let defaultPort = 47615
+
+    /// The features with on, off and toggle, by their name in a command.
+    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring"]
+    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring"]
+
+    public static let commands: [AutomationCommandInfo] = {
+        var list: [AutomationCommandInfo] = []
+        for feature in toggles {
+            let name = toggleTitles[feature] ?? feature
+            list.append(AutomationCommandInfo(id: "\(feature).on", title: "\(name) on", safety: .safe,
+                                              args: feature == "keep-awake" ? ["minutes", "until", "app"] : [], summary: "Turn \(name) on"))
+            list.append(AutomationCommandInfo(id: "\(feature).off", title: "\(name) off", safety: .safe, summary: "Turn \(name) off"))
+            list.append(AutomationCommandInfo(id: "\(feature).toggle", title: "\(name) on or off", safety: .safe, summary: "Switch \(name) on or off"))
+        }
+        list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
+        list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
+        list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
+        list.append(AutomationCommandInfo(id: "setting.get", title: "Read a setting", safety: .safe, args: ["key"], summary: "Read one of the settings Perch lets automation use"))
+        list.append(AutomationCommandInfo(id: "setting.set", title: "Change a setting", safety: .safe, args: ["key", "value"], summary: "Change one of the settings Perch lets automation use"))
+        list.append(AutomationCommandInfo(id: "action.run", title: "Run a button action", safety: .guarded, args: ["id"], summary: "Run any action from the catalogue, for example snapLeft"))
+        list.append(AutomationCommandInfo(id: "macro.run", title: "Run a macro", safety: .guarded, args: ["id"], summary: "Run a macro by its id or name"))
+        return list
+    }()
+
+    public static func info(_ command: String) -> AutomationCommandInfo? { commands.first { $0.id == command } }
+
+    /// The tier of a command: nil for a command that does not exist.
+    public static func safety(of command: String) -> AutomationSafety? { info(command)?.safety }
+
+    // MARK: Settings
+
+    public enum SettingKind: Equatable, Sendable {
+        case choice([String]), bool, number(ClosedRange<Double>)
+    }
+
+    /// The settings automation may read and change (all of them harmless).
+    public static let settings: [(key: String, kind: SettingKind, summary: String)] = [
+        ("scroll.direction", .choice(["natural", "traditional", "system"]), "The shared wheel direction mice start from"),
+        ("scroll.smooth", .bool, "Shared smooth scrolling"),
+        ("pointer.slowFactor", .number(0.1...1), "Slow pointer speed, as a fraction of normal"),
+        ("keep-awake.allowScreenSaver", .bool, "Let the screen saver start while Keep Awake is on"),
+        ("focus-dim.mode", .choice(["activeWindow", "allWindows"]), "What Focus Dim keeps bright"),
+        ("focus-dim.strength", .number(0.1...0.95), "How dark Focus Dim is"),
+        ("keystrokes.sound", .bool, "Keyboard sounds on or off"),
+        ("keystrokes.volume", .number(0...1), "Keyboard sound volume"),
+    ]
+
+    public static func settingKind(_ key: String) -> SettingKind? { settings.first { $0.key == key }?.kind }
+
+    /// `true` or `false` from the ways people write it.
+    public static func parseBool(_ text: String) -> Bool? {
+        switch text.lowercased() { case "true", "on", "yes", "1": return true; case "false", "off", "no", "0": return false; default: return nil }
+    }
+
+    /// A typed value as a JSON value: numbers, true and false (and on, off, yes, no) become numbers and booleans, anything else stays text.
+    public static func coerce(_ text: String) -> JSONValue {
+        if let n = Double(text) { return .number(n) }
+        switch text.lowercased() { case "true", "on", "yes": return .bool(true); case "false", "off", "no": return .bool(false); default: return .string(text) }
+    }
+
+    /// The value of a setting checked and tidied, or an error in words.
+    public static func checkedSetting(key: String, value: JSONValue) -> Result<JSONValue, AutomationError> {
+        guard let kind = settingKind(key) else { return .failure(AutomationError("Unknown setting \"\(key)\".")) }
+        let text: String
+        switch value { case .string(let s): text = s; case .bool(let b): text = b ? "true" : "false"; case .number(let n): text = String(n); default: text = "" }
+        switch kind {
+        case .bool:
+            guard let b = parseBool(text) else { return .failure(AutomationError("\(key) is on or off.")) }
+            return .success(.bool(b))
+        case .number(let range):
+            guard let n = Double(text), range.contains(n) else { return .failure(AutomationError("\(key) is a number from \(range.lowerBound) to \(range.upperBound).")) }
+            return .success(.number(n))
+        case .choice(let choices):
+            guard let match = choices.first(where: { $0.lowercased() == text.lowercased() }) else { return .failure(AutomationError("\(key) is one of \(choices.joined(separator: ", ")).")) }
+            return .success(.string(match))
+        }
+    }
+
+    // MARK: Checking a command
+
+    /// Why an invocation cannot run, or nil when it is well formed.
+    public static func problem(with invocation: AutomationInvocation) -> String? {
+        guard let info = info(invocation.command) else { return "Unknown command \"\(invocation.command)\"." }
+        switch invocation.command {
+        case "keep-awake.on":
+            let given = ["minutes", "until", "app"].filter { invocation.args[$0] != nil }
+            if given.count > 1 { return "Give only one of minutes, until or app." }
+            if let m = invocation.number("minutes"), !(1...10080).contains(m) { return "minutes is from 1 to 10080." }
+            if invocation.args["minutes"] != nil, invocation.number("minutes") == nil { return "minutes is a number." }
+            if let u = invocation.string("until"), KeepAwakeSchedules.parseTime(u) == nil { return "\"\(u)\" is not a time Perch understands. Try 5pm, 5:30 pm or 17:30." }
+            if let a = invocation.string("app"), a.trimmingCharacters(in: .whitespaces).isEmpty { return "app needs the name of an open app." }
+        case "setting.get":
+            guard let key = invocation.string("key") else { return "setting.get needs a key." }
+            if settingKind(key) == nil { return "Unknown setting \"\(key)\"." }
+        case "setting.set":
+            guard let key = invocation.string("key") else { return "setting.set needs a key." }
+            guard let value = invocation.args["value"] else { return "setting.set needs a value." }
+            if case .failure(let e) = checkedSetting(key: key, value: value) { return e.message }
+        case "action.run", "macro.run":
+            if (invocation.string("id") ?? "").isEmpty { return "\(info.id) needs an id." }
+        default: break
+        }
+        return nil
+    }
+
+    /// Whether a link may run this: safe commands always (when links are allowed), guarded ones only when links may run any command.
+    public static func linkMayRun(_ invocation: AutomationInvocation, allowAny: Bool) -> Bool {
+        guard let safety = safety(of: invocation.command) else { return false }
+        return safety == .safe || allowAny
+    }
+
+    // MARK: Writing a command down
+
+    /// `perch://keep-awake/on?minutes=30` as a command, or nil when it is not a Perch link.
+    public static func fromURL(_ url: URL) -> AutomationInvocation? {
+        guard url.scheme?.lowercased() == "perch", let feature = url.host?.lowercased(), !feature.isEmpty else { return nil }
+        let verbs = url.path.split(separator: "/").map(String.init)
+        guard verbs.count == 1 else { return nil }
+        var args: [String: JSONValue] = [:]
+        for item in URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+            guard let value = item.value else { args[item.name] = .bool(true); continue }
+            args[item.name] = coerce(value)
+        }
+        return AutomationInvocation(command: "\(feature).\(verbs[0].lowercased())", args: args)
+    }
+
+    /// The words typed after `perch`, as a command: `keep-awake on --minutes 30`, `set scroll.direction natural`, `get scroll.smooth`,
+    /// `action snapLeft`, `macro "Morning setup"`. `--json` and `--launch` belong to the tool and are left out. Nil when there is no command in it.
+    public static func fromArguments(_ arguments: [String]) -> AutomationInvocation? {
+        let words = arguments.filter { $0 != "--json" && $0 != "--launch" }
+        // Split flags from the words in front of them.
+        var positional: [String] = []
+        var args: [String: JSONValue] = [:]
+        var i = 0
+        while i < words.count {
+            let w = words[i]
+            if w.hasPrefix("--"), w.count > 2 {
+                let body = String(w.dropFirst(2))
+                if let eq = body.firstIndex(of: "=") {
+                    args[String(body[..<eq])] = coerce(String(body[body.index(after: eq)...]))
+                } else if i + 1 < words.count, !words[i + 1].hasPrefix("--") {
+                    args[body] = coerce(words[i + 1]); i += 1
+                } else {
+                    args[body] = .bool(true)
+                }
+            } else {
+                positional.append(w)
+            }
+            i += 1
+        }
+        guard let first = positional.first?.lowercased() else { return nil }
+        switch first {
+        case "set":
+            guard positional.count >= 3 else { return nil }
+            return AutomationInvocation(command: "setting.set", args: ["key": .string(positional[1]), "value": coerce(positional[2])])
+        case "get":
+            guard positional.count >= 2 else { return nil }
+            return AutomationInvocation(command: "setting.get", args: ["key": .string(positional[1])])
+        case "action":
+            guard positional.count >= 2 else { return nil }
+            return AutomationInvocation(command: "action.run", args: ["id": .string(positional[1])])
+        case "macro":
+            guard positional.count >= 2 else { return nil }
+            return AutomationInvocation(command: "macro.run", args: ["id": .string(positional[1...].joined(separator: " "))])
+        case "state", "commands", "ping":
+            return nil
+        default:
+            guard positional.count >= 2 else { return nil }
+            return AutomationInvocation(command: "\(first).\(positional[1].lowercased())", args: args)
+        }
+    }
+}
+
+public struct AutomationError: Error, Equatable, Sendable {
+    public var message: String
+    public init(_ message: String) { self.message = message }
+}

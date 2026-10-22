@@ -204,3 +204,39 @@ struct FocusDimFollowTests {
         #expect(back.dimStyle == .blur)
     }
 }
+
+@Suite("Camera format choice")
+struct CameraFormatChoiceTests {
+    private typealias F = CameraFormatChoice.Format
+    /// The Insta360 Link with portrait resolution on, as it reported itself.
+    private let link: [F] = [
+        F(width: 736, height: 1280, maxFrameRate: 60), F(width: 1080, height: 1920, maxFrameRate: 60), F(width: 1088, height: 1920, maxFrameRate: 60),
+        F(width: 1280, height: 720, maxFrameRate: 60), F(width: 1280, height: 960, maxFrameRate: 60), F(width: 1920, height: 1080, maxFrameRate: 60),
+        F(width: 1920, height: 1440, maxFrameRate: 60), F(width: 3840, height: 2160, maxFrameRate: 30),
+    ]
+
+    @Test func theLinkGetsALandscapeFormat() {
+        let i = CameraFormatChoice.best(link)
+        #expect(i == 3)                                   // 1280x720
+        #expect(link[i!].isLandscape)
+    }
+
+    @Test func neverPortrait() {
+        let onlyPortraitAndOne = [F(width: 1080, height: 1920, maxFrameRate: 60), F(width: 640, height: 480, maxFrameRate: 30)]
+        #expect(CameraFormatChoice.best(onlyPortraitAndOne) == 1)             // the only landscape one, even though it is small
+        #expect(CameraFormatChoice.best([F(width: 1080, height: 1920, maxFrameRate: 60), F(width: 736, height: 1280, maxFrameRate: 30)]) == nil)
+        #expect(CameraFormatChoice.best([]) == nil)
+    }
+
+    @Test func prefersWideThenSmallestThatIsBigEnough() {
+        let macbook = [F(width: 640, height: 480, maxFrameRate: 30), F(width: 1280, height: 720, maxFrameRate: 30), F(width: 1760, height: 1328, maxFrameRate: 30),
+                       F(width: 1328, height: 1760, maxFrameRate: 30), F(width: 1920, height: 1080, maxFrameRate: 30)]
+        #expect(CameraFormatChoice.best(macbook) == 1)
+        let fourThreeAndWide = [F(width: 1280, height: 960, maxFrameRate: 30), F(width: 1920, height: 1080, maxFrameRate: 30)]
+        #expect(CameraFormatChoice.best(fourThreeAndWide) == 1)               // 16:9 wins over a smaller 4:3
+    }
+
+    @Test func ignoresSlowFormats() {
+        #expect(CameraFormatChoice.best([F(width: 1920, height: 1080, maxFrameRate: 5), F(width: 1280, height: 720, maxFrameRate: 30)]) == 1)
+    }
+}

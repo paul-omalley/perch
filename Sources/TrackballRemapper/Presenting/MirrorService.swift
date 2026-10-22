@@ -1,5 +1,6 @@
 import AVFoundation
 import AppKit
+import CoreMedia
 import RemapperCore
 
 /// Mirror: your camera as a small window that floats over everything, for checking how you look before a call or putting yourself in a recording.
@@ -15,6 +16,7 @@ final class MirrorService: NSObject, ObservableObject {
     private var settings = MirrorSettings()
     private var panel: MirrorPanel?
     private var session: AVCaptureSession?
+    private var formatWatch: NSKeyValueObservation?
     private let queue = DispatchQueue(label: "perch.mirror")
 
     // MARK: Settings
@@ -68,6 +70,7 @@ final class MirrorService: NSObject, ObservableObject {
         isOn = false
         let s = session
         session = nil
+        formatWatch = nil
         queue.async { s?.stopRunning() }
         panel?.orderOut(nil); panel?.close(); panel = nil
         Log.info("mirror off")
@@ -89,14 +92,69 @@ final class MirrorService: NSObject, ObservableObject {
             panel?.attach(session: nil)
             return
         }
-        let s = AVCaptureSession()
-        s.beginConfiguration()
-        s.sessionPreset = .high
-        if s.canAddInput(input) { s.addInput(input) }
-        s.commitConfiguration()
+        let s = Self.makeSession(device: device, input: input)
         session = s
         panel?.attach(session: s)
-        queue.async { s.startRunning() }
+        formatWatch = keepLandscape(device: device)
+        queue.async {
+            s.startRunning()
+            _ = MirrorService.applyLandscape(to: device)             // the preset applies as the session starts: set the format again
+        }
+        // Say what the camera is really doing a moment after it starts (another app can change it).
+        for delay in [1.0, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, self.session === s else { return }
+                let d = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+                Log.info("mirror: \(delay) s after starting, \(device.localizedName) is in \(d.width)x\(d.height)\(d.height > d.width ? " PORTRAIT" : ""), in use by another app: \(device.isInUseByAnotherApplication), preset \(s.sessionPreset.rawValue)")
+            }
+        }
+    }
+}
+
+extension MirrorService {
+    /// A session on this camera. See `keepLandscape`: the format is chosen by Perch, not by a preset.
+    static func makeSession(device: AVCaptureDevice, input: AVCaptureDeviceInput) -> AVCaptureSession {
+        let s = AVCaptureSession()
+        s.beginConfiguration()
+        if s.canAddInput(input) { s.addInput(input) }
+        s.commitConfiguration()
+        _ = applyLandscape(to: device)
+        return s
+    }
+
+    /// Put the camera into the landscape format Perch chooses. Returns whether the camera has one.
+    /// A camera with portrait formats (the Insta360 Link with portrait resolution on) is switched into portrait by a preset ("high", "1080p"),
+    /// because macOS picks by pixel count and 1080x1920 counts as 1080p. The preset is applied again when the session starts, so this is done
+    /// again once it is running, and `keepLandscape` puts it back if anything changes it.
+    @discardableResult
+    static func applyLandscape(to device: AVCaptureDevice) -> Bool {
+        let formats = device.formats.map { f -> CameraFormatChoice.Format in
+            let d = CMVideoFormatDescriptionGetDimensions(f.formatDescription)
+            return .init(width: Int(d.width), height: Int(d.height), maxFrameRate: f.videoSupportedFrameRateRanges.map(\.maxFrameRate).max() ?? 0)
+        }
+        guard let index = CameraFormatChoice.best(formats) else { return false }
+        let wanted = device.formats[index]
+        let d = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+        if d.width > d.height, device.activeFormat == wanted { return true }              // already there; leave the camera alone
+        if d.width > d.height { return true }                                              // landscape already (another landscape size is fine)
+        guard (try? device.lockForConfiguration()) != nil else { return false }
+        device.activeFormat = wanted
+        device.unlockForConfiguration()
+        let f = formats[index]
+        Log.info("mirror: \(device.localizedName) put into \(f.width)x\(f.height) (landscape)")
+        return true
+    }
+
+    /// Watch the camera while Mirror has it, and put it back into landscape if it is switched to portrait (by the session's preset starting up,
+    /// or another app). Stops after a few tries so two apps never fight over it.
+    func keepLandscape(device: AVCaptureDevice) -> NSKeyValueObservation {
+        var fixes = 0
+        return device.observe(\.activeFormat, options: [.new]) { device, _ in
+            let d = CMVideoFormatDescriptionGetDimensions(device.activeFormat.formatDescription)
+            guard d.height > d.width, fixes < 6 else { return }
+            fixes += 1
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.15) { _ = MirrorService.applyLandscape(to: device) }
+        }
     }
 }
 

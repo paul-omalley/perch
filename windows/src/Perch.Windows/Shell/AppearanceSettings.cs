@@ -17,6 +17,13 @@ internal static class AppearanceSettings
     public static AppearanceMode Mode { get; private set; } = AppearanceMode.System;
     public static TrayAwakeStyle AwakeStyle { get; private set; } = TrayAwakeStyle.OnCup;
 
+    // Automation (per PC, never synced): the control server, perch:// links, and whether links may run any command.
+    public static bool AutomationEnabled { get; private set; } = true;
+    public static bool LinksEnabled { get; private set; } = true;
+    public static bool LinksRunAny { get; private set; }
+    public static event Action? AutomationChanged;
+    public static Perch.Pointer.Core.AutomationSwitches AutomationSwitches => new(AutomationEnabled, LinksEnabled, LinksRunAny);
+
     public static void Load()
     {
         try
@@ -26,6 +33,9 @@ internal static class AppearanceSettings
                 var d = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(File_));
                 if (d != null && d.TryGetValue("appearance", out var m) && Enum.TryParse<AppearanceMode>(m, true, out var mode)) Mode = mode;
                 if (d != null && d.TryGetValue("awakeIcon", out var a) && Enum.TryParse<TrayAwakeStyle>(a, true, out var style)) AwakeStyle = style;
+                if (d != null && d.TryGetValue("automation", out var au) && bool.TryParse(au, out var auto)) AutomationEnabled = auto;
+                if (d != null && d.TryGetValue("automationLinks", out var al) && bool.TryParse(al, out var links)) LinksEnabled = links;
+                if (d != null && d.TryGetValue("automationLinksAny", out var aa) && bool.TryParse(aa, out var any)) LinksRunAny = any;
             }
         }
         catch (Exception e) { Log.Warn("Could not read windows-settings.json: " + e.Message); }
@@ -44,12 +54,22 @@ internal static class AppearanceSettings
         Save();
     }
 
+    public static void SetAutomation(bool? enabled = null, bool? links = null, bool? linksRunAny = null)
+    {
+        if (enabled is { } e) AutomationEnabled = e;
+        if (links is { } l) LinksEnabled = l;
+        if (linksRunAny is { } a) LinksRunAny = a;
+        Save();
+        AutomationChanged?.Invoke();
+    }
+
     private static void Save()
     {
         try
         {
             Directory.CreateDirectory(Paths.DataDir);
-            File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string> { ["appearance"] = Mode.ToString(), ["awakeIcon"] = AwakeStyle.ToString() }));
+            File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string> { ["appearance"] = Mode.ToString(), ["awakeIcon"] = AwakeStyle.ToString(),
+                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString() }));
         }
         catch (Exception e) { Log.Warn("Could not save windows-settings.json: " + e.Message); }
     }

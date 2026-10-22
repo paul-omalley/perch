@@ -185,6 +185,7 @@ internal sealed class MainWindow : FluentWindow
         var globals = features.GlobalPages().OrderBy(p => p.Order).ThenBy(p => p.Title).ToList();
         var manage = globals.Where(p => p.Id.StartsWith("devices.", StringComparison.Ordinal) || p.Id.StartsWith("logitech.", StringComparison.Ordinal)).ToList();
         var perch = globals.Except(manage).ToList();
+        perch.Add(new AutomationPage());
         perch.Add(new GeneralPage());
         if (manage.Count > 0)
         {
@@ -311,7 +312,7 @@ internal sealed class MainWindow : FluentWindow
             try { p.Build(new PageContext { Host = engine, Device = d, Navigate = _ => { } }); sb.AppendLine($"ok    {p.Id}{(d != null ? "  [" + d.Title + "]" : "")}"); p.Closed(); }
             catch (Exception e) { bad++; sb.AppendLine($"FAIL  {p.Id}{(d != null ? "  [" + d.Title + "]" : "")}: {e}"); Log.Error("Self-test: page failed: " + p.Id, e); }
         }
-        foreach (var p in features.GlobalPages().Append(new GeneralPage())) Try(p, null);
+        foreach (var p in features.GlobalPages().Append(new AutomationPage()).Append(new GeneralPage())) Try(p, null);
         Try(new HomePage(features, _ => { }), null);
         foreach (var d in features.Devices())
         {

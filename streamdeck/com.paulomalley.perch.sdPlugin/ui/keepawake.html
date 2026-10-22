@@ -1,0 +1,4 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Keep Awake</title><link rel="stylesheet" href="pi.css"></head>
+<body><h1>Keep Awake</h1><div id="fields"></div><p class="note">Pressing it again while it is on turns Keep Awake off.</p>
+<script>window.PI_FIELDS = [{"key":"mode","label":"Turn on","type":"select","options":[["default","For the usual time"],["minutes","For a number of minutes"],["until","Until a time"],["app","While an app is open"]]},{"key":"minutes","label":"Minutes","type":"number","placeholder":"30","showWhen":["mode","minutes"]},{"key":"until","label":"Until","type":"text","placeholder":"5pm or 17:30","showWhen":["mode","until"]},{"key":"app","label":"App name","type":"text","placeholder":"Keynote","showWhen":["mode","app"]}];</script><script src="pi.js"></script></body></html>

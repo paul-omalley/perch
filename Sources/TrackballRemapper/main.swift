@@ -76,6 +76,14 @@ if CommandLine.arguments.contains("--dim-blur-demo") {
     }
     RunLoop.main.run()
 }
+// --camera-formats    list each camera's formats and what each session preset makes it use (testing).
+if CommandLine.arguments.contains("--camera-formats") {
+    Task { @MainActor in
+        await CameraFormatsDemo.run()
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 if CommandLine.arguments.contains("--keep-awake-check") {
     Task { @MainActor in
         await KeepAwakeCheck.run()

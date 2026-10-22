@@ -1,0 +1,232 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Windows;
+using Perch.Core.Catalog;
+using Perch.Core.Config;
+using Perch.Macros.Core;
+using Perch.Platform;
+using Perch.Pointer;
+using Perch.Pointer.Core;
+using Perch.Windows.Engine;
+
+namespace Perch.Windows.Control;
+
+/// <summary>
+/// Runs automation commands against the live app. The server calls it from its own threads; everything here is put on the UI thread first,
+/// because the services (Keep Awake, Focus Dim, the overlays) belong to it.
+/// </summary>
+internal sealed class WindowsAutomationHost : IAutomationHost
+{
+    private readonly PerchEngine engine;
+
+    public WindowsAutomationHost(PerchEngine engine) { this.engine = engine; }
+
+    private static Task<T> OnUi<T>(Func<T> work)
+    {
+        var dispatcher = Application.Current?.Dispatcher;
+        if (dispatcher == null) return Task.FromException<T>(new InvalidOperationException("Perch is not ready yet."));
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        dispatcher.BeginInvoke(() =>
+        {
+            try { tcs.SetResult(work()); }
+            catch (Exception e) { tcs.SetException(e); }
+        });
+        return tcs.Task;
+    }
+
+    public Task<AutomationState> SnapshotAsync() => OnUi(Snapshot);
+
+    public Task<AutomationResult> ExecuteAsync(AutomationInvocation invocation) =>
+        OnUi(() =>
+        {
+            try { return Execute(invocation); }
+            catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
+        });
+
+    // ---- state
+
+    private AutomationState Snapshot()
+    {
+        var c = engine.Config;
+        var awake = PointerFeature.KeepAwakeOn;
+        var ends = PointerFeature.KeepAwakeEndsAt;
+        var settings = new Dictionary<string, JsonNode?>();
+        foreach (var (key, _, _) in Automation.Settings) settings[key] = ReadSetting(c, key);
+        return new AutomationState
+        {
+            Version = Diagnose.Version, Platform = "windows", Paused = engine.IsPaused,
+            KeepAwake = new AutomationFeature(awake, awake ? PointerFeature.KeepAwakeDescription : null, awake && ends is { } e ? new DateTimeOffset(e).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture) : null),
+            FocusDim = new AutomationFeature(PointerFeature.FocusDimOn),
+            HideDesktop = new AutomationFeature(PointerFeature.DesktopHidden),
+            Mirror = new AutomationFeature(PointerFeature.MirrorOn),
+            Keystrokes = new AutomationFeature(PointerFeature.KeystrokesOn),
+            CursorRing = new AutomationFeature(PointerFeature.CursorRingOn),
+            Settings = settings,
+        };
+    }
+
+    // ---- commands
+
+    private AutomationResult Execute(AutomationInvocation inv)
+    {
+        var dot = inv.Command.IndexOf('.');
+        var feature = inv.Command[..dot];
+        var verb = inv.Command[(dot + 1)..];
+        switch (feature)
+        {
+            case "keep-awake": return KeepAwake(verb, inv);
+            case "focus-dim": return Toggle("Focus Dim", verb, PointerFeature.FocusDimOn, PointerFeature.SetFocusDim, () => PointerFeature.FocusDimOn);
+            case "hide-desktop": return Toggle("Hide Desktop", verb, PointerFeature.DesktopHidden, PointerFeature.SetHideDesktop, () => PointerFeature.DesktopHidden);
+            case "mirror": return Toggle("Mirror", verb, PointerFeature.MirrorOn, PointerFeature.SetMirror, () => PointerFeature.MirrorOn);
+            case "keystrokes": return Toggle("Keystrokes", verb, PointerFeature.KeystrokesOn, PointerFeature.SetKeystrokes, () => PointerFeature.KeystrokesOn);
+            case "cursor-ring": return Toggle("Cursor ring", verb, PointerFeature.CursorRingOn, PointerFeature.SetCursorRing, () => PointerFeature.CursorRingOn);
+            case "perch": return Pause(verb);
+            case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
+            case "action": return RunAction(inv.String("id")!);
+            case "macro": return RunMacro(inv.String("id")!);
+            default: return AutomationResult.Bad($"Unknown command \"{inv.Command}\".");
+        }
+    }
+
+    private static AutomationResult Toggle(string name, string verb, bool isOn, Action<bool> set, Func<bool> after)
+    {
+        var want = verb switch { "on" => true, "off" => false, "toggle" => !isOn, _ => (bool?)null };
+        if (want == null) return AutomationResult.Bad($"{name} has no \"{verb}\".");
+        if (want == isOn) return AutomationResult.Done($"{name} is already {(isOn ? "on" : "off")}");
+        set(want.Value);
+        return AutomationResult.Done($"{name} {(want.Value ? "on" : "off")}");
+    }
+
+    private AutomationResult KeepAwake(string verb, AutomationInvocation inv)
+    {
+        switch (verb)
+        {
+            case "off":
+                if (!PointerFeature.KeepAwakeOn) return AutomationResult.Done("Keep Awake is already off");
+                PointerFeature.KeepAwakeOff();
+                return AutomationResult.Done("Keep Awake off");
+            case "toggle":
+                if (PointerFeature.KeepAwakeOn) { PointerFeature.KeepAwakeOff(); return AutomationResult.Done("Keep Awake off"); }
+                PointerFeature.KeepAwakeUsual();
+                return AutomationResult.Done("Keep Awake on, " + PointerFeature.KeepAwakeDescription);
+            case "on":
+                if (inv.Has("minutes"))
+                {
+                    var minutes = (int)Math.Round(inv.Number("minutes")!.Value);
+                    PointerFeature.KeepAwakeFor(minutes);
+                    return AutomationResult.Done("Keep Awake on for " + KeepAwakeSettings.Title(minutes));
+                }
+                if (inv.String("until") is { } until)
+                {
+                    if (PointerFeature.KeepAwakeUntil(until) is { } error) return AutomationResult.Bad(error);
+                    return AutomationResult.Done("Keep Awake on, " + PointerFeature.KeepAwakeDescription);
+                }
+                if (inv.String("app") is { } app)
+                {
+                    var matches = PointerFeature.KeepAwakeApps().Where(a => a.Name.Contains(app, StringComparison.OrdinalIgnoreCase) || a.Title.Contains(app, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var exact = matches.Where(a => string.Equals(a.Name, app, StringComparison.OrdinalIgnoreCase)).ToList();
+                    var pick = exact.Count > 0 ? exact : matches;
+                    if (pick.Count == 0) return AutomationResult.Bad($"There is no open app called \"{app}\".");
+                    if (PointerFeature.KeepAwakeWhile(pick[0].Pid) is { } error) return AutomationResult.Bad(error);
+                    return AutomationResult.Done("Keep Awake on, " + PointerFeature.KeepAwakeDescription);
+                }
+                PointerFeature.KeepAwakeUsual();
+                return AutomationResult.Done("Keep Awake on, " + PointerFeature.KeepAwakeDescription);
+            default:
+                return AutomationResult.Bad($"Keep Awake has no \"{verb}\".");
+        }
+    }
+
+    private AutomationResult Pause(string verb)
+    {
+        var want = verb switch { "pause" => true, "resume" => false, "toggle" => !engine.IsPaused, _ => (bool?)null };
+        if (want == null) return AutomationResult.Bad($"Perch has no \"{verb}\".");
+        if (want == engine.IsPaused) return AutomationResult.Done(engine.IsPaused ? "Perch is already paused" : "Perch is already running");
+        engine.SetPaused(want.Value);
+        PointerFeature.Flash(want.Value ? "Perch paused" : "Perch resumed");
+        return AutomationResult.Done(want.Value ? "Perch paused" : "Perch resumed");
+    }
+
+    private AutomationResult RunAction(string id)
+    {
+        var spec = ActionCatalog.SpecFor(id);
+        if (spec == null || ActionCatalog.Entry(id) == null) return AutomationResult.Bad($"There is no action called \"{id}\".");
+        if (engine.RunOnce(spec) is { } why) return AutomationResult.Bad($"{id} cannot run here: {why}");
+        return AutomationResult.Done($"Ran {ActionCatalog.Title(spec)}");
+    }
+
+    private AutomationResult RunMacro(string idOrName)
+    {
+        var macros = MacroStore.Read(engine.Config);
+        var macro = MacroStore.Find(macros, idOrName) ?? macros.FirstOrDefault(m => string.Equals(m.Name, idOrName, StringComparison.OrdinalIgnoreCase));
+        if (macro == null) return AutomationResult.Bad($"There is no macro called \"{idOrName}\".");
+        if (engine.RunOnce(MacroKinds.SpecFor(macro.Id)) is { } why) return AutomationResult.Bad($"The macro cannot run here: {why}");
+        return AutomationResult.Done($"Ran the macro {macro.Name}");
+    }
+
+    // ---- settings
+
+    private static JsonNode? ReadSetting(AppConfig c, string key) => key switch
+    {
+        "scroll.direction" => JsonValue.Create(PointerConfig.SharedWheel(c).ScrollDirection switch
+        {
+            ScrollDirectionPreference.Natural => "natural", ScrollDirectionPreference.Traditional => "traditional", _ => "system",
+        }),
+        "scroll.smooth" => JsonValue.Create(PointerConfig.SharedWheel(c).SmoothScroll?.Enabled ?? false),
+        "pointer.slowFactor" => JsonValue.Create(PointerConfig.SharedPointerSpeed(c).Factor),
+        "keep-awake.allowScreenSaver" => JsonValue.Create(PointerConfig.KeepAwake(c).AllowScreenSaver),
+        "focus-dim.mode" => JsonValue.Create(PointerConfig.Desktop(c).DimMode == DimMode.ActiveWindow ? "activeWindow" : "allWindows"),
+        "focus-dim.strength" => JsonValue.Create(PointerConfig.Desktop(c).DimStrength),
+        "keystrokes.sound" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundEnabled),
+        "keystrokes.volume" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundVolume),
+        _ => null,
+    };
+
+    private AutomationResult GetSetting(AutomationInvocation inv)
+    {
+        var key = inv.String("key")!;
+        var value = ReadSetting(engine.Config, key);
+        if (value == null) return AutomationResult.Bad($"Unknown setting \"{key}\".");
+        return AutomationResult.Done($"{key} is {AutomationCli.ValueText(value)}", value);
+    }
+
+    private AutomationResult SetSetting(AutomationInvocation inv)
+    {
+        var key = inv.String("key")!;
+        var (value, error) = Automation.CheckedSetting(key, inv.Args["value"]);
+        if (error != null || value == null) return AutomationResult.Bad(error?.Message ?? "That value is not allowed.");
+        var copy = PointerConfig.Copy(engine.Config);
+        switch (key)
+        {
+            case "scroll.direction":
+                PointerConfig.UpdateSharedWheel(copy, w => w.ScrollDirection = value.GetValue<string>() switch
+                {
+                    "natural" => ScrollDirectionPreference.Natural, "traditional" => ScrollDirectionPreference.Traditional, _ => ScrollDirectionPreference.FollowSystem,
+                });
+                break;
+            case "scroll.smooth":
+                PointerConfig.UpdateSharedWheel(copy, w =>
+                {
+                    var smooth = w.SmoothScroll ?? new SmoothScrollSettings();
+                    smooth.Enabled = value.GetValue<bool>();
+                    w.SmoothScroll = smooth;
+                });
+                break;
+            case "pointer.slowFactor":
+            {
+                var speed = PointerConfig.SharedPointerSpeed(copy).Clone();
+                speed.Factor = value.GetValue<double>();
+                copy.SetSection(PointerConfig.PointerSpeedSection, speed);
+                break;
+            }
+            case "keep-awake.allowScreenSaver": PointerConfig.UpdateKeepAwake(copy, k => k.AllowScreenSaver = value.GetValue<bool>()); break;
+            case "focus-dim.mode": PointerConfig.UpdateDesktop(copy, d => d.DimMode = value.GetValue<string>() == "activeWindow" ? DimMode.ActiveWindow : DimMode.AllWindowsOfActiveApp); break;
+            case "focus-dim.strength": PointerConfig.UpdateDesktop(copy, d => d.DimStrength = value.GetValue<double>()); break;
+            case "keystrokes.sound": PointerConfig.UpdateKeystrokes(copy, k => k.SoundEnabled = value.GetValue<bool>()); break;
+            case "keystrokes.volume": PointerConfig.UpdateKeystrokes(copy, k => k.SoundVolume = value.GetValue<double>()); break;
+            default: return AutomationResult.Bad($"Unknown setting \"{key}\".");
+        }
+        engine.UpdateConfig(copy);
+        return AutomationResult.Done($"{key} is {AutomationCli.ValueText(value)}", value);
+    }
+}

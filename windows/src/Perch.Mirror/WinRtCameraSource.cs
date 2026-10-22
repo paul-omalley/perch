@@ -63,7 +63,7 @@ public sealed class WinRtCameraSource : ICameraSource
                      ?? throw new InvalidOperationException("The camera has no colour picture");
         // About 720p at a smooth rate is plenty for a small window (and keeps the work down).
         var best = source.SupportedFormats
-            .Where(f => f.VideoFormat.Width <= 1920 && f.FrameRate.Denominator > 0)
+            .Where(f => f.VideoFormat.Width <= 1920 && f.VideoFormat.Width > f.VideoFormat.Height && f.FrameRate.Denominator > 0)   // landscape only: a camera with portrait formats (the Insta360 Link) must not be flipped
             .OrderBy(f => Math.Abs((int)f.VideoFormat.Height - 720))
             .ThenByDescending(f => (double)f.FrameRate.Numerator / f.FrameRate.Denominator)
             .FirstOrDefault();

@@ -92,6 +92,8 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingWheel = false
     /// Keystrokes (key caps and keyboard sounds), opened from Home.
     @Published var showingKeystrokes = false
+    /// Automation (the control server, links and the perch tool), opened from Home.
+    @Published var showingAutomation = false
     /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
     @Published var presentingPage: PresentingPage?
     @Published var selected = Trigger(.hidBit, 3)
@@ -99,7 +101,8 @@ final class SettingsNavigation: ObservableObject {
     var isHome: Bool { device == nil && !showingGeneral }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
-    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false) {
+    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false) {
+        showingAutomation = automation
         showingKeystrokes = keystrokes
         presentingPage = presenting
         showingEffects = effects
@@ -116,6 +119,7 @@ final class SettingsNavigation: ObservableObject {
     func openPointer() { openGeneralPage(pointer: true) }
     func openWheel() { openGeneralPage(wheel: true) }
     func openKeystrokes() { openGeneralPage(keystrokes: true) }
+    func openAutomation() { openGeneralPage(automation: true) }
     func openPresenting(_ page: PresentingPage) { openGeneralPage(presenting: page) }
 
     func open(_ kind: DeviceKind) {
@@ -125,6 +129,7 @@ final class SettingsNavigation: ObservableObject {
         showingPointer = false
         showingWheel = false
         showingKeystrokes = false
+        showingAutomation = false
         presentingPage = nil
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
@@ -141,6 +146,7 @@ final class SettingsNavigation: ObservableObject {
         showingPointer = false
         showingWheel = false
         showingKeystrokes = false
+        showingAutomation = false
         showingGeneral = false
     }
 }
@@ -228,6 +234,8 @@ struct SettingsContentRoot: View {
             case .desktop: DesktopPage(store: store, nav: nav)
             case .mirror: MirrorPage(store: store, nav: nav)
             }
+        } else if nav.showingAutomation {
+            AutomationPage(store: store, nav: nav)
         } else if nav.showingKeystrokes {
             KeystrokesPage(store: store, nav: nav)
         } else if nav.showingWheel {

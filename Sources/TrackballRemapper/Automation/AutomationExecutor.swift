@@ -1,0 +1,172 @@
+import AppKit
+import RemapperCore
+
+/// Does what an automation command says, against the real services. Runs on the main thread.
+@MainActor
+final class AutomationExecutor {
+    private let store: SettingsStore
+    private let engine: Engine
+    private let flash: (String) -> Void
+
+    init(store: SettingsStore, engine: Engine, flash: @escaping (String) -> Void) {
+        self.store = store; self.engine = engine; self.flash = flash
+    }
+
+    // MARK: Links
+
+    /// A perch:// link: checked against the two switches, run, and the result shown briefly.
+    func open(link url: URL) {
+        guard AutomationService.linksAllowed else { flash("Perch links are switched off"); return }
+        guard let invocation = Automation.fromURL(url) else { flash("Perch could not read that link"); return }
+        guard Automation.linkMayRun(invocation, allowAny: AutomationService.linksMayRunAnything) else {
+            flash(Automation.info(invocation.command) == nil ? "Perch does not know that command" : "Perch links may not run that command")
+            return
+        }
+        if let problem = Automation.problem(with: invocation) { flash(problem); return }
+        switch run(invocation) {
+        case .success(let reply): flash(reply.message)
+        case .failure(let error): flash(error.message)
+        }
+    }
+
+    // MARK: Commands
+
+    func run(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        let parts = inv.command.split(separator: ".", maxSplits: 1).map(String.init)
+        guard parts.count == 2 else { return .failure(AutomationError("Unknown command \"\(inv.command)\".")) }
+        let (feature, verb) = (parts[0], parts[1])
+        switch feature {
+        case "keep-awake": return keepAwake(verb, inv)
+        case "focus-dim": return toggle("Focus Dim", verb, isOn: DesktopService.shared.dimOn, on: { DesktopService.shared.dimOnNow() }, off: { DesktopService.shared.dimOff() })
+        case "hide-desktop": return toggle("Hide Desktop", verb, isOn: DesktopService.shared.desktopHidden, on: { DesktopService.shared.hideDesktop() }, off: { DesktopService.shared.showDesktop() })
+        case "mirror": return toggle("Mirror", verb, isOn: MirrorService.shared.isOn, on: { MirrorService.shared.show() }, off: { MirrorService.shared.hide() })
+        case "keystrokes": return toggle("Keystrokes", verb, isOn: store.config.keystrokes.enabled, on: { self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.enabled = false })
+        case "cursor-ring": return toggle("The cursor ring", verb, isOn: store.config.ring.alwaysOn, on: { self.store.config.ring.alwaysOn = true }, off: { self.store.config.ring.alwaysOn = false })
+        case "perch": return pause(verb)
+        case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
+        case "action":
+            if let problem = engine.runCatalogAction(id: inv.string("id") ?? "") { return .failure(AutomationError(problem)) }
+            return .success(AutomationReply("Ran \(ActionCatalog.entry(inv.string("id") ?? "")?.title ?? "the action")"))
+        case "macro":
+            if let problem = engine.runMacro(named: inv.string("id") ?? "") { return .failure(AutomationError(problem)) }
+            return .success(AutomationReply("Started the macro \(inv.string("id") ?? "")"))
+        default: return .failure(AutomationError("Unknown command \"\(inv.command)\"."))
+        }
+    }
+
+    private func toggle(_ name: String, _ verb: String, isOn: Bool, on: () -> Void, off: () -> Void) -> Result<AutomationReply, AutomationError> {
+        let want: Bool
+        switch verb { case "on": want = true; case "off": want = false; case "toggle": want = !isOn; default: return .failure(AutomationError("Unknown command.")) }
+        if want == isOn { return .success(AutomationReply("\(name) is already \(want ? "on" : "off")")) }
+        want ? on() : off()
+        return .success(AutomationReply("\(name) \(want ? "on" : "off")"))
+    }
+
+    private func keepAwake(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        let service = KeepAwakeService.shared
+        switch verb {
+        case "off":
+            if !service.isOn { return .success(AutomationReply("Keep Awake is already off")) }
+            service.turnOff(); return .success(AutomationReply("Keep Awake off"))
+        case "toggle" where service.isOn:
+            service.turnOff(); return .success(AutomationReply("Keep Awake off"))
+        case "on", "toggle":
+            if let minutes = inv.number("minutes") {
+                service.turnOn(minutes: Int(minutes))
+                return .success(AutomationReply("Keep Awake on for \(KeepAwakeSettings.title(minutes: Int(minutes)))"))
+            }
+            if let text = inv.string("until") {
+                guard let date = KeepAwakeSchedules.parseTime(text), service.turnOn(until: date) else { return .failure(AutomationError("\"\(text)\" is not a time Perch understands.")) }
+                return .success(AutomationReply("Keep Awake on until \(date.formatted(date: .omitted, time: .shortened))"))
+            }
+            if let name = inv.string("app") {
+                let apps = KeepAwakeService.openApps()
+                guard let app = apps.first(where: { ($0.localizedName ?? "").lowercased() == name.lowercased() }) ?? apps.first(where: { ($0.localizedName ?? "").lowercased().contains(name.lowercased()) }) else {
+                    return .failure(AutomationError("There is no open app called \"\(name)\"."))
+                }
+                service.turnOn(whileOpen: app)
+                return .success(AutomationReply("Keep Awake on while \(app.localizedName ?? name) is open"))
+            }
+            service.turnOn()
+            return .success(AutomationReply("Keep Awake on"))
+        default: return .failure(AutomationError("Unknown command."))
+        }
+    }
+
+    private func pause(_ verb: String) -> Result<AutomationReply, AutomationError> {
+        switch verb {
+        case "pause": engine.enabled = false
+        case "resume": engine.enabled = true
+        case "toggle": engine.enabled.toggle()
+        default: return .failure(AutomationError("Unknown command."))
+        }
+        return .success(AutomationReply(engine.enabled ? "Perch resumed" : "Perch paused"))
+    }
+
+    // MARK: Settings
+
+    func value(of key: String) -> JSONValue? {
+        let c = store.config
+        switch key {
+        case "scroll.direction":
+            switch c.sharedWheel.scrollDirection { case .natural?: return .string("natural"); case .traditional?: return .string("traditional"); default: return .string("system") }
+        case "scroll.smooth": return .bool(c.sharedWheel.smoothScroll?.enabled ?? false)
+        case "pointer.slowFactor": return .number(c.pointerSpeed.factor)
+        case "keep-awake.allowScreenSaver": return .bool(c.keepAwake.allowScreenSaver)
+        case "focus-dim.mode": return .string(c.desktop.dimMode == .activeWindow ? "activeWindow" : "allWindows")
+        case "focus-dim.strength": return .number(c.desktop.dimStrength)
+        case "keystrokes.sound": return .bool(c.keystrokes.soundEnabled)
+        case "keystrokes.volume": return .number(c.keystrokes.soundVolume)
+        default: return nil
+        }
+    }
+
+    private func getSetting(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        guard let key = inv.string("key"), let v = value(of: key) else { return .failure(AutomationError("Unknown setting.")) }
+        return .success(AutomationReply("\(key) is \(text(v))", value: v))
+    }
+
+    private func setSetting(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        guard let key = inv.string("key"), let raw = inv.args["value"] else { return .failure(AutomationError("setting.set needs a key and a value.")) }
+        let checked: JSONValue
+        switch Automation.checkedSetting(key: key, value: raw) { case .success(let v): checked = v; case .failure(let e): return .failure(e) }
+        func bool() -> Bool { if case .bool(let b) = checked { return b }; return false }
+        func number() -> Double { if case .number(let n) = checked { return n }; return 0 }
+        func string() -> String { if case .string(let s) = checked { return s }; return "" }
+        switch key {
+        case "scroll.direction":
+            store.config.sharedWheel.scrollDirection = ["natural": .natural, "traditional": .traditional][string()] ?? .followSystem
+        case "scroll.smooth":
+            if store.config.sharedWheel.smoothScroll == nil { store.config.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: bool()) } else { store.config.sharedWheel.smoothScroll?.enabled = bool() }
+        case "pointer.slowFactor": store.config.pointerSpeed.factor = number()
+        case "keep-awake.allowScreenSaver": store.config.keepAwake.allowScreenSaver = bool()
+        case "focus-dim.mode": store.config.desktop.dimMode = string() == "activeWindow" ? .activeWindow : .allWindowsOfActiveApp
+        case "focus-dim.strength": store.config.desktop.dimStrength = number()
+        case "keystrokes.sound": store.config.keystrokes.soundEnabled = bool()
+        case "keystrokes.volume": store.config.keystrokes.soundVolume = number()
+        default: return .failure(AutomationError("Unknown setting \"\(key)\"."))
+        }
+        return .success(AutomationReply("\(key) set to \(text(checked))", value: checked))
+    }
+
+    private func text(_ v: JSONValue) -> String {
+        switch v { case .string(let s): return s; case .bool(let b): return b ? "on" : "off"; case .number(let n): return n == n.rounded() ? String(Int(n)) : String(format: "%.2f", n); default: return "" }
+    }
+
+    // MARK: State
+
+    func state() -> AutomationState {
+        let iso = ISO8601DateFormatter()
+        iso.timeZone = .current
+        let awake = KeepAwakeService.shared
+        func feature(_ on: Bool) -> AutomationState.Feature { .init(on: on) }
+        var settings: [String: JSONValue] = [:]
+        for s in Automation.settings { if let v = value(of: s.key) { settings[s.key] = v } }
+        return AutomationState(
+            version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", platform: "mac", paused: !engine.enabled,
+            features: .init(keepAwake: .init(on: awake.isOn, detail: awake.isOn ? awake.statusText() : "", endsAt: awake.endsAt.map { iso.string(from: $0) }),
+                            focusDim: feature(DesktopService.shared.dimOn), hideDesktop: feature(DesktopService.shared.desktopHidden),
+                            mirror: feature(MirrorService.shared.isOn), keystrokes: feature(store.config.keystrokes.enabled), cursorRing: feature(store.config.ring.alwaysOn)),
+            settings: settings)
+    }
+}

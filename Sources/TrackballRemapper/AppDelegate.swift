@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var snapshotOverlayPath: String?
     /// With `--preview`: aim at `menubar` (always has distinctive text) instead of following the pointer.
     var previewAtMenuBar = false
+    private var automation: AutomationExecutor?
     /// `--selftest`: run the action self-test (see `SelfTest`), then quit.
     var runSelfTest = false
     /// `--demo-gesture <png>`: start a gesture, roll up then right, capture the screen, quit.
@@ -125,6 +126,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.ensurePointerAttached()   // never start with a pointer left detached by a crash
         engine.onFlash = { [weak self] text in self?.flash(text) }
         SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
+
+        // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
+        let executor = AutomationExecutor(store: store, engine: engine, flash: { [weak self] text in self?.flash(text) })
+        automation = executor
+        AutomationService.shared.execute = { invocation in executor.run(invocation) }
+        AutomationService.shared.snapshot = { executor.state() }
+        AutomationService.shared.start()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         refreshMenuBarIcon()
@@ -563,7 +571,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return true
     }
 
+    /// A perch:// link (the "perch" scheme is in Info.plist): run it if the two switches in Settings allow it.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        for url in urls { MainActor.assumeIsolated { automation?.open(link: url) } }
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        AutomationService.shared.stop()
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         KeepAwakeService.shared.shutdown()

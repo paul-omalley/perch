@@ -1,0 +1,141 @@
+# Perch automation (the contract Mac, Windows, the `perch` tool and the Stream Deck plugin share)
+
+Perch runs a small local control server. Everything else (the `perch` command-line tool, `perch://` links, Apple Shortcuts, Power Automate Desktop, the Stream Deck plugin) is a front door onto it. Mac and Windows speak exactly the same protocol.
+
+## Discovery file
+
+`automation.json`, written when Perch starts and removed when it quits (a stale one is detected with `pid`):
+
+```json
+{ "port": 47615, "token": "<64 hex characters>", "pid": 1234, "version": "1.14.0", "platform": "mac" }
+```
+
+- Mac: `~/Library/Application Support/TrackballRemapper/automation.json`, mode 0600.
+- Windows: `Paths.DataDir\automation.json` (`%APPDATA%\TrackballRemapper` or wherever Perch keeps `config.json`), readable by the user only.
+- The token is 32 random bytes as hex, made on first run and kept in a private file beside it (`automation.token`, same permissions) so it stays the same between runs. It is a per-machine secret: never synced, never in a backup, never logged. "Make a new token" in Settings replaces it.
+- Port: 47615 if free, otherwise any free port. The file always says which.
+
+## Server
+
+HTTP/1.1 on `127.0.0.1` only (never another interface). JSON bodies, UTF-8.
+
+| Request | Auth | What it does |
+|:--|:--|:--|
+| `GET /ping` | none | `{"app":"Perch","version":"1.14.0","platform":"mac"}` |
+| `GET /v1/state` | token | the state snapshot below |
+| `GET /v1/commands` | token | the list of commands (id, title, safety, args, summary) |
+| `POST /v1/command` | token | run one command |
+
+Auth is `Authorization: Bearer <token>`. No or wrong token: `401 {"ok":false,"error":"..."}`. A request whose `Host` header is not `127.0.0.1:<port>` or `localhost:<port>` is refused (`403`), and a request with an `Origin` header is refused too, so a web page cannot talk to it.
+
+`POST /v1/command` body: `{"command":"keep-awake.on","args":{"minutes":30}}`. Reply:
+
+```json
+{ "ok": true, "message": "Keep Awake on for 30 minutes", "state": { ... } }
+{ "ok": false, "error": "That is not a time Perch understands." }
+```
+
+A `setting.get` reply also carries the setting as `"value"` (a JSON string, number or boolean), for example `{"ok":true,"message":"scroll.direction is natural","value":"natural"}`. The `perch` tool prints that value alone.
+
+HTTP status: 200 ok, 400 bad command or arguments, 401 no token, 403 refused, 404 unknown path, 500 failed. Commands run on the app's main thread; the reply is sent after they finish.
+
+## State
+
+```json
+{
+  "app": "Perch", "version": "1.14.0", "platform": "mac", "paused": false,
+  "features": {
+    "keepAwake":   { "on": true, "detail": "until 5:00 pm, 2:10:00 left", "endsAt": "2026-10-23T17:00:00+11:00" },
+    "focusDim":    { "on": false },
+    "hideDesktop": { "on": false },
+    "mirror":      { "on": false },
+    "keystrokes":  { "on": true },
+    "cursorRing":  { "on": true }
+  },
+  "settings": { "scroll.direction": "natural", "scroll.smooth": true }
+}
+```
+
+`endsAt` is an ISO 8601 time with offset, or `null` for no end. `detail` is the same words the menu shows (empty when off). Clients poll `/v1/state` about once a second.
+
+## Commands
+
+A command id is `<feature>.<verb>`. Arguments are a JSON object. Each command has a safety tier:
+
+- **safe**: harmless toggles. Allowed from the server (with the token) and from `perch://` links (when links are on, which is the default).
+- **guarded**: can send keystrokes, launch things or change settings that matter. Allowed from the server with the token. Refused from `perch://` links unless "Let links run any command" is switched on in Settings (off by default).
+
+| Command | Args | Tier | Does |
+|:--|:--|:--|:--|
+| `keep-awake.on` | none, or one of `minutes` (number), `until` (typed time, e.g. `5pm`, `17:30`), `app` (name of an open app) | safe | turn Keep Awake on (for the usual time with no args) |
+| `keep-awake.off` | | safe | turn it off |
+| `keep-awake.toggle` | | safe | on (usual time) or off |
+| `focus-dim.on` / `.off` / `.toggle` | | safe | Focus Dim |
+| `hide-desktop.on` / `.off` / `.toggle` | | safe | Hide Desktop |
+| `mirror.on` / `.off` / `.toggle` | | safe | Mirror |
+| `keystrokes.on` / `.off` / `.toggle` | | safe | Keystrokes |
+| `cursor-ring.on` / `.off` / `.toggle` | | safe | the cursor ring (always on) |
+| `perch.pause` / `.resume` / `.toggle` | | safe | pause every remap and effect |
+| `setting.get` | `key` | safe | read a setting from the list below |
+| `setting.set` | `key`, `value` | safe for the keys below | change a setting |
+| `action.run` | `id` (an action id from the catalogue, e.g. `snapLeft`) | guarded | run any button action |
+| `macro.run` | `id` (a macro id or name) | guarded | run a macro |
+
+A command that is already in the asked state is not an error: `focus-dim.on` when it is on says `"message": "Focus Dim is already on"`, `ok: true`.
+
+### Settings reachable by `setting.get` and `setting.set` (all safe)
+
+| Key | Values | Meaning |
+|:--|:--|:--|
+| `scroll.direction` | `natural`, `traditional`, `system` | the shared wheel direction mice start from |
+| `scroll.smooth` | `true` or `false` (also `on`/`off`) | shared smooth scrolling |
+| `pointer.slowFactor` | number 0.1 to 1 | slow pointer speed |
+| `keep-awake.allowScreenSaver` | bool | let the screen saver start |
+| `focus-dim.mode` | `activeWindow`, `allWindows` | what Focus Dim keeps bright |
+| `focus-dim.strength` | number 0.1 to 0.95 | how dark |
+| `keystrokes.sound` | bool | keyboard sounds on or off |
+| `keystrokes.volume` | number 0 to 1 | keyboard sound volume |
+
+Anything not listed is refused with `ok:false` and `"error": "Unknown setting"`. Bindings, macros, passwords, sync and backup settings are never reachable.
+
+## `perch://` links
+
+`perch://<feature>/<verb>?<args>` is the command `<feature>.<verb>` with the query as arguments. Numbers and `true`/`false`/`on`/`off` become numbers and booleans; anything else stays text.
+
+- `perch://keep-awake/on?minutes=30`, `perch://keep-awake/on?until=5pm`, `perch://keep-awake/on?app=Keynote`, `perch://focus-dim/toggle`
+- `perch://setting/set?key=scroll.direction&value=natural`
+- `perch://action/run?id=snapLeft` (guarded: refused unless links may run any command)
+
+Links need no token (the app being asked is the proof). Settings has two switches, both kept per computer and not synced: "Allow perch:// links" (on by default; safe commands only) and "Let links run any command" (off by default). A refused link shows a short notice.
+
+## The `perch` tool
+
+A small program, `perch` (Mac: inside the app bundle at `Contents/Resources/bin/perch`; Windows: `perch.exe` next to Perch). It reads `automation.json`, calls the server and prints the result.
+
+```
+perch keep-awake on --minutes 30
+perch keep-awake on --until 5pm
+perch keep-awake on --app Keynote
+perch keep-awake off
+perch focus-dim toggle
+perch set scroll.direction natural        # setting.set
+perch get scroll.smooth                   # setting.get
+perch action snapLeft                     # action.run
+perch macro "Morning setup"               # macro.run
+perch state                               # the state JSON
+perch commands                            # the command list
+perch ping
+```
+
+- `perch <feature> <verb> [--name value ...]` becomes the command `<feature>.<verb>`. Flags become arguments (typed as above). `--json` prints the raw reply.
+- Output: the `message` (or the value for `get`), one line. Errors go to stderr.
+- Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 Perch is not running (no `automation.json` or nothing answered), 4 not authorised.
+- `--launch` starts Perch if it is not running and waits up to 10 seconds.
+
+## Settings (per computer, not synced)
+
+An Automation page: "Allow automation" (the server; on by default), "Allow perch:// links" (on), "Let links run any command" (off), the port, a button to copy the token, "Make a new token", the path of the `perch` tool with a copy button, and a short list of example commands. Turning "Allow automation" off stops the server and removes `automation.json`.
+
+## Stream Deck plugin
+
+A Node.js plugin (Stream Deck SDK, Node 20) that works on Mac and Windows. It reads `automation.json` (path per platform), polls `/v1/state` about every second, and sends commands to `/v1/command`. Actions: Keep Awake (toggle, with a setting for minutes or until), Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring, Pause Perch, Scroll Direction (cycles), Smooth Scrolling, Run Action (action id), and a generic Perch Command (command id and a JSON arguments box). Each toggle shows on and off artwork from the state, and Keep Awake can show the time left as the title.

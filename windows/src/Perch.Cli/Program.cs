@@ -1,0 +1,37 @@
+using System.Diagnostics;
+using Perch.Pointer.Core;
+
+namespace Perch.Cli;
+
+/// <summary>The perch tool. All of the work is in <see cref="AutomationCli"/> (tested); this finds Perch's data folder and can start Perch for --launch.</summary>
+internal static class Program
+{
+    private static async Task<int> Main(string[] args)
+    {
+        // PERCH_AUTOMATION_DIR lets a test or a portable setup point at another folder.
+        var dir = Environment.GetEnvironmentVariable("PERCH_AUTOMATION_DIR");
+        if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Perch");
+        var options = new AutomationCliOptions(dir, Launch: LaunchPerch);
+        return await AutomationCli.RunAsync(args, Console.Out, Console.Error, options);
+    }
+
+    /// <summary>Start Perch.exe: one folder up from this tool (it is in the cli folder), or the program perch:// links run. It opens in the tray with no window.</summary>
+    private static bool LaunchPerch()
+    {
+        try
+        {
+            var toolFolder = AppContext.BaseDirectory.TrimEnd('\\', '/');
+            string? protocolCommand = null;
+            if (OperatingSystem.IsWindows())
+            {
+                using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Classes\perch\shell\open\command");
+                protocolCommand = key?.GetValue("") as string;
+            }
+            var exe = AutomationCli.FindPerchExe(toolFolder, protocolCommand, File.Exists);
+            if (exe == null) return false;
+            Process.Start(new ProcessStartInfo(exe) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(exe) })?.Dispose();
+            return true;
+        }
+        catch (Exception) { return false; }
+    }
+}

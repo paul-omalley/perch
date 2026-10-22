@@ -1,5 +1,6 @@
 using System.Windows;
 using Perch.Platform;
+using Perch.Windows.Control;
 using Perch.Windows.Engine;
 using Perch.Windows.Shell;
 using Perch.Windows.Tray;
@@ -19,6 +20,12 @@ internal sealed class App : Application
 
     /// <summary>Set by a second launch; the first instance opens its window when it fires.</summary>
     public static EventWaitHandle? ShowSignal { get; set; }
+
+    /// <summary>A perch:// link this Perch was started to run (it runs once everything is up).</summary>
+    public static string? PendingLink { get; set; }
+
+    /// <summary>The control server and the link door; null until Perch has started normally.</summary>
+    public AutomationService? Automation { get; private set; }
 
     public App(string configPath)
     {
@@ -88,6 +95,13 @@ internal sealed class App : Application
     private void StartNormally()
     {
         tray = new TrayIcon(engine!, ShowMain, Quit);
+        Automation = new AutomationService(engine!);
+        Automation.Apply();
+        if (PendingLink is { } link)
+        {
+            PendingLink = null;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => _ = Automation.RunLinkAsync(link)));
+        }
         if (Environment.GetCommandLineArgs().Contains("--show")) ShowMain();
         Log.Info("Perch is running");
     }
@@ -143,6 +157,7 @@ internal sealed class App : Application
     {
         if (shutDown) return;
         shutDown = true;
+        try { Automation?.Dispose(); } catch (Exception e) { Log.Error("Automation did not stop cleanly", e); }
         try { features?.Stop(); } catch (Exception e) { Log.Error("Features did not stop cleanly", e); }
         try { engine?.Dispose(); } catch (Exception e) { Log.Error("Shutdown failed", e); }
     }
@@ -150,6 +165,7 @@ internal sealed class App : Application
     /// <summary>Called from the crash handler: put the drivers and devices back as they were.</summary>
     public void EmergencyStop()
     {
+        try { Automation?.Dispose(); } catch { }
         try { features?.Stop(); } catch { }
         try { engine?.Dispose(); } catch { }
     }

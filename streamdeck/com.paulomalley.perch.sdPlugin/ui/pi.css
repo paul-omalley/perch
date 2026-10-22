@@ -1,0 +1,8 @@
+body { font: 13px -apple-system, "Segoe UI", sans-serif; color: #d8d8d8; background: #2d2d2d; margin: 12px; }
+h1 { font-size: 13px; margin: 0 0 10px; color: #fff; }
+.row { display: flex; align-items: center; margin: 6px 0; }
+.row label { width: 112px; color: #a8a8a8; flex: none; }
+.row input, .row select, .row textarea { flex: 1; min-width: 0; background: #1e1e1e; color: #fff; border: 1px solid #4a4a4a; border-radius: 3px; padding: 4px 6px; font: inherit; }
+.row textarea { min-height: 54px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+.hidden { display: none; }
+.note { color: #8a8a8a; margin-top: 12px; line-height: 1.4; }

@@ -3,13 +3,19 @@
 # Usage: tools/package.sh [version]     Output: dist/Perch-Windows-<version>.zip
 set -e
 cd "$(dirname "$0")/.."
-VERSION="${1:-1.13.0}"
+VERSION="${1:-1.14.0}"
 dotnet test Perch.sln
 rm -rf dist/stage && mkdir -p dist/stage/"Perch for Windows"
 dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o dist/stage/"Perch for Windows"
+# The perch command-line tool: a small trimmed single file (about 14 MB) in a cli folder inside the install folder. It must NOT sit beside
+# Perch.exe: Windows file names are not case sensitive, so perch.exe would replace Perch.exe.
+rm -rf dist/cli
+dotnet publish src/Perch.Cli -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -p:TrimmerSingleWarn=true -p:Version="$VERSION" -o dist/cli
+mkdir -p dist/stage/"Perch for Windows"/cli
+cp dist/cli/perch.exe dist/stage/"Perch for Windows"/cli/perch.exe
 cp package/README.txt package/*.cmd dist/stage/"Perch for Windows"/
 mkdir -p dist/stage/"Perch for Windows"/docs
-for f in pointer logitech keyboards sync devices touchpad macros; do [ -f docs/$f.md ] && cp docs/$f.md dist/stage/"Perch for Windows"/docs/; done
+for f in pointer logitech keyboards sync devices touchpad macros automation; do [ -f docs/$f.md ] && cp docs/$f.md dist/stage/"Perch for Windows"/docs/; done
 if [ -f "$HOME/Library/Application Support/TrackballRemapper/config.json" ]; then
   cp "$HOME/Library/Application Support/TrackballRemapper/config.json" dist/stage/"Perch for Windows"/config.seed.json
 fi

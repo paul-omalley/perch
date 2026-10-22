@@ -28,6 +28,9 @@ BIN="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-p
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN" "$APP/Contents/MacOS/TrackballRemapper"
+# The `perch` command-line tool (automation: docs/perch-automation.md).
+mkdir -p "$APP/Contents/Resources/bin"
+cp "$(dirname "$BIN")/perch" "$APP/Contents/Resources/bin/perch"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 # ELECOM artwork for the settings window (personal use only; kept in the private repository).

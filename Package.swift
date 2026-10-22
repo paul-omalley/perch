@@ -6,6 +6,7 @@ let package = Package(
     platforms: [.macOS("26.0")],
     products: [
         .executable(name: "TrackballRemapper", targets: ["TrackballRemapper"]),
+        .executable(name: "perch", targets: ["perch"]),
     ],
     targets: [
         // Pure logic: activation gate, HID report parsing, config, geometry.
@@ -18,6 +19,13 @@ let package = Package(
         .executableTarget(
             name: "TrackballRemapper",
             dependencies: ["RemapperCore"],
+            swiftSettings: [.swiftLanguageMode(.v5)]
+        ),
+        // The `perch` command-line tool: talks to the running app (docs/perch-automation.md).
+        .executableTarget(
+            name: "perch",
+            dependencies: ["RemapperCore"],
+            path: "Sources/PerchCLI",
             swiftSettings: [.swiftLanguageMode(.v5)]
         ),
         .testTarget(
