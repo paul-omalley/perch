@@ -20,6 +20,19 @@ public class AutomationTests
     private static AutomationInvocation? Words(params string[] args) => Automation.FromArguments(args);
 
     [Fact]
+    public void IndependentKeyboardControlsAreDiscoverable()
+    {
+        foreach (var command in new[] { "key-caps.on", "key-caps.off", "key-caps.toggle", "key-sound.on", "key-sound.off", "key-sound.toggle" })
+            Assert.Contains(Automation.Commands, c => c.Id == command);
+        Assert.Equal("Key Caps on", Automation.Commands.First(c => c.Id == "key-caps.on").Title);
+        Assert.Equal("Keyboard Sound on", Automation.Commands.First(c => c.Id == "key-sound.on").Title);
+        Assert.Equal(AutomationSafety.Safe, Automation.SafetyOf("key-caps.toggle"));
+        var (value, error) = Automation.CheckedSetting("keystrokes.showKeys", JsonValue.Create(true));
+        Assert.Null(error);
+        Assert.Equal(true, value!.GetValue<bool>());
+    }
+
+    [Fact]
     public void LinksBecomeCommands()
     {
         Assert.Equal(Inv("keep-awake.on", ("minutes", N(30))), Automation.FromUrl("perch://keep-awake/on?minutes=30"));

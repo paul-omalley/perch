@@ -2,3 +2,4 @@ node_modules/
 com.paulomalley.perch.sdPlugin/node_modules/
 *.streamDeckPlugin
 dist/
+com.paulomalley.perch.sdPlugin/logs/

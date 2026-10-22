@@ -1,13 +1,18 @@
 import AppKit
+import RemapperCore
 import ApplicationServices
 
 /// Moves and resizes the front window of the front app through the Accessibility API, which
 /// Perch already needs for remapping. Coordinates here are Accessibility's: points, origin at
 /// the top left of the main display, y growing downwards.
 enum WindowManager {
-    enum Layout: String, CaseIterable {
-        case leftHalf, rightHalf, topHalf, bottomHalf, maximise, centre, nextDisplay
+    typealias Layout = WindowLayout
+    private struct SavedFrame {
+        let window: AXUIElement
+        let original: CGRect
+        var last: CGRect
     }
+    private static var savedFrames: [SavedFrame] = []
 
     /// Returns a short message for the on-screen flash, or nil when it worked quietly.
     @discardableResult
@@ -23,26 +28,41 @@ enum WindowManager {
         let area = visible[index]
 
         let target: CGRect
-        switch layout {
-        case .leftHalf:   target = CGRect(x: area.minX, y: area.minY, width: area.width / 2, height: area.height)
-        case .rightHalf:  target = CGRect(x: area.midX, y: area.minY, width: area.width / 2, height: area.height)
-        case .topHalf:    target = CGRect(x: area.minX, y: area.minY, width: area.width, height: area.height / 2)
-        case .bottomHalf: target = CGRect(x: area.minX, y: area.midY, width: area.width, height: area.height / 2)
-        case .maximise:   target = area
-        case .centre:
-            let w = min(current.width, area.width), h = min(current.height, area.height)
-            target = CGRect(x: area.midX - w / 2, y: area.midY - h / 2, width: w, height: h)
-        case .nextDisplay:
+        let saved = savedFrames.firstIndex { CFEqual($0.window, window) }
+        if layout == .restoreWindow {
+            guard let saved else { return "No previous window size to restore" }
+            target = savedFrames[saved].original
+        } else if layout == .nextDisplay || layout == .previousDisplay {
             guard visible.count > 1 else { return "Only one display" }
-            let next = visible[(index + 1) % visible.count]
-            // Keep the same place and share of the screen.
+            let direction = layout == .nextDisplay ? 1 : -1
+            let next = visible[(index + direction + visible.count) % visible.count]
             let rx = (current.minX - area.minX) / area.width, ry = (current.minY - area.minY) / area.height
-            let rw = current.width / area.width, rh = current.height / area.height
             target = CGRect(x: next.minX + rx * next.width, y: next.minY + ry * next.height,
-                            width: rw * next.width, height: rh * next.height)
+                            width: current.width / area.width * next.width, height: current.height / area.height * next.height)
+        } else {
+            guard let calculated = layout.target(in: area, current: current) else { return "Unknown layout" }
+            target = calculated
+        }
+        // Retain the original frame across a sequence of layout actions. A manual move starts a new sequence.
+        if layout != .restoreWindow {
+            if let saved, approximatelyEqual(current, savedFrames[saved].last) {
+                savedFrames[saved].last = target
+            } else {
+                if let saved { savedFrames.remove(at: saved) }
+                savedFrames.append(SavedFrame(window: window, original: current, last: target))
+                if savedFrames.count > 50 { savedFrames.removeFirst() }
+            }
         }
         set(window, to: target)
+        if let index = savedFrames.firstIndex(where: { CFEqual($0.window, window) }) {
+            if layout == .restoreWindow { savedFrames.remove(at: index) }
+            else { savedFrames[index].last = frame(of: window) ?? target }
+        }
         return nil
+    }
+
+    private static func approximatelyEqual(_ a: CGRect, _ b: CGRect) -> Bool {
+        abs(a.minX - b.minX) < 2 && abs(a.minY - b.minY) < 2 && abs(a.width - b.width) < 2 && abs(a.height - b.height) < 2
     }
 
     // MARK: Accessibility plumbing

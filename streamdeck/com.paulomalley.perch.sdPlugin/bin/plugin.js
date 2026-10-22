@@ -8,7 +8,7 @@ import { GLYPH_NAMES, dataUrl, keySvg } from "./icons.js";
 const client = new PerchClient();
 let latest = null;                                   // the last state from Perch, or null while it cannot be reached
 const buttons = new Map();                           // action id -> { action, kind, settings, shown }
-const GLYPH_FOR = { keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
+const GLYPH_FOR = { keyCaps: "keystrokes", keySound: "keystrokes", keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
                     cursorRing: "cursorRing", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command" };
 for (const g of Object.values(GLYPH_FOR)) if (!GLYPH_NAMES.includes(g)) throw new Error(`No drawing for ${g}`);
 

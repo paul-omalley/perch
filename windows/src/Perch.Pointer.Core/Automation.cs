@@ -139,12 +139,12 @@ public static class Automation
     public const int DefaultPort = 47615;
 
     /// <summary>The features with on, off and toggle, by their name in a command.</summary>
-    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring" };
+    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound" };
 
     private static readonly Dictionary<string, string> ToggleTitles = new()
     {
         ["keep-awake"] = "Keep Awake", ["focus-dim"] = "Focus Dim", ["hide-desktop"] = "Hide Desktop", ["mirror"] = "Mirror",
-        ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring",
+        ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring", ["key-caps"] = "Key Caps", ["key-sound"] = "Keyboard Sound",
     };
 
     public static readonly IReadOnlyList<AutomationCommandInfo> Commands = BuildCommands();
@@ -185,6 +185,7 @@ public static class Automation
         ("keep-awake.allowScreenSaver", AutomationSettingKind.Boolean, "Let the screen saver start while Keep Awake is on"),
         ("focus-dim.mode", AutomationSettingKind.Choice("activeWindow", "allWindows"), "What Focus Dim keeps bright"),
         ("focus-dim.strength", AutomationSettingKind.Range(0.1, 0.95), "How dark Focus Dim is"),
+        ("keystrokes.showKeys", AutomationSettingKind.Boolean, "Show key caps on screen"),
         ("keystrokes.sound", AutomationSettingKind.Boolean, "Keyboard sounds on or off"),
         ("keystrokes.volume", AutomationSettingKind.Range(0, 1), "Keyboard sound volume"),
     };

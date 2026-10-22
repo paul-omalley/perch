@@ -15,7 +15,7 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
@@ -62,10 +62,31 @@ enum SystemActions {
 
         case "snapLeft": snap(.leftHalf)
         case "snapRight": snap(.rightHalf)
+        case "firstTwoThirds": snap(.firstTwoThirds)
+        case "lastThird": snap(.lastThird)
         case "snapTop": snap(.topHalf)
         case "snapBottom": snap(.bottomHalf)
         case "maximise": snap(.maximise)
         case "centreWindow": snap(.centre)
+        case "centreHalf": snap(.centreHalf)
+        case "topLeft": snap(.topLeft)
+        case "topRight": snap(.topRight)
+        case "bottomLeft": snap(.bottomLeft)
+        case "bottomRight": snap(.bottomRight)
+        case "firstThird": snap(.firstThird)
+        case "centreThird": snap(.centreThird)
+        case "centreTwoThirds": snap(.centreTwoThirds)
+        case "lastTwoThirds": snap(.lastTwoThirds)
+        case "almostMaximise": snap(.almostMaximise)
+        case "maximiseHeight": snap(.maximiseHeight)
+        case "restoreWindow": snap(.restoreWindow)
+        case "makeSmaller": snap(.makeSmaller)
+        case "makeLarger": snap(.makeLarger)
+        case "moveLeft": snap(.moveLeft)
+        case "moveRight": snap(.moveRight)
+        case "moveUp": snap(.moveUp)
+        case "moveDown": snap(.moveDown)
+        case "previousDisplay": snap(.previousDisplay)
         case "nextDisplay": snap(.nextDisplay)
 
         default:

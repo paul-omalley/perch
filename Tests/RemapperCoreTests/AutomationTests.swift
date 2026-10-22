@@ -6,6 +6,13 @@ import Testing
 struct AutomationTests {
     private func inv(_ args: [String]) -> AutomationInvocation? { Automation.fromArguments(args) }
 
+    @Test func independentKeyboardControlsAreDiscoverable() {
+        for command in ["key-caps.on", "key-caps.off", "key-caps.toggle", "key-sound.on", "key-sound.off", "key-sound.toggle"] {
+            #expect(Automation.commands.contains { $0.id == command })
+        }
+        #expect(Automation.checkedSetting(key: "keystrokes.showKeys", value: .bool(true)) == .success(.bool(true)))
+    }
+
     @Test func linksBecomeCommands() {
         let a = Automation.fromURL(URL(string: "perch://keep-awake/on?minutes=30")!)
         #expect(a == AutomationInvocation(command: "keep-awake.on", args: ["minutes": .number(30)]))

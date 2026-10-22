@@ -139,3 +139,15 @@ An Automation page: "Allow automation" (the server; on by default), "Allow perch
 ## Stream Deck plugin
 
 A Node.js plugin (Stream Deck SDK, Node 20) that works on Mac and Windows. It reads `automation.json` (path per platform), polls `/v1/state` about every second, and sends commands to `/v1/command`. Actions: Keep Awake (toggle, with a setting for minutes or until), Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring, Pause Perch, Scroll Direction (cycles), Smooth Scrolling, Run Action (action id), and a generic Perch Command (command id and a JSON arguments box). Each toggle shows on and off artwork from the state, and Keep Awake can show the time left as the title.
+
+## Independent keyboard controls (Mac)
+
+`key-caps.on/off/toggle` controls visible key caps and `key-sound.on/off/toggle` controls keyboard sounds. Turning either on enables the Keystrokes master switch; turning either off only disables that component. The other component preference is preserved. `keystrokes.showKeys` is also available through setting.get/set and the state snapshot. The dedicated Stream Deck Key Caps and Keyboard Sound buttons show effective state (master enabled AND the corresponding component enabled). These commands are currently implemented on Mac.
+
+## Expanded Mac window layouts
+
+The action catalogue now includes `firstThird`, `centreThird`, `lastThird`, `firstTwoThirds`, `centreTwoThirds`, `lastTwoThirds`, `centreHalf`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`, `almostMaximise`, `maximiseHeight`, `restoreWindow`, `makeSmaller`, `makeLarger`, `moveLeft`, `moveRight`, `moveUp`, `moveDown`, and `previousDisplay`, alongside the existing halves, `maximise`, `centreWindow` and `nextDisplay`. Use the Stream Deck Run Action button or `perch action <id>`.
+
+Layouts use the visible frame of the display containing most of the active window, excluding the menu bar and Dock. Almost Maximise is centred at 95% width and 95% height. Resize and nudge increments are 5% of the display dimensions. Restore retains the frame before a sequence of Perch layout actions; a manual reposition starts a new sequence. History is local to the running app and bounded to 50 windows. Application minimum sizes can constrain the requested geometry.
+
+These additions were compared with the installed SuperCmd action identifiers. They do not claim exact SuperCmd behavioural parity: its distinct Fill/Zoom commands and moving a window to another Space are not newly implemented here. Existing Perch Maximise and Full Screen remain available. Windows support is unchanged.

@@ -8,7 +8,7 @@ namespace Perch.Core.Tests;
 public class CatalogTests
 {
     [Fact]
-    public void CatalogMatchesTheMacCount() => Assert.Equal(118, ActionCatalog.Entries.Count);
+    public void CatalogMatchesTheMacCount() => Assert.Equal(139, ActionCatalog.Entries.Count);
 
     [Fact]
     public void IdsAreUnique() =>
@@ -52,6 +52,7 @@ public class CatalogTests
     public void TheSystemActionsInThePlanAreKnownHelpers()
     {
         var known = new HashSet<string> { "centreWindow", "typeDate", "typeDateTime", "typeDateLong", "toggleDarkMode", "lock", "sleepDisplay", "screenSaver" };
+        known.UnionWith(WindowLayouts.ByActionId.Keys);                       // the window layouts Perch does itself (WindowLayoutRunner)
         Assert.True(WindowsTable.HelperNames.ToHashSet().SetEquals(known));
     }
 

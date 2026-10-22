@@ -64,8 +64,8 @@ public enum Automation {
     public static let defaultPort = 47615
 
     /// The features with on, off and toggle, by their name in a command.
-    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring"]
-    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring"]
+    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound"]
+    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound"]
 
     public static let commands: [AutomationCommandInfo] = {
         var list: [AutomationCommandInfo] = []
@@ -105,6 +105,7 @@ public enum Automation {
         ("keep-awake.allowScreenSaver", .bool, "Let the screen saver start while Keep Awake is on"),
         ("focus-dim.mode", .choice(["activeWindow", "allWindows"]), "What Focus Dim keeps bright"),
         ("focus-dim.strength", .number(0.1...0.95), "How dark Focus Dim is"),
+        ("keystrokes.showKeys", .bool, "Show key caps on screen"),
         ("keystrokes.sound", .bool, "Keyboard sounds on or off"),
         ("keystrokes.volume", .number(0...1), "Keyboard sound volume"),
     ]

@@ -79,6 +79,8 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "hide-desktop": return Toggle("Hide Desktop", verb, PointerFeature.DesktopHidden, PointerFeature.SetHideDesktop, () => PointerFeature.DesktopHidden);
             case "mirror": return Toggle("Mirror", verb, PointerFeature.MirrorOn, PointerFeature.SetMirror, () => PointerFeature.MirrorOn);
             case "keystrokes": return Toggle("Keystrokes", verb, PointerFeature.KeystrokesOn, PointerFeature.SetKeystrokes, () => PointerFeature.KeystrokesOn);
+            case "key-caps": return KeyboardPart("Key Caps", verb, k => k.ShowKeys, (k, on) => k.ShowKeys = on);
+            case "key-sound": return KeyboardPart("Keyboard Sound", verb, k => k.SoundEnabled, (k, on) => k.SoundEnabled = on);
             case "cursor-ring": return Toggle("Cursor ring", verb, PointerFeature.CursorRingOn, PointerFeature.SetCursorRing, () => PointerFeature.CursorRingOn);
             case "perch": return Pause(verb);
             case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
@@ -94,6 +96,21 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         if (want == null) return AutomationResult.Bad($"{name} has no \"{verb}\".");
         if (want == isOn) return AutomationResult.Done($"{name} is already {(isOn ? "on" : "off")}");
         set(want.Value);
+        return AutomationResult.Done($"{name} {(want.Value ? "on" : "off")}");
+    }
+
+    /// Key caps and keyboard sounds on their own. On means the Keystrokes master switch is on and this part is on; turning one on turns the
+    /// master switch on, turning one off leaves the master switch and the other part alone.
+    private AutomationResult KeyboardPart(string name, string verb, Func<KeystrokeSettings, bool> part, Action<KeystrokeSettings, bool> set)
+    {
+        var k = PointerConfig.Keystrokes(engine.Config);
+        var isOn = k.Enabled && part(k);
+        var want = verb switch { "on" => true, "off" => false, "toggle" => !isOn, _ => (bool?)null };
+        if (want == null) return AutomationResult.Bad($"{name} has no \"{verb}\".");
+        if (want == isOn) return AutomationResult.Done($"{name} is already {(isOn ? "on" : "off")}");
+        var copy = PointerConfig.Copy(engine.Config);
+        PointerConfig.UpdateKeystrokes(copy, s => { set(s, want.Value); if (want.Value) s.Enabled = true; });
+        engine.UpdateConfig(copy);
         return AutomationResult.Done($"{name} {(want.Value ? "on" : "off")}");
     }
 
@@ -177,6 +194,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         "keep-awake.allowScreenSaver" => JsonValue.Create(PointerConfig.KeepAwake(c).AllowScreenSaver),
         "focus-dim.mode" => JsonValue.Create(PointerConfig.Desktop(c).DimMode == DimMode.ActiveWindow ? "activeWindow" : "allWindows"),
         "focus-dim.strength" => JsonValue.Create(PointerConfig.Desktop(c).DimStrength),
+        "keystrokes.showKeys" => JsonValue.Create(PointerConfig.Keystrokes(c).ShowKeys),
         "keystrokes.sound" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundEnabled),
         "keystrokes.volume" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundVolume),
         _ => null,
@@ -222,6 +240,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "keep-awake.allowScreenSaver": PointerConfig.UpdateKeepAwake(copy, k => k.AllowScreenSaver = value.GetValue<bool>()); break;
             case "focus-dim.mode": PointerConfig.UpdateDesktop(copy, d => d.DimMode = value.GetValue<string>() == "activeWindow" ? DimMode.ActiveWindow : DimMode.AllWindowsOfActiveApp); break;
             case "focus-dim.strength": PointerConfig.UpdateDesktop(copy, d => d.DimStrength = value.GetValue<double>()); break;
+            case "keystrokes.showKeys": PointerConfig.UpdateKeystrokes(copy, k => k.ShowKeys = value.GetValue<bool>()); break;
             case "keystrokes.sound": PointerConfig.UpdateKeystrokes(copy, k => k.SoundEnabled = value.GetValue<bool>()); break;
             case "keystrokes.volume": PointerConfig.UpdateKeystrokes(copy, k => k.SoundVolume = value.GetValue<double>()); break;
             default: return AutomationResult.Bad($"Unknown setting \"{key}\".");

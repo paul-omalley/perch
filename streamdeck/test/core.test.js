@@ -231,3 +231,17 @@ test("refreshNow asks straight away", async () => {
     assert.equal(count, before + 1);
   } finally { poller.stop(); await mock.stop(); }
 });
+
+test('key caps and sound reflect their own setting and the master switch', () => {
+  const state = { features: { keystrokes: { on: true } }, settings: { 'keystrokes.showKeys': true, 'keystrokes.sound': false } };
+  assert.equal(viewFor('keyCaps', state).state, 1);
+  assert.equal(viewFor('keySound', state).state, 0);
+  state.settings['keystrokes.showKeys'] = false;
+  state.settings['keystrokes.sound'] = true;
+  assert.equal(viewFor('keyCaps', state).state, 0);
+  assert.equal(viewFor('keySound', state).state, 1);
+  state.features.keystrokes.on = false;
+  assert.equal(viewFor('keySound', state).state, 0);
+  assert.deepEqual(commandFor('keyCaps'), { command: 'key-caps.toggle', args: {} });
+  assert.deepEqual(commandFor('keySound'), { command: 'key-sound.toggle', args: {} });
+});

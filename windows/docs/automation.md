@@ -40,3 +40,11 @@ Stream Deck: install the Perch plugin (`streamdeck/` in the repository); it read
 ## Not run on a real PC yet
 
 The server, the registry registration, the named pipe, the Settings page and the PATH button have only been built and tested on a Mac (the server, the tool and the link rules are unit-tested there, and the trimmed single-file tool was run against a live server). Try `perch ping`, a `perch://` link from the Run box (Win+R), and the Stream Deck buttons on the PC.
+
+## Key caps and keyboard sounds on their own
+
+`key-caps.on/off/toggle` and `key-sound.on/off/toggle` control the on-screen key caps and the keyboard sounds separately (the Stream Deck plugin has a key for each). Turning either on also turns the Keystrokes master switch on; turning either off switches off only that part. A part counts as "on" when the master switch is on and that part is on. The settings `keystrokes.showKeys` (key caps) and `keystrokes.sound` can be read and changed with `perch get` and `perch set`. The Mac also has extra window-layout actions (thirds, quarters, nudge and resize) that Windows does not.
+
+## Window layouts (Windows)
+
+The Mac's extra window actions also work on Windows, through `action.run` and any button: `firstThird`, `centreThird`, `lastThird`, `firstTwoThirds`, `centreTwoThirds`, `lastTwoThirds`, `centreHalf`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`, `almostMaximise`, `maximiseHeight`, `makeSmaller`, `makeLarger`, `moveLeft`, `moveRight`, `moveUp`, `moveDown`, `previousDisplay` and `restoreWindow`. Perch places the foreground window in the usable area (without the taskbar) of the display it is mostly on, restores a maximised window first, ignores the invisible resize borders so the edges you see line up, and `restoreWindow` goes back to where the window was before a run of layout actions. The older `snapLeft`, `snapRight`, `snapTop`, `snapBottom`, `maximise` and `nextDisplay` stay on the Windows snap keys.

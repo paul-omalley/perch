@@ -136,6 +136,8 @@ export class StatePoller {
  * `feature` is the name in state.features, `prefix` the command prefix (keep-awake.toggle).
  */
 export const KINDS = {
+  keyCaps: { id: "com.paulomalley.perch.keycaps", label: "Key Caps", prefix: "key-caps" },
+  keySound: { id: "com.paulomalley.perch.keysound", label: "Keyboard Sound", prefix: "key-sound" },
   keepAwake:   { id: "com.paulomalley.perch.keepawake",   label: "Keep Awake",   feature: "keepAwake",   prefix: "keep-awake" },
   focusDim:    { id: "com.paulomalley.perch.focusdim",    label: "Focus Dim",    feature: "focusDim",    prefix: "focus-dim" },
   hideDesktop: { id: "com.paulomalley.perch.hidedesktop", label: "Hide Desktop", feature: "hideDesktop", prefix: "hide-desktop" },
@@ -171,6 +173,10 @@ export function viewFor(kindName, state, settings = {}, now = Date.now()) {
       if (!f?.on) return { state: 0, title: kind.label, offline: false };
       const end = f.endsAt ? Date.parse(f.endsAt) : NaN;
       return { state: 1, title: Number.isFinite(end) ? countdown((end - now) / 1000) : "On", offline: false };
+    }
+    case "keyCaps": case "keySound": {
+      const on = !!state.features?.keystrokes?.on && truthy(state.settings?.[kindName === "keyCaps" ? "keystrokes.showKeys" : "keystrokes.sound"]);
+      return { state: on ? 1 : 0, title: kind.label.replace(" ", "\n"), offline: false };
     }
     case "pause":
       return { state: state.paused ? 1 : 0, title: state.paused ? "Paused" : kind.label, offline: false };
@@ -220,7 +226,7 @@ export function commandFor(kindName, settings = {}, state = null) {
       }
       return { command: "keep-awake.on", args: {} };
     }
-    case "focusDim": case "hideDesktop": case "mirror": case "keystrokes": case "cursorRing":
+    case "keyCaps": case "keySound": case "focusDim": case "hideDesktop": case "mirror": case "keystrokes": case "cursorRing":
       return { command: `${kind.prefix}.toggle`, args: {} };
     case "pause":
       return { command: "perch.toggle", args: {} };

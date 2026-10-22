@@ -27,6 +27,62 @@
   },
   "Actions": [
     {
+      "Name": "Key Caps",
+      "UUID": "com.paulomalley.perch.keycaps",
+      "Icon": "imgs/keycaps-list",
+      "Tooltip": "Toggle visible key caps independently of keyboard sounds.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keycaps-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/keycaps-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Keyboard Sound",
+      "UUID": "com.paulomalley.perch.keysound",
+      "Icon": "imgs/keysound-list",
+      "Tooltip": "Toggle keyboard sounds independently of visible key caps.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/keysound-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/keysound-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
       "Name": "Keep Awake",
       "UUID": "com.paulomalley.perch.keepawake",
       "Icon": "imgs/keepawake-list",
@@ -36,6 +92,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "PropertyInspectorPath": "ui/keepawake.html",
       "States": [
         {
@@ -64,6 +121,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/focusdim-off",
@@ -91,6 +149,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/hidedesktop-off",
@@ -118,6 +177,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/mirror-off",
@@ -145,6 +205,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/keystrokes-off",
@@ -172,6 +233,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/cursorring-off",
@@ -199,6 +261,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/pause-off",
@@ -226,6 +289,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/scrolldirection",
@@ -246,6 +310,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "States": [
         {
           "Image": "imgs/smoothscroll-off",
@@ -273,6 +338,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "PropertyInspectorPath": "ui/runaction.html",
       "States": [
         {
@@ -294,6 +360,7 @@
       ],
       "UserTitleEnabled": false,
       "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
       "PropertyInspectorPath": "ui/command.html",
       "States": [
         {

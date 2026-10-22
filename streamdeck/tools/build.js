@@ -14,6 +14,8 @@ const write = (rel, data) => { const f = path.join(root, rel); fs.mkdirSync(path
 // ---------------------------------------------------------------- the buttons
 
 const ACTIONS = [
+  { kind: "keyCaps", glyph: "keystrokes", toggle: true, tip: "Toggle visible key caps independently of keyboard sounds." },
+  { kind: "keySound", glyph: "keystrokes", toggle: true, tip: "Toggle keyboard sounds independently of visible key caps." },
   { kind: "keepAwake", glyph: "keepAwake", toggle: true, tip: "Keep the computer awake. Press to turn on (the way you choose below) and again to turn off. Shows the time left.", pi: "keepawake" },
   { kind: "focusDim", glyph: "focusDim", toggle: true, tip: "Dim everything except the active window." },
   { kind: "hideDesktop", glyph: "hideDesktop", toggle: true, tip: "Hide the desktop icons behind your wallpaper." },
@@ -59,6 +61,7 @@ const manifest = {
       Controllers: ["Keypad"],
       UserTitleEnabled: false,
       SupportedInMultiActions: true,
+      DisableAutomaticStates: true,
       ...(a.pi ? { PropertyInspectorPath: `ui/${a.pi}.html` } : {}),
       States: a.toggle ? [state(`imgs/${file}-off`), state(`imgs/${file}-on`)] : [state(`imgs/${file}`)],
     };

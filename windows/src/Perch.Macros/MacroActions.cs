@@ -71,7 +71,9 @@ public static class MacroActions
                 case "sleepDisplay": Win32.SendMessageTimeoutPtr(new IntPtr(0xFFFF), 0x0112, new IntPtr(0xF170), new IntPtr(2), 0x2, 1000, out _); break;
                 case "screenSaver": Win32.SendMessageTimeoutPtr(Win32.GetDesktopWindow(), 0x0112, new IntPtr(0xF140), IntPtr.Zero, 0x2, 1000, out _); break;
                 case "centreWindow": CentreForegroundWindow(); break;
-                default: Log.Warn("Unknown helper: " + name); break;
+                default:
+                    if (!WindowLayoutRunner.Run(name)) Log.Warn("Unknown helper: " + name);
+                    break;
             }
         }
 
