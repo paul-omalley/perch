@@ -1,13 +1,15 @@
 # Perch
 
-A menu-bar app that remaps and extends your mice and remotes on macOS: ELECOM trackballs (HUGE,
-IST Pro) and Logitech devices (MX Master 3S, Spotlight 2) side by side, each with its own
-profile and per-app overrides. It also adds Logi-style hold-to-activate screen effects (a spotlight
-dim and a 2x magnifier), a gesture button and short/long-press actions. Perch replaces ELECOM Mouse
-Assistant and Logi Options+ for these devices.
+A menu-bar app (and a Windows tray app) that manages your peripherals and runs your presentation tools: ELECOM trackballs (HUGE,
+IST Pro), Logitech devices (MX Master 3S, Spotlight 2) and any other mouse, VIA/QMK keyboards and the trackpad, each with its own
+profile and per-app overrides. It adds hold-to-activate screen effects (a spotlight dim, a magnifier and a cursor ring), a gesture
+button, short/long-press actions, macros, Keystrokes (key caps and keyboard sounds), Keep Awake, Hide Desktop, Focus Dim and Mirror,
+and it can all be driven from a Stream Deck, Apple Shortcuts, Power Automate Desktop, scripts and links. Perch replaces ELECOM Mouse
+Assistant and Logi Options+ for these devices. (It was called a mouse remapper in its first week; the notes in the vault now call it
+"Perch - Peripheral and Presentation Manager".)
 
 It began as a remapper for the ELECOM trackballs (the "walking skeleton" from the research guide,
-`Obsidian_Vault/01_Projects/Personal Tech/Perch - Mouse Remapper/2026-10-16 Custom Mouse Remapper - Research and Design Guide.md`), which is
+`Obsidian_Vault/01_Projects/Personal Tech/Perch - Peripheral and Presentation Manager/2026-10-16 Custom Mouse Remapper - Research and Design Guide.md`), which is
 why some internal names, the config folder and the bundle identifier still say TrackballRemapper.
 Keeping the identifier is deliberate: macOS ties your Accessibility, Input Monitoring and Screen
 Recording permissions to it.
