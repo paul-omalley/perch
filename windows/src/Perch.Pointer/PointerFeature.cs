@@ -47,6 +47,12 @@ public sealed class PointerFeature : IPerchFeature
     /// <summary>Whether "show the cursor ring at all times" is on.</summary>
     public static bool CursorRingOn => Current?.RingIsOn ?? false;
 
+    /// <summary>Whether Keystrokes is on.</summary>
+    public static bool KeystrokesOn => Current?.KeystrokesAreOn ?? false;
+
+    /// <summary>Turn Keystrokes on or off (the tray menu).</summary>
+    public static void ToggleKeystrokes() => Current?.ToggleKeystrokes();
+
     /// <summary>Turn "show the cursor ring at all times" on or off (the tray menu).</summary>
     public static void ToggleCursorRing() => Current?.ToggleRing();
 
@@ -56,5 +62,6 @@ public sealed class PointerFeature : IPerchFeature
         yield return new EffectsPage(shared: true);
         yield return new PointerPage(PointerPage.Part.Speed, shared: true);
         yield return new PointerPage(PointerPage.Part.Wheel, shared: true);
+        yield return new KeystrokesPage();
     }
 }

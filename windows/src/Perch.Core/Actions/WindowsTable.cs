@@ -84,6 +84,7 @@ public static class WindowsTable
         ["ringLens"] = No("The cursor ring is provided by the Pointer feature"),
         ["ringLensToggle"] = No("The cursor ring is provided by the Pointer feature"),
         ["toggleCursorRing"] = No("The cursor ring is provided by the Pointer feature"),
+        ["toggleKeystrokes"] = No("Keystrokes is provided by the Pointer feature"),
 
         // System
         ["spotlight"] = K("win+s"),

@@ -230,3 +230,119 @@ public class ZoomKeptAsSettingTests
         Assert.False(PointerConfig.HasOwnEffects(c, null));
     }
 }
+
+public class KeystrokesTests
+{
+    [Fact]
+    public void SettingsReadTheMacsFileAndKeepWhatTheyDoNotKnow()
+    {
+        var c = ConfigStore.Decode("{\"version\":2,\"bindings\":[],\"keystrokes\":{\"enabled\":true,\"style\":\"flat\",\"position\":\"topCenter\",\"soundPack\":\"Oreo\",\"fromTheFuture\":1}}");
+        var k = PointerConfig.Keystrokes(c);
+        Assert.True(k.Enabled);
+        Assert.Equal(KeyCapStyle.Flat, k.Style);
+        Assert.Equal(ScreenPosition.TopCenter, k.Position);
+        Assert.Equal("Oreo", k.SoundPack);
+        Assert.Equal(KeyCapSize.Medium, k.Size);
+        PointerConfig.UpdateKeystrokes(c, x => x.SoundEnabled = true);
+        var back = ConfigStore.Encode(c);
+        Assert.Contains("\"fromTheFuture\"", back);
+        Assert.Contains("\"topCenter\"", back);
+        Assert.True(PointerConfig.Keystrokes(ConfigStore.Decode(back)).SoundEnabled);
+    }
+
+    [Fact]
+    public void ClampingHoldsRanges()
+    {
+        var c = new KeystrokeSettings { Duration = 99, Opacity = 0, SoundVolume = 5, Spacing = -3 }.Clamped();
+        Assert.Equal(5, c.Duration); Assert.Equal(0.3, c.Opacity); Assert.Equal(1, c.SoundVolume); Assert.Equal(0, c.Spacing);
+    }
+
+    [Fact]
+    public void LettersAndSpecialKeysGetTheRightCaps()
+    {
+        Assert.Equal("U", KeyCaps.Cap(0x55, "u").Title);
+        Assert.Equal("backspace", KeyCaps.Cap(0x08, null).Title);
+        Assert.Equal(KeyCapKind.Escape, KeyCaps.Cap(0x1B, null).Kind);
+        Assert.Equal("F1", KeyCaps.Cap(0x70, null).Title);
+        Assert.Equal("←", KeyCaps.Cap(0x25, null).Symbol);
+        Assert.True(KeyCaps.Cap(0x20, " ").Width > 3);
+        Assert.Equal("ctrl", KeyCaps.ModifierCap(0xA2)!.Title);
+        Assert.Equal("shift", KeyCaps.ModifierCap(0xA1)!.Title);
+        Assert.Null(KeyCaps.ModifierCap(0x41));
+    }
+
+    [Fact]
+    public void LeftAndRightModifiersAreOneKey()
+    {
+        Assert.Equal(KeyCaps.Ctrl, KeyCaps.Normalize(0xA3));
+        Assert.True(KeyCaps.IsModifier(0x5C));
+        Assert.True(KeyCaps.IsShortcutModifier(0xA4));
+        Assert.False(KeyCaps.IsShortcutModifier(0xA0));
+    }
+
+    [Fact]
+    public void AShortcutShowsItsModifiersThenTheKeyAndGoesAwayAfterTheDuration()
+    {
+        var m = new KeystrokeModel { Duration = 1 };
+        m.Modifier(0xA2, true, 0);
+        m.KeyDown(0x43, "c", 0.1);
+        Assert.Equal(new[] { "ctrl", "C" }, m.Display(0.2)!.Caps.Select(c => c.Title));
+        m.KeyDown(0x43, "c", 0.3, isRepeat: true);
+        m.Modifier(0xA2, false, 0.4);
+        Assert.NotNull(m.Display(1.0));
+        Assert.Null(m.Display(1.4));
+    }
+
+    [Fact]
+    public void ModifiersDrawInOrderAndStayWhileHeld()
+    {
+        var m = new KeystrokeModel { Duration = 1 };
+        m.Modifier(0x5B, true, 0);
+        m.Modifier(0xA2, true, 0.1);
+        Assert.Equal(new[] { "ctrl", "win" }, m.Display(30)!.Caps.Select(c => c.Title));
+        m.Modifier(0x5B, false, 31);
+        Assert.Equal(new[] { "ctrl" }, m.Display(31.1)!.Caps.Select(c => c.Title));
+        m.Modifier(0xA2, false, 32);
+        Assert.NotNull(m.Display(32.5));
+        Assert.Null(m.Display(33.5));
+    }
+
+    [Fact]
+    public void PlainTypingReplacesTheLastKeyAndShortcutsOnlyIgnoresIt()
+    {
+        var m = new KeystrokeModel();
+        m.KeyDown(0x41, "a", 0);
+        var first = m.Display(0.1)!;
+        m.KeyDown(0x42, "b", 0.5);
+        var second = m.Display(0.6)!;
+        Assert.Equal(new[] { "B" }, second.Caps.Select(c => c.Title));
+        Assert.True(second.Generation > first.Generation);
+
+        var s = new KeystrokeModel { Mode = KeystrokeDisplayMode.Shortcuts };
+        s.KeyDown(0x41, "a", 0);
+        Assert.Null(s.Display(0.1));
+        s.Modifier(0xA0, true, 1);
+        s.KeyDown(0x41, "A", 1.1);
+        Assert.Null(s.Display(1.2));                                  // shift alone is typing
+        s.Modifier(0xA0, false, 1.3);
+        s.Modifier(0xA2, true, 2);
+        Assert.Null(s.Display(2.1));                                  // modifiers alone are not a shortcut
+        s.KeyDown(0x55, "u", 2.2);
+        Assert.Equal(new[] { "ctrl", "U" }, s.Display(2.3)!.Caps.Select(c => c.Title));
+    }
+
+    [Fact]
+    public void SoundsAreSharedOutTheSameWayEveryTimeAndPanToTheirSide()
+    {
+        var pack = new KeyboardSoundPacks.Pack { Keys = Enumerable.Range(1, 20).Append(3676).ToList(), Large = new() { 5, 18, 7, 20 } };
+        Assert.Equal(5, KeyboardSoundPacks.Sound(0x20, pack));
+        Assert.Equal(18, KeyboardSoundPacks.Sound(0x0D, pack));
+        var a = KeyboardSoundPacks.Sound(0x41, pack)!.Value;
+        Assert.Equal(a, KeyboardSoundPacks.Sound(0x41, pack));
+        Assert.DoesNotContain(a, new[] { 5, 18, 7, 20, 3676 });
+        Assert.Null(KeyboardSoundPacks.Sound(0x41, new KeyboardSoundPacks.Pack()));
+        Assert.True(KeyboardSoundPacks.Pan(0x51, 1) < 0);            // Q is on the left
+        Assert.True(KeyboardSoundPacks.Pan(0x50, 1) > 0);            // P is on the right
+        Assert.Equal(0, KeyboardSoundPacks.Pan(0x51, 0));
+    }
+}

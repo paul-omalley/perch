@@ -61,6 +61,7 @@ internal sealed class HomePage : PerchPage
         Tile("Effects", "Spotlight, magnifier and the cursor ring", SymbolRegular.Sparkle24, "pointer.shared.effects");
         Tile("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed");
         Tile("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel");
+        Tile("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes");
         Tile("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros");
         Tile("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup");
         Tile("Perch settings", "Startup, appearance and permissions", SymbolRegular.Settings24, "general");

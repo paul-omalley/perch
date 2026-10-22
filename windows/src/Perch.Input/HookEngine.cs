@@ -53,6 +53,17 @@ public interface IHookObserver
 /// Events Perch sent itself are ignored. Windows removes a hook that is slow, so the callbacks only decide and queue.
 /// A button release is swallowed only if its press was, so an app never sees a press without a release.
 /// </summary>
+/// <summary>
+/// Sees every key press and release (never swallows or changes one), for Keystrokes. Called on the hook thread, so it must only queue the key and
+/// return. It receives nothing while <see cref="WantsKeys"/> is false; nothing is logged or kept here.
+/// </summary>
+public interface IKeyObserver
+{
+    bool WantsKeys { get; }
+    /// <summary>A key went down or up. <paramref name="repeat"/> is true for the key repeating while held.</summary>
+    void OnAnyKey(ushort vk, uint scanCode, bool down, bool repeat);
+}
+
 public sealed class HookEngine : IDisposable
 {
     private const uint WM_REINSTALL = 0x8001;                   // WM_APP + 1, posted to the hook thread
@@ -71,6 +82,8 @@ public sealed class HookEngine : IDisposable
 
     private volatile IPointerFilter[] filters = Array.Empty<IPointerFilter>();
     private volatile IHookObserver[] observers = Array.Empty<IHookObserver>();
+    private volatile IKeyObserver[] keyObservers = Array.Empty<IKeyObserver>();
+    private readonly HashSet<ushort> keysDown = new();             // hook thread only: tells a held key repeating from a fresh press
 
     /// <summary>Register a pointer filter (and, if it implements <see cref="IHookObserver"/>, its observer side). Safe to call from any thread.</summary>
     public void AddFilter(IPointerFilter f)
@@ -79,6 +92,7 @@ public sealed class HookEngine : IDisposable
         {
             filters = filters.Append(f).ToArray();
             if (f is IHookObserver o) observers = observers.Append(o).ToArray();
+            if (f is IKeyObserver k) keyObservers = keyObservers.Append(k).ToArray();
         }
     }
 
@@ -88,6 +102,7 @@ public sealed class HookEngine : IDisposable
         {
             filters = filters.Where(x => x != f).ToArray();
             if (f is IHookObserver o) observers = observers.Where(x => x != o).ToArray();
+            if (f is IKeyObserver k) keyObservers = keyObservers.Where(x => x != k).ToArray();
         }
     }
 
@@ -338,6 +353,14 @@ public sealed class HookEngine : IDisposable
         {
             var s = ReadKey(lParam);
             var vk = (ushort)s.VkCode;
+            var ko = keyObservers;
+            if (ko.Length > 0 && s.ExtraInfo != Win32.PerchMagic)
+            {
+                var isDown = wParam.ToInt32() is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
+                var repeat = isDown && !keysDown.Add(vk);
+                if (!isDown) keysDown.Remove(vk);
+                foreach (var o in ko) if (o.WantsKeys) o.OnAnyKey(vk, s.ScanCode, isDown, repeat);
+            }
             var os = observers;
             if (os.Length > 0 && IsDismissKey(vk) && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0 && s.ExtraInfo != Win32.PerchMagic)
             {

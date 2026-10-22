@@ -1,36 +1,52 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// One system-wide shortcut that works whichever app is in front, with no extra permission (Carbon's hot key API).
+/// A system-wide shortcut that works whichever app is in front, with no extra permission (Carbon's hot key API). One instance per shortcut.
 final class GlobalHotKey {
-    static let shared = GlobalHotKey()
+    /// The cursor ring's shortcut.
+    static let shared = GlobalHotKey(id: 1, name: "cursor ring")
+    /// The Keystrokes shortcut.
+    static let keystrokes = GlobalHotKey(id: 2, name: "Keystrokes")
+
+    private static var instances: [UInt32: GlobalHotKey] = [:]
+    private static var handlerInstalled = false
 
     var onPress: (() -> Void)?
+    private let id: UInt32
+    private let name: String
     private var ref: EventHotKeyRef?
-    private var handlerInstalled = false
+
+    private init(id: UInt32, name: String) {
+        self.id = id; self.name = name
+        Self.instances[id] = self
+    }
 
     /// Register the shortcut (replacing any earlier one), or clear it with a nil key code.
     func register(keyCode: Int?, modifiers: [String]) {
         if let ref { UnregisterEventHotKey(ref); self.ref = nil }
         guard let keyCode else { return }
-        installHandlerIfNeeded()
+        Self.installHandlerIfNeeded()
         var carbon: UInt32 = 0
         if modifiers.contains("command") { carbon |= UInt32(cmdKey) }
         if modifiers.contains("option") { carbon |= UInt32(optionKey) }
         if modifiers.contains("control") { carbon |= UInt32(controlKey) }
         if modifiers.contains("shift") { carbon |= UInt32(shiftKey) }
-        let id = EventHotKeyID(signature: OSType(0x50524E47), id: 1)             // 'PRNG'
+        let hotKeyID = EventHotKeyID(signature: OSType(0x50524E47), id: id)             // 'PRNG'
         var out: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(keyCode), carbon, id, GetApplicationEventTarget(), 0, &out)
-        if status == noErr { ref = out } else { Log.info("could not register the cursor ring shortcut (status \(status)); another app may be using it") }
+        let status = RegisterEventHotKey(UInt32(keyCode), carbon, hotKeyID, GetApplicationEventTarget(), 0, &out)
+        if status == noErr { ref = out } else { Log.info("could not register the \(name) shortcut (status \(status)); another app may be using it") }
     }
 
-    private func installHandlerIfNeeded() {
+    private static func installHandlerIfNeeded() {
         guard !handlerInstalled else { return }
         handlerInstalled = true
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
-        InstallEventHandler(GetApplicationEventTarget(), { _, _, _ in
-            DispatchQueue.main.async { GlobalHotKey.shared.onPress?() }
+        InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
+            var hotKeyID = EventHotKeyID()
+            let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
+                                           MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
+            guard status == noErr else { return status }
+            DispatchQueue.main.async { GlobalHotKey.instances[hotKeyID.id]?.onPress?() }
             return noErr
         }, 1, &spec, nil, nil)
     }

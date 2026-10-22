@@ -30,6 +30,22 @@ if let i = CommandLine.arguments.firstIndex(of: "--ring-demo"), i + 1 < CommandL
     }
     RunLoop.main.run()
 }
+// --keys-demo <prefix>  show key caps in each style and save close-up screenshots, then quit (testing; launch it with `open -a Perch --args ...`).
+if let i = CommandLine.arguments.firstIndex(of: "--keys-demo"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await KeysDemo.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+// --keys-sound-check    load each keyboard sound pack, play a few keys and log what happened, then quit (testing).
+if CommandLine.arguments.contains("--keys-sound-check") {
+    Task { @MainActor in
+        await KeysSoundCheck.run()
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 // --render-ring <png>  draw the ring in its states (still, left down, right down, one per shape) into a picture and quit (testing, needs no permission)
 if let i = CommandLine.arguments.firstIndex(of: "--render-ring"), i + 1 < CommandLine.arguments.count {
     RingRender.sheet(to: URL(fileURLWithPath: CommandLine.arguments[i + 1]))

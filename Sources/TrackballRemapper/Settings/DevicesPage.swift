@@ -862,7 +862,7 @@ private struct BatteryView: View {
 /// What every device shares, and Perch itself: tiles under the title rather than loose buttons.
 private struct SharedSection: View {
     @ObservedObject var nav: SettingsNavigation
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -871,6 +871,7 @@ private struct SharedSection: View {
                 tile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
                 tile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
                 tile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
+                tile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
                 tile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
                 tile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
                 tile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }

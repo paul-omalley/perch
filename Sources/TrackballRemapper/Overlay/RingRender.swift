@@ -53,6 +53,51 @@ enum RingRender {
     }
 }
 
+/// Shows key caps in each style on the real screen and photographs them, as <prefix>-<style>-<name>.png.
+enum KeysDemo {
+    @MainActor static func run(prefix: String) async {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.accessory)
+        var s = KeystrokeSettings()
+        s.position = .center; s.size = .large; s.transition = .none; s.screens = .pointer
+        let caps = [KeyCaps.modifierCap(59)!, KeyCaps.modifierCap(55)!, KeyCaps.cap(keyCode: 32, characters: "u")]
+        let single = [KeyCaps.cap(keyCode: 51, characters: nil)]
+        var n = 0
+        for style in KeyCapStyle.allCases {
+            s.style = style
+            for (name, row) in [("combo", caps), ("delete", single)] {
+                n += 1
+                KeystrokeService.shared.demoShow(row, settings: s, generation: n)
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
+                let mid = NSPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.midY)
+                await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-\(style.rawValue)-\(name).png"), around: mid, size: CGSize(width: 620, height: 260))
+            }
+        }
+        KeystrokeService.shared.demoClear()
+    }
+}
+
+/// Loads a keyboard sound pack, plays a few keys, and says in the log what happened.
+enum KeysSoundCheck {
+    @MainActor static func run() async {
+        let player = KeySoundPlayer.shared
+        player.setRunning(true)
+        for pack in player.packNames {
+            player.use(pack: pack)
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            for code in [4, 14, 17, 40, 49, 36, 51] {
+                player.play(keyCode: code, down: true, volume: 0.5, spread: 0.5)
+                try? await Task.sleep(nanoseconds: 90_000_000)
+                player.play(keyCode: code, down: false, volume: 0.5, spread: 0.5)
+            }
+            Log.info("sound check: \(player.statusLine)")
+        }
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        player.setRunning(false)
+    }
+}
+
 /// Shows the real ring on the real screen and photographs it, to check how it looks in the window system (the 3D tilt, the glow over real content).
 enum RingDemo {
     @MainActor static func run(prefix: String) async {
@@ -70,14 +115,14 @@ enum RingDemo {
     }
 
     /// A close-up of the area around the pointer, from the screen as macOS shows it (the ring window included).
-    @MainActor static func shot(to url: URL) async {
-        let pointer = NSEvent.mouseLocation
+    @MainActor static func shot(to url: URL, around centre: NSPoint? = nil, size: CGSize = CGSize(width: 320, height: 240)) async {
+        let pointer = centre ?? NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }),
               let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { return }
         let images = await ScreenSnapshot.captureAll(ScreenSnapshot.targets())
         guard let image = images[id] else { Log.info("ring demo: no screenshot (Screen Recording?)"); return }
         let scale = CGFloat(image.width) / screen.frame.width
-        let w: CGFloat = 320, h: CGFloat = 240
+        let w = size.width, h = size.height
         let x = (pointer.x - screen.frame.minX - w / 2) * scale
         let y = (screen.frame.maxY - pointer.y - h / 2) * scale
         let rect = CGRect(x: max(x, 0), y: max(y, 0), width: w * scale, height: h * scale)

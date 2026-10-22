@@ -1,0 +1,111 @@
+import AVFoundation
+import RemapperCore
+
+/// Plays the sound of a keyboard as keys go down and up. A pack is a folder of recordings (`<n>-down.wav`, `<n>-up.wav`) with an index
+/// (`packs.json`) in the app's KeyboardSounds folder. Each key always uses the same recording, panned toward its side of the keyboard, and
+/// a few voices play at once so fast typing never cuts a sound short.
+final class KeySoundPlayer {
+    static let shared = KeySoundPlayer()
+
+    private struct Loaded { var name: String; var pack: KeyboardSoundPacks.Pack; var down: [Int: AVAudioPCMBuffer]; var up: [Int: AVAudioPCMBuffer] }
+
+    private let engine = AVAudioEngine()
+    private var voices: [AVAudioPlayerNode] = []
+    private var next = 0
+    private var loaded: Loaded?
+    private var loading: String?
+    private var started = false
+    private let queue = DispatchQueue(label: "perch.keysounds", qos: .userInitiated)
+    private let voiceCount = 10
+
+    /// The folder the packs live in: the app's resources, or the repository's own folder when running from a build folder.
+    private lazy var root: URL? = {
+        if let url = Bundle.main.resourceURL?.appendingPathComponent("KeyboardSounds"), FileManager.default.fileExists(atPath: url.path) { return url }
+        let dev = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Resources/KeyboardSounds")
+        return FileManager.default.fileExists(atPath: dev.path) ? dev : nil
+    }()
+
+    private lazy var index: [String: KeyboardSoundPacks.Pack] = {
+        guard let root, let data = try? Data(contentsOf: root.appendingPathComponent("packs.json")),
+              let packs = try? JSONDecoder().decode([String: KeyboardSoundPacks.Pack].self, from: data) else { return [:] }
+        return packs
+    }()
+
+    /// The packs that can be chosen, by name.
+    var packNames: [String] { index.keys.sorted() }
+
+    /// Make a pack ready (loading its recordings in the background the first time). Cheap to call again with the same name.
+    func use(pack name: String) {
+        guard loaded?.name != name, loading != name, let pack = index[name], let root else { return }
+        loading = name
+        let folder = root.appendingPathComponent(name)
+        queue.async { [weak self] in
+            var down: [Int: AVAudioPCMBuffer] = [:], up: [Int: AVAudioPCMBuffer] = [:]
+            for n in pack.keys {
+                down[n] = Self.read(folder.appendingPathComponent("\(n)-down.wav"))
+                up[n] = Self.read(folder.appendingPathComponent("\(n)-up.wav"))
+            }
+            DispatchQueue.main.async {
+                guard let self, self.loading == name else { return }
+                self.loaded = Loaded(name: name, pack: pack, down: down, up: up)
+                self.loading = nil
+            }
+        }
+    }
+
+    private static func read(_ url: URL) -> AVAudioPCMBuffer? {
+        guard let file = try? AVAudioFile(forReading: url),
+              let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(file.length)) else { return nil }
+        do { try file.read(into: buffer) } catch { return nil }
+        return buffer
+    }
+
+    /// Start the audio engine (when Keystrokes sounds are wanted) and stop it when they are not.
+    func setRunning(_ on: Bool) {
+        if on { startIfNeeded() } else { stop() }
+    }
+
+    private func startIfNeeded() {
+        guard !started else { return }
+        started = true
+        let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 44100, channels: 1, interleaved: false)!
+        for _ in 0..<voiceCount {
+            let node = AVAudioPlayerNode()
+            engine.attach(node)
+            engine.connect(node, to: engine.mainMixerNode, format: format)
+            voices.append(node)
+        }
+        NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
+            guard let self, self.started else { return }
+            try? self.engine.start()
+            self.voices.forEach { $0.play() }
+        }
+        engine.prepare()
+        do { try engine.start(); voices.forEach { $0.play() } } catch { Log.info("keyboard sounds could not start the audio engine: \(error.localizedDescription)"); started = false }
+    }
+
+    private func stop() {
+        guard started else { return }
+        started = false
+        voices.forEach { $0.stop(); engine.detach($0) }
+        voices = []
+        engine.stop()
+    }
+
+    /// Testing only: how many recordings the loaded pack holds, and whether the engine is running.
+    var statusLine: String { "pack \(loaded?.name ?? "none"): \(loaded?.down.values.filter { $0 != nil }.count ?? 0) down, \(loaded?.up.count ?? 0) up; engine \(engine.isRunning ? "running" : "stopped"); \(voices.count) voices" }
+
+    /// Play one key going down or up.
+    func play(keyCode: Int, down: Bool, volume: Double, spread: Double) {
+        guard started, let loaded, let n = KeyboardSoundPacks.sound(forKeyCode: keyCode, in: loaded.pack),
+              let buffer = (down ? loaded.down[n] : loaded.up[n]), !voices.isEmpty else { return }
+        let node = voices[next % voices.count]
+        next += 1
+        node.pan = Float(KeyboardSoundPacks.pan(forKeyCode: keyCode, spread: spread))
+        // A touch of difference each time, so a run of the same key does not sound like one recording on repeat.
+        node.volume = Float(min(max(volume, 0), 1) * Double.random(in: 0.88...1.0) * (down ? 1 : 0.8))
+        node.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        if !node.isPlaying { node.play() }
+    }
+}

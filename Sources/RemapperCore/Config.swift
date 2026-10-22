@@ -309,6 +309,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var ring: RingSettings
     /// How the wheel behaves on every mouse that has not been given its own choice. Software only: nothing here is written to a device.
     public var sharedWheel: SharedWheelSettings
+    /// Keystrokes: key caps on screen and keyboard sounds, one for the whole Mac.
+    public var keystrokes: KeystrokeSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -319,7 +321,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 deviceOverrides: [String: DeviceOverrides] = [:],
                 macros: [PerchMacro]? = nil,
                 ring: RingSettings = RingSettings(),
-                sharedWheel: SharedWheelSettings = SharedWheelSettings()) {
+                sharedWheel: SharedWheelSettings = SharedWheelSettings(),
+                keystrokes: KeystrokeSettings = KeystrokeSettings()) {
+        self.keystrokes = keystrokes
         self.ring = ring
         self.sharedWheel = sharedWheel
         self.version = version; self.gate = gate; self.effects = effects
@@ -346,6 +350,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         ring = try c.decodeIfPresent(RingSettings.self, forKey: .ring) ?? RingSettings()
         macros = try c.decodeIfPresent([PerchMacro].self, forKey: .macros)
         sharedWheel = try c.decodeIfPresent(SharedWheelSettings.self, forKey: .sharedWheel) ?? SharedWheelSettings()
+        keystrokes = try c.decodeIfPresent(KeystrokeSettings.self, forKey: .keystrokes) ?? KeystrokeSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

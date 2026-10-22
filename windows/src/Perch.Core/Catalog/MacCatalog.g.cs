@@ -94,6 +94,7 @@ public static partial class MacCatalog
         new("typeDateLong", "Type today's date in full (16 October 2026)", CatalogCategory.Tools, Spec.System("typeDateLong")),
         new("toggleDarkMode", "Switch between light and dark mode", CatalogCategory.Tools, Spec.System("toggleDarkMode")),
         new("toggleCursorRing", "Turn the ring around the pointer on or off", CatalogCategory.Tools, Spec.System("toggleCursorRing")),
+        new("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", CatalogCategory.Tools, Spec.System("toggleKeystrokes")),
         new("playPause", "Play / pause", CatalogCategory.Media, Spec.Media("playPause")),
         new("nextTrack", "Next track", CatalogCategory.Media, Spec.Media("next")),
         new("previousTrack", "Previous track", CatalogCategory.Media, Spec.Media("previous")),

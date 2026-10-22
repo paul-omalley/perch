@@ -301,7 +301,7 @@ internal sealed class EffectsPage : PointerPageBase
     }
 
     /// <summary>A colour as a swatch and a hex box. Typing a colour that cannot be read puts the old one back.</summary>
-    private static UIElement ColourRow(string title, string? description, RGBA colour, Action<string> changed)
+    internal static UIElement ColourRow(string title, string? description, RGBA colour, Action<string> changed)
     {
         Brush BrushOf(string hex)
         {

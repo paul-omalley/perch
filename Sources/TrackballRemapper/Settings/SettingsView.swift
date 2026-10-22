@@ -87,12 +87,15 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingPointer = false
     /// The wheel direction, smooth scrolling and ball scrolling every device starts from, opened from Home.
     @Published var showingWheel = false
+    /// Keystrokes (key caps and keyboard sounds), opened from Home.
+    @Published var showingKeystrokes = false
     @Published var selected = Trigger(.hidBit, 3)
 
     var isHome: Bool { device == nil && !showingGeneral }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
-    private func openGeneralPage(effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false) {
+    private func openGeneralPage(effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false) {
+        showingKeystrokes = keystrokes
         showingEffects = effects
         showingPointer = pointer
         showingWheel = wheel
@@ -106,6 +109,7 @@ final class SettingsNavigation: ObservableObject {
     func openEffects() { openGeneralPage(effects: true) }
     func openPointer() { openGeneralPage(pointer: true) }
     func openWheel() { openGeneralPage(wheel: true) }
+    func openKeystrokes() { openGeneralPage(keystrokes: true) }
 
     func open(_ kind: DeviceKind) {
         showingBackup = false
@@ -113,6 +117,7 @@ final class SettingsNavigation: ObservableObject {
         showingEffects = false
         showingPointer = false
         showingWheel = false
+        showingKeystrokes = false
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
         selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
@@ -126,6 +131,7 @@ final class SettingsNavigation: ObservableObject {
         showingEffects = false
         showingPointer = false
         showingWheel = false
+        showingKeystrokes = false
         showingGeneral = false
     }
 }
@@ -207,7 +213,9 @@ struct SettingsContentRoot: View {
     }
 
     @ViewBuilder private var content: some View {
-        if nav.showingWheel {
+        if nav.showingKeystrokes {
+            KeystrokesPage(store: store, nav: nav)
+        } else if nav.showingWheel {
             SharedWheelPage(store: store, nav: nav)
         } else if nav.showingPointer {
             SharedPointerPage(store: store, nav: nav, actions: actions)

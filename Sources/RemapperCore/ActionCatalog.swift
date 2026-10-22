@@ -197,6 +197,7 @@ public enum ActionCatalog {
             CatalogEntry("typeDateLong", "Type today's date in full (16 October 2026)", .tools, sys("typeDateLong")),
             CatalogEntry("toggleDarkMode", "Switch between light and dark mode", .tools, sys("toggleDarkMode")),
             CatalogEntry("toggleCursorRing", "Turn the ring around the pointer on or off", .tools, sys("toggleCursorRing")),
+            CatalogEntry("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", .tools, sys("toggleKeystrokes")),
 
             // Media & display
             CatalogEntry("playPause", "Play / pause", .media, media("playPause")),

@@ -52,6 +52,12 @@ for def in Resources/KeyboardDefs/*.json; do
   [ -e "$def" ] && cp "$def" "$APP/Contents/Resources/via-def-$(basename "$def")"
 done
 
+# Keyboard sound packs for Keystrokes (decoded from an installed Klack by scripts/import-klack-sounds.py; private repository only).
+if [ -d Resources/KeyboardSounds ]; then
+  rm -rf "$APP/Contents/Resources/KeyboardSounds"
+  cp -R Resources/KeyboardSounds "$APP/Contents/Resources/KeyboardSounds"
+fi
+
 # Typefaces for the interface font choice (open licence; see Resources/Fonts/README.txt).
 for font in Resources/Fonts/*.ttf; do
   [ -e "$font" ] && cp "$font" "$APP/Contents/Resources/"

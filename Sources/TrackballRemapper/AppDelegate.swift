@@ -103,6 +103,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         CursorRingService.shared.onZoomChanged = { [weak self] level in self?.config.ring.magnifierScale = level }
         engine.onMagnificationChanged = { [weak self] level, device in self?.saveMagnification(level, for: device) }
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
+        KeystrokeService.shared.apply(config.keystrokes)
+        GlobalHotKey.keystrokes.onPress = { [weak self] in self?.toggleKeystrokes() }
+        SystemActions.toggleKeystrokes = { [weak self] in self?.toggleKeystrokes() }
         SystemActions.toggleRing = { [weak self] in self?.toggleRing() }
         // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
         MainActor.assumeIsolated {
@@ -858,6 +861,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.onChange = { [weak self] cfg in
             self?.engine.apply(config: cfg)
             CursorRingService.shared.apply(cfg.ring)
+            KeystrokeService.shared.apply(cfg.keystrokes)
             self?.reapplyDivertsIfNeeded(cfg)
             self?.deviceSettingsMayHaveChanged(cfg)
             self?.scheduleSave()
@@ -970,6 +974,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let ring = item("Cursor ring", #selector(toggleRing), symbol: "circle.dashed")
         ring.state = config.ring.alwaysOn ? .on : .off
         menu.addItem(ring)
+        let keystrokes = item("Keystrokes", #selector(toggleKeystrokes), symbol: "keyboard")
+        keystrokes.state = config.keystrokes.enabled ? .on : .off
+        menu.addItem(keystrokes)
         let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
         let previewMenu = NSMenu()
         for kind in EffectKind.allCases {
@@ -1066,6 +1073,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } else {
             config.effects.magnification = level
         }
+    }
+
+    @objc private func toggleKeystrokes() {
+        config.keystrokes.enabled.toggle()
+        flash(config.keystrokes.enabled ? "Keystrokes on" : "Keystrokes off")
     }
 
     @objc private func toggleRing() {

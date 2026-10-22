@@ -78,6 +78,7 @@ internal sealed class PointerRuntime
     private IReadOnlyList<RectD> frames = Array.Empty<RectD>();
     private OverlaySession? session;
     private readonly CursorRingService ring;
+    private readonly KeystrokeService keystrokes;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -96,6 +97,7 @@ internal sealed class PointerRuntime
             () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }),
             delta => Post(() => ZoomWheel(delta / 120.0)));
         filter.ScrollMotion = scrollMode.Motion;
+        keystrokes = new KeystrokeService(ui, () => monitors);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
@@ -154,6 +156,7 @@ internal sealed class PointerRuntime
         }
         RefreshMonitors();
         host.AddPointerFilter(filter);
+        host.AddPointerFilter(keystrokes);
         host.RawMouseMove += OnRaw;
         host.ConfigChanged += OnConfigChanged;
         host.PausedChanged += OnPausedChanged;
@@ -175,6 +178,8 @@ internal sealed class PointerRuntime
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
         CancelEverything();
         host.RemovePointerFilter(filter);
+        host.RemovePointerFilter(keystrokes);
+        keystrokes.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();
         ring.Stop();
@@ -190,6 +195,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
         try { ring.Apply(PointerConfig.Ring(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
+        try { keystrokes.Apply(PointerConfig.Keystrokes(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Keystrokes settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -200,7 +207,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); AfterEffects(); });
 
     private void RefreshMonitors()
     {
@@ -444,6 +451,7 @@ internal sealed class PointerRuntime
                 break;
             case "ringLensToggle": if (down) ring.LensToggle(); break;
             case "toggleCursorRing": if (down) ToggleRing(); break;
+            case "toggleKeystrokes": if (down) ToggleKeystrokes(); break;
         }
     }
 
@@ -456,6 +464,21 @@ internal sealed class PointerRuntime
         host.UpdateConfig(copy);
         FlashHud.Show(on ? "Cursor ring on" : "Cursor ring off");
     }
+
+    /// <summary>Turn Keystrokes on or off (the tray menu and any button bound to it).</summary>
+    public void ToggleKeystrokes()
+    {
+        var copy = PointerConfig.Copy(host.Config);
+        var on = !PointerConfig.Keystrokes(copy).Enabled;
+        PointerConfig.UpdateKeystrokes(copy, k => k.Enabled = on);
+        host.UpdateConfig(copy);
+        FlashHud.Show(on ? "Keystrokes on" : "Keystrokes off");
+    }
+
+    public bool KeystrokesAreOn => PointerConfig.Keystrokes(host.Config).Enabled;
+
+    /// <summary>Play a few keys in a pack from the settings page.</summary>
+    public void TryKeySound(KeystrokeSettings settings) => keystrokes.TrySound(settings);
 
     public bool RingIsOn => PointerConfig.Ring(host.Config).AlwaysOn;
 

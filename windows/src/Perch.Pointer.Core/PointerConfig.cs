@@ -46,6 +46,11 @@ public static class PointerConfig
     public static RingSettings Ring(AppConfig c) => c.GetSection<RingSettings>(RingSection) ?? new RingSettings();
     public static void UpdateRing(AppConfig c, Action<RingSettings> change) { var r = Ring(c); change(r); c.SetSection(RingSection, r); }
 
+    public const string KeystrokesSection = "keystrokes";
+
+    public static KeystrokeSettings Keystrokes(AppConfig c) => c.GetSection<KeystrokeSettings>(KeystrokesSection) ?? new KeystrokeSettings();
+    public static void UpdateKeystrokes(AppConfig c, Action<KeystrokeSettings> change) { var k = Keystrokes(c); change(k); c.SetSection(KeystrokesSection, k); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {

@@ -21,6 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\VendorArt\*.png" />
+    <!-- The keyboard sound packs for Keystrokes (decoded from an installed Klack by scripts/import-klack-sounds.py; private repository only). -->
+    <None Include="..\..\..\Resources\KeyboardSounds\**\*.*" Link="KeyboardSounds\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
