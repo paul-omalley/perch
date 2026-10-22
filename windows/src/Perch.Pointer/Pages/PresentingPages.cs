@@ -247,7 +247,10 @@ internal sealed class DesktopPage : PresentingPageBase
             Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260),
             PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1),
             EffectsPage.ColourRow("Dimming colour", "A hex colour such as #000000.", s.DimColor, hex => D(x => x.DimColor.TrySetHex(hex))),
-            Ui.ToggleRow("Fade in and out", null, s.DimAnimates, v => D(x => x.DimAnimates = v)));
+            Ui.ToggleRow("Fade between windows", "The bright area glides from one window to the next, and the dimming fades in and out.", s.DimAnimates, v => D(x => x.DimAnimates = v)),
+            PageRows.Slider("Fade time", null, 5, 150, Math.Round(s.DimFadeSeconds * 100), v => D(x => x.DimFadeSeconds = Math.Round(v) / 100), v => $"{v / 100:0.00} s", 5),
+            PageRows.Slider("Wait before following focus", "A window has to keep the focus this long before the dimming moves to it, so a prompt that grabs the focus for a moment does not make the screen flash.", 0, 100, Math.Round(s.DimSettleSeconds * 100), v => D(x => x.DimSettleSeconds = Math.Round(v) / 100), v => $"{v / 100:0.00} s", 5),
+            Ui.ToggleRow("Ignore system prompts and helpers", "Security and password prompts, search and Start, notifications and launchers never move the dimming. A prompt that has the focus stays bright so you can read it.", s.DimIgnoreSystemPrompts, v => D(x => x.DimIgnoreSystemPrompts = v)));
     }
 }
 

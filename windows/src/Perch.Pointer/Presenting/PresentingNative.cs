@@ -44,6 +44,10 @@ internal static class PresentingNative
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out RECT rect, int size);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
 
+    [DllImport("user32.dll")] public static extern IntPtr GetWindow(IntPtr hwnd, uint command);
+
+    public const uint GW_OWNER = 4;
+    public const int WS_EX_APPWINDOW = 0x40000;
     public const int GWL_EXSTYLE = -20;
     public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
@@ -65,6 +69,26 @@ internal static class PresentingNative
         if (DwmGetWindowAttribute(hwnd, 9, out RECT r, Marshal.SizeOf<RECT>()) == 0 && r.Right > r.Left) return r;
         return GetWindowRect(hwnd, out r) && r.Right > r.Left ? r : null;
     }
+
+    private static readonly Dictionary<int, string> processNames = new();
+
+    /// <summary>The program's name (no .exe), cached by process id; "" if it cannot be read.</summary>
+    public static string ProcessNameOf(int pid)
+    {
+        lock (processNames)
+        {
+            if (processNames.TryGetValue(pid, out var cached)) return cached;
+            string name;
+            try { using var p = System.Diagnostics.Process.GetProcessById(pid); name = p.ProcessName; } catch { name = ""; }
+            if (processNames.Count > 512) processNames.Clear();
+            processNames[pid] = name;
+            return name;
+        }
+    }
+
+    /// <summary>A tool window (no taskbar button) that nothing owns: a launcher, a flyout or a helper rather than somewhere you work.</summary>
+    public static bool IsOwnerlessToolWindow(IntPtr hwnd) =>
+        (GetWindowLong(hwnd, GWL_EXSTYLE) & (WS_EX_TOOLWINDOW | WS_EX_APPWINDOW)) == WS_EX_TOOLWINDOW && GetWindow(hwnd, GW_OWNER) == IntPtr.Zero;
 
     public static int PidOf(IntPtr hwnd) { GetWindowThreadProcessId(hwnd, out var pid); return (int)pid; }
 

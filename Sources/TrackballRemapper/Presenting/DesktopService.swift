@@ -21,7 +21,7 @@ final class DesktopService: ObservableObject {
     private var dims: [CGDirectDisplayID: NSWindow] = [:]
     private var refreshTimer: Timer?
     private var followTimer: Timer?
-    private var lastAnchor: Int?
+    private var follower = DimFollower()
     private var observers: [NSObjectProtocol] = []
 
     // MARK: Settings
@@ -32,8 +32,8 @@ final class DesktopService: ObservableObject {
         GlobalHotKey.hideDesktop.register(keyCode: settings.hideDesktopKeyCode, modifiers: settings.hideDesktopModifiers)
         GlobalHotKey.focusDim.register(keyCode: settings.dimKeyCode, modifiers: settings.dimModifiers)
         if dimOn {
-            if old.dimColor != settings.dimColor || old.dimStrength != settings.dimStrength { paintDims() }
-            lastAnchor = nil; follow()
+            if old.dimColor != settings.dimColor || old.dimStrength != settings.dimStrength || old.dimStyle != settings.dimStyle || old.dimBlurRadius != settings.dimBlurRadius { paintDims() }
+            if old.dimMode != settings.dimMode { follower.reset(); follow() }
         }
     }
 
@@ -182,9 +182,9 @@ final class DesktopService: ObservableObject {
         guard !dimOn else { return }
         dimOn = true
         observe()
-        lastAnchor = nil
+        follower.reset()
         follow()
-        followTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.follow() }
+        followTimer = Timer.scheduledTimer(withTimeInterval: 0.08, repeats: true) { [weak self] _ in self?.follow() }
         Log.info("focus dim on")
     }
 
@@ -194,43 +194,106 @@ final class DesktopService: ObservableObject {
         followTimer?.invalidate(); followTimer = nil
         let windows = Array(dims.values)
         dims = [:]
-        let animates = settings.dimAnimates
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = animates ? 0.25 : 0
-            windows.forEach { $0.animator().alphaValue = 0 }
-        }, completionHandler: { windows.forEach { $0.orderOut(nil); $0.close() } })
+        retire(windows, fade: settings.dimAnimates ? settings.dimFadeSeconds : 0)
         unobserveIfIdle()
         Log.info("focus dim off")
     }
 
-    /// Keep the dimming just behind the active window.
+    /// Keep the dimming just behind the active window. The dimming only follows a window once it has held the focus for a moment, and never
+    /// follows a system prompt or a background helper, so something that grabs the focus for a split second does not make the screen flash.
     private func follow() {
         guard dimOn else { return }
-        let anchor = Self.anchorWindow(mode: settings.dimMode)
-        guard anchor?.number != lastAnchor else { return }
-        let firstShow = lastAnchor == nil
-        lastAnchor = anchor?.number
-        guard let anchor else { dims.values.forEach { $0.orderOut(nil) }; return }
-        for screen in NSScreen.screens {
-            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
-            let window = dims[id] ?? makeDim(for: screen, id: id)
-            window.setFrame(screen.frame, display: false)
-            let wasHidden = !window.isVisible
-            if settings.dimAnimates && (wasHidden || firstShow) { window.alphaValue = 0 }
-            window.order(.below, relativeTo: anchor.number)
-            if settings.dimAnimates {
-                NSAnimationContext.runAnimationGroup { ctx in ctx.duration = 0.22; window.animator().alphaValue = 1 }
-            } else { window.alphaValue = 1 }
+        if settings.dimIgnoreSystemPrompts, let front = NSWorkspace.shared.frontmostApplication,
+           FocusDimRules.isTransientApp(bundleID: front.bundleIdentifier, regular: front.activationPolicy == .regular) { return }
+        let windows = Self.onScreenWindows()
+        let front = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        let anchor = front.flatMap { FocusDimRules.anchor(mode: settings.dimMode, windows: windows, frontPid: Int($0)) }
+        if case .commit = follower.update(candidate: anchor?.number, now: CACurrentMediaTime(), settle: settings.dimSettleSeconds) {
+            show(behind: anchor)
+        } else if let current = follower.current, windows.contains(where: { $0.number == current }) {
+            // A window that was raised for a moment (a focus grab) sits above the dimming and would stay bright: put the dimming back behind the
+            // window it belongs behind. Putting it where it already is changes nothing on screen.
+            for window in dims.values where window.isVisible { window.order(.below, relativeTo: current) }
         }
     }
 
-    private func paintDims() {
-        let c = settings.dimColor
-        let colour = NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: settings.dimStrength)
-        dims.values.forEach { $0.contentView?.layer?.backgroundColor = colour.cgColor }
+    /// Put the dimming behind this window (or take it away when there is none). When it is already showing, a fresh sheet fades in behind the new
+    /// window while the old one fades out, so the change is a crossfade, not a jump.
+    private func show(behind anchor: ScreenWindow?) {
+        let fade = settings.dimAnimates ? settings.dimFadeSeconds : 0
+        guard let anchor else {
+            let old = Array(dims.values)
+            dims = [:]
+            retire(old, fade: fade)
+            return
+        }
+        for screen in NSScreen.screens {
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID else { continue }
+            let previous = dims[id]
+            if let previous, previous.isVisible, fade > 0 {
+                let window = makeDim(for: screen)
+                dims[id] = window
+                window.alphaValue = 0
+                window.order(.below, relativeTo: anchor.number)
+                applyBlur(to: window)
+                retire([previous], fade: fade)
+                NSAnimationContext.runAnimationGroup { ctx in ctx.duration = fade; window.animator().alphaValue = 1 }
+            } else {
+                let window = previous ?? makeDim(for: screen)
+                dims[id] = window
+                window.setFrame(screen.frame, display: false)
+                if fade > 0 && !window.isVisible { window.alphaValue = 0 }
+                window.order(.below, relativeTo: anchor.number)
+                applyBlur(to: window)
+                if fade > 0 { NSAnimationContext.runAnimationGroup { ctx in ctx.duration = fade; window.animator().alphaValue = 1 } }
+                else { window.alphaValue = 1 }
+            }
+        }
     }
 
-    private func makeDim(for screen: NSScreen, id: CGDirectDisplayID) -> NSWindow {
+    /// Fade some dimming windows out and take them away.
+    private func retire(_ windows: [NSWindow], fade: Double) {
+        guard !windows.isEmpty else { return }
+        if fade <= 0 { windows.forEach { $0.orderOut(nil); $0.close() }; return }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = fade
+            windows.forEach { $0.animator().alphaValue = 0 }
+        }, completionHandler: { windows.forEach { $0.orderOut(nil); $0.close() } })
+    }
+
+    /// The look of one dimming window: a tint, a soft blur of what is behind it (you can still see where things are), or both.
+    private func paint(_ window: NSWindow) {
+        let c = settings.dimColor
+        let root = NSView(frame: CGRect(origin: .zero, size: window.frame.size))
+        root.wantsLayer = true
+        root.layer = CALayer()
+        // A blur-only window still needs a whisper of colour or macOS draws nothing for it to blur.
+        let alpha = settings.dimStyle == .blur ? 0.02 : settings.dimStrength
+        root.layer?.backgroundColor = NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: alpha).cgColor
+        window.contentView = root
+        applyBlur(to: window)
+    }
+
+    /// Set how much of what is behind the window is blurred (0 for none). Uses the window server's own blur, the way terminal apps do.
+    private func applyBlur(to window: NSWindow) {
+        guard window.windowNumber > 0 else { return }
+        Self.setBlurRadius(settings.dimStyle == .dim ? 0 : Int32(settings.dimBlurRadius.rounded()), windowNumber: Int32(window.windowNumber))
+    }
+
+    private static let blurFunctions: (connection: @convention(c) () -> Int32, setRadius: @convention(c) (Int32, Int32, Int32) -> Int32)? = {
+        guard let handle = dlopen(nil, RTLD_NOW),
+              let conn = dlsym(handle, "CGSMainConnectionID"), let set = dlsym(handle, "CGSSetWindowBackgroundBlurRadius") else { return nil }
+        return (unsafeBitCast(conn, to: (@convention(c) () -> Int32).self), unsafeBitCast(set, to: (@convention(c) (Int32, Int32, Int32) -> Int32).self))
+    }()
+
+    private static func setBlurRadius(_ radius: Int32, windowNumber: Int32) {
+        guard let f = blurFunctions else { return }
+        _ = f.setRadius(f.connection(), windowNumber, radius)
+    }
+
+    private func paintDims() { dims.values.forEach { paint($0) } }
+
+    private func makeDim(for screen: NSScreen) -> NSWindow {
         let window = NSWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false)
         window.level = .normal                                   // it is put just behind the active window, so it must be an ordinary window
         window.isOpaque = false
@@ -239,20 +302,14 @@ final class DesktopService: ObservableObject {
         window.ignoresMouseEvents = true
         window.isReleasedWhenClosed = false
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
-        let view = NSView(frame: CGRect(origin: .zero, size: screen.frame.size))
-        view.wantsLayer = true
-        view.layer = CALayer()
-        window.contentView = view
-        dims[id] = window
-        paintDims()
+        paint(window)
         return window
     }
 
-    /// The window the dimming sits behind, from the windows on screen, front to back.
-    private static func anchorWindow(mode: DimMode) -> ScreenWindow? {
-        guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
-              let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return nil }
-        let windows: [ScreenWindow] = info.compactMap { w in
+    /// The windows on screen, front to back, as far as Focus Dim cares about them.
+    private static func onScreenWindows() -> [ScreenWindow] {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return [] }
+        return info.compactMap { w in
             guard let number = w[kCGWindowNumber as String] as? Int, let pid = w[kCGWindowOwnerPID as String] as? Int,
                   let layer = w[kCGWindowLayer as String] as? Int else { return nil }
             if (w[kCGWindowAlpha as String] as? Double ?? 1) < 0.05 { return nil }
@@ -260,7 +317,6 @@ final class DesktopService: ObservableObject {
             if pid == Int(ProcessInfo.processInfo.processIdentifier), (w[kCGWindowName as String] as? String) == nil, layer == 0 { return nil }
             return ScreenWindow(number: number, pid: pid, layer: layer)
         }
-        return FocusDimRules.anchor(mode: mode, windows: windows, frontPid: Int(front))
     }
 
     // MARK: Watching
@@ -271,13 +327,16 @@ final class DesktopService: ObservableObject {
         observers.append(center.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             if self.desktopHidden { Task { @MainActor in await self.coverDesktop() } }
-            self.lastAnchor = nil; self.follow()
+            self.follower.reset(); self.follow()
+        })
+        observers.append(center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.follow()
         })
         observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
             if self.desktopHidden { Task { @MainActor in await self.coverDesktop() } }
             self.dims.values.forEach { $0.orderOut(nil); $0.close() }; self.dims = [:]
-            self.lastAnchor = nil; self.follow()
+            self.follower.reset(); self.follow()
         })
     }
 

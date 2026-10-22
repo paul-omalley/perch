@@ -219,6 +219,119 @@ enum KeysSoundCheck {
     }
 }
 
+/// Switches between two real windows with Focus Dim on and logs how bright each one is over time (a white window reads 1.0 bright, about 0.45 dimmed).
+enum DimTransitionDemo {
+    @MainActor static func brightness(_ image: CGImage, at point: NSPoint, screen: NSScreen) -> Double {
+        let scale = CGFloat(image.width) / screen.frame.width
+        let x = Int((point.x - screen.frame.minX) * scale), y = Int((screen.frame.maxY - point.y) * scale)
+        guard let crop = image.cropping(to: CGRect(x: max(x - 2, 0), y: max(y - 2, 0), width: 4, height: 4)),
+              let provider = crop.dataProvider, let data = provider.data, let bytes = CFDataGetBytePtr(data) else { return -1 }
+        let bpp = crop.bitsPerPixel / 8
+        return (0..<3).map { Double(bytes[$0]) / 255 }.reduce(0, +) / 3 * (bpp > 0 ? 1 : 0)
+    }
+
+    @MainActor static func run() async {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.regular)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
+        let mid = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
+        func make(_ title: String, dx: CGFloat) -> NSWindow {
+            let w = NSWindow(contentRect: NSRect(x: mid.x + dx - 150, y: mid.y - 100, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+            w.title = title; w.isReleasedWhenClosed = false
+            w.contentView?.wantsLayer = true; w.contentView?.layer?.backgroundColor = NSColor.white.cgColor
+            w.orderFrontRegardless()
+            return w
+        }
+        let a = make("A", dx: -200), b = make("B", dx: 200)
+        let pa = NSPoint(x: mid.x - 200, y: mid.y), pb = NSPoint(x: mid.x + 200, y: mid.y)
+        func sample(_ label: String) async {
+            let images = await ScreenSnapshot.captureAll(ScreenSnapshot.targets())
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID, let image = images[id] else { return }
+            Log.info("dim demo: \(label): A \(String(format: "%.2f", brightness(image, at: pa, screen: screen))) B \(String(format: "%.2f", brightness(image, at: pb, screen: screen)))")
+        }
+        var settings = DesktopSettings(); settings.dimStrength = 0.6; settings.dimFadeSeconds = 0.5; settings.dimSettleSeconds = 0.15
+        DesktopService.shared.apply(settings)
+        a.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        DesktopService.shared.dimOnNow()
+        try? await Task.sleep(nanoseconds: 900_000_000)
+        await sample("A active, settled")
+        // A focus grab for a moment: B takes the focus and gives it straight back.
+        b.makeKeyAndOrderFront(nil); try? await Task.sleep(nanoseconds: 60_000_000); a.makeKeyAndOrderFront(nil)
+        try? await Task.sleep(nanoseconds: 500_000_000)
+        await sample("after a 60 ms focus grab by B (nothing should have changed)")
+        // A real switch to B, watched over time.
+        b.makeKeyAndOrderFront(nil)
+        let start = Date()
+        for _ in 0..<9 {
+            await sample(String(format: "switch to B, %3.0f ms in", Date().timeIntervalSince(start) * 1000))
+            try? await Task.sleep(nanoseconds: 80_000_000)
+        }
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        await sample("B active, settled")
+        DesktopService.shared.dimOff()
+        a.close(); b.close()
+    }
+}
+
+/// Measures how much detail is left in a window under each Focus Dim style: a striped window is dimmed or blurred and its contrast is read back.
+enum DimBlurDemo {
+    @MainActor static func contrast(_ image: CGImage, at point: NSPoint, screen: NSScreen) -> (mean: Double, spread: Double) {
+        let scale = CGFloat(image.width) / screen.frame.width
+        let x = Int((point.x - screen.frame.minX) * scale), y = Int((screen.frame.maxY - point.y) * scale)
+        guard let crop = image.cropping(to: CGRect(x: max(x - 40, 0), y: max(y - 40, 0), width: 80, height: 80)),
+              let data = crop.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else { return (-1, -1) }
+        let bpp = crop.bitsPerPixel / 8, row = crop.bytesPerRow
+        var values: [Double] = []
+        for yy in 0..<crop.height { for xx in 0..<crop.width { let i = yy * row + xx * bpp; values.append((Double(bytes[i]) + Double(bytes[i + 1]) + Double(bytes[i + 2])) / 765) } }
+        let mean = values.reduce(0, +) / Double(values.count)
+        return (mean, (values.map { ($0 - mean) * ($0 - mean) }.reduce(0, +) / Double(values.count)).squareRoot())
+    }
+
+    @MainActor static func run() async {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.regular)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
+        let mid = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
+        func make(_ title: String, dx: CGFloat, stripes: Bool) -> NSWindow {
+            let w = NSWindow(contentRect: NSRect(x: mid.x + dx - 150, y: mid.y - 100, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: false)
+            w.title = title; w.isReleasedWhenClosed = false
+            let view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200)); view.wantsLayer = true
+            view.layer = CALayer(); view.layer?.backgroundColor = NSColor.white.cgColor
+            if stripes {
+                for i in stride(from: 0, to: 300, by: 8) {
+                    let bar = CALayer(); bar.frame = CGRect(x: i, y: 0, width: 4, height: 200); bar.backgroundColor = NSColor.black.cgColor
+                    view.layer?.addSublayer(bar)
+                }
+            }
+            w.contentView = view; w.orderFrontRegardless()
+            return w
+        }
+        let a = make("Striped", dx: -200, stripes: true), b = make("Active", dx: 200, stripes: false)
+        let pa = NSPoint(x: mid.x - 200, y: mid.y)
+        b.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        func sample(_ label: String) async {
+            let images = await ScreenSnapshot.captureAll(ScreenSnapshot.targets())
+            guard let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID, let image = images[id] else { return }
+            let r = contrast(image, at: pa, screen: screen)
+            await RingDemo.shot(to: URL(fileURLWithPath: "\(NSTemporaryDirectory())blur-\(label.replacingOccurrences(of: " ", with: "-")).png"), around: mid, size: CGSize(width: 900, height: 300))
+            Log.info("blur demo: \(label): brightness \(String(format: "%.2f", r.mean)) detail \(String(format: "%.3f", r.spread))")
+        }
+        await sample("no dimming (the striped window as it is)")
+        for (style, radius) in [(DimStyle.dim, 4.0), (.blur, 2), (.blur, 4), (.blur, 10), (.dimAndBlur, 4), (.dimAndBlur, 10)] {
+            var s = DesktopSettings(); s.dimStyle = style; s.dimBlurRadius = radius; s.dimStrength = 0.4; s.dimAnimates = false; s.dimSettleSeconds = 0
+            DesktopService.shared.apply(s)
+            DesktopService.shared.dimOnNow()
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            await sample("\(style.rawValue) radius \(Int(radius))")
+            DesktopService.shared.dimOff()
+            try? await Task.sleep(nanoseconds: 400_000_000)
+        }
+        a.close(); b.close()
+    }
+}
+
 /// Draws every menu bar picture, off and with each Keep Awake mark, large enough to judge by eye.
 enum MenuBarDemo {
     @MainActor static func run(prefix: String) {

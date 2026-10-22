@@ -163,9 +163,22 @@ struct DesktopPage: View {
                 SliderRow(title: "How dark", value: Binding(get: { s.dimStrength * 100 }, set: { store.config.desktop.dimStrength = $0 / 100 }),
                           range: 10...95, step: 1, format: "%.0f%%")
                 ColorPicker("Dimming colour", selection: Binding(get: { s.dimColor.color }, set: { c in store.config.desktop.dimColor = s.dimColor.withColor(c) }), supportsOpacity: false)
-                Toggle("Fade as you move between windows", isOn: binding(\.dimAnimates))
+                Picker("What it does to the rest", selection: binding(\.dimStyle)) {
+                    ForEach(DimStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                if s.dimStyle != .dim {
+                    SliderRow(title: "Blur amount", value: binding(\.dimBlurRadius), range: 1...30, step: 1, format: "%.0f",
+                              help: "Low keeps other windows readable at a glance; high turns them into soft shapes.")
+                }
+                Toggle("Fade from one window to the next", isOn: binding(\.dimAnimates))
+                if s.dimAnimates {
+                    SliderRow(title: "Fade time", value: binding(\.dimFadeSeconds), range: 0.1...1, step: 0.05, format: "%.2f s")
+                }
+                SliderRow(title: "Wait before following the focus", value: binding(\.dimSettleSeconds), range: 0...0.6, step: 0.05, format: "%.2f s",
+                          help: "A window has to keep the focus this long before the dimming moves to it. Something that grabs the focus for a split second (a password prompt, a launcher) then changes nothing.")
+                Toggle("Ignore system prompts and background helpers", isOn: binding(\.dimIgnoreSystemPrompts))
                 LabeledContent("Shortcut") { ShortcutRecorder(keyCode: binding(\.dimKeyCode), modifiers: binding(\.dimModifiers)) }
-                Text("The menu bar and the Dock are never dimmed. It follows you as you switch windows and apps.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("The menu bar and the Dock are never dimmed. It follows you as you switch windows and apps. With \"ignore\" on, security and password prompts, notifications, launchers and other apps with no Dock icon never take the dimming.").perchFont(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

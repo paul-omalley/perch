@@ -218,8 +218,24 @@ public enum DimMode: String, Codable, Sendable, CaseIterable {
     public var title: String { self == .activeWindow ? "The active window" : "All windows of the active app" }
 }
 
+/// How Focus Dim treats everything that is not the active window.
+public enum DimStyle: String, Codable, Sendable, CaseIterable {
+    case dim, blur, dimAndBlur
+    public var title: String { switch self { case .dim: return "Dim"; case .blur: return "Blur"; case .dimAndBlur: return "Dim and blur" } }
+}
+
 public struct DesktopSettings: Codable, Equatable, Sendable {
     public var dimMode: DimMode
+    public var dimStyle: DimStyle
+    /// How long a window must have the focus before the dimming follows it, so something that grabs the focus for a split second (a password
+    /// or security prompt, a launcher) does not make the screen flash. Seconds, 0 to 1.
+    public var dimSettleSeconds: Double
+    /// How long the dimming takes to move from one window to the next. Seconds.
+    public var dimFadeSeconds: Double
+    /// Never follow system prompts and background helpers (security and password prompts, notifications, launchers): the dimming stays where it is.
+    public var dimIgnoreSystemPrompts: Bool
+    /// How soft the blur is (the blur radius in points) when the style blurs. A small one leaves other windows readable at a glance.
+    public var dimBlurRadius: Double
     /// How dark the dimming is, 0.1 to 0.95.
     public var dimStrength: Double
     public var dimColor: RGBA
@@ -231,7 +247,10 @@ public struct DesktopSettings: Codable, Equatable, Sendable {
     public var dimModifiers: [String]
 
     public init(dimMode: DimMode = .activeWindow, dimStrength: Double = 0.55, dimColor: RGBA = RGBA(0, 0, 0), dimAnimates: Bool = true,
-                hideDesktopKeyCode: Int? = nil, hideDesktopModifiers: [String] = [], dimKeyCode: Int? = nil, dimModifiers: [String] = []) {
+                hideDesktopKeyCode: Int? = nil, hideDesktopModifiers: [String] = [], dimKeyCode: Int? = nil, dimModifiers: [String] = [],
+                dimStyle: DimStyle = .dim, dimSettleSeconds: Double = 0.15, dimFadeSeconds: Double = 0.3, dimIgnoreSystemPrompts: Bool = true, dimBlurRadius: Double = 4) {
+        self.dimBlurRadius = dimBlurRadius
+        self.dimStyle = dimStyle; self.dimSettleSeconds = dimSettleSeconds; self.dimFadeSeconds = dimFadeSeconds; self.dimIgnoreSystemPrompts = dimIgnoreSystemPrompts
         self.dimMode = dimMode; self.dimStrength = dimStrength; self.dimColor = dimColor; self.dimAnimates = dimAnimates
         self.hideDesktopKeyCode = hideDesktopKeyCode; self.hideDesktopModifiers = hideDesktopModifiers
         self.dimKeyCode = dimKeyCode; self.dimModifiers = dimModifiers
@@ -243,6 +262,9 @@ public struct DesktopSettings: Codable, Equatable, Sendable {
         func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
         dimMode = get(.dimMode, d.dimMode); dimStrength = get(.dimStrength, d.dimStrength); dimColor = get(.dimColor, d.dimColor)
         dimAnimates = get(.dimAnimates, d.dimAnimates)
+        dimStyle = get(.dimStyle, d.dimStyle); dimSettleSeconds = get(.dimSettleSeconds, d.dimSettleSeconds)
+        dimFadeSeconds = get(.dimFadeSeconds, d.dimFadeSeconds); dimIgnoreSystemPrompts = get(.dimIgnoreSystemPrompts, d.dimIgnoreSystemPrompts)
+        dimBlurRadius = get(.dimBlurRadius, d.dimBlurRadius)
         hideDesktopKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .hideDesktopKeyCode)) ?? nil
         hideDesktopModifiers = get(.hideDesktopModifiers, d.hideDesktopModifiers)
         dimKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .dimKeyCode)) ?? nil; dimModifiers = get(.dimModifiers, d.dimModifiers)
@@ -251,6 +273,9 @@ public struct DesktopSettings: Codable, Equatable, Sendable {
     public var clamped: DesktopSettings {
         var s = self
         s.dimStrength = min(max(dimStrength, 0.1), 0.95)
+        s.dimSettleSeconds = min(max(dimSettleSeconds, 0), 1)
+        s.dimFadeSeconds = min(max(dimFadeSeconds, 0.05), 1.5)
+        s.dimBlurRadius = min(max(dimBlurRadius, 1), 30)
         return s
     }
 }
@@ -263,7 +288,48 @@ public struct ScreenWindow: Equatable, Sendable {
     public init(number: Int, pid: Int, layer: Int) { self.number = number; self.pid = pid; self.layer = layer }
 }
 
+/// Decides when Focus Dim moves to a new window. A window has to hold the focus for the settle time before the dimming follows it, so a prompt that
+/// steals the focus for a moment changes nothing. The first window is shown at once. Pure, so it is tested.
+public struct DimFollower: Equatable, Sendable {
+    public enum Action: Equatable, Sendable { case none, commit(Int?) }
+    /// The window the dimming is behind now (nil: nothing is dimmed).
+    public private(set) var current: Int?
+    private var hasCommitted = false
+    private var pending: Int?
+    private var hasPending = false
+    private var pendingSince: Double = 0
+
+    public init() {}
+
+    public mutating func reset() { self = DimFollower() }
+
+    /// `candidate` is the window that has the focus now (nil when there is none to stand behind). Returns what to do.
+    public mutating func update(candidate: Int?, now: Double, settle: Double) -> Action {
+        if !hasCommitted { hasCommitted = true; current = candidate; hasPending = false; return .commit(candidate) }
+        if candidate == current { hasPending = false; return .none }
+        if settle <= 0 { current = candidate; hasPending = false; return .commit(candidate) }
+        if !hasPending || pending != candidate { pending = candidate; hasPending = true; pendingSince = now; return .none }
+        if now - pendingSince >= settle { current = candidate; hasPending = false; return .commit(candidate) }
+        return .none
+    }
+}
+
 public enum FocusDimRules {
+    /// Apps that are not places you work: security and password prompts, notifications, the launchers and helpers that appear for a moment.
+    /// An app with no Dock icon (`regular` false) never counts either. Used so Focus Dim does not flash when one of them takes the focus.
+    public static func isTransientApp(bundleID: String?, regular: Bool) -> Bool {
+        if !regular { return true }
+        guard let id = bundleID else { return false }
+        return transientBundleIDs.contains(id)
+    }
+
+    public static let transientBundleIDs: Set<String> = [
+        "com.apple.SecurityAgent", "com.apple.coreservices.uiagent", "com.apple.UserNotificationCenter", "com.apple.notificationcenterui",
+        "com.apple.LocalAuthenticationRemoteService", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systemuiserver",
+        "com.apple.controlcenter", "com.apple.loginwindow", "com.apple.dock", "com.apple.Spotlight", "com.apple.PIPAgent",
+        "com.apple.talagent", "com.apple.CoreLocationAgent", "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent",
+    ]
+
     /// The window the dimming sits just behind: the active window itself, or the back-most window of the active app that is still in front of
     /// everything that is not its own. Nil when the active app has no ordinary window on screen (then nothing is dimmed).
     public static func anchor(mode: DimMode, windows: [ScreenWindow], frontPid: Int) -> ScreenWindow? {

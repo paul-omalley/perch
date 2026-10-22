@@ -129,6 +129,13 @@ internal sealed class DesktopService : IDisposable
 
     // ---- Focus Dim
 
+    /// <summary>A bright rectangle in screen pixels.</summary>
+    private readonly record struct Hole(double X, double Y, double W, double H)
+    {
+        public static Hole Lerp(Hole a, Hole b, double t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.W + (b.W - a.W) * t, a.H + (b.H - a.H) * t);
+        public Hole Collapsed() => new(X + W / 2, Y + H / 2, 0, 0);
+    }
+
     private sealed class DimSurface
     {
         public required OverlayWindow Window;
@@ -140,10 +147,21 @@ internal sealed class DesktopService : IDisposable
     private readonly Dictionary<int, DimSurface> dims = new();
     private readonly DispatcherTimer dimTimer;
 
+    // Focus Dim follows the window that has held the focus for the settle time, then moves the bright area over to it.
+    private readonly DimFollower follower = new();
+    private readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
+    private List<long> committed = new();                 // the windows kept bright now
+    private List<Hole> shown = new();                     // where their bright rectangles are drawn (they glide to the new ones)
+    private List<Hole> glideFrom = new(), glideTo = new();
+    private double glideStart, glideLength;
+    private bool gliding;
+    private DispatcherTimer? glideTimer;
+
     public void DimOnNow()
     {
         if (DimOn) return;
         DimOn = true;
+        follower.Reset(); committed = new(); shown = new(); gliding = false;
         dimTimer.Start();
         UpdateDim(true);
         Log.Info("Focus Dim on");
@@ -155,6 +173,7 @@ internal sealed class DesktopService : IDisposable
         if (!DimOn) return;
         DimOn = false;
         dimTimer.Stop();
+        StopGlide();
         DropDims();
         Log.Info("Focus Dim off");
         Changed?.Invoke();
@@ -169,7 +188,7 @@ internal sealed class DesktopService : IDisposable
     }
 
     /// <summary>The windows on screen, front to back, as the rules want them: only ordinary, visible windows, with the active one first.</summary>
-    private static (List<(ScreenWindow Window, RECT Bounds)> Windows, int FrontPid) WindowsOnScreen()
+    private static (List<(ScreenWindow Window, RECT Bounds)> Windows, int FrontPid, IntPtr Front) WindowsOnScreen()
     {
         var list = new List<(ScreenWindow, RECT)>();
         var front = PresentingNative.GetForegroundWindow();
@@ -191,7 +210,20 @@ internal sealed class DesktopService : IDisposable
         // The window with the keyboard comes first, so the active-window rule keeps that one bright.
         var at = list.FindIndex(w => w.Item1.Number == front.ToInt64());
         if (at > 0) { var w = list[at]; list.RemoveAt(at); list.Insert(0, w); }
-        return (list, frontPid);
+        return (list, frontPid, front);
+    }
+
+    /// <summary>Is the window with the focus a system prompt or a helper (a credential or consent prompt, a flyout, a launcher) that should not move the dimming?</summary>
+    private static bool IsTransientForeground(IntPtr front)
+    {
+        if (front == IntPtr.Zero) return false;
+        try
+        {
+            var pid = PresentingNative.PidOf(front);
+            if (pid == Environment.ProcessId) return false;
+            return FocusDimRules.IsTransientWindow(PresentingNative.ProcessNameOf(pid), PresentingNative.ClassOf(front), PresentingNative.IsOwnerlessToolWindow(front));
+        }
+        catch { return false; }
     }
 
     private void UpdateDim(bool force)
@@ -201,32 +233,117 @@ internal sealed class DesktopService : IDisposable
             var list = monitors();
             if (list.Count == 0) return;
             if (dims.Count != list.Count) { DropDims(); }
-            var (windows, frontPid) = WindowsOnScreen();
-            var bright = FocusDimRules.Bright(settings.DimMode, windows.Select(w => w.Window).ToList(), frontPid);
-            var holes = new List<(double X, double Y, double W, double H)>();
-            foreach (var b in bright)
+            var (windows, frontPid, front) = WindowsOnScreen();
+            var byNumber = windows.ToDictionary(w => w.Window.Number, w => w.Bounds);
+            var transient = settings.DimIgnoreSystemPrompts && IsTransientForeground(front);
+
+            // The window kept bright went away (closed or minimised): the next one is shown at once.
+            if (follower.Current is { } gone && !byNumber.ContainsKey(gone)) follower.Reset();
+
+            if (!transient)
             {
-                var r = windows.First(w => w.Window.Number == b.Number).Bounds;
-                holes.Add((r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
+                var bright = FocusDimRules.Bright(settings.DimMode, windows.Select(w => w.Window).ToList(), frontPid);
+                long? candidate = bright.Count > 0 ? bright[0].Number : null;
+                var action = follower.Update(candidate, clock.Elapsed.TotalSeconds, settings.DimSettleSeconds);
+                var numbers = bright.Select(b => b.Number).ToList();
+                if (action.Commit)
+                {
+                    var from = shown.Count > 0 && committed.Count > 0 ? new List<Hole>(shown) : null;
+                    committed = numbers;
+                    var to = HolesOf(committed, byNumber);
+                    if (from != null && to.Count > 0 && settings.DimAnimates && !force) StartGlide(from, to);
+                    else { StopGlide(); shown = to; }
+                }
+                else if (candidate == follower.Current) committed = numbers;     // the same window, so its run of windows may have changed: follow that now
             }
-            // The taskbar and Perch's own floating windows are never dimmed.
-            foreach (var t in PresentingNative.Taskbars()) holes.Add((t.Left, t.Top, t.Right - t.Left, t.Bottom - t.Top));
-            foreach (var e in extraBright()) holes.Add((e.X, e.Y, e.Width, e.Height));
-            var show = bright.Count > 0;
-            var colour = Color.FromRgb(Byte(settings.DimColor.R), Byte(settings.DimColor.G), Byte(settings.DimColor.B));
-            for (var i = 0; i < list.Count; i++)
-            {
-                if (!dims.TryGetValue(i, out var d)) d = MakeDim(i, list[i]);
-                var signature = string.Join('|', holes.Select(h => $"{h.X:0},{h.Y:0},{h.W:0},{h.H:0}")) + $"/{settings.DimStrength:0.00}/{colour}/{show}";
-                if (!force && d.Signature == signature) continue;
-                d.Signature = signature;
-                DrawDim(d, holes, colour);
-                var fade = settings.DimAnimates ? 0.22 : 0;
-                if (show != d.Visible) { d.Visible = show; d.Window.FadeTo(show ? 1 : 0, fade); }
-                else if (force) d.Window.FadeTo(show ? 1 : 0, 0);
-            }
+
+            var target = HolesOf(committed, byNumber);
+            if (gliding) glideTo = target;
+            else shown = target;
+            Redraw(list, force);
         }
         catch (Exception e) { Log.Warn("Focus Dim could not update: " + e.Message); }
+    }
+
+    private static List<Hole> HolesOf(List<long> numbers, Dictionary<long, RECT> byNumber)
+    {
+        var holes = new List<Hole>();
+        foreach (var n in numbers)
+            if (byNumber.TryGetValue(n, out var r)) holes.Add(new Hole(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top));
+        return holes;
+    }
+
+    /// <summary>Draw the shade on every monitor: the bright windows (where they are now, part way through a glide), the taskbars and Perch's own windows.</summary>
+    private void Redraw(IReadOnlyList<MonitorInfo> list, bool force)
+    {
+        var holes = new List<(double X, double Y, double W, double H)>();
+        foreach (var h in shown) holes.Add((h.X, h.Y, h.W, h.H));
+        // A system prompt that has the focus is kept bright so it can be read, without moving the dimming to it.
+        if (settings.DimIgnoreSystemPrompts && PresentingNative.GetForegroundWindow() is var fg && IsTransientForeground(fg) && PresentingNative.VisibleBounds(fg) is { } pr)
+            holes.Add((pr.Left, pr.Top, pr.Right - pr.Left, pr.Bottom - pr.Top));
+        // The taskbar and Perch's own floating windows are never dimmed.
+        foreach (var t in PresentingNative.Taskbars()) holes.Add((t.Left, t.Top, t.Right - t.Left, t.Bottom - t.Top));
+        foreach (var e in extraBright()) holes.Add((e.X, e.Y, e.Width, e.Height));
+        var show = committed.Count > 0 && shown.Count > 0;
+        var colour = Color.FromRgb(Byte(settings.DimColor.R), Byte(settings.DimColor.G), Byte(settings.DimColor.B));
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (!dims.TryGetValue(i, out var d)) d = MakeDim(i, list[i]);
+            var signature = string.Join('|', holes.Select(h => $"{h.X:0},{h.Y:0},{h.W:0},{h.H:0}")) + $"/{settings.DimStrength:0.00}/{colour}/{show}";
+            if (!force && d.Signature == signature) continue;
+            d.Signature = signature;
+            DrawDim(d, holes, colour);
+            var fade = settings.DimAnimates ? Math.Min(settings.DimFadeSeconds, 0.35) : 0;
+            if (show != d.Visible) { d.Visible = show; d.Window.FadeTo(show ? 1 : 0, fade); }
+            else if (force) d.Window.FadeTo(show ? 1 : 0, 0);
+        }
+    }
+
+    // ---- the glide: the bright area moves from the old window to the new one instead of jumping
+
+    private void StartGlide(List<Hole> from, List<Hole> to)
+    {
+        // Windows that are new or gone grow or shrink from their middle, so every rectangle has a partner.
+        var n = Math.Max(from.Count, to.Count);
+        glideFrom = new List<Hole>(); glideTo = new List<Hole>();
+        for (var i = 0; i < n; i++)
+        {
+            var a = i < from.Count ? from[i] : (Hole?)null;
+            var b = i < to.Count ? to[i] : (Hole?)null;
+            glideFrom.Add(a ?? b!.Value.Collapsed());
+            glideTo.Add(b ?? a!.Value.Collapsed());
+        }
+        glideStart = clock.Elapsed.TotalSeconds;
+        glideLength = Math.Max(settings.DimFadeSeconds, 0.05);
+        gliding = true;
+        shown = new List<Hole>(glideFrom);
+        glideTimer ??= new DispatcherTimer(DispatcherPriority.Render, ui) { Interval = TimeSpan.FromMilliseconds(16) };
+        glideTimer.Tick -= GlideTick;
+        glideTimer.Tick += GlideTick;
+        glideTimer.Start();
+    }
+
+    private void GlideTick(object? sender, EventArgs e)
+    {
+        if (!gliding || !DimOn) { StopGlide(); return; }
+        var t = Math.Clamp((clock.Elapsed.TotalSeconds - glideStart) / glideLength, 0, 1);
+        var eased = t * t * (3 - 2 * t);                                       // slow at both ends
+        var frame = new List<Hole>();
+        for (var i = 0; i < glideTo.Count; i++) frame.Add(Hole.Lerp(i < glideFrom.Count ? glideFrom[i] : glideTo[i], glideTo[i], eased));
+        shown = frame;
+        try { Redraw(monitors(), false); } catch (Exception ex) { Log.Warn("Focus Dim could not move: " + ex.Message); }
+        if (t >= 1)
+        {
+            gliding = false;
+            shown = glideTo.Where(h => h.W > 0 && h.H > 0).ToList();
+            StopGlide();
+        }
+    }
+
+    private void StopGlide()
+    {
+        gliding = false;
+        glideTimer?.Stop();
     }
 
     private static byte Byte(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
@@ -272,7 +389,7 @@ internal sealed class DesktopService : IDisposable
 
     public void Dispose()
     {
-        dimTimer.Stop(); coverTimer.Stop();
+        dimTimer.Stop(); coverTimer.Stop(); glideTimer?.Stop();
         DropCovers(); DropDims();
         DimOn = false;
     }

@@ -60,6 +60,22 @@ if let i = CommandLine.arguments.firstIndex(of: "--menubar-demo"), CommandLine.a
     MainActor.assumeIsolated { MenuBarDemo.run(prefix: CommandLine.arguments[i + 1]) }
     exit(0)
 }
+// --dim-demo    switch between two windows with Focus Dim on and log how bright each is over time (testing).
+if CommandLine.arguments.contains("--dim-demo") {
+    Task { @MainActor in
+        await DimTransitionDemo.run()
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+// --dim-blur-demo    measure how much detail is left under each Focus Dim style (testing).
+if CommandLine.arguments.contains("--dim-blur-demo") {
+    Task { @MainActor in
+        await DimBlurDemo.run()
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 if CommandLine.arguments.contains("--keep-awake-check") {
     Task { @MainActor in
         await KeepAwakeCheck.run()

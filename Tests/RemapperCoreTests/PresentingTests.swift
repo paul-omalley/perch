@@ -135,3 +135,72 @@ struct KeepAwakeScheduleTests {
         #expect(s.clamped.schedules.count == 1)                                                          // an invalid window is dropped
     }
 }
+
+
+@Suite("Focus Dim following")
+struct FocusDimFollowTests {
+    @Test func firstWindowShowsAtOnce() {
+        var f = DimFollower()
+        #expect(f.update(candidate: 10, now: 0, settle: 0.2) == .commit(10))
+        #expect(f.current == 10)
+    }
+
+    @Test func aFocusStealerForAMomentChangesNothing() {
+        var f = DimFollower()
+        _ = f.update(candidate: 10, now: 0, settle: 0.2)
+        #expect(f.update(candidate: 99, now: 1.00, settle: 0.2) == .none)      // a prompt grabs the focus
+        #expect(f.update(candidate: 99, now: 1.10, settle: 0.2) == .none)
+        #expect(f.update(candidate: 10, now: 1.15, settle: 0.2) == .none)      // and gives it back
+        #expect(f.current == 10)
+        #expect(f.update(candidate: 10, now: 5, settle: 0.2) == .none)
+    }
+
+    @Test func aWindowThatStaysIsFollowed() {
+        var f = DimFollower()
+        _ = f.update(candidate: 10, now: 0, settle: 0.2)
+        #expect(f.update(candidate: 20, now: 1.0, settle: 0.2) == .none)
+        #expect(f.update(candidate: 20, now: 1.1, settle: 0.2) == .none)
+        #expect(f.update(candidate: 20, now: 1.21, settle: 0.2) == .commit(20))
+        #expect(f.current == 20)
+    }
+
+    @Test func changingYourMindRestartsTheWait() {
+        var f = DimFollower()
+        _ = f.update(candidate: 10, now: 0, settle: 0.2)
+        _ = f.update(candidate: 20, now: 1.0, settle: 0.2)
+        #expect(f.update(candidate: 30, now: 1.15, settle: 0.2) == .none)      // a different window: the clock starts again
+        #expect(f.update(candidate: 30, now: 1.30, settle: 0.2) == .none)
+        #expect(f.update(candidate: 30, now: 1.36, settle: 0.2) == .commit(30))
+    }
+
+    @Test func noSettleTimeFollowsAtOnce() {
+        var f = DimFollower()
+        _ = f.update(candidate: 10, now: 0, settle: 0)
+        #expect(f.update(candidate: 20, now: 0.01, settle: 0) == .commit(20))
+    }
+
+    @Test func nothingToStandBehindIsAlsoSettled() {
+        var f = DimFollower()
+        _ = f.update(candidate: 10, now: 0, settle: 0.2)
+        #expect(f.update(candidate: nil, now: 1, settle: 0.2) == .none)
+        #expect(f.update(candidate: nil, now: 1.25, settle: 0.2) == .commit(nil))
+    }
+
+    @Test func transientApps() {
+        #expect(FocusDimRules.isTransientApp(bundleID: "com.apple.SecurityAgent", regular: true))
+        #expect(FocusDimRules.isTransientApp(bundleID: "com.example.launcher", regular: false))
+        #expect(!FocusDimRules.isTransientApp(bundleID: "com.apple.Safari", regular: true))
+        #expect(!FocusDimRules.isTransientApp(bundleID: nil, regular: true))
+    }
+
+    @Test func settingsTolerateOldConfigAndClamp() throws {
+        let old = try JSONDecoder().decode(DesktopSettings.self, from: Data(#"{"dimStrength":0.4}"#.utf8))
+        #expect(old.dimSettleSeconds == 0.15 && old.dimFadeSeconds == 0.3 && old.dimIgnoreSystemPrompts && old.dimStyle == .dim)
+        var s = DesktopSettings(); s.dimSettleSeconds = 9; s.dimFadeSeconds = 0
+        #expect(s.clamped.dimSettleSeconds == 1 && s.clamped.dimFadeSeconds == 0.05)
+        s.dimBlurRadius = 99; #expect(s.clamped.dimBlurRadius == 30)
+        #expect(old.dimBlurRadius == 4)
+        let back = try JSONDecoder().decode(DesktopSettings.self, from: JSONEncoder().encode(DesktopSettings(dimStyle: .blur)))
+        #expect(back.dimStyle == .blur)
+    }
+}

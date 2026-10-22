@@ -249,6 +249,10 @@ public static class KeepAwakeRules
 [JsonConverter(typeof(CamelEnum<DimMode>))]
 public enum DimMode { ActiveWindow, AllWindowsOfActiveApp }
 
+/// <summary>How Focus Dim treats everything that is not the active window. Windows only draws <see cref="Dim"/>; the others are kept so a style chosen on the Mac syncs through.</summary>
+[JsonConverter(typeof(CamelEnum<DimStyle>))]
+public enum DimStyle { Dim, Blur, DimAndBlur }
+
 public static class PresentingEnums
 {
     public static string Title(this DimMode m) => m == DimMode.ActiveWindow ? "The active window" : "All windows of the active app";
@@ -259,6 +263,16 @@ public static class PresentingEnums
 public sealed class DesktopSettings
 {
     public DimMode DimMode { get; set; } = DimMode.ActiveWindow;
+    public DimStyle DimStyle { get; set; } = DimStyle.Dim;
+    /// <summary>How long a window must have the focus before the dimming follows it, so something that grabs the focus for a split second
+    /// (a password or security prompt, a launcher) does not make the screen flash. Seconds, 0 to 1.</summary>
+    public double DimSettleSeconds { get; set; } = 0.15;
+    /// <summary>How long the dimming takes to move from one window to the next. Seconds.</summary>
+    public double DimFadeSeconds { get; set; } = 0.3;
+    /// <summary>Never follow system prompts and background helpers (security and password prompts, notifications, launchers): the dimming stays where it is.</summary>
+    public bool DimIgnoreSystemPrompts { get; set; } = true;
+    /// <summary>How soft the blur is (radius in points) when the style blurs. Kept for the Mac; Windows only dims.</summary>
+    public double DimBlurRadius { get; set; } = 4;
     /// <summary>How dark the dimming is, 0.1 to 0.95.</summary>
     public double DimStrength { get; set; } = 0.55;
     public RGBA DimColor { get; set; } = new(0, 0, 0);
@@ -277,6 +291,9 @@ public sealed class DesktopSettings
     {
         var s = Clone();
         s.DimStrength = Math.Clamp(DimStrength, 0.1, 0.95);
+        s.DimSettleSeconds = Math.Clamp(DimSettleSeconds, 0, 1);
+        s.DimFadeSeconds = Math.Clamp(DimFadeSeconds, 0.05, 1.5);
+        s.DimBlurRadius = Math.Clamp(DimBlurRadius, 1, 30);
         return s;
     }
 }
@@ -284,8 +301,82 @@ public sealed class DesktopSettings
 /// <summary>A window on screen, for the Focus Dim rules. <see cref="Layer"/> 0 is an ordinary window; anything else (a tool tip, a shell window) is never kept bright.</summary>
 public readonly record struct ScreenWindow(long Number, int Pid, int Layer);
 
+/// <summary>
+/// Decides when Focus Dim moves to a new window. A window has to hold the focus for the settle time before the dimming follows it, so a prompt that
+/// steals the focus for a moment changes nothing. The first window is shown at once. Mirrors the Mac's DimFollower and its tests.
+/// </summary>
+public sealed class DimFollower
+{
+    public readonly record struct Action(bool Commit, long? Window)
+    {
+        public static readonly Action None = new(false, null);
+        public static Action CommitTo(long? window) => new(true, window);
+    }
+
+    /// <summary>The window the dimming is on now (null: nothing is dimmed).</summary>
+    public long? Current { get; private set; }
+    private bool hasCommitted;
+    private long? pending;
+    private bool hasPending;
+    private double pendingSince;
+
+    public void Reset() { Current = null; hasCommitted = false; pending = null; hasPending = false; pendingSince = 0; }
+
+    /// <summary><paramref name="candidate"/> is the window that has the focus now (null when there is none to stand behind). Times are in seconds.</summary>
+    public Action Update(long? candidate, double now, double settle)
+    {
+        if (!hasCommitted) { hasCommitted = true; Current = candidate; hasPending = false; return Action.CommitTo(candidate); }
+        if (candidate == Current) { hasPending = false; return Action.None; }
+        if (settle <= 0) { Current = candidate; hasPending = false; return Action.CommitTo(candidate); }
+        if (!hasPending || pending != candidate) { pending = candidate; hasPending = true; pendingSince = now; return Action.None; }
+        if (now - pendingSince >= settle) { Current = candidate; hasPending = false; return Action.CommitTo(candidate); }
+        return Action.None;
+    }
+}
+
 public static class FocusDimRules
 {
+    /// <summary>Apps that are not places you work (the Mac's list, by bundle id). An app with no Dock icon never counts either. Kept for parity with the Mac.</summary>
+    public static bool IsTransientApp(string? bundleId, bool regular)
+    {
+        if (!regular) return true;
+        return bundleId != null && TransientBundleIds.Contains(bundleId);
+    }
+
+    public static readonly IReadOnlySet<string> TransientBundleIds = new HashSet<string>
+    {
+        "com.apple.SecurityAgent", "com.apple.coreservices.uiagent", "com.apple.UserNotificationCenter", "com.apple.notificationcenterui",
+        "com.apple.LocalAuthenticationRemoteService", "com.apple.accessibility.universalAccessAuthWarn", "com.apple.systemuiserver",
+        "com.apple.controlcenter", "com.apple.loginwindow", "com.apple.dock", "com.apple.Spotlight", "com.apple.PIPAgent",
+        "com.apple.talagent", "com.apple.CoreLocationAgent", "com.apple.AuthenticationServicesCore.AuthenticationServicesAgent",
+    };
+
+    /// <summary>Windows programs that show prompts and flyouts for a moment (lower case, without .exe): consent and credential prompts, the lock screen, search and Start, the touch keyboard.</summary>
+    public static readonly IReadOnlySet<string> TransientProcesses = new HashSet<string>
+    {
+        "consent", "credentialuibroker", "logonui", "lockapp", "securityhealthsystray", "shellexperiencehost", "searchhost", "searchapp", "searchui",
+        "startmenuexperiencehost", "textinputhost", "widgets", "dwm", "sihost", "runtimebroker",
+    };
+
+    /// <summary>Window classes of shell flyouts and toasts.</summary>
+    public static readonly IReadOnlySet<string> TransientClasses = new HashSet<string>
+    {
+        "NotifyIconOverflowWindow", "TopLevelWindowForOverflowXamlIsland", "XamlExplorerHostIslandWindow", "ToastWindow", "TaskListThumbnailWnd", "Shell_InputSwitchTopLevelWindow",
+    };
+
+    /// <summary>
+    /// Whether a window that has taken the focus is a system prompt or a helper Focus Dim should not follow. <paramref name="processName"/> is
+    /// the program (with or without .exe, any case), <paramref name="isToolWindowWithoutOwner"/> is a tool window (no taskbar button) that has no owner.
+    /// </summary>
+    public static bool IsTransientWindow(string? processName, string? className, bool isToolWindowWithoutOwner)
+    {
+        if (isToolWindowWithoutOwner) return true;
+        if (className != null && TransientClasses.Contains(className)) return true;
+        if (processName == null) return false;
+        var name = processName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? processName[..^4] : processName;
+        return TransientProcesses.Contains(name.ToLowerInvariant());
+    }
+
     /// <summary>
     /// The windows that stay bright, from the windows on screen listed front to back: the active app's front window, or (for
     /// <see cref="DimMode.AllWindowsOfActiveApp"/>) the run of the active app's windows at the front, which come forward together.
