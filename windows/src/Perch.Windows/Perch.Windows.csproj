@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
@@ -29,6 +29,7 @@
     <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
     <ProjectReference Include="..\Perch.Input\Perch.Input.csproj" />
     <ProjectReference Include="..\Perch.Pointer\Perch.Pointer.csproj" />
+    <ProjectReference Include="..\Perch.Mirror\Perch.Mirror.csproj" />
     <ProjectReference Include="..\Perch.Logitech\Perch.Logitech.csproj" />
     <ProjectReference Include="..\Perch.Keyboards\Perch.Keyboards.csproj" />
     <ProjectReference Include="..\Perch.Sync\Perch.Sync.csproj" />

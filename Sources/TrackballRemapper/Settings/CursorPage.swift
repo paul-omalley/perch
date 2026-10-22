@@ -121,7 +121,7 @@ struct CursorRingSections: View {
             } header: {
                 Text("Cursor ring magnifier")
             } footer: {
-                Text("Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It works with the ring on or off, and needs Screen Recording permission. With scroll set to \"Only while Shift is held\", an ordinary two-finger scroll still scrolls the page.")
+                Text("Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose), and needs Screen Recording permission. With scroll set to \"Only while Shift is held\", an ordinary two-finger scroll still scrolls the page.")
             }
         }
     }

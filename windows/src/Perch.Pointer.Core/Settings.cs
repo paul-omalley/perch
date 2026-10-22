@@ -76,7 +76,19 @@ public enum EffectKind
 
 /// <summary>The shape of the magnifier's lens.</summary>
 [JsonConverter(typeof(CamelEnum<LensShape>))]
-public enum LensShape { Circle, RoundedSquare }
+public enum LensShape { Circle, RoundedSquare, Squircle, Rhombus }
+
+public static class LensShapes
+{
+    /// <summary>The lens that matches a ring: a ring that is a square gives a rounded square lens, and so on.</summary>
+    public static LensShape Matching(RingShape ring) => ring switch
+    {
+        RingShape.Circle => LensShape.Circle, RingShape.Square => LensShape.RoundedSquare, RingShape.Squircle => LensShape.Squircle, _ => LensShape.Rhombus,
+    };
+
+    /// <summary>The ring outline a lens shape follows, for the shapes that are not a plain circle or rounded square.</summary>
+    public static RingShape? Outline(this LensShape s) => s switch { LensShape.Squircle => RingShape.Squircle, LensShape.Rhombus => RingShape.Rhombus, _ => null };
+}
 
 /// <summary>When the scroll wheel (or a two-finger scroll) changes the lens's zoom instead of scrolling the page behind it.</summary>
 [JsonConverter(typeof(CamelEnum<ScrollZoomMode>))]

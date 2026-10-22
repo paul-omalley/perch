@@ -346,3 +346,17 @@ public class KeystrokesTests
         Assert.Equal(0, KeyboardSoundPacks.Pan(0x51, 0));
     }
 }
+
+public class LensShapeTests
+{
+    [Fact]
+    public void EveryRingShapeHasItsOwnLens()
+    {
+        Assert.Equal(LensShape.Circle, LensShapes.Matching(RingShape.Circle));
+        Assert.Equal(LensShape.RoundedSquare, LensShapes.Matching(RingShape.Square));
+        Assert.Equal(LensShape.Squircle, LensShapes.Matching(RingShape.Squircle));
+        Assert.Equal(LensShape.Rhombus, LensShapes.Matching(RingShape.Rhombus));
+        Assert.Equal(RingShape.Squircle, LensShape.Squircle.Outline());
+        Assert.Null(LensShape.Circle.Outline());
+    }
+}

@@ -47,6 +47,24 @@ public sealed class PointerFeature : IPerchFeature
     /// <summary>Whether "show the cursor ring at all times" is on.</summary>
     public static bool CursorRingOn => Current?.RingIsOn ?? false;
 
+    /// <summary>
+    /// Makes the camera for Mirror. Perch.Mirror (which needs the Windows 10 camera APIs) sets this when the app starts, so this project does not
+    /// have to be built against them. Null means the Mirror cannot show a camera.
+    /// </summary>
+    public static Func<Presenting.ICameraSource>? CameraFactory { get; set; }
+
+    /// <summary>The presenting tools, for the tray menu: whether each is on, and a way to turn it on or off.</summary>
+    public static bool KeepAwakeOn => Current?.KeepAwake.IsOn ?? false;
+    public static DateTime? KeepAwakeEndsAt => Current?.KeepAwake.EndsAt;
+    public static void ToggleKeepAwake() => Current?.ToggleKeepAwake();
+    public static void KeepAwakeFor(int? minutes) { var rt = Current; if (rt == null) return; rt.KeepAwake.TurnOn(minutes, useDefault: false); Overlay.FlashHud.Show(minutes is { } m ? "Keep Awake on for " + KeepAwakeSettings.Title(m) : "Keep Awake on"); }
+    public static bool DesktopHidden => Current?.Desktop.DesktopHidden ?? false;
+    public static void ToggleHideDesktop() => Current?.ToggleHideDesktop();
+    public static bool FocusDimOn => Current?.Desktop.DimOn ?? false;
+    public static void ToggleFocusDim() => Current?.ToggleFocusDim();
+    public static bool MirrorOn => Current?.Mirror.IsOn ?? false;
+    public static void ToggleMirror() => Current?.ToggleMirror();
+
     /// <summary>Whether Keystrokes is on.</summary>
     public static bool KeystrokesOn => Current?.KeystrokesAreOn ?? false;
 
@@ -63,5 +81,8 @@ public sealed class PointerFeature : IPerchFeature
         yield return new PointerPage(PointerPage.Part.Speed, shared: true);
         yield return new PointerPage(PointerPage.Part.Wheel, shared: true);
         yield return new KeystrokesPage();
+        yield return new KeepAwakePage();
+        yield return new DesktopPage();
+        yield return new MirrorPage();
     }
 }

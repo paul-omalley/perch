@@ -1,3 +1,4 @@
+import ScreenCaptureKit
 import AppKit
 import RemapperCore
 
@@ -53,6 +54,120 @@ enum RingRender {
     }
 }
 
+/// Exercises Keep Awake, Hide Desktop, Focus Dim and the Mirror's shapes, logs what the system says, and photographs what is on screen.
+enum PresentingDemo {
+    /// Says in the log what macOS calls the wallpaper's windows, and what capturing them gives.
+    @MainActor static func wallpaperDiagnosis() async {
+        guard let content = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true) else { Log.info("wallpaper diagnosis: no shareable content"); return }
+        let desktop = Int(CGWindowLevelForKey(.desktopWindow)), icons = Int(CGWindowLevelForKey(.desktopIconWindow))
+        Log.info("wallpaper diagnosis: desktop level \(desktop), icon level \(icons), \(content.windows.count) windows, \(content.displays.count) displays")
+        for w in content.windows where w.windowLayer < 0 {
+            Log.info("wallpaper diagnosis: layer \(w.windowLayer) owner \(w.owningApplication?.applicationName ?? "?") title '\(w.title ?? "")' frame \(Int(w.frame.origin.x)),\(Int(w.frame.origin.y)) \(Int(w.frame.width))x\(Int(w.frame.height)) onScreen \(w.isOnScreen)")
+        }
+        for screen in NSScreen.screens {
+            Log.info("wallpaper diagnosis: desktopImageURL \(NSWorkspace.shared.desktopImageURL(for: screen)?.lastPathComponent ?? "none")")
+        }
+    }
+
+    private static func assertions() -> String {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/usr/bin/pmset"); p.arguments = ["-g", "assertions"]
+        let pipe = Pipe(); p.standardOutput = pipe
+        try? p.run(); p.waitUntilExit()
+        let text = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+        return text.split(separator: "\n").filter { $0.contains("Perch") }.map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: " | ")
+    }
+
+    @MainActor static func run(prefix: String) async {
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.regular)
+        let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main!
+        let mid = NSPoint(x: screen.frame.midX, y: screen.frame.midY)
+        let big = CGSize(width: min(screen.frame.width, 1100), height: min(screen.frame.height, 700))
+
+        // Home really goes home from every presenting page, and the lens only opens while the ring is on.
+        let nav = SettingsNavigation()
+        for page in [PresentingPage.keepAwake, .desktop, .mirror] {
+            nav.openPresenting(page); nav.goHome()
+            Log.info("presenting demo: home from \(page): \(nav.isHome && nav.presentingPage == nil ? "ok" : "STUCK")")
+        }
+        nav.openKeystrokes(); nav.goHome(); Log.info("presenting demo: home from keystrokes: \(nav.isHome ? "ok" : "STUCK")")
+        let ring = CursorRingService.shared
+        var blocked = 0
+        ring.onLensBlocked = { blocked += 1 }
+        ring.apply(RingSettings(alwaysOn: false))
+        ring.lensDown(from: Trigger(.hidBit, 4)); ring.lensToggle()
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        Log.info("presenting demo: ring OFF, lens bound buttons -> lens open \(ring.lensIsOpen), told the user \(blocked) times")
+        ring.apply(RingSettings(alwaysOn: true))
+        ring.lensDown(from: Trigger(.hidBit, 4))
+        try? await Task.sleep(nanoseconds: 1_500_000_000)
+        Log.info("presenting demo: ring ON, lens bound button -> lens open \(ring.lensIsOpen)")
+        ring.apply(RingSettings(alwaysOn: false))
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        Log.info("presenting demo: ring turned OFF while the lens was open -> lens open \(ring.lensIsOpen)")
+
+        await wallpaperDiagnosis()
+
+        // Keep Awake: the system's own list of what is holding the Mac awake.
+        KeepAwakeService.shared.turnOn(minutes: 1)
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        Log.info("presenting demo: keep awake ON  -> \(assertions())")
+        KeepAwakeService.shared.apply(KeepAwakeSettings(allowScreenSaver: true))
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        Log.info("presenting demo: screen saver allowed -> \(assertions())")
+        KeepAwakeService.shared.turnOff()
+        try? await Task.sleep(nanoseconds: 400_000_000)
+        Log.info("presenting demo: keep awake OFF -> \(assertions().isEmpty ? "nothing held" : assertions())")
+
+        // Hide Desktop.
+        await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-desktop-before.png"), around: mid, size: big)
+        DesktopService.shared.hideDesktop()
+        try? await Task.sleep(nanoseconds: 2_500_000_000)
+        DesktopService.shared.saveCovers(prefix: prefix)
+        Log.info("presenting demo: hide desktop covers -> \(DesktopService.shared.coverSummary)")
+        await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-desktop-hidden.png"), around: mid, size: big)
+        DesktopService.shared.showDesktop()
+
+        // Focus Dim: a window of ours is the active one; the rest of the screen should be dimmed around it.
+        let window = NSWindow(contentRect: NSRect(x: mid.x - 220, y: mid.y - 150, width: 440, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
+        window.title = "Active window"
+        window.contentView?.wantsLayer = true
+        window.contentView?.layer?.backgroundColor = NSColor.white.cgColor
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        try? await Task.sleep(nanoseconds: 800_000_000)
+        DesktopService.shared.dimOnNow()
+        try? await Task.sleep(nanoseconds: 1_200_000_000)
+        await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-dim.png"), around: mid, size: big)
+        DesktopService.shared.dimOff()
+        window.close()
+
+        // Mirror shapes (no camera: only the outline, border and shadow).
+        for shape in RingShape.allCases {
+            var s = MirrorSettings(); s.shape = shape; s.size = 260; s.position = .center; s.borderWidth = 6; s.fadesOnHover = false
+            let panel = MirrorPanel()
+            panel.configure(s, restingPlace: true)
+            panel.orderFrontRegardless()
+            try? await Task.sleep(nanoseconds: 500_000_000)
+            await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-mirror-\(shape.rawValue).png"), around: mid, size: CGSize(width: 420, height: 420))
+            panel.orderOut(nil)
+        }
+
+        // The magnifier lens in every shape the ring has.
+        for shape in LensShape.allCases {
+            var e = EffectSettings()
+            e.magnifierShape = shape; e.magnifierDiameterPercent = 30; e.magnification = 2; e.magnifierLive = false
+            let images = await ScreenSnapshot.captureAll(ScreenSnapshot.targets())
+            guard let session = OverlaySession.magnifier(settings: e, images: images) else { continue }
+            session.show(at: mid)
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            await RingDemo.shot(to: URL(fileURLWithPath: "\(prefix)-lens-\(shape.rawValue).png"), around: mid, size: CGSize(width: 520, height: 520))
+            session.dismissNow()
+            try? await Task.sleep(nanoseconds: 300_000_000)
+        }
+    }
+}
+
 /// Shows key caps in each style on the real screen and photographs them, as <prefix>-<style>-<name>.png.
 enum KeysDemo {
     @MainActor static func run(prefix: String) async {
@@ -92,6 +207,12 @@ enum KeysSoundCheck {
                 player.play(keyCode: code, down: false, volume: 0.5, spread: 0.5)
             }
             Log.info("sound check: \(player.statusLine)")
+        }
+        player.use(pack: "Cream")
+        try? await Task.sleep(nanoseconds: 600_000_000)
+        for volume in [0.0, 0.1, 0.3, 0.6, 1.0] {
+            let peak = await player.peakLevel { for code in [4, 14, 17] { player.play(keyCode: code, down: true, volume: volume, spread: 0.5) } }
+            Log.info("sound check: volume \(Int(volume * 100))% -> loudest output \(String(format: "%.3f", peak))")
         }
         try? await Task.sleep(nanoseconds: 500_000_000)
         player.setRunning(false)

@@ -52,8 +52,9 @@ internal sealed class CursorRingService
     public bool LensOpen => lens != null;
     public bool IsOn => settings.AlwaysOn;
     private bool RingWanted => settings.AlwaysOn || forced > 0;
-    private bool WantsKey => settings.MagnifierEnabled && settings.MagnifierKey.VirtualKey() != 0;
-    private bool WantsTimer => RingWanted || WantsKey || lens != null || holders.Count > 0;
+    // The magnifier belongs to the ring: with the ring off (neither shown at all times nor running as the chosen effect) nothing opens it.
+    private bool WantsKey => RingWanted && settings.MagnifierEnabled && settings.MagnifierKey.VirtualKey() != 0;
+    private bool WantsTimer => RingWanted || lens != null || holders.Count > 0;
 
     public void Apply(RingSettings s)
     {
@@ -79,10 +80,17 @@ internal sealed class CursorRingService
             }
             lastMove = clock.Elapsed.TotalSeconds;
         }
-        else if (window != null) { window.Dismiss(); window = null; alpha = 0; }
+        else
+        {
+            if (window != null) { window.Dismiss(); window = null; alpha = 0; }
+            holders.Clear();
+            EndLens();
+        }
         if (WantsTimer && !timer.IsEnabled) { lastTick = clock.Elapsed.TotalSeconds; timer.Start(); }
         else if (!WantsTimer && timer.IsEnabled) timer.Stop();
     }
+
+    private static void Blocked() => FlashHud.Show("Turn the cursor ring on to use its magnifier");
 
     /// <summary>Let go of every button and key that was holding the lens open (paused, resumed from sleep): a release may have been lost.</summary>
     public void ReleaseHolds()
@@ -200,6 +208,7 @@ internal sealed class CursorRingService
     public void LensDown(string holder)
     {
         if (!settings.MagnifierEnabled) return;
+        if (!RingWanted) { Blocked(); return; }
         holders.Add(holder);
         Refresh();
         StartLens();
@@ -215,6 +224,7 @@ internal sealed class CursorRingService
     public void LensToggle()
     {
         if (!settings.MagnifierEnabled) return;
+        if (!RingWanted && lens == null) { Blocked(); return; }
         if (lens != null || holders.Count > 0) { holders.Clear(); EndLens(); Refresh(); }
         else { holders.Add("toggle"); Refresh(); StartLens(); }
     }
@@ -231,7 +241,7 @@ internal sealed class CursorRingService
             MagnifierDiameterPercent = Math.Clamp(settings.MagnifierLength * scale / heightPx * 100, 5, 100),
             Magnification = settings.MagnifierScale,
             MagnifierColor = settings.UseAccent ? FromColour(SystemParameters.WindowGlassColor) : settings.Color.Clone(),
-            MagnifierShape = settings.Shape == RingShape.Circle ? LensShape.Circle : LensShape.RoundedSquare,
+            MagnifierShape = LensShapes.Matching(settings.Shape),
             MagnifierCrisp = settings.MagnifierQuality == MagnifierQuality.Crisp,
             MagnifierLive = true,
             LiveFrameRate = 30,

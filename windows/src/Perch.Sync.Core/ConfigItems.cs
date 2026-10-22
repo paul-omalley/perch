@@ -16,7 +16,7 @@ namespace Perch.Sync.Core;
 /// </summary>
 public static class ConfigItems
 {
-    public static readonly string[] GlobalSections = { "gate", "effects", "pointerSpeed", "scroll", "ring", "sharedWheel", "keystrokes" };
+    public static readonly string[] GlobalSections = { "gate", "effects", "pointerSpeed", "scroll", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror" };
     public const string GlobalBindings = "global/bindings";
 
     public static string ProfileKey(string? device, string? app) => $"profile/{(string.IsNullOrEmpty(device) ? "any" : device)}/{(string.IsNullOrEmpty(app) ? "any" : app)}";
@@ -123,6 +123,9 @@ public static class ConfigItems
                     "scroll" => "Scroll mode (all mice)",
                     "ring" => "Cursor ring",
                     "keystrokes" => "Keystrokes",
+                    "keepAwake" => "Keep Awake",
+                    "desktop" => "Hide Desktop and Focus Dim",
+                    "mirror" => "Mirror",
                     "sharedWheel" => "Wheel and smooth scrolling (all mice)",
                     _ => "Shared button settings",
                 };

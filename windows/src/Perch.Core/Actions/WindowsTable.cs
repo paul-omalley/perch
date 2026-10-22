@@ -85,6 +85,10 @@ public static class WindowsTable
         ["ringLensToggle"] = No("The cursor ring is provided by the Pointer feature"),
         ["toggleCursorRing"] = No("The cursor ring is provided by the Pointer feature"),
         ["toggleKeystrokes"] = No("Keystrokes is provided by the Pointer feature"),
+        ["toggleKeepAwake"] = No("Keep Awake is provided by the Pointer feature"),
+        ["toggleHideDesktop"] = No("Hide Desktop is provided by the Pointer feature"),
+        ["toggleFocusDim"] = No("Focus Dim is provided by the Pointer feature"),
+        ["toggleMirror"] = No("Mirror is provided by the Pointer feature"),
 
         // System
         ["spotlight"] = K("win+s"),

@@ -27,7 +27,8 @@ internal sealed class OverlayWindow : Window
     /// <summary>Device independent units per screen pixel on this monitor.</summary>
     public double Inv { get; private set; } = 1;
 
-    public OverlayWindow(MonitorInfo monitor)
+    /// <param name="excludeFromCapture">Leave the window out of screen captures (a live lens must never film itself); a dimmed screen should show in a recording, so it passes false.</param>
+    public OverlayWindow(MonitorInfo monitor, bool excludeFromCapture = true)
     {
         this.monitor = monitor;
         WindowStyle = WindowStyle.None;
@@ -45,8 +46,11 @@ internal sealed class OverlayWindow : Window
         Content = Surface;
         Hwnd = new WindowInteropHelper(this).EnsureHandle();
         PointerNative.MakeOverlay(Hwnd);
-        try { ExcludedFromCapture = Environment.OSVersion.Version.Build >= 19041 && PointerNative.SetWindowDisplayAffinity(Hwnd, PointerNative.WDA_EXCLUDEFROMCAPTURE); }
-        catch (Exception e) { Log.Warn("Could not leave an overlay out of screen capture: " + e.Message); }
+        if (excludeFromCapture)
+        {
+            try { ExcludedFromCapture = Environment.OSVersion.Version.Build >= 19041 && PointerNative.SetWindowDisplayAffinity(Hwnd, PointerNative.WDA_EXCLUDEFROMCAPTURE); }
+            catch (Exception e) { Log.Warn("Could not leave an overlay out of screen capture: " + e.Message); }
+        }
     }
 
     /// <summary>Put the window exactly over its monitor and size the drawing surface to match.</summary>

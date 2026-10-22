@@ -9,6 +9,7 @@ using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Pointer.Core;
 using Perch.Pointer.Overlay;
+using Perch.Pointer.Presenting;
 
 namespace Perch.Pointer;
 
@@ -79,6 +80,9 @@ internal sealed class PointerRuntime
     private OverlaySession? session;
     private readonly CursorRingService ring;
     private readonly KeystrokeService keystrokes;
+    private readonly KeepAwakeService keepAwake;
+    private readonly DesktopService desktop;
+    private readonly MirrorService mirror;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -98,6 +102,11 @@ internal sealed class PointerRuntime
             delta => Post(() => ZoomWheel(delta / 120.0)));
         filter.ScrollMotion = scrollMode.Motion;
         keystrokes = new KeystrokeService(ui, () => monitors);
+        keepAwake = new KeepAwakeService(ui);
+        mirror = new MirrorService(ui, () => monitors);
+        desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
+        keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
+        mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
@@ -180,6 +189,7 @@ internal sealed class PointerRuntime
         host.RemovePointerFilter(filter);
         host.RemovePointerFilter(keystrokes);
         keystrokes.Dispose();
+        keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();
         ring.Stop();
@@ -197,6 +207,12 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
         try { keystrokes.Apply(PointerConfig.Keystrokes(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Keystrokes settings", e); }
+        try { keepAwake.Apply(PointerConfig.KeepAwake(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Keep Awake settings", e); }
+        try { desktop.Apply(PointerConfig.Desktop(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Hide Desktop and Focus Dim settings", e); }
+        try { mirror.Apply(PointerConfig.Mirror(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Mirror settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -207,7 +223,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); AfterEffects(); });
 
     private void RefreshMonitors()
     {
@@ -452,6 +468,10 @@ internal sealed class PointerRuntime
             case "ringLensToggle": if (down) ring.LensToggle(); break;
             case "toggleCursorRing": if (down) ToggleRing(); break;
             case "toggleKeystrokes": if (down) ToggleKeystrokes(); break;
+            case "toggleKeepAwake": if (down) ToggleKeepAwake(); break;
+            case "toggleHideDesktop": if (down) ToggleHideDesktop(); break;
+            case "toggleFocusDim": if (down) ToggleFocusDim(); break;
+            case "toggleMirror": if (down) ToggleMirror(); break;
         }
     }
 
@@ -474,6 +494,22 @@ internal sealed class PointerRuntime
         host.UpdateConfig(copy);
         FlashHud.Show(on ? "Keystrokes on" : "Keystrokes off");
     }
+
+    // The presenting tools. Whether each is on is never saved (Perch never starts with the PC held awake, the desktop hidden or a camera on).
+
+    public KeepAwakeService KeepAwake => keepAwake;
+    public DesktopService Desktop => desktop;
+    public MirrorService Mirror => mirror;
+
+    public void ToggleKeepAwake()
+    {
+        keepAwake.Toggle();
+        FlashHud.Show(keepAwake.IsOn ? (keepAwake.EndsAt is { } end ? "Keep Awake on until " + end.ToString("h:mm tt") : "Keep Awake on") : "Keep Awake off");
+    }
+
+    public void ToggleHideDesktop() { desktop.ToggleDesktop(); FlashHud.Show(desktop.DesktopHidden ? "Desktop hidden" : "Desktop shown"); }
+    public void ToggleFocusDim() { desktop.ToggleDim(); FlashHud.Show(desktop.DimOn ? "Focus Dim on" : "Focus Dim off"); }
+    public void ToggleMirror() { mirror.Toggle(); }
 
     public bool KeystrokesAreOn => PointerConfig.Keystrokes(host.Config).Enabled;
 

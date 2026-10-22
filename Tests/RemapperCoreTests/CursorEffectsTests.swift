@@ -156,3 +156,13 @@ struct CursorEffectsTests {
         #expect(EffectSettings(selected: []).cycle(ringAlwaysOn: false) == [.vignette])
     }
 }
+
+@Suite("Lens matches the ring") struct LensShapeTests {
+    @Test func everyRingShapeHasItsOwnLens() {
+        #expect(LensShape.matching(.circle) == .circle)
+        #expect(LensShape.matching(.square) == .roundedSquare)
+        #expect(LensShape.matching(.squircle) == .squircle)
+        #expect(LensShape.matching(.rhombus) == .rhombus)
+        #expect(Set(RingShape.allCases.map(LensShape.matching)).count == RingShape.allCases.count)
+    }
+}

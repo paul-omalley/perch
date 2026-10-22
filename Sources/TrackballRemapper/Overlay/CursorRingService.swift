@@ -51,7 +51,8 @@ final class CursorRingService {
     func popSuppression() { suppressed = max(suppressed - 1, 0); refresh() }
 
     /// The monitors run while the ring is on or the magnifier key is armed; the ring's own window only while the ring is on.
-    private var wantsEvents: Bool { ringWanted || (settings.magnifierEnabled && settings.magnifierKey != .none) }
+    /// The magnifier belongs to the ring: with the ring off (neither shown at all times nor running as the chosen effect) nothing opens it.
+    private var wantsEvents: Bool { ringWanted }
 
     private func refresh() {
         guard wantsEvents else { endLens(); tearDown(); return }
@@ -163,7 +164,7 @@ final class CursorRingService {
     // MARK: The magnifier
 
     private func handleModifier(_ event: NSEvent) {
-        guard settings.magnifierEnabled, settings.magnifierKey != .none else { return }
+        guard ringWanted, settings.magnifierEnabled, settings.magnifierKey != .none else { return }
         let key = settings.magnifierKey
         guard Int(event.keyCode) == key.keyCode else { return }
         let down = event.modifierFlags.rawValue & key.deviceMask != 0
@@ -195,8 +196,15 @@ final class CursorRingService {
     /// What is holding the lens open from a binding, so one button's release cannot close a lens another is holding.
     private var holders = Set<Trigger>()
 
+    /// Testing only: whether the lens is open.
+    var lensIsOpen: Bool { lens != nil }
+
+    /// A button or key bound to the lens was used while the ring is off: the app says why nothing opened.
+    var onLensBlocked: (() -> Void)?
+
     func lensDown(from trigger: Trigger) {
         guard settings.magnifierEnabled else { return }
+        guard ringWanted else { onLensBlocked?(); return }
         holders.insert(trigger)
         lensKeyDown = true
         startLens()
@@ -209,6 +217,7 @@ final class CursorRingService {
 
     func lensToggle() {
         guard settings.magnifierEnabled else { return }
+        guard ringWanted || lens != nil else { onLensBlocked?(); return }
         if lens != nil || lensKeyDown { holders.removeAll(); endLens() } else { lensKeyDown = true; startLens() }
     }
 
@@ -219,7 +228,7 @@ final class CursorRingService {
         e.magnifierDiameterPercent = min(max(settings.magnifierLength / Double(screen.frame.height) * 100, 5), 100)
         e.magnification = settings.magnifierScale
         e.magnifierColor = ringColour()
-        e.magnifierShape = settings.shape == .circle ? .circle : .roundedSquare
+        e.magnifierShape = LensShape.matching(settings.shape)
         e.magnifierCrisp = settings.magnifierQuality == .crisp
         e.magnifierLive = true; e.liveFrameRate = 30; e.lensShowsCursor = false
         e.fadeDuration = 0.12

@@ -201,9 +201,9 @@ internal sealed class EffectsPage : PointerPageBase
             else liveHost.Children.Add(Ui.Caption("Off gives a single frozen snapshot, taken when the lens appears.").WithMargin(0, 6, 0, 0));
         }
         ShowLive(fx.MagnifierLive);
-        var shapes = new[] { LensShape.Circle, LensShape.RoundedSquare };
+        var shapes = new[] { LensShape.Circle, LensShape.RoundedSquare, LensShape.Squircle, LensShape.Rhombus };
         yield return Ui.Section("Magnifier", "Live needs Windows 10 (version 2004) or newer. It copies only the patch of screen under the lens.",
-            Ui.ComboRow("Lens shape", null, shapes, Array.IndexOf(shapes, fx.MagnifierShape), s => s == LensShape.Circle ? "Circle" : "Rounded square", s => Fx(e => e.MagnifierShape = s)),
+            Ui.ComboRow("Lens shape", null, shapes, Array.IndexOf(shapes, fx.MagnifierShape), s => s switch { LensShape.Circle => "Circle", LensShape.RoundedSquare => "Rounded square", LensShape.Squircle => "Squircle", _ => "Diamond" }, s => Fx(e => e.MagnifierShape = s), 200),
             Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", "While the lens is showing. With Shift held, an ordinary scroll still scrolls the page.", ScrollModes, Array.IndexOf(ScrollModes, fx.MagnifierScrollMode), ScrollModeName,
                 m => Fx(e => { e.MagnifierScrollMode = m; e.MagnifierScrollZoom = m == ScrollZoomMode.WhileOpen; }), 230),
             PageRows.Slider("Size", "Lens diameter, as a share of the screen height.", 10, 100, fx.MagnifierDiameterPercent, v => Fx(e => e.MagnifierDiameterPercent = Math.Round(v)), v => $"{v:0}%", 1),
@@ -296,7 +296,7 @@ internal sealed class EffectsPage : PointerPageBase
                 q => q == MagnifierQuality.Crisp ? "Crisp (sharp pixels)" : "Smooth", q => Ring(x => x.MagnifierQuality = q), 220));
             magnifier.Add(Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
         }
-        yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It works with the ring on or off. Windows opens menus when Alt is let go on its own, so a Ctrl or Shift key may suit you better than Alt.",
+        yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose). Windows opens menus when Alt is let go on its own, so a Ctrl or Shift key may suit you better than Alt.",
             magnifier.ToArray());
     }
 

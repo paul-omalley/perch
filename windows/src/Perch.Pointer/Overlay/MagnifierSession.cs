@@ -66,11 +66,10 @@ internal sealed class MagnifierSession : OverlaySession
             var window = NewWindow(m);
             var picture = new Image { Stretch = Stretch.Fill, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(picture, settings.MagnifierCrisp ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.Linear);
-            Geometry mask = shape == LensShape.Circle ? new EllipseGeometry() : new RectangleGeometry();
+            Geometry mask = shape == LensShape.Circle ? new EllipseGeometry() : shape.Outline() != null ? new PathGeometry() : new RectangleGeometry();
             var clip = new Canvas { IsHitTestVisible = false, Clip = mask };
             clip.Children.Add(picture);
-            Shape black = shape == LensShape.Circle ? new Ellipse() : new Rectangle();
-            Shape colour = shape == LensShape.Circle ? new Ellipse() : new Rectangle();
+            Shape black = NewRim(); Shape colour = NewRim();
             black.Stroke = Brushes.Black; black.StrokeThickness = BandUnits; black.Fill = null; black.IsHitTestVisible = false;
             colour.Stroke = rimBrush; colour.StrokeThickness = BandUnits; colour.Fill = null; colour.IsHitTestVisible = false;
             window.Surface.Children.Add(clip);
@@ -175,6 +174,7 @@ internal sealed class MagnifierSession : OverlaySession
             if (!visible) continue;
 
             if (l.Mask is EllipseGeometry ellipse) { ellipse.Center = p; ellipse.RadiusX = ellipse.RadiusY = rUnits; }
+            else if (l.Mask is PathGeometry path) { path.Figures.Clear(); path.Figures.Add(OutlineFigure(p, rUnits)); }
             else if (l.Mask is RectangleGeometry rect) { rect.Rect = new Rect(p.X - rUnits, p.Y - rUnits, rUnits * 2, rUnits * 2); rect.RadiusX = rect.RadiusY = rUnits * CornerShare; }
             // The picture, scaled about the pointer: a source point s lands at pointer + (s - pointer) * magnification.
             l.Picture.Source = grabber.Bitmap;
@@ -192,9 +192,28 @@ internal sealed class MagnifierSession : OverlaySession
     /// <summary>How round the corners of a rounded-square lens are, as a share of its half width.</summary>
     private const double CornerShare = 0.28;
 
-    private static void PlaceRing(Shape e, Point centre, double radius)
+    /// <summary>A rim for the lens: an ellipse, a rectangle, or (for a squircle or diamond) a path that is redrawn as the lens moves.</summary>
+    private Shape NewRim() => shape == LensShape.Circle ? new Ellipse() : shape.Outline() != null ? new System.Windows.Shapes.Path() : new Rectangle();
+
+    /// <summary>The squircle or diamond as a closed figure around a centre, the same outline the cursor ring draws.</summary>
+    private PathFigure OutlineFigure(Point centre, double radius)
+    {
+        var points = RingMath.Outline(shape.Outline()!.Value, Math.Max(radius, 1), 96);
+        var figure = new PathFigure { StartPoint = new Point(centre.X + points[0].X, centre.Y + points[0].Y), IsClosed = true, IsFilled = true };
+        figure.Segments.Add(new PolyLineSegment(points.Skip(1).Select(q => new Point(centre.X + q.X, centre.Y + q.Y)), true) { IsSmoothJoin = true });
+        return figure;
+    }
+
+    private void PlaceRing(Shape e, Point centre, double radius)
     {
         radius = Math.Max(radius, 1);
+        if (e is System.Windows.Shapes.Path path)
+        {
+            var g = new PathGeometry();
+            g.Figures.Add(OutlineFigure(centre, radius));
+            path.Data = g;
+            return;
+        }
         e.Width = e.Height = radius * 2;
         if (e is Rectangle r) r.RadiusX = r.RadiusY = radius * CornerShare;
         Canvas.SetLeft(e, centre.X - radius);

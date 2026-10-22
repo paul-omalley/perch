@@ -93,8 +93,34 @@ final class KeySoundPlayer {
         engine.stop()
     }
 
+    /// Testing only: the loudest sample the engine sends to the speakers while `body` plays sounds.
+    func peakLevel(whilePlaying body: () -> Void) async -> Float {
+        var peak: Float = 0
+        voices.forEach { $0.stop(); $0.play() }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        engine.mainMixerNode.installTap(onBus: 0, bufferSize: 1024, format: nil) { buffer, _ in
+            guard let data = buffer.floatChannelData else { return }
+            for c in 0..<Int(buffer.format.channelCount) { for i in 0..<Int(buffer.frameLength) { peak = max(peak, abs(data[c][i])) } }
+        }
+        body()
+        try? await Task.sleep(nanoseconds: 700_000_000)
+        engine.mainMixerNode.removeTap(onBus: 0)
+        return peak
+    }
+
     /// Testing only: how many recordings the loaded pack holds, and whether the engine is running.
     var statusLine: String { "pack \(loaded?.name ?? "none"): \(loaded?.down.values.filter { $0 != nil }.count ?? 0) down, \(loaded?.up.count ?? 0) up; engine \(engine.isRunning ? "running" : "stopped"); \(voices.count) voices" }
+
+    /// A copy of a recording at a different level.
+    private static func scaled(_ buffer: AVAudioPCMBuffer, by gain: Float) -> AVAudioPCMBuffer {
+        guard let copy = AVAudioPCMBuffer(pcmFormat: buffer.format, frameCapacity: buffer.frameLength),
+              let from = buffer.floatChannelData, let to = copy.floatChannelData else { return buffer }
+        copy.frameLength = buffer.frameLength
+        for c in 0..<Int(buffer.format.channelCount) {
+            for i in 0..<Int(buffer.frameLength) { to[c][i] = from[c][i] * gain }
+        }
+        return copy
+    }
 
     /// Play one key going down or up.
     func play(keyCode: Int, down: Bool, volume: Double, spread: Double) {
@@ -104,8 +130,10 @@ final class KeySoundPlayer {
         next += 1
         node.pan = Float(KeyboardSoundPacks.pan(forKeyCode: keyCode, spread: spread))
         // A touch of difference each time, so a run of the same key does not sound like one recording on repeat.
-        node.volume = Float(min(max(volume, 0), 1) * Double.random(in: 0.88...1.0) * (down ? 1 : 0.8))
-        node.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        // The level is applied to the samples themselves: the player node's own volume did not change what came out of the speakers.
+        let gain = Float(min(max(volume, 0), 1) * Double.random(in: 0.88...1.0) * (down ? 1 : 0.8))
+        guard gain > 0.001 else { return }
+        node.scheduleBuffer(Self.scaled(buffer, by: gain), at: nil, options: .interrupts, completionHandler: nil)
         if !node.isPlaying { node.play() }
     }
 }

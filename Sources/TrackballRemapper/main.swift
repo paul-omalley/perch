@@ -30,6 +30,14 @@ if let i = CommandLine.arguments.firstIndex(of: "--ring-demo"), i + 1 < CommandL
     }
     RunLoop.main.run()
 }
+// --presenting-demo <prefix>  exercise Keep Awake, Hide Desktop, Focus Dim and the Mirror's shapes, log and photograph the results, then quit (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--presenting-demo"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await PresentingDemo.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 // --keys-demo <prefix>  show key caps in each style and save close-up screenshots, then quit (testing; launch it with `open -a Perch --args ...`).
 if let i = CommandLine.arguments.firstIndex(of: "--keys-demo"), i + 1 < CommandLine.arguments.count {
     Task { @MainActor in

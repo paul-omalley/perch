@@ -1,0 +1,276 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Ui;
+using Perch.Pointer.Core;
+using Perch.Pointer.Presenting;
+using Wpf.Ui.Controls;
+
+namespace Perch.Pointer.Pages;
+
+/// <summary>
+/// What the three presenting-tool pages share: a body that is built again when the tool is turned on or off elsewhere (the tray menu, a button), so the
+/// switches on the page always say what is true. Whether a tool is on is never saved; only its look and behaviour are settings.
+/// </summary>
+internal abstract class PresentingPageBase : PointerPageBase
+{
+    private readonly StackPanel container = new();
+    private DispatcherTimer? clock;
+    private Action? unsubscribe;
+
+    protected override bool IsShared => true;
+    public override string? Subtitle => Detail;
+    protected abstract string Detail { get; }
+    protected abstract IEnumerable<UIElement> Sections();
+    /// <summary>The service's change event, to follow it for as long as the page is open.</summary>
+    protected abstract void Watch(Action changed, out Action stop);
+
+    protected override IEnumerable<UIElement> Body()
+    {
+        Rebuild();
+        unsubscribe?.Invoke();
+        Watch(() => ui.BeginInvoke(new Action(Rebuild)), out var stop);
+        unsubscribe = stop;
+        yield return container;
+    }
+
+    private readonly Dispatcher ui = System.Windows.Application.Current.Dispatcher;
+
+    protected void Rebuild()
+    {
+        CommitNow();
+        container.Children.Clear();
+        UIElement[] parts;
+        try { parts = Sections().ToArray(); }
+        catch (Exception e) { Log.Error($"The page '{Id}' failed to build", e); parts = new[] { Ui.Notice("This part could not be shown: " + e.Message, StatusTone.Bad) }; }
+        foreach (var p in parts) container.Children.Add(p);
+    }
+
+    /// <summary>Rebuild every second while open (for a countdown).</summary>
+    protected void TickEverySecond()
+    {
+        clock?.Stop();
+        clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        clock.Tick += (_, _) => Rebuild();
+        clock.Start();
+    }
+
+    public override void Closed()
+    {
+        clock?.Stop(); clock = null;
+        unsubscribe?.Invoke(); unsubscribe = null;
+        base.Closed();
+    }
+}
+
+// ---- Keep Awake
+
+internal sealed class KeepAwakePage : PresentingPageBase
+{
+    private KeepAwakeSettings local = new();
+
+    public override string Id => "pointer.shared.keepawake";
+    public override string Title => "Keep Awake";
+    public override SymbolRegular Icon => SymbolRegular.WeatherSunny24;
+    public override int Order => 34;
+    protected override string Detail => "Stop the PC sleeping, for a set time or until you turn it off. It is never on when Perch starts.";
+
+    private static KeepAwakeService? Service => PointerFeature.Current?.KeepAwake;
+
+    protected override void Watch(Action changed, out Action stop)
+    {
+        var s = Service;
+        if (s == null) { stop = () => { }; return; }
+        s.Changed += changed;
+        stop = () => s.Changed -= changed;
+        if (s.IsOn) TickEverySecond();
+    }
+
+    private void K(Action<KeepAwakeSettings> change, bool rebuild = false)
+    {
+        change(local);
+        Edit(c => PointerConfig.UpdateKeepAwake(c, change));
+        if (rebuild) Rebuild();
+    }
+
+    protected override IEnumerable<UIElement> Sections()
+    {
+        local = PointerConfig.KeepAwake(Host.Config);
+        var s = local;
+        var service = Service;
+        var on = service?.IsOn ?? false;
+
+        var top = new List<UIElement>
+        {
+            Ui.ToggleRow("Keep the PC awake", null, on, v => { if (v) service?.TurnOn(); else service?.TurnOff(); }),
+        };
+        if (service != null && on)
+        {
+            var text = service.PausedFor is { } reason ? $"On, but not holding the PC awake right now: {reason}."
+                : service.EndsAt is { } end ? $"Keeping the PC awake for {KeepAwakeSettings.Countdown((int)Math.Ceiling((end - DateTime.Now).TotalSeconds))} more."
+                : "Keeping the PC awake until you turn it off.";
+            top.Add(Ui.Notice(text, service.PausedFor != null ? StatusTone.Warning : StatusTone.Info));
+        }
+        var wrap = new WrapPanel();
+        foreach (var m in KeepAwakeSettings.DurationChoices)
+        {
+            var minutes = m;
+            var b = Ui.ButtonFor(KeepAwakeSettings.Title(minutes), () => service?.TurnOn(minutes, useDefault: false));
+            b.Margin = new Thickness(0, 2, 6, 2);
+            wrap.Children.Add(b);
+        }
+        top.Add(Ui.Row("Keep it awake for", null, wrap));
+        yield return Ui.Section("Keep Awake", "It can also be turned on from the tray menu, and from any button (Tools > Turn Keep Awake on or off).", top.ToArray());
+
+        var choices = new List<int?> { null }; choices.AddRange(KeepAwakeSettings.DurationChoices.Select(x => (int?)x));
+        yield return Ui.Section("When it is turned on", null,
+            Ui.ComboRow("Keep it on for", null, choices, Math.Max(choices.IndexOf(s.DefaultMinutes), 0), KeepAwakeSettings.Title, v => K(x => x.DefaultMinutes = v), 200));
+
+        var holds = new List<UIElement>
+        {
+            Ui.ToggleRow("Let the screen saver and display sleep start", s.AllowScreenSaver
+                ? "The PC itself stays awake, but the screen can dim, turn off or show the screen saver."
+                : "The screen stays on too, so the screen saver never starts.", s.AllowScreenSaver, v => K(x => x.AllowScreenSaver = v, rebuild: true)),
+            Ui.ToggleRow("Let the PC sleep while the screen is locked", null, s.LockScreenAllowsSleep, v => K(x => x.LockScreenAllowsSleep = v)),
+            Ui.ToggleRow("Turn it off when the battery gets low", null, s.StopOnLowBattery, v => K(x => x.StopOnLowBattery = v, rebuild: true)),
+        };
+        if (s.StopOnLowBattery)
+            holds.Add(PageRows.Slider("Low battery is", "Only when the PC is not on the charger. A PC with no battery ignores this.", 5, 50, s.LowBatteryPercent, v => K(x => x.LowBatteryPercent = (int)Math.Round(v / 5) * 5), v => $"{v:0}%", 5));
+        yield return Ui.Section("What it holds awake", "A laptop still sleeps when its lid is closed (unless Windows is set not to): Keep Awake cannot change that.", holds.ToArray());
+    }
+}
+
+// ---- Hide Desktop and Focus Dim
+
+internal sealed class DesktopPage : PresentingPageBase
+{
+    private DesktopSettings local = new();
+
+    public override string Id => "pointer.shared.desktop";
+    public override string Title => "Desktop";
+    public override SymbolRegular Icon => SymbolRegular.Desktop24;
+    public override int Order => 35;
+    protected override string Detail => "Hide the desktop icons for a clean screen, and dim everything but the window you are working in. Neither is on when Perch starts.";
+
+    private static DesktopService? Service => PointerFeature.Current?.Desktop;
+
+    protected override void Watch(Action changed, out Action stop)
+    {
+        var s = Service;
+        if (s == null) { stop = () => { }; return; }
+        s.Changed += changed;
+        stop = () => s.Changed -= changed;
+    }
+
+    private void D(Action<DesktopSettings> change, bool rebuild = false)
+    {
+        change(local);
+        Edit(c => PointerConfig.UpdateDesktop(c, change));
+        if (rebuild) Rebuild();
+    }
+
+    private static readonly DimMode[] Modes = { DimMode.ActiveWindow, DimMode.AllWindowsOfActiveApp };
+
+    protected override IEnumerable<UIElement> Sections()
+    {
+        local = PointerConfig.Desktop(Host.Config);
+        var s = local;
+        var service = Service;
+
+        yield return Ui.Section("Hide Desktop", "Perch puts the wallpaper over the icons, so Explorer is not touched and nothing is moved. The icons cannot be clicked while it is on. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
+            Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }));
+
+        yield return Ui.Section("Focus Dim", "The taskbar is never dimmed. It follows you as you switch windows and apps.",
+            Ui.ToggleRow("Dim everything but the active window", null, service?.DimOn ?? false, v => { if (v) service?.DimOnNow(); else service?.DimOff(); }),
+            Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260),
+            PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1),
+            EffectsPage.ColourRow("Dimming colour", "A hex colour such as #000000.", s.DimColor, hex => D(x => x.DimColor.TrySetHex(hex))),
+            Ui.ToggleRow("Fade in and out", null, s.DimAnimates, v => D(x => x.DimAnimates = v)));
+    }
+}
+
+// ---- Mirror
+
+internal sealed class MirrorPage : PresentingPageBase
+{
+    private MirrorSettings local = new();
+
+    public override string Id => "pointer.shared.mirror";
+    public override string Title => "Mirror";
+    public override SymbolRegular Icon => SymbolRegular.Video24;
+    public override int Order => 36;
+    protected override string Detail => "Your camera in a small window over everything: check how you look before a call, or put yourself in a recording. Nothing is recorded or saved.";
+
+    private static MirrorService? Service => PointerFeature.Current?.Mirror;
+
+    protected override void Watch(Action changed, out Action stop)
+    {
+        var s = Service;
+        if (s == null) { stop = () => { }; return; }
+        s.Changed += changed;
+        stop = () => s.Changed -= changed;
+        s.RefreshCameras();
+    }
+
+    private void M(Action<MirrorSettings> change, bool rebuild = false)
+    {
+        change(local);
+        Edit(c => PointerConfig.UpdateMirror(c, change));
+        if (rebuild) Rebuild();
+    }
+
+    private static readonly RingShape[] Shapes = { RingShape.Square, RingShape.Squircle, RingShape.Rhombus, RingShape.Circle };
+    private static string ShapeName(RingShape s) => s switch { RingShape.Square => "Square", RingShape.Squircle => "Squircle", RingShape.Rhombus => "Diamond", _ => "Ellipse" };
+
+    protected override IEnumerable<UIElement> Sections()
+    {
+        local = PointerConfig.Mirror(Host.Config);
+        var s = local;
+        var service = Service;
+
+        var top = new List<UIElement>
+        {
+            Ui.ToggleRow("Show the Mirror", null, service?.IsOn ?? false, v => { if (v) service?.Show(); else service?.Hide(); }),
+        };
+        if (service?.Message is { } message) top.Add(Ui.Notice(message, StatusTone.Warning));
+        top.Add(Ui.Row("Camera privacy", "If the camera does not start, check that Windows lets desktop apps use it.",
+            Ui.ButtonFor("Open camera privacy settings", () =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ms-settings:privacy-webcam") { UseShellExecute = true })?.Dispose(); }
+                catch (Exception e) { Log.Warn("Could not open the camera privacy settings: " + e.Message); }
+            })));
+        yield return Ui.Section("Mirror", "Drag the window to move it. It fades while the pointer is over it, so it never gets in the way. The camera is only on while it is showing. It can also be turned on from the tray menu, and from any button (Tools > Show or hide the Mirror).", top.ToArray());
+
+        var cameras = new List<(string? Id, string Name)> { (null, "The usual camera") };
+        if (service != null) cameras.AddRange(service.Cameras.Select(c => ((string?)c.Id, c.Name)));
+        if (s.CameraID != null && !cameras.Any(c => c.Id == s.CameraID)) cameras.Add((s.CameraID, "The camera chosen on another computer"));
+        yield return Ui.Section("Camera", null,
+            Ui.ComboRow("Camera", null, cameras, Math.Max(cameras.FindIndex(c => c.Id == s.CameraID), 0), c => c.Name, c => M(x => x.CameraID = c.Id), 300),
+            Ui.ToggleRow("Flip it like a mirror", null, s.Flipped, v => M(x => x.Flipped = v)),
+            PageRows.Slider("Brightness", null, -0.5, 0.5, s.Brightness, v => M(x => x.Brightness = Math.Round(v * 20) / 20), v => $"{v:+0.00;-0.00;0.00}", 0.05),
+            PageRows.Slider("Contrast", null, 0.5, 1.5, s.Contrast, v => M(x => x.Contrast = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05),
+            PageRows.Slider("Colour", null, 0, 2, s.Saturation, v => M(x => x.Saturation = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
+
+        var look = new List<UIElement>
+        {
+            Ui.ComboRow("Shape", null, Shapes, Array.IndexOf(Shapes, s.Shape), ShapeName, v => M(x => x.Shape = v), 200),
+            Ui.ComboRow("Proportions", null, Enum.GetValues<MirrorAspect>(), Array.IndexOf(Enum.GetValues<MirrorAspect>(), s.Aspect), a => a.Title(), a => M(x => x.Aspect = a), 220),
+            PageRows.Slider("Size", null, 100, 600, s.Size, v => M(x => x.Size = Math.Round(v / 10) * 10), v => $"{v:0} px", 10),
+            PageRows.Slider("Border", null, 0, 16, s.BorderWidth, v => M(x => x.BorderWidth = Math.Round(v * 2) / 2), v => $"{v:0.0} px", 0.5),
+        };
+        if (s.BorderWidth > 0) look.Add(EffectsPage.ColourRow("Border colour", "A hex colour such as #FFFFFF.", s.BorderColor, hex => M(x => x.BorderColor.TrySetHex(hex))));
+        look.Add(Ui.ToggleRow("Shadow", null, s.Shadow, v => M(x => x.Shadow = v)));
+        look.Add(PageRows.Slider("Opacity", null, 20, 100, Math.Round(s.Opacity * 100), v => M(x => x.Opacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5));
+        look.Add(Ui.ToggleRow("Fade while the pointer is over it", null, s.FadesOnHover, v => M(x => x.FadesOnHover = v, rebuild: true)));
+        if (s.FadesOnHover) look.Add(PageRows.Slider("Faded to", null, 0, 80, Math.Round(s.HoverOpacity * 100), v => M(x => x.HoverOpacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5));
+        yield return Ui.Section("Look", null, look.ToArray());
+
+        var positions = Enum.GetValues<ScreenPosition>();
+        var screens = new[] { KeystrokeScreens.Main, KeystrokeScreens.Pointer };
+        yield return Ui.Section("Where", null,
+            Ui.ComboRow("Position", null, positions, Array.IndexOf(positions, s.Position), p => p.Title(), p => M(x => x.Position = p), 200),
+            Ui.ComboRow("On", null, screens, Math.Max(Array.IndexOf(screens, s.Screens), 0), m => m == KeystrokeScreens.Main ? "The main screen" : "The screen the pointer is on", m => M(x => x.Screens = m), 260));
+    }
+}

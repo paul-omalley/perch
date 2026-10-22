@@ -51,6 +51,15 @@ public static class PointerConfig
     public static KeystrokeSettings Keystrokes(AppConfig c) => c.GetSection<KeystrokeSettings>(KeystrokesSection) ?? new KeystrokeSettings();
     public static void UpdateKeystrokes(AppConfig c, Action<KeystrokeSettings> change) { var k = Keystrokes(c); change(k); c.SetSection(KeystrokesSection, k); }
 
+    public const string KeepAwakeSection = "keepAwake", DesktopSection = "desktop", MirrorSection = "mirror";
+
+    public static KeepAwakeSettings KeepAwake(AppConfig c) => c.GetSection<KeepAwakeSettings>(KeepAwakeSection) ?? new KeepAwakeSettings();
+    public static void UpdateKeepAwake(AppConfig c, Action<KeepAwakeSettings> change) { var k = KeepAwake(c); change(k); c.SetSection(KeepAwakeSection, k); }
+    public static DesktopSettings Desktop(AppConfig c) => c.GetSection<DesktopSettings>(DesktopSection) ?? new DesktopSettings();
+    public static void UpdateDesktop(AppConfig c, Action<DesktopSettings> change) { var d = Desktop(c); change(d); c.SetSection(DesktopSection, d); }
+    public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
+    public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {

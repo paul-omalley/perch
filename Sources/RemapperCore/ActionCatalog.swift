@@ -197,6 +197,10 @@ public enum ActionCatalog {
             CatalogEntry("typeDateLong", "Type today's date in full (16 October 2026)", .tools, sys("typeDateLong")),
             CatalogEntry("toggleDarkMode", "Switch between light and dark mode", .tools, sys("toggleDarkMode")),
             CatalogEntry("toggleCursorRing", "Turn the ring around the pointer on or off", .tools, sys("toggleCursorRing")),
+            CatalogEntry("toggleKeepAwake", "Turn Keep Awake (stop the Mac sleeping) on or off", .tools, sys("toggleKeepAwake")),
+            CatalogEntry("toggleHideDesktop", "Hide or show the desktop icons", .tools, sys("toggleHideDesktop")),
+            CatalogEntry("toggleFocusDim", "Turn Focus Dim (dim everything but the active window) on or off", .tools, sys("toggleFocusDim")),
+            CatalogEntry("toggleMirror", "Show or hide the Mirror (your camera on the desktop)", .tools, sys("toggleMirror")),
             CatalogEntry("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", .tools, sys("toggleKeystrokes")),
 
             // Media & display

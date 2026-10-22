@@ -1,0 +1,205 @@
+import AVFoundation
+import AppKit
+import RemapperCore
+import SwiftUI
+
+/// A title, a way home, and a line about what the page is for: the top of each presenting-tool page.
+private struct PresentingHeader: View {
+    let title: String
+    let detail: String
+    @ObservedObject var nav: SettingsNavigation
+
+    var body: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).perchFont(.title, .bold)
+                Text(detail).perchFont(.callout).foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button { nav.goHome() } label: { Label("Home", systemImage: "house") }
+        }
+    }
+}
+
+// MARK: - Keep Awake
+
+struct KeepAwakePage: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+    @ObservedObject private var service = KeepAwakeService.shared
+
+    private func binding<T>(_ keyPath: WritableKeyPath<KeepAwakeSettings, T>) -> Binding<T> {
+        Binding(get: { store.config.keepAwake[keyPath: keyPath] }, set: { store.config.keepAwake[keyPath: keyPath] = $0 })
+    }
+
+    var body: some View {
+        let s = store.config.keepAwake
+        Form {
+            Section {
+                PresentingHeader(title: "Keep Awake", detail: "Stop the Mac sleeping, for a set time or until you turn it off. It is never on when Perch starts.", nav: nav)
+                Toggle("Keep the Mac awake", isOn: Binding(get: { service.isOn }, set: { $0 ? service.turnOn() : service.turnOff() }))
+                if service.isOn { status }
+                HStack {
+                    Text("Keep it awake for")
+                    Spacer()
+                    Menu("Choose a time") {
+                        ForEach(KeepAwakeSettings.durationChoices, id: \.self) { m in Button(KeepAwakeSettings.title(minutes: m)) { service.turnOn(minutes: m) } }
+                        Divider()
+                        Button("Until I turn it off") { service.turnOn(minutes: nil); }
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                }
+            }
+
+            Section("When it is turned on") {
+                Picker("Keep it on for", selection: Binding(get: { s.defaultMinutes ?? 0 }, set: { store.config.keepAwake.defaultMinutes = $0 == 0 ? nil : $0 })) {
+                    Text("Until turned off").tag(0)
+                    ForEach(KeepAwakeSettings.durationChoices, id: \.self) { Text(KeepAwakeSettings.title(minutes: $0)).tag($0) }
+                }
+                LabeledContent("Shortcut to turn it on and off") {
+                    ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
+                }
+                Text("It can also be turned on from the menu bar menu, and from any button (Tools > Turn Keep Awake on or off).")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("What it holds awake") {
+                Toggle("Let the screen saver and display sleep start", isOn: binding(\.allowScreenSaver))
+                Text(s.allowScreenSaver ? "The Mac itself stays awake, but the screen can dim, sleep or show the screen saver." : "The screen stays awake too, so the screen saver never starts.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+                Toggle("Let the Mac sleep while the screen is locked", isOn: binding(\.lockScreenAllowsSleep))
+                Toggle("Turn it off when the battery gets low", isOn: binding(\.stopOnLowBattery))
+                if s.stopOnLowBattery {
+                    SliderRow(title: "Low battery is", value: Binding(get: { Double(s.lowBatteryPercent) }, set: { store.config.keepAwake.lowBatteryPercent = Int($0) }),
+                              range: 5...50, step: 5, format: "%.0f%%", help: "Only when the Mac is not on the charger. A Mac with no battery ignores this.")
+                }
+                Text("A MacBook still sleeps when its lid is closed: Keep Awake cannot stop that.").perchFont(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    @ViewBuilder private var status: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { _ in
+            if let reason = service.pausedFor {
+                Label("On, but not holding the Mac awake right now: \(reason).", systemImage: "pause.circle").foregroundStyle(.orange)
+            } else if let end = service.endsAt {
+                Label("Keeping the Mac awake for \(KeepAwakeSettings.countdown(seconds: Int(end.timeIntervalSinceNow.rounded(.up)))) more", systemImage: "timer")
+            } else {
+                Label("Keeping the Mac awake until you turn it off", systemImage: "cup.and.saucer.fill")
+            }
+        }
+        .perchFont(.callout).foregroundStyle(.secondary)
+    }
+}
+
+// MARK: - Hide Desktop and Focus Dim
+
+struct DesktopPage: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+    @ObservedObject private var service = DesktopService.shared
+
+    private func binding<T>(_ keyPath: WritableKeyPath<DesktopSettings, T>) -> Binding<T> {
+        Binding(get: { store.config.desktop[keyPath: keyPath] }, set: { store.config.desktop[keyPath: keyPath] = $0 })
+    }
+
+    var body: some View {
+        let s = store.config.desktop
+        Form {
+            Section {
+                PresentingHeader(title: "Desktop", detail: "Hide the desktop icons for a clean screen, and dim everything but the window you are working in. Neither is on when Perch starts.", nav: nav)
+            }
+
+            Section("Hide Desktop") {
+                Toggle("Hide the desktop icons", isOn: Binding(get: { service.desktopHidden }, set: { $0 ? service.hideDesktop() : service.showDesktop() }))
+                LabeledContent("Shortcut") { ShortcutRecorder(keyCode: binding(\.hideDesktopKeyCode), modifiers: binding(\.hideDesktopModifiers)) }
+                Text("Perch puts the wallpaper over the icons, so Finder is not touched and nothing is moved. It needs Screen Recording permission to copy the wallpaper.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Focus Dim") {
+                Toggle("Dim everything but the active window", isOn: Binding(get: { service.dimOn }, set: { $0 ? service.dimOnNow() : service.dimOff() }))
+                Picker("Keep bright", selection: binding(\.dimMode)) {
+                    ForEach(DimMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                SliderRow(title: "How dark", value: Binding(get: { s.dimStrength * 100 }, set: { store.config.desktop.dimStrength = $0 / 100 }),
+                          range: 10...95, step: 1, format: "%.0f%%")
+                ColorPicker("Dimming colour", selection: Binding(get: { s.dimColor.color }, set: { c in store.config.desktop.dimColor = s.dimColor.withColor(c) }), supportsOpacity: false)
+                Toggle("Fade as you move between windows", isOn: binding(\.dimAnimates))
+                LabeledContent("Shortcut") { ShortcutRecorder(keyCode: binding(\.dimKeyCode), modifiers: binding(\.dimModifiers)) }
+                Text("The menu bar and the Dock are never dimmed. It follows you as you switch windows and apps.").perchFont(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+// MARK: - Mirror
+
+struct MirrorPage: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+    @ObservedObject private var service = MirrorService.shared
+
+    private func binding<T>(_ keyPath: WritableKeyPath<MirrorSettings, T>) -> Binding<T> {
+        Binding(get: { store.config.mirror[keyPath: keyPath] }, set: { store.config.mirror[keyPath: keyPath] = $0 })
+    }
+
+    var body: some View {
+        let s = store.config.mirror
+        Form {
+            Section {
+                PresentingHeader(title: "Mirror", detail: "Your camera in a small window over everything: check how you look before a call, or put yourself in a recording. Nothing is recorded or saved.", nav: nav)
+                Toggle("Show the Mirror", isOn: Binding(get: { service.isOn }, set: { $0 ? service.show() : service.hide() }))
+                if let message = service.message { Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.callout) }
+                LabeledContent("Shortcut") { ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers)) }
+                Text("Drag the window to move it. It fades while the pointer is over it, so it never gets in the way. The camera is only on while it is showing.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Camera") {
+                Picker("Camera", selection: Binding(get: { s.cameraID ?? "" }, set: { store.config.mirror.cameraID = $0.isEmpty ? nil : $0 })) {
+                    Text("The Mac's usual camera").tag("")
+                    ForEach(service.cameras, id: \.id) { Text($0.name).tag($0.id) }
+                }
+                Toggle("Flip it like a mirror", isOn: binding(\.flipped))
+                HStack {
+                    SliderRow(title: "Brightness", value: binding(\.brightness), range: -0.5...0.5, step: 0.05, format: "%+.2f")
+                }
+                SliderRow(title: "Contrast", value: binding(\.contrast), range: 0.5...1.5, step: 0.05, format: "%.2f")
+                SliderRow(title: "Colour", value: binding(\.saturation), range: 0...2, step: 0.05, format: "%.2f")
+                Button("Video effects (background blur, Studio Light)…") { AVCaptureDevice.showSystemUserInterface(.videoEffects) }
+                Text("The portrait blur and Studio Light are macOS's own effects, switched on in Control Center, so Perch opens that for you.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Look") {
+                Picker("Shape", selection: binding(\.shape)) {
+                    Text("Square").tag(RingShape.square); Text("Squircle").tag(RingShape.squircle)
+                    Text("Diamond").tag(RingShape.rhombus); Text("Ellipse").tag(RingShape.circle)
+                }
+                .pickerStyle(.segmented)
+                Picker("Proportions", selection: binding(\.aspect)) { ForEach(MirrorAspect.allCases, id: \.self) { Text($0.title).tag($0) } }
+                SliderRow(title: "Size", value: binding(\.size), range: 100...600, step: 10, format: "%.0f pt")
+                SliderRow(title: "Border", value: binding(\.borderWidth), range: 0...16, step: 0.5, format: "%.1f pt")
+                if s.borderWidth > 0 { ColorPicker("Border colour", selection: Binding(get: { s.borderColor.color }, set: { c in store.config.mirror.borderColor = s.borderColor.withColor(c) }), supportsOpacity: false) }
+                Toggle("Shadow", isOn: binding(\.shadow))
+                SliderRow(title: "Opacity", value: Binding(get: { s.opacity * 100 }, set: { store.config.mirror.opacity = $0 / 100 }), range: 20...100, step: 5, format: "%.0f%%")
+                Toggle("Fade while the pointer is over it", isOn: binding(\.fadesOnHover))
+                if s.fadesOnHover {
+                    SliderRow(title: "Faded to", value: Binding(get: { s.hoverOpacity * 100 }, set: { store.config.mirror.hoverOpacity = $0 / 100 }), range: 0...80, step: 5, format: "%.0f%%")
+                }
+            }
+
+            Section("Where") {
+                Picker("Position", selection: binding(\.position)) { ForEach(ScreenPosition.allCases, id: \.self) { Text($0.title).tag($0) } }
+                Picker("On", selection: binding(\.screens)) {
+                    Text("The main screen").tag(KeystrokeScreens.main); Text("The screen the pointer is on").tag(KeystrokeScreens.pointer)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { service.refreshCameras() }
+    }
+}

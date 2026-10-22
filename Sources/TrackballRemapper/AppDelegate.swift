@@ -100,10 +100,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MacroPlayer.shared.isAllowed = { [weak self] in self?.engine.isActive ?? false }      // nothing starts while paused or probing
         installStoreCallback()
         CursorRingService.shared.apply(config.ring)
+        CursorRingService.shared.onLensBlocked = { [weak self] in self?.flash("Turn the cursor ring on to use its magnifier") }
         CursorRingService.shared.onZoomChanged = { [weak self] level in self?.config.ring.magnifierScale = level }
         engine.onMagnificationChanged = { [weak self] level, device in self?.saveMagnification(level, for: device) }
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
         KeystrokeService.shared.apply(config.keystrokes)
+        applyPresenting(config)
+        GlobalHotKey.keepAwake.onPress = { KeepAwakeService.shared.toggle() }
+        GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }
+        GlobalHotKey.focusDim.onPress = { DesktopService.shared.toggleDim() }
+        GlobalHotKey.mirror.onPress = { MirrorService.shared.toggle() }
+        NotificationCenter.default.addObserver(forName: .perchKeepAwakeStopped, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake turned off: \(n.object as? String ?? "")") }
+        NotificationCenter.default.addObserver(forName: .perchMirrorMessage, object: nil, queue: .main) { [weak self] n in self?.flash(n.object as? String ?? "") }
         GlobalHotKey.keystrokes.onPress = { [weak self] in self?.toggleKeystrokes() }
         SystemActions.toggleKeystrokes = { [weak self] in self?.toggleKeystrokes() }
         SystemActions.toggleRing = { [weak self] in self?.toggleRing() }
@@ -862,6 +870,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.engine.apply(config: cfg)
             CursorRingService.shared.apply(cfg.ring)
             KeystrokeService.shared.apply(cfg.keystrokes)
+            self?.applyPresenting(cfg)
             self?.reapplyDivertsIfNeeded(cfg)
             self?.deviceSettingsMayHaveChanged(cfg)
             self?.scheduleSave()
@@ -977,6 +986,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let keystrokes = item("Keystrokes", #selector(toggleKeystrokes), symbol: "keyboard")
         keystrokes.state = config.keystrokes.enabled ? .on : .off
         menu.addItem(keystrokes)
+        let awake = item(KeepAwakeService.shared.isOn ? "Keep Awake: on" : "Keep Awake", #selector(toggleKeepAwake), symbol: "cup.and.saucer")
+        awake.state = KeepAwakeService.shared.isOn ? .on : .off
+        let awakeMenu = NSMenu()
+        for minutes in KeepAwakeSettings.durationChoices {
+            let m = item(KeepAwakeSettings.title(minutes: minutes), #selector(keepAwakeFor(_:)))
+            m.tag = minutes
+            awakeMenu.addItem(m)
+        }
+        awakeMenu.addItem(.separator())
+        awakeMenu.addItem(item(KeepAwakeService.shared.isOn ? "Turn off" : "Until turned off", #selector(toggleKeepAwake)))
+        awake.submenu = awakeMenu
+        menu.addItem(awake)
+        let hide = item("Hide Desktop", #selector(toggleHideDesktop), symbol: "rectangle.dashed")
+        hide.state = DesktopService.shared.desktopHidden ? .on : .off
+        menu.addItem(hide)
+        let dim = item("Focus Dim", #selector(toggleFocusDim), symbol: "moon")
+        dim.state = DesktopService.shared.dimOn ? .on : .off
+        menu.addItem(dim)
+        let mirror = item("Mirror", #selector(toggleMirror), symbol: "person.crop.circle")
+        mirror.state = MirrorService.shared.isOn ? .on : .off
+        menu.addItem(mirror)
         let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
         let previewMenu = NSMenu()
         for kind in EffectKind.allCases {
@@ -1074,6 +1104,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             config.effects.magnification = level
         }
     }
+
+    private func applyPresenting(_ cfg: AppConfig) {
+        KeepAwakeService.shared.apply(cfg.keepAwake)
+        DesktopService.shared.apply(cfg.desktop)
+        MirrorService.shared.apply(cfg.mirror)
+    }
+
+    @objc private func toggleKeepAwake() {
+        KeepAwakeService.shared.toggle()
+        flash(KeepAwakeService.shared.isOn ? "Keep Awake on" : "Keep Awake off")
+    }
+
+    @objc private func keepAwakeFor(_ sender: NSMenuItem) {
+        KeepAwakeService.shared.turnOn(minutes: sender.tag)
+        flash("Keep Awake on for \(KeepAwakeSettings.title(minutes: sender.tag))")
+    }
+
+    @objc private func toggleHideDesktop() {
+        DesktopService.shared.toggleHideDesktop()
+        flash(DesktopService.shared.desktopHidden ? "Desktop hidden" : "Desktop shown")
+    }
+
+    @objc private func toggleFocusDim() {
+        DesktopService.shared.toggleDim()
+        flash(DesktopService.shared.dimOn ? "Focus Dim on" : "Focus Dim off")
+    }
+
+    @objc private func toggleMirror() { MirrorService.shared.toggle() }
 
     @objc private func toggleKeystrokes() {
         config.keystrokes.enabled.toggle()

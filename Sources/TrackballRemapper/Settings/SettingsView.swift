@@ -61,6 +61,9 @@ extension DevicePage {
     }
 }
 
+/// The presenting tools that have a page of their own.
+enum PresentingPage { case keepAwake, desktop, mirror }
+
 /// Where the window is, shared by the sidebar, the content pane and the inspector (three separate
 /// native panes). The window opens on Home, a gallery of your devices with nothing else. Choosing
 /// one opens its workspace; Home always brings you back.
@@ -89,13 +92,16 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingWheel = false
     /// Keystrokes (key caps and keyboard sounds), opened from Home.
     @Published var showingKeystrokes = false
+    /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
+    @Published var presentingPage: PresentingPage?
     @Published var selected = Trigger(.hidBit, 3)
 
     var isHome: Bool { device == nil && !showingGeneral }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
-    private func openGeneralPage(effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false) {
+    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false) {
         showingKeystrokes = keystrokes
+        presentingPage = presenting
         showingEffects = effects
         showingPointer = pointer
         showingWheel = wheel
@@ -110,6 +116,7 @@ final class SettingsNavigation: ObservableObject {
     func openPointer() { openGeneralPage(pointer: true) }
     func openWheel() { openGeneralPage(wheel: true) }
     func openKeystrokes() { openGeneralPage(keystrokes: true) }
+    func openPresenting(_ page: PresentingPage) { openGeneralPage(presenting: page) }
 
     func open(_ kind: DeviceKind) {
         showingBackup = false
@@ -118,6 +125,7 @@ final class SettingsNavigation: ObservableObject {
         showingPointer = false
         showingWheel = false
         showingKeystrokes = false
+        presentingPage = nil
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
         selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
@@ -126,6 +134,7 @@ final class SettingsNavigation: ObservableObject {
 
     func goHome() {
         device = nil
+        presentingPage = nil
         showingBackup = false
         showingMacros = false
         showingEffects = false
@@ -213,7 +222,13 @@ struct SettingsContentRoot: View {
     }
 
     @ViewBuilder private var content: some View {
-        if nav.showingKeystrokes {
+        if let page = nav.presentingPage {
+            switch page {
+            case .keepAwake: KeepAwakePage(store: store, nav: nav)
+            case .desktop: DesktopPage(store: store, nav: nav)
+            case .mirror: MirrorPage(store: store, nav: nav)
+            }
+        } else if nav.showingKeystrokes {
             KeystrokesPage(store: store, nav: nav)
         } else if nav.showingWheel {
             SharedWheelPage(store: store, nav: nav)
@@ -510,6 +525,8 @@ struct EffectsTab: View {
             Picker("Lens shape", selection: store.effects(kind, \.magnifierShape)) {
                 Text("Circle").tag(LensShape.circle)
                 Text("Rounded square").tag(LensShape.roundedSquare)
+                Text("Squircle").tag(LensShape.squircle)
+                Text("Diamond").tag(LensShape.rhombus)
             }
             .pickerStyle(.segmented)
             Picker("Scroll wheel or two-finger scroll changes the zoom", selection: Binding(

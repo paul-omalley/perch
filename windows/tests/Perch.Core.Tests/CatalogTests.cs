@@ -8,7 +8,7 @@ namespace Perch.Core.Tests;
 public class CatalogTests
 {
     [Fact]
-    public void CatalogMatchesTheMacCount() => Assert.Equal(114, ActionCatalog.Entries.Count);
+    public void CatalogMatchesTheMacCount() => Assert.Equal(118, ActionCatalog.Entries.Count);
 
     [Fact]
     public void IdsAreUnique() =>

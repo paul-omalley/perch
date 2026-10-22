@@ -1,0 +1,223 @@
+import Foundation
+
+// The presenting tools: Keep Awake, Hide Desktop, Focus Dim and Mirror. Their look and behaviour are settings (synced); whether each one is
+// ON right now is not saved, so Perch never starts with a hidden desktop or a dimmed screen you forgot about.
+
+// MARK: - Keep Awake
+
+public struct KeepAwakeSettings: Codable, Equatable, Sendable {
+    /// How long Keep Awake stays on when it is turned on without a time: minutes, or nil for until it is turned off.
+    public var defaultMinutes: Int?
+    /// Let the display sleep and the screen saver start (the Mac itself stays awake). Off keeps the screen awake too.
+    public var allowScreenSaver: Bool
+    /// Let the Mac sleep while the screen is locked.
+    public var lockScreenAllowsSleep: Bool
+    /// Turn Keep Awake off when the battery gets low (and the Mac is not on the charger).
+    public var stopOnLowBattery: Bool
+    /// The battery percentage that counts as low.
+    public var lowBatteryPercent: Int
+    public var toggleKeyCode: Int?
+    public var toggleModifiers: [String]
+
+    public init(defaultMinutes: Int? = nil, allowScreenSaver: Bool = false, lockScreenAllowsSleep: Bool = true, stopOnLowBattery: Bool = true,
+                lowBatteryPercent: Int = 20, toggleKeyCode: Int? = nil, toggleModifiers: [String] = []) {
+        self.defaultMinutes = defaultMinutes; self.allowScreenSaver = allowScreenSaver; self.lockScreenAllowsSleep = lockScreenAllowsSleep
+        self.stopOnLowBattery = stopOnLowBattery; self.lowBatteryPercent = lowBatteryPercent
+        self.toggleKeyCode = toggleKeyCode; self.toggleModifiers = toggleModifiers
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = KeepAwakeSettings()
+        func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
+        defaultMinutes = (try? c.decodeIfPresent(Int.self, forKey: .defaultMinutes)) ?? nil
+        allowScreenSaver = get(.allowScreenSaver, d.allowScreenSaver); lockScreenAllowsSleep = get(.lockScreenAllowsSleep, d.lockScreenAllowsSleep)
+        stopOnLowBattery = get(.stopOnLowBattery, d.stopOnLowBattery); lowBatteryPercent = get(.lowBatteryPercent, d.lowBatteryPercent)
+        toggleKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .toggleKeyCode)) ?? nil; toggleModifiers = get(.toggleModifiers, d.toggleModifiers)
+    }
+
+    public var clamped: KeepAwakeSettings {
+        var s = self
+        s.lowBatteryPercent = min(max(lowBatteryPercent, 5), 90)
+        if let m = defaultMinutes { s.defaultMinutes = min(max(m, 1), 7 * 24 * 60) }
+        return s
+    }
+
+    /// The times the menu and the page offer, in minutes.
+    public static let durationChoices: [Int] = [15, 30, 60, 120, 240, 480, 720]
+
+    public static func title(minutes: Int?) -> String {
+        guard let m = minutes else { return "Until turned off" }
+        if m < 60 { return "\(m) minutes" }
+        if m % 60 == 0 { return m == 60 ? "1 hour" : "\(m / 60) hours" }
+        return "\(m / 60) h \(m % 60) min"
+    }
+
+    /// A countdown as the menu shows it: 1:05:09, or 4:30.
+    public static func countdown(seconds: Int) -> String {
+        let s = max(seconds, 0)
+        let h = s / 3600, m = s % 3600 / 60, sec = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    }
+}
+
+/// The rules for Keep Awake, with no system calls so they are tested.
+public enum KeepAwakeRules {
+    /// Whether it should keep holding the Mac awake now. `batteryPercent` is nil for a Mac with no battery; `charging` is whether it is on the charger.
+    public static func shouldHold(settings: KeepAwakeSettings, locked: Bool, batteryPercent: Int?, charging: Bool) -> Bool {
+        if locked && settings.lockScreenAllowsSleep { return false }
+        if settings.stopOnLowBattery, let level = batteryPercent, !charging, level <= settings.lowBatteryPercent { return false }
+        return true
+    }
+
+    /// Whether Keep Awake should switch itself off for good (not just pause): the battery is low and the Mac is not charging.
+    public static func shouldStopForBattery(settings: KeepAwakeSettings, batteryPercent: Int?, charging: Bool) -> Bool {
+        guard settings.stopOnLowBattery, let level = batteryPercent else { return false }
+        return !charging && level <= settings.lowBatteryPercent
+    }
+}
+
+// MARK: - Hide Desktop and Focus Dim
+
+/// What Focus Dim leaves bright.
+public enum DimMode: String, Codable, Sendable, CaseIterable {
+    case activeWindow
+    case allWindowsOfActiveApp
+    public var title: String { self == .activeWindow ? "The active window" : "All windows of the active app" }
+}
+
+public struct DesktopSettings: Codable, Equatable, Sendable {
+    public var dimMode: DimMode
+    /// How dark the dimming is, 0.1 to 0.95.
+    public var dimStrength: Double
+    public var dimColor: RGBA
+    /// Fade the dimming in and out as you move between windows.
+    public var dimAnimates: Bool
+    public var hideDesktopKeyCode: Int?
+    public var hideDesktopModifiers: [String]
+    public var dimKeyCode: Int?
+    public var dimModifiers: [String]
+
+    public init(dimMode: DimMode = .activeWindow, dimStrength: Double = 0.55, dimColor: RGBA = RGBA(0, 0, 0), dimAnimates: Bool = true,
+                hideDesktopKeyCode: Int? = nil, hideDesktopModifiers: [String] = [], dimKeyCode: Int? = nil, dimModifiers: [String] = []) {
+        self.dimMode = dimMode; self.dimStrength = dimStrength; self.dimColor = dimColor; self.dimAnimates = dimAnimates
+        self.hideDesktopKeyCode = hideDesktopKeyCode; self.hideDesktopModifiers = hideDesktopModifiers
+        self.dimKeyCode = dimKeyCode; self.dimModifiers = dimModifiers
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = DesktopSettings()
+        func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
+        dimMode = get(.dimMode, d.dimMode); dimStrength = get(.dimStrength, d.dimStrength); dimColor = get(.dimColor, d.dimColor)
+        dimAnimates = get(.dimAnimates, d.dimAnimates)
+        hideDesktopKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .hideDesktopKeyCode)) ?? nil
+        hideDesktopModifiers = get(.hideDesktopModifiers, d.hideDesktopModifiers)
+        dimKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .dimKeyCode)) ?? nil; dimModifiers = get(.dimModifiers, d.dimModifiers)
+    }
+
+    public var clamped: DesktopSettings {
+        var s = self
+        s.dimStrength = min(max(dimStrength, 0.1), 0.95)
+        return s
+    }
+}
+
+/// Which window or windows stay bright, from the windows on screen listed front to back. Pure, so it is tested.
+public struct ScreenWindow: Equatable, Sendable {
+    public var number: Int
+    public var pid: Int
+    public var layer: Int
+    public init(number: Int, pid: Int, layer: Int) { self.number = number; self.pid = pid; self.layer = layer }
+}
+
+public enum FocusDimRules {
+    /// The window the dimming sits just behind: the active window itself, or the back-most window of the active app that is still in front of
+    /// everything that is not its own. Nil when the active app has no ordinary window on screen (then nothing is dimmed).
+    public static func anchor(mode: DimMode, windows: [ScreenWindow], frontPid: Int) -> ScreenWindow? {
+        let ordinary = windows.filter { $0.layer == 0 }
+        guard let first = ordinary.first(where: { $0.pid == frontPid }) else { return nil }
+        guard mode == .allWindowsOfActiveApp else { return first }
+        // The active app's windows come forward together, so they are a run at the front: the dimming goes behind the last of the run.
+        var anchor = first
+        for w in ordinary.drop(while: { $0.number != first.number }) {
+            if w.pid == frontPid { anchor = w } else { break }
+        }
+        return anchor
+    }
+}
+
+// MARK: - Mirror
+
+public enum MirrorAspect: String, Codable, Sendable, CaseIterable {
+    case square, fourThree, sixteenNine
+    public var ratio: Double { switch self { case .square: return 1; case .fourThree: return 4.0 / 3; case .sixteenNine: return 16.0 / 9 } }
+    public var title: String { switch self { case .square: return "Square (1:1)"; case .fourThree: return "Standard (4:3)"; case .sixteenNine: return "Wide (16:9)" } }
+}
+
+public struct MirrorSettings: Codable, Equatable, Sendable {
+    public var shape: RingShape
+    public var aspect: MirrorAspect
+    /// The width of the window in points.
+    public var size: Double
+    /// Show the picture the way a mirror does (left is left).
+    public var flipped: Bool
+    public var borderWidth: Double
+    public var borderColor: RGBA
+    public var shadow: Bool
+    public var opacity: Double
+    /// Fade out while the pointer is over it, so it never gets in the way.
+    public var fadesOnHover: Bool
+    public var hoverOpacity: Double
+    public var position: ScreenPosition
+    public var screens: KeystrokeScreens
+    /// The camera's unique ID, or nil for the Mac's default.
+    public var cameraID: String?
+    public var brightness: Double
+    public var contrast: Double
+    public var saturation: Double
+    public var toggleKeyCode: Int?
+    public var toggleModifiers: [String]
+
+    public init(shape: RingShape = .circle, aspect: MirrorAspect = .square, size: Double = 240, flipped: Bool = true, borderWidth: Double = 3,
+                borderColor: RGBA = RGBA(1, 1, 1), shadow: Bool = true, opacity: Double = 1, fadesOnHover: Bool = true, hoverOpacity: Double = 0.2,
+                position: ScreenPosition = .bottomRight, screens: KeystrokeScreens = .main, cameraID: String? = nil,
+                brightness: Double = 0, contrast: Double = 1, saturation: Double = 1, toggleKeyCode: Int? = nil, toggleModifiers: [String] = []) {
+        self.shape = shape; self.aspect = aspect; self.size = size; self.flipped = flipped; self.borderWidth = borderWidth; self.borderColor = borderColor
+        self.shadow = shadow; self.opacity = opacity; self.fadesOnHover = fadesOnHover; self.hoverOpacity = hoverOpacity
+        self.position = position; self.screens = screens; self.cameraID = cameraID
+        self.brightness = brightness; self.contrast = contrast; self.saturation = saturation
+        self.toggleKeyCode = toggleKeyCode; self.toggleModifiers = toggleModifiers
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = MirrorSettings()
+        func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
+        shape = get(.shape, d.shape); aspect = get(.aspect, d.aspect); size = get(.size, d.size); flipped = get(.flipped, d.flipped)
+        borderWidth = get(.borderWidth, d.borderWidth); borderColor = get(.borderColor, d.borderColor); shadow = get(.shadow, d.shadow)
+        opacity = get(.opacity, d.opacity); fadesOnHover = get(.fadesOnHover, d.fadesOnHover); hoverOpacity = get(.hoverOpacity, d.hoverOpacity)
+        position = get(.position, d.position); screens = get(.screens, d.screens)
+        cameraID = (try? c.decodeIfPresent(String.self, forKey: .cameraID)) ?? nil
+        brightness = get(.brightness, d.brightness); contrast = get(.contrast, d.contrast); saturation = get(.saturation, d.saturation)
+        toggleKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .toggleKeyCode)) ?? nil; toggleModifiers = get(.toggleModifiers, d.toggleModifiers)
+    }
+
+    public var clamped: MirrorSettings {
+        var s = self
+        s.size = min(max(size, 100), 900)
+        s.borderWidth = min(max(borderWidth, 0), 24)
+        s.opacity = min(max(opacity, 0.2), 1)
+        s.hoverOpacity = min(max(hoverOpacity, 0), 1)
+        s.brightness = min(max(brightness, -0.5), 0.5)
+        s.contrast = min(max(contrast, 0.5), 1.5)
+        s.saturation = min(max(saturation, 0), 2)
+        return s
+    }
+
+    /// The window's size in points: the width, and the height that goes with the shape of picture chosen.
+    public var windowSize: (width: Double, height: Double) {
+        let w = clamped.size
+        return (w, w / aspect.ratio)
+    }
+}

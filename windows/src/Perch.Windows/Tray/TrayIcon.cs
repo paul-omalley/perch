@@ -16,6 +16,10 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem pauseItem = new("Pause Perch");
     private readonly WF.ToolStripMenuItem ringItem = new("Cursor ring") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem keystrokesItem = new("Keystrokes") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem keepAwakeItem = new("Keep Awake");
+    private readonly WF.ToolStripMenuItem hideDesktopItem = new("Hide Desktop") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem focusDimItem = new("Focus Dim") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem mirrorItem = new("Mirror") { CheckOnClick = false };
 
     public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
     {
@@ -32,6 +36,13 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(ringItem);
         keystrokesItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleKeystrokes();
         menu.Items.Add(keystrokesItem);
+        menu.Items.Add(keepAwakeItem);
+        hideDesktopItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleHideDesktop();
+        menu.Items.Add(hideDesktopItem);
+        focusDimItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleFocusDim();
+        menu.Items.Add(focusDimItem);
+        mirrorItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleMirror();
+        menu.Items.Add(mirrorItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Reset ELECOM driver", null, (_, _) => engine.ResetElecom());
         menu.Items.Add("Open logs folder", null, (_, _) => Open(Paths.LogDir));
@@ -57,7 +68,28 @@ internal sealed class TrayIcon : IDisposable
         pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
         ringItem.Checked = Perch.Pointer.PointerFeature.CursorRingOn;
         keystrokesItem.Checked = Perch.Pointer.PointerFeature.KeystrokesOn;
+        hideDesktopItem.Checked = Perch.Pointer.PointerFeature.DesktopHidden;
+        focusDimItem.Checked = Perch.Pointer.PointerFeature.FocusDimOn;
+        mirrorItem.Checked = Perch.Pointer.PointerFeature.MirrorOn;
+        RefreshKeepAwake();
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
+    }
+
+    /// <summary>Keep Awake's submenu: off, or on with how long is left, and the times it can be turned on for.</summary>
+    private void RefreshKeepAwake()
+    {
+        var on = Perch.Pointer.PointerFeature.KeepAwakeOn;
+        var end = Perch.Pointer.PointerFeature.KeepAwakeEndsAt;
+        keepAwakeItem.Checked = on;
+        keepAwakeItem.Text = on ? (end is { } e ? "Keep Awake (" + Perch.Pointer.Core.KeepAwakeSettings.Countdown((int)Math.Ceiling((e - DateTime.Now).TotalSeconds)) + " left)" : "Keep Awake (until turned off)") : "Keep Awake";
+        keepAwakeItem.DropDownItems.Clear();
+        if (on) keepAwakeItem.DropDownItems.Add("Turn off", null, (_, _) => Perch.Pointer.PointerFeature.ToggleKeepAwake());
+        keepAwakeItem.DropDownItems.Add("Until I turn it off", null, (_, _) => Perch.Pointer.PointerFeature.KeepAwakeFor(null));
+        foreach (var minutes in Perch.Pointer.Core.KeepAwakeSettings.DurationChoices)
+        {
+            var m = minutes;
+            keepAwakeItem.DropDownItems.Add(Perch.Pointer.Core.KeepAwakeSettings.Title(m), null, (_, _) => Perch.Pointer.PointerFeature.KeepAwakeFor(m));
+        }
     }
 
     private static void Open(string path)

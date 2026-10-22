@@ -15,7 +15,7 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "toggleCursorRing", "toggleKeystrokes", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
@@ -31,6 +31,10 @@ enum SystemActions {
         switch name {
         case "toggleCursorRing": DispatchQueue.main.async { toggleRing?() }
         case "toggleKeystrokes": DispatchQueue.main.async { toggleKeystrokes?() }
+        case "toggleKeepAwake": DispatchQueue.main.async { KeepAwakeService.shared.toggle() }
+        case "toggleHideDesktop": DispatchQueue.main.async { DesktopService.shared.toggleHideDesktop() }
+        case "toggleFocusDim": DispatchQueue.main.async { DesktopService.shared.toggleDim() }
+        case "toggleMirror": DispatchQueue.main.async { MirrorService.shared.toggle() }
         case "ringLens", "ringLensToggle": break   // held actions: the engine drives them, since they need the release
         case "missionControl": openApp("/System/Applications/Mission Control.app")
         case "launchpad": openApp("/System/Applications/Apps.app")

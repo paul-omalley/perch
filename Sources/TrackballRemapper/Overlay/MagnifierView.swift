@@ -96,9 +96,11 @@ final class MagnifierView: EffectView {
     private func lensPath(centre: CGPoint, radius r: CGFloat) -> CGPath {
         switch shape {
         case .circle: return circlePath(centre: centre, radius: r)
-        case .roundedSquare:
-            return CGPath(roundedRect: CGRect(x: centre.x - r, y: centre.y - r, width: r * 2, height: r * 2),
-                          cornerWidth: radius * 0.3, cornerHeight: radius * 0.3, transform: nil)
+        case .roundedSquare, .squircle, .rhombus:
+            // The same outlines the cursor ring draws, so a lens matches the ring that opened it.
+            let ring: RingShape = shape == .squircle ? .squircle : (shape == .rhombus ? .rhombus : .square)
+            var move = CGAffineTransform(translationX: centre.x, y: centre.y)
+            return RingGraphics.path(ring, radius: r).copy(using: &move) ?? circlePath(centre: centre, radius: r)
         }
     }
 

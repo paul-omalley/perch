@@ -7,6 +7,12 @@ namespace Perch.Sync.Tests;
 
 public class ItemsTests
 {
+    [Fact]
+    public void ThePresentingToolsAreSharedItemsThisPcReadsItself()
+    {
+        foreach (var key in new[] { "global/keepAwake", "global/desktop", "global/mirror" }) Assert.True(ConfigItems.IsNative(key), key);
+    }
+
     // A config as the Mac writes it, with sections this PC does not model, and one it would never know.
     private const string MacConfig = """
     {

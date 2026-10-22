@@ -7,6 +7,11 @@ final class GlobalHotKey {
     static let shared = GlobalHotKey(id: 1, name: "cursor ring")
     /// The Keystrokes shortcut.
     static let keystrokes = GlobalHotKey(id: 2, name: "Keystrokes")
+    /// The Keep Awake, Hide Desktop, Focus Dim and Mirror shortcuts.
+    static let keepAwake = GlobalHotKey(id: 3, name: "Keep Awake")
+    static let hideDesktop = GlobalHotKey(id: 4, name: "Hide Desktop")
+    static let focusDim = GlobalHotKey(id: 5, name: "Focus Dim")
+    static let mirror = GlobalHotKey(id: 6, name: "Mirror")
 
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false

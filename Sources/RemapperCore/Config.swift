@@ -32,6 +32,9 @@ public enum EffectKind: String, Codable, Sendable, CaseIterable {
 /// The shape of the magnifier's lens.
 public enum LensShape: String, Codable, Sendable, CaseIterable {
     case circle, roundedSquare
+    /// The smooth shape between a square and a circle, and a diamond: the same shapes the cursor ring has. A build before these cannot read a file that
+    /// chose one for the standard magnifier, so they are only written when chosen there (the ring's own lens never writes its shape).
+    case squircle, rhombus
 }
 
 public struct EffectSettings: Codable, Equatable, Sendable {
@@ -311,6 +314,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var sharedWheel: SharedWheelSettings
     /// Keystrokes: key caps on screen and keyboard sounds, one for the whole Mac.
     public var keystrokes: KeystrokeSettings
+    /// The presenting tools' settings: Keep Awake, Hide Desktop and Focus Dim, and Mirror.
+    public var keepAwake: KeepAwakeSettings
+    public var desktop: DesktopSettings
+    public var mirror: MirrorSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -322,8 +329,12 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 macros: [PerchMacro]? = nil,
                 ring: RingSettings = RingSettings(),
                 sharedWheel: SharedWheelSettings = SharedWheelSettings(),
-                keystrokes: KeystrokeSettings = KeystrokeSettings()) {
+                keystrokes: KeystrokeSettings = KeystrokeSettings(),
+                keepAwake: KeepAwakeSettings = KeepAwakeSettings(),
+                desktop: DesktopSettings = DesktopSettings(),
+                mirror: MirrorSettings = MirrorSettings()) {
         self.keystrokes = keystrokes
+        self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror
         self.ring = ring
         self.sharedWheel = sharedWheel
         self.version = version; self.gate = gate; self.effects = effects
@@ -351,6 +362,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
         macros = try c.decodeIfPresent([PerchMacro].self, forKey: .macros)
         sharedWheel = try c.decodeIfPresent(SharedWheelSettings.self, forKey: .sharedWheel) ?? SharedWheelSettings()
         keystrokes = try c.decodeIfPresent(KeystrokeSettings.self, forKey: .keystrokes) ?? KeystrokeSettings()
+        keepAwake = try c.decodeIfPresent(KeepAwakeSettings.self, forKey: .keepAwake) ?? KeepAwakeSettings()
+        desktop = try c.decodeIfPresent(DesktopSettings.self, forKey: .desktop) ?? DesktopSettings()
+        mirror = try c.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

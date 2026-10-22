@@ -202,6 +202,13 @@ public struct RingSettings: Codable, Equatable, Sendable {
 }
 
 /// The magnifier's zoom level: how the scroll wheel changes it, and the eased glide to a new level.
+public extension LensShape {
+    /// The lens that matches a ring: a ring that is a square gives a rounded square lens, and so on.
+    static func matching(_ ring: RingShape) -> LensShape {
+        switch ring { case .circle: return .circle; case .square: return .roundedSquare; case .squircle: return .squircle; case .rhombus: return .rhombus }
+    }
+}
+
 public enum Magnification {
     public static let range: ClosedRange<Double> = 1.25...8
 

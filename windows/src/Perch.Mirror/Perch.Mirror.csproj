@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The camera for Mirror. It needs the Windows 10 (version 2004) APIs for cameras (MediaCapture), which a net8.0-windows project cannot see, so it is a project
+       of its own that the Perch app plugs in at start-up (PointerFeature.CameraFactory). -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <RootNamespace>Perch.Mirror</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
+    <ProjectReference Include="..\Perch.Pointer\Perch.Pointer.csproj" />
+  </ItemGroup>
+</Project>

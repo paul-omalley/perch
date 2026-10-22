@@ -866,12 +866,18 @@ private struct SharedSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Shared by Every Device").perchFont(.headline)
+            Text("Presenting").perchFont(.headline)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 tile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
+                tile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
+                tile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
+                tile("Desktop", "Hide the icons, and dim all but the active window", "rectangle.dashed") { nav.openPresenting(.desktop) }
+                tile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
+            }
+            Text("Shared by Every Device").perchFont(.headline).padding(.top, 6)
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
                 tile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
                 tile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
-                tile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
                 tile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
                 tile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
                 tile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }
