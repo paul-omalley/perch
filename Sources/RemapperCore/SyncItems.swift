@@ -121,6 +121,11 @@ public enum SyncItems {
             case "scroll": return "Scroll mode (all mice)"
             case "macros": return "Macros (all devices)"
             case "ring": return "Cursor ring and magnifier"
+            case "sharedWheel": return "Wheel and smooth scrolling (all mice)"
+            case "keystrokes": return "Keystrokes"
+            case "keepAwake": return "Keep Awake"
+            case "desktop": return "Hide Desktop and Focus Dim"
+            case "mirror": return "Mirror"
             default: return "Shared button settings"
             }
         case "device":
