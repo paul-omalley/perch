@@ -63,6 +63,12 @@ public static class PointerConfig
     public static PointerToolsSettings PointerTools(AppConfig c) => c.GetSection<PointerToolsSettings>(PointerToolsSection) ?? new PointerToolsSettings();
     public static void UpdatePointerTools(AppConfig c, Action<PointerToolsSettings> change) { var p = PointerTools(c); change(p); c.SetSection(PointerToolsSection, p); }
 
+    public const string WindowToolsSection = "windowTools";
+
+    /// <summary>Always On Top (the Mac's global/windowTools): its shortcut, border, see-through and click-through settings. Nothing is pinned at start. (Workspaces are in <see cref="WorkspaceStore"/>.)</summary>
+    public static WindowToolsSettings WindowTools(AppConfig c) => c.GetSection<WindowToolsSettings>(WindowToolsSection) ?? new WindowToolsSettings();
+    public static void UpdateWindowTools(AppConfig c, Action<WindowToolsSettings> change) { var w = WindowTools(c); change(w); c.SetSection(WindowToolsSection, w); }
+
     public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
     public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
 

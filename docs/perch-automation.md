@@ -53,7 +53,8 @@ HTTP status: 200 ok, 400 bad command or arguments, 401 no token, 403 refused, 40
     "cursorRing":  { "on": true },
     "cursorWrap":  { "on": false },
     "autoHideCursor": { "on": false },
-    "spotlight":   { "on": false }
+    "spotlight":   { "on": false },
+    "alwaysOnTop": { "on": true, "detail": "2 windows" }
   },
   "settings": { "scroll.direction": "natural", "scroll.smooth": true }
 }
@@ -83,11 +84,15 @@ A command id is `<feature>.<verb>`. Arguments are a JSON object. Each command ha
 | `spotlight.on` / `.off` / `.toggle` | | safe | the double-tap spotlight (the feature, not the spotlight itself) |
 | `spotlight.show` | | safe | shine the spotlight on the pointer now |
 | `mouse-jump.show` | | safe | open the Mouse Jump map of the displays |
+| `always-on-top.on` | | safe | pin the front window (on the Mac, a floating live copy of it) |
+| `always-on-top.off` | | safe | unpin every pinned window |
+| `always-on-top.toggle` | | safe | pin the front window, or unpin it if it is pinned already |
 | `perch.pause` / `.resume` / `.toggle` | | safe | pause every remap and effect |
 | `setting.get` | `key` | safe | read a setting from the list below |
 | `setting.set` | `key`, `value` | safe for the keys below | change a setting |
 | `action.run` | `id` (an action id from the catalogue, e.g. `snapLeft`) | guarded | run any button action |
 | `macro.run` | `id` (a macro id or name) | guarded | run a macro |
+| `workspace.run` | `id` or `name` (a workspace's id, its name, or a part of its name that fits only one) | guarded | open a workspace's apps and put their windows in place; it runs in the background, so the reply only says it has started |
 
 A command that is already in the asked state is not an error: `focus-dim.on` when it is on says `"message": "Focus Dim is already on"`, `ok: true`.
 
@@ -161,6 +166,8 @@ Layouts use the visible frame of the display containing most of the active windo
 These additions were compared with the installed SuperCmd action identifiers. They do not claim exact SuperCmd behavioural parity: its distinct Fill/Zoom commands and moving a window to another Space are not newly implemented here. Existing Perch Maximise and Full Screen remain available. Windows support is unchanged.
 
 ## Pointer tools
+
+Always On Top and Workspaces (see below) are two more shared items, `global/windowTools` and `global/workspaces`, synced and backed up the same way. `always-on-top` is a toggle command like the others, but on means "pin the front window" and off means "unpin every window", and its state feature `alwaysOnTop` is on while any window is pinned (`detail` says how many). `workspace.run` is guarded because it launches apps: from a `perch://workspace/run?name=Morning%20setup` link it needs "Let links run any command". On the command line: `perch workspace run "Morning setup"`.
 
 Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump are one shared settings item, `global/pointerTools` (JSON, field names in `Sources/RemapperCore/PointerTools.swift`), synced and backed up like the other presenting tools. All four are off by default. The on, off and toggle commands switch the feature on or off; `spotlight.show` and `mouse-jump.show` act at once. A client that does not know the three new state features (`cursorWrap`, `autoHideCursor`, `spotlight`) can ignore them.
 

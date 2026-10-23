@@ -51,6 +51,8 @@ final class AutomationExecutor {
         case "spotlight": return toggle("Spotlight", verb, isOn: store.config.pointerTools.spotlightEnabled, on: { self.store.config.pointerTools.spotlightEnabled = true }, off: { self.store.config.pointerTools.spotlightEnabled = false })
         case "mouse-jump" where verb == "show":
             PointerToolsService.shared.showJump(); return .success(AutomationReply("Mouse Jump shown"))
+        case "always-on-top": return alwaysOnTop(verb)
+        case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
         case "action":
@@ -69,6 +71,37 @@ final class AutomationExecutor {
         if want == isOn { return .success(AutomationReply("\(name) is already \(want ? "on" : "off")")) }
         want ? on() : off()
         return .success(AutomationReply("\(name) \(want ? "on" : "off")"))
+    }
+
+    /// Always On Top: on pins the front window, off unpins every window, toggle pins or unpins the front window.
+    private func alwaysOnTop(_ verb: String) -> Result<AutomationReply, AutomationError> {
+        let service = AlwaysOnTopService.shared
+        switch verb {
+        case "off":
+            if !service.isOn { return .success(AutomationReply("Always On Top is already off")) }
+            service.unpinAll(); return .success(AutomationReply("Unpinned every window"))
+        case "on":
+            let before = service.count
+            let text = service.pinFront()
+            return service.count > before || text.contains("already pinned") ? .success(AutomationReply(text)) : .failure(AutomationError(text))
+        case "toggle":
+            let before = service.count
+            let text = service.toggleFront()
+            return service.count != before ? .success(AutomationReply(text)) : .failure(AutomationError(text))
+        default: return .failure(AutomationError("Unknown command."))
+        }
+    }
+
+    /// Run a workspace by its id or name. It runs in the background, so this says only that it has started.
+    private func runWorkspace(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        switch WorkspaceNames.find(inv.string("id") ?? inv.string("name") ?? "", in: store.config.workspaces) {
+        case .failure(let e): return .failure(e)
+        case .success(let workspace):
+            if WorkspaceService.shared.isRunning { return .failure(AutomationError("A workspace is already running.")) }
+            guard Permissions.accessibility else { return .failure(AutomationError("Workspaces needs Accessibility permission to move windows.")) }
+            WorkspaceService.shared.run(workspace)
+            return .success(AutomationReply("Running \(workspace.name)"))
+        }
     }
 
     private func keepAwake(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
@@ -180,7 +213,8 @@ final class AutomationExecutor {
             features: .init(keepAwake: .init(on: awake.isOn, detail: awake.isOn ? awake.statusText() : "", endsAt: awake.endsAt.map { iso.string(from: $0) }),
                             focusDim: feature(DesktopService.shared.dimOn), hideDesktop: feature(DesktopService.shared.desktopHidden),
                             mirror: feature(MirrorService.shared.isOn), keystrokes: feature(store.config.keystrokes.enabled), cursorRing: feature(store.config.ring.alwaysOn),
-                            cursorWrap: feature(store.config.pointerTools.wrapEnabled), autoHideCursor: feature(store.config.pointerTools.hideEnabled), spotlight: feature(store.config.pointerTools.spotlightEnabled)),
+                            cursorWrap: feature(store.config.pointerTools.wrapEnabled), autoHideCursor: feature(store.config.pointerTools.hideEnabled), spotlight: feature(store.config.pointerTools.spotlightEnabled),
+                            alwaysOnTop: .init(on: AlwaysOnTopService.shared.isOn, detail: AlwaysOnTopService.shared.isOn ? AlwaysOnTopService.shared.detail : nil)),
             settings: settings)
     }
 }

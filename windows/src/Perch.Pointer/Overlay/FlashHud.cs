@@ -14,7 +14,7 @@ internal static class FlashHud
     private static OverlayWindow? current;
     private static DispatcherTimer? timer;
 
-    public static void Show(string message)
+    public static void Show(string message, double seconds = 1.2)
     {
         try
         {
@@ -40,7 +40,7 @@ internal static class FlashHud
             window.Present();
             window.FadeTo(1, 0.12);
             current = window;
-            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.2) };
+            timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(seconds) };
             timer.Tick += (_, _) => { timer?.Stop(); var w = window; w.FadeTo(0, 0.25, () => { w.CloseQuietly(); if (ReferenceEquals(current, w)) current = null; }); };
             timer.Start();
         }

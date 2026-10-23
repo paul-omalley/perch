@@ -81,7 +81,19 @@ extension DevicePage {
 }
 
 /// The presenting tools that have a page of their own.
-enum PresentingPage { case keepAwake, desktop, mirror, pointerTools }
+enum PresentingPage {
+    case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, workspaces
+    var title: String {
+        switch self {
+        case .keepAwake: return "Keep Awake"
+        case .desktop: return "Desktop"
+        case .mirror: return "Mirror"
+        case .pointerTools: return "Pointer tools"
+        case .alwaysOnTop: return "Always On Top"
+        case .workspaces: return "Workspaces"
+        }
+    }
+}
 
 /// Where the window is, shared by the sidebar, the content pane and the inspector (three separate
 /// native panes). The window opens on Home, a gallery of your devices with nothing else. Choosing
@@ -97,6 +109,7 @@ final class SettingsNavigation: ObservableObject {
     static var initialKeystrokes = false
     static var initialKeyTester = false
     static var initialTypingTest = false
+    static var initialPresenting: PresentingPage?
 
     /// The device whose workspace is open, or nil for Home.
     @Published var device: DeviceKind? = SettingsNavigation.initialDevice
@@ -121,7 +134,7 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingKeyTester = SettingsNavigation.initialKeyTester
     @Published var showingTypingTest = SettingsNavigation.initialTypingTest
     /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
-    @Published var presentingPage: PresentingPage?
+    @Published var presentingPage: PresentingPage? = SettingsNavigation.initialPresenting
     @Published var selected = Trigger(.hidBit, 3)
     /// Which of the three Home hubs is open (Presenting, Shared settings, Your devices), or nil for Home itself.
     @Published var hub: HomeHub? = SettingsNavigation.initialHub
@@ -286,6 +299,8 @@ struct SettingsContentRoot: View {
             case .desktop: DesktopPage(store: store, nav: nav)
             case .mirror: MirrorPage(store: store, nav: nav)
             case .pointerTools: PointerToolsPage(store: store, nav: nav)
+            case .alwaysOnTop: AlwaysOnTopPage(store: store, nav: nav)
+            case .workspaces: WorkspacesPage(store: store, nav: nav)
             }
         } else if nav.showingKeyTester {
             KeyTesterPage(nav: nav)

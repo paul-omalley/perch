@@ -8,7 +8,7 @@ import RemapperCore
 
 let usage = """
 usage: perch <feature> <verb> [--name value ...]
-       perch set <setting> <value> | get <setting> | action <id> | macro <name>
+       perch set <setting> <value> | get <setting> | action <id> | macro <name> | workspace run <name>
        perch state | commands | ping        (add --json for the raw reply, --launch to start Perch first)
 features: \(Automation.toggles.joined(separator: ", ")) (verbs on, off, toggle), and perch (pause, resume, toggle)
 """

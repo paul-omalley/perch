@@ -45,7 +45,7 @@ public struct RegistryItem: Codable, Equatable, Sendable {
 /// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
 /// history snapshots (they would grow without limit); and the sync password.
 public enum SyncItems {
-    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools"]
+    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces"]
 
     public static func profileKey(_ p: BindingProfile) -> String { "profile/\(p.device?.rawValue ?? "any")/\(p.app ?? "any")" }
 
@@ -54,7 +54,7 @@ public enum SyncItems {
         var out: [String: JSONValue] = [:]
         func put(_ key: String, _ value: some Encodable) { if let v = try? JSONValue.of(value) { out[key] = v } }
         put("global/gate", config.gate); put("global/effects", config.effects); put("global/pointerSpeed", config.pointerSpeed)
-        put("global/scroll", config.scroll); put("global/bindings", config.bindings); put("global/ring", config.ring); put("global/sharedWheel", config.sharedWheel); put("global/keystrokes", config.keystrokes); put("global/keepAwake", config.keepAwake); put("global/desktop", config.desktop); put("global/mirror", config.mirror); put("global/pointerTools", config.pointerTools)
+        put("global/scroll", config.scroll); put("global/bindings", config.bindings); put("global/ring", config.ring); put("global/sharedWheel", config.sharedWheel); put("global/keystrokes", config.keystrokes); put("global/keepAwake", config.keepAwake); put("global/desktop", config.desktop); put("global/mirror", config.mirror); put("global/pointerTools", config.pointerTools); put("global/windowTools", config.windowTools); put("global/workspaces", config.workspaces)
         // Macros travel with the settings in the clear, the way the plain "Type some text" action does, so a backup or a sync holds
         // whatever text they type. They are never put in a backup's sealed section, which is for keyboard macros.
         put("global/macros", config.macroList)
@@ -83,6 +83,8 @@ public enum SyncItems {
         if let v = read("global/desktop", DesktopSettings.self) { config.desktop = v }
         if let v = read("global/mirror", MirrorSettings.self) { config.mirror = v }
         if let v = read("global/pointerTools", PointerToolsSettings.self) { config.pointerTools = v }
+        if let v = read("global/windowTools", WindowToolsSettings.self) { config.windowTools = v }
+        if let v = read("global/workspaces", [Workspace].self) { config.workspaces = v }
         var settings: [String: DeviceSettings] = [:], overrides: [String: DeviceOverrides] = [:], profiles: [BindingProfile] = []
         for (key, value) in items.sorted(by: { $0.key < $1.key }) {
             let parts = key.split(separator: "/", maxSplits: 2).map(String.init)
@@ -128,6 +130,8 @@ public enum SyncItems {
             case "desktop": return "Hide Desktop and Focus Dim"
             case "mirror": return "Mirror"
             case "pointerTools": return "Pointer tools (wrap, auto hide, spotlight, Mouse Jump)"
+            case "windowTools": return "Always On Top"
+            case "workspaces": return "Workspaces"
             default: return "Shared button settings"
             }
         case "device":

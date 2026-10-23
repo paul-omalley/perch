@@ -46,6 +46,19 @@ if let i = CommandLine.arguments.firstIndex(of: "--pointer-tools-check"), i + 1 
     }
     RunLoop.main.run()
 }
+// --window-tools-check <prefix>  pin a window of its own as a floating live copy and capture a workspace from a made-up window list, write <prefix>-report.txt and <prefix>-pin.png, then quit (testing; never touches anyone else's windows).
+if let i = CommandLine.arguments.firstIndex(of: "--window-tools-check"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await WindowToolsCheck.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
+// --check-window-host <seconds> <status file>  (used by --window-tools-check) show one throwaway window, count the clicks it gets, and quit after the time.
+if let i = CommandLine.arguments.firstIndex(of: "--check-window-host"), i + 2 < CommandLine.arguments.count {
+    MainActor.assumeIsolated { WindowToolsCheck.runHost(seconds: Double(CommandLine.arguments[i + 1]) ?? 30, statusPath: CommandLine.arguments[i + 2]) }
+    exit(0)
+}
 // --keys-demo <prefix>  show key caps in each style and save close-up screenshots, then quit (testing; launch it with `open -a Perch --args ...`).
 if let i = CommandLine.arguments.firstIndex(of: "--keys-demo"), i + 1 < CommandLine.arguments.count {
     Task { @MainActor in
@@ -296,7 +309,7 @@ MainActor.assumeIsolated {
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
         delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
     }
-    // --page home|general|backup|macros|keytester|typingtest|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
+    // --page home|general|backup|macros|keytester|typingtest|alwaysontop|workspaces|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
     if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
         let name = CommandLine.arguments[i + 1]
         if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
@@ -307,6 +320,8 @@ MainActor.assumeIsolated {
         if name == "keytester" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeyTester = true }
         if name == "typingtest" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialTypingTest = true }
         if name == "keystrokes" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeystrokes = true }
+        if name == "alwaysontop" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .alwaysOnTop }
+        if name == "workspaces" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .workspaces }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-overlay"), i + 1 < CommandLine.arguments.count {

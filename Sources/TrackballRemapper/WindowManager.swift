@@ -76,7 +76,7 @@ enum WindowManager {
         return (value as! AXUIElement)
     }
 
-    private static func frame(of window: AXUIElement) -> CGRect? {
+    static func frame(of window: AXUIElement) -> CGRect? {
         var pos = CGPoint.zero, size = CGSize.zero
         var p: CFTypeRef?, s: CFTypeRef?
         guard AXUIElementCopyAttributeValue(window, kAXPositionAttribute as CFString, &p) == .success,
@@ -89,7 +89,7 @@ enum WindowManager {
 
     /// Position, size, then position again: some windows clamp the size to the screen and
     /// would otherwise be left hanging off the edge.
-    private static func set(_ window: AXUIElement, to rect: CGRect) {
+    static func set(_ window: AXUIElement, to rect: CGRect) {
         var origin = rect.origin, size = rect.size
         guard let o = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &size) else { return }
         AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, o)

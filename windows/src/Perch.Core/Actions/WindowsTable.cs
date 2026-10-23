@@ -97,6 +97,7 @@ public static class WindowsTable
         ["toggleHideDesktop"] = No("Hide Desktop is provided by the Pointer feature"),
         ["toggleFocusDim"] = No("Focus Dim is provided by the Pointer feature"),
         ["toggleMirror"] = No("Mirror is provided by the Pointer feature"),
+        ["toggleAlwaysOnTop"] = No("Always On Top is provided by the Pointer feature"),
 
         // System
         ["spotlight"] = K("win+s"),

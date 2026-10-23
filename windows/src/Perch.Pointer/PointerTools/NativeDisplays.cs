@@ -67,8 +67,42 @@ internal static class NativeDisplays
         return sorted;
     }
 
+    /// <summary>
+    /// The displays for Workspaces: the same order and names as <see cref="Displays"/>, with each display's usable area (without the taskbar) as well as its
+    /// whole area, in physical pixels when the caller is per-monitor DPI aware. Empty when Windows will not say.
+    /// </summary>
+    public static IReadOnlyList<WorkDisplay> WorkAreas()
+    {
+        var found = new List<(int Number, int Order, RectD Bounds, RectD Work, string Name, bool Main, double Scale)>();
+        try
+        {
+            var order = 0;
+            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (monitor, _, _, _) =>
+            {
+                var info = new MonitorInfoEx { Size = Marshal.SizeOf<MonitorInfoEx>(), Device = "" };
+                if (!GetMonitorInfo(monitor, ref info)) return true;
+                var scale = 1.0;
+                try { if (GetDpiForMonitor(monitor, 0, out var dx, out _) == 0 && dx > 0) scale = dx / 96.0; } catch { }
+                var m = info.Monitor; var w = info.Work;
+                found.Add((DeviceNumber(info.Device ?? ""), order++,
+                    new RectD(m.Left, m.Top, m.Right - m.Left, m.Bottom - m.Top), new RectD(w.Left, w.Top, w.Right - w.Left, w.Bottom - w.Top),
+                    NameOf(info.Device ?? ""), (info.Flags & 1) != 0, scale));
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception e) { Log.Warn("Could not list the display areas: " + e.Message); }
+        var sorted = found.OrderBy(f => f.Number == 0 ? int.MaxValue : f.Number).ThenBy(f => f.Order).ToList();
+        var list = new List<WorkDisplay>();
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            var f = sorted[i];
+            list.Add(new WorkDisplay(i, string.IsNullOrWhiteSpace(f.Name) ? "Display " + (i + 1) : f.Name, f.Work, f.Bounds, f.Main, f.Scale));
+        }
+        return list;
+    }
+
     /// <summary>The name of the screen on a display adapter output ("DELL U2720Q"), or empty.</summary>
-    private static string NameOf(string device)
+    internal static string NameOf(string device)
     {
         try
         {

@@ -104,6 +104,8 @@ public sealed class AutomationState
     public AutomationFeature CursorWrap { get; init; } = new(false);
     public AutomationFeature AutoHideCursor { get; init; } = new(false);
     public AutomationFeature Spotlight { get; init; } = new(false);
+    /// <summary>On when any window is pinned; the detail says how many ("2 windows").</summary>
+    public AutomationFeature AlwaysOnTop { get; init; } = new(false);
     public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
 
     public JsonObject ToJson() => new()
@@ -114,6 +116,7 @@ public sealed class AutomationState
             ["keepAwake"] = KeepAwake.ToJson(), ["focusDim"] = FocusDim.ToJson(), ["hideDesktop"] = HideDesktop.ToJson(),
             ["mirror"] = Mirror.ToJson(), ["keystrokes"] = Keystrokes.ToJson(), ["cursorRing"] = CursorRing.ToJson(),
             ["cursorWrap"] = CursorWrap.ToJson(), ["autoHideCursor"] = AutoHideCursor.ToJson(), ["spotlight"] = Spotlight.ToJson(),
+            ["alwaysOnTop"] = AlwaysOnTop.ToJson(),
         },
         ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
     };
@@ -126,7 +129,7 @@ public sealed class AutomationState
         HideDesktop = AutomationFeature.FromJson(n["features"]?["hideDesktop"]), Mirror = AutomationFeature.FromJson(n["features"]?["mirror"]),
         Keystrokes = AutomationFeature.FromJson(n["features"]?["keystrokes"]), CursorRing = AutomationFeature.FromJson(n["features"]?["cursorRing"]),
         CursorWrap = AutomationFeature.FromJson(n["features"]?["cursorWrap"]), AutoHideCursor = AutomationFeature.FromJson(n["features"]?["autoHideCursor"]),
-        Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]),
+        Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]), AlwaysOnTop = AutomationFeature.FromJson(n["features"]?["alwaysOnTop"]),
         Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
     };
 }
@@ -145,13 +148,13 @@ public static class Automation
     public const int DefaultPort = 47615;
 
     /// <summary>The features with on, off and toggle, by their name in a command.</summary>
-    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight" };
+    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight", "always-on-top" };
 
     private static readonly Dictionary<string, string> ToggleTitles = new()
     {
         ["keep-awake"] = "Keep Awake", ["focus-dim"] = "Focus Dim", ["hide-desktop"] = "Hide Desktop", ["mirror"] = "Mirror",
         ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring", ["key-caps"] = "Key Caps", ["key-sound"] = "Keyboard Sound",
-        ["cursor-wrap"] = "Cursor Wrap", ["auto-hide-cursor"] = "Auto Hide Cursor", ["spotlight"] = "Spotlight",
+        ["cursor-wrap"] = "Cursor Wrap", ["auto-hide-cursor"] = "Auto Hide Cursor", ["spotlight"] = "Spotlight", ["always-on-top"] = "Always On Top",
     };
 
     public static readonly IReadOnlyList<AutomationCommandInfo> Commands = BuildCommands();
@@ -162,9 +165,10 @@ public static class Automation
         foreach (var feature in Toggles)
         {
             var name = ToggleTitles.GetValueOrDefault(feature, feature);
-            list.Add(new($"{feature}.on", $"{name} on", AutomationSafety.Safe, feature == "keep-awake" ? new[] { "minutes", "until", "app" } : Array.Empty<string>(), $"Turn {name} on"));
-            list.Add(new($"{feature}.off", $"{name} off", AutomationSafety.Safe, Array.Empty<string>(), $"Turn {name} off"));
-            list.Add(new($"{feature}.toggle", $"{name} on or off", AutomationSafety.Safe, Array.Empty<string>(), $"Switch {name} on or off"));
+            var pin = feature == "always-on-top";      // on pins the front window, off lets every pinned window go, toggle pins or unpins the front window
+            list.Add(new($"{feature}.on", $"{name} on", AutomationSafety.Safe, feature == "keep-awake" ? new[] { "minutes", "until", "app" } : Array.Empty<string>(), pin ? "Pin the front window on top of the others" : $"Turn {name} on"));
+            list.Add(new($"{feature}.off", $"{name} off", AutomationSafety.Safe, Array.Empty<string>(), pin ? "Unpin every pinned window" : $"Turn {name} off"));
+            list.Add(new($"{feature}.toggle", $"{name} on or off", AutomationSafety.Safe, Array.Empty<string>(), pin ? "Pin or unpin the front window" : $"Switch {name} on or off"));
         }
         list.Add(new("spotlight.show", "Show the spotlight", AutomationSafety.Safe, Array.Empty<string>(), "Shine the spotlight on the pointer now"));
         list.Add(new("mouse-jump.show", "Show Mouse Jump", AutomationSafety.Safe, Array.Empty<string>(), "Show the map of your displays to jump the pointer"));
@@ -175,6 +179,7 @@ public static class Automation
         list.Add(new("setting.set", "Change a setting", AutomationSafety.Safe, new[] { "key", "value" }, "Change one of the settings Perch lets automation use"));
         list.Add(new("action.run", "Run a button action", AutomationSafety.Guarded, new[] { "id" }, "Run any action from the catalogue, for example snapLeft"));
         list.Add(new("macro.run", "Run a macro", AutomationSafety.Guarded, new[] { "id" }, "Run a macro by its id or name"));
+        list.Add(new("workspace.run", "Run a workspace", AutomationSafety.Guarded, new[] { "id", "name" }, "Open the apps in a workspace and put their windows where it says (never closes anything)"));
         return list;
     }
 
@@ -302,6 +307,9 @@ public static class Automation
             case "macro.run":
                 if (string.IsNullOrEmpty(invocation.String("id"))) return $"{info.Id} needs an id.";
                 break;
+            case "workspace.run":
+                if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return "workspace.run needs an id or a name.";
+                break;
         }
         return null;
     }
@@ -363,6 +371,9 @@ public static class Automation
                 return positional.Count >= 2 ? new AutomationInvocation("action.run", new Dictionary<string, JsonNode?> { ["id"] = positional[1] }) : null;
             case "macro":
                 return positional.Count >= 2 ? new AutomationInvocation("macro.run", new Dictionary<string, JsonNode?> { ["id"] = string.Join(" ", positional.Skip(1)) }) : null;
+            case "workspace" when positional.Count >= 3 && positional[1].Equals("run", StringComparison.OrdinalIgnoreCase):
+                args["name"] = JsonValue.Create(string.Join(" ", positional.Skip(2)));
+                return new AutomationInvocation("workspace.run", args);
             case "state":
             case "commands":
             case "ping":

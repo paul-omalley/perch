@@ -92,6 +92,21 @@ internal static class Program
             return result;
         }
 
+        // Check of Always On Top and Workspaces that touches no real window: --window-tools-check <prefix> writes <prefix>-report.txt (see Perch.Pointer.Core.WindowToolsCheck). Add --quiet for no message box.
+        var toolsCheck = Array.IndexOf(args, "--window-tools-check");
+        if (toolsCheck >= 0)
+        {
+            var prefix = toolsCheck + 1 < args.Length && !args[toolsCheck + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[toolsCheck + 1]
+                : Path.Combine(Paths.LogDir, "window-tools-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var result = Perch.Pointer.WindowTools.WindowToolsDiagnostics.Run(prefix, out var reportPath, Diagnose.Version);
+            Log.Info($"Window tools check finished with code {result}: {reportPath}");
+            if (!args.Contains("--quiet"))
+                System.Windows.MessageBox.Show((result == 0 ? "All checks passed. Report written to:\n" : "Some checks failed or the report could not be written. Report:\n") + reportPath,
+                    "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return result;
+        }
+
         // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.
         var link = FindLink(args);
         if (link != null && AutomationService.TryForward(link)) return 0;

@@ -320,6 +320,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var mirror: MirrorSettings
     /// Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump.
     public var pointerTools: PointerToolsSettings
+    /// Always On Top (a floating live copy of a window on the Mac) and its settings.
+    public var windowTools: WindowToolsSettings
+    /// Named sets of apps and window places, run with one click.
+    public var workspaces: [Workspace]
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -335,8 +339,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 keepAwake: KeepAwakeSettings = KeepAwakeSettings(),
                 desktop: DesktopSettings = DesktopSettings(),
                 mirror: MirrorSettings = MirrorSettings(),
-                pointerTools: PointerToolsSettings = PointerToolsSettings()) {
+                pointerTools: PointerToolsSettings = PointerToolsSettings(),
+                windowTools: WindowToolsSettings = WindowToolsSettings(),
+                workspaces: [Workspace] = []) {
         self.pointerTools = pointerTools
+        self.windowTools = windowTools; self.workspaces = workspaces
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror
         self.ring = ring
@@ -370,6 +377,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
         desktop = try c.decodeIfPresent(DesktopSettings.self, forKey: .desktop) ?? DesktopSettings()
         mirror = try c.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
         pointerTools = try c.decodeIfPresent(PointerToolsSettings.self, forKey: .pointerTools) ?? PointerToolsSettings()
+        windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
+        workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

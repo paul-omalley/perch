@@ -111,6 +111,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }
         GlobalHotKey.focusDim.onPress = { DesktopService.shared.toggleDim() }
         GlobalHotKey.mirror.onPress = { MirrorService.shared.toggle() }
+        AlwaysOnTopService.shared.flash = { [weak self] text in self?.flash(text) }
+        WorkspaceService.shared.flash = { [weak self] text, seconds in self?.flash(text, seconds: seconds) }
         NotificationCenter.default.addObserver(forName: .perchKeepAwakeRestored, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake restored (\(n.object as? String ?? "on"))") }
         NotificationCenter.default.addObserver(forName: .perchKeepAwakeStopped, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake turned off: \(n.object as? String ?? "")") }
         NotificationCenter.default.addObserver(forName: .perchMirrorMessage, object: nil, queue: .main) { [weak self] n in self?.flash(n.object as? String ?? "") }
@@ -583,6 +585,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()
+        AlwaysOnTopService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
         hid.stop()
@@ -971,6 +974,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             stop.isEnabled = !MacroPlayer.shared.running.isEmpty
             menu.addItem(stop)
         }
+        menu.addItem(workspacesMenu())
+        let pinned = AlwaysOnTopService.shared
+        let pin = item(pinned.isOn ? "Always On Top: \(pinned.detail)" : "Pin the front window on top", #selector(toggleAlwaysOnTop), symbol: "pin")
+        pin.state = pinned.isOn ? .on : .off
+        pin.toolTip = PinText.explanation
+        menu.addItem(pin)
+        if pinned.count > 1 { menu.addItem(item("Unpin all \(pinned.count) windows", #selector(unpinAllWindows), symbol: "pin.slash")) }
         let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
         settings.keyEquivalent = ","
         menu.addItem(settings)
@@ -988,6 +998,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(advancedMenu())
         menu.addItem(.separator())
         menu.addItem(item("Quit Perch", #selector(quit), symbol: "power"))
+    }
+
+    /// The Workspaces submenu: one item per workspace, which runs it.
+    private func workspacesMenu() -> NSMenuItem {
+        let parent = item("Workspaces", #selector(openSettings), symbol: "rectangle.3.group")
+        parent.action = nil
+        let sub = NSMenu()
+        if config.workspaces.isEmpty {
+            sub.addItem(info("No workspaces yet"))
+            sub.addItem(item("Create one in Settings…", #selector(openSettings)))
+        }
+        for w in config.workspaces {
+            let m = item(w.name, #selector(runWorkspaceFromMenu(_:)))
+            m.representedObject = w.id
+            m.isEnabled = !WorkspaceService.shared.isRunning
+            sub.addItem(m)
+        }
+        parent.submenu = sub
+        return parent
     }
 
     /// The tools that were once the whole menu: for testing and diagnosis.
@@ -1155,7 +1184,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DesktopService.shared.apply(cfg.desktop)
         MirrorService.shared.apply(cfg.mirror)
         PointerToolsService.shared.apply(cfg.pointerTools)
+        AlwaysOnTopService.shared.apply(cfg.windowTools)
     }
+
+    @objc private func runWorkspaceFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let workspace = config.workspaces.first(where: { $0.id == id }) else { return }
+        WorkspaceService.shared.run(workspace)
+    }
+
+    @objc private func toggleAlwaysOnTop() { AlwaysOnTopService.shared.toggleFront() }
+
+    @objc private func unpinAllWindows() { AlwaysOnTopService.shared.unpinAll(); flash("Unpinned every window") }
 
     @objc private func toggleKeepAwake() {
         KeepAwakeService.shared.toggle()
@@ -1260,10 +1299,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Status flash
 
-    private func flash(_ text: String) {
+    private func flash(_ text: String, seconds: TimeInterval = 1.5) {
         statusItem?.button?.title = " " + text
         flashTimer?.invalidate()
-        flashTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: false) { [weak self] _ in
+        flashTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
             self?.statusItem?.button?.title = ""
         }
     }

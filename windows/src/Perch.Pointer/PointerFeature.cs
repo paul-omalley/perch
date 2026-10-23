@@ -110,6 +110,70 @@ public sealed class PointerFeature : IPerchFeature
     /// <summary>Show the Mouse Jump map now.</summary>
     public static void ShowMouseJump() => Current?.Tools.ShowJump();
 
+    // ---- Always On Top and Workspaces (the window tools)
+
+    /// <summary>True while any window is pinned on top.</summary>
+    public static bool AlwaysOnTopOn => Current?.Pins.Any ?? false;
+    /// <summary>"2 windows" while some are pinned, else null.</summary>
+    public static string? AlwaysOnTopDetail => Current?.Pins.Detail;
+    /// <summary>The pinned windows, for the page and the tray menu.</summary>
+    public static IReadOnlyList<(long Handle, string Label)> PinnedWindows => Current?.Pins.Entries ?? Array.Empty<(long, string)>();
+
+    /// <summary>Pin the front window, or unpin it when it is pinned (the tray menu, Home, buttons). Says what happened on screen. Returns the message.</summary>
+    public static string ToggleAlwaysOnTop()
+    {
+        var rt = Current; if (rt == null) return "Perch is not ready yet.";
+        var r = rt.Pins.Toggle();
+        Overlay.FlashHud.Show(r.Message, 2.2);
+        return r.Message;
+    }
+
+    /// <summary>Automation: on pins the front window, off lets every pinned window go, toggle pins or unpins the front window. Ok is false (a mistake of the request, with the reason) when nothing could be done.</summary>
+    public static (bool Ok, string Message) AlwaysOnTop(string verb)
+    {
+        var rt = Current; if (rt == null) return (false, "Perch is not ready yet.");
+        switch (verb)
+        {
+            case "off":
+            {
+                var n = rt.Pins.UnpinAll();
+                var text = n == 0 ? "No windows were pinned" : n == 1 ? "Unpinned 1 window" : $"Unpinned {n} windows";
+                if (n > 0) Overlay.FlashHud.Show(text, 2.2);
+                return (true, text);
+            }
+            case "on":
+            {
+                var r = rt.Pins.PinFront();
+                if (r.Ok) Overlay.FlashHud.Show(r.Message, 2.2);
+                return (r.Ok, r.Message);
+            }
+            default:
+            {
+                var r = rt.Pins.Toggle();
+                Overlay.FlashHud.Show(r.Message, 2.2);
+                return (r.Ok, r.Message);
+            }
+        }
+    }
+
+    /// <summary>Let every pinned window go (the tray menu and the page).</summary>
+    public static void UnpinAll() { var rt = Current; if (rt == null) return; if (rt.Pins.UnpinAll() > 0) Overlay.FlashHud.Show("Unpinned every window", 2.2); }
+
+    /// <summary>The saved workspaces (id and name), for the tray menu.</summary>
+    public static IReadOnlyList<(string Id, string Name)> WorkspaceList() =>
+        Current?.Workspaces.List().Select(w => (w.Id, w.Name)).ToList() ?? new List<(string, string)>();
+
+    public static bool WorkspaceRunning => Current?.Workspaces.IsRunning ?? false;
+
+    /// <summary>Run a workspace by id or name in the background. Returns an error to show, or null when it has started (what it did is shown on screen when it ends).</summary>
+    public static string? RunWorkspace(string idOrName)
+    {
+        var rt = Current; if (rt == null) return "Perch is not ready yet.";
+        var (workspace, error) = rt.Workspaces.Find(idOrName);
+        if (workspace == null) return error;
+        return rt.Workspaces.Start(workspace);
+    }
+
     /// <summary>Whether Keystrokes is on.</summary>
     public static bool KeystrokesOn => Current?.KeystrokesAreOn ?? false;
 
@@ -130,5 +194,7 @@ public sealed class PointerFeature : IPerchFeature
         yield return new DesktopPage();
         yield return new MirrorPage();
         yield return new PointerToolsPage();
+        yield return new AlwaysOnTopPage();
+        yield return new WorkspacesPage();
     }
 }

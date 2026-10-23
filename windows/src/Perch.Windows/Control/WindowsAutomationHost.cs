@@ -64,6 +64,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             CursorWrap = new AutomationFeature(PointerFeature.CursorWrapOn),
             AutoHideCursor = new AutomationFeature(PointerFeature.AutoHideCursorOn),
             Spotlight = new AutomationFeature(PointerFeature.SpotlightOn),
+            AlwaysOnTop = new AutomationFeature(PointerFeature.AlwaysOnTopOn, PointerFeature.AlwaysOnTopDetail),
             Settings = settings,
         };
     }
@@ -94,6 +95,8 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "mouse-jump" when verb == "show":
                 PointerFeature.ShowMouseJump();
                 return AutomationResult.Done("Mouse Jump shown");
+            case "always-on-top": return AlwaysOnTop(verb);
+            case "workspace": return RunWorkspace(inv);
             case "perch": return Pause(verb);
             case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
             case "action": return RunAction(inv.String("id")!);
@@ -124,6 +127,23 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         PointerConfig.UpdateKeystrokes(copy, s => { set(s, want.Value); if (want.Value) s.Enabled = true; });
         engine.UpdateConfig(copy);
         return AutomationResult.Done($"{name} {(want.Value ? "on" : "off")}");
+    }
+
+    /// on pins the front window, off lets every pinned window go, toggle pins or unpins the front window. A window that cannot be pinned (Perch's own, the
+    /// taskbar, one that already stays on top by itself) is a mistake of the request, with the reason in words.
+    private static AutomationResult AlwaysOnTop(string verb)
+    {
+        if (verb is not ("on" or "off" or "toggle")) return AutomationResult.Bad($"Always On Top has no \"{verb}\".");
+        var (ok, message) = PointerFeature.AlwaysOnTop(verb);
+        return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message);
+    }
+
+    /// Starts the workspace and returns at once: opening apps can take longer than a command line or a link will wait. What it did is shown on screen when it ends.
+    private static AutomationResult RunWorkspace(AutomationInvocation inv)
+    {
+        var which = inv.String("id") is { Length: > 0 } id ? id : inv.String("name") ?? "";
+        var error = PointerFeature.RunWorkspace(which);
+        return error == null ? AutomationResult.Done($"Running the workspace {which.Trim()}") : AutomationResult.Bad(error);
     }
 
     private AutomationResult KeepAwake(string verb, AutomationInvocation inv)

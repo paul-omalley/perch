@@ -14,6 +14,8 @@ final class GlobalHotKey {
     static let mirror = GlobalHotKey(id: 6, name: "Mirror")
     /// The Mouse Jump map.
     static let mouseJump = GlobalHotKey(id: 7, name: "Mouse Jump")
+    /// Pin or unpin the front window (Always On Top).
+    static let alwaysOnTop = GlobalHotKey(id: 8, name: "Always On Top")
 
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false

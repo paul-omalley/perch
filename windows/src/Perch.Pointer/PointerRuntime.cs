@@ -11,6 +11,7 @@ using Perch.Pointer.Core;
 using Perch.Pointer.Overlay;
 using Perch.Pointer.PointerTools;
 using Perch.Pointer.Presenting;
+using Perch.Pointer.WindowTools;
 
 namespace Perch.Pointer;
 
@@ -86,6 +87,8 @@ internal sealed class PointerRuntime
     private readonly DesktopService desktop;
     private readonly MirrorService mirror;
     private readonly PointerToolsService tools;
+    private readonly AlwaysOnTopService pins;
+    private readonly WorkspaceService workspaces;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -108,6 +111,8 @@ internal sealed class PointerRuntime
         keepAwake = new KeepAwakeService(ui);
         mirror = new MirrorService(ui, () => monitors);
         tools = new PointerToolsService(host, ui, () => monitors);
+        pins = new AlwaysOnTopService(ui) { Say = text => FlashHud.Show(text, 2.2) };
+        workspaces = new WorkspaceService(host) { Say = (text, seconds) => Post(() => FlashHud.Show(text, seconds)) };
         desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
         keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
         keepAwake.StartedItself += why => FlashHud.Show("Keep Awake turned on by " + why);
@@ -198,6 +203,7 @@ internal sealed class PointerRuntime
         host.RemovePointerFilter(keystrokes);
         host.RemovePointerFilter(tools.Filter);
         tools.Dispose();
+        pins.Dispose();                // every pinned window is let go before Perch exits
         keystrokes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
@@ -228,6 +234,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Mirror settings", e); }
         try { tools.Apply(PointerConfig.PointerTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
+        try { pins.Apply(PointerConfig.WindowTools(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Always On Top settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -488,6 +496,7 @@ internal sealed class PointerRuntime
             case "toggleHideDesktop": if (down) ToggleHideDesktop(); break;
             case "toggleFocusDim": if (down) ToggleFocusDim(); break;
             case "toggleMirror": if (down) ToggleMirror(); break;
+            case "toggleAlwaysOnTop": if (down) FlashHud.Show(pins.Toggle().Message, 2.2); break;
         }
     }
 
@@ -532,6 +541,8 @@ internal sealed class PointerRuntime
     // The pointer tools: Cursor Wrap, Auto Hide Cursor, the spotlight and Mouse Jump. Whether each is on is a setting (all are off to begin with).
 
     public PointerToolsService Tools => tools;
+    public AlwaysOnTopService Pins => pins;
+    public WorkspaceService Workspaces => workspaces;
     public bool CursorWrapOn => PointerConfig.PointerTools(host.Config).WrapEnabled;
     public bool AutoHideCursorOn => PointerConfig.PointerTools(host.Config).HideEnabled;
     public bool SpotlightOn => PointerConfig.PointerTools(host.Config).SpotlightEnabled;

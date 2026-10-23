@@ -120,6 +120,7 @@ public static partial class MacCatalog
         new("toggleFocusDim", "Turn Focus Dim (dim everything but the active window) on or off", CatalogCategory.Tools, Spec.System("toggleFocusDim")),
         new("toggleMirror", "Show or hide the Mirror (your camera on the desktop)", CatalogCategory.Tools, Spec.System("toggleMirror")),
         new("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", CatalogCategory.Tools, Spec.System("toggleKeystrokes")),
+        new("toggleAlwaysOnTop", "Keep the front window on top (pin or unpin it)", CatalogCategory.Windows, Spec.System("toggleAlwaysOnTop")),
         new("playPause", "Play / pause", CatalogCategory.Media, Spec.Media("playPause")),
         new("nextTrack", "Next track", CatalogCategory.Media, Spec.Media("next")),
         new("previousTrack", "Previous track", CatalogCategory.Media, Spec.Media("previous")),

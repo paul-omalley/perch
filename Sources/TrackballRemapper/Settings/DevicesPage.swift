@@ -15,13 +15,15 @@ struct HomeView: View {
         switch nav.hub {
         case nil: landing
         case .presenting?:
-            HubPage(title: "Presenting", detail: "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim and Mirror.", nav: nav) {
+            HubPage(title: "Presenting", detail: "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror, pointer tools, Always On Top and Workspaces.", nav: nav) {
                 HubTile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
                 HubTile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
                 HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
                 HubTile("Desktop", "Hide the icons, and dim all but the active window", "rectangle.dashed") { nav.openPresenting(.desktop) }
                 HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
                 HubTile("Pointer tools", "Cursor wrap, auto hide, spotlight and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
+                HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
+                HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
             }
         case .shared?:
             HubPage(title: "Shared settings", detail: "Change things here once, then adjust any device on its own pages.", nav: nav) {
@@ -64,7 +66,7 @@ struct HomeView: View {
                         QuickSwitches(state: state)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 400), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
                             HubCard(title: "Presenting", symbol: "sparkles.rectangle.stack", status: presentingStatus(state), open: { nav.openHub(.presenting) }) {
-                                Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror").perchFont(.caption).foregroundStyle(.secondary)
+                                Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, windows").perchFont(.caption).foregroundStyle(.secondary)
                             }
                             HubCard(title: "Shared settings", symbol: "slider.horizontal.3", status: sharedStatus, open: { nav.openHub(.shared) }) {
                                 Text("Pointer, wheel, macros, automation, backup").perchFont(.caption).foregroundStyle(.secondary)
@@ -100,7 +102,7 @@ struct HomeView: View {
     private func presentingStatus(_ state: AutomationState?) -> String {
         guard let f = state?.features else { return "Tools for showing your screen" }
         let on = [("Keep Awake", f.keepAwake.on), ("Focus Dim", f.focusDim.on), ("Hide Desktop", f.hideDesktop.on), ("Mirror", f.mirror.on),
-                  ("Keystrokes", f.keystrokes.on), ("Cursor ring", f.cursorRing.on)].filter { $0.1 }.map { $0.0 }
+                  ("Keystrokes", f.keystrokes.on), ("Cursor ring", f.cursorRing.on), ("Always On Top", f.alwaysOnTop.on)].filter { $0.1 }.map { $0.0 }
         return on.isEmpty ? "Nothing on right now" : on.joined(separator: ", ") + (on.count == 1 ? " is on" : " are on")
     }
 
@@ -286,6 +288,7 @@ private struct QuickSwitches: View {
             Item(id: "cr", title: "Cursor Ring", symbol: "circle.dashed", on: f?.cursorRing.on ?? false, command: "cursor-ring.toggle"),
             Item(id: "cw", title: "Cursor Wrap", symbol: "arrow.left.arrow.right", on: f?.cursorWrap.on ?? false, command: "cursor-wrap.toggle"),
             Item(id: "ah", title: "Auto Hide", symbol: "eye.slash", on: f?.autoHideCursor.on ?? false, command: "auto-hide-cursor.toggle"),
+            Item(id: "pt", title: "Always On Top", symbol: "pin", on: f?.alwaysOnTop.on ?? false, command: "always-on-top.toggle"),
         ]
     }
 

@@ -23,6 +23,8 @@ public static class AutomationCli
         "  perch keep-awake off | toggle\n" +
         "  perch focus-dim | hide-desktop | mirror | keystrokes | cursor-ring  on | off | toggle\n" +
         "  perch cursor-wrap | auto-hide-cursor | spotlight  on | off | toggle\n" +
+        "  perch always-on-top on | off | toggle       (on pins the front window, off unpins every window)\n" +
+        "  perch workspace run \"Morning setup\"       (or --name / --id)\n" +
         "  perch spotlight show             perch mouse-jump show\n" +
         "  perch perch pause | resume | toggle\n" +
         "  perch set <setting> <value>      perch get <setting>\n" +

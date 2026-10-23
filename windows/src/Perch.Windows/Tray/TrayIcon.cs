@@ -26,10 +26,14 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem mirrorItem = new("Mirror") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem cursorWrapItem = new("Cursor Wrap") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem autoHideItem = new("Auto Hide Cursor") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem alwaysOnTopItem = new("Always On Top");
+    private readonly WF.ToolStripMenuItem workspacesItem = new("Workspaces");
+    private readonly Action<string?> showPage;
 
     public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
     {
         this.engine = engine;
+        showPage = show;
         var menu = new WF.ContextMenuStrip();
         menu.Items.Add(statusItem);
         menu.Items.Add(elecomItem);
@@ -53,6 +57,8 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(cursorWrapItem);
         autoHideItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleAutoHideCursor();
         menu.Items.Add(autoHideItem);
+        menu.Items.Add(alwaysOnTopItem);
+        menu.Items.Add(workspacesItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Reset ELECOM driver", null, (_, _) => engine.ResetElecom());
         menu.Items.Add("Open logs folder", null, (_, _) => Open(Paths.LogDir));
@@ -86,6 +92,8 @@ internal sealed class TrayIcon : IDisposable
         cursorWrapItem.Checked = Perch.Pointer.PointerFeature.CursorWrapOn;
         autoHideItem.Checked = Perch.Pointer.PointerFeature.AutoHideCursorOn;
         RefreshKeepAwake();
+        RefreshAlwaysOnTop();
+        RefreshWorkspaces();
         RefreshIcon();
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
     }
@@ -123,6 +131,44 @@ internal sealed class TrayIcon : IDisposable
         };
         whileApp.DropDownItems.Add("Loading...");
         keepAwakeItem.DropDownItems.Add(whileApp);
+    }
+
+    /// <summary>Always On Top's submenu: pin or unpin the window that was in front, and let every pinned window go.</summary>
+    private void RefreshAlwaysOnTop()
+    {
+        var pins = Perch.Pointer.PointerFeature.PinnedWindows;
+        alwaysOnTopItem.Checked = pins.Count > 0;
+        alwaysOnTopItem.Text = pins.Count > 0 ? "Always On Top (" + Perch.Pointer.PointerFeature.AlwaysOnTopDetail + ")" : "Always On Top";
+        alwaysOnTopItem.DropDownItems.Clear();
+        alwaysOnTopItem.DropDownItems.Add("Pin or unpin the window I was using", null, (_, _) => Perch.Pointer.PointerFeature.ToggleAlwaysOnTop());
+        var unpinAll = new WF.ToolStripMenuItem("Unpin all", null, (_, _) => Perch.Pointer.PointerFeature.UnpinAll()) { Enabled = pins.Count > 0 };
+        alwaysOnTopItem.DropDownItems.Add(unpinAll);
+        if (pins.Count > 0) alwaysOnTopItem.DropDownItems.Add(new WF.ToolStripSeparator());
+        foreach (var (handle, label) in pins)
+            alwaysOnTopItem.DropDownItems.Add(new WF.ToolStripMenuItem(Trim(label, 50)) { Enabled = false });
+        alwaysOnTopItem.DropDownItems.Add(new WF.ToolStripSeparator());
+        alwaysOnTopItem.DropDownItems.Add("Settings...", null, (_, _) => showPage("pointer.shared.alwaysontop"));
+    }
+
+    /// <summary>Workspaces' submenu: one item per saved workspace (clicking runs it), and a way to the page.</summary>
+    private void RefreshWorkspaces()
+    {
+        workspacesItem.DropDownItems.Clear();
+        var running = Perch.Pointer.PointerFeature.WorkspaceRunning;
+        var list = Perch.Pointer.PointerFeature.WorkspaceList();
+        if (list.Count == 0) workspacesItem.DropDownItems.Add(new WF.ToolStripMenuItem("No workspaces yet") { Enabled = false });
+        foreach (var (id, name) in list)
+        {
+            var workspaceId = id;
+            workspacesItem.DropDownItems.Add(new WF.ToolStripMenuItem(Trim(name, 50), null, (_, _) => RunWorkspace(workspaceId)) { Enabled = !running });
+        }
+        workspacesItem.DropDownItems.Add(new WF.ToolStripSeparator());
+        workspacesItem.DropDownItems.Add("Open Workspaces", null, (_, _) => showPage("pointer.shared.workspaces"));
+    }
+
+    private static void RunWorkspace(string id)
+    {
+        if (Perch.Pointer.PointerFeature.RunWorkspace(id) is { } error) WF.MessageBox.Show(error, "Workspaces");
     }
 
     /// <summary>A small box that asks for a time ("5pm", "17:30") and turns Keep Awake on until then.</summary>

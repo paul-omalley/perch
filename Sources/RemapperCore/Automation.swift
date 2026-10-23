@@ -45,11 +45,11 @@ public struct AutomationState: Codable, Equatable, Sendable {
     }
     public struct Features: Codable, Equatable, Sendable {
         public var keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature
-        public var cursorWrap: Feature, autoHideCursor: Feature, spotlight: Feature
+        public var cursorWrap: Feature, autoHideCursor: Feature, spotlight: Feature, alwaysOnTop: Feature
         public init(keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature,
-                    cursorWrap: Feature = Feature(on: false), autoHideCursor: Feature = Feature(on: false), spotlight: Feature = Feature(on: false)) {
+                    cursorWrap: Feature = Feature(on: false), autoHideCursor: Feature = Feature(on: false), spotlight: Feature = Feature(on: false), alwaysOnTop: Feature = Feature(on: false)) {
             self.keepAwake = keepAwake; self.focusDim = focusDim; self.hideDesktop = hideDesktop; self.mirror = mirror; self.keystrokes = keystrokes; self.cursorRing = cursorRing
-            self.cursorWrap = cursorWrap; self.autoHideCursor = autoHideCursor; self.spotlight = spotlight
+            self.cursorWrap = cursorWrap; self.autoHideCursor = autoHideCursor; self.spotlight = spotlight; self.alwaysOnTop = alwaysOnTop
         }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -59,6 +59,7 @@ public struct AutomationState: Codable, Equatable, Sendable {
             cursorWrap = try c.decodeIfPresent(Feature.self, forKey: .cursorWrap) ?? Feature(on: false)
             autoHideCursor = try c.decodeIfPresent(Feature.self, forKey: .autoHideCursor) ?? Feature(on: false)
             spotlight = try c.decodeIfPresent(Feature.self, forKey: .spotlight) ?? Feature(on: false)
+            alwaysOnTop = try c.decodeIfPresent(Feature.self, forKey: .alwaysOnTop) ?? Feature(on: false)
         }
     }
     public var app: String
@@ -76,13 +77,19 @@ public enum Automation {
     public static let defaultPort = 47615
 
     /// The features with on, off and toggle, by their name in a command.
-    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight"]
-    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound", "cursor-wrap": "Cursor Wrap", "auto-hide-cursor": "Auto Hide Cursor", "spotlight": "Spotlight"]
+    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight", "always-on-top"]
+    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound", "cursor-wrap": "Cursor Wrap", "auto-hide-cursor": "Auto Hide Cursor", "spotlight": "Spotlight", "always-on-top": "Always On Top"]
 
     public static let commands: [AutomationCommandInfo] = {
         var list: [AutomationCommandInfo] = []
         for feature in toggles {
             let name = toggleTitles[feature] ?? feature
+            if feature == "always-on-top" {
+                list.append(AutomationCommandInfo(id: "always-on-top.on", title: "Pin the front window", safety: .safe, summary: "Pin the front window on top (a live copy on the Mac)"))
+                list.append(AutomationCommandInfo(id: "always-on-top.off", title: "Unpin every window", safety: .safe, summary: "Unpin every pinned window"))
+                list.append(AutomationCommandInfo(id: "always-on-top.toggle", title: "Pin or unpin the front window", safety: .safe, summary: "Pin the front window, or unpin it if it is already pinned"))
+                continue
+            }
             list.append(AutomationCommandInfo(id: "\(feature).on", title: "\(name) on", safety: .safe,
                                               args: feature == "keep-awake" ? ["minutes", "until", "app"] : [], summary: "Turn \(name) on"))
             list.append(AutomationCommandInfo(id: "\(feature).off", title: "\(name) off", safety: .safe, summary: "Turn \(name) off"))
@@ -96,6 +103,7 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "setting.get", title: "Read a setting", safety: .safe, args: ["key"], summary: "Read one of the settings Perch lets automation use"))
         list.append(AutomationCommandInfo(id: "setting.set", title: "Change a setting", safety: .safe, args: ["key", "value"], summary: "Change one of the settings Perch lets automation use"))
         list.append(AutomationCommandInfo(id: "action.run", title: "Run a button action", safety: .guarded, args: ["id"], summary: "Run any action from the catalogue, for example snapLeft"))
+        list.append(AutomationCommandInfo(id: "workspace.run", title: "Run a workspace", safety: .guarded, args: ["id", "name"], summary: "Open a workspace's apps and put their windows in place, by its id or name"))
         list.append(AutomationCommandInfo(id: "macro.run", title: "Run a macro", safety: .guarded, args: ["id"], summary: "Run a macro by its id or name"))
         return list
     }()
@@ -178,6 +186,8 @@ public enum Automation {
             if case .failure(let e) = checkedSetting(key: key, value: value) { return e.message }
         case "action.run", "macro.run":
             if (invocation.string("id") ?? "").isEmpty { return "\(info.id) needs an id." }
+        case "workspace.run":
+            if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "workspace.run needs an id or a name." }
         default: break
         }
         return nil
@@ -242,6 +252,9 @@ public enum Automation {
         case "macro":
             guard positional.count >= 2 else { return nil }
             return AutomationInvocation(command: "macro.run", args: ["id": .string(positional[1...].joined(separator: " "))])
+        case "workspace" where positional.count >= 3 && positional[1].lowercased() == "run":
+            args["name"] = .string(positional[2...].joined(separator: " "))
+            return AutomationInvocation(command: "workspace.run", args: args)
         case "state", "commands", "ping":
             return nil
         default:
