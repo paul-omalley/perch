@@ -111,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }
         GlobalHotKey.focusDim.onPress = { DesktopService.shared.toggleDim() }
         GlobalHotKey.mirror.onPress = { MirrorService.shared.toggle() }
+        NotificationCenter.default.addObserver(forName: .perchKeepAwakeRestored, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake restored (\(n.object as? String ?? "on"))") }
         NotificationCenter.default.addObserver(forName: .perchKeepAwakeStopped, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake turned off: \(n.object as? String ?? "")") }
         NotificationCenter.default.addObserver(forName: .perchMirrorMessage, object: nil, queue: .main) { [weak self] n in self?.flash(n.object as? String ?? "") }
         GlobalHotKey.keystrokes.onPress = { [weak self] in self?.toggleKeystrokes() }

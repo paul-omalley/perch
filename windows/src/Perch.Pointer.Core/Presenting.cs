@@ -522,3 +522,38 @@ public static class PictureAdjust
         }
     }
 }
+
+/// <summary>What Perch writes down while Keep Awake is on, so a quick restart (an update, a crash, a quit and reopen) can put it back. Schedules are not
+/// written down: they start themselves again.</summary>
+public sealed class KeepAwakeRecord
+{
+    /// <summary>The app (process name) it is on for, or null for a plain start (a time, until a clock time, or until turned off).</summary>
+    public string? App { get; set; }
+    /// <summary>When it ends, or null for until it is turned off.</summary>
+    public DateTime? EndsAt { get; set; }
+    /// <summary>The last time Perch was running with it on (refreshed every few seconds), so a long gap does not count as a quick restart.</summary>
+    public DateTime LastSeen { get; set; }
+}
+
+public enum KeepAwakeRestoreKind { Manual, App }
+
+/// <summary>What to do at launch: back on for some seconds (or until turned off), or back on while an app is open.</summary>
+public sealed record KeepAwakeRestorePlan(KeepAwakeRestoreKind Kind, int? Seconds = null, string? App = null);
+
+public static class KeepAwakeRestore
+{
+    /// <summary>How long Perch may have been away and still put Keep Awake back.</summary>
+    public static readonly TimeSpan Window = TimeSpan.FromMinutes(15);
+
+    /// <summary>What to do at launch, or null to start with Keep Awake off as usual: a record that is old, from the future, or already over is ignored.</summary>
+    public static KeepAwakeRestorePlan? Plan(KeepAwakeRecord? record, DateTime now)
+    {
+        if (record is null) return null;
+        var away = (now - record.LastSeen).TotalSeconds;
+        if (away < -60 || away > Window.TotalSeconds) return null;
+        if (record.App is { } name) return new KeepAwakeRestorePlan(KeepAwakeRestoreKind.App, App: name);
+        if (record.EndsAt is not { } end) return new KeepAwakeRestorePlan(KeepAwakeRestoreKind.Manual);
+        var left = (int)Math.Ceiling((end - now).TotalSeconds);
+        return left > 1 ? new KeepAwakeRestorePlan(KeepAwakeRestoreKind.Manual, Seconds: left) : null;
+    }
+}

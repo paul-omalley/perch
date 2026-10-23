@@ -447,3 +447,40 @@ public enum CameraFormatChoice {
         return chosen.min { $0.element.area < $1.element.area }?.offset
     }
 }
+
+// MARK: - Keep Awake across a restart
+
+/// What Perch writes down while Keep Awake is on, so a quick restart (an update, a crash, a quit and reopen) can put it back. Schedules are not written
+/// down: they start themselves again.
+public struct KeepAwakeRecord: Codable, Equatable, Sendable {
+    /// The app it is on for, or nil for a plain start (a time, until a clock time, or until turned off).
+    public var app: String?
+    /// When it ends, or nil for until it is turned off.
+    public var endsAt: Date?
+    /// The last time Perch was running with it on (updated every few seconds), so a long gap does not count as a quick restart.
+    public var lastSeen: Date
+    public init(app: String? = nil, endsAt: Date? = nil, lastSeen: Date) { self.app = app; self.endsAt = endsAt; self.lastSeen = lastSeen }
+}
+
+public enum KeepAwakeRestore {
+    /// How long Perch may have been away and still put Keep Awake back.
+    public static let window: TimeInterval = 15 * 60
+
+    public enum Plan: Equatable, Sendable {
+        /// Back on for this many seconds, or until turned off when nil.
+        case manual(seconds: Int?)
+        /// Back on for as long as this app is open (if it still is).
+        case app(String)
+    }
+
+    /// What to do at launch, or nil to start with Keep Awake off as usual: a record that is old, from the future, or already over is ignored.
+    public static func plan(_ record: KeepAwakeRecord?, now: Date = Date()) -> Plan? {
+        guard let r = record else { return nil }
+        let away = now.timeIntervalSince(r.lastSeen)
+        guard away >= -60, away <= window else { return nil }
+        if let name = r.app { return .app(name) }
+        guard let end = r.endsAt else { return .manual(seconds: nil) }
+        let left = Int(end.timeIntervalSince(now).rounded(.up))
+        return left > 1 ? .manual(seconds: left) : nil
+    }
+}

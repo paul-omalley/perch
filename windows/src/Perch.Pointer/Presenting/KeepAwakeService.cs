@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Text.Json;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Perch.Platform;
@@ -10,7 +11,8 @@ namespace Perch.Pointer.Presenting;
 /// <summary>
 /// Keep Awake: stops the PC sleeping (and, unless told otherwise, the screen saver and the display turning off) for a set time or until turned off.
 /// It holds the system's "stay awake" request (SetThreadExecutionState, from a thread of its own that lives as long as it is held) and lets go of it when
-/// the screen is locked or the battery runs low if those settings say so. Whether it is on is not saved: Perch never starts with the PC held awake.
+/// the screen is locked or the battery runs low if those settings say so. It is only written down for a few minutes: a quick restart of Perch (an update,
+/// a crash) puts it back, but a long gap, a reboot or turning it off by hand starts with it off.
 /// </summary>
 internal sealed class KeepAwakeService : IDisposable
 {
@@ -58,6 +60,8 @@ internal sealed class KeepAwakeService : IDisposable
     public event Action<string>? StoppedItself;
     /// <summary>Raised when it turned itself on (a schedule, or Perch starting), with the reason in words.</summary>
     public event Action<string>? StartedItself;
+    /// <summary>Raised when it came back after a quick restart of Perch, with how it is on in words.</summary>
+    public event Action<string>? Restored;
 
     /// <summary>How it is on, in words: "until 5:00 pm, 2h 5m left", "while Teams is running", "until you turn it off".</summary>
     public string Description
@@ -76,7 +80,7 @@ internal sealed class KeepAwakeService : IDisposable
         endTimer = new DispatcherTimer(DispatcherPriority.Normal, ui);
         endTimer.Tick += (_, _) => { endTimer.Stop(); Stop(manual: false); };
         batteryTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(20) };
-        batteryTimer.Tick += (_, _) => Update();
+        batteryTimer.Tick += (_, _) => { Update(); TouchRecord(); };
         scheduleTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(30) };
         scheduleTimer.Tick += (_, _) => CheckSchedules();
         scheduleTimer.Start();
@@ -97,7 +101,8 @@ internal sealed class KeepAwakeService : IDisposable
         if (!launched)
         {
             launched = true;
-            if (settings.StartOnLaunch && !IsOn) { TurnOn(); StartedItself?.Invoke("Perch started"); }
+            if (!IsOn && RestoreAfterRestart()) { }
+            else if (settings.StartOnLaunch && !IsOn) { TurnOn(); StartedItself?.Invoke("Perch started"); }
         }
         CheckSchedules();
     }
@@ -168,6 +173,7 @@ internal sealed class KeepAwakeService : IDisposable
         source = from; EndsAt = end; WatchedApp = app; watched = process;
         if (end is { } e) { endTimer.Interval = TimeSpan.FromMilliseconds(Math.Max((e - DateTime.Now).TotalMilliseconds, 1000)); endTimer.Start(); }
         IsOn = true;
+        WriteRecord();
         batteryTimer.Start();
         Update();
         Changed?.Invoke();
@@ -190,6 +196,7 @@ internal sealed class KeepAwakeService : IDisposable
         EndWatching();
         endTimer.Stop(); batteryTimer.Stop();
         Release();
+        ClearRecord();
         Log.Info("Keep Awake off");
         Changed?.Invoke();
     }
@@ -213,6 +220,75 @@ internal sealed class KeepAwakeService : IDisposable
             Log.Info("Keep Awake on for a schedule, until " + end.ToString("t"));
             StartedItself?.Invoke("a schedule, until " + KeepAwakeSchedules.EndsText(end, now));
         }
+    }
+
+    // Surviving a restart ---------------------------------------------------------------------------------------------------------------------------
+
+    private KeepAwakeRecord? record;
+    private static string RecordFile => Path.Combine(Paths.DataDir, "keepawake-record.json");
+
+    /// <summary>Write down that Keep Awake is on, so a quick restart can put it back. A schedule is not written down. Per PC, never in the synced config.</summary>
+    private void WriteRecord()
+    {
+        if (source == Source.Schedule) { ClearRecord(); return; }
+        record = new KeepAwakeRecord { App = source == Source.App ? WatchedApp : null, EndsAt = EndsAt, LastSeen = DateTime.Now };
+        SaveRecord();
+    }
+
+    /// <summary>Say Perch is still here with it on (every few seconds, and as Perch quits).</summary>
+    private void TouchRecord()
+    {
+        if (!IsOn || record is null) return;
+        record.LastSeen = DateTime.Now;
+        SaveRecord();
+    }
+
+    private void SaveRecord()
+    {
+        try
+        {
+            Directory.CreateDirectory(Paths.DataDir);
+            File.WriteAllText(RecordFile, JsonSerializer.Serialize(record));
+        }
+        catch (Exception e) { Log.Warn("Could not save the Keep Awake record: " + e.Message); }
+    }
+
+    private void ClearRecord()
+    {
+        record = null;
+        try { if (File.Exists(RecordFile)) File.Delete(RecordFile); } catch { /* it is only a convenience */ }
+    }
+
+    /// <summary>At launch: put Keep Awake back if Perch was running with it on a few minutes ago. Returns whether it did.</summary>
+    private bool RestoreAfterRestart()
+    {
+        KeepAwakeRecord? saved = null;
+        try { if (File.Exists(RecordFile)) saved = JsonSerializer.Deserialize<KeepAwakeRecord>(File.ReadAllText(RecordFile)); }
+        catch (Exception e) { Log.Warn("Could not read the Keep Awake record: " + e.Message); }
+        var now = DateTime.Now;
+        if (KeepAwakeRestore.Plan(saved, now) is not { } plan) { ClearRecord(); return false; }
+        if (plan.Kind == KeepAwakeRestoreKind.App)
+        {
+            var restored = false;
+            foreach (var p in Process.GetProcessesByName(plan.App!))
+            {
+                try { if (!p.HasExited && !restored) restored = TurnOnWhileRunning(p.Id); }
+                catch { /* a process that went away or cannot be read */ }
+                finally { p.Dispose(); }
+            }
+            if (!restored) { ClearRecord(); return false; }
+        }
+        else
+        {
+            Begin(Source.Manual, plan.Seconds is { } s ? now.AddSeconds(s) : null, null);
+        }
+        if (!IsOn) return false;
+        Log.Info("Keep Awake restored after a restart (" + Description + ")");
+        var how = Description;
+        var timer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(1.5) };
+        timer.Tick += (_, _) => { timer.Stop(); Restored?.Invoke(how); };          // once the app is up to show it
+        timer.Start();
+        return true;
     }
 
     /// <summary>Hold or let go according to the rules: on a locked screen or a low battery it lets go.</summary>
@@ -253,6 +329,7 @@ internal sealed class KeepAwakeService : IDisposable
     public void Dispose()
     {
         SystemEvents.SessionSwitch -= OnSession;
+        TouchRecord();                               // Perch is quitting: keep the record fresh so a quick restart puts Keep Awake back
         endTimer.Stop(); batteryTimer.Stop(); scheduleTimer.Stop();
         IsOn = false;
         EndWatching();

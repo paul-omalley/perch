@@ -37,6 +37,7 @@ final class KeepAwakeService: ObservableObject {
         }
         if !didStartOnLaunch {
             didStartOnLaunch = true
+            if restoreAfterRestart() { return }
             if settings.startOnLaunch { turnOn(); return }
         }
         if isOn, case .schedule = why, KeepAwakeSchedules.activeWindowEnd(settings.schedules) == nil { turnOff() }
@@ -75,13 +76,14 @@ final class KeepAwakeService: ObservableObject {
         // Turning it off by hand in the middle of a schedule window leaves that window off.
         if let end = KeepAwakeSchedules.activeWindowEnd(settings.schedules) { suppressedUntil = end }
         stop()
+        clearRecord()
         Log.info("keep awake off")
     }
 
     func toggle() { isOn ? turnOff() : turnOn() }
 
     /// Called as Perch quits.
-    func shutdown() { stop() }
+    func shutdown() { touchRecord(); stop() }
 
     // MARK: The caffeinate tool
 
@@ -103,6 +105,7 @@ final class KeepAwakeService: ObservableObject {
         self.reason = reason
         endsAt = seconds.map { Date().addingTimeInterval(Double($0)) }
         isOn = true
+        writeRecord()
         batteryTimer?.invalidate()
         batteryTimer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.checkBattery() }
         checkBattery()
@@ -123,6 +126,7 @@ final class KeepAwakeService: ObservableObject {
     private func finished() {
         process = nil
         resetState()
+        clearRecord()
         Log.info("keep awake finished")
     }
 
@@ -144,6 +148,55 @@ final class KeepAwakeService: ObservableObject {
         return NSWorkspace.shared.runningApplications.first { $0.localizedName == name && $0.activationPolicy == .regular }?.processIdentifier
     }
 
+    // MARK: Surviving a restart
+
+    private static let recordKey = "keepAwakeRecord"
+    private var record: KeepAwakeRecord?
+
+    /// Write down that Keep Awake is on, so a quick restart (an update, a crash) can put it back. A schedule is not written down.
+    private func writeRecord() {
+        if case .schedule = why { clearRecord(); return }
+        var app: String?
+        if case .app(let name) = why { app = name }
+        record = KeepAwakeRecord(app: app, endsAt: endsAt, lastSeen: Date())
+        saveRecord()
+    }
+
+    /// Say Perch is still here with it on (called every few seconds, and as Perch quits).
+    private func touchRecord() {
+        guard isOn, var r = record else { return }
+        r.lastSeen = Date()
+        record = r
+        saveRecord()
+    }
+
+    private func saveRecord() {
+        if let record, let data = try? JSONEncoder().encode(record) { UserDefaults.standard.set(data, forKey: Self.recordKey) }
+    }
+
+    private func clearRecord() {
+        record = nil
+        UserDefaults.standard.removeObject(forKey: Self.recordKey)
+    }
+
+    /// At launch: put Keep Awake back if Perch was running with it on a few minutes ago. Returns whether it did.
+    private func restoreAfterRestart() -> Bool {
+        let saved = UserDefaults.standard.data(forKey: Self.recordKey).flatMap { try? JSONDecoder().decode(KeepAwakeRecord.self, from: $0) }
+        guard let plan = KeepAwakeRestore.plan(saved) else { clearRecord(); return false }
+        switch plan {
+        case .manual(let seconds):
+            start(seconds: seconds, waitFor: nil, why: .manual, reason: nil)
+        case .app(let name):
+            guard let app = Self.openApps().first(where: { $0.localizedName == name }) else { clearRecord(); return false }
+            start(seconds: nil, waitFor: app.processIdentifier, why: .app(name), reason: "while \(name) is open")
+        }
+        guard isOn else { return false }
+        Log.info("keep awake restored after a restart (\(statusText()))")
+        let how = statusText()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { NotificationCenter.default.post(name: .perchKeepAwakeRestored, object: how) }     // once the app is up to show it
+        return true
+    }
+
     // MARK: Schedules and the battery
 
     private func checkSchedules() {
@@ -160,6 +213,7 @@ final class KeepAwakeService: ObservableObject {
 
     private func checkBattery() {
         guard isOn else { return }
+        touchRecord()
         let battery = Self.battery()
         guard KeepAwakeRules.shouldStopForBattery(settings: settings, batteryPercent: battery.percent, charging: battery.charging) else { return }
         turnOff()
@@ -208,6 +262,8 @@ final class KeepAwakeService: ObservableObject {
 extension Notification.Name {
     /// Keep Awake turned itself off (the object is the reason, in words), so the app can say so.
     static let perchKeepAwakeStopped = Notification.Name("PerchKeepAwakeStopped")
+    /// Keep Awake came back after a quick restart of Perch (the object is how it is on, in words).
+    static let perchKeepAwakeRestored = Notification.Name("PerchKeepAwakeRestored")
 }
 
 /// Asking for a clock time, shared by the menu and the settings page.

@@ -240,3 +240,40 @@ struct CameraFormatChoiceTests {
         #expect(CameraFormatChoice.best([F(width: 1920, height: 1080, maxFrameRate: 5), F(width: 1280, height: 720, maxFrameRate: 30)]) == 1)
     }
 }
+
+@Suite("Keep Awake restore")
+struct KeepAwakeRestoreTests {
+    private let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+    @Test func aQuickRestartPutsItBack() {
+        let untilOff = KeepAwakeRecord(lastSeen: now.addingTimeInterval(-120))
+        #expect(KeepAwakeRestore.plan(untilOff, now: now) == .manual(seconds: nil))
+        let timed = KeepAwakeRecord(endsAt: now.addingTimeInterval(1800), lastSeen: now.addingTimeInterval(-300))
+        #expect(KeepAwakeRestore.plan(timed, now: now) == .manual(seconds: 1800))
+        let app = KeepAwakeRecord(app: "Keynote", lastSeen: now.addingTimeInterval(-30))
+        #expect(KeepAwakeRestore.plan(app, now: now) == .app("Keynote"))
+    }
+
+    @Test func aLongGapOrNothingStartsOff() {
+        #expect(KeepAwakeRestore.plan(nil, now: now) == nil)
+        #expect(KeepAwakeRestore.plan(KeepAwakeRecord(lastSeen: now.addingTimeInterval(-16 * 60)), now: now) == nil)      // beyond 15 minutes
+        #expect(KeepAwakeRestore.plan(KeepAwakeRecord(lastSeen: now.addingTimeInterval(-14 * 60)), now: now) == .manual(seconds: nil))
+    }
+
+    @Test func aTimerThatHasRunOutIsNotRestored() {
+        let over = KeepAwakeRecord(endsAt: now.addingTimeInterval(-10), lastSeen: now.addingTimeInterval(-60))
+        #expect(KeepAwakeRestore.plan(over, now: now) == nil)
+        let nearlyOver = KeepAwakeRecord(endsAt: now.addingTimeInterval(1), lastSeen: now.addingTimeInterval(-60))
+        #expect(KeepAwakeRestore.plan(nearlyOver, now: now) == nil)
+    }
+
+    @Test func aClockSetBackwardsIsNotTrusted() {
+        #expect(KeepAwakeRestore.plan(KeepAwakeRecord(lastSeen: now.addingTimeInterval(3600)), now: now) == nil)
+    }
+
+    @Test func recordRoundTrips() throws {
+        let r = KeepAwakeRecord(app: "Zoom", endsAt: now.addingTimeInterval(60), lastSeen: now)
+        let back = try JSONDecoder().decode(KeepAwakeRecord.self, from: JSONEncoder().encode(r))
+        #expect(back == r)
+    }
+}

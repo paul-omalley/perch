@@ -107,6 +107,7 @@ internal sealed class PointerRuntime
         desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
         keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
         keepAwake.StartedItself += why => FlashHud.Show("Keep Awake turned on by " + why);
+        keepAwake.Restored += how => FlashHud.Show("Keep Awake restored (" + how + ")");
         mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         effects = new EffectsController(new EffectsOutput(this));
