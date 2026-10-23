@@ -334,23 +334,56 @@ struct ChoiceSliderRow: View {
     var format = "%d"
     var help: String?
 
+    /// The number is a field as well as a label: click it, type a number and press Return. It snaps to the nearest value the device really has.
+    @State private var editing = false
+    @State private var typed = ""
+    @State private var snappedNote: String?
+    @FocusState private var focused: Bool
+
     private var index: Binding<Double> {
         Binding(
             get: { Double(choices.firstIndex(of: DPIList.nearest(to: value, in: choices) ?? value) ?? 0) },
             set: { newIndex in
                 let i = min(max(Int(newIndex.rounded()), 0), choices.count - 1)
-                if choices.indices.contains(i), choices[i] != value { value = choices[i] }
+                if choices.indices.contains(i), choices[i] != value { value = choices[i]; snappedNote = nil }
             })
     }
+
+    private var shown: Int { DPIList.nearest(to: value, in: choices) ?? value }
+    /// What follows the number ("DPI", "CPI"), from the format.
+    private var unit: String { format.replacingOccurrences(of: "%d", with: "").trimmingCharacters(in: .whitespaces) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
                 Text(title)
                 Spacer()
-                Text(String(format: format, DPIList.nearest(to: value, in: choices) ?? value))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                if editing {
+                    HStack(spacing: 4) {
+                        TextField("", text: $typed)
+                            .textFieldStyle(.roundedBorder)
+                            .multilineTextAlignment(.trailing)
+                            .monospacedDigit()
+                            .frame(width: 76)
+                            .focused($focused)
+                            .onAppear { DispatchQueue.main.async { focused = true } }       // type straight away
+                            .onSubmit(commit)
+                            .onExitCommand { editing = false }                 // Escape: leave it as it was
+                            .onChange(of: focused) { _, now in if !now && editing { commit() } }
+                        if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+                    }
+                } else {
+                    Button { typed = String(shown); editing = true } label: {
+                        Text(String(format: format, shown))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
+                    }
+                    .buttonStyle(.plain)
+                    .help("Click to type a number")
+                    .accessibilityHint("Type a value instead of using the slider")
+                }
             }
             if choices.count > 30 {
                 // Hundreds of stops would draw hundreds of ticks; it still moves one allowed value at a time.
@@ -358,12 +391,25 @@ struct ChoiceSliderRow: View {
             } else {
                 Slider(value: index, in: 0...Double(max(choices.count - 1, 1)), step: 1)
             }
+            if let snappedNote {
+                Text(snappedNote).perchFont(.caption).foregroundStyle(.orange)
+            }
             if let help {
                 Text(help).perchFont(.caption).foregroundStyle(.secondary)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityValue(String(format: format, DPIList.nearest(to: value, in: choices) ?? value))
+        .accessibilityValue(String(format: format, shown))
+    }
+
+    /// Take what was typed: the nearest value this device supports. Anything that is not a number leaves it as it was.
+    private func commit() {
+        defer { editing = false }
+        guard let snap = DPIList.snap(typed: typed, in: choices) else { snappedNote = nil; return }
+        let (nearest, exact) = (snap.value, snap.exact)
+        let wanted = Int(typed.filter(\.isNumber)) ?? nearest
+        if nearest != value { value = nearest }
+        snappedNote = exact ? nil : "\(wanted) is not a setting this mouse has: using the closest, \(String(format: format, nearest))."
     }
 }
 

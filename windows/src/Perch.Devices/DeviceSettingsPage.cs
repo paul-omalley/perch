@@ -22,7 +22,7 @@ internal sealed class DeviceSettingsPage : PerchPage
     private bool dirty;
     private int[] stages = ElecomIstPro.DefaultStages.ToArray();
     private Slider[] sliders = Array.Empty<Slider>();
-    private TextBlock[] labels = Array.Empty<TextBlock>();
+    private EditableNumber[] labels = Array.Empty<EditableNumber>();
     private ContentControl? statusHost;
     private Action? statusHandler;
 
@@ -72,7 +72,7 @@ internal sealed class DeviceSettingsPage : PerchPage
         stages = CpiSettings.GetStages(h.Config, DeviceKinds.IstPro);
         var rows = new UIElement[ElecomIstPro.StageCount];
         sliders = new Slider[ElecomIstPro.StageCount];
-        labels = new TextBlock[ElecomIstPro.StageCount];
+        labels = new EditableNumber[ElecomIstPro.StageCount];
         for (var i = 0; i < ElecomIstPro.StageCount; i++) rows[i] = StageRow(i);
 
         debounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
@@ -133,25 +133,41 @@ internal sealed class DeviceSettingsPage : PerchPage
             SmallChange = ElecomIstPro.CpiStep, LargeChange = 1000, Value = stages[i], HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0),
         };
-        var label = Ui.Text(Cpi(stages[i]), 13, null, secondary: true, wrap: false);
-        label.TextAlignment = TextAlignment.Right; label.VerticalAlignment = VerticalAlignment.Center;
+        // The value is a clickable number: type a CPI and it snaps to a hundred inside the mouse's range.
+        var label = new EditableNumber(96) { Display = () => Cpi(stages[i]), EditText = () => stages[i].ToString() };
         sliders[i] = slider; labels[i] = label;
+        var note = Ui.Text("", 12, null, secondary: false, wrap: true);
+        note.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE0, 0x8A, 0x1E));
+        note.Visibility = Visibility.Collapsed;
+        label.Commit = typed =>
+        {
+            var snap = Perch.Core.Devices.NumberSnap.Snap(typed, ElecomIstPro.CpiChoices);
+            if (snap is not { } s) return null;                                   // not a number: leave it as it was
+            if (s.Value != stages[i]) slider.Value = s.Value;                     // the slider's change updates the stage, the label and the send
+            var wanted = new string(typed.Where(char.IsDigit).ToArray());
+            return s.Exact ? null : $"{int.Parse(wanted):N0} is not a setting this mouse has: using the closest, {Cpi(s.Value)}.";
+        };
+        label.NoteChanged += n => { note.Text = n ?? ""; note.Visibility = string.IsNullOrEmpty(n) ? Visibility.Collapsed : Visibility.Visible; };
         slider.ValueChanged += (_, e) =>
         {
             var v = ElecomIstPro.Clamped((int)Math.Round(e.NewValue));
             if (v == stages[i]) return;
             stages[i] = v;
-            label.Text = Cpi(v);
+            label.Refresh();
+            note.Visibility = Visibility.Collapsed;
             Changed();
         };
         // Name on the left, the slider takes all the room in the middle, the value on the right.
         var g = new Grid { MinHeight = 38 };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(110) });
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         var name = Ui.Text($"Stage {i + 1}", 14); name.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(name, 0); Grid.SetColumn(slider, 1); Grid.SetColumn(label, 2);
-        g.Children.Add(name); g.Children.Add(slider); g.Children.Add(label);
+        Grid.SetRow(note, 1); Grid.SetColumn(note, 1); Grid.SetColumnSpan(note, 2);
+        g.Children.Add(name); g.Children.Add(slider); g.Children.Add(label); g.Children.Add(note);
         return g;
     }
 
@@ -172,7 +188,7 @@ internal sealed class DeviceSettingsPage : PerchPage
         {
             stages[i] = ElecomIstPro.DefaultStages[i];
             sliders[i].Value = stages[i];
-            labels[i].Text = Cpi(stages[i]);
+            labels[i].Refresh();
         }
         dirty = true;
         CommitStages();

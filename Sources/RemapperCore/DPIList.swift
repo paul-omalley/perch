@@ -41,4 +41,11 @@ public enum DPIList {
     public static func nearest(to value: Int, in list: [Int]) -> Int? {
         list.min { abs($0 - value) < abs($1 - value) }
     }
+
+    /// A number someone typed ("1600", "1,600", "800 dpi") as the closest value the device has, and whether it was exactly that.
+    /// Nil when there is no number in it or the device has no list.
+    public static func snap(typed: String, in list: [Int]) -> (value: Int, exact: Bool)? {
+        guard let wanted = Int(typed.filter(\.isNumber)), let nearest = nearest(to: wanted, in: list) else { return nil }
+        return (nearest, nearest == wanted)
+    }
 }

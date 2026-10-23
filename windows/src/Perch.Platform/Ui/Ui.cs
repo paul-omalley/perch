@@ -154,6 +154,51 @@ public static class Ui
         return Row(title, description, Horizontal(slider, label));
     }
 
+    /// <summary>
+    /// A slider over a list of allowed values (the resolutions a mouse supports), moving one value at a time, with the number beside it
+    /// clickable so a value can be typed instead. A typed value snaps to the nearest one the device has, and a note says so.
+    /// </summary>
+    public static FrameworkElement ChoiceSliderRow(string title, string? description, IReadOnlyList<int> choices, int current, Action<int> changed, string unit)
+    {
+        var value = Perch.Core.Devices.NumberSnap.Snap(current.ToString(), choices)?.Value ?? (choices.Count > 0 ? choices[0] : current);
+        var index = Math.Max(0, IndexOf(choices, value));
+        var slider = new Slider { Minimum = 0, Maximum = Math.Max(choices.Count - 1, 1), Value = index, Width = 200, VerticalAlignment = VerticalAlignment.Center };
+        if (choices.Count <= 30) { slider.TickFrequency = 1; slider.IsSnapToTickEnabled = true; }
+        string Format(int v) => $"{v:N0} {unit}";
+        var editor = new EditableNumber(96) { Display = () => Format(value), EditText = () => value.ToString() };
+        var note = Text("", 12, null, secondary: false, wrap: true).WithMargin(0, 2, 0, 0);
+        note.Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E));
+        note.Visibility = Visibility.Collapsed;
+        var updating = false;
+        slider.ValueChanged += (_, e) =>
+        {
+            if (updating) return;
+            var i = (int)Math.Round(e.NewValue);
+            if (i < 0 || i >= choices.Count || choices[i] == value) return;
+            value = choices[i]; editor.Refresh(); note.Visibility = Visibility.Collapsed;
+            changed(value);
+        };
+        editor.Commit = typed =>
+        {
+            var snap = Perch.Core.Devices.NumberSnap.Snap(typed, choices);
+            if (snap is not { } s) return null;                                   // not a number: leave it as it was
+            var wanted = new string(typed.Where(char.IsDigit).ToArray());
+            if (s.Value != value) { value = s.Value; updating = true; slider.Value = IndexOf(choices, value); updating = false; changed(value); }
+            return s.Exact ? null : $"{int.Parse(wanted):N0} is not a setting this mouse has: using the closest, {Format(s.Value)}.";
+        };
+        editor.NoteChanged += n => { note.Text = n ?? ""; note.Visibility = string.IsNullOrEmpty(n) ? Visibility.Collapsed : Visibility.Visible; };
+        var stack = new StackPanel();
+        stack.Children.Add(Row(title, description, Horizontal(slider, editor)));
+        stack.Children.Add(note);
+        return stack;
+    }
+
+    private static int IndexOf(IReadOnlyList<int> list, int v)
+    {
+        for (var i = 0; i < list.Count; i++) if (list[i] == v) return i;
+        return 0;
+    }
+
     public static Grid ComboRow<T>(string title, string? description, IReadOnlyList<T> items, int selected, Func<T, string> label, Action<T> changed, double width = 200)
     {
         var box = new ComboBox { Width = width };

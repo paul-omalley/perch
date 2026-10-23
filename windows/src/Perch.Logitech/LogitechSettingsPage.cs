@@ -130,13 +130,10 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
         if (st.DpiChoices.Count > 0)
         {
             var choices = st.DpiChoices;
-            var index = 0;
-            for (var i = 0; i < choices.Count; i++) if (Math.Abs(choices[i] - current) < Math.Abs(choices[index] - current)) index = i;
             return new UIElement[]
             {
-                Ui.SliderRow("Pointer resolution", $"How far the pointer moves for each bit of hand movement. The slider moves through the {choices.Count} settings this device supports.",
-                    0, choices.Count - 1, index, v => { var i = (int)Math.Round(v); if (i >= 0 && i < choices.Count) Edit(d => d.Dpi = choices[i], false); },
-                    v => { var i = (int)Math.Round(v); return i >= 0 && i < choices.Count ? $"{choices[i]} DPI" : ""; }, 1),
+                Ui.ChoiceSliderRow("Pointer resolution", $"How far the pointer moves for each bit of hand movement. The slider moves through the {choices.Count} settings this device supports. Click the number to type one.",
+                    choices, current, dpi => Edit(d => d.Dpi = dpi, false), "DPI"),
             };
         }
         return new UIElement[]

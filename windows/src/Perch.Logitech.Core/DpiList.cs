@@ -43,6 +43,9 @@ public static class DpiList
         return Values(words);
     }
 
+    /// <summary>A number typed into the resolution box as the closest value the device has, and whether it was exactly that (see <see cref="Perch.Core.Devices.NumberSnap"/>).</summary>
+    public static (int Value, bool Exact)? Snap(string? typed, IReadOnlyList<int> list) => Perch.Core.Devices.NumberSnap.Snap(typed, list);
+
     /// <summary>The supported value closest to <paramref name="value"/>, or null if there are none.</summary>
     public static int? Nearest(int value, IReadOnlyList<int> list)
     {
