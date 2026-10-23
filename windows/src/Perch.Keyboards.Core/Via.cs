@@ -123,6 +123,8 @@ public static class Via
     public static bool IsReply(byte[] reply, byte[] request)
     {
         if (reply.Length < 1 || request.Length < 1) return false;
+        // Vial's replies (FE ...) are raw data that do not repeat the command, so there is nothing to match; the transport has thrown away anything stale.
+        if (request[0] == Vial.Prefix) return true;
         if (reply[0] != request[0] && reply[0] != Command.Unhandled) return false;
         var echoed = EchoLength(request[0]);
         if (reply.Length < echoed || request.Length < echoed) return false;

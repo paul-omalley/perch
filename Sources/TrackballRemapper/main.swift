@@ -232,6 +232,13 @@ if let i = CommandLine.arguments.firstIndex(of: "--find-definition"), i + 4 < Co
     RunLoop.main.run()
 }
 
+// --vial-check <prefix>: find the first raw-HID keyboard that answers as Vial, read its definition, lock state and keymap, and write
+// <prefix>-report.txt. Read only: it never writes to, unlocks or locks the keyboard (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--vial-check"), i + 1 < CommandLine.arguments.count {
+    MainActor.assumeIsolated { VialCheck.start(prefix: CommandLine.arguments[i + 1]) }
+    RunLoop.main.run()
+}
+
 // --system-action <name>: run one catalogue system action and exit (testing).
 if let i = CommandLine.arguments.firstIndex(of: "--system-action"), i + 1 < CommandLine.arguments.count {
     MainActor.assumeIsolated {
@@ -289,7 +296,7 @@ MainActor.assumeIsolated {
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
         delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
     }
-    // --page home|general|backup|macros|settings|buttons|effects (the last three need --device, or --scope-device).
+    // --page home|general|backup|macros|keytester|typingtest|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
     if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
         let name = CommandLine.arguments[i + 1]
         if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
@@ -297,6 +304,8 @@ MainActor.assumeIsolated {
         if name == "backup" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialBackup = true }
         if name == "macros" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialMacros = true }
         if name == "home" || name == "devices" { SettingsNavigation.initialDevice = nil }
+        if name == "keytester" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeyTester = true }
+        if name == "typingtest" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialTypingTest = true }
         if name == "keystrokes" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeystrokes = true }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }

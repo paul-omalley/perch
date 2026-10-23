@@ -28,6 +28,9 @@ internal static class KeyboardUi
         return brush;
     }
 
+    /// <summary>The border of a key the person is asked to hold (to unlock a Vial keyboard).</summary>
+    private static readonly SolidColorBrush HoldBorder = Tint(0xE0, 0x8A, 0x00, 0xFF);
+
     private static readonly SolidColorBrush Blue = Tint(0x2B, 0x7F, 0xD8, 0x55), Green = Tint(0x2E, 0xA0, 0x43, 0x55), Orange = Tint(0xE0, 0x8A, 0x00, 0x66),
         Purple = Tint(0x8E, 0x5B, 0xD6, 0x55), Pink = Tint(0xD6, 0x4F, 0x9B, 0x55), Faint = Tint(0x80, 0x80, 0x80, 0x1A);
 
@@ -72,7 +75,10 @@ internal static class KeyboardUi
         /// <summary>The key cap was clicked, or chosen with Enter or Space.</summary>
         public event Action? Activated;
 
-        public void Apply(KeyLabel? label, bool selected)
+        /// <summary>A fill that replaces the key's tint (the matrix tester lights keys with it).</summary>
+        public Brush? FillOverride { get; set; }
+
+        public void Apply(KeyLabel? label, bool selected, bool highlighted = false)
         {
             main.Text = label?.Main ?? "";
             sub.Text = label?.Sub ?? "";
@@ -80,9 +86,11 @@ internal static class KeyboardUi
             var tint = label == null ? null : TintFor(label.Kind);
             if (tint == null) this.SetResourceReference(BackgroundProperty, "ControlFillColorDefaultBrush");
             else Background = tint;
-            if (selected) { this.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush"); BorderThickness = new Thickness(2.5); }
+            if (highlighted) { BorderBrush = HoldBorder; BorderThickness = new Thickness(3.5); }
+            else if (selected) { this.SetResourceReference(BorderBrushProperty, "AccentFillColorDefaultBrush"); BorderThickness = new Thickness(2.5); }
             else { this.SetResourceReference(BorderBrushProperty, "ControlStrokeColorDefaultBrush"); BorderThickness = new Thickness(1); }
-            Opacity = label?.Kind == KeyKind.Transparent ? 0.7 : 1;
+            if (FillOverride != null) Background = FillOverride;
+            Opacity = label?.Kind == KeyKind.Transparent && FillOverride == null ? 0.7 : 1;
         }
     }
 
@@ -92,6 +100,10 @@ internal static class KeyboardUi
         private readonly List<(ViaKey Key, KeyCap Cap)> caps = new();
         private readonly Func<ViaKey, KeyLabel?> label;
         public (int Row, int Col)? Selection { get; set; }
+        /// <summary>Keys drawn with an orange border (the keys to hold to unlock a Vial keyboard), by matrix position.</summary>
+        public IReadOnlySet<(int Row, int Col)>? Highlight { get; set; }
+        /// <summary>A fill for a key, or null for its usual one.</summary>
+        public Func<ViaKey, Brush?>? Paint { get; set; }
 
         public KeyboardCanvas(IReadOnlyList<ViaKey> keys, Func<ViaKey, KeyLabel?> label, Action<ViaKey> onSelect, double maxWidth = 700, double maxHeight = 300)
         {
@@ -120,8 +132,10 @@ internal static class KeyboardUi
             foreach (var (key, cap) in caps)
             {
                 var l = label(key);
-                cap.Apply(l, Selection is { } s && s.Row == key.Row && s.Col == key.Col);
-                System.Windows.Automation.AutomationProperties.SetName(cap, l == null ? "Key" : $"Key {l.Main}");
+                cap.FillOverride = Paint?.Invoke(key);
+                var hold = Highlight?.Contains((key.Row, key.Col)) == true;
+                cap.Apply(l, Selection is { } s && s.Row == key.Row && s.Col == key.Col, hold);
+                System.Windows.Automation.AutomationProperties.SetName(cap, (hold ? "Unlock key, " : "") + (l == null ? "Key" : $"Key {l.Main}"));
             }
         }
     }
@@ -258,11 +272,13 @@ internal static class KeyboardUi
     /// <summary>A row of buttons of which one is chosen.</summary>
     public static FrameworkElement Segmented(IReadOnlyList<string> labels, int selected, Action<int> changed)
     {
+        // The tabs wrap onto more rows rather than running off the edge, so none is cut off: a board with 16 layers (the Velvet) gets narrower tabs, and a few layers look as before.
         var row = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
+        var minWidth = labels.Count > 8 ? 52 : 76;
         for (var i = 0; i < labels.Count; i++)
         {
             var index = i;
-            var b = new Button { Content = labels[i], Appearance = i == selected ? ControlAppearance.Primary : ControlAppearance.Secondary, MinWidth = 76, Margin = new Thickness(0, 0, 6, 6) };
+            var b = new Button { Content = labels[i], Appearance = i == selected ? ControlAppearance.Primary : ControlAppearance.Secondary, MinWidth = minWidth, Margin = new Thickness(0, 0, 6, 6) };
             b.Click += (_, _) => changed(index);
             row.Children.Add(b);
         }

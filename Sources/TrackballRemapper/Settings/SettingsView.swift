@@ -27,7 +27,18 @@ extension DevicePage {
     static func sections(for kind: DeviceKind) -> [WorkspaceSection] {
         // Lighting and settings only if the keyboard's definition has menus Perch can show.
         let hasMenus = kind.isKeyboard && (kind.traits.flatMap { KeyboardDefinitions.load(vendorID: $0.vendorID, productID: $0.productID) }.map { !$0.menus.isEmpty } ?? false)
-        return LinkedDevices.sections(for: kind, keyboardHasMenus: hasMenus)
+        // A Vial keyboard also has the settings its definition lists, and the tap dance, combo and similar slots it says it has.
+        var vialSettings = false, dynamicEntries = false, vialAdvanced = false
+        if kind.isKeyboard, let t = kind.traits {
+            if let board = KeyboardService.shared.board(for: kind), board.isVial {
+                vialSettings = board.hasVialSettings
+                dynamicEntries = !board.dynamicKinds.isEmpty
+                vialAdvanced = !board.advancedGroups.isEmpty
+            } else if let cached = KeyboardDefinitions.cachedVial(vendorID: t.vendorID, productID: t.productID) {
+                vialSettings = !cached.extras.settings.isEmpty         // unplugged: the settings page still shows what was last read
+            }
+        }
+        return LinkedDevices.sections(for: kind, keyboardHasMenus: hasMenus, vialSettings: vialSettings, dynamicEntries: dynamicEntries, vialAdvanced: vialAdvanced)
     }
 
     var title: String {
@@ -38,6 +49,10 @@ extension DevicePage {
         case .keys: return "Keys"
         case .macros: return "Macros"
         case .menus: return "Lighting"
+        case .vialSettings: return "Keyboard Settings"
+        case .dynamicEntries: return "Combos & More"
+        case .vialAdvanced: return "Advanced"
+        case .keyTester: return "Key Tester"
         case .history, .trackballHistory: return "History"
         case .trackpad: return "Gestures"
         case .health, .trackballHealth: return "Health"
@@ -53,6 +68,10 @@ extension DevicePage {
         case .keys: return "keyboard"
         case .macros: return "record.circle"
         case .menus: return "lightbulb"
+        case .vialSettings: return "gearshape.2"
+        case .dynamicEntries: return "square.stack.3d.up"
+        case .vialAdvanced: return "slider.horizontal.below.rectangle"
+        case .keyTester: return "keyboard.badge.eye"
         case .history, .trackballHistory: return "clock.arrow.circlepath"
         case .trackpad: return "hand.tap"
         case .health, .trackballHealth: return "waveform.path.ecg"
@@ -76,6 +95,8 @@ final class SettingsNavigation: ObservableObject {
     static var initialMacros = false
     static var initialHub: HomeHub?
     static var initialKeystrokes = false
+    static var initialKeyTester = false
+    static var initialTypingTest = false
 
     /// The device whose workspace is open, or nil for Home.
     @Published var device: DeviceKind? = SettingsNavigation.initialDevice
@@ -96,6 +117,9 @@ final class SettingsNavigation: ObservableObject {
     @Published var showingKeystrokes = SettingsNavigation.initialKeystrokes
     /// Automation (the control server, links and the perch tool), opened from Home.
     @Published var showingAutomation = false
+    /// The key tester (any keyboard, through macOS) and the typing test, opened from Shared settings.
+    @Published var showingKeyTester = SettingsNavigation.initialKeyTester
+    @Published var showingTypingTest = SettingsNavigation.initialTypingTest
     /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
     @Published var presentingPage: PresentingPage?
     @Published var selected = Trigger(.hidBit, 3)
@@ -109,8 +133,10 @@ final class SettingsNavigation: ObservableObject {
     var isHome: Bool { device == nil && !showingGeneral }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
-    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false) {
+    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false) {
         showingAutomation = automation
+        showingKeyTester = keyTester
+        showingTypingTest = typingTest
         showingKeystrokes = keystrokes
         presentingPage = presenting
         showingEffects = effects
@@ -128,6 +154,8 @@ final class SettingsNavigation: ObservableObject {
     func openWheel() { openGeneralPage(wheel: true) }
     func openKeystrokes() { openGeneralPage(keystrokes: true) }
     func openAutomation() { openGeneralPage(automation: true) }
+    func openKeyTester() { openGeneralPage(keyTester: true) }
+    func openTypingTest() { openGeneralPage(typingTest: true) }
     func openPresenting(_ page: PresentingPage) { openGeneralPage(presenting: page) }
 
     func open(_ kind: DeviceKind) {
@@ -138,6 +166,8 @@ final class SettingsNavigation: ObservableObject {
         showingWheel = false
         showingKeystrokes = false
         showingAutomation = false
+        showingKeyTester = false
+        showingTypingTest = false
         presentingPage = nil
         showingGeneral = false
         page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
@@ -161,6 +191,8 @@ final class SettingsNavigation: ObservableObject {
         showingWheel = false
         showingKeystrokes = false
         showingAutomation = false
+        showingKeyTester = false
+        showingTypingTest = false
         showingGeneral = false
     }
 }
@@ -255,6 +287,10 @@ struct SettingsContentRoot: View {
             case .mirror: MirrorPage(store: store, nav: nav)
             case .pointerTools: PointerToolsPage(store: store, nav: nav)
             }
+        } else if nav.showingKeyTester {
+            KeyTesterPage(nav: nav)
+        } else if nav.showingTypingTest {
+            TypingTestPage(nav: nav)
         } else if nav.showingAutomation {
             AutomationPage(store: store, nav: nav)
         } else if nav.showingKeystrokes {
@@ -281,6 +317,10 @@ struct SettingsContentRoot: View {
             case .keys: KeyboardKeysPage(kind: kind, store: store)
             case .macros: KeyboardMacrosPage(kind: kind)
             case .menus: KeyboardMenusPage(kind: kind)
+            case .vialSettings: VialSettingsPage(kind: kind)
+            case .dynamicEntries: VialDynamicPage(kind: kind)
+            case .vialAdvanced: VialAdvancedPage(kind: kind)
+            case .keyTester: MatrixTesterPage(kind: kind)
             case .history, .trackballHistory: HistoryPage(kind: kind, store: store)
             case .trackpad: TrackpadPage(store: store)
             case .health, .trackballHealth: HealthPage(kind: kind, store: store, nav: nav)

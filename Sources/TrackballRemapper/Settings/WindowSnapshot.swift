@@ -9,7 +9,7 @@ enum WindowSnapshot {
             let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
             let bundleID = Bundle.main.bundleIdentifier
             guard let window = content.windows.first(where: {
-                $0.owningApplication?.bundleIdentifier == bundleID && ($0.title ?? "").contains(title)
+                $0.owningApplication?.bundleIdentifier == bundleID && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier && ($0.title ?? "").contains(title)
             }) else {
                 Log.info("snapshot: no window titled '\(title)' found")
                 return false
@@ -41,7 +41,7 @@ enum WindowSnapshot {
             let m = appKitPoint ?? NSEvent.mouseLocation
             let pointer = CGPoint(x: m.x, y: primaryHeight - m.y)      // to top-left display coordinates
             guard let window = content.windows.first(where: {
-                $0.owningApplication?.bundleIdentifier == bundleID && ($0.title ?? "").isEmpty && $0.frame.contains(pointer)
+                $0.owningApplication?.bundleIdentifier == bundleID && $0.owningApplication?.processID == ProcessInfo.processInfo.processIdentifier && ($0.title ?? "").isEmpty && $0.frame.contains(pointer)
             }) else {
                 Log.info("snapshot: no overlay window under the pointer")
                 return false

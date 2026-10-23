@@ -8,7 +8,10 @@ using KeychronProtocol = Perch.Keyboards.Core.Keychron;
 
 namespace Perch.Keyboards;
 
-internal enum BoardChange { Progress, Loaded, Problem, Keys, Layout, Macros, Menus, Keychron, Firmware, Note, Resumed }
+internal enum BoardChange { Progress, Loaded, Problem, Keys, Layout, Macros, Menus, Keychron, Firmware, Note, Resumed, Vial, Settings, Entries, Battery, Native, Matrix }
+
+/// <summary>What Perch learned about a keyboard that answered as Vial: who it is, and the parts of its definition VIA has no place for.</summary>
+internal sealed record VialBoardInfo(VialIdentity Identity, VialExtras Extras, VialDynamicCounts? Counts = null, ErgohavenCapabilities? Capabilities = null, IReadOnlyList<int>? SupportedSettings = null);
 
 /// <summary>What loading a saved layout would do, worked out without touching the keyboard.</summary>
 internal sealed class LayoutPreview
@@ -68,10 +71,40 @@ internal sealed class KeyboardBoard : IDisposable
     public string? KeychronNote { get; private set; }
     public ViaSession.FirmwareReport? Firmware { get; private set; }
     public int ProtocolVersion => State?.ProtocolVersion ?? 0;
-    public bool HasOlderProtocol => ProtocolVersion != 0 && ProtocolVersion < 12;
+    // A Vial keyboard reports VIA protocol 9 but numbers its keys the current (12) way, so it never gets the "older protocol" warning.
+    public bool HasOlderProtocol => !IsVial && ProtocolVersion != 0 && ProtocolVersion < 12;
     public bool IsKeychron => VendorId == KeychronProtocol.VendorId;
 
     public event Action<BoardChange>? Changed;
+
+    // ---- Vial (only for a keyboard that answered the Vial probe; a plain VIA keyboard never has any of this)
+
+    private readonly VialBoardInfo? vial;
+    private readonly VialUnlockMachine unlock = new();
+    private DispatcherTimer? unlockTimer;
+    private System.Diagnostics.Stopwatch? unlockClock;
+    private bool unlockPollInFlight;
+    private IReadOnlyList<VialKeyPosition> lockKeys = Array.Empty<VialKeyPosition>();
+    private bool lockRefreshInFlight;
+
+    /// <summary>Macros on a Vial keyboard are shown and left alone until Perch's macro format has been checked against a real one (Vial and VIA store them differently).</summary>
+    public const bool VialMacrosEditable = false;
+    public const string VialMacrosNote = "Macros on a Vial keyboard are not changed by Perch yet: Vial stores them in a format of its own, which Perch has not been checked against.";
+
+    public bool IsVial => vial != null;
+    public int VialProtocol => vial?.Identity.Protocol ?? 0;
+    public string? KeyboardId => vial?.Identity.KeyboardIdHex;
+    public VialExtras? VialExtras => vial?.Extras;
+    /// <summary>True or false once the keyboard has said; null until then. Writes are refused unless it is true.</summary>
+    public bool? Unlocked { get; private set; }
+    public VialUnlockPhase UnlockPhase => unlock.Phase;
+    public double UnlockProgress => unlock.Progress;
+    public string? UnlockFailure => unlock.FailureReason;
+    /// <summary>The keys to hold to unlock: from the keyboard's own answer.</summary>
+    public IReadOnlyList<VialKeyPosition> UnlockKeys => unlock.IsActive && unlock.Keys.Count > 0 ? unlock.Keys : lockKeys;
+
+    /// <summary>Why a write must be refused because of the lock, or null (always null for a plain VIA keyboard).</summary>
+    public string? LockRefusal => Vial.WriteRefusal(IsVial, Unlocked == true);
 
     // Joined: "undo the entry before this one too" (a pair of layers edited together, or one set of layers copied onto the other).
     private readonly Stack<(int Layer, int Row, int Col, ushort Old, bool Joined)> undo = new();
@@ -79,9 +112,9 @@ internal sealed class KeyboardBoard : IDisposable
     private bool loadStarted;
     private bool menusRequested;
 
-    public KeyboardBoard(IPerchHost host, HidInfo info, ViaDefinition definition, string definitionSource, string kind, string title)
+    public KeyboardBoard(IPerchHost host, HidInfo info, ViaDefinition definition, string definitionSource, string kind, string title, VialBoardInfo? vial = null)
     {
-        this.host = host; Info = info; Definition = definition; DefinitionSource = definitionSource; Kind = kind; Title = title;
+        this.host = host; Info = info; Definition = definition; DefinitionSource = definitionSource; Kind = kind; Title = title; this.vial = vial;
         VendorId = info.Vid; ProductId = info.Pid;
         worker = new Thread(Work) { IsBackground = true, Name = "Perch keyboard " + kind };
         worker.Start();
@@ -176,9 +209,19 @@ internal sealed class KeyboardBoard : IDisposable
                 Log.Info($"Keyboard {Title}: VIA protocol {state.ProtocolVersion}, {state.LayerCount} layers, {state.MacroCount} macros ({state.MacroBufferSize} bytes), {state.Encoders.Count} knob turns read");
                 if (state.WriteBlockedReason != null) Log.Warn($"Keyboard {Title}: writes are refused: {state.WriteBlockedReason}");
                 if (state.MacroProblem != null) Log.Warn($"Keyboard {Title}: {state.MacroProblem}");
+                // A Vial keyboard says whether it is locked (a read), so writes are refused from the first moment if it is.
+                var lockStatus = vial != null ? new VialSession(s).ReadLockStatus() : null;
+                // RMK's own key actions (a read): which positions hold one, so the keys page can say so instead of showing nothing.
+                List<ErgohavenNativeAction>? native = null;
+                if (vial?.Capabilities is { } caps && caps.HasFlag(ErgohavenCapabilities.KeyActions))
+                    native = new VialSession(s).ReadNativeActions(Definition.MatrixRows, Definition.MatrixCols);
+                if (vial != null) Log.Info($"Keyboard {Title}: Vial protocol {vial.Identity.Protocol}, {(lockStatus == null ? "lock state not reported" : lockStatus.Unlocked ? "unlocked" : "locked")}");
                 OnUi(() =>
                 {
+                    if (vial != null && !VialMacrosEditable) { state.MacroBytes = null; state.MacroProblem = VialMacrosNote; }
                     State = state;
+                    if (vial != null) ApplyLockStatus(lockStatus);
+                    if (native != null) { nativeActions = native.ToDictionary(n => (n.Layer, n.Row, n.Col), n => n.Payload); Log.Info($"Keyboard {Title}: {native.Count} RMK native key actions"); }
                     LayoutOptions = Definition.SelectedOptions(state.LayoutOptionsValue);
                     KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
                     RememberKeys();
@@ -247,6 +290,7 @@ internal sealed class KeyboardBoard : IDisposable
     /// <summary>The keyboard was read but something about it was not confirmed (see <see cref="ViaDeviceState.WriteBlockedReason"/>): say so, and let nothing be written.</summary>
     private bool WritesBlocked()
     {
+        if (LockRefusal is { } locked) { Tell(locked); return true; }
         if (State?.WriteBlockedReason is not { } reason) return false;
         Tell(reason);
         return true;
@@ -280,6 +324,7 @@ internal sealed class KeyboardBoard : IDisposable
         if (st == null) return;
         var old = Code(layer, row, col);
         if (old == null || old == code) return;
+        if (LockRefusal is { } locked) { Tell(locked); return; }          // a locked Vial keyboard: nothing is sent
         var snapshot = backedUp ? null : MakeBackup();
         if (!Post(() =>
         {
@@ -326,6 +371,7 @@ internal sealed class KeyboardBoard : IDisposable
     {
         var st = State;
         if (st == null) return;
+        if (LockRefusal is { } locked) { Tell(locked); Raise(BoardChange.Layout); return; }
         var snapshot = backedUp ? null : MakeBackup();
         LayoutOptions = choices.ToList();
         KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
@@ -351,6 +397,7 @@ internal sealed class KeyboardBoard : IDisposable
         var st = State;
         if (disposed) { OnGone(); done(new MacroWriteResult(false, GoneMessage, false, null)); return; }
         if (st == null || MacrosSaving) { done(new MacroWriteResult(false, "The keyboard has not been read yet.", false, null)); return; }
+        if (LockRefusal is { } locked) { done(new MacroWriteResult(false, locked, false, null)); return; }
         MacrosSaving = true;
         var snapshot = backedUp ? null : MakeBackup();
         var copy = macros.Select(m => m.ToList()).ToList();
@@ -938,6 +985,7 @@ internal sealed class KeyboardBoard : IDisposable
         var st = State;
         if (disposed) { OnGone(); done(GoneMessage, false); return; }
         if (st == null) { done("The keyboard has not been read yet.", false); return; }
+        if (LockRefusal is { } locked) { done(locked, false); return; }
         if (st.WriteBlockedReason != null) { done(st.WriteBlockedReason, false); return; }
         if (preview.ProtectedChanges.Count > 0 && !protectedConfirmed) { done("That would change a key Perch protects, and it was not confirmed, so nothing was changed.", false); return; }
         if (preview.Change.IsEmpty && !preview.MacrosChange) { done("The keyboard already matches that layout.", true); return; }
@@ -1019,6 +1067,355 @@ internal sealed class KeyboardBoard : IDisposable
         return Preview(st, new ResolvedLayout { Keymap = target }, target.Differences(st.Keymap), knobChanges, false, false, new List<ushort>());
     }
 
+    // ---- Vial: lock state, unlock and lock. Reads are free; Unlock and Lock are only ever sent because the person pressed the button.
+
+    /// <summary>On the UI thread: take the keyboard's word on whether it is locked, and tell the state so writes are refused or allowed.</summary>
+    private void ApplyLockStatus(VialLockStatus? status)
+    {
+        if (vial == null) return;
+        if (status != null)
+        {
+            if (status.UnlockKeys.Count > 0) lockKeys = status.UnlockKeys;
+            Unlocked = status.Unlocked;
+            unlock.OnLockStatus(status.Unlocked);
+        }
+        // A lock state that has never been read counts as locked: nothing is written on a guess.
+        if (State != null) State.LockedReason = Unlocked == true ? null : Vial.LockedMessage;
+        Raise(BoardChange.Vial);
+    }
+
+    /// <summary>Read the lock state (a read only). Called on connect and every few seconds while the page is open; skipped while an unlock is under way.</summary>
+    public void RefreshLockState()
+    {
+        if (vial == null || disposed || State == null || lockRefreshInFlight || unlock.IsActive) return;
+        lockRefreshInFlight = true;
+        if (!Post(() =>
+        {
+            var s = OpenSession(out _);
+            var status = s == null ? null : new VialSession(s).ReadLockStatus();
+            OnUi(() => { lockRefreshInFlight = false; if (status != null || Unlocked == null) ApplyLockStatus(status); });
+        })) lockRefreshInFlight = false;
+    }
+
+    /// <summary>Begin an unlock because the person pressed Unlock: read which keys to hold, tell the keyboard to wait for them, then poll about every 200 ms for up to 60 seconds.</summary>
+    public void StartUnlock()
+    {
+        if (vial == null || disposed || unlock.IsActive) return;
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            var vs = s == null ? null : new VialSession(s);
+            // Which keys to hold is whatever the keyboard says now (a read).
+            var status = vs?.ReadLockStatus();
+            if (vs == null || status == null) { OnUi(() => { unlock.StartFailed(why ?? "The keyboard did not answer."); Raise(BoardChange.Vial); }); return; }
+            if (status.Unlocked) { OnUi(() => ApplyLockStatus(status)); return; }
+            OnUi(() => { if (status.UnlockKeys.Count > 0) lockKeys = status.UnlockKeys; unlock.Begin(lockKeys); Raise(BoardChange.Vial); });
+            var started = vs.StartUnlock();
+            Log.Info($"Keyboard {Title}: unlock started ({(started ? "the keyboard answered" : "no answer")})");
+            OnUi(() =>
+            {
+                if (!started) { unlock.StartFailed("The keyboard did not answer when asked to unlock."); Raise(BoardChange.Vial); return; }
+                unlock.StartSent();
+                unlockClock = System.Diagnostics.Stopwatch.StartNew();
+                unlockPollInFlight = false;
+                unlockTimer ??= new DispatcherTimer { Interval = VialUnlockMachine.PollInterval };
+                unlockTimer.Tick -= PollUnlock;
+                unlockTimer.Tick += PollUnlock;
+                unlockTimer.Start();
+                Raise(BoardChange.Vial);
+            });
+        });
+    }
+
+    private void PollUnlock(object? sender, EventArgs e)
+    {
+        if (disposed || !unlock.IsActive) { unlockTimer?.Stop(); return; }
+        if (unlockPollInFlight) return;
+        unlockPollInFlight = true;
+        if (!Post(() =>
+        {
+            var s = OpenSession(out _);
+            var poll = s == null ? null : new VialSession(s).PollUnlock();
+            OnUi(() =>
+            {
+                unlockPollInFlight = false;
+                var elapsed = unlockClock?.Elapsed ?? TimeSpan.Zero;
+                if (poll == null) unlock.OnNoAnswer(elapsed); else unlock.OnPoll(poll, elapsed);
+                if (!unlock.IsActive)
+                {
+                    unlockTimer?.Stop();
+                    if (unlock.Phase == VialUnlockPhase.Unlocked) { Log.Info($"Keyboard {Title}: unlocked"); Unlocked = true; if (State != null) State.LockedReason = null; }
+                    else Log.Info($"Keyboard {Title}: unlock did not finish: {unlock.FailureReason}");
+                }
+                Raise(BoardChange.Vial);
+            });
+        })) unlockPollInFlight = false;
+    }
+
+    /// <summary>Stop waiting for the keys. The keyboard needs no word of it.</summary>
+    public void CancelUnlock()
+    {
+        if (!unlock.IsActive) return;
+        unlockTimer?.Stop();
+        unlock.Cancel();
+        Raise(BoardChange.Vial);
+    }
+
+    /// <summary>Lock the keyboard again because the person pressed Lock. Confirmed by reading the lock state afterwards.</summary>
+    public void LockKeyboard()
+    {
+        if (vial == null || disposed) return;
+        CancelUnlock();
+        Post(() =>
+        {
+            var s = OpenSession(out var why);
+            var vs = s == null ? null : new VialSession(s);
+            var ok = vs != null && vs.Lock();
+            Log.Info($"Keyboard {Title}: lock {(ok ? "done" : "not confirmed")}");
+            OnUi(() =>
+            {
+                if (ok) { Unlocked = false; unlock.OnLockStatus(false); if (State != null) State.LockedReason = Vial.LockedMessage; Raise(BoardChange.Vial); }
+                else { Tell(why ?? "The keyboard did not confirm that it is locked."); RefreshLockState(); }
+            });
+        });
+    }
+
+    // ---- Vial extras: settings, dynamic entries, battery and RMK's native key actions. Reads on a page opening; writes only when the person changes something, and never while locked.
+
+    private VialSession? OpenVial(out string? why)
+    {
+        var s = OpenSession(out why);
+        return s == null ? null : new VialSession(s) { Refusal = () => LockRefusal };
+    }
+
+    private Dictionary<(int Layer, int Row, int Col), byte[]> nativeActions = new();
+    /// <summary>The RMK native action at a key (the firmware's own encoding), or null if the key holds an ordinary keycode.</summary>
+    public byte[]? NativeAt(int layer, int row, int col) => nativeActions.TryGetValue((layer, row, col), out var p) ? p : null;
+    public ErgohavenCapabilities? Capabilities => vial?.Capabilities;
+    /// <summary>Does the keyboard report any of Vial's standard settings the Advanced page would draw?</summary>
+    public bool HasAdvancedSettings => vial?.SupportedSettings is { } s && VialQmkSettings.ForKeyboard(s.ToList(), vial.Extras.Settings.SelectMany(g => g.Fields.Select(f => f.Qsid))).Count > 0;
+
+    // settings (the definition's own page)
+
+    public Dictionary<int, long> SettingStored { get; } = new();
+    public bool SettingsLoading { get; private set; }
+    public string? SettingsNote { get; private set; }
+    public bool SettingsLoaded { get; private set; }
+
+    public void LoadSettings()
+    {
+        if (vial == null || disposed) return;
+        SettingsLoading = true; SettingsNote = null;
+        Raise(BoardChange.Settings);
+        var fields = vial.Extras.Settings.SelectMany(g => VialSettings.Drawable(g)).ToList();
+        Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            var read = new Dictionary<int, long>();
+            if (vs != null)
+                foreach (var f in fields)
+                    if (!read.ContainsKey(f.Qsid) && vs.ReadStored(f) is long v) read[f.Qsid] = v;
+            OnUi(() =>
+            {
+                SettingsLoading = false; SettingsLoaded = true;
+                foreach (var (q, v) in read) SettingStored[q] = v;
+                SettingsNote = vs == null ? why : read.Count == 0 && fields.Count > 0 ? "The keyboard did not give any of its settings." : null;
+                Raise(BoardChange.Settings);
+            });
+        });
+    }
+
+    /// <summary>The person changed one control. Read, written (other bits of a shared setting kept) and read back.</summary>
+    public void SetSetting(VialSettingField field, long value)
+    {
+        if (vial == null || disposed) return;
+        if (LockRefusal is { } locked) { SettingsNote = locked; Raise(BoardChange.Settings); return; }
+        Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            if (vs == null) { OnUi(() => { SettingsNote = why; Raise(BoardChange.Settings); }); return; }
+            var result = vs.WriteSetting(field, value);
+            var now = vs.ReadStored(field);
+            Log.Info($"Keyboard {Title}: setting qsid {field.Qsid} changed: {(result.Ok ? "read back" : "not done")}");
+            OnUi(() =>
+            {
+                if (now is long n) SettingStored[field.Qsid] = n;
+                SettingsNote = result.Ok ? null : result.Message;
+                Raise(BoardChange.Settings);
+            });
+        });
+    }
+
+    // Vial's standard QMK settings (the Advanced page): only the ones the keyboard says it has
+
+    public List<VialSettingGroup> AdvancedGroups { get; private set; } = new();
+    public List<int> UnknownSettingIds { get; private set; } = new();
+    public bool AdvancedLoading { get; private set; }
+    public bool AdvancedLoaded { get; private set; }
+
+    public void LoadAdvanced()
+    {
+        if (vial == null || disposed || AdvancedLoading) return;
+        AdvancedLoading = true; SettingsNote = null;
+        Raise(BoardChange.Settings);
+        var shown = vial.Extras.Settings.SelectMany(g => g.Fields.Select(f => f.Qsid)).ToList();
+        Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            var supported = vs?.ReadSupportedSettings() ?? new List<int>();
+            var groups = VialQmkSettings.ForKeyboard(supported, shown);
+            var read = new Dictionary<int, long>();
+            if (vs != null)
+                foreach (var f in groups.SelectMany(g => g.Fields))
+                    if (!read.ContainsKey(f.Qsid) && vs.ReadStored(f) is long v) read[f.Qsid] = v;
+            OnUi(() =>
+            {
+                AdvancedLoading = false; AdvancedLoaded = true;
+                AdvancedGroups = groups;
+                UnknownSettingIds = VialQmkSettings.Unknown(supported);
+                foreach (var (q, v) in read) SettingStored[q] = v;
+                SettingsNote = vs == null ? why : null;
+                Raise(BoardChange.Settings);
+            });
+        });
+    }
+
+    // dynamic entries: tap dance, combos, key overrides, alt repeat
+
+    public int EntryCount(VialDynamicKind kind) => vial?.Counts is { } c ? VialDynamic.Count(c, kind) : 0;
+    public Dictionary<(VialDynamicKind Kind, int Index), object> Entries { get; } = new();
+    public HashSet<VialDynamicKind> EntriesLoading { get; } = new();
+    public string? EntriesNote { get; private set; }
+
+    /// <summary>Slots a page shows at a time (a tab).</summary>
+    public const int EntryTabSize = 8;
+    private readonly HashSet<(VialDynamicKind, int)> entryTabsAsked = new();
+
+    /// <summary>
+    /// Read the slots <paramref name="from"/> to <paramref name="from"/> + <see cref="EntryTabSize"/> that are not held yet, one at a time, telling the page as they arrive,
+    /// so a tab fills in while it is looked at and tabs nobody opens are never read.
+    /// </summary>
+    public void LoadEntries(VialDynamicKind kind, int from = 0)
+    {
+        if (vial == null || disposed || entryTabsAsked.Contains((kind, from)) || !EntriesLoading.Add(kind)) return;
+        entryTabsAsked.Add((kind, from));      // a tab is asked for once: a slot the keyboard would not give is not asked for again in a loop
+        EntriesNote = null;
+        var count = Math.Min(EntryCount(kind), 255);
+        var wanted = Enumerable.Range(from, Math.Max(0, Math.Min(EntryTabSize, count - from))).Where(i => !Entries.ContainsKey((kind, i))).ToList();
+        if (wanted.Count == 0) { EntriesLoading.Remove(kind); return; }
+        Raise(BoardChange.Entries);
+        Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            var missed = 0;
+            if (vs == null) { OnUi(() => { EntriesLoading.Remove(kind); EntriesNote = why; Raise(BoardChange.Entries); }); return; }
+            foreach (var i in wanted)
+            {
+                var e = vs.ReadEntry(kind, i);
+                if (e == null) missed++;
+                var index = i;
+                OnUi(() => { if (e != null) Entries[(kind, index)] = e; Raise(BoardChange.Entries); });
+            }
+            OnUi(() => { EntriesLoading.Remove(kind); if (missed > 0) EntriesNote = $"The keyboard did not give {missed} of the entries on this tab."; Raise(BoardChange.Entries); });
+        });
+    }
+
+    /// <summary>The person pressed Save (or Clear) on one entry: written, then read back.</summary>
+    public void SaveEntry(VialDynamicKind kind, int index, object entry)
+    {
+        if (vial == null || disposed) return;
+        if (LockRefusal is { } locked) { EntriesNote = locked; Raise(BoardChange.Entries); return; }
+        Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            if (vs == null) { OnUi(() => { EntriesNote = why; Raise(BoardChange.Entries); }); return; }
+            var result = vs.WriteEntry(kind, index, entry);
+            var now = vs.ReadEntry(kind, index);
+            Log.Info($"Keyboard {Title}: {VialDynamic.Title(kind)} entry {index}: {(result.Ok ? "saved and read back" : "not done")}");
+            OnUi(() =>
+            {
+                if (now != null) Entries[(kind, index)] = now;
+                EntriesNote = result.Ok ? null : result.Message;
+                Raise(BoardChange.Entries);
+            });
+        });
+    }
+
+    // battery of each half (Ergohaven)
+
+    public bool HasBattery => vial?.Extras.Entropy.BatteryHalves == true;
+    public ErgohavenBattery? Battery { get; private set; }
+    private bool batteryInFlight;
+
+    public void RefreshBattery()
+    {
+        if (!HasBattery || disposed || batteryInFlight) return;
+        batteryInFlight = true;
+        if (!Post(() =>
+        {
+            var vs = OpenVial(out _);
+            var b = vs?.ReadBattery();
+            OnUi(() => { batteryInFlight = false; if (b != null) { Battery = b; Raise(BoardChange.Battery); } });
+        })) batteryInFlight = false;
+    }
+
+    // ---- the matrix tester (reads only: VIA get keyboard value 0x03, about 30 times a second while its page is open)
+
+    public MatrixTesterState Matrix { get; } = new();
+    public bool MatrixRunning { get; private set; }
+    public string? MatrixNote { get; private set; }
+    /// <summary>How the keyboard lays out its matrix reply. Chosen from the VIA protocol; the page lets the person switch if the lit keys look wrong.</summary>
+    public MatrixReplyLayout? MatrixLayoutChoice { get; set; }
+    public MatrixReplyLayout MatrixLayout => MatrixLayoutChoice ?? ViaMatrix.LayoutFor(ProtocolVersion);
+    private DispatcherTimer? matrixTimer;
+    private bool matrixInFlight;
+    private int matrixMisses;
+
+    public void StartMatrixTest()
+    {
+        if (disposed || State == null || MatrixRunning) return;
+        MatrixRunning = true; matrixMisses = 0; MatrixNote = null;
+        matrixTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
+        matrixTimer.Tick -= PollMatrix;
+        matrixTimer.Tick += PollMatrix;
+        matrixTimer.Start();
+    }
+
+    /// <summary>Stop polling (the page closed). What was seen is kept until the person resets it or closes Perch.</summary>
+    public void StopMatrixTest()
+    {
+        MatrixRunning = false;
+        matrixTimer?.Stop();
+    }
+
+    public void ResetMatrixTest() { Matrix.Reset(); Raise(BoardChange.Matrix); }
+
+    private void PollMatrix(object? sender, EventArgs e)
+    {
+        if (disposed || !MatrixRunning) { matrixTimer?.Stop(); return; }
+        if (matrixInFlight) return;
+        matrixInFlight = true;
+        var rows = Definition.MatrixRows; var cols = Definition.MatrixCols; var layout = MatrixLayout;
+        if (!Post(() =>
+        {
+            var s = OpenSession(out _);
+            var read = s?.ReadMatrix(rows, cols, layout);
+            OnUi(() =>
+            {
+                matrixInFlight = false;
+                if (read == null)
+                {
+                    if (++matrixMisses == 30) { MatrixNote = "The keyboard is not answering the matrix request. Some firmware does not offer it."; Raise(BoardChange.Matrix); }
+                    return;
+                }
+                matrixMisses = 0;
+                if (MatrixNote != null && MatrixNote.StartsWith("The keyboard is not", StringComparison.Ordinal)) MatrixNote = null;
+                Matrix.Update(read, cols);
+                Raise(BoardChange.Matrix);
+            });
+        })) matrixInFlight = false;
+    }
+
     // ---- ending
 
     /// <summary>Let go of the keyboard without making the window wait for it.</summary>
@@ -1034,7 +1431,7 @@ internal sealed class KeyboardBoard : IDisposable
         FlushMenuSaves();
         FlushKeychron();
         disposed = true;
-        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop(); swapTimer?.Stop(); osTimer?.Stop();
+        flushTimer?.Stop(); saveTimer?.Stop(); keychronTimer?.Stop(); restartTimer?.Stop(); swapTimer?.Stop(); osTimer?.Stop(); unlockTimer?.Stop(); matrixTimer?.Stop();
         try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
         OnGone();           // pages bound to this board say so, and nothing is left "busy"
         return Task.Run(() =>

@@ -6,6 +6,7 @@ Mac app.
 
 - `src/Perch.Core`: config model, binding resolution, action catalogue and Windows action plans, ELECOM driver byte layouts.
   Pure C#, tested on any OS.
+- `src/Perch.Keyboards.Core` and `src/Perch.Keyboards`: VIA and Vial keyboards (keys, settings, tap dance, combos, key overrides, matrix tester), the Key Tester and the Typing Test. See `docs/keyboards.md` and `../docs/vial.md`.
 - `src/Perch.Windows`: the tray app (WinForms): ELECOM engine, hooks, input injection, settings window.
 - `tests/Perch.Core.Tests`: xunit tests, including a round trip of a real Mac `config.json`.
 - `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`.

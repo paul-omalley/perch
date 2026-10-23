@@ -229,9 +229,14 @@ public enum QMKKeycode {
             return Label(String(format: "0x%04X", code), kind: .quantum)
         case 0x7E00...0x7E3F:
             let i = Int(code - customBase)
-            return Label(custom.indices.contains(i) ? custom[i] : "Custom \(i)", kind: .custom)
+            return Label(custom.indices.contains(i) ? oneLine(custom[i]) : "Custom \(i)", kind: .custom)
         default: return Label(String(format: "0x%04X", code), kind: .unknown)
         }
+    }
+
+    /// A keyboard's own key name on one line: Vial definitions break long names ("Next\nBT") for the keyboard's own screen.
+    static func oneLine(_ name: String) -> String {
+        name.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 
     /// A sentence for the key's inspector.
@@ -275,7 +280,7 @@ public enum QMKKeycode {
     }
 
     /// The codes offered for typing into a key, grouped.
-    public static func groups(layers: Int, macros: Int, custom: [(name: String, short: String?, title: String?)], naming: KeyNaming = .mac) -> [Group] {
+    public static func groups(layers: Int, macros: Int, custom: [(name: String, short: String?, title: String?)], naming: KeyNaming = .mac, tapDances: Int = 0) -> [Group] {
         var g: [Group] = []
         g.append(Group(title: "Special", items: [
             Item(code: 0x0000, label: "None", detail: "No key"),
@@ -304,11 +309,12 @@ public enum QMKKeycode {
                            Item(code: layerTapToggleBase + UInt16(l), label: "TT \(l)", detail: "Layer \(l) held, or toggled by tapping")]
         }
         g.append(Group(title: "Layers", items: layerItems))
+        g.append(Group(title: "Tap dance", items: (0..<min(max(0, tapDances), 256)).map { Item(code: tapDanceBase + UInt16($0), label: "TD \($0)", detail: "Tap dance \($0)") }))
         g.append(Group(title: "Macros", items: (0..<max(0, macros)).map { Item(code: macroBase + UInt16($0), label: "M\($0)", detail: "Macro \($0)") }))
         g.append(Group(title: "Lighting", items: items(lightingNames, (0x7800...0x7806).map(UInt16.init) + (0x7820...0x782A).map(UInt16.init) + (0x7840...0x784C).map(UInt16.init))))
         if !custom.isEmpty {
             g.append(Group(title: "This keyboard", items: custom.enumerated().map {
-                Item(code: customBase + UInt16($0.offset), label: $0.element.short ?? $0.element.name, detail: $0.element.title ?? $0.element.name)
+                Item(code: customBase + UInt16($0.offset), label: oneLine($0.element.short ?? $0.element.name), detail: $0.element.title ?? $0.element.name)
             }))
         }
         g.append(Group(title: "Advanced", items: items(quantumNames, [0x7C58, 0x7C59, 0x7C74, 0x7C75, 0x7C76, 0x7C77, 0x7C78, 0x7C7A, 0x7C00, 0x7C01, 0x7C03])))

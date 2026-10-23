@@ -161,6 +161,30 @@ internal static class KeyboardDefinitions
         catch (Exception e) { Log.Warn($"Looking for a definition for {ViaDefinitionImport.FileKey(vendorId, productId)} failed: {e.Message}"); return null; }
     }
 
+    /// <summary>
+    /// The definition for a keyboard that is not plugged in (its last-known keys): the one a Vial keyboard gave Perch last time if there is one, which always wins over a
+    /// definition file the person supplied for the same vendor and product, else what <see cref="Find"/> finds.
+    /// </summary>
+    public static LocatedDefinition? FindForDisplay(string dataDir, int vendorId, int productId)
+    {
+        try
+        {
+            var folder = UserFolder(dataDir);
+            if (Directory.Exists(folder))
+            {
+                var kept = Directory.GetFiles(folder, $"vial-{vendorId:x4}-{productId:x4}-*.json")
+                    .Where(f => VialCache.IsCacheFile(Path.GetFileName(f))).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault();
+                if (kept != null)
+                {
+                    var json = File.ReadAllBytes(kept);
+                    if (ViaDefinition.TryParse(json) is { } def) return new LocatedDefinition(def, VialProbeResult.FromCache, json);
+                }
+            }
+        }
+        catch (Exception e) { Log.Warn("Looking for a kept Vial definition failed: " + e.Message); }
+        return Find(dataDir, vendorId, productId);
+    }
+
     /// <summary>Keep a definition the person supplied. Throws <see cref="InvalidDataException"/> with a sentence if it is not usable.</summary>
     public static void Install(string dataDir, byte[] json, int vendorId, int productId, bool confirmedUnidentified = false)
     {

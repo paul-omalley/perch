@@ -12,6 +12,10 @@ final class VIATransport {
     private let arrived = DispatchSemaphore(value: 0)
     private var inbox: [[UInt8]] = []
     private var opened = false
+    /// A read-only transport refuses to send anything that changes the keyboard (for checks that must never write).
+    var readOnly = false
+    /// For a Vial keyboard: what its lock is. Changes to a locked keyboard are held back here (it would refuse them anyway). Nil for a VIA keyboard.
+    var lockState: (() -> Vial.LockState?)?
 
     init(device: IOHIDDevice) {
         self.device = device
@@ -46,8 +50,13 @@ final class VIATransport {
     }
 
     /// Send `request` and return the reply that answers it, or nil on a timeout or error.
-    func transact(_ request: [UInt8], timeout: TimeInterval = 0.7, retries: Int = 2) -> [UInt8]? {
+    /// A VIA reply repeats the command byte, so that is how it is told from a stale one. A Vial (`0xFE`) reply does not, so the next report is the answer.
+    /// `accept` can narrow it further, so a report that is another client's answer (the running app asks too) is skipped.
+    func transact(_ request: [UInt8], timeout: TimeInterval = 0.7, retries: Int = 2, accept: (([UInt8]) -> Bool)? = nil) -> [UInt8]? {
         guard opened else { return nil }
+        if readOnly, Vial.isWrite(request) { Log.info("keyboard: refused to send a write on a read-only connection"); return nil }
+        if let lockState, Vial.refuses(request, whileLock: lockState()) { Log.info("keyboard: refused to send a change to a locked keyboard"); return nil }
+        let echoes = !Vial.isVialRequest(request)
         for _ in 0...retries {
             lock.lock(); inbox.removeAll(); lock.unlock()
             while arrived.wait(timeout: .now()) == .success {}              // clear stale signals
@@ -57,7 +66,7 @@ final class VIATransport {
             while Date() < deadline {
                 if arrived.wait(timeout: .now() + max(0.01, deadline.timeIntervalSinceNow)) != .success { break }
                 lock.lock(); let replies = inbox; inbox.removeAll(); lock.unlock()
-                if let match = replies.first(where: { VIA.isReply($0, to: request) }) { return match }
+                if let match = replies.first(where: { (!echoes || VIA.isReply($0, to: request)) && (accept?($0) ?? true) }) { return match }
             }
         }
         return nil

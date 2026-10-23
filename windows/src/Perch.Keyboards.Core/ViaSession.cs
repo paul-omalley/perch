@@ -36,6 +36,14 @@ public sealed class ViaDeviceState
     /// sure was missing. Reading still works; every write is refused with this sentence.
     /// </summary>
     public string? WriteBlockedReason { get; set; }
+    private volatile string? lockedReason;
+    /// <summary>
+    /// Set while this is a Vial keyboard that is locked (and kept up to date by whoever reads its lock state). Writes are refused with this sentence, but nothing is
+    /// wrong with the keyboard or its definition, so the pages show an Unlock prompt rather than the "cannot be changed" notice. Never set for a plain VIA keyboard.
+    /// </summary>
+    public string? LockedReason { get => lockedReason; set => lockedReason = value; }
+    /// <summary>Why a write must be refused right now, for either reason: the keyboard was not confirmed (<see cref="WriteBlockedReason"/>) or it is locked (<see cref="LockedReason"/>).</summary>
+    public string? WriteRefusal => WriteBlockedReason ?? LockedReason;
 
     public override string ToString() => $"VIA protocol {ProtocolVersion}, {LayerCount} layers, {MacroCount} macros";
 }
@@ -214,6 +222,28 @@ public sealed class ViaSession
         return checkedSpots == 0 ? "Perch could not check the keyboard against its definition, so it will not change anything on it." : null;
     }
 
+    // ---- the switch matrix (a read, for the key tester)
+
+    /// <summary>
+    /// Read which switches are down now (VIA get keyboard value 0x03). One request covers as many rows as fit; with the newer layout further requests carry a row offset.
+    /// Rows the reply cannot reach come back as zero. Null if the keyboard did not answer. Writes nothing.
+    /// </summary>
+    public uint[]? ReadMatrix(int rows, int cols, MatrixReplyLayout layout)
+    {
+        var all = new uint[rows];
+        var next = 0;
+        while (next < rows)
+        {
+            var reply = Send(ViaMatrix.Request(layout == MatrixReplyLayout.From3 ? next : 0), 150, 0);
+            var got = ViaMatrix.ParseRows(reply, 0, rows - next, cols, layout);
+            if (got == null) return next == 0 ? null : all;
+            Array.Copy(got, 0, all, next, got.Length);
+            next += got.Length;
+            if (layout == MatrixReplyLayout.From2) break;
+        }
+        return all;
+    }
+
     // ---- keys
 
     /// <summary>
@@ -222,7 +252,7 @@ public sealed class ViaSession
     /// </summary>
     public WriteResult SetKey(ViaDeviceState state, int layer, int row, int col, ushort code)
     {
-        if (state.WriteBlockedReason != null) return WriteResult.Failure(state.WriteBlockedReason);
+        if (state.WriteRefusal is { } refusal) return WriteResult.Failure(refusal);
         if (!state.Keymap.Contains(layer, row, col)) return WriteResult.Failure("That key is not on this keyboard.");
         var request = Via.SetKeycode(layer, row, col, code);
         if (Answer(request) == null) return WriteResult.Failure("The keyboard did not accept that change.");
@@ -234,7 +264,7 @@ public sealed class ViaSession
 
     public WriteResult SetEncoder(ViaDeviceState state, int encoderCount, int layer, int index, bool clockwise, ushort code)
     {
-        if (state.WriteBlockedReason != null) return WriteResult.Failure(state.WriteBlockedReason);
+        if (state.WriteRefusal is { } refusal) return WriteResult.Failure(refusal);
         if (layer < 0 || layer >= state.LayerCount || index < 0 || index >= encoderCount) return WriteResult.Failure("That knob is not on this keyboard.");
         if (Answer(Via.SetEncoder(layer, index, clockwise, code)) == null) return WriteResult.Failure("The keyboard did not accept that change.");
         var back = Answer(Via.RequestEncoder(layer, index, clockwise), 500, 1);
@@ -245,7 +275,7 @@ public sealed class ViaSession
 
     public WriteResult SetLayoutOptions(ViaDeviceState state, ViaDefinition definition, IReadOnlyList<int> choices)
     {
-        if (state.WriteBlockedReason != null) return WriteResult.Failure(state.WriteBlockedReason);
+        if (state.WriteRefusal is { } refusal) return WriteResult.Failure(refusal);
         var value = definition.PackOptions(choices);
         if (Answer(Via.SetLayoutOptions(value)) == null) return WriteResult.Failure("The keyboard did not accept that layout.");
         var back = Answer(Via.RequestLayoutOptions());
@@ -262,7 +292,7 @@ public sealed class ViaSession
     /// </summary>
     public MacroWriteResult WriteMacros(ViaDeviceState state, IReadOnlyList<IReadOnlyList<MacroAction>> macros)
     {
-        if (state.WriteBlockedReason != null) return new MacroWriteResult(false, state.WriteBlockedReason, false, null);
+        if (state.WriteRefusal is { } refusal) return new MacroWriteResult(false, refusal, false, null);
         if (state.MacroBufferSize <= 0 || state.MacroBytes == null || state.MacroBytes.Length != state.MacroBufferSize)
             return new MacroWriteResult(false, state.MacroProblem ?? "This keyboard's macros have not been read, so Perch will not write them.", false, null);
         if (macros.Count != state.MacroCount)

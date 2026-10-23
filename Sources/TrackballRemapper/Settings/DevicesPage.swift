@@ -28,6 +28,8 @@ struct HomeView: View {
                 HubTile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
                 HubTile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
                 HubTile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
+                HubTile("Key Tester", "See every key, repeat speed and bouncing on any keyboard", "keyboard.badge.eye") { nav.openKeyTester() }
+                HubTile("Typing Test", "Words a minute, accuracy and the keys you miss", "text.cursor") { nav.openTypingTest() }
                 HubTile("Automation", "Stream Deck, Shortcuts, scripts and links", "bolt.horizontal") { nav.openAutomation() }
                 HubTile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
                 HubTile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }

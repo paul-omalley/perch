@@ -13,7 +13,39 @@ enum KeyboardDefinitions {
         DeviceRegistryStore.folder.appendingPathComponent("keyboard-definitions", isDirectory: true)
     }
 
+    /// A Vial keyboard's own definition, kept per keyboard (USB IDs and the keyboard's id) so a different keyboard, or one that has been
+    /// given another id, reads its own again. It is the keyboard's own word, so it is preferred to any file the person supplied.
+    static func vialCacheURL(vendorID: Int, productID: Int, keyboardID: String) -> URL {
+        userFolder.appendingPathComponent("vial-\(key(vendorID, productID))-\(keyboardID).json")
+    }
+
+    static func cacheVial(_ definition: VialDefinition, vendorID: Int, productID: Int, keyboardID: String) {
+        do {
+            try FileManager.default.createDirectory(at: userFolder, withIntermediateDirectories: true)
+            try definition.json.write(to: vialCacheURL(vendorID: vendorID, productID: productID, keyboardID: keyboardID), options: .atomic)
+        } catch { Log.info("could not keep the Vial definition for \(key(vendorID, productID)): \(error.localizedDescription)") }
+    }
+
+    /// The most recently kept Vial definition for these USB IDs, or the one for this exact keyboard id.
+    static func cachedVial(vendorID: Int, productID: Int, keyboardID: String? = nil) -> VialDefinition? {
+        let prefix = "vial-\(key(vendorID, productID))-"
+        let urls: [URL]
+        if let keyboardID { urls = [vialCacheURL(vendorID: vendorID, productID: productID, keyboardID: keyboardID)] }
+        else {
+            let all = (try? FileManager.default.contentsOfDirectory(at: userFolder, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+            urls = all.filter { $0.lastPathComponent.hasPrefix(prefix) && $0.pathExtension == "json" }.sorted {
+                let a = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let b = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return a > b
+            }
+        }
+        for url in urls { if let data = try? Data(contentsOf: url), let def = try? VialDefinition.parse(json: data) { return def } }
+        return nil
+    }
+
     static func load(vendorID: Int, productID: Int) -> VIADefinition? {
+        // A Vial keyboard's own definition beats a file for the same USB IDs.
+        if let vial = cachedVial(vendorID: vendorID, productID: productID) { return vial.definition }
         let k = key(vendorID, productID)
         let candidates = [Bundle.main.url(forResource: "via-def-\(k)", withExtension: "json"),
                           userFolder.appendingPathComponent("\(k).json")]
@@ -44,11 +76,59 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     var id: String { kind.rawValue }
 
+    // MARK: Vial
+
+    /// What Perch knows about a Vial keyboard's lock, beyond the definition it was drawn from. Nil for a plain VIA keyboard.
+    struct VialState: Equatable {
+        var protocolVersion: Int
+        var keyboardID: String
+        var extras: VialExtras
+        var unlock = VialUnlock()
+        /// False until the keyboard has said whether it is locked (a failed read leaves it unknown, and Perch then lets the keyboard decide).
+        var lockRead = false
+        var isUnlocked: Bool { unlock.isUnlocked }
+        var isLocked: Bool { lockRead && !unlock.isUnlocked }
+    }
+
+    @Published private(set) var vial: VialState?
+    var isVial: Bool { vial != nil }
+    /// Set when a change was refused because the keyboard is locked; the page shows it. Cleared once the keyboard is unlocked.
+    @Published private(set) var lockNotice: String?
+    static let lockedMessage = "Unlock the keyboard first. Vial keeps a locked keyboard from being changed: press Unlock and hold the keys it shows."
+    private var vialBackgroundWork: DispatchWorkItem?
+    /// The lock as the transport's worker thread sees it.
+    private let lockGate = LockGate()
+    private var unlockStartedAt = Date()
+
+    /// "row 1, column 3 and row 1, column 4".
+    static func holdText(_ keys: [Vial.UnlockKey]) -> String {
+        let parts = keys.map { "row \($0.row), column \($0.col)" }
+        return parts.count < 3 ? parts.joined(separator: " and ") : parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
+    }
+
+    /// True when a Vial keyboard is known to be locked.
+    var writesAreLocked: Bool { vial?.isLocked ?? false }
+
+    /// Refuse a change to a locked keyboard, saying why. False means go ahead (and always for a plain VIA keyboard).
+    @discardableResult
+    private func refuseWhileLocked() -> Bool {
+        guard writesAreLocked else { return false }
+        lockNotice = Self.lockedMessage
+        Log.info("keyboard \(definition.name): a change was refused because the keyboard is locked")
+        return true
+    }
+
     @Published private(set) var keymap: VIAKeymap?
     @Published private(set) var layoutOptions: [Int] = []
     @Published private(set) var protocolVersion = 0
     /// Perch numbers keys the way VIA protocol 12 and later does; an older board numbers some of them differently.
-    var hasOlderProtocol: Bool { protocolVersion != 0 && protocolVersion < 12 }
+    /// A Vial board numbers its keys by its Vial protocol instead (6 and later is the current QMK numbering), whatever VIA protocol it also reports.
+    var hasOlderProtocol: Bool {
+        if let vial { return vial.protocolVersion < 6 }
+        return protocolVersion != 0 && protocolVersion < 12
+    }
+    /// The protocol number the key tables and layout files go by: a Vial board on the current numbering counts as VIA 12.
+    private var numberingProtocol: Int { vial.map { $0.protocolVersion >= 6 ? max(protocolVersion, 12) : protocolVersion } ?? protocolVersion }
     @Published private(set) var macroCount = 0
     @Published private(set) var macroBufferSize = 0
     /// Every macro, read from the keyboard.
@@ -92,10 +172,15 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     private var menuSaveChannels: Set<UInt8> = []
     private var menuSaveWork: DispatchWorkItem?
 
-    init(kind: DeviceKind, vendorID: Int, productID: Int, definition: VIADefinition, transport: VIATransport) {
+    init(kind: DeviceKind, vendorID: Int, productID: Int, definition: VIADefinition, transport: VIATransport, vial: VialBoardInfo? = nil) {
         self.kind = kind; self.vendorID = vendorID; self.productID = productID
         self.definition = definition; self.transport = transport
         self.work = DispatchQueue(label: "perch.via.board.\(kind.rawValue)", qos: .userInitiated)
+        if let vial {
+            self.vial = VialState(protocolVersion: vial.protocolVersion, keyboardID: vial.keyboardID, extras: vial.extras)
+            let gate = lockGate
+            transport.lockState = { gate.state }
+        }
     }
 
     /// The layout options last read from a keyboard, so its picture is right while it is unplugged.
@@ -109,6 +194,12 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// A split board: VIA only answers on the half that has the cable.
     var isSplitBoard: Bool { VIADefinition.isSplit(vendorID: vendorID, productID: productID) }
     var visibleKeys: [VIADefinition.Key] { definition.visibleKeys(options: layoutOptions) }
+    /// Keys the layout options leave off the drawing. They are still part of the matrix, so they are still edited (and kept in backups and layout files) like any other.
+    var hiddenKeys: [VIADefinition.HiddenKey] {
+        var linked: [Int: String] = [:]
+        for field in vial?.extras.settings.flatMap(\.fields) ?? [] { if case .boolean(_, let option?) = field.kind { linked[option] = field.title } }
+        return definition.hiddenKeys(options: layoutOptions, linkedTitles: linked)
+    }
 
     // MARK: Reading
 
@@ -116,6 +207,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         work.async { [self] in
             DispatchQueue.main.async { self.loading = true; self.problem = nil; self.progress = 0 }
             guard transport.open() else { fail("Could not open the keyboard's configuration channel."); return }
+            if isVial { readLockState() }                      // a read: the lock decides what Perch may write
             guard let version = transport.transact(VIA.requestProtocolVersion()).flatMap(VIA.protocolVersion(from:)) else {
                 fail("The keyboard did not answer. Is it plugged in by cable (not Bluetooth or the 2.4 GHz receiver)?"); return
             }
@@ -141,7 +233,9 @@ final class KeyboardBoard: ObservableObject, Identifiable {
                 }
             }
             let macroData = macroSize > 0 ? transport.readBuffer(total: macroSize, command: { VIA.requestMacroBuffer(offset: $0, size: $1) }) : []
+            let vialReads = isVial ? readVialConnectExtras(layers: layers, rows: rows, cols: cols) : nil
             DispatchQueue.main.async {
+                if let vialReads { self.applyVialConnectExtras(vialReads) }
                 self.protocolVersion = version; self.keymap = map; self.layoutOptions = options; self.encoderCodes = knobs
                 Self.remember(options, for: self.kind)
                 self.macroCount = macros; self.macroBufferSize = macroSize
@@ -166,6 +260,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     func setKey(layer: Int, row: Int, col: Int, code: UInt16, recordUndo: Bool = true, joined: Bool = false) {
         if row < 0 { setEncoder(layer: layer, index: -1 - row, clockwise: col == 1, code: code, recordUndo: recordUndo); return }
         guard var map = keymap, let old = map.code(layer: layer, row: row, col: col), old != code else { return }
+        if refuseWhileLocked() { return }
         ensureBackup()
         map.set(code, layer: layer, row: row, col: col)
         keymap = map
@@ -183,6 +278,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     private func setEncoder(layer: Int, index: Int, clockwise: Bool, code: UInt16, recordUndo: Bool) {
         let slot = EncoderSlot(layer: layer, index: index, clockwise: clockwise)
         guard let old = encoderCodes[slot], old != code else { return }
+        if refuseWhileLocked() { return }
         ensureBackup()
         encoderCodes[slot] = code
         if recordUndo { undoStack.append((layer, Self.encoderRow(index), clockwise ? 1 : 0, old, false)); canUndo = true }
@@ -206,12 +302,346 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     }
 
     func setLayoutOptions(_ choices: [Int]) {
+        if refuseWhileLocked() { return }
         layoutOptions = choices
         let value = definition.packOptions(choices)
         let packet = VIA.pad([VIA.Command.setKeyboardValue, VIA.KeyboardValue.layoutOptions,
                               UInt8(value >> 24), UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)])
         work.async { [self] in _ = transport.transact(packet) }
     }
+
+    // MARK: Vial: the lock
+
+    /// Update the Vial state on the main thread, and let the transport know whether changes may be sent.
+    private func updateVial(_ change: (inout VialState) -> Void) {
+        guard var state = vial else { return }
+        change(&state)
+        vial = state
+        lockGate.state = !state.lockRead ? .unknown : (state.isUnlocked ? .unlocked : .locked)
+        if !state.isLocked { lockNotice = nil }
+    }
+
+    /// Ask the keyboard whether it is locked (a read). Run on `work`; the answer is published on the main thread.
+    private func readLockState() {
+        guard isVial, let status = transport.transact(Vial.requestUnlockStatus(), timeout: 0.5, retries: 1).flatMap(Vial.unlockStatus(from:)) else {
+            Log.info("keyboard \(definition.name): could not read the Vial lock state")
+            return
+        }
+        let name = definition.name
+        let apply = { [self] in
+            updateVial { $0.unlock.statusRead(status); $0.lockRead = true }
+            Log.info("keyboard \(name): Vial lock state: \(status.unlocked ? "unlocked" : "locked")")
+        }
+        // The first read happens on the loading path before the page is up; both ways end on the main thread.
+        if Thread.isMainThread { apply() } else { DispatchQueue.main.async(execute: apply) }
+    }
+
+    /// Read the lock state again. Called when the keyboard connects and every few seconds while its page is open. Never writes.
+    func refreshLockState() {
+        guard isVial else { return }
+        work.async { [self] in
+            // An unlock under way is followed by its own poll; asking twice would only muddle the two.
+            if DispatchQueue.main.sync(execute: { vial?.unlock.isBusy ?? false }) { return }
+            readLockState()
+        }
+    }
+
+    /// Start the unlock the person asked for: ask which keys to hold, tell the keyboard to start (the one write here), and poll every
+    /// 200 ms until it is unlocked, it gives up, or 60 seconds have passed. The keys to hold are published as `vial.unlock.keysToHold`.
+    func unlock() {
+        guard isVial else { return }
+        work.async { [self] in
+            readLockState()
+            let began = DispatchQueue.main.sync { () -> Bool in
+                var ok = false
+                updateVial { ok = $0.unlock.begin() }
+                if ok { unlockStartedAt = Date() }
+                return ok
+            }
+            guard began else { return }
+            // No reply to the start is not taken as failure: the poll that follows says whether the keyboard is waiting for the keys.
+            let reply = transport.transact(Vial.startUnlock(), timeout: 0.7, retries: 0)
+            if reply == nil { Log.info("keyboard \(definition.name): no reply to the Vial unlock request, polling anyway") }
+            DispatchQueue.main.async { [self] in updateVial { $0.unlock.startAccepted() } }
+            scheduleUnlockPoll()
+        }
+    }
+
+    private func scheduleUnlockPoll() {
+        work.asyncAfter(deadline: .now() + 0.2) { [self] in
+            let started = DispatchQueue.main.sync { unlockStartedAt }
+            let reply = transport.transact(Vial.requestUnlockPoll(), timeout: 0.4, retries: 0).flatMap(Vial.unlockPoll(from:))
+            let elapsed = Date().timeIntervalSince(started)
+            let busy = DispatchQueue.main.sync { () -> Bool in
+                updateVial { state in
+                    if let reply { state.unlock.poll(reply, elapsed: elapsed) } else { state.unlock.pollLost(elapsed: elapsed) }
+                }
+                return vial?.unlock.isBusy ?? false
+            }
+            if busy { scheduleUnlockPoll() }
+            else { Log.info("keyboard \(definition.name): the Vial unlock ended: \(DispatchQueue.main.sync { vial?.unlock.phase.description ?? "" })") }
+        }
+    }
+
+    /// Stop waiting for the keys. The keyboard is told nothing; it drops the unlock itself.
+    func cancelUnlock() { updateVial { $0.unlock.cancel() } }
+
+    /// Lock the keyboard again (the person asked). Then read the lock state back.
+    func lock() {
+        guard isVial else { return }
+        work.async { [self] in
+            _ = transport.transact(Vial.lock(), timeout: 0.7, retries: 0)
+            DispatchQueue.main.sync { updateVial { $0.unlock.locked() } }
+            readLockState()
+        }
+    }
+
+    // MARK: Vial: what is read when it connects
+
+    struct VialConnectExtras {
+        var counts: Vial.DynamicCounts?
+        var capabilities: Ergohaven.Capabilities?
+        var battery: Ergohaven.Battery?
+        var nativeActions: [Ergohaven.KeyAction] = []
+        var supportedSettings: [Int]?
+    }
+
+    /// Reads only: how many dynamic entries there are, and (for an Ergohaven board) its capabilities, battery and native key actions. Run on `work`.
+    private func readVialConnectExtras(layers: Int, rows: Int, cols: Int) -> VialConnectExtras {
+        var out = VialConnectExtras()
+        out.counts = transport.transact(Vial.requestDynamicEntryCounts(), timeout: 0.5, retries: 1).flatMap(Vial.dynamicEntryCounts(from:))
+        out.supportedSettings = Vial.querySettings { self.transport.transact($0, timeout: 0.4, retries: 0) }
+        guard vial?.extras.entropy != nil || vial?.extras.firmware?.name == "RMK" else { return out }
+        out.capabilities = transport.transact(Ergohaven.requestCapabilities(), timeout: 0.4, retries: 0).flatMap(Ergohaven.capabilities(from:))
+        if vial?.extras.entropy?.batteryHalves == true {
+            out.battery = transport.transact(Ergohaven.requestBattery(), timeout: 0.4, retries: 0).flatMap(Ergohaven.battery(from:))
+        }
+        if out.capabilities?.contains(.keyActions) == true {
+            out.nativeActions = Ergohaven.scanKeyActions(rows: rows, cols: cols) { self.transport.transact($0, timeout: 0.4, retries: 0) }
+        }
+        return out
+    }
+
+    private func applyVialConnectExtras(_ extras: VialConnectExtras) {
+        dynamicCounts = extras.counts
+        supportedSettingIDs = extras.supportedSettings ?? []
+        advancedGroups = VialQMKSettings.groups(supported: Set(supportedSettingIDs), excluding: Set(vial?.extras.settingIDs ?? []))
+        ergohavenCapabilities = extras.capabilities
+        battery = extras.battery
+        nativeActions = Dictionary(extras.nativeActions.map { (NativeKey(layer: $0.layer, row: $0.row, col: $0.col), $0.payload) }, uniquingKeysWith: { a, _ in a })
+        Log.info("keyboard \(definition.name): Vial counts \(extras.counts.map { "tap dance \($0.tapDance), combos \($0.combos), overrides \($0.keyOverrides), alt repeat \($0.altRepeat)" } ?? "unknown"); "
+                 + "Ergohaven capabilities \(extras.capabilities.map { $0.names.joined(separator: ", ") } ?? "none"); battery \(extras.battery.map { "\($0.left.map(String.init) ?? "?")/\($0.right.map(String.init) ?? "?")" } ?? "none"); "
+                 + "\(extras.nativeActions.count) native key actions")
+        // The sidebar decides which pages to show from these.
+        KeyboardService.shared.objectWillChange.send()
+    }
+
+    /// Why macros cannot be saved on this keyboard, if they cannot. Vial macros are the same bytes Perch writes for VIA (a typed character is its own byte,
+    /// an action starts with 1, keys above 0xFF are 16-bit, a delay is two bytes, each macro ends in a zero): checked against Vial's own macro reader. Vial
+    /// protocol 4 and later reads the 16-bit form; before that only 8-bit keycodes, which Perch's macros do not stay within.
+    var macroEditingBlock: String? {
+        guard let vial, vial.protocolVersion < 4 else { return nil }
+        return "This keyboard speaks Vial protocol \(vial.protocolVersion), whose macros cannot hold every key Perch can put in one, so Perch shows its macros but does not change them."
+    }
+
+    // MARK: Vial: settings
+
+    /// The stored value of each setting the keyboard's pages show, by setting id. Absent where the keyboard did not answer.
+    @Published private(set) var settingValues: [Int: UInt32] = [:]
+    @Published private(set) var settingsLoading = false
+    /// Set when a settings change was not kept; the page shows it.
+    @Published var settingsNote: String?
+
+    var hasVialSettings: Bool { !(vial?.extras.settings.isEmpty ?? true) }
+
+    /// Every setting id the keyboard says it has (`FE 09`), and the part of Vial's standard list among them that the definition's own pages do not already show.
+    @Published private(set) var supportedSettingIDs: [Int] = []
+    @Published private(set) var advancedGroups: [VialExtras.SettingsGroup] = []
+
+    /// How many bytes a setting takes, from the definition's pages or Vial's standard list.
+    private func settingWidth(_ qsid: Int) -> Int {
+        let own = vial?.extras.settings.flatMap(\.fields).filter { $0.qsid == qsid } ?? []
+        let standard = advancedGroups.flatMap(\.fields).filter { $0.qsid == qsid }
+        return (own + standard).map(\.byteWidth).max() ?? 1
+    }
+
+    private func readSetting(_ qsid: Int, width: Int) -> UInt32? {
+        transport.transact(Vial.requestSetting(qsid: qsid), timeout: 0.5, retries: 1).flatMap(Vial.setting(from:)).flatMap { $0.value(width: width) }
+    }
+
+    /// Read every setting the pages show. Reads only.
+    func loadVialSettings() {
+        guard let extras = vial?.extras, !settingsLoading else { return }
+        let ids = extras.settingIDs + advancedGroups.flatMap(\.fields).map(\.qsid).filter { !extras.settingIDs.contains($0) }
+        guard !ids.isEmpty else { return }
+        settingsLoading = true
+        work.async { [self] in
+            var found: [Int: UInt32] = [:]
+            for qsid in Set(ids).sorted() { if let v = readSetting(qsid, width: settingWidth(qsid)) { found[qsid] = v } }
+            DispatchQueue.main.async {
+                self.settingValues = found; self.settingsLoading = false
+                self.syncLayoutOptionsFromSettings(extras)
+                Log.info("keyboard \(self.definition.name): read \(found.count) of \(Set(ids).count) Vial settings")
+            }
+        }
+    }
+
+    /// A switch tied to a layout option also decides how the keyboard is drawn (the trackball in place of a key). The picture only: nothing is sent.
+    private func syncLayoutOptionsFromSettings(_ extras: VialExtras) {
+        var options = layoutOptions
+        for field in extras.settings.flatMap(\.fields) {
+            guard case .boolean(_, let option?) = field.kind, options.indices.contains(option), let raw = settingValues[field.qsid],
+                  case .flag(let on) = VialSettingsModel.value(of: field, raw: raw) else { continue }
+            options[option] = on ? 1 : 0
+        }
+        if options != layoutOptions { layoutOptions = options; Self.remember(options, for: kind) }
+    }
+
+    /// Change one setting the person asked to change: read the setting fresh (a bit shares its setting with others), change only this field, write it,
+    /// then read it back to be sure. A locked keyboard is not asked.
+    func setVialSetting(_ field: VialExtras.SettingField, _ new: VialSettingValue) {
+        guard let extras = vial?.extras else { return }
+        if refuseWhileLocked() { return }
+        let width = settingWidth(field.qsid)
+        work.async { [self] in
+            func note(_ text: String) { DispatchQueue.main.async { self.settingsNote = text } }
+            guard let current = readSetting(field.qsid, width: width) else { note("The keyboard did not give the current value of \(field.title), so nothing was changed."); return }
+            guard let raw = VialSettingsModel.raw(setting: new, for: field, current: current) else { note("\(field.title) cannot be set to that."); return }
+            guard raw != current else { return }
+            let request = Vial.setSetting(qsid: field.qsid, value: raw, width: width)
+            let accepted = transport.transact(request, timeout: 0.7, retries: 0).map { Vial.settingWriteAccepted(reply: $0, request: request) } ?? false
+            let back = readSetting(field.qsid, width: width)
+            Log.info("keyboard \(definition.name): set Vial setting \(field.qsid) (\(field.title)): \(accepted ? "accepted" : "refused"), reads back \(back.map(String.init) ?? "nothing")")
+            DispatchQueue.main.async {
+                if let back { self.settingValues[field.qsid] = back }
+                if !accepted || back != raw { self.settingsNote = "The keyboard did not keep that change to \(field.title). It shows what the keyboard has now." }
+                else { self.settingsNote = nil; self.syncLayoutOptionsFromSettings(extras) }
+            }
+        }
+    }
+
+    // MARK: Vial: tap dance, combos, key overrides, alt repeat
+
+    @Published private(set) var dynamicCounts: Vial.DynamicCounts?
+    @Published private(set) var dynamicEntries: [VialDynamicKind: [Int: VialDynamicEntry]] = [:]
+    @Published private(set) var dynamicLoading: Set<VialDynamicKind> = []
+    @Published var dynamicNote: String?
+
+    /// The kinds the keyboard has slots for (none are shown for a count of zero).
+    var dynamicKinds: [VialDynamicKind] {
+        guard let counts = dynamicCounts else { return [] }
+        return VialDynamicKind.allCases.filter { $0.count(in: counts) > 0 }
+    }
+
+    func dynamicSlotCount(_ kind: VialDynamicKind) -> Int { dynamicCounts.map { kind.count(in: $0) } ?? 0 }
+
+    /// Read every slot of one kind. Reads only.
+    func loadDynamicEntries(_ kind: VialDynamicKind) {
+        let count = dynamicSlotCount(kind)
+        guard count > 0, !dynamicLoading.contains(kind) else { return }
+        dynamicLoading.insert(kind)
+        work.async { [self] in
+            var found: [Int: VialDynamicEntry] = [:]
+            var sent = 0
+            for i in 0..<count {
+                if let entry = transport.transact(Vial.requestDynamicEntry(kind, index: i), timeout: 0.4, retries: 1).flatMap({ VialDynamicEntry(kind: kind, reply: $0) }) { found[i] = entry }
+                // Show the slots as they arrive (every few reads, so the page is not redrawn for each one).
+                if i + 1 - sent >= 4 && i + 1 < count {
+                    sent = i + 1
+                    let snapshot = found
+                    DispatchQueue.main.async { if self.dynamicLoading.contains(kind) { self.dynamicEntries[kind] = snapshot } }
+                }
+            }
+            DispatchQueue.main.async {
+                self.dynamicEntries[kind] = found; self.dynamicLoading.remove(kind)
+                Log.info("keyboard \(self.definition.name): read \(found.count) of \(count) \(kind.singular) slots")
+            }
+        }
+    }
+
+    /// Write one slot the person edited, then read it back to be sure. Only while unlocked.
+    func saveDynamicEntry(_ entry: VialDynamicEntry, index: Int) {
+        if refuseWhileLocked() { return }
+        let kind = entry.kind
+        guard index >= 0, index < dynamicSlotCount(kind) else { return }
+        work.async { [self] in
+            let request = Vial.setDynamicEntry(kind, index: index, bytes: entry.bytes)
+            let accepted = transport.transact(request, timeout: 0.7, retries: 0).map(Vial.dynamicWriteAccepted(reply:)) ?? false
+            let back = transport.transact(Vial.requestDynamicEntry(kind, index: index), timeout: 0.5, retries: 1).flatMap { VialDynamicEntry(kind: kind, reply: $0) }
+            Log.info("keyboard \(definition.name): wrote \(kind.singular) \(index): \(accepted ? "accepted" : "refused"), reads back \(back == entry ? "the same" : "different")")
+            DispatchQueue.main.async {
+                if let back { self.dynamicEntries[kind, default: [:]][index] = back }
+                self.dynamicNote = accepted && back == entry ? nil : "The keyboard did not keep that \(kind.singular). It shows what the keyboard has now."
+            }
+        }
+    }
+
+    func clearDynamicEntry(_ kind: VialDynamicKind, index: Int) { saveDynamicEntry(kind.blank, index: index) }
+
+    // MARK: Ergohaven: battery and native key actions
+
+    struct NativeKey: Hashable { let layer: Int, row: Int, col: Int }
+    @Published private(set) var ergohavenCapabilities: Ergohaven.Capabilities?
+    @Published private(set) var battery: Ergohaven.Battery?
+    /// Keys that hold a native firmware action, with the firmware's own bytes for it.
+    @Published private(set) var nativeActions: [NativeKey: [UInt8]] = [:]
+
+    var hasBattery: Bool { vial?.extras.entropy?.batteryHalves == true }
+
+    /// Read the battery of each half again. A read; called every minute while the page is open.
+    func refreshBattery() {
+        guard hasBattery else { return }
+        work.async { [self] in
+            let level = transport.transact(Ergohaven.requestBattery(), timeout: 0.4, retries: 1).flatMap(Ergohaven.battery(from:))
+            DispatchQueue.main.async { if let level { self.battery = level } }
+        }
+    }
+
+    /// What a key with a native action shows on its cap, instead of a number it has no name for.
+    func nativeLabel(layer: Int, row: Int, col: Int) -> QMKKeycode.Label? {
+        nativeActions[NativeKey(layer: layer, row: row, col: col)].map { QMKKeycode.Label("Native", sub: "\($0.count) B", kind: .custom) }
+    }
+
+    func nativeDetail(layer: Int, row: Int, col: Int) -> String? {
+        nativeActions[NativeKey(layer: layer, row: row, col: col)].map {
+            "A native action of this keyboard's firmware (RMK). Perch can show that the key has one but not what it does: its bytes are " + $0.map { String(format: "%02x", $0) }.joined(separator: " ") + "."
+        }
+    }
+
+    // MARK: Matrix tester (reads only)
+
+    @Published private(set) var matrix = MatrixTesterState()
+    /// Why the matrix cannot be shown, when it cannot.
+    @Published private(set) var matrixNote: String?
+    private var matrixBusy = false
+
+    /// Ask the keyboard which switches are down now (VIA's "switch matrix state", a read) and update the tester. Skips if the last question is still out, so
+    /// polling about 30 times a second never queues up. Only called while the tester page is open.
+    func pollMatrix() {
+        guard !matrixBusy else { return }
+        let rows = definition.matrix.rows, cols = definition.matrix.cols
+        matrixBusy = true
+        work.async { [self] in
+            var all: [UInt32] = []
+            var failed = false
+            for first in SwitchMatrix.firstRows(rows: rows, cols: cols) {
+                guard let reply = transport.transact(SwitchMatrix.request(firstRow: first), timeout: 0.25, retries: 0, accept: SwitchMatrix.isReply),
+                      let part = SwitchMatrix.rows(from: reply, firstRow: first, totalRows: rows, cols: cols) else { failed = true; break }
+                all += part
+            }
+            DispatchQueue.main.async {
+                self.matrixBusy = false
+                if failed || all.count < rows {
+                    self.matrixNote = "The keyboard did not answer the question about its switches. Some keyboards leave it out of their firmware."
+                } else {
+                    self.matrixNote = nil
+                    self.matrix.update(down: SwitchMatrix.pressed(rows: all, cols: cols))
+                }
+            }
+        }
+    }
+
+    func resetMatrix() { matrix.reset() }
 
     // MARK: Keychron extras
 
@@ -381,6 +811,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// Send one Keychron setting; if the keyboard does not accept it, read everything again so the page shows the truth.
     private func sendKeychron(_ packet: [UInt8], sub: UInt8, what: String, then follow: [UInt8]? = nil) {
+        if refuseWhileLocked() { return }
         work.async { [self] in
             let accepted = transport.transact(packet, timeout: 0.6, retries: 1).map { Keychron.accepted($0, sub: sub) } ?? false
             if accepted, let follow { _ = transport.transact(follow, timeout: 0.6, retries: 1) }
@@ -419,6 +850,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// Restart the keyboard into its bootloader. It stops being a keyboard until it is unplugged and plugged in again, or flashed.
     func jumpToBootloader() {
+        if refuseWhileLocked() { return }
         Log.info("keyboard \(definition.name): jumping to the bootloader")
         work.async { [self] in _ = transport.transact(VIA.bootloaderJump(), timeout: 0.4, retries: 0) }
     }
@@ -531,6 +963,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// keyboard's memory a moment after the last change, the way VIA does it.
     func setMenuValue(_ control: VIAMenu, _ value: Int) {
         guard let address = control.address else { return }
+        if refuseWhileLocked() { return }
         ensureBackup()
         noteChanged()
         menuValues[address.name] = value
@@ -610,6 +1043,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// Run a firmware action. The keyboard may stop answering straight away, so no reply is waited for.
     func run(_ action: FirmwareAction, in control: VIAMenu) {
+        if refuseWhileLocked() { return }
         guard let address = control.address else { return }
         if action == .clearSettings { ensureBackup() }
         Log.info("keyboard \(definition.name): firmware action \(action)")
@@ -694,6 +1128,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// Put the keyboard back the way a snapshot had it, then read everything back and say what still differs.
     @MainActor
     func restore(to target: KeyboardState) async -> RestoreReport {
+        if writesAreLocked { lockNotice = Self.lockedMessage; return RestoreReport(failure: Self.lockedMessage) }
         guard let current = currentState() else { return RestoreReport(failure: "The keyboard's settings have not been read yet.") }
         guard target.vendorID == vendorID, target.productID == productID else { return RestoreReport(failure: "That snapshot is for a different keyboard.") }
         guard (target.layers, target.rows, target.cols) == (current.layers, current.rows, current.cols) else {
@@ -760,6 +1195,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// Write the macros to the keyboard, then read them back to be sure. A backup is made before the first change.
     func saveMacros(_ new: [[MacroAction]], completion: @escaping (String?) -> Void) {
+        if let block = macroEditingBlock { completion(block); return }
+        if writesAreLocked { lockNotice = Self.lockedMessage; completion(Self.lockedMessage); return }
         guard macroBufferSize > 0, let bytes = VIAMacros.buffer(for: new, bufferSize: macroBufferSize) else {
             completion("Those macros do not fit in the keyboard's \(macroBufferSize) bytes of macro memory."); return
         }
@@ -806,6 +1243,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// Put a saved keymap back, writing only the keys that differ.
     func restore(from url: URL) throws -> Int {
+        if writesAreLocked { lockNotice = Self.lockedMessage; throw VialLockedError() }
         let decoder = JSONDecoder(); decoder.dateDecodingStrategy = .iso8601
         let backup = try decoder.decode(Backup.self, from: Data(contentsOf: url))
         guard let current = keymap, backup.layers == current.layers, backup.rows == current.rows, backup.cols == current.cols else {
@@ -838,14 +1276,14 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// The keyboard's keys, knobs and (if asked) macros as a VIA saved layout.
     func layoutText(includeMacros: Bool) throws -> String {
         guard let map = keymap else { throw VIALayoutFile.Failure.notALayout }
-        guard protocolVersion >= 12 else { throw VIALayoutFile.Failure.olderProtocol(protocolVersion) }
+        guard numberingProtocol >= 12 else { throw VIALayoutFile.Failure.olderProtocol(protocolVersion) }
         let layers = map.layers
         let knobs: VIALayoutFile.EncoderMap = (0..<definition.encoderCount).map { i in
             (0..<layers).map { l in (encoderCodes[EncoderSlot(layer: l, index: i, clockwise: false)] ?? 0,
                                      encoderCodes[EncoderSlot(layer: l, index: i, clockwise: true)] ?? 0) }
         }
         let file = try VIALayoutFile(name: definition.name, vendorID: vendorID, productID: productID, keymap: map,
-                                     macros: includeMacros ? macros : nil, encoders: knobs, protocolVersion: protocolVersion,
+                                     macros: includeMacros ? macros : nil, encoders: knobs, protocolVersion: numberingProtocol,
                                      customNames: layoutCustomNames)
         return file.text(columns: definition.matrix.cols)
     }
@@ -854,8 +1292,9 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// A backup of the keyboard as it was is made before the first change. Returns a sentence saying what was done.
     func applyLayout(_ data: Data, includeMacros: Bool, completion: @escaping (Result<String, Error>) -> Void) {
         do {
+            if writesAreLocked { lockNotice = Self.lockedMessage; throw VialLockedError() }
             guard let current = keymap else { throw VIALayoutFile.Failure.notALayout }
-            guard protocolVersion >= 12 else { throw VIALayoutFile.Failure.olderProtocol(protocolVersion) }
+            guard numberingProtocol >= 12 else { throw VIALayoutFile.Failure.olderProtocol(protocolVersion) }
             let file = try VIALayoutFile.read(data)
             let resolved = try file.resolve(vendorID: vendorID, productID: productID, current: current, macroCount: macroCount,
                                             encoderCount: definition.encoderCount, includeMacros: includeMacros,
@@ -915,6 +1354,11 @@ final class KeyboardService: ObservableObject {
 
     private var manager: IOHIDManager?
     private var devices: [UnsafeMutableRawPointer: String] = [:]
+    /// Keyboards that are being asked whether they speak Vial, by device.
+    private var probing: Set<UnsafeMutableRawPointer> = []
+    private let vialQueue = DispatchQueue(label: "perch.vial.probe", qos: .userInitiated)
+    /// How far the read of a Vial keyboard's own definition has got (0 to 1), by "vvvv-pppp", while it is being read.
+    @Published private(set) var vialReading: [String: Double] = [:]
 
     // MARK: Keyboards that are here but not on a cable
 
@@ -1010,29 +1454,63 @@ final class KeyboardService: ObservableObject {
 
     func board(for kind: DeviceKind) -> KeyboardBoard? { boards.first { $0.kind == kind } }
 
+    /// A raw-HID keyboard was plugged in. First it is asked whether it speaks Vial (a read), and if so its own definition is read from it; a keyboard
+    /// that is not Vial, or whose Vial read fails, is a VIA keyboard exactly as before. All of that happens off the main thread.
     private func added(_ device: IOHIDDevice) {
         func prop<T>(_ key: String) -> T? { IOHIDDeviceGetProperty(device, key as CFString) as? T }
         let vendor: Int = prop(kIOHIDVendorIDKey) ?? 0, product: Int = prop(kIOHIDProductIDKey) ?? 0
         let name: String = (prop(kIOHIDProductKey) ?? "Keyboard")
         let maker: String = (prop(kIOHIDManufacturerKey) ?? "").trimmingCharacters(in: .whitespaces)
         let kind = DeviceKind.keyboard(vendorID: vendor, productID: product)
+        let pointer = Unmanaged.passUnretained(device).toOpaque()
         viaIDs.insert(KeyboardDefinitions.key(vendor, product))
-        guard let definition = KeyboardDefinitions.load(vendorID: vendor, productID: product) else {
+        guard !boards.contains(where: { $0.kind == kind }), !probing.contains(pointer) else { return }
+        devices[pointer] = kind.rawValue
+        probing.insert(pointer)
+        let transport = VIATransport(device: device)
+        let key = KeyboardDefinitions.key(vendor, product)
+        vialQueue.async { [self] in
+            var found: (info: VialBoardInfo, definition: VialDefinition)?
+            if transport.open(), let identity = VialReader.identify(transport) {
+                Log.info("keyboard \(name) (\(key)) answers as Vial \(identity.protocolVersion), keyboard id \(identity.keyboardIDText)")
+                DispatchQueue.main.async { self.vialReading[key] = 0 }
+                do {
+                    let definition = try VialReader.readDefinition(transport) { p in DispatchQueue.main.async { self.vialReading[key] = p } }
+                    found = (VialBoardInfo(protocolVersion: identity.protocolVersion, keyboardID: identity.keyboardIDText, extras: definition.extras), definition)
+                } catch {
+                    Log.info("keyboard \(name): could not read its Vial definition (\(error.localizedDescription)); using it as a VIA keyboard")
+                }
+            }
+            DispatchQueue.main.async { [self] in
+                vialReading[key] = nil
+                probing.remove(pointer)
+                // Taken out while it was being asked: nothing to add.
+                guard devices[pointer] != nil else { transport.close(); return }
+                finishAdding(device, transport: transport, vendor: vendor, product: product, name: name, maker: maker, vial: found)
+            }
+        }
+    }
+
+    private func finishAdding(_ device: IOHIDDevice, transport: VIATransport, vendor: Int, product: Int, name: String, maker: String,
+                              vial: (info: VialBoardInfo, definition: VialDefinition)?) {
+        let kind = DeviceKind.keyboard(vendorID: vendor, productID: product)
+        guard !boards.contains(where: { $0.kind == kind }) else { return }
+        // The keyboard's own definition comes first and is kept; a file the person supplied only serves a keyboard that has none.
+        if let vial { KeyboardDefinitions.cacheVial(vial.definition, vendorID: vendor, productID: product, keyboardID: vial.info.keyboardID) }
+        guard let definition = vial?.definition.definition ?? KeyboardDefinitions.load(vendorID: vendor, productID: product) else {
             Log.info("VIA keyboard \(name) (\(KeyboardDefinitions.key(vendor, product))) has no definition")
             if !unknown.contains(where: { $0.vendorID == vendor && $0.productID == product }) {
                 unknown.append(UnknownBoard(name: name, maker: maker, vendorID: vendor, productID: product, device: device))
             }
-            devices[Unmanaged.passUnretained(device).toOpaque()] = kind.rawValue
+            transport.close()
             onBoardsChanged?()
             return
         }
-        guard !boards.contains(where: { $0.kind == kind }) else { return }
-        let board = KeyboardBoard(kind: kind, vendorID: vendor, productID: product, definition: definition, transport: VIATransport(device: device))
-        devices[Unmanaged.passUnretained(device).toOpaque()] = kind.rawValue
+        let board = KeyboardBoard(kind: kind, vendorID: vendor, productID: product, definition: definition, transport: transport, vial: vial?.info)
         boards.append(board)
         var traits = DeviceTraits(name: VIADefinition.displayName(vendorID: vendor, productID: product, definitionName: definition.name),
                                   maker: maker, vendorID: vendor, productID: product, family: .keyboard,
-                                  buttonCount: 0, hasScrollWheel: false, source: "VIA definition")
+                                  buttonCount: 0, hasScrollWheel: false, source: vial == nil ? "VIA definition" : "Vial definition")
         if let existing = DeviceCatalog.shared.traits(for: kind), !VIADefinition.looksUnchosen(existing.name) { traits.name = existing.name }
         onDiscovered?(kind, traits)
         board.load()
@@ -1055,4 +1533,19 @@ final class KeyboardService: ObservableObject {
         boards.removeAll { $0.kind.rawValue == id }
         onBoardsChanged?()
     }
+}
+
+/// A Vial keyboard's lock, readable from the transport's worker thread and set from the main thread.
+final class LockGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: Vial.LockState = .unknown
+    var state: Vial.LockState {
+        get { lock.lock(); defer { lock.unlock() }; return value }
+        set { lock.lock(); value = newValue; lock.unlock() }
+    }
+}
+
+/// A change was refused because the Vial keyboard is locked.
+struct VialLockedError: LocalizedError {
+    var errorDescription: String? { KeyboardBoard.lockedMessage }
 }

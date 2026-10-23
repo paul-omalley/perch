@@ -153,4 +153,47 @@ public struct VIADefinition: Decodable, Sendable {
         guard let minX = pts.map(\.x).min(), let maxX = pts.map(\.x).max(), let minY = pts.map(\.y).min(), let maxY = pts.map(\.y).max() else { return .zero }
         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
     }
+
+    // MARK: Keys the layout options hide
+
+    /// A key of the matrix that the chosen layout options leave off the drawing. The board still has it, and it still does something.
+    public struct HiddenKey: Equatable, Sendable {
+        public let key: Key
+        /// The option group that decides whether it is drawn, and the choice that draws it.
+        public let group: Int
+        public let choice: Int
+        /// The option is about a trackball, so this key is the trackball's own (the tap of the ball).
+        public let isTrackball: Bool
+
+        public var row: Int { key.row }
+        public var col: Int { key.col }
+        /// What to call it where it is shown.
+        public var title: String { isTrackball ? "Trackball tap" : "Row \(key.row), column \(key.col)" }
+    }
+
+    /// The matrix positions the options leave out of the drawing, each once. `linkedTitles` is the title of a setting tied to an option group by its
+    /// `layoutOption` (a Vial keyboard's "Trackball enabled" switch), by group, so a trackball can be told from its name there too.
+    public func hiddenKeys(options: [Int], linkedTitles: [Int: String] = [:]) -> [HiddenKey] {
+        guard let extra = layouts.optionKeys else { return [] }
+        let shown = Set(visibleKeys(options: options).map { $0.row * 1000 + $0.col })
+        let labels = layouts.labels ?? []
+        func mentionsTrackball(_ group: Int) -> Bool {
+            var words = [linkedTitles[group] ?? ""]
+            if labels.indices.contains(group) { words.append(labels[group].name); words += labels[group].choices }
+            return words.contains { $0.lowercased().contains("trackball") }
+        }
+        var seen = Set<Int>()
+        var out: [HiddenKey] = []
+        for group in extra.keys.compactMap({ Int($0) }).sorted() {
+            let chosen = options.indices.contains(group) ? options[group] : 0
+            for choice in (extra[String(group)] ?? [:]).keys.compactMap({ Int($0) }).sorted() where choice != chosen {
+                for key in extra[String(group)]?[String(choice)] ?? [] {
+                    let id = key.row * 1000 + key.col
+                    guard !shown.contains(id), seen.insert(id).inserted else { continue }
+                    out.append(HiddenKey(key: key, group: group, choice: choice, isTrackball: mentionsTrackball(group)))
+                }
+            }
+        }
+        return out
+    }
 }

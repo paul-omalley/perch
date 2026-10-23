@@ -217,8 +217,8 @@ private struct DebounceSection: View {
                     Slider(value: $milliseconds, in: 0...50, step: 1) { editing in
                         if !editing { board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: Int(milliseconds))) }
                     }
-                    .frame(width: 220)
-                    Text("\(Int(milliseconds)) ms").monospacedDigit().foregroundStyle(.secondary).frame(width: 50, alignment: .trailing)
+                    .frame(width: 180)
+                    Text("\(Int(milliseconds)) ms").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
                 }
             }
         } header: { Text("Debounce") } footer: {
@@ -329,8 +329,8 @@ private struct ControlRow: View {
                 HStack(spacing: 10) {
                     Slider(value: Binding(get: { Double(known ?? low) }, set: { board.setMenuValue(control, Int($0.rounded())) }),
                            in: Double(low)...Double(high))
-                        .frame(width: 220)
-                    Text("\(known ?? low)").monospacedDigit().foregroundStyle(.secondary).frame(width: 40, alignment: .trailing)
+                        .frame(width: 180)
+                    Text("\(known ?? low)").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
                 }
             }
         case .toggle:

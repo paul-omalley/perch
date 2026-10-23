@@ -14,10 +14,17 @@ struct KeyboardCanvas: View {
     var onSelect: ((VIADefinition.Key) -> Void)?
     /// How much a key is used, 0 to 1, to colour it (nil for an ordinary picture).
     var heat: ((VIADefinition.Key) -> Double?)?
+    /// Keys to point out (the ones to hold to unlock a Vial keyboard).
+    var highlight: ((VIADefinition.Key) -> Bool)?
+    /// Keys the layout options leave off the picture. The trackball's own key is drawn where it would be, as a dashed ball; the others are listed apart.
+    var ghosts: [VIADefinition.HiddenKey] = []
+    /// A colour to wash over a key (for the key tester).
+    var tint: ((VIADefinition.Key) -> Color?)?
 
     var body: some View {
         let keys = definition.visibleKeys(options: options)
-        let box = definition.bounds(of: keys)
+        let drawnGhosts = ghosts.filter(\.isTrackball)
+        let box = definition.bounds(of: keys + drawnGhosts.map(\.key))
         GeometryReader { geo in
             let pad: CGFloat = 8
             let unit = max(8, min((geo.size.width - pad * 2) / max(box.width, 1), (geo.size.height - pad * 2) / max(box.height, 1)))
@@ -25,12 +32,28 @@ struct KeyboardCanvas: View {
                 ForEach(Array(keys.enumerated()), id: \.offset) { _, key in
                     let c = key.center
                     let selected = selection.map { $0.row == key.row && $0.col == key.col } ?? false
-                    KeyCap(label: label(key), selected: selected, unit: unit, heat: heat?(key))
+                    KeyCap(label: label(key), selected: selected, unit: unit, heat: heat?(key), highlighted: highlight?(key) ?? false, tint: tint?(key))
                         .frame(width: max(2, (key.w - 0.08) * unit), height: max(2, (key.h - 0.08) * unit))
                         .rotationEffect(.degrees(key.r))
                         .position(x: pad + (c.x - box.minX) * unit, y: pad + (c.y - box.minY) * unit)
                         .onTapGesture { onSelect?(key) }
                         .accessibilityLabel(label(key)?.main ?? "Key")
+                }
+                ForEach(Array(drawnGhosts.enumerated()), id: \.offset) { _, ghost in
+                    let key = ghost.key, c = key.center
+                    let selected = selection.map { $0.row == key.row && $0.col == key.col } ?? false
+                    ZStack {
+                        KeyCap(label: label(key), selected: selected, unit: unit, highlighted: highlight?(key) ?? false, tint: tint?(key))
+                        RoundedRectangle(cornerRadius: unit * 0.3, style: .continuous)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])).foregroundStyle(Color.accentColor)
+                    }
+                    .overlay(alignment: .top) { Text("Ball tap").font(.system(size: max(6, unit * 0.2), weight: .semibold)).foregroundStyle(Color.accentColor).offset(y: -unit * 0.28) }
+                    .frame(width: max(2, (key.w - 0.08) * unit), height: max(2, (key.h - 0.08) * unit))
+                    .rotationEffect(.degrees(key.r))
+                    .position(x: pad + (c.x - box.minX) * unit, y: pad + (c.y - box.minY) * unit)
+                    .onTapGesture { onSelect?(key) }
+                    .help("The trackball's own key: tapping the ball sends it. It is not on the keyboard's picture with the ball fitted, but it can still be changed.")
+                    .accessibilityLabel("Trackball tap key")
                 }
             }
         }
@@ -43,6 +66,8 @@ private struct KeyCap: View {
     let selected: Bool
     let unit: CGFloat
     var heat: Double?
+    var highlighted = false
+    var tint: Color?
 
     private var fill: Color {
         guard let kind = label?.kind else { return Color.primary.opacity(0.10) }
@@ -61,8 +86,10 @@ private struct KeyCap: View {
         ZStack {
             RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(fill)
             if let heat { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(Color.orange.opacity(0.12 + 0.78 * heat)) }
+            if let tint { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(tint.opacity(0.7)) }
+            if highlighted { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(Color.orange.opacity(0.55)) }
             RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous)
-                .strokeBorder(selected ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: selected ? 2.5 : 0.8)
+                .strokeBorder(highlighted ? Color.orange : (selected ? Color.accentColor : Color.primary.opacity(0.18)), lineWidth: highlighted ? 3 : (selected ? 2.5 : 0.8))
             VStack(spacing: 0) {
                 Text(label?.main ?? "").font(.system(size: max(7, unit * 0.30), weight: .medium)).lineLimit(1).minimumScaleFactor(0.5)
                 if let sub = label?.sub, !sub.isEmpty {
@@ -194,6 +221,31 @@ private struct KeyboardPicture: View {
     }
 }
 
+/// Every layer as a small button in rows that wrap, for a keyboard with many layers (a segmented control of sixteen would run off the window).
+struct LayerStrip: View {
+    let layers: Int
+    @Binding var layer: Int
+    var live: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Layer").perchFont(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 52), spacing: 6)], alignment: .leading, spacing: 6) {
+                ForEach(0..<layers, id: \.self) { l in
+                    Button { layer = l } label: {
+                        Text("\(l)" + (l == live ? " ●" : "")).monospacedDigit().frame(maxWidth: .infinity, minHeight: 26)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(l == layer ? .accentColor : nil)
+                    .background(l == layer ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .accessibilityLabel("Layer \(l)").accessibilityAddTraits(l == layer ? .isSelected : [])
+                }
+            }
+            .frame(maxWidth: 560)
+        }
+    }
+}
+
 // MARK: - Keys page
 
 struct KeyboardKeysPage: View {
@@ -211,6 +263,16 @@ struct KeyboardKeysPage: View {
     var body: some View {
         if let board {
             BoardKeys(board: board, kind: kind, store: store, layer: $layer, selected: $selected, picking: $picking, message: $message)
+        } else if let t = kind.traits, let reading = service.vialReading[KeyboardDefinitions.key(t.vendorID, t.productID)] {
+            Form {
+                Section {
+                    HStack(spacing: 12) {
+                        ProgressView(value: reading).frame(width: 160)
+                        Text("Reading the keyboard's own definition (Vial)…").foregroundStyle(.secondary)
+                    }
+                } header: { Text(kind.title) }
+            }
+            .formStyle(.grouped)
         } else if let t = kind.traits, let definition = KeyboardDefinitions.load(vendorID: t.vendorID, productID: t.productID),
                   let snapshot = history.snapshots(for: kind).first(where: { $0.keyboard != nil }), let state = snapshot.keyboard {
             LastKnownKeys(kind: kind, definition: definition, state: state, date: snapshot.date)
@@ -280,7 +342,8 @@ private struct BoardKeys: View {
     @State private var openedOnLive = false
 
     private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? {
-        board.code(layer: layer, row: key.row, col: key.col).map { board.label($0, layer: layer) }
+        if let native = board.nativeLabel(layer: layer, row: key.row, col: key.col) { return native }
+        return board.code(layer: layer, row: key.row, col: key.col).map { board.label($0, layer: layer) }
     }
 
     private var selectedCode: UInt16? { selected.flatMap { board.code(layer: layer, row: $0.row, col: $0.col) } }
@@ -297,6 +360,7 @@ private struct BoardKeys: View {
                 if let problem = board.problem {
                     Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
+                if board.isVial { VialStatusCard(board: board) }
                 if board.hasMacSwitch { macSwitchCard }
                 if board.hasOSLayers { osLayersCard }
                 if board.isSplitBoard {
@@ -308,16 +372,23 @@ private struct BoardKeys: View {
                           systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                 }
                 if let keymap = board.keymap {
-                    Picker("Layer", selection: $layer) {
-                        ForEach(0..<keymap.layers, id: \.self) { Text(layerText($0)).tag($0) }
+                    if keymap.layers > 8 {
+                        LayerStrip(layers: keymap.layers, layer: $layer, live: board.liveDefaultLayer)
+                    } else {
+                        Picker("Layer", selection: $layer) {
+                            ForEach(0..<keymap.layers, id: \.self) { Text(layerText($0)).tag($0) }
+                        }
+                        .pickerStyle(.segmented).frame(maxWidth: board.hasOSLayers ? 780 : 420)
                     }
-                    .pickerStyle(.segmented).frame(maxWidth: board.hasOSLayers ? 780 : 420)
 
                     KeyboardCanvas(definition: board.definition, options: board.layoutOptions, label: label,
-                                   selection: selected, onSelect: { selected = ($0.row, $0.col); picking = true })
+                                   selection: selected, onSelect: { selected = ($0.row, $0.col); picking = true },
+                                   highlight: board.vial.map { v in { key in v.unlock.keysToHold.contains(Vial.UnlockKey(row: key.row, col: key.col)) } },
+                                   ghosts: board.hiddenKeys)
                         .frame(maxWidth: .infinity)
                         .padding(14)
                         .perchCardSurface()
+                    hiddenKeysStrip
 
                     knobsSection
                     inspector
@@ -336,6 +407,32 @@ private struct BoardKeys: View {
         .sheet(isPresented: $picking) {
             if let selected, let code = selectedCode {
                 KeycodePicker(board: board, layer: layer, row: selected.row, col: selected.col, current: code) { picking = false }
+            }
+        }
+    }
+
+    /// Keys the layout leaves off the picture (other than the trackball's, which is drawn), as chips that open the same editor.
+    @ViewBuilder private var hiddenKeysStrip: some View {
+        let others = board.hiddenKeys.filter { !$0.isTrackball }
+        if !others.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Not drawn with this layout").perchFont(.caption).foregroundStyle(.secondary)
+                Text("These keys are on the keyboard but the chosen layout leaves them off the picture. They can still be changed.").perchFont(.caption).foregroundStyle(.tertiary)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 8)], alignment: .leading, spacing: 8) {
+                    ForEach(Array(others.enumerated()), id: \.offset) { _, hidden in
+                        let current = selected.map { $0.row == hidden.row && $0.col == hidden.col } ?? false
+                        Button { selected = (hidden.row, hidden.col); picking = true } label: {
+                            HStack(spacing: 6) {
+                                Text(board.code(layer: layer, row: hidden.row, col: hidden.col).map { board.label($0, layer: layer).main } ?? "?").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                                Text("r\(hidden.row) c\(hidden.col)").perchFont(.caption).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(current ? Color.accentColor : .clear, lineWidth: 2))
+                        .help("\(hidden.title) on layer \(layer)")
+                    }
+                }
             }
         }
     }
@@ -442,12 +539,12 @@ private struct BoardKeys: View {
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.secondary)
-                    Text(board.detail(code))
+                    Text(board.nativeDetail(layer: layer, row: selected.row, col: selected.col) ?? board.detail(code))
                     Text(String(format: "Stored as keycode 0x%04X", code) + (board.shown(code) != code ? String(format: ", sent as 0x%04X while the switch is at macOS", board.shown(code)) : ""))
                         .perchFont(.caption).foregroundStyle(.tertiary).monospaced()
                 }
                 Spacer()
-                Text(l.main).font(.title2.weight(.semibold))
+                Text(board.nativeLabel(layer: layer, row: selected.row, col: selected.col)?.main ?? l.main).font(.title2.weight(.semibold))
                 Button("Change…") { picking = true }
             }
             .padding(14)
@@ -571,6 +668,9 @@ struct KeycodePicker: View {
     let row: Int
     let col: Int
     let current: UInt16
+    /// When set, the chosen code goes here instead of onto a key (for the fields of a tap dance, combo and so on), and `title` heads the sheet.
+    var title: String?
+    var onPick: ((UInt16) -> Void)?
     let done: () -> Void
 
     @State private var search = ""
@@ -580,12 +680,14 @@ struct KeycodePicker: View {
 
     private var groups: [QMKKeycode.Group] {
         QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
-                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.namingForLayer(layer))
+                          custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.namingForLayer(layer),
+                          tapDances: board.dynamicCounts?.tapDance ?? 0)
     }
 
     /// `code` is what the key should do now. With the switch at macOS the keyboard swaps Option and Command, so the code stored is the swapped one.
     /// A code typed in hex is stored exactly as typed.
     private func apply(_ code: UInt16, raw: Bool = false) {
+        if let onPick { onPick(code); done(); return }
         board.setKeyEverywhere(layer: layer, row: row, col: col, code: raw ? code : board.stored(code))
         done()
     }
@@ -593,7 +695,7 @@ struct KeycodePicker: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
+                Text(title ?? "Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
                 Spacer()
                 Text("Now: \(board.label(current, layer: layer).main)").foregroundStyle(.secondary)
             }

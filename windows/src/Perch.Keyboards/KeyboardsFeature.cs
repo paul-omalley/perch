@@ -23,8 +23,14 @@ public sealed class KeyboardsFeature : IPerchFeature
         public string? Source { get; init; }
     }
 
+    /// <summary>A keyboard that answered as Vial and whose definition is being read from it: shown on Home with how far it has got.</summary>
+    private sealed record Reading(string Title, double Progress);
+
     private readonly object gate = new();
     private readonly Dictionary<string, Entry> entries = new();
+    /// <summary>Keyboards being asked whether they are Vial (by kind), so a second device change does not ask again.</summary>
+    private readonly HashSet<string> probing = new();
+    private readonly Dictionary<string, Reading> reading = new();
     private IPerchHost? host;
     private bool started;
 
@@ -104,9 +110,62 @@ public sealed class KeyboardsFeature : IPerchFeature
         foreach (var info in present)
         {
             var kind = ViaDefinitionImport.Kind(info.Vid, info.Pid);
-            lock (gate) { if (entries.ContainsKey(kind)) continue; }
+            lock (gate) { if (entries.ContainsKey(kind) || probing.Contains(kind)) continue; }
+            // Ask the keyboard whether it is Vial first (a read, off the UI thread): a Vial keyboard brings its own definition, which wins over any file.
+            var dataDir = host.DataDir;
+            lock (gate) probing.Add(kind);
+            Task.Run(() =>
+            {
+                VialProbeResult? result = null;
+                try
+                {
+                    var lastReported = -1.0;
+                    result = VialProbe.Run(info, dataDir,
+                        progress: p =>
+                        {
+                            if (p < 1 && p - lastReported < 0.1) return;
+                            lastReported = p;
+                            SetReading(kind, info, p);
+                        });
+                }
+                catch (Exception e) { Log.Warn("Keyboards: asking a keyboard whether it is Vial failed: " + e.Message); }
+                try { host?.RunOnUi(() => FinishProbe(info, kind, result)); }
+                catch (Exception e) { Log.Warn("Keyboards: could not finish setting up a keyboard: " + e.Message); }
+            });
+        }
+        if (changed) DevicesChanged?.Invoke();
+    }
+
+    private void SetReading(string kind, HidInfo info, double progress)
+    {
+        var title = !string.IsNullOrWhiteSpace(info.Product) ? info.Product!.Trim() : $"Keyboard {info.Id}";
+        lock (gate) reading[kind] = new Reading(title, progress);
+        try { host?.RunOnUi(() => { if (started) DevicesChanged?.Invoke(); }); }
+        catch (Exception e) { Log.Warn("Keyboards: could not show the reading progress: " + e.Message); }
+    }
+
+    /// <summary>On the UI thread: the Vial question is answered (or not). Build the keyboard's entry from it, or exactly as before Vial support if it was not Vial.</summary>
+    private void FinishProbe(HidInfo info, string kind, VialProbeResult? vial)
+    {
+        lock (gate) { probing.Remove(kind); reading.Remove(kind); }
+        if (host == null || !started) return;
+        // The keyboard may have been unplugged while it was being asked.
+        if (!HidWatcher.Instance.Snapshot.Any(h => h.Path.Equals(info.Path, StringComparison.OrdinalIgnoreCase))) { DevicesChanged?.Invoke(); return; }
+        lock (gate) { if (entries.ContainsKey(kind)) return; }
+        Entry entry;
+        if (vial != null)
+        {
+            var definition = vial.Definition.Via;
+            var title = ViaDefinitionImport.DisplayName(info.Vid, info.Pid, definition.Name);
+            DeviceKinds.RegisterTitle(kind, title);
+            var board = new KeyboardBoard(host, info, definition, vial.Source == VialProbeResult.FromCache ? "kept from the keyboard" : "read from the keyboard", kind, title,
+                new VialBoardInfo(vial.Identity, vial.Definition.Extras, vial.Counts, vial.Capabilities, vial.SupportedSettings));
+            entry = new Entry { Info = info, Kind = kind, Title = title, Source = "Vial", Board = board };
+            Log.Info($"Keyboards: found {title} ({info.Id}), a Vial keyboard, with the definition {vial.Source}");
+        }
+        else
+        {
             var found = KeyboardDefinitions.Find(host.DataDir, info.Vid, info.Pid);
-            Entry entry;
             if (found != null)
             {
                 var title = ViaDefinitionImport.DisplayName(info.Vid, info.Pid, found.Definition.Name);
@@ -121,10 +180,9 @@ public sealed class KeyboardsFeature : IPerchFeature
                 entry = new Entry { Info = info, Kind = kind, Title = title };
                 Log.Info($"Keyboards: found a VIA keyboard ({info.Id}, {title}) with no definition yet");
             }
-            lock (gate) entries[kind] = entry;
-            changed = true;
         }
-        if (changed) DevicesChanged?.Invoke();
+        lock (gate) entries[kind] = entry;
+        DevicesChanged?.Invoke();
     }
 
     /// <summary>A definition was supplied for a keyboard that was waiting for one: start it now.</summary>
@@ -140,13 +198,20 @@ public sealed class KeyboardsFeature : IPerchFeature
     {
         List<Entry> all;
         lock (gate) all = entries.Values.OrderBy(e => e.Title).ToList();
-        var present = all.Select(e => e.Kind).ToHashSet();
+        List<KeyValuePair<string, Reading>> busy;
+        lock (gate) busy = reading.ToList();
+        var present = all.Select(e => e.Kind).Concat(busy.Select(b => b.Key)).ToHashSet();
         var remembered = RememberedNotPresent(present);
-        return remembered.Concat(all.Select(e => new DeviceInfo
+        var inProgress = busy.Select(b => new DeviceInfo
+        {
+            Kind = b.Key, Title = b.Value.Title, Class = DeviceClass.Keyboard, Feature = Id,
+            Subtitle = "A Vial keyboard: reading its own key layout", Status = $"Reading its layout ({(int)(b.Value.Progress * 100)}%)", Tone = StatusTone.Neutral,
+        });
+        return remembered.Concat(inProgress).Concat(all.Select(e => new DeviceInfo
         {
             Kind = e.Kind, Title = e.Title, Class = DeviceClass.Keyboard, Feature = Id,
             PointerKind = ViaDefinitionImport.IdsOfKind(e.Kind) is { } ids ? ViaDefinitionImport.PointerKindFor(ids.VendorId, ids.ProductId) : null,
-            Subtitle = e.Board == null ? "A VIA keyboard that Perch has no key layout for yet" : "VIA keyboard over USB",
+            Subtitle = e.Board == null ? "A VIA keyboard that Perch has no key layout for yet" : e.Board.IsVial ? "Vial keyboard over USB" : "VIA keyboard over USB",
             Art = e.Board == null ? null : ArtFor(e.Board.Definition, e.Board),
             Notice = e.Board == null ? NoticeFor(e) : null,
             Status = e.Board == null ? "Needs a definition" : "Connected",
@@ -179,7 +244,7 @@ public sealed class KeyboardsFeature : IPerchFeature
         foreach (var (vid, pid) in KeyboardDefinitions.RememberedKeyboards(host.DataDir))
         {
             var kind = ViaDefinitionImport.Kind(vid, pid);
-            if (present.Contains(kind) || KeyboardDefinitions.Find(host.DataDir, vid, pid) is not { } found) continue;
+            if (present.Contains(kind) || KeyboardDefinitions.FindForDisplay(host.DataDir, vid, pid) is not { } found) continue;
             var title = ViaDefinitionImport.DisplayName(vid, pid, found.Definition.Name);
             DeviceKinds.RegisterTitle(kind, title);
             list.Add(new DeviceInfo
@@ -215,7 +280,7 @@ public sealed class KeyboardsFeature : IPerchFeature
         {
             // Not on a cable now: its last-known keys, read only, if Perch has read it before.
             if (ViaDefinitionImport.IdsOfKind(device.Kind) is { } ids && KeyboardDefinitions.LoadLastKeys(host.DataDir, ids.VendorId, ids.ProductId) is { } last
-                && KeyboardDefinitions.Find(host.DataDir, ids.VendorId, ids.ProductId) is { } located)
+                && KeyboardDefinitions.FindForDisplay(host.DataDir, ids.VendorId, ids.ProductId) is { } located)
                 yield return new LastKnownKeysPage(located.Definition, last, ids.VendorId);
             yield break;
         }
@@ -228,7 +293,21 @@ public sealed class KeyboardsFeature : IPerchFeature
         yield return new MacrosPage(entry.Board);
         // A board with no lighting or settings menus in its definition (a Keyball61 with no LEDs fitted) gets no empty Lighting page.
         if (entry.Board.Definition.Menus.Count > 0) yield return new LightingPage(entry.Board);
+        yield return new MatrixTesterPage(entry.Board);
+        // A Vial keyboard also gets its own settings page, and a page for each kind of dynamic entry it has any slots of (none are shown for a count of 0).
+        if (entry.Board.IsVial)
+        {
+            if (entry.Board.VialExtras!.Settings.Any(g => VialSettings.Drawable(g).Any())) yield return new VialSettingsPage(entry.Board);
+            if (entry.Board.HasAdvancedSettings) yield return new VialSettingsPage(entry.Board, advanced: true);
+            foreach (var kind in new[] { VialDynamicKind.TapDance, VialDynamicKind.Combo, VialDynamicKind.KeyOverride, VialDynamicKind.AltRepeat })
+                if (entry.Board.EntryCount(kind) > 0) yield return new VialEntriesPage(entry.Board, kind);
+        }
     }
 
-    public IEnumerable<PerchPage> GlobalPages() => Array.Empty<PerchPage>();
+    /// <summary>Two testers that are not about one keyboard: the key tester for any keyboard, and the typing test.</summary>
+    public IEnumerable<PerchPage> GlobalPages()
+    {
+        yield return new KeyTesterPage();
+        yield return new TypingTestPage(() => host?.DataDir);
+    }
 }

@@ -32,17 +32,63 @@ internal sealed class KeysPage : BoardPage
     public override int Order => 20;
     public override string? Subtitle => "Click a key to see what it does and change it.";
 
-    protected override void OnShown() { Board.EnsureLoaded(); }
+    private System.Windows.Threading.DispatcherTimer? lockTimer, batteryTimer;
+    private ProgressBar? unlockBar;
+    private (VialUnlockPhase Phase, bool? Unlocked, string? Failure) shownVial;
+
+    protected override void OnShown()
+    {
+        Board.EnsureLoaded();
+        // A Vial keyboard's lock state is read when the page opens (with the keys) and every 5 seconds while it stays open. Reading changes nothing.
+        lockTimer?.Stop();
+        if (!Board.IsVial) return;
+        lockTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        lockTimer.Tick += (_, _) => Board.RefreshLockState();
+        lockTimer.Start();
+        // An Ergohaven board's battery is read when the page opens and then every minute while it stays open.
+        batteryTimer?.Stop();
+        if (!Board.HasBattery) return;
+        batteryTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        batteryTimer.Tick += (_, _) => Board.RefreshBattery();
+        batteryTimer.Start();
+        Board.RefreshBattery();
+    }
+
+    protected override void OnClosed() { lockTimer?.Stop(); lockTimer = null; batteryTimer?.Stop(); batteryTimer = null; unlockBar = null; }
 
     protected override void OnResumed() { picking = false; message = null; }
 
-    protected override bool NeedsRedraw(BoardChange change) => change != BoardChange.Menus && change != BoardChange.Keychron && change != BoardChange.Firmware;
+    protected override bool NeedsRedraw(BoardChange change)
+    {
+        if (change == BoardChange.Vial)
+        {
+            // Each unlock poll only moves the bar; the page is drawn again when something it shows has changed.
+            var now = (Board.UnlockPhase, Board.Unlocked, Board.UnlockFailure);
+            if (now == shownVial && unlockBar != null) { unlockBar.Value = Board.UnlockProgress; return false; }
+            return true;
+        }
+        if (change is BoardChange.Settings or BoardChange.Entries) return false;
+        return change != BoardChange.Menus && change != BoardChange.Keychron && change != BoardChange.Firmware;
+    }
 
     private KeyLabel? LabelFor(ViaKey key)
     {
         var code = Board.Code(layer, key.Row, key.Col);
+        if (Board.NativeAt(layer, key.Row, key.Col) == null && hiddenOnDrawing.Contains((key.Row, key.Col)) && code != null)
+        {
+            // The trackball's own key: drawn where the option hides it, and said plainly to be the ball's tap.
+            var own = QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer));
+            return new KeyLabel(own.Main.Length == 0 ? "None" : own.Main, "Trackball tap", own.Kind);
+        }
+        if (Board.NativeAt(layer, key.Row, key.Col) != null) return new KeyLabel("Native", "RMK", KeyKind.Custom);
         return code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer));
     }
+
+    private HashSet<(int Row, int Col)> hiddenOnDrawing = new();
+
+    /// <summary>The keys the layout option in force hides: the trackball's tap key is drawn in place, the rest go in a strip under the drawing. All stay editable.</summary>
+    private List<HiddenKey> HiddenKeys() =>
+        Board.LayoutOptions.Count == Board.Definition.Labels.Count ? ViaHiddenKeys.Find(Board.Definition, Board.LayoutOptions, Board.VialExtras) : new List<HiddenKey>();
 
     private IReadOnlyList<string> CustomNames() => Board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
 
@@ -62,6 +108,7 @@ internal sealed class KeysPage : BoardPage
             parts.Add(element);
         }
         if (state.WriteBlockedReason != null) parts.Add(Ui.Notice(state.WriteBlockedReason + " The keys are shown, but nothing can be changed.", StatusTone.Warning));
+        if (Board.IsVial) parts.Add(VialStatus());
         if (KeyboardNotes.KeysNote(Board.VendorId, Board.ProductId) is { } about) parts.Add(Ui.Notice(about, StatusTone.Info));
         if (Board.HasOlderProtocol)
             parts.Add(Ui.Notice($"This keyboard uses an older version of VIA's protocol ({state.ProtocolVersion}). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.", StatusTone.Warning));
@@ -73,10 +120,16 @@ internal sealed class KeysPage : BoardPage
         parts.Add(Segmented(Enumerable.Range(0, state.LayerCount).Select(l => Board.LayerTitle(l)).ToList(), layer, l => { layer = l; Redraw(); }));
 
         var keys = Board.Definition.VisibleKeys(Board.LayoutOptions);
-        var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); }) { Selection = selected };
+        var hidden = HiddenKeys();
+        hiddenOnDrawing = hidden.Where(h => h.IsTrackball).Select(h => (h.Row, h.Col)).ToHashSet();
+        keys.AddRange(hidden.Where(h => h.IsTrackball).Select(h => h.Key));
+        var holding = Board.IsVial && Board.UnlockPhase is VialUnlockPhase.Started or VialUnlockPhase.Polling
+            ? Board.UnlockKeys.Select(k => (k.Row, k.Col)).ToHashSet() : null;
+        var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); }) { Selection = selected, Highlight = holding };
         canvas.Refresh();
         parts.Add(Ui.Card(canvas, 14).WithMargin(0, 0, 0, 18));
 
+        if (hidden.Any(h => !h.IsTrackball)) parts.Add(HiddenStrip(hidden.Where(h => !h.IsTrackball).ToList()));
         if (Board.Definition.EncoderCount > 0) parts.Add(Knobs());
         parts.Add(Inspector());
         if (picking && selected != null) parts.Add(Picker());
@@ -85,6 +138,93 @@ internal sealed class KeysPage : BoardPage
         parts.Add(SavedLayoutsSection());
 
         return Ui.ScrollPage(header, parts.ToArray());
+    }
+
+    // ---- keys the layout option hides
+
+    private UIElement HiddenStrip(List<HiddenKey> keys)
+    {
+        var wrap = new WrapPanel();
+        foreach (var h in keys)
+        {
+            var row = h.Row; var col = h.Col;
+            var l = Board.Code(layer, row, col) is { } c ? QmkKeycode.Label(Board.Shown(c), CustomNames(), Board.NamingForLayer(layer)).Main : "?";
+            var b = new Wpf.Ui.Controls.Button
+            {
+                Content = $"{h.Title}: {(l.Length == 0 ? "None" : l)}", Margin = new Thickness(0, 0, 6, 6),
+                Appearance = selected is { } s && s.Row == row && s.Col == col ? ControlAppearance.Primary : ControlAppearance.Secondary,
+            };
+            b.Click += (_, _) => { selected = (row, col); picking = true; Redraw(); };
+            wrap.Children.Add(b);
+        }
+        return Ui.Section("Not drawn with this layout", "These keys exist on the keyboard but this layout option does not draw them. They can still be changed.", wrap).WithMargin(0, 0, 0, 4);
+    }
+
+    // ---- Vial: the lock
+
+    private UIElement VialStatus()
+    {
+        shownVial = (Board.UnlockPhase, Board.Unlocked, Board.UnlockFailure);
+        unlockBar = null;
+        var extras = Board.VialExtras;
+        var firmware = extras?.FirmwareText ?? "firmware not named";
+        var lockText = Board.Unlocked switch { true => "Unlocked", false => "Locked", _ => "Lock state not known yet" };
+        var rows = new List<UIElement>
+        {
+            Ui.Text($"Vial {Board.VialProtocol}, {firmware}", 14),
+            Ui.Text(lockText, 20, FontWeights.SemiBold).WithMargin(0, 4, 0, 0),
+        };
+        if (Board.HasBattery) rows.Add(BatteryRow());
+        if (Board.Capabilities is { } caps && caps != ErgohavenCapabilities.None)
+            rows.Add(Ui.Caption("Firmware features: " + VialErgohaven.CapabilityText(caps) + ".").WithMargin(0, 4, 0, 0));
+        var phase = Board.UnlockPhase;
+        if (phase is VialUnlockPhase.Started or VialUnlockPhase.Polling)
+        {
+            var keys = Board.UnlockKeys;
+            rows.Add(Ui.Text(keys.Count > 0
+                ? "Hold these keys on the keyboard until the bar fills: " + string.Join(" and ", keys.Select(k => k.ToString())) + ". They are marked in orange below."
+                : "Hold the keyboard's unlock keys until the bar fills.", 13).WithMargin(0, 8, 0, 0));
+            var bar = new ProgressBar { Minimum = 0, Maximum = 1, Value = Board.UnlockProgress, Height = 6, Margin = new Thickness(0, 8, 0, 0) };
+            unlockBar = bar;
+            rows.Add(bar);
+            rows.Add(Ui.ButtonFor("Cancel", () => Board.CancelUnlock()).WithMargin(0, 10, 0, 0));
+        }
+        else
+        {
+            if (phase == VialUnlockPhase.Failed && Board.UnlockFailure is { } why) rows.Add(Ui.Notice(why, StatusTone.Warning).WithMargin(0, 8, 0, 0));
+            if (Board.Unlocked == true)
+            {
+                rows.Add(Ui.Caption("Changes to the keys are allowed while it is unlocked. Lock it again when you are done.").WithMargin(0, 6, 0, 0));
+                rows.Add(Ui.ButtonFor("Lock", () => Board.LockKeyboard(), SymbolRegular.LockClosed24).WithMargin(0, 10, 0, 0));
+            }
+            else
+            {
+                var keys = Board.UnlockKeys;
+                rows.Add(Ui.Caption("The keyboard is locked, so Perch can show its keys but not change them. Press Unlock, then hold the keys it shows on the keyboard."
+                    + (keys.Count > 0 ? " (For this keyboard: " + string.Join(" and ", keys.Select(k => k.ToString())) + ".)" : "")).WithMargin(0, 6, 0, 0));
+                rows.Add(Ui.ButtonFor("Unlock", () => Board.StartUnlock(), SymbolRegular.LockOpen24, accent: true).WithMargin(0, 10, 0, 0));
+            }
+        }
+        return Ui.Section("Vial", null, rows.ToArray());
+    }
+
+    /// <summary>One small indicator per half: a bar and the percent. A half that is not reporting says so.</summary>
+    private UIElement BatteryRow()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        void Half(string name, int? percent)
+        {
+            var cell = new StackPanel { Margin = new Thickness(0, 0, 22, 0) };
+            cell.Children.Add(Ui.Caption(name + ": " + (percent is int p ? p + "%" : Board.Battery == null ? "reading..." : "not reporting")));
+            var bar = new ProgressBar { Minimum = 0, Maximum = 100, Value = percent ?? 0, Width = 90, Height = 6, Margin = new Thickness(0, 3, 0, 0), HorizontalAlignment = HorizontalAlignment.Left };
+            System.Windows.Automation.AutomationProperties.SetName(bar, $"{name} battery");
+            cell.Children.Add(bar);
+            row.Children.Add(cell);
+        }
+        var b = Board.Battery;
+        Half("Left half", b?.LeftPercent);
+        Half("Right half", b?.RightPercent);
+        return row;
     }
 
     // ---- the Windows / macOS switch
@@ -180,6 +320,7 @@ internal sealed class KeysPage : BoardPage
         var left = new StackPanel();
         left.Children.Add(Ui.Caption($"Layer {layer}, {PlaceText(s.Row, s.Col)}"));
         left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, Board.NamingForLayer(layer)), 14).WithMargin(0, 3, 0, 0));
+        if (Board.NativeAt(layer, s.Row, s.Col) is { } native) left.Children.Add(Ui.Caption(VialErgohaven.Describe(native)).WithMargin(0, 3, 0, 0));
         left.Children.Add(Ui.Caption($"Stored as keycode 0x{code:X4}" + (Board.Shown(code) != code ? $", sent as 0x{Board.Shown(code):X4} while the switch is at macOS" : "")).WithMargin(0, 3, 0, 0));
         var name = Ui.Text(label.Sub is { Length: > 0 } ? $"{label.Main} ({label.Sub})" : label.Main.Length == 0 ? "None" : label.Main, 20, FontWeights.SemiBold, wrap: false);
         name.VerticalAlignment = VerticalAlignment.Center;

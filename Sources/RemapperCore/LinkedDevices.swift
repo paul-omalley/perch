@@ -6,6 +6,12 @@ public enum DevicePage: String, CaseIterable, Identifiable, Sendable {
     case settings, buttons, effects
     /// A keyboard's pages.
     case keys, macros, menus
+    /// A Vial keyboard's own settings (from its definition), and its tap dance, combo, key override and alt repeat slots.
+    case vialSettings, dynamicEntries
+    /// Vial's standard QMK settings (auto shift, tap-hold, combo term and so on), for those the keyboard reports.
+    case vialAdvanced
+    /// Tests that watch the keyboard: the matrix tester of a Vial or VIA keyboard.
+    case keyTester
     /// Every device has a history of its settings.
     case history
     /// The trackpad's gestures and what each does.
@@ -65,14 +71,18 @@ public enum LinkedDevices {
     }
 
     /// The pages in the sidebar for a device. A keyboard with a trackball gets its mouse pages in a second group.
-    public static func sections(for kind: DeviceKind, keyboardHasMenus: Bool) -> [WorkspaceSection] {
+    public static func sections(for kind: DeviceKind, keyboardHasMenus: Bool, vialSettings: Bool = false, dynamicEntries: Bool = false, vialAdvanced: Bool = false) -> [WorkspaceSection] {
         if kind.isTrackpad { return [WorkspaceSection(heading: nil, pages: [.trackpad, .effects])] }
         guard kind.isKeyboard else {
             return [WorkspaceSection(heading: nil, pages: [.settings, .buttons, .effects, .health, .history])]
         }
         // Lighting and settings only if the keyboard's definition has menus Perch can show.
-        let keyboardPages: [DevicePage] = keyboardHasMenus ? [.keys, .macros, .menus, .firmware, .health, .history]
-                                                           : [.keys, .macros, .firmware, .health, .history]
+        var keyboardPages: [DevicePage] = [.keys, .macros]
+        if dynamicEntries { keyboardPages.append(.dynamicEntries) }
+        if vialSettings { keyboardPages.append(.vialSettings) }
+        if vialAdvanced { keyboardPages.append(.vialAdvanced) }
+        if keyboardHasMenus { keyboardPages.append(.menus) }
+        keyboardPages += [.keyTester, .firmware, .health, .history]
         var sections = [WorkspaceSection(heading: nil, pages: keyboardPages)]
         if trackball(of: kind) != nil {
             sections.append(WorkspaceSection(heading: trackballHeading, pages: [.settings, .buttons, .effects, .trackballHealth, .trackballHistory]))
@@ -81,8 +91,8 @@ public enum LinkedDevices {
     }
 
     /// Every page a device has, in sidebar order.
-    public static func pages(for kind: DeviceKind, keyboardHasMenus: Bool) -> [DevicePage] {
-        sections(for: kind, keyboardHasMenus: keyboardHasMenus).flatMap(\.pages)
+    public static func pages(for kind: DeviceKind, keyboardHasMenus: Bool, vialSettings: Bool = false, dynamicEntries: Bool = false, vialAdvanced: Bool = false) -> [DevicePage] {
+        sections(for: kind, keyboardHasMenus: keyboardHasMenus, vialSettings: vialSettings, dynamicEntries: dynamicEntries, vialAdvanced: vialAdvanced).flatMap(\.pages)
     }
 
     public static let trackballHeading = "Trackball"

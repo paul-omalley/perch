@@ -75,9 +75,17 @@ struct LinkedDevicesTests {
 
     @Test func aPlainKeyboardKeepsItsPages() {
         let plain = LinkedDevices.sections(for: alice, keyboardHasMenus: false)
-        #expect(plain == [WorkspaceSection(heading: nil, pages: [.keys, .macros, .firmware, .health, .history])])
+        #expect(plain == [WorkspaceSection(heading: nil, pages: [.keys, .macros, .keyTester, .firmware, .health, .history])])
         let lit = LinkedDevices.sections(for: alice, keyboardHasMenus: true)
-        #expect(lit == [WorkspaceSection(heading: nil, pages: [.keys, .macros, .menus, .firmware, .health, .history])])
+        #expect(lit == [WorkspaceSection(heading: nil, pages: [.keys, .macros, .menus, .keyTester, .firmware, .health, .history])])
+    }
+
+    @Test func aVialKeyboardGetsItsSettingsAndDynamicPages() {
+        #expect(LinkedDevices.pages(for: alice, keyboardHasMenus: false, vialSettings: true, dynamicEntries: true, vialAdvanced: true) == [.keys, .macros, .dynamicEntries, .vialSettings, .vialAdvanced, .keyTester, .firmware, .health, .history])
+        #expect(LinkedDevices.pages(for: alice, keyboardHasMenus: false, vialSettings: true) == [.keys, .macros, .vialSettings, .keyTester, .firmware, .health, .history])
+        #expect(LinkedDevices.pages(for: alice, keyboardHasMenus: false, dynamicEntries: true) == [.keys, .macros, .dynamicEntries, .keyTester, .firmware, .health, .history])
+        // A mouse never gets them.
+        #expect(LinkedDevices.pages(for: .istPro, keyboardHasMenus: false, vialSettings: true, dynamicEntries: true) == [.settings, .buttons, .effects, .health, .history])
     }
 
     @Test func aMouseAndTheTrackpadKeepTheirPages() {
@@ -89,7 +97,7 @@ struct LinkedDevicesTests {
     @Test func theKeyballHasTheKeyboardPagesThenATrackballGroup() {
         let sections = LinkedDevices.sections(for: board, keyboardHasMenus: false)
         #expect(sections.count == 2)
-        #expect(sections[0] == WorkspaceSection(heading: nil, pages: [.keys, .macros, .firmware, .health, .history]))
+        #expect(sections[0] == WorkspaceSection(heading: nil, pages: [.keys, .macros, .keyTester, .firmware, .health, .history]))
         #expect(sections[1] == WorkspaceSection(heading: "Trackball", pages: [.settings, .buttons, .effects, .trackballHealth, .trackballHistory]))
         // Every page is in the sidebar once, so a selection is never ambiguous.
         let all = LinkedDevices.pages(for: board, keyboardHasMenus: true)
@@ -104,7 +112,7 @@ struct LinkedDevicesTests {
             #expect(LinkedDevices.target(of: page, in: board) == ball)
             #expect(LinkedDevices.isTrackballPage(page, in: board))
         }
-        for page: DevicePage in [.keys, .macros, .menus, .firmware, .health, .history] {
+        for page: DevicePage in [.keys, .macros, .menus, .keyTester, .firmware, .health, .history] {
             #expect(LinkedDevices.target(of: page, in: board) == board)
             #expect(!LinkedDevices.isTrackballPage(page, in: board))
         }

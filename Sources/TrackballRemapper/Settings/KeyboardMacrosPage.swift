@@ -55,6 +55,8 @@ private struct BoardMacros: View {
                     if board.loading { ProgressView(value: board.progress).frame(width: 120) }
                 }
                 if let problem = board.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
+                if board.isVial { VialStatusCard(board: board) }
+                if let block = board.macroEditingBlock { Label(block, systemImage: "info.circle").foregroundStyle(.secondary) }
                 if (board.macroCount == 0 || board.macroBufferSize == 0), !board.loading, board.problem == nil {
                     Label("This keyboard reported no macro memory (\(board.macroCount) macros, \(board.macroBufferSize) bytes), so Perch cannot edit macros on it. Its firmware may have been built without them, or it did not answer that question.",
                           systemImage: "info.circle").foregroundStyle(.secondary)
@@ -163,9 +165,10 @@ private struct BoardMacros: View {
             HStack {
                 Button("Save to Keyboard") { save() }
                     .buttonStyle(.borderedProminent)
-                    .disabled(!dirty || !fits || board.macrosSaving)
+                    .disabled(!dirty || !fits || board.macrosSaving || board.macroEditingBlock != nil || board.writesAreLocked)
                 Button("Revert") { syncFromBoard(); message = nil }.disabled(!dirty)
                 if board.macrosSaving { ProgressView().controlSize(.small) }
+                if board.writesAreLocked { Text("Unlock the keyboard first.").perchFont(.caption).foregroundStyle(.orange) }
                 if !fits { Text("Too big for the keyboard's macro memory, or it holds text the keyboard cannot type.")
                     .perchFont(.caption).foregroundStyle(.orange) }
                 else if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }

@@ -77,6 +77,21 @@ internal static class Program
             return 0;
         }
 
+        // Read-only check of Vial support on a real keyboard: --vial-check <prefix> writes <prefix>-report.txt (see Perch.Keyboards.VialSelfCheck). Add --quiet for no message box.
+        var vialCheck = Array.IndexOf(args, "--vial-check");
+        if (vialCheck >= 0)
+        {
+            var prefix = vialCheck + 1 < args.Length && !args[vialCheck + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[vialCheck + 1]
+                : Path.Combine(Paths.LogDir, "vial-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var result = Perch.Keyboards.VialSelfCheck.Run(prefix, out var reportPath);
+            Log.Info($"Vial check finished with code {result}: {reportPath}");
+            if (!args.Contains("--quiet"))
+                System.Windows.MessageBox.Show((result == 0 ? "Report written to:\n" : result == 1 ? "No Vial keyboard answered. Report written to:\n" : "The check had a problem. Report written to:\n") + reportPath,
+                    "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return result;
+        }
+
         // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.
         var link = FindLink(args);
         if (link != null && AutomationService.TryForward(link)) return 0;

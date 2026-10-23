@@ -265,6 +265,8 @@ internal sealed class HubPage : PerchPage
                     ("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
                     ("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
                     ("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
+                    ("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
+                    ("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing"),
                     ("Automation", "Stream Deck, Power Automate, scripts and links", SymbolRegular.Flash24, "automation"),
                     ("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup"),
                     ("Perch settings", "Startup, appearance and permissions", SymbolRegular.Settings24, "general")));
