@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using Microsoft.Win32;
 using Perch.Keyboards.Core;
 using Perch.Platform;
 using Perch.Platform.Features;
@@ -86,37 +85,19 @@ internal sealed class DefinitionPage : PerchPage
 
     private void LoadFile()
     {
-        var dialog = new OpenFileDialog { Filter = "VIA definition (*.json)|*.json|All files (*.*)|*.*", Title = "Choose the keyboard's definition" };
-        if (dialog.ShowDialog() != true) return;
-        try { Keep(File.ReadAllBytes(dialog.FileName)); }
-        catch (Exception e) { Say("Could not read that file: " + e.Message, StatusTone.Bad); }
+        if (DefinitionInstall.ChooseFile(feature, context!.Host.DataDir, info, title) is { } outcome) Show(outcome);
     }
 
-    private void Keep(byte[] json)
+    private void Show(DefinitionInstall.Outcome outcome)
     {
-        try
+        Say(outcome.Message, outcome.Tone);
+        if (!outcome.Saved) return;
+        // The sidebar is rebuilt for the new keyboard first; then this goes to its Keys page.
+        var go = context!.Navigate;
+        Application.Current?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
         {
-            var confirmed = false;
-            if (DefinitionLocator.IsUnidentified(json))
-            {
-                // A file that does not say which keyboard it is for cannot be checked, so the person has to say it is the right one.
-                if (!Confirm("This definition does not say which keyboard it is for",
-                        $"It has no USB ids, so Perch cannot check it belongs to {title} ({info.Id}). Only use it if you are sure it is this keyboard's file; "
-                        + "a wrong one would show and write the wrong keys.", "Use it")) { Say("Nothing was saved.", StatusTone.Info); return; }
-                confirmed = true;
-            }
-            KeyboardDefinitions.Install(context!.Host.DataDir, json, info.Vid, info.Pid, confirmed);
-            Say("Saved. The keyboard's pages are ready.", StatusTone.Good);
-            feature.DefinitionAdded(info.Vid, info.Pid);
-            // The sidebar is rebuilt for the new keyboard first; then this goes to its Keys page.
-            var go = context.Navigate;
-            Application.Current?.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
-            {
-                try { go("keyboards.keys"); } catch (Exception e) { Log.Warn("Could not open the Keys page: " + e.Message); }
-            });
-        }
-        catch (InvalidDataException e) { Say(e.Message, StatusTone.Bad); }
-        catch (Exception e) { Say("Could not save the definition: " + e.Message, StatusTone.Bad); }
+            try { go("keyboards.keys"); } catch (Exception e) { Log.Warn("Could not open the Keys page: " + e.Message); }
+        });
     }
 
     private async void Find()
@@ -126,19 +107,8 @@ internal sealed class DefinitionPage : PerchPage
         search = new CancellationTokenSource();
         var token = search.Token;
         Redraw();
-        try
-        {
-            var data = await DefinitionFinder.FindAsync(title, info.Manufacturer?.Trim() ?? "", info.Vid, info.Pid, token);
-            busy = false;
-            Keep(data);
-        }
-        catch (OperationCanceledException) { busy = false; }
-        catch (DefinitionFinder.NotFound e) { busy = false; Say(e.Message, StatusTone.Warning); }
-        catch (Exception e)
-        {
-            busy = false;
-            Log.Warn("Looking up a keyboard definition failed: " + e.Message);
-            Say("Could not look it up (" + e.Message + "). Check the internet connection, or load the file instead.", StatusTone.Bad);
-        }
+        var outcome = await DefinitionInstall.FindAsync(feature, context!.Host.DataDir, info, title, token);
+        busy = false;
+        if (outcome != null) Show(outcome); else Redraw();
     }
 }

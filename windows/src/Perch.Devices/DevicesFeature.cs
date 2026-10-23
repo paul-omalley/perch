@@ -1,4 +1,5 @@
 using Perch.Core.Config;
+using Perch.Core.Devices;
 using Perch.Devices.Core;
 using Perch.Platform;
 using Perch.Platform.Features;
@@ -11,7 +12,7 @@ namespace Perch.Devices;
 /// Finds them from the HID list the app already keeps, remembers the ones it has seen, and offers their Settings pages.
 /// The one thing it writes to hardware is the IST Pro's resolution stages, and only when the person changes them.
 /// </summary>
-public sealed class DevicesFeature : IPerchFeature
+public sealed class DevicesFeature : IPerchFeature, IHiddenDevices
 {
     public string Id => "devices";
     public event Action? DevicesChanged;
@@ -27,6 +28,7 @@ public sealed class DevicesFeature : IPerchFeature
     private IReadOnlyList<PlannedDevice> plan = Array.Empty<PlannedDevice>();
     private IReadOnlyList<HidInterface> lastInterfaces = Array.Empty<HidInterface>();   // under gate: what the plan was made from
     private bool stopped;
+    private readonly HashSet<string> newKinds = new();       // under gate: mice added this run that the person has not dealt with yet
 
     internal IstProLink Link { get; } = new();
     internal ElecomCatalog Catalog => catalog;
@@ -90,7 +92,13 @@ public sealed class DevicesFeature : IPerchFeature
                 var interfaces = snapshot.Select(ToInterface).ToList();
                 IReadOnlyList<PlannedDevice> planned;
                 bool changed;
-                lock (gate) { lastInterfaces = interfaces; planned = DevicePlanner.Plan(interfaces, registry, catalog, out changed); }
+                lock (gate)
+                {
+                    lastInterfaces = interfaces;
+                    var before = registry.Order.ToHashSet();
+                    planned = DevicePlanner.Plan(interfaces, registry, catalog, out changed);
+                    foreach (var k in registry.Order) if (!before.Contains(k) && !registry.IsIgnored(k)) newKinds.Add(k);       // a mouse seen for the first time
+                }
                 if (changed) SaveRegistry();
                 foreach (var d in planned)
                 {
@@ -154,7 +162,44 @@ public sealed class DevicesFeature : IPerchFeature
         {
             Kind = d.Kind, Title = d.Title, Class = DeviceClass.Mouse, Subtitle = d.Subtitle, Feature = Id,
             Status = d.Connected ? "Connected" : "Not connected", Tone = d.Connected ? StatusTone.Good : StatusTone.Neutral,
+            Notice = d.Connected && d.What == PlannedKind.OtherMouse ? NoticeFor(d.Kind) : null,
         }).ToList();
+    }
+
+    /// <summary>The "new mouse found" card for a mouse added this run that has not been dealt with, or null.</summary>
+    private DeviceNotice? NoticeFor(string kind)
+    {
+        MouseTraits? traits;
+        lock (gate) { if (!newKinds.Contains(kind)) return null; traits = registry.Get(kind); }
+        if (traits == null) return null;
+        return new DeviceNotice
+        {
+            Heading = DeviceNoticeText.NewMouseHeading + ": " + traits.Name,
+            Body = DeviceNoticeText.MouseBody(traits.Maker, traits.ButtonCount, traits.HasScrollWheel),
+            Actions = new[]
+            {
+                new DeviceNoticeAction { Title = "Ignore", Run = () => { Hide(kind); Dismiss(kind); return Task.FromResult<string?>(null); } },
+                new DeviceNoticeAction { Title = "Not now", Run = () => { Dismiss(kind); return Task.FromResult<string?>(null); } },
+                new DeviceNoticeAction { Title = "Set up...", Accent = true, OpensDevice = true, Run = () => { Dismiss(kind); return Task.FromResult<string?>(null); } },
+            },
+        };
+    }
+
+    private void Dismiss(string kind)
+    {
+        lock (gate) newKinds.Remove(kind);
+        DevicesChanged?.Invoke();
+    }
+
+    /// <summary>How many mice the person has hidden.</summary>
+    public int HiddenCount { get { lock (gate) return registry.Ignored.Count; } }
+
+    /// <summary>Bring every hidden mouse back.</summary>
+    public void ShowHiddenAgain()
+    {
+        List<string> hidden;
+        lock (gate) hidden = registry.Ignored.ToList();
+        foreach (var k in hidden) Show(k);
     }
 
     internal PlannedDevice? Find(string kind)

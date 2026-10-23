@@ -148,9 +148,27 @@ public sealed class KeyboardsFeature : IPerchFeature
             PointerKind = ViaDefinitionImport.IdsOfKind(e.Kind) is { } ids ? ViaDefinitionImport.PointerKindFor(ids.VendorId, ids.ProductId) : null,
             Subtitle = e.Board == null ? "A VIA keyboard that Perch has no key layout for yet" : "VIA keyboard over USB",
             Art = e.Board == null ? null : ArtFor(e.Board.Definition, e.Board),
+            Notice = e.Board == null ? NoticeFor(e) : null,
             Status = e.Board == null ? "Needs a definition" : "Connected",
             Tone = e.Board == null ? StatusTone.Warning : StatusTone.Good,
         })).ToList();
+    }
+
+    /// <summary>The "new keyboard found" card for a keyboard with no key layout: choose a file or look it up, the same two things its Key layout page does.</summary>
+    private DeviceNotice? NoticeFor(Entry e)
+    {
+        if (host == null) return null;
+        var dataDir = host.DataDir;
+        return new DeviceNotice
+        {
+            Heading = Perch.Core.Devices.DeviceNoticeText.NewKeyboardHeading + ": " + e.Title,
+            Body = Perch.Core.Devices.DeviceNoticeText.KeyboardBody,
+            Actions = new[]
+            {
+                new DeviceNoticeAction { Title = "Choose file...", Run = () => Task.FromResult(DefinitionInstall.ChooseFile(this, dataDir, e.Info, e.Title)?.Message) },
+                new DeviceNoticeAction { Title = "Find online", Accent = true, Run = async () => (await DefinitionInstall.FindAsync(this, dataDir, e.Info, e.Title, CancellationToken.None))?.Message },
+            },
+        };
     }
 
     /// <summary>Keyboards read before that are not on a cable now (on Bluetooth, or unplugged): listed so their last-known keys can still be looked at.</summary>

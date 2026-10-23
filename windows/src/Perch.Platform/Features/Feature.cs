@@ -36,6 +36,35 @@ public sealed class DeviceInfo
     /// Called on the UI thread, so keep it cheap. Colours must come from theme resources so it works in light and dark.
     /// </summary>
     public Func<double, System.Windows.FrameworkElement?>? Art { get; init; }
+    /// <summary>A card Home shows because this device has just been found and wants a decision ("New mouse found", "New keyboard found"), or null.</summary>
+    public DeviceNotice? Notice { get; init; }
+}
+
+/// <summary>A prompt about a device that has just turned up. Home shows it as a card with these buttons, and shows nothing when no device has one.</summary>
+public sealed class DeviceNotice
+{
+    public required string Heading { get; init; }
+    public required string Body { get; init; }
+    public required IReadOnlyList<DeviceNoticeAction> Actions { get; init; }
+}
+
+/// <summary>One button on a <see cref="DeviceNotice"/>.</summary>
+public sealed class DeviceNoticeAction
+{
+    public required string Title { get; init; }
+    /// <summary>The main button of the card.</summary>
+    public bool Accent { get; init; }
+    /// <summary>The button opens the device's own pages (Home does that), after <see cref="Run"/>.</summary>
+    public bool OpensDevice { get; init; }
+    /// <summary>What the button does. Runs on the UI thread; returns a line to show on the card afterwards (a problem, or what was saved), or null.</summary>
+    public required Func<Task<string?>> Run { get; init; }
+}
+
+/// <summary>A feature that can hide devices the person did not want, and bring them back ("N ignored devices: offer again").</summary>
+public interface IHiddenDevices
+{
+    int HiddenCount { get; }
+    void ShowHiddenAgain();
 }
 
 /// <summary>What a page is told when it is built.</summary>

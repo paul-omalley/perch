@@ -22,6 +22,7 @@ internal sealed class HomePage : PerchPage
     private readonly Action<DeviceInfo> select;
     private DispatcherTimer? timer;
     private Action? refresh;
+    private DeviceNoticePanel? notices;
 
     public HomePage(FeatureHost features, Action<DeviceInfo> select) { this.features = features; this.select = select; }
 
@@ -45,6 +46,10 @@ internal sealed class HomePage : PerchPage
         var elecom = ((Engine.PerchEngine)host).ElecomStatus;
         if (elecom.Contains("Mouse Assistant is running"))
             content.Add(Ui.Notice(elecom, StatusTone.Warning));
+
+        // A new mouse or keyboard that wants a decision: shown here so it is not missed, and gone when there is none.
+        notices = new DeviceNoticePanel(select);
+        content.Add(notices.Root);
 
         // Quick switches: one click, no page.
         var switches = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
@@ -104,6 +109,7 @@ internal sealed class HomePage : PerchPage
             sharedStatus.Text = $"{macros} macro{(macros == 1 ? "" : "s")} · Automation {(AppearanceSettings.AutomationEnabled ? "on" : "off")}";
 
             var devices = features.Devices();
+            notices?.Update(devices);
             var connected = devices.Where(Connected).OrderBy(d => d.Class).ThenBy(d => d.Title).ToList();
             var away = devices.Count - connected.Count;
             devicesStatus.Text = devices.Count == 0 ? "No devices yet" : $"{connected.Count} connected" + (away > 0 ? $", {away} not connected" : "");
@@ -136,7 +142,7 @@ internal sealed class HomePage : PerchPage
 
     public override void Closed()
     {
-        timer?.Stop(); timer = null; refresh = null;
+        timer?.Stop(); timer = null; refresh = null; notices = null;
     }
 
     /// <summary>Whether a device is connected now (its status chip is green).</summary>
@@ -199,9 +205,26 @@ internal sealed class HubPage : PerchPage
         this.id = id; this.title = title; this.detail = detail; this.features = features; this.select = select;
     }
 
+    private DeviceNoticePanel? notices;
+    private StackPanel? devicesTop;
+    private Wpf.Ui.Controls.Button? ignoredLink;
+    private DispatcherTimer? topTimer;
+
     public override string Id => id;
     public override string Title => title;
     public override SymbolRegular Icon => SymbolRegular.Home24;
+
+    /// <summary>Keep the new-device prompts and the "ignored devices: offer again" link at the top of Your devices up to date.</summary>
+    private void RefreshTop()
+    {
+        notices?.Update(features.Devices());
+        if (ignoredLink == null) return;
+        var hidden = features.HiddenDeviceCount();
+        ignoredLink.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (hidden > 0) ignoredLink.Content = Perch.Core.Devices.DeviceNoticeText.IgnoredLink(hidden);
+    }
+
+    public override void Closed() { topTimer?.Stop(); topTimer = null; notices = null; devicesTop = null; ignoredLink = null; }
 
     /// <summary>The name a tool page's way-back button shows for a hub.</summary>
     public static string NameOf(string hubId) => hubId switch { Presenting => "Presenting", Shared => "Shared settings", Devices => "Your devices", _ => "Home" };
@@ -243,6 +266,18 @@ internal sealed class HubPage : PerchPage
                     ("Perch settings", "Startup, appearance and permissions", SymbolRegular.Settings24, "general")));
                 break;
             default:
+                devicesTop = new StackPanel();
+                notices = new DeviceNoticePanel(select);
+                devicesTop.Children.Add(notices.Root);
+                ignoredLink = new Wpf.Ui.Controls.Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(2, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
+                ignoredLink.Click += (_, _) => { features.ShowHiddenDevicesAgain(); RefreshTop(); };
+                devicesTop.Children.Add(ignoredLink);
+                content.Add(devicesTop);
+                RefreshTop();
+                topTimer?.Stop();
+                topTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                topTimer.Tick += (_, _) => { try { RefreshTop(); } catch (Exception e) { Log.Warn("Devices hub refresh: " + e.Message); } };
+                topTimer.Start();
                 content.AddRange(DeviceSections());
                 break;
         }

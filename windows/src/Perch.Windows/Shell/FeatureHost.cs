@@ -80,12 +80,21 @@ internal sealed class FeatureHost
         return linked.Count == 0 ? all : all.Where(d => !linked.Contains(d.Kind)).ToList();
     }
 
+    /// <summary>How many devices the person has hidden, across the features that can hide them.</summary>
+    public int HiddenDeviceCount() => features.OfType<IHiddenDevices>().Sum(f => { try { return f.HiddenCount; } catch { return 0; } });
+
+    /// <summary>Offer every hidden device again.</summary>
+    public void ShowHiddenDevicesAgain()
+    {
+        foreach (var f in features.OfType<IHiddenDevices>()) { try { f.ShowHiddenAgain(); } catch (Exception e) { Log.Warn("Could not show hidden devices again: " + e.Message); } }
+    }
+
     private IReadOnlyList<DeviceInfo> Collect()
     {
         var all = new List<DeviceInfo>();
         foreach (var f in features)
         {
-            try { all.AddRange(f.Devices().Select(d => d.Feature == "" ? new DeviceInfo { Kind = d.Kind, Title = d.Title, Class = d.Class, Subtitle = d.Subtitle, Status = d.Status, Tone = d.Tone, Feature = f.Id } : d)); }
+            try { all.AddRange(f.Devices().Select(d => d.Feature == "" ? new DeviceInfo { Kind = d.Kind, Title = d.Title, Class = d.Class, Subtitle = d.Subtitle, Status = d.Status, Tone = d.Tone, Feature = f.Id, Notice = d.Notice } : d)); }
             catch (Exception e) { Log.Warn($"Feature {f.Id} could not list devices: {e.Message}"); }
         }
         return all;
