@@ -136,6 +136,10 @@ final class KeystrokeService {
 
     private func play(_ code: Int, down: Bool) {
         guard settings.soundEnabled, down || settings.keyUpSounds else { return }
+        if settings.returnBell, KeyboardSoundPacks.isReturnKey(code), KeySoundPlayer.shared.hasBell {
+            KeySoundPlayer.shared.playBell(down: down, volume: settings.soundVolume)            // the bell takes the place of Return's usual sound
+            return
+        }
         KeySoundPlayer.shared.play(keyCode: code, down: down, volume: settings.soundVolume, spread: settings.soundSpread)
     }
 

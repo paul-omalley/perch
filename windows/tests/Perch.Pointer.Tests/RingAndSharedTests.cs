@@ -360,3 +360,70 @@ public class LensShapeTests
         Assert.Null(LensShape.Circle.Outline());
     }
 }
+
+
+public class KeystrokesSwitchOnTests
+{
+    [Fact]
+    public void BothPartsOffComeBackOn()
+    {
+        var on = new KeystrokeSettings { Enabled = false, ShowKeys = false, SoundEnabled = false }.SwitchedOn();
+        Assert.True(on.Enabled && on.ShowKeys && on.SoundEnabled);
+    }
+
+    [Fact]
+    public void APartThatIsStillOnIsLeftAlone()
+    {
+        var silent = new KeystrokeSettings { Enabled = false, ShowKeys = true, SoundEnabled = false }.SwitchedOn();
+        Assert.True(silent.Enabled && silent.ShowKeys && !silent.SoundEnabled);
+        var keysOff = new KeystrokeSettings { Enabled = false, ShowKeys = false, SoundEnabled = true }.SwitchedOn();
+        Assert.True(keysOff.Enabled && !keysOff.ShowKeys && keysOff.SoundEnabled);
+    }
+
+    [Fact]
+    public void AlreadyOnChangesNothing()
+    {
+        var s = new KeystrokeSettings { Enabled = true };
+        var on = s.SwitchedOn();
+        Assert.True(on.Enabled);
+        Assert.Equal(s.ShowKeys, on.ShowKeys);
+        Assert.Equal(s.SoundEnabled, on.SoundEnabled);
+    }
+
+    [Fact]
+    public void ToggleOnThroughTheConfigBringsBothBack()
+    {
+        var c = ConfigStore.Decode("{}");
+        PointerConfig.UpdateKeystrokes(c, k => { k.Enabled = false; k.ShowKeys = false; k.SoundEnabled = false; });
+        var k0 = PointerConfig.Keystrokes(c);
+        var back = k0.SwitchedOn();
+        PointerConfig.UpdateKeystrokes(c, k => { k.Enabled = back.Enabled; k.ShowKeys = back.ShowKeys; k.SoundEnabled = back.SoundEnabled; });
+        var k1 = PointerConfig.Keystrokes(c);
+        Assert.True(k1.Enabled && k1.ShowKeys && k1.SoundEnabled);
+    }
+}
+
+public class ReturnBellTests
+{
+    [Fact]
+    public void ReturnAndEnterRingIt()
+    {
+        Assert.True(KeyboardSoundPacks.IsReturnKey(0x0D));
+        Assert.False(KeyboardSoundPacks.IsReturnKey(0x20));
+        Assert.False(KeyboardSoundPacks.IsReturnKey(0x08));
+        Assert.False(KeyboardSoundPacks.IsReturnKey(0));
+    }
+
+    [Fact]
+    public void OffByDefaultAndSurvivesAnOldConfig()
+    {
+        Assert.False(new KeystrokeSettings().ReturnBell);
+        var c = ConfigStore.Decode("{}");
+        PointerConfig.UpdateKeystrokes(c, k => k.SoundEnabled = true);
+        var old = PointerConfig.Keystrokes(ConfigStore.Decode(ConfigStore.Encode(c)));
+        Assert.False(old.ReturnBell);
+        Assert.True(old.SoundEnabled);
+        PointerConfig.UpdateKeystrokes(c, k => k.ReturnBell = true);
+        Assert.True(PointerConfig.Keystrokes(ConfigStore.Decode(ConfigStore.Encode(c))).ReturnBell);
+    }
+}

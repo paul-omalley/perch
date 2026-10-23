@@ -102,7 +102,7 @@ internal sealed class MainWindow : FluentWindow
                 // The device the sidebar was built for has gone (unplugged, hidden, forgotten): do not leave its pages open.
                 device = null;
                 devSig += "!gone";
-                if (currentId != "home" && !IsGlobal(currentId)) currentId = "home";
+                if (!IsHomeOrHub(currentId) && !IsGlobal(currentId)) currentId = "home";
             }
             else device = now;
         }
@@ -117,10 +117,12 @@ internal sealed class MainWindow : FluentWindow
         if (statSig != statusSignature)
         {
             statusSignature = statSig;
-            if (currentId == "home") Navigate("home");
+            if (IsHomeOrHub(currentId)) Navigate(currentId);
         }
-        else if (devicesChanged && currentId == "home") Navigate("home");
+        else if (devicesChanged && IsHomeOrHub(currentId)) Navigate(currentId);
     }
+
+    private static bool IsHomeOrHub(string id) => id == "home" || id.StartsWith("hub.", StringComparison.Ordinal);
 
     private bool IsGlobal(string id) => features.GlobalPages().Any(p => p.Id == id) || id == "general";
 
@@ -141,6 +143,7 @@ internal sealed class MainWindow : FluentWindow
         sidebar.Children.Clear();
 
         Register(new HomePage(features, SelectDevice));
+        foreach (var hub in HubPage.All(features, SelectDevice)) Register(hub);        // the three hubs open from Home cards; they are not in the rail
         sidebar.Children.Add(Item("home", "Home", SymbolRegular.Home24));
 
         // Every device gets its own entry (with its picture and status); the one you picked opens to show its pages beneath it.
@@ -288,7 +291,8 @@ internal sealed class MainWindow : FluentWindow
         foreach (var (id, b) in items.ToList())
         {
             if (!sidebar.Children.Contains(b)) { items.Remove(id); continue; }
-            b.Appearance = id == currentId ? ControlAppearance.Secondary : ControlAppearance.Transparent;
+            var here = id == currentId || (id == "home" && currentId.StartsWith("hub.", StringComparison.Ordinal));
+            b.Appearance = here ? ControlAppearance.Secondary : ControlAppearance.Transparent;
         }
     }
 
@@ -314,6 +318,7 @@ internal sealed class MainWindow : FluentWindow
         }
         foreach (var p in features.GlobalPages().Append(new AutomationPage()).Append(new GeneralPage())) Try(p, null);
         Try(new HomePage(features, _ => { }), null);
+        foreach (var hub in HubPage.All(features, _ => { })) Try(hub, null);
         foreach (var d in features.Devices())
         {
             if (d.Class == DeviceClass.Mouse) Try(new ButtonsPage(), d);
@@ -330,18 +335,30 @@ internal sealed class MainWindow : FluentWindow
         return sb.ToString();
     }
 
-    public void Navigate(string id)
+    /// <summary>The hub the current tool page was opened from (its way-back button returns there), or null.</summary>
+    private string? originHub;
+
+    public void Navigate(string id) => Navigate(id, null);
+
+    /// <summary>
+    /// Show a page. <paramref name="fromHub"/> is set when the page was opened from one of the three hubs, so it gets a way-back button that says
+    /// where it came from (Presenting, Shared settings, Your devices) and returns there.
+    /// </summary>
+    private void Navigate(string id, string? fromHub)
     {
         var page = Find(id);
         if (page == null) { Log.Warn("No page with id " + id); return; }
         current?.Closed();
         current = page;
         currentId = id;
+        originHub = IsHomeOrHub(id) || devicePageIds.Contains(id) || pageDevice.ContainsKey(id) ? null : fromHub;
         FrameworkElement content;
         try
         {
             var pageFor = pageDevice.TryGetValue(page.Id, out var linked) ? linked : device;
-            try { content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = Navigate }); }
+            // A hub's tiles open pages "from" that hub; every other page navigates plainly.
+            Action<string> go = page.Id.StartsWith("hub.", StringComparison.Ordinal) ? target => Navigate(target, page.Id) : target => Navigate(target, null);
+            try { content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = go }); }
             catch (InvalidOperationException) when (built.Contains(page))
             {
                 // A page that keeps an element between builds cannot be built twice. Ask for fresh page objects and build once more.
@@ -349,7 +366,7 @@ internal sealed class MainWindow : FluentWindow
                 page = Find(id) ?? page;
                 current = page;
                 pageFor = pageDevice.TryGetValue(page.Id, out var linked2) ? linked2 : device;
-                content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = Navigate });
+                content = page.Build(new PageContext { Host = engine, Device = pageFor, Navigate = go });
             }
             built.Add(page);
         }
@@ -359,7 +376,25 @@ internal sealed class MainWindow : FluentWindow
             Log.Error($"Page '{id}' failed to build", e);
             content = Ui.ScrollPage(Ui.PageHeader(page.Title), Ui.Notice($"This page could not be shown: {e.Message}", StatusTone.Bad));
         }
-        host.Content = content;
+        host.Content = originHub == null ? content : WithWayBack(content, originHub);
         HighlightCurrent();
+    }
+
+    /// <summary>A page opened from a hub, with a small bar above it that says which hub and goes back to it.</summary>
+    private FrameworkElement WithWayBack(FrameworkElement content, string hubId)
+    {
+        var back = new Button
+        {
+            Content = HubPage.NameOf(hubId), Icon = new SymbolIcon(SymbolRegular.ChevronLeft24) { FontSize = 14 }, Appearance = ControlAppearance.Transparent,
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(18, 8, 0, 0), Padding = new Thickness(8, 4, 10, 4),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(back, "Back to " + HubPage.NameOf(hubId));
+        back.Click += (_, _) => Navigate(hubId);
+        var grid = new Grid();
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(back, 0); Grid.SetRow(content, 1);
+        grid.Children.Add(back); grid.Children.Add(content);
+        return grid;
     }
 }

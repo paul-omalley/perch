@@ -45,6 +45,12 @@ The server, the registry registration, the named pipe, the Settings page and the
 
 `key-caps.on/off/toggle` and `key-sound.on/off/toggle` control the on-screen key caps and the keyboard sounds separately (the Stream Deck plugin has a key for each). Turning either on also turns the Keystrokes master switch on; turning either off switches off only that part. A part counts as "on" when the master switch is on and that part is on. The settings `keystrokes.showKeys` (key caps) and `keystrokes.sound` can be read and changed with `perch get` and `perch set`. The Mac also has extra window-layout actions (thirds, quarters, nudge and resize) that Windows does not.
 
+## Turning Keystrokes on, and the typewriter bell
+
+- Turning **Keystrokes** on (Home switch, tray, the Keystrokes page, a button, `keystrokes.on` or `keystrokes.toggle`) brings key caps and keyboard sounds back if both had been switched off on their own, so it always shows or plays something. If only one is off, the other is left alone (silent key caps stay silent).
+- `keystrokes.returnBell` (on or off) is the typewriter bell: Return and Enter ring a bell instead of the usual key sound. It is a safe setting, so `perch set keystrokes.returnBell on`, a `perch://setting/set?key=keystrokes.returnBell&value=on` link and the Stream Deck can all change it. It only sounds while Keystrokes sounds are on.
+- Numbers 0 and 1 count as off and on for any on-or-off setting (`perch set scroll.smooth 0`), and `perch get` prints on-or-off settings as `true` or `false`.
+
 ## Window layouts (Windows)
 
 The Mac's extra window actions also work on Windows, through `action.run` and any button: `firstThird`, `centreThird`, `lastThird`, `firstTwoThirds`, `centreTwoThirds`, `lastTwoThirds`, `centreHalf`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`, `almostMaximise`, `maximiseHeight`, `makeSmaller`, `makeLarger`, `moveLeft`, `moveRight`, `moveUp`, `moveDown`, `previousDisplay` and `restoreWindow`. Perch places the foreground window in the usable area (without the taskbar) of the display it is mostly on, restores a maximised window first, ignores the invisible resize borders so the edges you see line up, and `restoreWindow` goes back to where the window was before a run of layout actions. The older `snapLeft`, `snapRight`, `snapTop`, `snapBottom`, `maximise` and `nextDisplay` stay on the Windows snap keys.

@@ -108,3 +108,45 @@ import Testing
         #expect(abs(KeyboardSoundPacks.pan(forKeyCode: 49, spread: 1)) < 0.2)
     }
 }
+
+@Suite("Turning Keystrokes on")
+struct KeystrokesSwitchOnTests {
+    @Test func bothPartsOffComeBackOn() {
+        var s = KeystrokeSettings(); s.enabled = false; s.showKeys = false; s.soundEnabled = false
+        let on = s.switchedOn
+        #expect(on.enabled && on.showKeys && on.soundEnabled)
+    }
+
+    @Test func aPartThatIsStillOnIsLeftAlone() {
+        var s = KeystrokeSettings(); s.enabled = false; s.showKeys = true; s.soundEnabled = false
+        let silent = s.switchedOn
+        #expect(silent.enabled && silent.showKeys && !silent.soundEnabled)
+        s.showKeys = false; s.soundEnabled = true
+        let keysOff = s.switchedOn
+        #expect(keysOff.enabled && !keysOff.showKeys && keysOff.soundEnabled)
+    }
+
+    @Test func alreadyOnChangesNothing() {
+        let s = KeystrokeSettings()
+        #expect(s.switchedOn.enabled)
+        var on = s; on.enabled = true
+        #expect(on.switchedOn == on)
+    }
+}
+
+
+@Suite("Typewriter bell on Return")
+struct ReturnBellTests {
+    @Test func returnAndEnterRingIt() {
+        #expect(KeyboardSoundPacks.isReturnKey(36) && KeyboardSoundPacks.isReturnKey(76))
+        #expect(!KeyboardSoundPacks.isReturnKey(49) && !KeyboardSoundPacks.isReturnKey(51) && !KeyboardSoundPacks.isReturnKey(0))
+    }
+
+    @Test func offByDefaultAndSurvivesAnOldConfig() throws {
+        #expect(!KeystrokeSettings().returnBell)
+        let old = try JSONDecoder().decode(KeystrokeSettings.self, from: Data(#"{"soundEnabled":true}"#.utf8))
+        #expect(!old.returnBell && old.soundEnabled)
+        var s = KeystrokeSettings(); s.returnBell = true
+        #expect(try JSONDecoder().decode(KeystrokeSettings.self, from: JSONEncoder().encode(s)).returnBell)
+    }
+}

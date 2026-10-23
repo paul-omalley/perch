@@ -16,7 +16,7 @@ struct PresentingHeader: View {
                 Text(detail).perchFont(.callout).foregroundStyle(.secondary)
             }
             Spacer()
-            Button { nav.goHome() } label: { Label("Home", systemImage: "house") }
+            Button { nav.goHome() } label: { Label(nav.homeTitle, systemImage: nav.homeSymbol) }
         }
     }
 }

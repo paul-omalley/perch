@@ -491,7 +491,7 @@ internal sealed class PointerRuntime
     {
         var copy = PointerConfig.Copy(host.Config);
         var on = !PointerConfig.Keystrokes(copy).Enabled;
-        PointerConfig.UpdateKeystrokes(copy, k => k.Enabled = on);
+        PointerConfig.UpdateKeystrokes(copy, k => { if (on) { var back = k.SwitchedOn(); k.Enabled = back.Enabled; k.ShowKeys = back.ShowKeys; k.SoundEnabled = back.SoundEnabled; } else k.Enabled = false; });     // back on with key caps and sounds if both had been switched off
         host.UpdateConfig(copy);
         FlashHud.Show(on ? "Keystrokes on" : "Keystrokes off");
     }
@@ -516,6 +516,9 @@ internal sealed class PointerRuntime
 
     /// <summary>Play a few keys in a pack from the settings page.</summary>
     public void TryKeySound(KeystrokeSettings settings) => keystrokes.TrySound(settings);
+
+    /// <summary>Ring the typewriter bell once from the settings page.</summary>
+    public void TryBell(KeystrokeSettings settings) => keystrokes.TryBell(settings);
 
     public bool RingIsOn => PointerConfig.Ring(host.Config).AlwaysOn;
 

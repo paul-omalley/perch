@@ -128,6 +128,11 @@ public class AutomationTests
     {
         Assert.Equal("true", Automation.CheckedSetting("scroll.smooth", S("on")).Value?.ToJsonString());
         Assert.Equal("\"traditional\"", Automation.CheckedSetting("scroll.direction", S("TRADITIONAL")).Value?.ToJsonString());
+        Assert.Equal("false", Automation.CheckedSetting("scroll.smooth", N(0)).Value?.ToJsonString());       // `perch set scroll.smooth 0`
+        Assert.Equal("true", Automation.CheckedSetting("scroll.smooth", N(1)).Value?.ToJsonString());
+        Assert.Equal("true", Automation.CheckedSetting("keystrokes.returnBell", S("on")).Value?.ToJsonString());
+        Assert.Equal("false", Automation.CheckedSetting("keystrokes.returnBell", N(0)).Value?.ToJsonString());
+        Assert.Contains(Automation.Settings, x => x.Key == "keystrokes.returnBell");
         Assert.Equal("0.5", Automation.CheckedSetting("keystrokes.volume", N(0.5)).Value?.ToJsonString());
         Assert.NotNull(Automation.CheckedSetting("keystrokes.volume", N(2)).Error);
         Assert.NotNull(Automation.CheckedSetting("secret", S("x")).Error);

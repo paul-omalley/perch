@@ -110,6 +110,8 @@ public struct KeystrokeSettings: Codable, Equatable, Sendable {
     public var keyUpSounds: Bool
     /// How far the sound of a key moves toward its side of the keyboard, 0 (all in the middle) to 1.
     public var soundSpread: Double
+    /// Ring a typewriter bell instead of the usual sound when Return (or Enter) is pressed, like Klack's "Play ding sound on return key".
+    public var returnBell: Bool
 
     public init(enabled: Bool = false, showKeys: Bool = true, displayMode: KeystrokeDisplayMode = .all, style: KeyCapStyle = .retro,
                 size: KeyCapSize = .medium, transition: KeyTransition = .blob, duration: Double = 1.0,
@@ -117,7 +119,8 @@ public struct KeystrokeSettings: Codable, Equatable, Sendable {
                 escapeUsesAccent: Bool = true, escapeColor: RGBA = RGBA(0.30, 0.65, 0.25), borderColor: RGBA = RGBA(0.90, 0.90, 0.92),
                 opacity: Double = 0.91, position: ScreenPosition = .bottomCenter, screens: KeystrokeScreens = .pointer, spacing: Double = 6,
                 toggleKeyCode: Int? = nil, toggleModifiers: [String] = [],
-                soundEnabled: Bool = false, soundPack: String = "Cream", soundVolume: Double = 0.6, keyUpSounds: Bool = true, soundSpread: Double = 0.5) {
+                soundEnabled: Bool = false, soundPack: String = "Cream", soundVolume: Double = 0.6, keyUpSounds: Bool = true, soundSpread: Double = 0.5, returnBell: Bool = false) {
+        self.returnBell = returnBell
         self.enabled = enabled; self.showKeys = showKeys; self.displayMode = displayMode; self.style = style; self.size = size
         self.transition = transition; self.duration = duration; self.keyColor = keyColor
         self.modifierUsesAccent = modifierUsesAccent; self.modifierColor = modifierColor
@@ -141,7 +144,7 @@ public struct KeystrokeSettings: Codable, Equatable, Sendable {
         position = get(.position, d.position); screens = get(.screens, d.screens); spacing = get(.spacing, d.spacing)
         toggleKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .toggleKeyCode)) ?? nil; toggleModifiers = get(.toggleModifiers, d.toggleModifiers)
         soundEnabled = get(.soundEnabled, d.soundEnabled); soundPack = get(.soundPack, d.soundPack); soundVolume = get(.soundVolume, d.soundVolume)
-        keyUpSounds = get(.keyUpSounds, d.keyUpSounds); soundSpread = get(.soundSpread, d.soundSpread)
+        keyUpSounds = get(.keyUpSounds, d.keyUpSounds); soundSpread = get(.soundSpread, d.soundSpread); returnBell = get(.returnBell, d.returnBell)
     }
 
     /// The same settings held inside the ranges the controls allow, so a hand-edited file cannot draw nonsense.
@@ -340,6 +343,9 @@ public enum KeyboardSoundPacks {
     public static let largeKeyCodes: [Int] = [49, 36, 51, 48, 57, 56, 60, 76]
 
     /// The number of the sound a key uses in a pack.
+    /// Return and the keypad's Enter: the keys that ring the bell when the typewriter bell is on.
+    public static func isReturnKey(_ code: Int) -> Bool { code == 36 || code == 76 }
+
     public static func sound(forKeyCode code: Int, in pack: Pack) -> Int? {
         guard !pack.keys.isEmpty else { return nil }
         if let slot = largeKeyCodes.firstIndex(of: code), !pack.large.isEmpty { return pack.large[slot % pack.large.count] }
@@ -368,5 +374,17 @@ public enum KeyboardSoundPacks {
     /// The stereo position (-1 left to 1 right) of a key's sound, narrowed by the spread setting.
     public static func pan(forKeyCode code: Int, spread: Double) -> Double {
         (horizontalPosition(ofKeyCode: code) - 0.5) * 2 * min(max(spread, 0), 1)
+    }
+}
+
+public extension KeystrokeSettings {
+    /// These settings with Keystrokes switched on. If neither key caps nor sounds are on (each was switched off on its own, from a Stream Deck
+    /// for example), both come back on, so turning Keystrokes on always shows or plays something. If one of them is still on, nothing else changes:
+    /// someone who keeps the sounds off to have silent key caps does not get them back.
+    var switchedOn: KeystrokeSettings {
+        var s = self
+        s.enabled = true
+        if !s.showKeys && !s.soundEnabled { s.showKeys = true; s.soundEnabled = true }
+        return s
     }
 }

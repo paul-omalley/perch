@@ -77,6 +77,8 @@ struct AutomationTests {
 
     @Test func settingValues() {
         #expect(Automation.checkedSetting(key: "scroll.smooth", value: .string("on")) == .success(.bool(true)))
+        #expect(Automation.checkedSetting(key: "scroll.smooth", value: .number(0)) == .success(.bool(false)))     // `perch set scroll.smooth 0`
+        #expect(Automation.checkedSetting(key: "scroll.smooth", value: .number(1)) == .success(.bool(true)))
         #expect(Automation.checkedSetting(key: "scroll.direction", value: .string("TRADITIONAL")) == .success(.string("traditional")))
         #expect(Automation.checkedSetting(key: "keystrokes.volume", value: .number(0.5)) == .success(.number(0.5)))
         if case .success = Automation.checkedSetting(key: "keystrokes.volume", value: .number(2)) { Issue.record("out of range accepted") }

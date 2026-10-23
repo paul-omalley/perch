@@ -24,7 +24,7 @@ final class SettingsWindowController {
         if window == nil {
             window = makeWindow(store: store, actions: actions)
         } else if window?.isVisible != true {
-            nav.goHome()          // opened afresh: start from Home, not wherever it was left
+            nav.goLanding()       // opened afresh: start from Home, not wherever it was left
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)

@@ -40,7 +40,7 @@ final class AutomationExecutor {
         case "focus-dim": return toggle("Focus Dim", verb, isOn: DesktopService.shared.dimOn, on: { DesktopService.shared.dimOnNow() }, off: { DesktopService.shared.dimOff() })
         case "hide-desktop": return toggle("Hide Desktop", verb, isOn: DesktopService.shared.desktopHidden, on: { DesktopService.shared.hideDesktop() }, off: { DesktopService.shared.showDesktop() })
         case "mirror": return toggle("Mirror", verb, isOn: MirrorService.shared.isOn, on: { MirrorService.shared.show() }, off: { MirrorService.shared.hide() })
-        case "keystrokes": return toggle("Keystrokes", verb, isOn: store.config.keystrokes.enabled, on: { self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.enabled = false })
+        case "keystrokes": return toggle("Keystrokes", verb, isOn: store.config.keystrokes.enabled, on: { self.store.config.keystrokes = self.store.config.keystrokes.switchedOn }, off: { self.store.config.keystrokes.enabled = false })
         case "key-caps": return toggle("Key Caps", verb, isOn: store.config.keystrokes.enabled && store.config.keystrokes.showKeys, on: { self.store.config.keystrokes.showKeys = true; self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.showKeys = false })
         case "key-sound": return toggle("Keyboard Sound", verb, isOn: store.config.keystrokes.enabled && store.config.keystrokes.soundEnabled, on: { self.store.config.keystrokes.soundEnabled = true; self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.soundEnabled = false })
         case "cursor-ring": return toggle("The cursor ring", verb, isOn: store.config.ring.alwaysOn, on: { self.store.config.ring.alwaysOn = true }, off: { self.store.config.ring.alwaysOn = false })
@@ -120,6 +120,7 @@ final class AutomationExecutor {
         case "keystrokes.showKeys": return .bool(c.keystrokes.showKeys)
         case "keystrokes.sound": return .bool(c.keystrokes.soundEnabled)
         case "keystrokes.volume": return .number(c.keystrokes.soundVolume)
+        case "keystrokes.returnBell": return .bool(c.keystrokes.returnBell)
         default: return nil
         }
     }
@@ -148,6 +149,7 @@ final class AutomationExecutor {
         case "keystrokes.showKeys": store.config.keystrokes.showKeys = bool()
         case "keystrokes.sound": store.config.keystrokes.soundEnabled = bool()
         case "keystrokes.volume": store.config.keystrokes.soundVolume = number()
+        case "keystrokes.returnBell": store.config.keystrokes.returnBell = bool()
         default: return .failure(AutomationError("Unknown setting \"\(key)\"."))
         }
         return .success(AutomationReply("\(key) set to \(text(checked))", value: checked))

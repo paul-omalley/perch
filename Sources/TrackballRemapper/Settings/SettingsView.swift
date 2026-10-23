@@ -74,6 +74,8 @@ final class SettingsNavigation: ObservableObject {
     static var initialGeneral = false
     static var initialBackup = false
     static var initialMacros = false
+    static var initialHub: HomeHub?
+    static var initialKeystrokes = false
 
     /// The device whose workspace is open, or nil for Home.
     @Published var device: DeviceKind? = SettingsNavigation.initialDevice
@@ -91,12 +93,18 @@ final class SettingsNavigation: ObservableObject {
     /// The wheel direction, smooth scrolling and ball scrolling every device starts from, opened from Home.
     @Published var showingWheel = false
     /// Keystrokes (key caps and keyboard sounds), opened from Home.
-    @Published var showingKeystrokes = false
+    @Published var showingKeystrokes = SettingsNavigation.initialKeystrokes
     /// Automation (the control server, links and the perch tool), opened from Home.
     @Published var showingAutomation = false
     /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
     @Published var presentingPage: PresentingPage?
     @Published var selected = Trigger(.hidBit, 3)
+    /// Which of the three Home hubs is open (Presenting, Shared settings, Your devices), or nil for Home itself.
+    @Published var hub: HomeHub? = SettingsNavigation.initialHub
+
+    /// What the way-back button on a page says: the hub it came from, or Home.
+    var homeTitle: String { hub?.title ?? "Home" }
+    var homeSymbol: String { hub == nil ? "house" : "chevron.left" }
 
     var isHome: Bool { device == nil && !showingGeneral }
 
@@ -137,6 +145,12 @@ final class SettingsNavigation: ObservableObject {
         device = kind
     }
 
+    /// Open one of the three hubs from Home.
+    func openHub(_ h: HomeHub) { goHome(); hub = h }
+
+    /// All the way back to Home (the three hubs), from anywhere.
+    func goLanding() { goHome(); hub = nil }
+
     func goHome() {
         device = nil
         presentingPage = nil
@@ -151,6 +165,12 @@ final class SettingsNavigation: ObservableObject {
     }
 }
 
+/// The three groups on Home.
+enum HomeHub: String {
+    case presenting, shared, devices
+    var title: String { switch self { case .presenting: return "Presenting"; case .shared: return "Shared settings"; case .devices: return "Your devices" } }
+}
+
 /// The sidebar of a device's workspace: a way home, the device, and its pages.
 struct SidebarView: View {
     @ObservedObject var nav: SettingsNavigation
@@ -162,10 +182,10 @@ struct SidebarView: View {
             set: { if let p = $0 { nav.page = p } })) {
             Section {
                 Button { nav.goHome() } label: {
-                    Label("Home", systemImage: "house")
+                    Label(nav.homeTitle, systemImage: nav.homeSymbol)
                 }
                 .buttonStyle(.plain)
-                .accessibilityHint("Back to all your devices")
+                .accessibilityHint("Back")
             }
             if let kind = nav.device {
                 Section {
@@ -770,7 +790,7 @@ private struct SharedPageHeader: View {
                     Text(detail).perchFont(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { nav.goHome() } label: { Label("Home", systemImage: "house") }
+                Button { nav.goHome() } label: { Label(nav.homeTitle, systemImage: nav.homeSymbol) }
             }
         }
     }

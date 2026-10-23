@@ -197,6 +197,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         "keystrokes.showKeys" => JsonValue.Create(PointerConfig.Keystrokes(c).ShowKeys),
         "keystrokes.sound" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundEnabled),
         "keystrokes.volume" => JsonValue.Create(PointerConfig.Keystrokes(c).SoundVolume),
+        "keystrokes.returnBell" => JsonValue.Create(PointerConfig.Keystrokes(c).ReturnBell),
         _ => null,
     };
 
@@ -243,6 +244,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "keystrokes.showKeys": PointerConfig.UpdateKeystrokes(copy, k => k.ShowKeys = value.GetValue<bool>()); break;
             case "keystrokes.sound": PointerConfig.UpdateKeystrokes(copy, k => k.SoundEnabled = value.GetValue<bool>()); break;
             case "keystrokes.volume": PointerConfig.UpdateKeystrokes(copy, k => k.SoundVolume = value.GetValue<double>()); break;
+            case "keystrokes.returnBell": PointerConfig.UpdateKeystrokes(copy, k => k.ReturnBell = value.GetValue<bool>()); break;
             default: return AutomationResult.Bad($"Unknown setting \"{key}\".");
         }
         engine.UpdateConfig(copy);

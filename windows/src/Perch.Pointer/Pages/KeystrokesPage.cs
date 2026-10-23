@@ -117,7 +117,12 @@ internal sealed class KeystrokesPage : PointerPageBase
         var s = local;
 
         yield return Ui.Section("Keystrokes", "Show the keys you press as key caps on screen, and hear a mechanical keyboard as you type. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard. The tray menu and any button can also turn it on and off.",
-            Ui.ToggleRow("Keystrokes", null, s.Enabled, on => K(x => x.Enabled = on)));
+            Ui.ToggleRow("Keystrokes", null, s.Enabled, on => K(x =>
+            {
+                // Turning it on brings key caps and sounds back if both had been switched off on their own.
+                if (on) { var back = x.SwitchedOn(); x.Enabled = back.Enabled; x.ShowKeys = back.ShowKeys; x.SoundEnabled = back.SoundEnabled; }
+                else x.Enabled = false;
+            }, rebuild: true)));
 
         var caps = new List<UIElement> { Ui.ToggleRow("Show the keys on screen", null, s.ShowKeys, on => K(x => x.ShowKeys = on, rebuild: true)) };
         if (s.ShowKeys)
@@ -166,9 +171,17 @@ internal sealed class KeystrokesPage : PointerPageBase
                 sound.Add(Ui.ComboRow("Keyboard", null, packs, current, p => p, p => K(x => x.SoundPack = p), 220));
             }
             sound.Add(PageRows.Slider("Volume", null, 0, 100, Math.Round(s.SoundVolume * 100), v => K(x => x.SoundVolume = Math.Round(v) / 100), v => $"{v:0}%", 1));
-            sound.Add(Ui.Row("Try it", "Plays a few keys in the chosen keyboard.", Ui.ButtonFor("Try it", () => { CommitNow(); PointerFeature.Current?.TryKeySound(local.Clone()); })));
             sound.Add(PageRows.Slider("Stereo spread", "How far a key's sound moves toward its side of the keyboard.", 0, 100, Math.Round(s.SoundSpread * 100), v => K(x => x.SoundSpread = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5));
             sound.Add(Ui.ToggleRow("Play the sound of a key coming back up", null, s.KeyUpSounds, on => K(x => x.KeyUpSounds = on)));
+            sound.Add(Ui.ToggleRow("Typewriter bell on Return", "Return and Enter ring a typewriter bell instead of the usual key sound.", s.ReturnBell, on => K(x => x.ReturnBell = on)));
+            // The ways to hear it, together on a line of their own so the sliders and switches above line up.
+            var hear = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 6, 0, 2) };
+            var keys = Ui.ButtonFor("Try the keys", () => { CommitNow(); PointerFeature.Current?.TryKeySound(local.Clone()); });
+            keys.Margin = new Thickness(0, 0, 8, 0);
+            var bell = Ui.ButtonFor("Ring the bell", () => { CommitNow(); PointerFeature.Current?.TryBell(local.Clone()); });
+            bell.IsEnabled = KeySoundPlayer.BellAvailable();
+            hear.Children.Add(keys); hear.Children.Add(bell);
+            sound.Add(hear);
         }
         yield return Ui.Section("Sound", s.SoundEnabled ? "Each key always sounds the same, and the big keys (space, enter, backspace, tab) use the deeper recordings. Sounds only play while Keystrokes is on." : null, sound.ToArray());
     }

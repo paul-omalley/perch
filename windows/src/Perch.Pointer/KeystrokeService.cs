@@ -135,6 +135,11 @@ internal sealed class KeystrokeService : IPointerFilter, IKeyObserver, IDisposab
     private void Play(int vk, bool down)
     {
         if (!settings.SoundEnabled || (!down && !settings.KeyUpSounds)) return;
+        if (settings.ReturnBell && KeyboardSoundPacks.IsReturnKey(vk) && sound.HasBell)
+        {
+            sound.PlayBell(down, settings.SoundVolume);            // the bell takes the place of Return's usual sound
+            return;
+        }
         sound.Play(vk, down, settings.SoundVolume, settings.SoundSpread);
     }
 
@@ -159,6 +164,18 @@ internal sealed class KeystrokeService : IPointerFilter, IKeyObserver, IDisposab
             t.Start();
         }
         var end = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromSeconds(1.6) };
+        end.Tick += (_, _) => { end.Stop(); if (!(settings.Enabled && settings.SoundEnabled)) sound.SetRunning(false); };
+        end.Start();
+    }
+
+    /// <summary>The typewriter bell once, so it can be heard from the settings page without turning anything on.</summary>
+    public void TryBell(KeystrokeSettings s)
+    {
+        sound.SetRunning(true);
+        var ring = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromMilliseconds(150) };
+        ring.Tick += (_, _) => { ring.Stop(); sound.PlayBell(true, s.SoundVolume); };
+        ring.Start();
+        var end = new DispatcherTimer(DispatcherPriority.Normal, ui) { Interval = TimeSpan.FromSeconds(1.5) };
         end.Tick += (_, _) => { end.Stop(); if (!(settings.Enabled && settings.SoundEnabled)) sound.SetRunning(false); };
         end.Start();
     }

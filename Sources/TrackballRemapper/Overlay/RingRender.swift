@@ -92,6 +92,12 @@ enum PresentingDemo {
             Log.info("presenting demo: home from \(page): \(nav.isHome && nav.presentingPage == nil ? "ok" : "STUCK")")
         }
         nav.openKeystrokes(); nav.goHome(); Log.info("presenting demo: home from keystrokes: \(nav.isHome ? "ok" : "STUCK")")
+        nav.openHub(.presenting); nav.openPresenting(.keepAwake)
+        let inTool = nav.presentingPage == .keepAwake && nav.homeTitle == "Presenting"
+        nav.goHome()
+        let backToHub = nav.isHome && nav.presentingPage == nil && nav.hub == .presenting
+        nav.goLanding()
+        Log.info("presenting demo: hub navigation: tool shows '\(inTool ? "Presenting" : "?")' as its way back, back goes to the hub \(backToHub ? "ok" : "WRONG"), Home goes to the landing \(nav.hub == nil && nav.isHome ? "ok" : "WRONG")")
         let ring = CursorRingService.shared
         var blocked = 0
         ring.onLensBlocked = { blocked += 1 }
@@ -215,6 +221,11 @@ enum KeysSoundCheck {
             let peak = await player.peakLevel { for code in [4, 14, 17] { player.play(keyCode: code, down: true, volume: volume, spread: 0.5) } }
             Log.info("sound check: volume \(Int(volume * 100))% -> loudest output \(String(format: "%.3f", peak))")
         }
+        Log.info("sound check: bell recordings present: \(player.hasBell)")
+        let bellDown = await player.peakLevel { player.playBell(down: true, volume: 0.6) }
+        let bellUp = await player.peakLevel { player.playBell(down: false, volume: 0.6) }
+        let returnKey = await player.peakLevel { player.play(keyCode: 36, down: true, volume: 0.6, spread: 0.5) }
+        Log.info("sound check: bell down \(String(format: "%.3f", bellDown)), bell up \(String(format: "%.3f", bellUp)), normal Return key \(String(format: "%.3f", returnKey))")
         try? await Task.sleep(nanoseconds: 500_000_000)
         player.setRunning(false)
     }

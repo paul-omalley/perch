@@ -89,7 +89,7 @@ default:
     if status == 401 { fail("Not authorised.", 4) }
     if wantJSON { print(pretty(data)); exit(status == 200 && (object["ok"] as? Bool) == true ? 0 : 1) }
     if (object["ok"] as? Bool) == true {
-        if invocation.command == "setting.get", let v = object["value"] { print("\(v)") } else { print(object["message"] as? String ?? "ok") }
+        if invocation.command == "setting.get", let v = object["value"] { print(CFGetTypeID(v as CFTypeRef) == CFBooleanGetTypeID() ? ((v as? Bool) == true ? "true" : "false") : "\(v)") } else { print(object["message"] as? String ?? "ok") }
     } else {
         fail(object["error"] as? String ?? "Perch refused that (status \(status)).", status == 400 ? 2 : 1)
     }

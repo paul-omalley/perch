@@ -96,10 +96,25 @@ public sealed class KeystrokeSettings
     public bool KeyUpSounds { get; set; } = true;
     /// <summary>How far the sound of a key moves toward its side of the keyboard, 0 (all in the middle) to 1.</summary>
     public double SoundSpread { get; set; } = 0.5;
+    /// <summary>Ring a typewriter bell instead of the usual sound when Return (or Enter) is pressed, like Klack's "Play ding sound on return key".</summary>
+    public bool ReturnBell { get; set; }
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
     public KeystrokeSettings Clone() => PointerConfig.Roundtrip(this);
+
+    /// <summary>
+    /// These settings with Keystrokes switched on. If neither key caps nor sounds are on (each was switched off on its own, from a Stream Deck
+    /// for example), both come back on, so turning Keystrokes on always shows or plays something. If one of them is still on, nothing else changes:
+    /// someone who keeps the sounds off to have silent key caps does not get them back.
+    /// </summary>
+    public KeystrokeSettings SwitchedOn()
+    {
+        var s = Clone();
+        s.Enabled = true;
+        if (!s.ShowKeys && !s.SoundEnabled) { s.ShowKeys = true; s.SoundEnabled = true; }
+        return s;
+    }
 
     /// <summary>The same settings held inside the ranges the controls allow, so a hand-edited file cannot draw nonsense.</summary>
     public KeystrokeSettings Clamped()
@@ -283,6 +298,9 @@ public static class KeyboardSoundPacks
 
     /// <summary>The big keys, in the order they take the pack's big recordings: space, enter, backspace, tab, caps lock, shift, right shift, num enter.</summary>
     public static readonly int[] LargeKeys = { 0x20, 0x0D, 0x08, 0x09, 0x14, 0xA0, 0xA1, 0x10 };
+
+    /// <summary>Return and the keypad's Enter (both are VK_RETURN, the keypad one with the extended-key flag): the keys that ring the bell when the typewriter bell is on.</summary>
+    public static bool IsReturnKey(int vk) => vk == 0x0D;
 
     /// <summary>The number of the sound a key uses in a pack, or null for an empty pack.</summary>
     public static int? Sound(int vk, Pack pack)

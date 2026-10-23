@@ -31,6 +31,8 @@ internal sealed class KeySoundPlayer : IDisposable
     private sealed record Loaded(string Name, KeyboardSoundPacks.Pack Pack, Dictionary<int, float[]> Down, Dictionary<int, float[]> Up);
 
     private const int RATE = 44100;
+    private float[]? bellDown, bellUp;
+    private bool bellTried;
     private readonly string root = Path.Combine(AppContext.BaseDirectory, "KeyboardSounds");
     private readonly Random random = new();
     private Dictionary<string, KeyboardSoundPacks.Pack>? index;
@@ -51,6 +53,18 @@ internal sealed class KeySoundPlayer : IDisposable
         return index;
     }
 
+    /// <summary>The typewriter bell Klack plays on Return: <c>ding-down.wav</c> and <c>ding-up.wav</c> at the root of the KeyboardSounds folder, shared by every pack. Loaded the first time it is wanted.</summary>
+    private void LoadBell()
+    {
+        if (bellTried) return;
+        bellTried = true;
+        try { bellDown = Read(Path.Combine(root, "ding-down.wav")); bellUp = Read(Path.Combine(root, "ding-up.wav")); }
+        catch (Exception e) { Log.Warn("Could not load the typewriter bell: " + e.Message); }
+    }
+
+    /// <summary>Whether the bell recordings are there (they are not in a build with no sound packs).</summary>
+    public bool HasBell { get { LoadBell(); return bellDown != null; } }
+
     /// <summary>The packs that can be chosen, by name.</summary>
     public IReadOnlyList<string> PackNames => Index().Keys.OrderBy(k => k, StringComparer.OrdinalIgnoreCase).ToList();
 
@@ -58,6 +72,11 @@ internal sealed class KeySoundPlayer : IDisposable
 
     /// <summary>The packs that are installed, without starting any audio (for the settings page).</summary>
     public static IReadOnlyList<string> Available() => available ??= new KeySoundPlayer().PackNames;
+
+    private static bool? bellAvailable;
+
+    /// <summary>Whether the typewriter bell recordings are installed, without starting any audio (for the settings page).</summary>
+    public static bool BellAvailable() => bellAvailable ??= new KeySoundPlayer().HasBell;
 
     /// <summary>Make a pack ready, loading its recordings in the background the first time. Cheap to call again with the same name.</summary>
     public void Use(string name)
@@ -137,6 +156,17 @@ internal sealed class KeySoundPlayer : IDisposable
         var gain = (float)(Math.Clamp(volume, 0, 1) * (0.88 + random.NextDouble() * 0.12) * (down ? 1 : 0.8));
         var panned = new PanningSampleProvider(new Clip(data, gain)) { Pan = (float)KeyboardSoundPacks.Pan(vk, spread) };
         m.AddMixerInput(panned);
+    }
+
+    /// <summary>Ring the bell for Return going down or up, in the middle of the stereo picture.</summary>
+    public void PlayBell(bool down, double volume)
+    {
+        var m = mixer;
+        LoadBell();
+        var data = down ? bellDown : bellUp;
+        if (m == null || data == null) return;
+        var gain = (float)(Math.Clamp(volume, 0, 1) * (0.88 + random.NextDouble() * 0.12) * (down ? 1 : 0.8));
+        m.AddMixerInput(new PanningSampleProvider(new Clip(data, gain)) { Pan = 0f });
     }
 
     public void Dispose() => Stop();

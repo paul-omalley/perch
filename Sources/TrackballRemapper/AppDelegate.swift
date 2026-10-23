@@ -1187,7 +1187,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleMirror() { MirrorService.shared.toggle() }
 
     @objc private func toggleKeystrokes() {
-        config.keystrokes.enabled.toggle()
+        if config.keystrokes.enabled { config.keystrokes.enabled = false } else { config.keystrokes = config.keystrokes.switchedOn }     // back on, with key caps and sounds if both had been switched off
         flash(config.keystrokes.enabled ? "Keystrokes on" : "Keystrokes off")
     }
 

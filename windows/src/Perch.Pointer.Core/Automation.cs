@@ -188,6 +188,7 @@ public static class Automation
         ("keystrokes.showKeys", AutomationSettingKind.Boolean, "Show key caps on screen"),
         ("keystrokes.sound", AutomationSettingKind.Boolean, "Keyboard sounds on or off"),
         ("keystrokes.volume", AutomationSettingKind.Range(0, 1), "Keyboard sound volume"),
+        ("keystrokes.returnBell", AutomationSettingKind.Boolean, "Typewriter bell on the Return key"),
     };
 
     public static AutomationSettingKind? SettingKind(string key) => Settings.Where(s => s.Key == key).Select(s => (AutomationSettingKind?)s.Kind).FirstOrDefault();

@@ -32,6 +32,15 @@ final class KeySoundPlayer {
         return packs
     }()
 
+    /// The typewriter bell Klack plays on Return: `ding-down` and `ding-up`, shared by every pack. Loaded the first time it is wanted.
+    private lazy var bell: (down: AVAudioPCMBuffer?, up: AVAudioPCMBuffer?) = {
+        guard let root else { return (nil, nil) }
+        return (Self.read(root.appendingPathComponent("ding-down.wav")), Self.read(root.appendingPathComponent("ding-up.wav")))
+    }()
+
+    /// Whether the bell recordings are there (they are not when running from a build with no sound packs).
+    var hasBell: Bool { bell.down != nil }
+
     /// The packs that can be chosen, by name.
     var packNames: [String] { index.keys.sorted() }
 
@@ -122,13 +131,24 @@ final class KeySoundPlayer {
         return copy
     }
 
+    /// Ring the bell for Return going down or up, in the middle of the stereo picture.
+    func playBell(down: Bool, volume: Double) {
+        guard started, !voices.isEmpty, let buffer = down ? bell.down : bell.up else { return }
+        schedule(buffer, pan: 0, volume: volume, down: down)
+    }
+
     /// Play one key going down or up.
     func play(keyCode: Int, down: Bool, volume: Double, spread: Double) {
         guard started, let loaded, let n = KeyboardSoundPacks.sound(forKeyCode: keyCode, in: loaded.pack),
-              let buffer = (down ? loaded.down[n] : loaded.up[n]), !voices.isEmpty else { return }
+              let buffer = (down ? loaded.down[n] : loaded.up[n]) else { return }
+        schedule(buffer, pan: KeyboardSoundPacks.pan(forKeyCode: keyCode, spread: spread), volume: volume, down: down)
+    }
+
+    private func schedule(_ buffer: AVAudioPCMBuffer, pan: Double, volume: Double, down: Bool) {
+        guard !voices.isEmpty else { return }
         let node = voices[next % voices.count]
         next += 1
-        node.pan = Float(KeyboardSoundPacks.pan(forKeyCode: keyCode, spread: spread))
+        node.pan = Float(pan)
         // A touch of difference each time, so a run of the same key does not sound like one recording on repeat.
         // The level is applied to the samples themselves: the player node's own volume did not change what came out of the speakers.
         let gain = Float(min(max(volume, 0), 1) * Double.random(in: 0.88...1.0) * (down ? 1 : 0.8))

@@ -14,7 +14,8 @@ refined against about 46,000 of the quietest rows from all 873 files (a key byte
 near zero). It did not change on three further passes. Getting this wrong shows as a faint buzz at 980 Hz or as crackle, and per-file guesses
 did exactly that on the bright, loud packs, which is why the key is shared here rather than guessed for each file.
 
-    scripts/import-klack-sounds.py [/Applications/Klack.app]      writes Resources/KeyboardSounds/<Pack>/<n>-down.wav, <n>-up.wav and packs.json
+    scripts/import-klack-sounds.py [/Applications/Klack.app]      writes Resources/KeyboardSounds/<Pack>/<n>-down.wav, <n>-up.wav and packs.json,
+                                                                  and the Return-key bell as Resources/KeyboardSounds/ding-down.wav, ding-up.wav and ding.wav
 """
 import glob, json, os, struct, sys, wave
 from multiprocessing import Pool
@@ -87,6 +88,11 @@ def main():
     for pack in packs:
         for f in sorted(glob.glob(os.path.join(root, pack, "*.ksnd"))):
             jobs.append((f, os.path.join(out, pack, os.path.basename(f)[:-5] + ".wav")))
+    # The typewriter bell Klack plays on the Return key ("Play ding sound on return key"): ding-down and ding-up (and ding), shared by every pack.
+    for name in ("ding-down", "ding-up", "ding"):
+        f = os.path.join(root, name + ".ksnd")
+        if os.path.exists(f):
+            jobs.append((f, os.path.join(out, name + ".wav")))
     print(len(jobs), "files in", len(packs), "packs")
     with Pool() as pool:
         errors = [e for e in pool.imap_unordered(convert, jobs, chunksize=4) if e]

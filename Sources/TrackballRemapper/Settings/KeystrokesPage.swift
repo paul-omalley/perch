@@ -32,9 +32,10 @@ struct KeystrokesPage: View {
                             .perchFont(.callout).foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button { nav.goHome() } label: { Label("Home", systemImage: "house") }
+                    Button { nav.goHome() } label: { Label(nav.homeTitle, systemImage: nav.homeSymbol) }
                 }
-                Toggle("Keystrokes", isOn: binding(\.enabled))
+                Toggle("Keystrokes", isOn: Binding(get: { store.config.keystrokes.enabled },
+                                                   set: { store.config.keystrokes = $0 ? store.config.keystrokes.switchedOn : { var k = store.config.keystrokes; k.enabled = false; return k }() }))
                 LabeledContent("Shortcut to turn it on and off") {
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
@@ -91,13 +92,18 @@ struct KeystrokesPage: View {
                     Picker("Keyboard", selection: binding(\.soundPack)) {
                         ForEach(KeySoundPlayer.shared.packNames, id: \.self) { Text($0).tag($0) }
                     }
-                    HStack {
-                        SliderRow(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%")
-                        Button("Try it") { tryTheSound() }
-                    }
+                    SliderRow(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%")
                     SliderRow(title: "Stereo spread", value: percent(\.soundSpread), range: 0...100, step: 5, format: "%.0f%%",
                               help: "How far a key's sound moves toward its side of the keyboard.")
                     Toggle("Play the sound of a key coming back up", isOn: binding(\.keyUpSounds))
+                    Toggle("Typewriter bell on Return", isOn: binding(\.returnBell))
+                    Text("Return and Enter ring a typewriter bell instead of the usual key sound.").perchFont(.caption).foregroundStyle(.secondary)
+                    // The ways to hear it, together on a line of their own so the sliders and switches above line up.
+                    HStack(spacing: 10) {
+                        Spacer()
+                        Button("Try the keys") { tryTheSound() }
+                        Button("Ring the bell") { ringTheBell() }.disabled(!KeySoundPlayer.shared.hasBell)
+                    }
                 }
             } header: {
                 Text("Sound")
@@ -122,6 +128,14 @@ struct KeystrokesPage: View {
             }
             .menuStyle(.borderlessButton).fixedSize()
         }
+    }
+
+    /// The bell, so it can be heard without turning anything on.
+    private func ringTheBell() {
+        let player = KeySoundPlayer.shared
+        player.setRunning(true)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { player.playBell(down: true, volume: s.soundVolume) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { if !(store.config.keystrokes.enabled && store.config.keystrokes.soundEnabled) { player.setRunning(false) } }
     }
 
     /// A few keys, so a pack can be heard without turning anything on.

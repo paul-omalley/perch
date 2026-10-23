@@ -108,6 +108,7 @@ public enum Automation {
         ("keystrokes.showKeys", .bool, "Show key caps on screen"),
         ("keystrokes.sound", .bool, "Keyboard sounds on or off"),
         ("keystrokes.volume", .number(0...1), "Keyboard sound volume"),
+        ("keystrokes.returnBell", .bool, "Typewriter bell on the Return key"),
     ]
 
     public static func settingKind(_ key: String) -> SettingKind? { settings.first { $0.key == key }?.kind }
@@ -127,7 +128,7 @@ public enum Automation {
     public static func checkedSetting(key: String, value: JSONValue) -> Result<JSONValue, AutomationError> {
         guard let kind = settingKind(key) else { return .failure(AutomationError("Unknown setting \"\(key)\".")) }
         let text: String
-        switch value { case .string(let s): text = s; case .bool(let b): text = b ? "true" : "false"; case .number(let n): text = String(n); default: text = "" }
+        switch value { case .string(let s): text = s; case .bool(let b): text = b ? "true" : "false"; case .number(let n): text = n == n.rounded() ? String(Int(n)) : String(n); default: text = "" }
         switch kind {
         case .bool:
             guard let b = parseBool(text) else { return .failure(AutomationError("\(key) is on or off.")) }
