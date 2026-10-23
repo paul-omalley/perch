@@ -85,6 +85,58 @@ internal sealed class WorkspaceService
         return outcome;
     }
 
+    // ---- editing a workspace that exists
+
+    /// <summary>The displays now, for the monitor pickers.</summary>
+    public IReadOnlyList<WorkDisplay> Displays() => WindowNative.Displays();
+
+    /// <summary>Add the chosen open windows to the end of a workspace. Everything else in it is left as it was. Returns how many were added.</summary>
+    public int AddWindows(string id, IEnumerable<CaptureCandidate> chosen)
+    {
+        var added = 0;
+        var list = chosen.ToList();
+        Edit(id, w => added = WorkspaceMerge.AddWindows(w, list));
+        return added;
+    }
+
+    /// <summary>Apply a redesign (see <see cref="WorkspaceMerge.ApplyRedesign"/>) and the new name. Null when the workspace changed while the dialog was open (nothing is saved).</summary>
+    public RedesignOutcome? Redesign(string id, IEnumerable<(RedesignRow Row, bool Ticked)> choices, int itemCountAtStart, string? newName)
+    {
+        RedesignOutcome? outcome = null;
+        var picks = choices.ToList();
+        EditAll(list =>
+        {
+            if (WorkspaceStore.Find(list, id) is not { } w) return;
+            outcome = WorkspaceMerge.ApplyRedesign(w, picks, itemCountAtStart);
+            if (outcome != null && !string.IsNullOrWhiteSpace(newName) && !string.Equals(newName.Trim(), w.Name.Trim(), StringComparison.Ordinal)) WorkspaceEdit.Rename(list, w, newName);
+        });
+        return outcome;
+    }
+
+    /// <summary>Add an app that is not open.</summary>
+    public WorkspaceItem? AddExe(string id, string exe, DisplayRef? display, LayoutPreset preset)
+    {
+        WorkspaceItem? made = null;
+        var name = AppNameOf(exe);
+        Edit(id, w => made = WorkspaceMerge.AddExe(w, exe, name, display, preset));
+        return made;
+    }
+
+    private static string? AppNameOf(string exe) { try { return WindowNative.AppNameOf(exe); } catch { return null; } }
+
+    /// <summary>Change one item's screen and/or place without capturing.</summary>
+    public void PlaceItem(string id, int index, DisplayRef? display, LayoutPreset? preset, FrameFraction? exact = null)
+    {
+        Edit(id, w =>
+        {
+            if (index < 0 || index >= w.Items.Count) return;
+            var item = w.Items[index];
+            if (display != null) WorkspacePresets.SetDisplay(item, display);
+            if (preset is { } p) WorkspacePresets.SetFrame(item, WorkspacePresets.Fraction(p));
+            if (exact != null) WorkspacePresets.SetFrame(item, exact);
+        });
+    }
+
     // ---- running
 
     /// <summary>Start a workspace in the background. Returns an error to show, or null when it has started.</summary>

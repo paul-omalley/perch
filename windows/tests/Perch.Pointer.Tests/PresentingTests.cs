@@ -81,33 +81,8 @@ public class PresentingTests
     }
 }
 
-public class WallpaperAndPictureTests
+public class PictureTests
 {
-    [Fact]
-    public void TheRegistryValuesMeanTheFitsWindowsDescribes()
-    {
-        Assert.Equal(WallpaperFit.Center, WallpaperLayout.From(0, false));
-        Assert.Equal(WallpaperFit.Tile, WallpaperLayout.From(0, true));
-        Assert.Equal(WallpaperFit.Stretch, WallpaperLayout.From(2, false));
-        Assert.Equal(WallpaperFit.Fit, WallpaperLayout.From(6, false));
-        Assert.Equal(WallpaperFit.Fill, WallpaperLayout.From(10, false));
-        Assert.Equal(WallpaperFit.Span, WallpaperLayout.From(22, false));
-    }
-
-    [Fact]
-    public void FillCoversTheScreenAndFitLeavesBars()
-    {
-        // A 4000 x 2000 picture on a 1920 x 1080 screen.
-        var fill = WallpaperLayout.Place(WallpaperFit.Fill, 4000, 2000, 1920, 1080);
-        Assert.Equal(2160, fill.Width, 6); Assert.Equal(1080, fill.Height, 6); Assert.Equal(-120, fill.X, 6); Assert.Equal(0, fill.Y, 6);
-        var fit = WallpaperLayout.Place(WallpaperFit.Fit, 4000, 2000, 1920, 1080);
-        Assert.Equal(1920, fit.Width, 6); Assert.Equal(960, fit.Height, 6); Assert.Equal(60, fit.Y, 6);
-        var centre = WallpaperLayout.Place(WallpaperFit.Center, 800, 600, 1920, 1080);
-        Assert.Equal(560, centre.X, 6); Assert.Equal(240, centre.Y, 6);
-        var stretch = WallpaperLayout.Place(WallpaperFit.Stretch, 800, 600, 1920, 1080);
-        Assert.Equal((0, 0, 1920, 1080), stretch);
-    }
-
     [Fact]
     public void PictureAdjustmentsDoNothingWhenNeutralAndMoveLevelsWhenNot()
     {

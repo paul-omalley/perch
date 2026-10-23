@@ -232,3 +232,14 @@ public enum WorkspaceNames {
         return .failure(AutomationError("There is no workspace called \"\(k)\"."))
     }
 }
+
+/// Did a window end up where it was asked to go? An app can refuse a size (a minimum, or the old display's limit while it is still on it),
+/// so placement reads the frame back and tries again while the size is short. Pure, so it is tested.
+public enum PlacementCheck {
+    /// True when the window's size is noticeably short of (or past) the target, so the move and resize should be repeated.
+    /// A window that cannot reach the target size at all (its own minimum or maximum) stops after the caller's attempts.
+    public static func needsAnotherTry(now: CGRect, target: CGRect, tolerance: CGFloat = 3) -> Bool {
+        abs(now.width - target.width) > tolerance || abs(now.height - target.height) > tolerance
+            || abs(now.minX - target.minX) > tolerance || abs(now.minY - target.minY) > tolerance
+    }
+}

@@ -45,7 +45,25 @@ struct AutomationPage: View {
                     example("perch focus-dim toggle")
                     example("perch set scroll.direction natural")
                     example("perch state")
-                    Text("In Apple Shortcuts use Run Shell Script with the full path, or Open URLs with a link. In Stream Deck, install the Perch plugin, or use System > Open with the tool or a link.")
+                    Text("In Apple Shortcuts see the Apple Shortcuts section below. In Stream Deck, install the Perch plugin, or use System > Open with the tool or a link.")
+                        .perchFont(.caption).foregroundStyle(.secondary)
+                }
+
+                Section("Apple Shortcuts") {
+                    Button("Open Shortcuts") { openShortcuts() }
+                    Text("Add a Run Shell Script action (shell zsh, input none) and paste a line below, or an Open URLs action with a link. Both work in any Shortcut, on a schedule, from the menu bar or with Siri.")
+                        .perchFont(.caption).foregroundStyle(.secondary)
+                    example("\"\(toolPath)\" keep-awake on --minutes 30")
+                    example("\"\(toolPath)\" keep-awake off")
+                    example("\"\(toolPath)\" break start --minutes 10")
+                    example("\"\(toolPath)\" state")
+                    example("\"\(toolPath)\" \"$@\"")
+                    Text("The last line runs whatever words the Shortcut passes in (set Pass Input to as arguments), for example \"focus-dim toggle\". The state line returns text a later action can use.")
+                        .perchFont(.caption).foregroundStyle(.secondary)
+                    example("perch://keep-awake/on?minutes=30")
+                    example("perch://mirror/toggle")
+                    example("perch://always-on-top/toggle")
+                    Label(Self.nativeActionsNote, systemImage: Self.nativeActionsReady ? "checkmark.circle" : "info.circle")
                         .perchFont(.caption).foregroundStyle(.secondary)
                 }
 
@@ -79,6 +97,30 @@ struct AutomationPage: View {
             Spacer()
             Button { copy(text) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless).accessibilityLabel("Copy this example")
         }
+    }
+
+    private func openShortcuts() {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts") { NSWorkspace.shared.open(url) }
+        else if let url = URL(string: "shortcuts://") { NSWorkspace.shared.open(url) }
+    }
+
+    /// Perch has native Shortcuts actions (App Intents), but macOS only lists them for an app signed with an Apple team identity (an Apple Development
+    /// or Developer ID certificate): an ad-hoc signed build is "not trusted" by the system's App Intents service. So say which this build is.
+    private static var nativeActionsReady: Bool {
+        guard Bundle.main.resourceURL.map({ FileManager.default.fileExists(atPath: $0.appendingPathComponent("Metadata.appintents").path) }) == true else { return false }
+        var code: SecCode?
+        guard SecCodeCopySelf([], &code) == errSecSuccess, let code else { return false }
+        var staticCode: SecStaticCode?
+        guard SecCodeCopyStaticCode(code, [], &staticCode) == errSecSuccess, let staticCode else { return false }
+        var info: CFDictionary?
+        guard SecCodeCopySigningInformation(staticCode, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess,
+              let dict = info as? [String: Any] else { return false }
+        return dict[kSecCodeInfoTeamIdentifier as String] != nil
+    }
+    private static var nativeActionsNote: String {
+        nativeActionsReady
+            ? "Perch's own actions (Keep Awake, Run a Perch Command, Get Perch State and more) are in the Shortcuts action list under Perch."
+            : "Perch's own Shortcuts actions need a build signed with an Apple developer certificate; this build is not, so macOS does not list them. The lines above work in any build."
     }
 
     private func copy(_ text: String) {

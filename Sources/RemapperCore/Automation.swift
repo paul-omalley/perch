@@ -226,7 +226,9 @@ public enum Automation {
     /// The words typed after `perch`, as a command: `keep-awake on --minutes 30`, `set scroll.direction natural`, `get scroll.smooth`,
     /// `action snapLeft`, `macro "Morning setup"`. `--json` and `--launch` belong to the tool and are left out. Nil when there is no command in it.
     public static func fromArguments(_ arguments: [String]) -> AutomationInvocation? {
-        let words = arguments.filter { $0 != "--json" && $0 != "--launch" }
+        // One argument holding several words ("focus-dim toggle", as Shortcuts passes text in) is split the way a shell would have split it.
+        let given = arguments.count == 1 && arguments[0].contains(" ") ? words(arguments[0]) : arguments
+        let words = given.filter { $0 != "--json" && $0 != "--launch" }
         // Split flags from the words in front of them.
         var positional: [String] = []
         var args: [String: JSONValue] = [:]

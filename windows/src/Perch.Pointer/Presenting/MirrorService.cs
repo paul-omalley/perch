@@ -23,6 +23,37 @@ internal sealed class MirrorService : IDisposable
     public bool IsOn { get; private set; }
     public string? Message { get; private set; }
     public IReadOnlyList<CameraInfo> Cameras { get; private set; } = Array.Empty<CameraInfo>();
+
+    // What each camera makes, learned when it is opened (reading the formats needs the camera on) and kept on disk, so the Quality and Frame rate pickers can list what the camera
+    // supports. The usual camera is kept under "".
+    private readonly Dictionary<string, IReadOnlyList<CameraFormat>> knownFormats = LoadFormats();
+    private static string FormatsFile => System.IO.Path.Combine(Paths.DataDir, "camera-formats.json");
+    private static string KeyOf(string? cameraId) => string.IsNullOrWhiteSpace(cameraId) ? "" : cameraId;
+
+    /// <summary>The formats the chosen camera makes, once it has been opened (now or on an earlier run); null until then, and the pickers offer Automatic only.</summary>
+    public IReadOnlyList<CameraFormat>? FormatsOfChosenCamera => knownFormats.TryGetValue(KeyOf(settings.CameraID), out var f) && f.Count > 0 ? f : null;
+
+    /// <summary>What Mirror is using now, in plain words ("Using 1080p at 30 fps", "This camera has no 4K: using 1080p at 30 fps"); null while Mirror is off.</summary>
+    public string? QualityDescription { get; private set; }
+
+    private static Dictionary<string, IReadOnlyList<CameraFormat>> LoadFormats()
+    {
+        try { return File.Exists(FormatsFile) ? CameraFormatCache.Decode(File.ReadAllText(FormatsFile)) : new(); }
+        catch (Exception e) { Log.Warn("Could not read the saved camera formats: " + e.Message); return new(); }
+    }
+
+    private void RememberFormats(string? cameraId, IReadOnlyList<CameraFormat> formats)
+    {
+        var key = KeyOf(cameraId);
+        if (formats.Count == 0 || (knownFormats.TryGetValue(key, out var old) && old.SequenceEqual(formats))) return;
+        knownFormats[key] = formats;
+        try
+        {
+            Directory.CreateDirectory(Paths.DataDir);
+            File.WriteAllText(FormatsFile, CameraFormatCache.Encode(knownFormats));
+        }
+        catch (Exception e) { Log.Warn("Could not save the camera formats: " + e.Message); }
+    }
     public event Action? Changed;
     /// <summary>Raised with something to tell the user (the camera is off in Windows' privacy settings, none was found).</summary>
     public event Action<string>? Said;
@@ -36,7 +67,7 @@ internal sealed class MirrorService : IDisposable
         var old = settings;
         settings = s.Clamped();
         if (!IsOn || window == null) return;
-        if (old.CameraID != settings.CameraID) StartCamera();
+        if (old.CameraID != settings.CameraID || old.Quality != settings.Quality || old.FrameRate != settings.FrameRate) StartCamera();     // a new camera or quality is applied at once, while it is on
         var moved = old.Position != settings.Position || old.Screens != settings.Screens || old.Size != settings.Size || old.Aspect != settings.Aspect;
         window.Configure(settings, moved, TargetMonitor());
     }
@@ -96,6 +127,7 @@ internal sealed class MirrorService : IDisposable
         if (!IsOn) return;
         IsOn = false;
         generation++;
+        QualityDescription = null;
         StopCamera();
         try { window?.Close(); } catch (Exception e) { Log.Warn("Could not close the Mirror: " + e.Message); }
         window = null;
@@ -128,11 +160,13 @@ internal sealed class MirrorService : IDisposable
         var source = factory();
         camera = source;
         var id = string.IsNullOrWhiteSpace(settings.CameraID) ? null : settings.CameraID;
+        var request = new CameraRequest(settings.Quality, settings.FrameRate);
+        QualityDescription = null;
         _ = Task.Run(async () =>
         {
             try
             {
-                await source.StartAsync(id, frame =>
+                var info = await source.StartAsync(id, request, frame =>
                 {
                     if (mine != generation) return;
                     if (!PictureAdjust.IsNeutral(settings.Brightness, settings.Contrast, settings.Saturation))
@@ -149,6 +183,13 @@ internal sealed class MirrorService : IDisposable
                         }));
                     }
                     catch { Interlocked.Exchange(ref frameQueued, 0); }
+                });
+                await ui.InvokeAsync(() =>
+                {
+                    if (mine != generation) return;
+                    RememberFormats(id, info.Formats);
+                    QualityDescription = info.Pick?.Description;
+                    Changed?.Invoke();
                 });
             }
             catch (CameraAccessDeniedException e)

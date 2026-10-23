@@ -26,6 +26,8 @@ final class AutomationService {
     var execute: (@MainActor (AutomationInvocation) -> Result<AutomationReply, AutomationError>)?
     /// What Perch is doing now (on the main thread).
     var snapshot: (@MainActor () -> AutomationState)?
+    /// The names of the workspaces (on the main thread), for the Shortcuts action that runs one.
+    var workspaceNames: (@MainActor () -> [String])?
 
     private(set) var port: UInt16 = 0
     private var listener: NWListener?

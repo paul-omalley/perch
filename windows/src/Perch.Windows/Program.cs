@@ -122,6 +122,22 @@ internal static class Program
             return result;
         }
 
+        // Check of Hide Desktop: --desktop-check <prefix> writes <prefix>-report.txt describing Explorer's desktop windows (see Perch.Pointer.Presenting.DesktopDiagnostics).
+        // Add --try to hide the icons and show them again once through the real code, and --quiet for no message box.
+        var desktopCheck = Array.IndexOf(args, "--desktop-check");
+        if (desktopCheck >= 0)
+        {
+            var prefix = desktopCheck + 1 < args.Length && !args[desktopCheck + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[desktopCheck + 1]
+                : Path.Combine(Paths.LogDir, "desktop-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var result = Perch.Pointer.Presenting.DesktopDiagnostics.Run(prefix, args.Contains("--try"), out var reportPath, Diagnose.Version);
+            Log.Info($"Desktop check finished with code {result}: {reportPath}");
+            if (!args.Contains("--quiet"))
+                System.Windows.MessageBox.Show((result == 0 ? "Report written to:\n" : "Hide Desktop did not work as expected. Report written to:\n") + reportPath,
+                    "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return result;
+        }
+
         // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.
         var link = FindLink(args);
         if (link != null && AutomationService.TryForward(link)) return 0;

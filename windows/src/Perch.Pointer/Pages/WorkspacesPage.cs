@@ -75,6 +75,12 @@ internal sealed class WorkspacesPage : PresentingPageBase
         run.IsEnabled = !service.IsRunning;
         actions.Children.Add(run);
         actions.Children.Add(Ui.ButtonFor("Update from open windows", () => UpdateFrom(service, w), SymbolRegular.ArrowSync24));
+        Wpf.Ui.Controls.Button? editButton = null;
+        editButton = Ui.ButtonFor("Edit", () => ShowMenu(editButton!,
+            Entry("Add apps from open windows...", () => AddOpen(service, w)),
+            Entry("Redesign from open windows...", () => RedesignOpen(service, w)),
+            Entry("Add an app that is not open...", () => AddClosed(service, w))), SymbolRegular.Edit24);
+        actions.Children.Add(editButton);
         actions.Children.Add(Ui.ButtonFor("Duplicate", () => { service.EditAll(list => list.Add(WorkspaceEdit.Duplicate(w, list.Select(x => x.Name)))); Rebuild(); }, SymbolRegular.Copy24));
         actions.Children.Add(Ui.ButtonFor("Delete", () => Delete(service, w), SymbolRegular.Delete24));
         rows.Add(Ui.Row(WorkspaceLayout.Summary(w), CreatedLine(w), actions));
@@ -90,7 +96,7 @@ internal sealed class WorkspacesPage : PresentingPageBase
             var index = i; var item = w.Items[i];
             rows.Add(ItemRow(service, w, index, item));
         }
-        if (w.Items.Count == 0) rows.Add(Ui.Row("No apps in this workspace", "Use Update from open windows after you open some, or capture again as a new workspace.", new Grid()));
+        if (w.Items.Count == 0) rows.Add(Ui.Row("No apps in this workspace", "Use Edit above to add the apps that are open, or an app that is not open.", new Grid()));
 
         return Ui.Section(w.Name, null, rows.ToArray());
     }
@@ -110,10 +116,95 @@ internal sealed class WorkspacesPage : PresentingPageBase
             open.Unchecked += (_, _) => service.Edit(id, x => WorkspaceEdit.SetLaunch(x, index, false));
             controls.Children.Add(open);
         }
+        if (forThisPc)
+        {
+            Wpf.Ui.Controls.Button? place = null;
+            place = SmallButton("Change where it goes", SymbolRegular.WindowLocationTarget20, true, () => ShowMenu(place!, PlacementMenu(service, w, index, item)));
+            controls.Children.Add(place);
+        }
         controls.Children.Add(SmallButton("Move up", SymbolRegular.ArrowUp24, index > 0, () => { service.Edit(id, x => WorkspaceEdit.MoveItem(x, index, -1)); Rebuild(); }));
         controls.Children.Add(SmallButton("Move down", SymbolRegular.ArrowDown24, index < w.Items.Count - 1, () => { service.Edit(id, x => WorkspaceEdit.MoveItem(x, index, 1)); Rebuild(); }));
         controls.Children.Add(SmallButton("Remove from the workspace", SymbolRegular.Dismiss24, true, () => { service.Edit(id, x => WorkspaceEdit.RemoveItem(x, index)); Rebuild(); }));
         return Ui.Row(WorkspaceLayout.ItemLine(item), detail, controls);
+    }
+
+    // ---- menus
+
+    private static System.Windows.Controls.MenuItem Entry(string header, Action click, bool isChecked = false, bool enabled = true)
+    {
+        var m = new System.Windows.Controls.MenuItem { Header = header, IsChecked = isChecked, IsEnabled = enabled };
+        m.Click += (_, _) => { try { click(); } catch (Exception e) { Log.Error("Workspace menu failed", e); } };
+        return m;
+    }
+
+    private static void ShowMenu(FrameworkElement target, params System.Windows.Controls.Control[] entries)
+    {
+        var menu = new System.Windows.Controls.ContextMenu { PlacementTarget = target, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var e in entries) menu.Items.Add(e);
+        menu.IsOpen = true;
+    }
+
+    /// <summary>A screen picker and the layout presets for one item, and the exact-percent row for those who want it.</summary>
+    private System.Windows.Controls.Control[] PlacementMenu(WorkspaceService service, Workspace w, int index, WorkspaceItem item)
+    {
+        var id = w.Id;
+        var screens = new System.Windows.Controls.MenuItem { Header = "Screen" };
+        var displays = service.Displays();
+        var current = WorkspaceLayout.ChooseDisplay(item.Display, displays);
+        foreach (var d in displays)
+        {
+            var display = d;
+            screens.Items.Add(Entry(d.Title + (d.IsMain ? " (main)" : ""), () => { service.PlaceItem(id, index, new DisplayRef(display.Index, display.Title), null); Rebuild(); }, isChecked: current?.Index == d.Index));
+        }
+        if (displays.Count == 0) screens.IsEnabled = false;
+        var now = WorkspacePresets.PresetOf(item.Frame);
+        var places = new System.Windows.Controls.MenuItem { Header = "Place on the screen" };
+        foreach (var preset in WorkspacePresets.All)
+        {
+            var p = preset;
+            if (p == LayoutPreset.JustOpen) places.Items.Add(new System.Windows.Controls.Separator());
+            places.Items.Add(Entry(WorkspacePresets.Title(p), () => { service.PlaceItem(id, index, null, p); Rebuild(); }, isChecked: now == p));
+        }
+        return new System.Windows.Controls.Control[]
+        {
+            screens, places,
+            Entry("Exact place (percent)...", () =>
+            {
+                var dialog = new PercentWindow(item.Frame);
+                if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
+                if (dialog.ShowDialog() == true && dialog.Result != null) { service.PlaceItem(id, index, null, null, dialog.Result); Rebuild(); }
+            }),
+        };
+    }
+
+    // ---- the edits that start from a dialog
+
+    private void AddOpen(WorkspaceService service, Workspace w)
+    {
+        var dialog = new WorkspaceEditWindow(service, w, redesign: false);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
+        if (dialog.ShowDialog() != true) return;
+        var added = service.AddWindows(w.Id, dialog.AddedWindows);
+        Tell($"Added {added} app{(added == 1 ? "" : "s")} to {w.Name}.", StatusTone.Good);
+    }
+
+    private void RedesignOpen(WorkspaceService service, Workspace w)
+    {
+        var dialog = new WorkspaceEditWindow(service, w, redesign: true);
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
+        if (dialog.ShowDialog() != true) return;
+        var outcome = service.Redesign(w.Id, dialog.Choices, dialog.ItemCountAtStart, dialog.NewName);
+        if (outcome == null) { Tell($"{w.Name} changed while you were editing it, so nothing was saved. Open Redesign again.", StatusTone.Warning); return; }
+        Tell($"Saved {w.Name}: kept {outcome.Kept}, moved {outcome.Updated} to where they are now, removed {outcome.Removed}, added {outcome.Added}.", StatusTone.Good);
+    }
+
+    private void AddClosed(WorkspaceService service, Workspace w)
+    {
+        var dialog = new AddAppWindow(service.Displays());
+        if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
+        if (dialog.ShowDialog() != true || dialog.Exe == null) return;
+        var item = service.AddExe(w.Id, dialog.Exe, dialog.Display, dialog.Preset);
+        Tell($"Added {item?.DisplayName ?? "the app"} to {w.Name}: {WorkspacePresets.Title(dialog.Preset).ToLowerInvariant()}.", StatusTone.Good);
     }
 
     private static Wpf.Ui.Controls.Button SmallButton(string tip, SymbolRegular icon, bool enabled, Action click)

@@ -353,13 +353,33 @@ enum CameraFormatsDemo {
         return "\(d.width)x\(d.height)@\(fps) \(d.height > d.width ? "PORTRAIT" : "landscape") \(sub)"
     }
 
+    /// What each quality and frame rate would choose for this camera (Mirror's own rule, `CameraFormatChoice.pick`). Starts nothing.
+    static func printChoices(_ device: AVCaptureDevice) {
+        let formats = MirrorService.formatList(of: device)
+        let native = CMFormatDescriptionGetMediaSubType(device.activeFormat.formatDescription)
+        let qualities = CameraFormatChoice.availableQualities(formats)
+        Log.info("camera demo:    qualities offered: \(qualities.map(\.rawValue).joined(separator: ", "))")
+        for q in MirrorQuality.allCases {
+            let rates = CameraFormatChoice.availableFrameRates(formats, quality: q)
+            Log.info("camera demo:    \(q.rawValue) \(qualities.contains(q) ? "" : "(not offered) ")rates offered: \(rates.map { $0 == 0 ? "auto" : "\($0)" }.joined(separator: ", "))")
+            for r in [0] + MirrorQuality.frameRates {
+                let c = CameraFormatChoice.pick(formats, quality: q, frameRate: r, nativePixelFormat: native)
+                let f = c.index.map { describe(device.formats[$0]) } ?? "no landscape format"
+                Log.info("camera demo:       \(q.rawValue) @ \(r == 0 ? "auto" : "\(r)") -> \(c.description) [\(f)]")
+            }
+        }
+    }
+
     @MainActor static func run() async {
         let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external, .continuityCamera], mediaType: .video, position: .unspecified).devices
         Log.info("camera demo: default camera is \(AVCaptureDevice.default(for: .video)?.localizedName ?? "none")")
         for device in devices {
             Log.info("camera demo: \(device.localizedName) (\(device.uniqueID)) has \(device.formats.count) formats")
             for f in device.formats { Log.info("camera demo:    \(describe(f))") }
+            printChoices(device)
         }
+        // --table-only stops here: no camera is switched on. Without it the preset experiments below start the Link briefly.
+        if CommandLine.arguments.contains("--table-only") { return }
         guard let link = devices.first(where: { $0.localizedName.contains("Link") }) else { return }
         // Mirror's own way of starting the camera, from a camera another app left in portrait.
         if let portrait = link.formats.first(where: { let d = CMVideoFormatDescriptionGetDimensions($0.formatDescription); return d.height > d.width }), (try? link.lockForConfiguration()) != nil {

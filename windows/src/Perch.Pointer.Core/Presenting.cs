@@ -428,6 +428,10 @@ public sealed class MirrorSettings
     public double Brightness { get; set; }
     public double Contrast { get; set; } = 1;
     public double Saturation { get; set; } = 1;
+    /// <summary>The resolution asked of the camera, shared with the Mac ("auto", "480p", "720p", "1080p" or "2160p"). Auto is about 720p with the best frame rate.</summary>
+    public MirrorQuality Quality { get; set; } = MirrorQuality.Auto;
+    /// <summary>The frame rate asked of the camera, shared with the Mac: 0 for automatic, else 24, 25, 30 or 60.</summary>
+    [JsonConverter(typeof(FrameRateConverter))] public int FrameRate { get; set; }
     public int? ToggleKeyCode { get; set; }
     public List<string> ToggleModifiers { get; set; } = new();
 
@@ -445,6 +449,7 @@ public sealed class MirrorSettings
         s.Brightness = Math.Clamp(Brightness, -0.5, 0.5);
         s.Contrast = Math.Clamp(Contrast, 0.5, 1.5);
         s.Saturation = Math.Clamp(Saturation, 0, 2);
+        s.FrameRate = CameraFormatChoice.ClampFrameRate(FrameRate);
         return s;
     }
 
@@ -456,45 +461,7 @@ public sealed class MirrorSettings
     }
 }
 
-// ---- Hide Desktop: where the wallpaper goes, and the picture adjustments Mirror applies
-
-/// <summary>How Windows fits the wallpaper to the screen (the registry's WallpaperStyle and TileWallpaper).</summary>
-public enum WallpaperFit { Center, Tile, Stretch, Fit, Fill, Span }
-
-public static class WallpaperLayout
-{
-    /// <summary>The fit the registry values mean: style 0 (centre, or tile when TileWallpaper is 1), 2 stretch, 6 fit, 10 fill, 22 span.</summary>
-    public static WallpaperFit From(int style, bool tile) => style switch
-    {
-        0 => tile ? WallpaperFit.Tile : WallpaperFit.Center,
-        2 => WallpaperFit.Stretch,
-        6 => WallpaperFit.Fit,
-        22 => WallpaperFit.Span,
-        _ => WallpaperFit.Fill,
-    };
-
-    /// <summary>Where the picture is drawn on a target of the given size (in the same units as the picture): its left, top, width and height. Tile draws it at its own size from the corner.</summary>
-    public static (double X, double Y, double Width, double Height) Place(WallpaperFit fit, double imageW, double imageH, double targetW, double targetH)
-    {
-        if (imageW <= 0 || imageH <= 0) return (0, 0, targetW, targetH);
-        switch (fit)
-        {
-            case WallpaperFit.Stretch: return (0, 0, targetW, targetH);
-            case WallpaperFit.Center: return ((targetW - imageW) / 2, (targetH - imageH) / 2, imageW, imageH);
-            case WallpaperFit.Tile: return (0, 0, imageW, imageH);
-            case WallpaperFit.Fit:
-            {
-                var k = Math.Min(targetW / imageW, targetH / imageH);
-                return ((targetW - imageW * k) / 2, (targetH - imageH * k) / 2, imageW * k, imageH * k);
-            }
-            default:                                         // fill and span: cover the target, cropping what overhangs
-            {
-                var k = Math.Max(targetW / imageW, targetH / imageH);
-                return ((targetW - imageW * k) / 2, (targetH - imageH * k) / 2, imageW * k, imageH * k);
-            }
-        }
-    }
-}
+// ---- Mirror's picture adjustments
 
 /// <summary>Mirror's brightness, contrast and colour, applied to a frame of 4-byte BGRA pixels. Pure, so it is tested.</summary>
 public static class PictureAdjust

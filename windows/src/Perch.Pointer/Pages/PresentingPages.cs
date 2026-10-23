@@ -57,6 +57,10 @@ internal abstract class PresentingPageBase : PointerPageBase
         clock.Start();
     }
 
+    /// <summary>A row to record the tool's global shortcut (see <see cref="ToolShortcutRow"/>).</summary>
+    protected UIElement ShortcutRow(PresentingTool tool, string title, string description, int? code, IReadOnlyList<string> mods, Action<int?, List<string>> store)
+        => ToolShortcutRow.Make(tool, title, description, code, mods, store, CommitNow);
+
     public override void Closed()
     {
         clock?.Stop(); clock = null;
@@ -121,6 +125,7 @@ internal sealed class KeepAwakePage : PresentingPageBase
             wrap.Children.Add(b);
         }
         top.Add(Ui.Row("Keep it awake for", null, wrap));
+        top.Add(ShortcutRow(PresentingTool.KeepAwake, "Shortcut", "Turns Keep Awake on (for the usual time) or off from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => K(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; })));
         yield return Ui.Section("Keep Awake", "It can also be turned on from the tray menu, and from any button (Tools > Turn Keep Awake on or off).", top.ToArray());
 
         // Until a time, and while an app is running.
@@ -212,7 +217,7 @@ internal sealed class DesktopPage : PresentingPageBase
     public override string Title => "Desktop";
     public override SymbolRegular Icon => SymbolRegular.Desktop24;
     public override int Order => 35;
-    protected override string Detail => "Hide the desktop icons for a clean screen, and dim everything but the window you are working in. Neither is on when Perch starts.";
+    protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in. Neither is on when Perch starts.";
 
     private static DesktopService? Service => PointerFeature.Current?.Desktop;
 
@@ -239,11 +244,18 @@ internal sealed class DesktopPage : PresentingPageBase
         var s = local;
         var service = Service;
 
-        yield return Ui.Section("Hide Desktop", "Perch hides the desktop's icon layer, so nothing is moved or deleted and the wallpaper stays. The icons come back when you turn it off, when Perch quits, and at the next start if Perch was closed unexpectedly. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
-            Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }));
+        var hideRows = new List<UIElement>
+        {
+            Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }),
+            ShortcutRow(PresentingTool.HideDesktop, "Shortcut", "Hides or shows the desktop icons from anywhere.", s.HideDesktopKeyCode, s.HideDesktopModifiers, (c, m) => D(x => { x.HideDesktopKeyCode = c; x.HideDesktopModifiers = m; })),
+        };
+        if (service is { Problem.Length: > 0 } && !service.DesktopHidden) hideRows.Add(Ui.Notice(service.Problem, StatusTone.Warning));
+        yield return Ui.Section("Hide Desktop", "Hides the desktop icons the way Explorer's own View menu does, so nothing is moved or deleted and the wallpaper stays. Perch checks that they really are hidden, and if Explorer shows them again it hides them again. They come back when you turn it off, when Perch quits, and at the next start if Perch was closed unexpectedly. Icons you had already hidden yourself are left hidden. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
+            hideRows.ToArray());
 
         yield return Ui.Section("Focus Dim", "The taskbar is never dimmed. It follows you as you switch windows and apps.",
             Ui.ToggleRow("Dim everything but the active window", null, service?.DimOn ?? false, v => { if (v) service?.DimOnNow(); else service?.DimOff(); }),
+            ShortcutRow(PresentingTool.FocusDim, "Shortcut", "Turns Focus Dim on or off from anywhere.", s.DimKeyCode, s.DimModifiers, (c, m) => D(x => { x.DimKeyCode = c; x.DimModifiers = m; })),
             Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260),
             PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1),
             EffectsPage.ColourRow("Dimming colour", "A hex colour such as #000000.", s.DimColor, hex => D(x => x.DimColor.TrySetHex(hex))),
@@ -287,6 +299,27 @@ internal sealed class MirrorPage : PresentingPageBase
     private static readonly RingShape[] Shapes = { RingShape.Square, RingShape.Squircle, RingShape.Rhombus, RingShape.Circle };
     private static string ShapeName(RingShape s) => s switch { RingShape.Square => "Square", RingShape.Squircle => "Squircle", RingShape.Rhombus => "Diamond", _ => "Ellipse" };
 
+    /// <summary>The Quality and Frame rate pickers. They list only what the connected camera makes (Automatic until Perch has seen the camera's formats, which needs the Mirror on once), and a line says what is in use.</summary>
+    private IEnumerable<UIElement> QualityRows(MirrorSettings s, MirrorService? service)
+    {
+        var formats = service?.FormatsOfChosenCamera;
+        var qualities = CameraFormatChoice.AvailableQualities(formats).ToList();
+        var rates = new List<int> { 0 };
+        rates.AddRange(CameraFormatChoice.AvailableFrameRates(formats, s.Quality));
+        // A setting that came from another computer and this camera cannot do is still shown, so the page never lies about what is chosen.
+        if (!qualities.Contains(s.Quality)) qualities.Add(s.Quality);
+        if (!rates.Contains(s.FrameRate)) rates.Add(s.FrameRate);
+        string QualityName(MirrorQuality q) => CameraFormatChoice.Title(q) + (CameraFormatChoice.AvailableQualities(formats).Contains(q) ? "" : " (this camera has none)");
+        string RateName(int r) => r == 0 ? "Automatic (the best the camera makes)" : r + " fps" + (CameraFormatChoice.AvailableFrameRates(formats, s.Quality).Contains(r) ? "" : " (not at this size)");
+
+        yield return Ui.ComboRow("Quality", "The size of the picture. Automatic is about 720p.", qualities, Math.Max(qualities.IndexOf(s.Quality), 0), QualityName, q => M(x => x.Quality = q, rebuild: true), 260);
+        yield return Ui.ComboRow("Frame rate", "How many pictures a second.", rates, Math.Max(rates.IndexOf(s.FrameRate), 0), RateName, r => M(x => x.FrameRate = r, rebuild: true), 260);
+        var line = service?.QualityDescription
+            ?? (formats == null ? "Turn the Mirror on once and the choices here will list what your camera can do." : "Turn the Mirror on to see what is in use.");
+        yield return Ui.Caption(line);
+        yield return Ui.Caption("Higher settings use more CPU and battery. A change is applied at once while the Mirror is on.");
+    }
+
     protected override IEnumerable<UIElement> Sections()
     {
         local = PointerConfig.Mirror(Host.Config);
@@ -297,6 +330,7 @@ internal sealed class MirrorPage : PresentingPageBase
         {
             Ui.ToggleRow("Show the Mirror", null, service?.IsOn ?? false, v => { if (v) service?.Show(); else service?.Hide(); }),
         };
+        top.Add(ShortcutRow(PresentingTool.Mirror, "Shortcut", "Shows or hides the Mirror from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => M(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; })));
         if (service?.Message is { } message) top.Add(Ui.Notice(message, StatusTone.Warning));
         top.Add(Ui.Row("Camera privacy", "If the camera does not start, check that Windows lets desktop apps use it.",
             Ui.ButtonFor("Open camera privacy settings", () =>
@@ -309,12 +343,16 @@ internal sealed class MirrorPage : PresentingPageBase
         var cameras = new List<(string? Id, string Name)> { (null, "The usual camera") };
         if (service != null) cameras.AddRange(service.Cameras.Select(c => ((string?)c.Id, c.Name)));
         if (s.CameraID != null && !cameras.Any(c => c.Id == s.CameraID)) cameras.Add((s.CameraID, "The camera chosen on another computer"));
-        yield return Ui.Section("Camera", null,
-            Ui.ComboRow("Camera", null, cameras, Math.Max(cameras.FindIndex(c => c.Id == s.CameraID), 0), c => c.Name, c => M(x => x.CameraID = c.Id), 300),
-            Ui.ToggleRow("Flip it like a mirror", null, s.Flipped, v => M(x => x.Flipped = v)),
-            PageRows.Slider("Brightness", null, -0.5, 0.5, s.Brightness, v => M(x => x.Brightness = Math.Round(v * 20) / 20), v => $"{v:+0.00;-0.00;0.00}", 0.05),
-            PageRows.Slider("Contrast", null, 0.5, 1.5, s.Contrast, v => M(x => x.Contrast = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05),
-            PageRows.Slider("Colour", null, 0, 2, s.Saturation, v => M(x => x.Saturation = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
+        var cameraRows = new List<UIElement>
+        {
+            Ui.ComboRow("Camera", null, cameras, Math.Max(cameras.FindIndex(c => c.Id == s.CameraID), 0), c => c.Name, c => M(x => x.CameraID = c.Id, rebuild: true), 300),
+        };
+        cameraRows.AddRange(QualityRows(s, service));
+        cameraRows.Add(Ui.ToggleRow("Flip it like a mirror", null, s.Flipped, v => M(x => x.Flipped = v)));
+        cameraRows.Add(PageRows.Slider("Brightness", null, -0.5, 0.5, s.Brightness, v => M(x => x.Brightness = Math.Round(v * 20) / 20), v => $"{v:+0.00;-0.00;0.00}", 0.05));
+        cameraRows.Add(PageRows.Slider("Contrast", null, 0.5, 1.5, s.Contrast, v => M(x => x.Contrast = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
+        cameraRows.Add(PageRows.Slider("Colour", null, 0, 2, s.Saturation, v => M(x => x.Saturation = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
+        yield return Ui.Section("Camera", null, cameraRows.ToArray());
 
         var look = new List<UIElement>
         {

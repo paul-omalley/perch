@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
+using Perch.Platform.Features;
 using Perch.Platform.Ui;
 using Perch.Pointer.Core;
 
@@ -72,5 +74,34 @@ internal sealed class ShortcutRecorder : StackPanel
         End();
         note.Visibility = Visibility.Collapsed;
         changed(code, modifiers);
+    }
+}
+
+/// <summary>The shortcut row the presenting tools' pages share: a recorder, with a notice under it when Windows would not give the shortcut (another program, or another Perch tool, has it). No tool has a shortcut until one is set.</summary>
+internal static class ToolShortcutRow
+{
+    public static UIElement Make(PresentingTool tool, string title, string description, int? code, IReadOnlyList<string> mods, Action<int?, List<string>> store, Action commit)
+    {
+        var problems = new StackPanel();
+        void Refresh()
+        {
+            problems.Children.Clear();
+            if (PointerFeature.Current?.ToolShortcutProblem(tool) is { } problem) problems.Children.Add(Ui.Notice(problem, StatusTone.Warning));
+        }
+        Refresh();
+        var row = Ui.Row(title, description + " Click the box, then press the keys. Use Ctrl, Alt, Shift or the Windows key with another key. Alt is Option on a Mac, and the Windows key is Command.",
+            new ShortcutRecorder(code, mods, (c, m) =>
+            {
+                store(c, m.ToList());
+                commit();
+                // Windows says whether it took the shortcut a moment after the setting is saved.
+                var wait = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+                wait.Tick += (_, _) => { wait.Stop(); Refresh(); };
+                wait.Start();
+            }));
+        var panel = new StackPanel();
+        panel.Children.Add(row);
+        panel.Children.Add(problems);
+        return panel;
     }
 }

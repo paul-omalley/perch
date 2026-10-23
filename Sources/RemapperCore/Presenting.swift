@@ -376,11 +376,17 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
     public var saturation: Double
     public var toggleKeyCode: Int?
     public var toggleModifiers: [String]
+    /// The picture size to record at: "auto" (Perch's own choice, about 720p), or 480p, 720p, 1080p, 2160p (4K) where the camera has it.
+    public var quality: MirrorQuality
+    /// Frames a second: 0 for the camera's own choice, or 24, 25, 30, 60 where the camera has it.
+    public var frameRate: Int
 
     public init(shape: RingShape = .circle, aspect: MirrorAspect = .square, size: Double = 240, flipped: Bool = true, borderWidth: Double = 3,
                 borderColor: RGBA = RGBA(1, 1, 1), shadow: Bool = true, opacity: Double = 1, fadesOnHover: Bool = true, hoverOpacity: Double = 0.2,
                 position: ScreenPosition = .bottomRight, screens: KeystrokeScreens = .main, cameraID: String? = nil,
-                brightness: Double = 0, contrast: Double = 1, saturation: Double = 1, toggleKeyCode: Int? = nil, toggleModifiers: [String] = []) {
+                brightness: Double = 0, contrast: Double = 1, saturation: Double = 1, toggleKeyCode: Int? = nil, toggleModifiers: [String] = [],
+                quality: MirrorQuality = .auto, frameRate: Int = 0) {
+        self.quality = quality; self.frameRate = frameRate
         self.shape = shape; self.aspect = aspect; self.size = size; self.flipped = flipped; self.borderWidth = borderWidth; self.borderColor = borderColor
         self.shadow = shadow; self.opacity = opacity; self.fadesOnHover = fadesOnHover; self.hoverOpacity = hoverOpacity
         self.position = position; self.screens = screens; self.cameraID = cameraID
@@ -399,6 +405,7 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         cameraID = (try? c.decodeIfPresent(String.self, forKey: .cameraID)) ?? nil
         brightness = get(.brightness, d.brightness); contrast = get(.contrast, d.contrast); saturation = get(.saturation, d.saturation)
         toggleKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .toggleKeyCode)) ?? nil; toggleModifiers = get(.toggleModifiers, d.toggleModifiers)
+        quality = get(.quality, d.quality); frameRate = get(.frameRate, d.frameRate)
     }
 
     public var clamped: MirrorSettings {
@@ -410,6 +417,7 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
         s.brightness = min(max(brightness, -0.5), 0.5)
         s.contrast = min(max(contrast, 0.5), 1.5)
         s.saturation = min(max(saturation, 0), 2)
+        s.frameRate = MirrorQuality.snapFrameRate(frameRate)
         return s
     }
 
@@ -427,7 +435,15 @@ public struct MirrorSettings: Codable, Equatable, Sendable {
 public enum CameraFormatChoice {
     public struct Format: Equatable, Sendable {
         public var width: Int, height: Int, maxFrameRate: Double
-        public init(width: Int, height: Int, maxFrameRate: Double) { self.width = width; self.height = height; self.maxFrameRate = maxFrameRate }
+        /// The frame rates the format can run at, as the camera reports them (a range such as 1...30, or several like 30...30 and 60...60). Empty means
+        /// anything up to `maxFrameRate`.
+        public var frameRateRanges: [ClosedRange<Double>]
+        /// The format's pixel format code (a four-character code such as '420v'), or 0 when not known. Used only to prefer the camera's native one.
+        public var pixelFormat: UInt32
+        public init(width: Int, height: Int, maxFrameRate: Double, frameRateRanges: [ClosedRange<Double>] = [], pixelFormat: UInt32 = 0) {
+            self.width = width; self.height = height; self.maxFrameRate = maxFrameRate
+            self.frameRateRanges = frameRateRanges; self.pixelFormat = pixelFormat
+        }
         public var isLandscape: Bool { width > height }
         public var area: Int { width * height }
         public var isSixteenNine: Bool { abs(Double(width) / Double(height) - 16.0 / 9.0) < 0.02 }

@@ -22,8 +22,22 @@ APP="build/Perch.app"
 ARCH_FLAGS=()
 [ "${UNIVERSAL:-0}" = "1" ] && ARCH_FLAGS=(--arch arm64 --arch x86_64)
 
-swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
-BIN="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)/TrackballRemapper"
+# Apple Shortcuts actions are App Intents. Xcode's build extracts their metadata (Metadata.appintents) in two steps: the compiler writes out the
+# constant values of every AppIntent type, then `appintentsmetadataprocessor` reads them. SwiftPM does neither, so both are done here by hand.
+# PERCH_APP_INTENTS=0 skips it (the app then has no Shortcuts actions); it is also skipped, with a note, when Xcode's tool is not installed.
+INTENTS_TOOL=""
+if [ "${PERCH_APP_INTENTS:-1}" = "1" ]; then INTENTS_TOOL="$(xcrun --find appintentsmetadataprocessor 2>/dev/null || true)"; fi
+INTENT_FLAGS=()
+if [ -n "$INTENTS_TOOL" ]; then
+  INTENTS_WORK="$(mktemp -d)"
+  cat > "$INTENTS_WORK/protocols.json" <<'JSON'
+["AnyResolverProviding","AppEntity","AppEnum","AppExtension","AppIntent","AppIntentsPackage","AppShortcutProviding","AppShortcutsProvider","AppUnionValue","AppUnionValueCasesProviding","DynamicOptionsProvider","EntityQuery","ExtensionPointDefining","IntentValueQuery","Resolver","TransientEntity","_AssistantIntentsProvider","_GenerativeFunctionExtractable","_IntentValueRepresentable"]
+JSON
+  INTENT_FLAGS=(-Xswiftc -emit-const-values -Xswiftc -const-gather-protocols-list -Xswiftc "$INTENTS_WORK/protocols.json")
+fi
+
+swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} ${INTENT_FLAGS[@]+"${INTENT_FLAGS[@]}"}
+BIN="$(swift build -c "$CONFIG" ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} ${INTENT_FLAGS[@]+"${INTENT_FLAGS[@]}"} --show-bin-path)/TrackballRemapper"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
@@ -75,6 +89,38 @@ if [ -d Resources/AppIcon.icon ]; then
     --output-partial-info-plist "$ICON_OUT/partial.plist" >/dev/null
   cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$APP/Contents/Resources/"
   rm -rf "$ICON_OUT"
+fi
+
+# App Intents metadata (see above), into Resources before signing so the signature covers it.
+if [ -n "$INTENTS_TOOL" ]; then
+  if [ "${UNIVERSAL:-0}" = "1" ]; then ARCHS=(arm64 x86_64); else ARCHS=("$(uname -m)"); fi
+  BUILD_DIR="Release"; [ "$CONFIG" = "debug" ] && BUILD_DIR="Debug"
+  : > "$INTENTS_WORK/none.txt"
+  TRIPLES=(); SOURCE_LISTS=(); CONST_LISTS=()
+  for arch in "${ARCHS[@]}"; do
+    OBJ=".build/out/Intermediates.noindex/TrackballRemapper.build/$BUILD_DIR/TrackballRemapper-p.build/Objects-normal/$arch"
+    if [ -f "$OBJ/TrackballRemapper.SwiftFileList" ]; then
+      ls "$PWD/$OBJ"/*.swiftconstvalues > "$INTENTS_WORK/consts-$arch.txt" 2>/dev/null || true
+      TRIPLES+=(--target-triple "$arch-apple-macos26.0")
+      SOURCE_LISTS+=(--source-file-list "$PWD/$OBJ/TrackballRemapper.SwiftFileList")
+      CONST_LISTS+=(--swift-const-vals-list "$INTENTS_WORK/consts-$arch.txt")
+    fi
+  done
+  if [ ${#TRIPLES[@]} -gt 0 ] && "$INTENTS_TOOL" \
+      --toolchain-dir "$(dirname "$(dirname "$(dirname "$INTENTS_TOOL")")")" --module-name TrackballRemapper --sdk-root "$(xcrun --show-sdk-path)" \
+      --xcode-version "$(xcodebuild -version | awk '/Build version/{print $3}')" --platform-family macOS --deployment-target 26.0 \
+      --bundle-identifier "$BUNDLE_ID" --output "$APP/Contents/Resources" "${TRIPLES[@]}" --binary-file "$BIN" \
+      --stringsdata-file "$INTENTS_WORK/ExtractedAppShortcutsMetadata.stringsdata" "${SOURCE_LISTS[@]}" \
+      --metadata-file-list "$INTENTS_WORK/none.txt" --static-metadata-file-list "$INTENTS_WORK/none.txt" "${CONST_LISTS[@]}" \
+      --compile-time-extraction --deployment-aware-processing --no-app-shortcuts-localization >/dev/null 2>&1 \
+      && [ -d "$APP/Contents/Resources/Metadata.appintents" ]; then
+    echo "Shortcuts actions: Metadata.appintents written"
+  else
+    echo "Note: the Shortcuts actions could not be built (no Metadata.appintents); the app works without them."
+  fi
+  rm -rf "$INTENTS_WORK"
+else
+  echo "Note: Xcode's appintentsmetadataprocessor was not found (or PERCH_APP_INTENTS=0): no Shortcuts actions in this build."
 fi
 
 IDENTITY="${CODESIGN_IDENTITY:-}"

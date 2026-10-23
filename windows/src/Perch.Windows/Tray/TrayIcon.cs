@@ -190,7 +190,7 @@ internal sealed class TrayIcon : IDisposable
             workspacesItem.DropDownItems.Add(new WF.ToolStripMenuItem(Trim(name, 50), null, (_, _) => RunWorkspace(workspaceId)) { Enabled = !running });
         }
         workspacesItem.DropDownItems.Add(new WF.ToolStripSeparator());
-        workspacesItem.DropDownItems.Add("Open Workspaces", null, (_, _) => showPage("pointer.shared.workspaces"));
+        workspacesItem.DropDownItems.Add("Edit workspaces...", null, (_, _) => showPage("pointer.shared.workspaces"));
     }
 
     private static void RunWorkspace(string id)

@@ -13,8 +13,9 @@ using Perch.Pointer.Overlay;
 namespace Perch.Pointer.Presenting;
 
 /// <summary>
-/// Hide Desktop and Focus Dim. Hide Desktop hides Explorer's desktop icon layer (nothing is moved or deleted, and the wallpaper stays), checks it every
-/// second while on, and always puts it back: on turning off, on exit, and at the next start if Perch was killed (a marker file is left while hidden). Focus Dim darkens everything except the active window (or the active app's windows) and the taskbar.
+/// Hide Desktop and Focus Dim. Hide Desktop hides the desktop icons the way Explorer's own View menu does (nothing is moved or deleted, and the wallpaper stays), checks that they really are
+/// hidden, looks again every second while on, and always puts them back: on turning off, on exit, and at the next start if Perch was killed (a marker file is left while hidden).
+/// Icons the user had already hidden are never shown by Perch. Focus Dim darkens everything except the active window (or the active app's windows) and the taskbar.
 /// Neither is on when Perch starts.
 /// </summary>
 internal sealed class DesktopService : IDisposable
@@ -37,7 +38,7 @@ internal sealed class DesktopService : IDisposable
         try { if (icons.RecoverFromLastRun()) Log.Warn("Hide Desktop: the desktop icons had been left hidden by an earlier run, so they were shown again"); }
         catch (Exception e) { Log.Warn("Could not check for hidden desktop icons: " + e.Message); }
         // A normal exit that skips Dispose still puts them back.
-        exitHandler = (_, _) => { try { if (DesktopHidden) icons.Show(); } catch { } };
+        exitHandler = (_, _) => { try { if (icons.PerchHid) icons.Show(); } catch { } };
         AppDomain.CurrentDomain.ProcessExit += exitHandler;
         dimTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(80) };
         dimTimer.Tick += (_, _) => UpdateDim(false);
@@ -51,23 +52,38 @@ internal sealed class DesktopService : IDisposable
 
     // ---- Hide Desktop
 
-    private readonly DesktopIconHider icons = new(new WindowsIconShell(), new FileIconMarker());
+    private readonly DesktopIconController icons = new(new WindowsDesktopShell(), new FileIconMarker(), m => Log.Info(m));
     private readonly DispatcherTimer keepTimer;
     private readonly EventHandler exitHandler;
 
+    /// <summary>Why the last attempt to hide or show the icons failed (shown on the Desktop page); empty when it did not.</summary>
+    public string Problem { get; private set; } = "";
+
+    /// <summary>Hide the icons. Hide Desktop only turns on when they really are hidden afterwards; otherwise the reason is shown and nothing changes.</summary>
     public void HideDesktop()
     {
         if (DesktopHidden) return;
         try
         {
-            if (!icons.Hide()) { Log.Warn("Hide Desktop: could not find the desktop icons (Explorer has no icon layer to hide)"); FlashHud.Show("Could not find the desktop icons to hide"); return; }
+            var r = icons.Hide();
+            if (!r.Ok)
+            {
+                Problem = r.Reason;
+                Log.Warn("Hide Desktop: " + r.Reason);
+                FlashHud.Show(r.Reason);
+                Changed?.Invoke();
+                return;
+            }
+            Problem = "";
             DesktopHidden = true;
             keepTimer.Start();
-            Log.Info("Hide Desktop on");
+            Log.Info("Hide Desktop on (" + (r.AlreadyThere ? "the icons were already hidden" : "by " + r.Method) + ")");
         }
         catch (Exception e)
         {
             Log.Error("Hide Desktop failed", e);
+            Problem = "Explorer did not hide the icons: " + e.Message;
+            FlashHud.Show(Problem);
             RestoreIcons();
         }
         Changed?.Invoke();
@@ -86,14 +102,23 @@ internal sealed class DesktopService : IDisposable
     private void RestoreIcons()
     {
         keepTimer.Stop();
-        try { icons.Show(); } catch (Exception e) { Log.Warn("Could not show the desktop icons again: " + e.Message); }
+        try
+        {
+            var r = icons.Show();
+            if (!r.Ok) { Problem = r.Reason; FlashHud.Show(r.Reason); }
+        }
+        catch (Exception e) { Log.Warn("Could not show the desktop icons again: " + e.Message); }
         DesktopHidden = false;
     }
 
-    /// <summary>Explorer makes a new, visible icon layer when it restarts: keep hiding it while Hide Desktop is on.</summary>
+    /// <summary>Explorer makes a new, visible icon layer when it restarts, and anything can show them again: keep them hidden while Hide Desktop is on.</summary>
     private void KeepIconsHidden()
     {
-        try { if (icons.KeepHidden()) Log.Info("Hide Desktop: hid the desktop icons again"); }
+        try
+        {
+            var r = icons.KeepHidden();
+            if (r is { Ok: false }) Log.Warn("Hide Desktop could not keep the icons hidden: " + r.Reason);
+        }
         catch (Exception e) { Log.Warn("Hide Desktop could not keep the icons hidden: " + e.Message); }
     }
 
@@ -352,7 +377,7 @@ internal sealed class DesktopService : IDisposable
     /// <summary>The screens changed: the icons stay hidden (checked again), and dimming made for the old layout is thrown away and made again.</summary>
     public void ScreensChanged()
     {
-        if (DesktopHidden) icons.KeepHidden();
+        if (DesktopHidden) KeepIconsHidden();
         if (DimOn) { DropDims(); UpdateDim(true); }
     }
 
@@ -364,25 +389,4 @@ internal sealed class DesktopService : IDisposable
         DropDims();
         DimOn = false;
     }
-}
-
-/// <summary>Explorer's desktop icon layer, reached through Win32.</summary>
-internal sealed class WindowsIconShell : IDesktopIconShell
-{
-    public long FindIconLayer() => PresentingNative.IconLayer().ToInt64();
-    public bool IsVisible(long layer) => PresentingNative.IsWindowVisible(new IntPtr(layer));
-    public void SetVisible(long layer, bool visible) => PresentingNative.SetShownAsync(new IntPtr(layer), visible);
-}
-
-/// <summary>The note on disk that says the icons are hidden.</summary>
-internal sealed class FileIconMarker : IDesktopIconMarker
-{
-    private static string MarkerPath => System.IO.Path.Combine(Paths.DataDir, "desktop-icons-hidden");
-    public bool Exists => File.Exists(MarkerPath);
-    public void Write()
-    {
-        Directory.CreateDirectory(Paths.DataDir);
-        File.WriteAllText(MarkerPath, DateTime.Now.ToString("O"));
-    }
-    public void Clear() { try { if (File.Exists(MarkerPath)) File.Delete(MarkerPath); } catch (Exception e) { Log.Warn("Could not remove the hidden-icons note: " + e.Message); } }
 }

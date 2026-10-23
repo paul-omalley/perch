@@ -50,6 +50,15 @@ loses what the Mac wrote.
   kills anything**. Windows that run as an administrator cannot be moved by a normal Perch and are reported. The display is chosen by
   name, then index, then the main display; positions are physical pixels from the display's work area, so mixed scaling is correct.
 * **Result.** A message on screen ("Morning setup: Launched 3, moved 2, skipped 1: Foo has no Windows app"). One run at a time.
+* **Editing.** Each workspace on the page has an Edit menu and each item a place menu (core: `WorkspaceEditing.cs`). *Add apps from open windows* lists
+  only the windows not already in the workspace (matched by program and title rule, as a run does), none ticked, and appends the ticked ones. *Redesign
+  from open windows* lists every open window plus the workspace's apps that are not open ("Not open", ticked): a ticked app keeps its item and takes the
+  window's screen and place now, unticking removes it (after a confirmation), new windows are added only if ticked, and the name can change there too;
+  Cancel changes nothing. *Add an app that is not open* takes a program (the Open dialog starts in the Start menu, so shortcuts work), a screen and a
+  layout preset (whole display, halves, thirds, two thirds, quarters, centre half) or "just open it, do not place it", and adds it with launch-if-closed on.
+  An item's place menu changes its screen and preset, or an exact place in percent, without capturing. Items can be moved up and down, and a workspace
+  duplicated (new ids, name "Name copy"). Every edit changes only what it is about: order, title filters, launch and minimise settings stay, and the
+  Mac's `mac` entry and any key this version does not know are kept. The tray's Workspaces submenu has "Edit workspaces..." to open the page.
 * **Where.** Presenting hub, tiles Always On Top and Workspaces; tray menu: Workspaces submenu (click one to run it) and the Always On
   Top submenu.
 

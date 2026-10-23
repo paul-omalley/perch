@@ -41,7 +41,7 @@ public sealed class WinRtCameraSource : ICameraSource
         return found.Select(d => new CameraInfo(d.Id, d.Name)).ToList();
     }
 
-    public async Task StartAsync(string? cameraId, Action<CameraFrame> onFrame)
+    public async Task<CameraStartInfo> StartAsync(string? cameraId, CameraRequest request, Action<CameraFrame> onFrame)
     {
         await StopAsync();
         sink = onFrame;
@@ -72,15 +72,26 @@ public sealed class WinRtCameraSource : ICameraSource
         var source = mc.FrameSources.Values.FirstOrDefault(s => s.Info.SourceKind == MediaFrameSourceKind.Color && s.Info.MediaStreamType == MediaStreamType.VideoRecord)
                      ?? mc.FrameSources.Values.FirstOrDefault(s => s.Info.SourceKind == MediaFrameSourceKind.Color)
                      ?? throw new InvalidOperationException("The camera has no colour picture");
-        // About 720p at a smooth rate is plenty for a small window (and keeps the work down).
-        var best = source.SupportedFormats
-            .Where(f => f.VideoFormat.Width <= 1920 && f.VideoFormat.Width > f.VideoFormat.Height && f.FrameRate.Denominator > 0)   // landscape only: a camera with portrait formats (the Insta360 Link) must not be flipped
-            .OrderBy(f => Math.Abs((int)f.VideoFormat.Height - 720))
-            .ThenByDescending(f => (double)f.FrameRate.Numerator / f.FrameRate.Denominator)
-            .FirstOrDefault();
-        if (best != null)
+        // The camera's formats go to the picker, and the nearest to what was asked for is chosen (CameraFormatChoice: landscape only, so a camera with portrait formats, the Insta360 Link, is never flipped).
+        // Automatic is about 720p at the best rate, which is plenty for a small window and keeps the work down.
+        var supported = source.SupportedFormats.ToList();
+        var formats = supported
+            .Where(f => f.VideoFormat != null && f.FrameRate.Denominator > 0)
+            .Select(f => new CameraFormat((int)f.VideoFormat.Width, (int)f.VideoFormat.Height, (double)f.FrameRate.Numerator / f.FrameRate.Denominator, f.Subtype ?? ""))
+            .Distinct()
+            .ToList();
+        var pick = CameraFormatChoice.Pick(formats, request.Quality, request.FrameRate);
+        if (pick != null)
         {
-            try { await source.SetFormatAsync(best); } catch (Exception e) { Log.Info("Mirror: could not choose a camera format: " + e.Message); }
+            var best = supported.FirstOrDefault(f => f.VideoFormat != null && f.FrameRate.Denominator > 0
+                && (int)f.VideoFormat.Width == pick.Format.Width && (int)f.VideoFormat.Height == pick.Format.Height
+                && Math.Abs((double)f.FrameRate.Numerator / f.FrameRate.Denominator - pick.Format.FrameRate) < 0.001
+                && string.Equals(f.Subtype ?? "", pick.Format.Subtype, StringComparison.Ordinal));
+            if (best != null)
+            {
+                try { await source.SetFormatAsync(best); } catch (Exception e) { Log.Info("Mirror: could not choose a camera format: " + e.Message); }
+            }
+            Log.Info($"Mirror: asked for {request.Quality} at {(request.FrameRate == 0 ? "the best rate" : request.FrameRate + " fps")}; {pick.Description} ({pick.Format.Subtype} {pick.Format.Width}x{pick.Format.Height})");
         }
         var current = source.CurrentFormat;
         sourceDescription = $"{current.Subtype} {current.VideoFormat?.Width}x{current.VideoFormat?.Height} @ {(current.FrameRate.Denominator > 0 ? (double)current.FrameRate.Numerator / current.FrameRate.Denominator : 0):0.#} fps";
@@ -107,6 +118,7 @@ public sealed class WinRtCameraSource : ICameraSource
                 ? new InvalidOperationException("Another app has the camera to itself")
                 : new InvalidOperationException("The camera would not start (" + status + ")");
         }
+        return new CameraStartInfo(formats, pick);
     }
 
     private unsafe void OnFrame(MediaFrameReader sender, MediaFrameArrivedEventArgs args)

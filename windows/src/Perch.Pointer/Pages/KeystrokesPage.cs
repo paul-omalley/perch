@@ -122,7 +122,8 @@ internal sealed class KeystrokesPage : PointerPageBase
                 // Turning it on brings key caps and sounds back if both had been switched off on their own.
                 if (on) { var back = x.SwitchedOn(); x.Enabled = back.Enabled; x.ShowKeys = back.ShowKeys; x.SoundEnabled = back.SoundEnabled; }
                 else x.Enabled = false;
-            }, rebuild: true)));
+            }, rebuild: true)),
+            ToolShortcutRow.Make(PresentingTool.Keystrokes, "Shortcut", "Turns Keystrokes on or off from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => K(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; }), CommitNow));
 
         var caps = new List<UIElement> { Ui.ToggleRow("Show the keys on screen", null, s.ShowKeys, on => K(x => x.ShowKeys = on, rebuild: true)) };
         if (s.ShowKeys)

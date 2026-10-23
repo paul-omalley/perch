@@ -30,6 +30,9 @@ final class SettingsWindowController {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Shows one of the Presenting pages (the menu bar uses this to open Workspaces).
+    func openPresenting(_ page: PresentingPage) { nav.openPresenting(page) }
+
     private func makeWindow(store: SettingsStore, actions: SettingsActions) -> NSWindow {
         func host<V: View>(_ view: V) -> NSHostingController<some View> {
             let h = NSHostingController(rootView: view.interfaceFontRoot())

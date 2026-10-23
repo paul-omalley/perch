@@ -292,3 +292,21 @@ import CoreGraphics
         #expect(Automation.commands.contains { $0.id == "workspace.run" && $0.args == ["id", "name"] })
     }
 }
+
+@Suite struct PlacementCheckTests {
+    let target = CGRect(x: 0, y: 0, width: 2293, height: 1440)
+
+    @Test func aWindowWhereItWasToldToGoIsDone() {
+        #expect(!PlacementCheck.needsAnotherTry(now: target, target: target))
+        #expect(!PlacementCheck.needsAnotherTry(now: CGRect(x: 1, y: 2, width: 2292, height: 1439), target: target))
+    }
+
+    @Test func aHeightLeftAtTheOldDisplaysSizeTriesAgain() {
+        #expect(PlacementCheck.needsAnotherTry(now: CGRect(x: 0, y: 0, width: 2293, height: 1055), target: target))
+    }
+
+    @Test func aWidthOrPositionThatMissedTriesAgain() {
+        #expect(PlacementCheck.needsAnotherTry(now: CGRect(x: 0, y: 0, width: 1920, height: 1440), target: target))
+        #expect(PlacementCheck.needsAnotherTry(now: CGRect(x: 1920, y: 0, width: 2293, height: 1440), target: target))
+    }
+}

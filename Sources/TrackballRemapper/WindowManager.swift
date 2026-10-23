@@ -88,13 +88,19 @@ enum WindowManager {
     }
 
     /// Position, size, then position again: some windows clamp the size to the screen and
-    /// would otherwise be left hanging off the edge.
+    /// would otherwise be left hanging off the edge. A window that is moved to a bigger display is
+    /// still clamped to the old display's size when the size lands first, so the result is read
+    /// back and, if the size is short, the three steps are repeated (a few times, a moment apart).
     static func set(_ window: AXUIElement, to rect: CGRect) {
         var origin = rect.origin, size = rect.size
         guard let o = AXValueCreate(.cgPoint, &origin), let s = AXValueCreate(.cgSize, &size) else { return }
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, o)
-        AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, s)
-        AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, o)
+        for attempt in 0..<4 {
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, o)
+            if attempt > 0 { usleep(40_000) }
+            AXUIElementSetAttributeValue(window, kAXSizeAttribute as CFString, s)
+            AXUIElementSetAttributeValue(window, kAXPositionAttribute as CFString, o)
+            guard let now = frame(of: window), PlacementCheck.needsAnotherTry(now: now, target: rect) else { return }
+        }
     }
 
     /// A screen's usable area (below the menu bar, clear of the Dock) in Accessibility coordinates.

@@ -83,6 +83,7 @@ internal sealed class PointerRuntime
     private OverlaySession? session;
     private readonly CursorRingService ring;
     private readonly RingHotKey ringKey;
+    private readonly ToolHotKeys toolKeys;
     private readonly KeystrokeService keystrokes;
     private readonly KeepAwakeService keepAwake;
     private readonly DesktopService desktop;
@@ -123,6 +124,7 @@ internal sealed class PointerRuntime
         mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         ringKey = new RingHotKey(() => { if (started) ToggleRing(); });
+        toolKeys = new ToolHotKeys(ToolKeyPressed);
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
         scrollTicker = new PointerTicker("Perch scroll mode", 1.0 / 125, ScrollTick);
@@ -214,6 +216,7 @@ internal sealed class PointerRuntime
         wheel.Dispose();
         ring.Stop();
         ringKey.Dispose();
+        toolKeys.Dispose();
         FlashHud.Close();
         Log.Info("Pointer feature stopped");
     }
@@ -228,6 +231,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
         try { ringKey.Apply(PointerConfig.Ring(host.Config)); }
         catch (Exception e) { Log.Error("Could not register the cursor ring shortcut", e); }
+        try { toolKeys.Apply(host.Config); }
+        catch (Exception e) { Log.Error("Could not register the presenting tool shortcuts", e); }
         try { keystrokes.Apply(PointerConfig.Keystrokes(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Keystrokes settings", e); }
         try { keepAwake.Apply(PointerConfig.KeepAwake(host.Config)); }
@@ -542,7 +547,13 @@ internal sealed class PointerRuntime
         FlashHud.Show(keepAwake.IsOn ? "Keep Awake on, " + keepAwake.Description : "Keep Awake off");
     }
 
-    public void ToggleHideDesktop() { desktop.ToggleDesktop(); FlashHud.Show(desktop.DesktopHidden ? "Desktop hidden" : "Desktop shown"); }
+    public void ToggleHideDesktop()
+    {
+        var was = desktop.DesktopHidden;
+        desktop.ToggleDesktop();
+        // A failure has already told the user why (DesktopService), and the switch stays where it was.
+        if (desktop.DesktopHidden != was) FlashHud.Show(desktop.DesktopHidden ? "Desktop icons hidden" : "Desktop icons shown");
+    }
     public void ToggleFocusDim() { desktop.ToggleDim(); FlashHud.Show(desktop.DimOn ? "Focus Dim on" : "Focus Dim off"); }
     public void ToggleMirror() { mirror.Toggle(); }
 
@@ -579,6 +590,27 @@ internal sealed class PointerRuntime
 
     /// <summary>Why the cursor ring's on and off shortcut did not take (another program has it), or null.</summary>
     public string? RingShortcutProblem => ringKey.Problem;
+
+    /// <summary>Why a presenting tool's shortcut did not take (another program, or another Perch tool, has it), or null.</summary>
+    public string? ToolShortcutProblem(PresentingTool tool) => toolKeys.Problem(tool);
+
+    /// <summary>A presenting tool's shortcut was pressed: the same toggle as the tray menu and the Home switch.</summary>
+    private void ToolKeyPressed(PresentingTool tool)
+    {
+        if (!started) return;
+        try
+        {
+            switch (tool)
+            {
+                case PresentingTool.KeepAwake: ToggleKeepAwake(); break;
+                case PresentingTool.HideDesktop: ToggleHideDesktop(); break;
+                case PresentingTool.FocusDim: ToggleFocusDim(); break;
+                case PresentingTool.Mirror: ToggleMirror(); break;
+                case PresentingTool.Keystrokes: ToggleKeystrokes(); break;
+            }
+        }
+        catch (Exception e) { Log.Error($"The {PresentingShortcuts.Title(tool)} shortcut failed", e); }
+    }
 
     public bool RingIsOn => PointerConfig.Ring(host.Config).AlwaysOn;
 

@@ -456,6 +456,7 @@ public static class WorkspaceEdit
     {
         var copy = source.Clone();
         copy.Id = WorkspaceStore.NewId();
+        foreach (var item in copy.Items) if (item.Id != null) item.Id = WorkspaceStore.NewId();          // each item is its own, not the original's
         copy.Name = UniqueName(source.Name + " copy", taken);
         copy.CreatedAt = JsonDocument.Parse("\"" + WorkspaceStore.NowText() + "\"").RootElement.Clone();
         return copy;

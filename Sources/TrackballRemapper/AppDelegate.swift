@@ -136,6 +136,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         automation = executor
         AutomationService.shared.execute = { invocation in executor.run(invocation) }
         AutomationService.shared.snapshot = { executor.state() }
+        AutomationService.shared.workspaceNames = { [weak self] in self?.store.config.workspaces.map(\.name) ?? [] }
         AutomationService.shared.start()
 
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -1049,13 +1050,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let sub = NSMenu()
         if config.workspaces.isEmpty {
             sub.addItem(info("No workspaces yet"))
-            sub.addItem(item("Create one in Settings…", #selector(openSettings)))
+            sub.addItem(item("Create one in Settings…", #selector(openWorkspacesPage)))
         }
         for w in config.workspaces {
             let m = item(w.name, #selector(runWorkspaceFromMenu(_:)))
             m.representedObject = w.id
             m.isEnabled = !WorkspaceService.shared.isRunning
             sub.addItem(m)
+        }
+        if !config.workspaces.isEmpty {
+            sub.addItem(.separator())
+            sub.addItem(item("Edit workspaces…", #selector(openWorkspacesPage)))
         }
         parent.submenu = sub
         return parent
@@ -1228,6 +1233,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PointerToolsService.shared.apply(cfg.pointerTools)
         AlwaysOnTopService.shared.apply(cfg.windowTools)
         ZoomToolsService.shared.apply(cfg.zoomTools)
+    }
+
+    /// Opens Settings on the Workspaces page.
+    @objc private func openWorkspacesPage() {
+        openSettings()
+        settingsWindow.openPresenting(.workspaces)
     }
 
     @objc private func runWorkspaceFromMenu(_ sender: NSMenuItem) {

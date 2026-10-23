@@ -4,7 +4,7 @@ using Perch.Platform.Native;
 
 namespace Perch.Pointer.Presenting;
 
-/// <summary>The Win32 calls the presenting tools need (power, the battery, the desktop window, the window list and the wallpaper).</summary>
+/// <summary>The Win32 calls the presenting tools need (power, the battery, the window list and the wallpaper).</summary>
 internal static class PresentingNative
 {
     public const uint ES_CONTINUOUS = 0x80000000, ES_SYSTEM_REQUIRED = 0x1, ES_DISPLAY_REQUIRED = 0x2;
@@ -92,39 +92,27 @@ internal static class PresentingNative
 
     public static int PidOf(IntPtr hwnd) { GetWindowThreadProcessId(hwnd, out var pid); return (int)pid; }
 
-    /// <summary>The top-level window that holds the desktop icons: the one Hide Desktop's cover goes just above.</summary>
-    public static IntPtr IconWindow()
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeoutW(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam, uint flags, uint timeoutMs, out IntPtr result);
+    [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
+    [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    public const int SW_HIDE = 0, SW_SHOWNA = 8;
+    public const uint WM_COMMAND = 0x0111, SMTO_ABORTIFHUNG = 0x2;
+    public const int GWL_STYLE = -16;
+    public const int WS_VISIBLE = 0x10000000;
+
+    /// <summary>Send a command to a window of another program, giving up after a short while so a stuck Explorer cannot freeze Perch. False if it did not answer.</summary>
+    public static bool SendCommandTimeout(IntPtr hwnd, int command, uint timeoutMs = 500)
+        => SendMessageTimeoutW(hwnd, WM_COMMAND, new IntPtr(command), IntPtr.Zero, SMTO_ABORTIFHUNG, timeoutMs, out _) != IntPtr.Zero;
+
+    /// <summary>Show or hide a window that belongs to another program (ShowWindow, run on a helper thread so a stuck Explorer cannot freeze Perch; if it does not return in half a second the request is posted instead).</summary>
+    public static void SetShownSafely(IntPtr hwnd, bool shown)
     {
-        var found = IntPtr.Zero;
-        EnumWindows((h, _) =>
-        {
-            if (FindWindowExW(h, IntPtr.Zero, "SHELLDLL_DefView", null) != IntPtr.Zero) { found = h; return false; }
-            return true;
-        }, IntPtr.Zero);
-        return found != IntPtr.Zero ? found : FindWindowW("Progman", null);
+        var cmd = shown ? SW_SHOWNA : SW_HIDE;
+        var task = Task.Run(() => ShowWindow(hwnd, cmd));
+        if (!task.Wait(500)) ShowWindowAsync(hwnd, cmd);
     }
 
-    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
-    private const int SW_HIDE = 0, SW_SHOWNA = 8;
-
-    /// <summary>The desktop's icon layer (the SysListView32 inside SHELLDLL_DefView), wherever Explorer keeps it: inside Progman, or inside a WorkerW once the wallpaper has been moved behind it. Zero if there is none.</summary>
-    public static IntPtr IconLayer()
-    {
-        static IntPtr LayerIn(IntPtr host)
-        {
-            if (host == IntPtr.Zero) return IntPtr.Zero;
-            var view = FindWindowExW(host, IntPtr.Zero, "SHELLDLL_DefView", null);
-            return view == IntPtr.Zero ? IntPtr.Zero : FindWindowExW(view, IntPtr.Zero, "SysListView32", null);
-        }
-        var layer = LayerIn(FindWindowW("Progman", null));
-        if (layer != IntPtr.Zero) return layer;
-        var found = IntPtr.Zero;
-        EnumWindows((h, _) => { var l = LayerIn(h); if (l != IntPtr.Zero) { found = l; return false; } return true; }, IntPtr.Zero);
-        return found;
-    }
-
-    /// <summary>Show or hide a window that belongs to another program. The request is posted, so a stuck Explorer cannot freeze Perch.</summary>
-    public static void SetShownAsync(IntPtr hwnd, bool shown) => ShowWindowAsync(hwnd, shown ? SW_SHOWNA : SW_HIDE);
+    public static bool HasVisibleStyle(IntPtr hwnd) => (GetWindowLong(hwnd, GWL_STYLE) & WS_VISIBLE) != 0;
 
     /// <summary>The rectangles of the taskbars, in screen pixels.</summary>
     public static List<RECT> Taskbars()
@@ -137,20 +125,5 @@ internal static class PresentingNative
                 if (IsWindowVisible(h) && GetWindowRect(h, out var r) && r.Right > r.Left && r.Bottom > r.Top) list.Add(r);
         }
         return list;
-    }
-
-    // ---- the wallpaper
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SystemParametersInfoW(uint action, uint param, StringBuilder text, uint winIni);
-
-    /// <summary>The file Windows says is the wallpaper, or "" for a solid colour (or a slideshow it will not name).</summary>
-    public static string WallpaperPath()
-    {
-        try
-        {
-            var sb = new StringBuilder(520);
-            return SystemParametersInfoW(0x73, (uint)sb.Capacity, sb, 0) ? sb.ToString() : "";
-        }
-        catch { return ""; }
     }
 }

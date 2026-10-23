@@ -224,6 +224,23 @@ struct MirrorPage: View {
                     .perchFont(.caption).foregroundStyle(.secondary)
             }
 
+            Section("Picture quality") {
+                let qualities = CameraFormatChoice.availableQualities(service.cameraFormats)
+                let rates = CameraFormatChoice.availableFrameRates(service.cameraFormats, quality: s.quality)
+                Picker("Quality", selection: binding(\.quality)) {
+                    ForEach(qualities, id: \.self) { Text($0.title).tag($0) }
+                    if !qualities.contains(s.quality) { Text("\(s.quality.title) (not on this camera)").tag(s.quality) }
+                }
+                Picker("Frame rate", selection: binding(\.frameRate)) {
+                    ForEach(rates, id: \.self) { Text($0 == 0 ? "Auto" : "\($0) fps").tag($0) }
+                    if !rates.contains(s.clamped.frameRate) { Text("\(s.clamped.frameRate) fps (not at this quality)").tag(s.frameRate) }
+                }
+                Label(qualityLine(s), systemImage: "video")
+                    .perchFont(.callout).foregroundStyle(.secondary)
+                Text("Higher quality and frame rates use more CPU and battery, and a busier USB connection. Auto is light and plenty for checking how you look.")
+                    .perchFont(.caption).foregroundStyle(.secondary)
+            }
+
             Section("Look") {
                 Picker("Shape", selection: binding(\.shape)) {
                     Text("Square").tag(RingShape.square); Text("Squircle").tag(RingShape.squircle)
@@ -250,6 +267,15 @@ struct MirrorPage: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { service.refreshCameras() }
+        .onAppear { service.refreshCameras(); service.refreshFormats(for: s.cameraID) }
+        .onChange(of: s.cameraID) { _, id in service.refreshFormats(for: id) }
+    }
+
+    /// What is in use, in plain words: the choice for the selected camera, and what the running camera reports.
+    private func qualityLine(_ s: MirrorSettings) -> String {
+        if service.cameraFormats.isEmpty { return "No camera was found, so Auto is the only choice" }
+        let choice = CameraFormatChoice.pick(service.cameraFormats, quality: s.quality, frameRate: s.clamped.frameRate, nativePixelFormat: service.nativePixelFormat)
+        if service.isOn, let live = service.liveDescription { return choice.description + ". The camera reports \(live)" }
+        return choice.description
     }
 }
