@@ -40,12 +40,15 @@ internal static class TolerantJson
     public static Dictionary<string, JsonElement>? CloneExtra(Dictionary<string, JsonElement>? extra) =>
         extra == null ? null : new Dictionary<string, JsonElement>(extra);
 
+    /// <summary>The value written without any spacing, so the same value read from an indented file and from a compact one compares equal.</summary>
+    private static string Compact(JsonElement e) => JsonSerializer.Serialize(e);
+
     public static bool SameExtra(Dictionary<string, JsonElement>? a, Dictionary<string, JsonElement>? b)
     {
         var ac = a?.Count ?? 0; var bc = b?.Count ?? 0;
         if (ac != bc) return false;
         if (ac == 0) return true;
-        return a!.All(kv => b!.TryGetValue(kv.Key, out var o) && kv.Value.GetRawText() == o.GetRawText());
+        return a!.All(kv => b!.TryGetValue(kv.Key, out var o) && Compact(kv.Value) == Compact(o));
     }
 }
 

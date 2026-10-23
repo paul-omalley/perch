@@ -82,7 +82,7 @@ extension DevicePage {
 
 /// The presenting tools that have a page of their own.
 enum PresentingPage {
-    case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, workspaces
+    case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, workspaces, zoomDraw
     var title: String {
         switch self {
         case .keepAwake: return "Keep Awake"
@@ -91,6 +91,7 @@ enum PresentingPage {
         case .pointerTools: return "Pointer tools"
         case .alwaysOnTop: return "Always On Top"
         case .workspaces: return "Workspaces"
+        case .zoomDraw: return "Zoom and Draw"
         }
     }
 }
@@ -301,6 +302,7 @@ struct SettingsContentRoot: View {
             case .pointerTools: PointerToolsPage(store: store, nav: nav)
             case .alwaysOnTop: AlwaysOnTopPage(store: store, nav: nav)
             case .workspaces: WorkspacesPage(store: store, nav: nav)
+            case .zoomDraw: ZoomDrawPage(store: store, nav: nav)
             }
         } else if nav.showingKeyTester {
             KeyTesterPage(nav: nav)

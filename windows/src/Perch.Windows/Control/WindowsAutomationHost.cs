@@ -97,6 +97,10 @@ internal sealed class WindowsAutomationHost : IAutomationHost
                 return AutomationResult.Done("Mouse Jump shown");
             case "always-on-top": return AlwaysOnTop(verb);
             case "workspace": return RunWorkspace(inv);
+            case "zoom" when verb == "show": return Outcome(PointerFeature.ShowZoom());
+            case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());
+            case "break" when verb == "start": return Outcome(PointerFeature.StartBreak(inv.Has("minutes") ? (int)Math.Round(inv.Number("minutes")!.Value) : null, toggle: false));
+            case "break" when verb == "stop": return Outcome(PointerFeature.StopBreak());
             case "perch": return Pause(verb);
             case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
             case "action": return RunAction(inv.String("id")!);
@@ -104,6 +108,9 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             default: return AutomationResult.Bad($"Unknown command \"{inv.Command}\".");
         }
     }
+
+    /// A mode that could not start (a break is on, Windows would not copy the screen) is a mistake of the request with the reason in words.
+    private static AutomationResult Outcome((bool Ok, string Message) r) => r.Ok ? AutomationResult.Done(r.Message) : AutomationResult.Bad(r.Message);
 
     private static AutomationResult Toggle(string name, string verb, bool isOn, Action<bool> set, Func<bool> after)
     {

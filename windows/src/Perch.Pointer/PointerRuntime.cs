@@ -12,6 +12,7 @@ using Perch.Pointer.Overlay;
 using Perch.Pointer.PointerTools;
 using Perch.Pointer.Presenting;
 using Perch.Pointer.WindowTools;
+using Perch.Pointer.ZoomTools;
 
 namespace Perch.Pointer;
 
@@ -89,6 +90,7 @@ internal sealed class PointerRuntime
     private readonly PointerToolsService tools;
     private readonly AlwaysOnTopService pins;
     private readonly WorkspaceService workspaces;
+    private readonly ZoomToolsService zoomTools;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -112,6 +114,7 @@ internal sealed class PointerRuntime
         mirror = new MirrorService(ui, () => monitors);
         tools = new PointerToolsService(host, ui, () => monitors);
         pins = new AlwaysOnTopService(ui) { Say = text => FlashHud.Show(text, 2.2) };
+        zoomTools = new ZoomToolsService { Say = text => FlashHud.Show(text, 2.2) };
         workspaces = new WorkspaceService(host) { Say = (text, seconds) => Post(() => FlashHud.Show(text, seconds)) };
         desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
         keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
@@ -204,6 +207,7 @@ internal sealed class PointerRuntime
         host.RemovePointerFilter(tools.Filter);
         tools.Dispose();
         pins.Dispose();                // every pinned window is let go before Perch exits
+        zoomTools.Dispose();           // a zoom or a break on screen is closed and the three hot keys are given back
         keystrokes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
@@ -236,6 +240,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
         try { pins.Apply(PointerConfig.WindowTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Always On Top settings", e); }
+        try { zoomTools.Apply(PointerConfig.ZoomTools(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Zoom and Draw settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -271,6 +277,7 @@ internal sealed class PointerRuntime
         Safely("wheel", () => wheel.Cancel());
         Safely("cursor ring lens", () => ring.ReleaseHolds());
         Safely("pointer tools", () => tools.ReleaseAll());
+        Safely("zoom and draw", () => zoomTools.CloseAll());
         effectsBit = gestureBit = scrollBit = slowBit = 0;
         Safely("timers", AfterEffects);
         Safely("raw", UpdateRawWanted);
@@ -497,6 +504,9 @@ internal sealed class PointerRuntime
             case "toggleFocusDim": if (down) ToggleFocusDim(); break;
             case "toggleMirror": if (down) ToggleMirror(); break;
             case "toggleAlwaysOnTop": if (down) FlashHud.Show(pins.Toggle().Message, 2.2); break;
+            case "zoomStill": if (down && zoomTools.ShowZoom() is { Ok: false } zoomProblem) FlashHud.Show(zoomProblem.Message, 2.2); break;
+            case "zoomDraw": if (down && zoomTools.ShowDraw() is { Ok: false } drawProblem) FlashHud.Show(drawProblem.Message, 2.2); break;
+            case "breakTimer": if (down && zoomTools.StartBreak(null, toggle: true) is { Ok: false } breakProblem) FlashHud.Show(breakProblem.Message, 2.2); break;
         }
     }
 
@@ -542,6 +552,7 @@ internal sealed class PointerRuntime
 
     public PointerToolsService Tools => tools;
     public AlwaysOnTopService Pins => pins;
+    public ZoomToolsService ZoomTools => zoomTools;
     public WorkspaceService Workspaces => workspaces;
     public bool CursorWrapOn => PointerConfig.PointerTools(host.Config).WrapEnabled;
     public bool AutoHideCursorOn => PointerConfig.PointerTools(host.Config).HideEnabled;

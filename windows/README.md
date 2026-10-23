@@ -8,6 +8,7 @@ Mac app.
   Pure C#, tested on any OS.
 - `src/Perch.Keyboards.Core` and `src/Perch.Keyboards`: VIA and Vial keyboards (keys, settings, tap dance, combos, key overrides, matrix tester), the Key Tester and the Typing Test. See `docs/keyboards.md` and `../docs/vial.md`.
 - Always On Top (the real `SetWindowPos` topmost) and Workspaces (named sets of apps and window places, launched with one click) live in `src/Perch.Pointer.Core` and `src/Perch.Pointer`, share `global/windowTools` and `global/workspaces` with the Mac, and have a self check, `Perch.exe --window-tools-check <prefix>`. See `docs/window-tools.md`.
+- Zoom and Draw (a still zoom of the display the pointer is on, drawing on it, and a full-screen break timer; three hot keys, a tray submenu, `zoom show`, `draw show`, `break start --minutes 5`) shares `global/zoomTools` with the Mac and has a self check, `Perch.exe --zoom-check <prefix>`. See `docs/zoom-draw.md`.
 - `src/Perch.Windows`: the tray app (WinForms): ELECOM engine, hooks, input injection, settings window.
 - `tests/Perch.Core.Tests`: xunit tests, including a round trip of a real Mac `config.json`.
 - `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`.

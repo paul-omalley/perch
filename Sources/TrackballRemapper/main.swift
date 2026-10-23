@@ -46,6 +46,14 @@ if let i = CommandLine.arguments.firstIndex(of: "--pointer-tools-check"), i + 1 
     }
     RunLoop.main.run()
 }
+// --zoom-check <prefix>  show Zoom on the main display, draw a few synthetic strokes, show the break timer, save pictures and <prefix>-report.txt, then quit (testing; flashes the screen for a few seconds).
+if let i = CommandLine.arguments.firstIndex(of: "--zoom-check"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await ZoomToolsCheck.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 // --window-tools-check <prefix>  pin a window of its own as a floating live copy and capture a workspace from a made-up window list, write <prefix>-report.txt and <prefix>-pin.png, then quit (testing; never touches anyone else's windows).
 if let i = CommandLine.arguments.firstIndex(of: "--window-tools-check"), i + 1 < CommandLine.arguments.count {
     Task { @MainActor in
@@ -309,7 +317,7 @@ MainActor.assumeIsolated {
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
         delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
     }
-    // --page home|general|backup|macros|keytester|typingtest|alwaysontop|workspaces|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
+    // --page home|general|backup|macros|keytester|typingtest|alwaysontop|workspaces|zoomdraw|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
     if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
         let name = CommandLine.arguments[i + 1]
         if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
@@ -322,6 +330,7 @@ MainActor.assumeIsolated {
         if name == "keystrokes" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeystrokes = true }
         if name == "alwaysontop" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .alwaysOnTop }
         if name == "workspaces" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .workspaces }
+        if name == "zoomdraw" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .zoomDraw }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-overlay"), i + 1 < CommandLine.arguments.count {

@@ -630,6 +630,15 @@ Four small helpers for the pointer, all off until you turn them on (Home, Presen
 
 They sync and back up as one item (`global/pointerTools`) and have automation commands (`cursor-wrap`, `auto-hide-cursor`, `spotlight` with on, off and toggle; `spotlight show`; `mouse-jump show`).
 
+## Zoom and Draw
+
+A presenting tool in the spirit of Sysinternals ZoomIt (behaviour only; the design is `docs/zoomit.md`). Home, Presenting, Zoom and Draw has the shortcuts (none set at the start), the settings and "Try" buttons; the menu bar has a Zoom and Draw submenu; button actions are `zoomStill`, `zoomDraw` and `breakTimer`; commands are `zoom show`, `draw show`, `break start --minutes 5` and `break stop`.
+
+- **Zoom** freezes the display under the pointer (Screen Recording is needed) and zooms in on it (2x to start, 1x to 8x in steps of 25 percent). The picture pans with the mouse, the wheel or Up and Down zoom, Command C copies it, Command S saves a PNG, and Esc, a right click or the shortcut again leaves.
+- **Draw** starts with a click while zoomed (or its own shortcut, on a plain picture): drag to draw, hold Shift for a line, Command for a rectangle, Option for an ellipse, Shift and Command for an arrow; R G B O Y P pick colours (Shift for a highlighter); T types text; W and K make a whiteboard or blackboard; E erases; Command Z undoes.
+- **Break timer** fills the display with a countdown (Up and Down add or remove a minute), then shows "Break over", counts up the time since and plays a sound.
+- The overlay is a window that can become key, and the keys and mouse come only from it (never a global monitor). Perch comes to the front while it shows and hands the focus back when it ends. Settings are the shared item `global/zoomTools`; the pure parts (settings, zoom maths, drawing model, break timer) are in `Sources/RemapperCore/ZoomTools.swift`, `DrawingModel.swift` and `BreakTimer.swift`, and the overlays in `Sources/TrackballRemapper/ZoomTools/`. `--zoom-check <prefix>` exercises it and saves pictures.
+
 ## Always On Top
 
 Pin a window above the rest (Home, Presenting, Always On Top; the menu bar menu has "Pin the front window on top"; a shortcut, a button action `toggleAlwaysOnTop` and the commands `always-on-top on|off|toggle` do the same). **macOS does not let one app raise another app's window** (checked: the call that sets a window's level reports success for a window owned by another process and changes nothing), so on the Mac Perch shows a **live copy** of the window on top. The copy is a borderless panel above ordinary windows (and over full-screen apps and other Spaces, like the cursor ring), fed by ScreenCaptureKit's per-window capture (`WindowLiveCapture.swift`), so it keeps updating while the real window is covered. It needs Screen Recording permission, and the page says so when it is missing.

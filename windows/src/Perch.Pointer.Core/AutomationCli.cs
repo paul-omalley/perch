@@ -26,6 +26,8 @@ public static class AutomationCli
         "  perch always-on-top on | off | toggle       (on pins the front window, off unpins every window)\n" +
         "  perch workspace run \"Morning setup\"       (or --name / --id)\n" +
         "  perch spotlight show             perch mouse-jump show\n" +
+        "  perch zoom show                  perch draw show\n" +
+        "  perch break start [--minutes 5]  perch break stop\n" +
         "  perch perch pause | resume | toggle\n" +
         "  perch set <setting> <value>      perch get <setting>\n" +
         "  perch action <id>                perch macro <name>\n" +

@@ -86,7 +86,7 @@ internal sealed class HomePage : PerchPage
         var devicesList = new StackPanel();
         var cards = new WrapPanel();
         cards.Children.Add(HubCard("Presenting", SymbolRegular.Sparkle24, presentingStatus, () => ctx.Navigate(HubPage.Presenting),
-            Ui.Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, Pointer tools, Always On Top, Workspaces", 12, null, secondary: true)));
+            Ui.Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, Pointer tools, Always On Top, Workspaces, Zoom and Draw", 12, null, secondary: true)));
         cards.Children.Add(HubCard("Shared settings", SymbolRegular.Options24, sharedStatus, () => ctx.Navigate(HubPage.Shared),
             Ui.Text("Pointer, wheel, macros, automation, backup", 12, null, secondary: true)));
         cards.Children.Add(HubCard("Your devices", SymbolRegular.Cursor24, devicesStatus, () => ctx.Navigate(HubPage.Devices), devicesList));
@@ -159,7 +159,7 @@ internal sealed class HomePage : PerchPage
             ("Keep Awake", PointerFeature.KeepAwakeOn), ("Focus Dim", PointerFeature.FocusDimOn), ("Hide Desktop", PointerFeature.DesktopHidden),
             ("Mirror", PointerFeature.MirrorOn), ("Keystrokes", PointerFeature.KeystrokesOn), ("Cursor ring", PointerFeature.CursorRingOn),
             ("Cursor Wrap", PointerFeature.CursorWrapOn), ("Auto Hide Cursor", PointerFeature.AutoHideCursorOn), ("Spotlight", PointerFeature.SpotlightOn),
-            ("Always On Top", PointerFeature.AlwaysOnTopOn),
+            ("Always On Top", PointerFeature.AlwaysOnTopOn), ("Break timer", PointerFeature.BreakRunning),
         }.Where(x => x.Item2).Select(x => x.Item1).ToList();
         return on.Count == 0 ? "Nothing on right now" : string.Join(", ", on) + (on.Count == 1 ? " is on" : " are on");
     }
@@ -238,7 +238,7 @@ internal sealed class HubPage : PerchPage
     /// <summary>The three hub pages.</summary>
     public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select)
     {
-        yield return new HubPage(Presenting, "Presenting", "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror, the pointer tools (Cursor Wrap, Auto Hide Cursor, spotlight and Mouse Jump), Always On Top and Workspaces.", features, select);
+        yield return new HubPage(Presenting, "Presenting", "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror, the pointer tools (Cursor Wrap, Auto Hide Cursor, spotlight and Mouse Jump), Always On Top, Workspaces, and Zoom and Draw.", features, select);
         yield return new HubPage(Shared, "Shared settings", "Change things here once, then adjust any device on its own pages.", features, select);
         yield return new HubPage(Devices, "Your devices", "Choose a device to change its settings, buttons and effects.", features, select);
     }
@@ -263,7 +263,8 @@ internal sealed class HubPage : PerchPage
                     ("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
                     ("Pointer tools", "Wrap the pointer, hide it, spotlight it, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools"),
                     ("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
-                    ("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces")));
+                    ("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces"),
+                    ("Zoom and Draw", "Freeze and zoom the screen, draw on it, and a break timer", SymbolRegular.ZoomIn24, "pointer.shared.zoomdraw")));
                 break;
             case Shared:
                 content.Add(Tiles(ctx,

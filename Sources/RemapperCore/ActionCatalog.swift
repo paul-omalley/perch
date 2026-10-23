@@ -223,6 +223,9 @@ public enum ActionCatalog {
             CatalogEntry("toggleFocusDim", "Turn Focus Dim (dim everything but the active window) on or off", .tools, sys("toggleFocusDim")),
             CatalogEntry("toggleMirror", "Show or hide the Mirror (your camera on the desktop)", .tools, sys("toggleMirror")),
             CatalogEntry("toggleKeystrokes", "Turn Keystrokes (key caps and keyboard sounds) on or off", .tools, sys("toggleKeystrokes")),
+            CatalogEntry("zoomStill", "Zoom the screen (a still picture you can pan, zoom and draw on)", .tools, sys("zoomStill")),
+            CatalogEntry("zoomDraw", "Draw on the screen", .tools, sys("zoomDraw")),
+            CatalogEntry("breakTimer", "Start or end a break timer", .tools, sys("breakTimer")),
             CatalogEntry("toggleAlwaysOnTop", "Keep the front window on top (pin or unpin it)", .windows, sys("toggleAlwaysOnTop")),
 
             // Media & display

@@ -51,6 +51,12 @@ final class AutomationExecutor {
         case "spotlight": return toggle("Spotlight", verb, isOn: store.config.pointerTools.spotlightEnabled, on: { self.store.config.pointerTools.spotlightEnabled = true }, off: { self.store.config.pointerTools.spotlightEnabled = false })
         case "mouse-jump" where verb == "show":
             PointerToolsService.shared.showJump(); return .success(AutomationReply("Mouse Jump shown"))
+        case "zoom" where verb == "show": return zoomMode(.zoom)
+        case "draw" where verb == "show": return zoomMode(.draw)
+        case "break" where verb == "start": return startBreak(inv)
+        case "break" where verb == "stop":
+            guard ZoomToolsService.shared.isBreakRunning else { return .success(AutomationReply("The break timer is not running")) }
+            ZoomToolsService.shared.stopBreak(); return .success(AutomationReply("Break timer ended"))
         case "always-on-top": return alwaysOnTop(verb)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
@@ -71,6 +77,26 @@ final class AutomationExecutor {
         if want == isOn { return .success(AutomationReply("\(name) is already \(want ? "on" : "off")")) }
         want ? on() : off()
         return .success(AutomationReply("\(name) \(want ? "on" : "off")"))
+    }
+
+    /// Zoom or Draw: shows it on the pointer's display, or leaves it if it is showing already (what the shortcut does).
+    private func zoomMode(_ mode: ZoomSession.Mode) -> Result<AutomationReply, AutomationError> {
+        let service = ZoomToolsService.shared
+        let name = mode == .zoom ? "Zoom" : "Draw"
+        if service.isSessionShowing {
+            mode == .zoom ? service.toggleZoom() : service.toggleDraw()
+            return .success(AutomationReply(service.isSessionShowing ? "\(name) shown" : "\(name) ended"))
+        }
+        if let problem = service.problem() { return .failure(AutomationError(problem)) }
+        mode == .zoom ? service.toggleZoom() : service.toggleDraw()
+        return .success(AutomationReply("\(name) shown"))
+    }
+
+    /// The break timer, for the minutes asked or the length in Settings. Starting it while it runs starts it again with the new length.
+    private func startBreak(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        let minutes = inv.number("minutes").map { Int($0.rounded()) } ?? store.config.zoomTools.breakMinutes
+        ZoomToolsService.shared.startBreak(minutes: minutes)
+        return .success(AutomationReply("Break timer started for \(minutes) minute\(minutes == 1 ? "" : "s")"))
     }
 
     /// Always On Top: on pins the front window, off unpins every window, toggle pins or unpins the front window.

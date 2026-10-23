@@ -172,6 +172,10 @@ public static class Automation
         }
         list.Add(new("spotlight.show", "Show the spotlight", AutomationSafety.Safe, Array.Empty<string>(), "Shine the spotlight on the pointer now"));
         list.Add(new("mouse-jump.show", "Show Mouse Jump", AutomationSafety.Safe, Array.Empty<string>(), "Show the map of your displays to jump the pointer"));
+        list.Add(new("zoom.show", "Show a still zoom", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and zoom into it (Esc leaves)"));
+        list.Add(new("draw.show", "Draw on the screen", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and draw on it (Esc leaves)"));
+        list.Add(new("break.start", "Start a break timer", AutomationSafety.Safe, new[] { "minutes" }, "Show a full-screen countdown for a break (minutes, 1 to 180; the setting's default when left out)"));
+        list.Add(new("break.stop", "End the break timer", AutomationSafety.Safe, Array.Empty<string>(), "End the break countdown"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
@@ -306,6 +310,13 @@ public static class Automation
             case "action.run":
             case "macro.run":
                 if (string.IsNullOrEmpty(invocation.String("id"))) return $"{info.Id} needs an id.";
+                break;
+            case "break.start":
+                if (invocation.Has("minutes"))
+                {
+                    if (invocation.Number("minutes") is not { } breakMinutes) return "minutes is a number.";
+                    if (breakMinutes < ZoomToolsSettings.MinBreakMinutes || breakMinutes > ZoomToolsSettings.MaxBreakMinutes) return $"minutes is from {ZoomToolsSettings.MinBreakMinutes} to {ZoomToolsSettings.MaxBreakMinutes}.";
+                }
                 break;
             case "workspace.run":
                 if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return "workspace.run needs an id or a name.";

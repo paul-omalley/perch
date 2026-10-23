@@ -28,6 +28,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem autoHideItem = new("Auto Hide Cursor") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem alwaysOnTopItem = new("Always On Top");
     private readonly WF.ToolStripMenuItem workspacesItem = new("Workspaces");
+    private readonly WF.ToolStripMenuItem zoomDrawItem = new("Zoom and Draw");
     private readonly Action<string?> showPage;
 
     public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
@@ -59,6 +60,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(autoHideItem);
         menu.Items.Add(alwaysOnTopItem);
         menu.Items.Add(workspacesItem);
+        menu.Items.Add(zoomDrawItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Reset ELECOM driver", null, (_, _) => engine.ResetElecom());
         menu.Items.Add("Open logs folder", null, (_, _) => Open(Paths.LogDir));
@@ -94,6 +96,7 @@ internal sealed class TrayIcon : IDisposable
         RefreshKeepAwake();
         RefreshAlwaysOnTop();
         RefreshWorkspaces();
+        RefreshZoomDraw();
         RefreshIcon();
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
     }
@@ -148,6 +151,30 @@ internal sealed class TrayIcon : IDisposable
             alwaysOnTopItem.DropDownItems.Add(new WF.ToolStripMenuItem(Trim(label, 50)) { Enabled = false });
         alwaysOnTopItem.DropDownItems.Add(new WF.ToolStripSeparator());
         alwaysOnTopItem.DropDownItems.Add("Settings...", null, (_, _) => showPage("pointer.shared.alwaysontop"));
+    }
+
+    /// <summary>Zoom and Draw's submenu: the three modes (with their shortcuts), ending a break, and the page.</summary>
+    private void RefreshZoomDraw()
+    {
+        var settings = Perch.Pointer.Core.PointerConfig.ZoomTools(engine.Config);
+        var breakOn = Perch.Pointer.PointerFeature.BreakRunning;
+        zoomDrawItem.Checked = breakOn || Perch.Pointer.PointerFeature.ZoomShowing;
+        zoomDrawItem.DropDownItems.Clear();
+        WF.ToolStripMenuItem Item(string text, int? code, IEnumerable<string> mods, Action click) =>
+            new(text, null, (_, _) => click()) { ShortcutKeyDisplayString = Perch.Pointer.Core.MacKeyMap.Describe(code, mods) };
+        void Report((bool Ok, string Message) r) { if (!r.Ok) WF.MessageBox.Show(r.Message, "Zoom and Draw"); }
+        // The menu is closing as these are clicked; start the mode a moment later so the menu is not in the snapshot.
+        void Later(Func<(bool Ok, string Message)> start)
+        {
+            var timer = new WF.Timer { Interval = 250 };
+            timer.Tick += (_, _) => { timer.Stop(); timer.Dispose(); Report(start()); };
+            timer.Start();
+        }
+        zoomDrawItem.DropDownItems.Add(Item("Zoom", settings.ZoomKeyCode, settings.ZoomModifiers, () => Later(Perch.Pointer.PointerFeature.ShowZoom)));
+        zoomDrawItem.DropDownItems.Add(Item("Draw", settings.DrawKeyCode, settings.DrawModifiers, () => Later(Perch.Pointer.PointerFeature.ShowDraw)));
+        zoomDrawItem.DropDownItems.Add(Item(breakOn ? "End the break" : $"Start a break ({settings.BreakMinutes} min)", settings.BreakKeyCode, settings.BreakModifiers, () => Later(() => Perch.Pointer.PointerFeature.StartBreak(null, toggle: true))));
+        zoomDrawItem.DropDownItems.Add(new WF.ToolStripSeparator());
+        zoomDrawItem.DropDownItems.Add("Settings...", null, (_, _) => showPage("pointer.shared.zoomdraw"));
     }
 
     /// <summary>Workspaces' submenu: one item per saved workspace (clicking runs it), and a way to the page.</summary>

@@ -26,6 +26,11 @@ enum Permissions {
         _ = IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)
     }
 
+    /// What to tell someone when a tool that takes a picture of the screen cannot start for want of Screen Recording.
+    static func screenRecordingNeeded(for feature: String) -> String {
+        "\(feature) needs Screen Recording permission, to take a picture of the display. Turn it on for Perch in System Settings, Privacy & Security, Screen Recording. Nothing is recorded or saved."
+    }
+
     static func requestScreenRecording() {
         _ = CGRequestScreenCaptureAccess()
     }

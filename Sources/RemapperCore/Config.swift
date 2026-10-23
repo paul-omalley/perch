@@ -324,6 +324,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var windowTools: WindowToolsSettings
     /// Named sets of apps and window places, run with one click.
     public var workspaces: [Workspace]
+    /// Zoom, Draw and the Break Timer (the ZoomIt-style presenting tool) and their settings.
+    public var zoomTools: ZoomToolsSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -341,9 +343,10 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 mirror: MirrorSettings = MirrorSettings(),
                 pointerTools: PointerToolsSettings = PointerToolsSettings(),
                 windowTools: WindowToolsSettings = WindowToolsSettings(),
-                workspaces: [Workspace] = []) {
+                workspaces: [Workspace] = [],
+                zoomTools: ZoomToolsSettings = ZoomToolsSettings()) {
         self.pointerTools = pointerTools
-        self.windowTools = windowTools; self.workspaces = workspaces
+        self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror
         self.ring = ring
@@ -379,6 +382,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         pointerTools = try c.decodeIfPresent(PointerToolsSettings.self, forKey: .pointerTools) ?? PointerToolsSettings()
         windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
         workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []
+        zoomTools = (try? c.decodeIfPresent(ZoomToolsSettings.self, forKey: .zoomTools)) ?? ZoomToolsSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

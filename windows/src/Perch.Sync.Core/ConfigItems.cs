@@ -57,6 +57,8 @@ public static class ConfigItems
         // The Mac's global/windowTools (Always On Top) and global/workspaces (named sets of apps and window places; an array).
         new("windowTools", "Always On Top"),
         new("workspaces", "Workspaces", Kind: JsonValueKind.Array),
+        // The Mac's global/zoomTools (Zoom, Draw and the break timer; docs/zoomit.md).
+        new("zoomTools", "Zoom and Draw"),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

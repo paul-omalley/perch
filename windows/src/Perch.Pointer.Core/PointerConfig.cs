@@ -69,6 +69,12 @@ public static class PointerConfig
     public static WindowToolsSettings WindowTools(AppConfig c) => c.GetSection<WindowToolsSettings>(WindowToolsSection) ?? new WindowToolsSettings();
     public static void UpdateWindowTools(AppConfig c, Action<WindowToolsSettings> change) { var w = WindowTools(c); change(w); c.SetSection(WindowToolsSection, w); }
 
+    public const string ZoomToolsSection = "zoomTools";
+
+    /// <summary>Zoom, Draw and the break timer (the Mac's global/zoomTools): three hot keys and the pen, text and break settings. No hot keys to begin with.</summary>
+    public static ZoomToolsSettings ZoomTools(AppConfig c) => c.GetSection<ZoomToolsSettings>(ZoomToolsSection) ?? new ZoomToolsSettings();
+    public static void UpdateZoomTools(AppConfig c, Action<ZoomToolsSettings> change) { var z = ZoomTools(c); change(z); c.SetSection(ZoomToolsSection, z); }
+
     public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
     public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
 

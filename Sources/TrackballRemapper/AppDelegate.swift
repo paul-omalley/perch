@@ -129,6 +129,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         engine.ensurePointerAttached()   // never start with a pointer left detached by a crash
         engine.onFlash = { [weak self] text in self?.flash(text) }
         SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
+        ZoomToolsService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
 
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
         let executor = AutomationExecutor(store: store, engine: engine, flash: { [weak self] text in self?.flash(text) })
@@ -586,6 +587,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
+        ZoomToolsService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
         hid.stop()
@@ -981,6 +983,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         pin.toolTip = PinText.explanation
         menu.addItem(pin)
         if pinned.count > 1 { menu.addItem(item("Unpin all \(pinned.count) windows", #selector(unpinAllWindows), symbol: "pin.slash")) }
+        menu.addItem(zoomMenu())
         let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
         settings.keyEquivalent = ","
         menu.addItem(settings)
@@ -998,6 +1001,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(advancedMenu())
         menu.addItem(.separator())
         menu.addItem(item("Quit Perch", #selector(quit), symbol: "power"))
+    }
+
+    /// The Zoom and Draw submenu: the three modes, with the shortcut you chose beside each.
+    private func zoomMenu() -> NSMenuItem {
+        let parent = item("Zoom and Draw", #selector(openSettings), symbol: "plus.magnifyingglass")
+        parent.action = nil
+        let sub = NSMenu()
+        let z = ZoomToolsService.shared
+        func entry(_ title: String, _ action: Selector, symbol: String, key: Int?, modifiers: [String], on: Bool = false) -> NSMenuItem {
+            let i = item(title + (key == nil ? "" : "    " + KeyNames.description(keyCode: key, modifiers: modifiers)), action, symbol: symbol)
+            i.state = on ? .on : .off
+            return i
+        }
+        let s = z.settings
+        sub.addItem(entry("Zoom the screen", #selector(zoomFromMenu), symbol: "plus.magnifyingglass", key: s.zoomKeyCode, modifiers: s.zoomModifiers, on: z.isZoomShowing))
+        sub.addItem(entry("Draw on the screen", #selector(drawFromMenu), symbol: "pencil.tip", key: s.drawKeyCode, modifiers: s.drawModifiers, on: z.isDrawShowing))
+        sub.addItem(entry(z.isBreakRunning ? "End the break timer" : "Start a break (\(s.breakMinutes) minutes)", #selector(breakFromMenu), symbol: "timer", key: s.breakKeyCode, modifiers: s.breakModifiers, on: z.isBreakRunning))
+        if !z.isBreakRunning {
+            let lengths = NSMenuItem(title: "Start a break for", action: nil, keyEquivalent: "")
+            let lengthMenu = NSMenu()
+            for m in [5, 10, 15, 20, 30] {
+                let i = item("\(m) minutes", #selector(breakLengthFromMenu(_:)))
+                i.tag = m
+                lengthMenu.addItem(i)
+            }
+            lengths.submenu = lengthMenu
+            sub.addItem(lengths)
+        }
+        parent.submenu = sub
+        return parent
+    }
+
+    /// The menu is open while these run, so the mode starts a moment later, once the menu has closed and the pointer's display is the one you were using.
+    @objc private func zoomFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleZoom() } }
+    @objc private func drawFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() } }
+    @objc private func breakFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() } }
+    @objc private func breakLengthFromMenu(_ sender: NSMenuItem) {
+        let minutes = sender.tag
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.startBreak(minutes: minutes) }
     }
 
     /// The Workspaces submenu: one item per workspace, which runs it.
@@ -1185,6 +1227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MirrorService.shared.apply(cfg.mirror)
         PointerToolsService.shared.apply(cfg.pointerTools)
         AlwaysOnTopService.shared.apply(cfg.windowTools)
+        ZoomToolsService.shared.apply(cfg.zoomTools)
     }
 
     @objc private func runWorkspaceFromMenu(_ sender: NSMenuItem) {

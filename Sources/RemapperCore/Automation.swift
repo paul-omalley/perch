@@ -97,6 +97,10 @@ public enum Automation {
         }
         list.append(AutomationCommandInfo(id: "spotlight.show", title: "Show the spotlight", safety: .safe, summary: "Shine the spotlight on the pointer now"))
         list.append(AutomationCommandInfo(id: "mouse-jump.show", title: "Show Mouse Jump", safety: .safe, summary: "Show the map of your displays to jump the pointer"))
+        list.append(AutomationCommandInfo(id: "zoom.show", title: "Zoom the screen", safety: .safe, summary: "Freeze the display under the pointer and zoom in on it (or leave, if it is showing)"))
+        list.append(AutomationCommandInfo(id: "draw.show", title: "Draw on the screen", safety: .safe, summary: "Freeze the display under the pointer and draw on it (or leave, if it is showing)"))
+        list.append(AutomationCommandInfo(id: "break.start", title: "Start a break timer", safety: .safe, args: ["minutes"], summary: "Show a full-screen countdown on the pointer's display (minutes is 1 to 180; the setting is used without it)"))
+        list.append(AutomationCommandInfo(id: "break.stop", title: "End the break timer", safety: .safe, summary: "End the break timer"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
@@ -186,6 +190,11 @@ public enum Automation {
             if case .failure(let e) = checkedSetting(key: key, value: value) { return e.message }
         case "action.run", "macro.run":
             if (invocation.string("id") ?? "").isEmpty { return "\(info.id) needs an id." }
+        case "break.start":
+            if invocation.args["minutes"] != nil {
+                guard let m = invocation.number("minutes") else { return "minutes is a number." }
+                if !(Double(BreakTimer.minutesRange.lowerBound)...Double(BreakTimer.minutesRange.upperBound)).contains(m) { return "minutes is from 1 to 180." }
+            }
         case "workspace.run":
             if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "workspace.run needs an id or a name." }
         default: break

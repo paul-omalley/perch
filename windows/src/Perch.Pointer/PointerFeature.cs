@@ -159,6 +159,19 @@ public sealed class PointerFeature : IPerchFeature
     /// <summary>Let every pinned window go (the tray menu and the page).</summary>
     public static void UnpinAll() { var rt = Current; if (rt == null) return; if (rt.Pins.UnpinAll() > 0) Overlay.FlashHud.Show("Unpinned every window", 2.2); }
 
+    // ---- Zoom, Draw and the break timer
+
+    /// <summary>True while a still zoom or a drawing is on screen.</summary>
+    public static bool ZoomShowing => Current?.ZoomTools.ZoomShowing ?? false;
+    /// <summary>True while the break timer is on screen.</summary>
+    public static bool BreakRunning => Current?.ZoomTools.BreakRunning ?? false;
+    /// <summary>Starts the still zoom (ends it when it is showing). Ok is false, with the reason, when it could not.</summary>
+    public static (bool Ok, string Message) ShowZoom() => Current?.ZoomTools.ShowZoom() ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) ShowDraw() => Current?.ZoomTools.ShowDraw() ?? (false, "Perch is not ready yet.");
+    /// <summary>Starts the break timer for the given minutes (the setting's when null). <paramref name="toggle"/>: starting it while it runs ends it (the tray and buttons); automation starts it again instead.</summary>
+    public static (bool Ok, string Message) StartBreak(int? minutes, bool toggle) => Current?.ZoomTools.StartBreak(minutes, toggle) ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) StopBreak() => Current?.ZoomTools.StopBreak() ?? (true, "No break is running");
+
     /// <summary>The saved workspaces (id and name), for the tray menu.</summary>
     public static IReadOnlyList<(string Id, string Name)> WorkspaceList() =>
         Current?.Workspaces.List().Select(w => (w.Id, w.Name)).ToList() ?? new List<(string, string)>();
@@ -196,5 +209,6 @@ public sealed class PointerFeature : IPerchFeature
         yield return new PointerToolsPage();
         yield return new AlwaysOnTopPage();
         yield return new WorkspacesPage();
+        yield return new ZoomDrawPage();
     }
 }

@@ -84,6 +84,10 @@ A command id is `<feature>.<verb>`. Arguments are a JSON object. Each command ha
 | `spotlight.on` / `.off` / `.toggle` | | safe | the double-tap spotlight (the feature, not the spotlight itself) |
 | `spotlight.show` | | safe | shine the spotlight on the pointer now |
 | `mouse-jump.show` | | safe | open the Mouse Jump map of the displays |
+| `zoom.show` | | safe | freeze the pointer's display and zoom in (leaves if it is showing); also `perch zoom show` |
+| `draw.show` | | safe | freeze the pointer's display and draw on it (leaves if it is showing) |
+| `break.start` | `minutes` (1 to 180; the setting if left out) | safe | full-screen break timer on the pointer's display; `perch break start --minutes 5` |
+| `break.stop` | | safe | end the break timer |
 | `always-on-top.on` | | safe | pin the front window (on the Mac, a floating live copy of it) |
 | `always-on-top.off` | | safe | unpin every pinned window |
 | `always-on-top.toggle` | | safe | pin the front window, or unpin it if it is pinned already |
@@ -168,6 +172,8 @@ These additions were compared with the installed SuperCmd action identifiers. Th
 ## Pointer tools
 
 Always On Top and Workspaces (see below) are two more shared items, `global/windowTools` and `global/workspaces`, synced and backed up the same way. `always-on-top` is a toggle command like the others, but on means "pin the front window" and off means "unpin every window", and its state feature `alwaysOnTop` is on while any window is pinned (`detail` says how many). `workspace.run` is guarded because it launches apps: from a `perch://workspace/run?name=Morning%20setup` link it needs "Let links run any command". On the command line: `perch workspace run "Morning setup"`.
+
+Zoom and Draw and the break timer are one more shared item, `global/zoomTools` (field names in `Sources/RemapperCore/ZoomTools.swift`), synced and backed up like the others; the button actions are `zoomStill`, `zoomDraw` and `breakTimer`.
 
 Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump are one shared settings item, `global/pointerTools` (JSON, field names in `Sources/RemapperCore/PointerTools.swift`), synced and backed up like the other presenting tools. All four are off by default. The on, off and toggle commands switch the feature on or off; `spotlight.show` and `mouse-jump.show` act at once. A client that does not know the three new state features (`cursorWrap`, `autoHideCursor`, `spotlight`) can ignore them.
 

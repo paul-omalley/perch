@@ -98,6 +98,9 @@ public static class WindowsTable
         ["toggleFocusDim"] = No("Focus Dim is provided by the Pointer feature"),
         ["toggleMirror"] = No("Mirror is provided by the Pointer feature"),
         ["toggleAlwaysOnTop"] = No("Always On Top is provided by the Pointer feature"),
+        ["zoomStill"] = No("Zoom and Draw is provided by the Pointer feature"),
+        ["zoomDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
+        ["breakTimer"] = No("The break timer is provided by the Pointer feature"),
 
         // System
         ["spotlight"] = K("win+s"),
