@@ -75,6 +75,9 @@ internal sealed class VignetteSession : OverlaySession
     private readonly List<Layer> layers = new();
     private readonly double diameterPercent;
 
+    /// <summary>When set, the hole's radius in device independent units (so the same size on every monitor, as on the Mac's spotlight), instead of a share of each monitor's height.</summary>
+    public double? RadiusUnits { get; set; }
+
     public VignetteSession(EffectSettings settings, PointD pointer, IReadOnlyList<MonitorInfo> monitors)
         : base(settings.VignetteColor.A, settings.FadeDuration)
     {
@@ -114,7 +117,7 @@ internal sealed class VignetteSession : OverlaySession
                 l.Brush.RadiusX = l.Brush.RadiusY = 1;
                 continue;
             }
-            var r = Perch.Pointer.Core.Geometry.Radius(diameterPercent, w.Monitor.Height) * w.Inv;
+            var r = RadiusUnits ?? Perch.Pointer.Core.Geometry.Radius(diameterPercent, w.Monitor.Height) * w.Inv;
             var p = w.ToSurface(position);
             var inner = Math.Clamp((r - FeatherUnits) / Math.Max(r, 1), 0, 0.99);
             l.Brush.GradientStops[1].Offset = inner;

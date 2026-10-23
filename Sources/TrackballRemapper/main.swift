@@ -38,6 +38,14 @@ if let i = CommandLine.arguments.firstIndex(of: "--presenting-demo"), i + 1 < Co
     }
     RunLoop.main.run()
 }
+// --pointer-tools-check <prefix>  exercise Cursor Wrap, Auto Hide Cursor, the spotlight and Mouse Jump, write <prefix>-report.txt and pictures, then quit (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--pointer-tools-check"), i + 1 < CommandLine.arguments.count {
+    Task { @MainActor in
+        await PointerToolsCheck.run(prefix: CommandLine.arguments[i + 1])
+        exit(0)
+    }
+    RunLoop.main.run()
+}
 // --keys-demo <prefix>  show key caps in each style and save close-up screenshots, then quit (testing; launch it with `open -a Perch --args ...`).
 if let i = CommandLine.arguments.firstIndex(of: "--keys-demo"), i + 1 < CommandLine.arguments.count {
     Task { @MainActor in

@@ -73,6 +73,8 @@ internal sealed class HomePage : PerchPage
         Switch("Mirror", SymbolRegular.Video24, () => PointerFeature.MirrorOn, PointerFeature.ToggleMirror);
         Switch("Keystrokes", SymbolRegular.Keyboard24, () => PointerFeature.KeystrokesOn, PointerFeature.ToggleKeystrokes);
         Switch("Cursor Ring", SymbolRegular.Circle24, () => PointerFeature.CursorRingOn, PointerFeature.ToggleCursorRing);
+        Switch("Cursor Wrap", SymbolRegular.ArrowRepeatAll24, () => PointerFeature.CursorWrapOn, PointerFeature.ToggleCursorWrap);
+        Switch("Auto Hide", SymbolRegular.EyeOff24, () => PointerFeature.AutoHideCursorOn, PointerFeature.ToggleAutoHideCursor);
         content.Add(switches);
 
         // The three hubs.
@@ -82,7 +84,7 @@ internal sealed class HomePage : PerchPage
         var devicesList = new StackPanel();
         var cards = new WrapPanel();
         cards.Children.Add(HubCard("Presenting", SymbolRegular.Sparkle24, presentingStatus, () => ctx.Navigate(HubPage.Presenting),
-            Ui.Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror", 12, null, secondary: true)));
+            Ui.Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, Pointer tools", 12, null, secondary: true)));
         cards.Children.Add(HubCard("Shared settings", SymbolRegular.Options24, sharedStatus, () => ctx.Navigate(HubPage.Shared),
             Ui.Text("Pointer, wheel, macros, automation, backup", 12, null, secondary: true)));
         cards.Children.Add(HubCard("Your devices", SymbolRegular.Cursor24, devicesStatus, () => ctx.Navigate(HubPage.Devices), devicesList));
@@ -154,6 +156,7 @@ internal sealed class HomePage : PerchPage
         {
             ("Keep Awake", PointerFeature.KeepAwakeOn), ("Focus Dim", PointerFeature.FocusDimOn), ("Hide Desktop", PointerFeature.DesktopHidden),
             ("Mirror", PointerFeature.MirrorOn), ("Keystrokes", PointerFeature.KeystrokesOn), ("Cursor ring", PointerFeature.CursorRingOn),
+            ("Cursor Wrap", PointerFeature.CursorWrapOn), ("Auto Hide Cursor", PointerFeature.AutoHideCursorOn), ("Spotlight", PointerFeature.SpotlightOn),
         }.Where(x => x.Item2).Select(x => x.Item1).ToList();
         return on.Count == 0 ? "Nothing on right now" : string.Join(", ", on) + (on.Count == 1 ? " is on" : " are on");
     }
@@ -232,7 +235,7 @@ internal sealed class HubPage : PerchPage
     /// <summary>The three hub pages.</summary>
     public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select)
     {
-        yield return new HubPage(Presenting, "Presenting", "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim and Mirror.", features, select);
+        yield return new HubPage(Presenting, "Presenting", "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror and the pointer tools (Cursor Wrap, Auto Hide Cursor, spotlight and Mouse Jump).", features, select);
         yield return new HubPage(Shared, "Shared settings", "Change things here once, then adjust any device on its own pages.", features, select);
         yield return new HubPage(Devices, "Your devices", "Choose a device to change its settings, buttons and effects.", features, select);
     }
@@ -254,7 +257,8 @@ internal sealed class HubPage : PerchPage
                     ("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes"),
                     ("Keep Awake", "Stop the PC sleeping, for a time or until you say", SymbolRegular.WeatherSunny24, "pointer.shared.keepawake"),
                     ("Desktop", "Hide the icons, and dim all but the active window", SymbolRegular.Desktop24, "pointer.shared.desktop"),
-                    ("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror")));
+                    ("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
+                    ("Pointer tools", "Wrap the pointer, hide it, spotlight it, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools")));
                 break;
             case Shared:
                 content.Add(Tiles(ctx,

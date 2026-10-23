@@ -50,7 +50,10 @@ HTTP status: 200 ok, 400 bad command or arguments, 401 no token, 403 refused, 40
     "hideDesktop": { "on": false },
     "mirror":      { "on": false },
     "keystrokes":  { "on": true },
-    "cursorRing":  { "on": true }
+    "cursorRing":  { "on": true },
+    "cursorWrap":  { "on": false },
+    "autoHideCursor": { "on": false },
+    "spotlight":   { "on": false }
   },
   "settings": { "scroll.direction": "natural", "scroll.smooth": true }
 }
@@ -75,6 +78,11 @@ A command id is `<feature>.<verb>`. Arguments are a JSON object. Each command ha
 | `mirror.on` / `.off` / `.toggle` | | safe | Mirror |
 | `keystrokes.on` / `.off` / `.toggle` | | safe | Keystrokes |
 | `cursor-ring.on` / `.off` / `.toggle` | | safe | the cursor ring (always on) |
+| `cursor-wrap.on` / `.off` / `.toggle` | | safe | Cursor Wrap (the pointer wraps around the edges of the screens) |
+| `auto-hide-cursor.on` / `.off` / `.toggle` | | safe | Auto Hide Cursor (hide the pointer when it is still or while typing) |
+| `spotlight.on` / `.off` / `.toggle` | | safe | the double-tap spotlight (the feature, not the spotlight itself) |
+| `spotlight.show` | | safe | shine the spotlight on the pointer now |
+| `mouse-jump.show` | | safe | open the Mouse Jump map of the displays |
 | `perch.pause` / `.resume` / `.toggle` | | safe | pause every remap and effect |
 | `setting.get` | `key` | safe | read a setting from the list below |
 | `setting.set` | `key`, `value` | safe for the keys below | change a setting |
@@ -151,3 +159,12 @@ The action catalogue now includes `firstThird`, `centreThird`, `lastThird`, `fir
 Layouts use the visible frame of the display containing most of the active window, excluding the menu bar and Dock. Almost Maximise is centred at 95% width and 95% height. Resize and nudge increments are 5% of the display dimensions. Restore retains the frame before a sequence of Perch layout actions; a manual reposition starts a new sequence. History is local to the running app and bounded to 50 windows. Application minimum sizes can constrain the requested geometry.
 
 These additions were compared with the installed SuperCmd action identifiers. They do not claim exact SuperCmd behavioural parity: its distinct Fill/Zoom commands and moving a window to another Space are not newly implemented here. Existing Perch Maximise and Full Screen remain available. Windows support is unchanged.
+
+## Pointer tools
+
+Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump are one shared settings item, `global/pointerTools` (JSON, field names in `Sources/RemapperCore/PointerTools.swift`), synced and backed up like the other presenting tools. All four are off by default. The on, off and toggle commands switch the feature on or off; `spotlight.show` and `mouse-jump.show` act at once. A client that does not know the three new state features (`cursorWrap`, `autoHideCursor`, `spotlight`) can ignore them.
+
+- **Cursor Wrap:** pushing the pointer against the outer edge of all the displays brings it out on the opposite side, level with where it left. It does nothing between displays that sit side by side, and (by default) not with one display or while a button is held.
+- **Auto Hide Cursor:** hides the pointer after it has been still for a set time, or as soon as you type, and shows it on the next movement or click. The hiding belongs to Perch's own connection on the Mac, so the pointer returns if Perch quits or crashes; Windows keeps a marker file and restores it at the next start.
+- **Spotlight:** tap a modifier (Control, Option, Shift or Command; Alt and Windows on Windows) twice and the screen dims except a circle round the pointer, which follows it until a click, Esc or another double tap. Keys are never recorded: only the modifier's own press and release are looked at.
+- **Mouse Jump:** a small map of the displays opens (with a picture of each when Screen Recording is allowed); a click or a display's number moves the pointer there. Esc closes it.

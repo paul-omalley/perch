@@ -57,6 +57,12 @@ public static class PointerConfig
     public static void UpdateKeepAwake(AppConfig c, Action<KeepAwakeSettings> change) { var k = KeepAwake(c); change(k); c.SetSection(KeepAwakeSection, k); }
     public static DesktopSettings Desktop(AppConfig c) => c.GetSection<DesktopSettings>(DesktopSection) ?? new DesktopSettings();
     public static void UpdateDesktop(AppConfig c, Action<DesktopSettings> change) { var d = Desktop(c); change(d); c.SetSection(DesktopSection, d); }
+    public const string PointerToolsSection = "pointerTools";
+
+    /// <summary>Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump (the Mac's global/pointerTools). All off by default.</summary>
+    public static PointerToolsSettings PointerTools(AppConfig c) => c.GetSection<PointerToolsSettings>(PointerToolsSection) ?? new PointerToolsSettings();
+    public static void UpdatePointerTools(AppConfig c, Action<PointerToolsSettings> change) { var p = PointerTools(c); change(p); c.SetSection(PointerToolsSection, p); }
+
     public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
     public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
 

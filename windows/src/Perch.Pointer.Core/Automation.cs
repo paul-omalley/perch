@@ -101,6 +101,9 @@ public sealed class AutomationState
     public AutomationFeature Mirror { get; init; } = new(false);
     public AutomationFeature Keystrokes { get; init; } = new(false);
     public AutomationFeature CursorRing { get; init; } = new(false);
+    public AutomationFeature CursorWrap { get; init; } = new(false);
+    public AutomationFeature AutoHideCursor { get; init; } = new(false);
+    public AutomationFeature Spotlight { get; init; } = new(false);
     public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
 
     public JsonObject ToJson() => new()
@@ -110,6 +113,7 @@ public sealed class AutomationState
         {
             ["keepAwake"] = KeepAwake.ToJson(), ["focusDim"] = FocusDim.ToJson(), ["hideDesktop"] = HideDesktop.ToJson(),
             ["mirror"] = Mirror.ToJson(), ["keystrokes"] = Keystrokes.ToJson(), ["cursorRing"] = CursorRing.ToJson(),
+            ["cursorWrap"] = CursorWrap.ToJson(), ["autoHideCursor"] = AutoHideCursor.ToJson(), ["spotlight"] = Spotlight.ToJson(),
         },
         ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
     };
@@ -121,6 +125,8 @@ public sealed class AutomationState
         KeepAwake = AutomationFeature.FromJson(n["features"]?["keepAwake"]), FocusDim = AutomationFeature.FromJson(n["features"]?["focusDim"]),
         HideDesktop = AutomationFeature.FromJson(n["features"]?["hideDesktop"]), Mirror = AutomationFeature.FromJson(n["features"]?["mirror"]),
         Keystrokes = AutomationFeature.FromJson(n["features"]?["keystrokes"]), CursorRing = AutomationFeature.FromJson(n["features"]?["cursorRing"]),
+        CursorWrap = AutomationFeature.FromJson(n["features"]?["cursorWrap"]), AutoHideCursor = AutomationFeature.FromJson(n["features"]?["autoHideCursor"]),
+        Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]),
         Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
     };
 }
@@ -139,12 +145,13 @@ public static class Automation
     public const int DefaultPort = 47615;
 
     /// <summary>The features with on, off and toggle, by their name in a command.</summary>
-    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound" };
+    public static readonly IReadOnlyList<string> Toggles = new[] { "keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight" };
 
     private static readonly Dictionary<string, string> ToggleTitles = new()
     {
         ["keep-awake"] = "Keep Awake", ["focus-dim"] = "Focus Dim", ["hide-desktop"] = "Hide Desktop", ["mirror"] = "Mirror",
         ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring", ["key-caps"] = "Key Caps", ["key-sound"] = "Keyboard Sound",
+        ["cursor-wrap"] = "Cursor Wrap", ["auto-hide-cursor"] = "Auto Hide Cursor", ["spotlight"] = "Spotlight",
     };
 
     public static readonly IReadOnlyList<AutomationCommandInfo> Commands = BuildCommands();
@@ -159,6 +166,8 @@ public static class Automation
             list.Add(new($"{feature}.off", $"{name} off", AutomationSafety.Safe, Array.Empty<string>(), $"Turn {name} off"));
             list.Add(new($"{feature}.toggle", $"{name} on or off", AutomationSafety.Safe, Array.Empty<string>(), $"Switch {name} on or off"));
         }
+        list.Add(new("spotlight.show", "Show the spotlight", AutomationSafety.Safe, Array.Empty<string>(), "Shine the spotlight on the pointer now"));
+        list.Add(new("mouse-jump.show", "Show Mouse Jump", AutomationSafety.Safe, Array.Empty<string>(), "Show the map of your displays to jump the pointer"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));

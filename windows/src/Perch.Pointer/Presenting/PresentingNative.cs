@@ -104,6 +104,28 @@ internal static class PresentingNative
         return found != IntPtr.Zero ? found : FindWindowW("Progman", null);
     }
 
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(IntPtr hwnd, int command);
+    private const int SW_HIDE = 0, SW_SHOWNA = 8;
+
+    /// <summary>The desktop's icon layer (the SysListView32 inside SHELLDLL_DefView), wherever Explorer keeps it: inside Progman, or inside a WorkerW once the wallpaper has been moved behind it. Zero if there is none.</summary>
+    public static IntPtr IconLayer()
+    {
+        static IntPtr LayerIn(IntPtr host)
+        {
+            if (host == IntPtr.Zero) return IntPtr.Zero;
+            var view = FindWindowExW(host, IntPtr.Zero, "SHELLDLL_DefView", null);
+            return view == IntPtr.Zero ? IntPtr.Zero : FindWindowExW(view, IntPtr.Zero, "SysListView32", null);
+        }
+        var layer = LayerIn(FindWindowW("Progman", null));
+        if (layer != IntPtr.Zero) return layer;
+        var found = IntPtr.Zero;
+        EnumWindows((h, _) => { var l = LayerIn(h); if (l != IntPtr.Zero) { found = l; return false; } return true; }, IntPtr.Zero);
+        return found;
+    }
+
+    /// <summary>Show or hide a window that belongs to another program. The request is posted, so a stuck Explorer cannot freeze Perch.</summary>
+    public static void SetShownAsync(IntPtr hwnd, bool shown) => ShowWindowAsync(hwnd, shown ? SW_SHOWNA : SW_HIDE);
+
     /// <summary>The rectangles of the taskbars, in screen pixels.</summary>
     public static List<RECT> Taskbars()
     {

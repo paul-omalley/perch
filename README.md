@@ -598,6 +598,18 @@ Supported the way the Alice is: through a bundled definition, `Resources/Keyboar
 
 A ring that follows the pointer (shapes, glow, per-button colours, a 3D click tilt, ripple, hide-at-rest and attention pulses). It is one of the effects that take turns (Spotlight, Magnifier, Cursor ring), or can be on all the time. Its magnifier opens while a chosen modifier is held, or from any button bound to "Cursor ring magnifier", and the lens takes the ring's colour and shape (circle, squircle, square, rhombus, ellipse). The magnifier only opens while the ring is on. Settings: Home, Effects.
 
+
+## Pointer tools
+
+Four small helpers for the pointer, all off until you turn them on (Home, Presenting, Pointer tools; quick switches for the first two on Home):
+
+- **Cursor Wrap** brings the pointer out on the opposite edge when you push it against the outer edge of all your displays, level with where it left. It does nothing between displays side by side, and by default not with one display or while a button is held down.
+- **Auto Hide Cursor** hides the pointer after it has been still for a set time, or as soon as you type, and shows it on the next movement. The pointer always comes back if Perch quits.
+- **Spotlight**: tap Control (or Option, Shift, Command) twice and the screen dims except a circle round the pointer, which follows it until you click, press Esc or tap again. Perch never records keys; it only sees that the modifier went down and up.
+- **Mouse Jump** opens a small map of your displays (with a live picture of each when Screen Recording is allowed). Click where you want the pointer, or press a display's number. Set its shortcut in the page.
+
+They sync and back up as one item (`global/pointerTools`) and have automation commands (`cursor-wrap`, `auto-hide-cursor`, `spotlight` with on, off and toggle; `spotlight show`; `mouse-jump show`).
+
 ## Keystrokes
 
 Key caps on screen (Retro, Flat or Glass; all keys or only shortcuts; any or every screen) and Klack-style keyboard sounds (several packs, each key always sounds the same, stereo spread, key-up sounds, volume). A listen-only event tap: nothing typed is kept, and nothing is shown or heard while a password field has the keyboard. The sound packs are decoded from an installed Klack by `scripts/import-klack-sounds.py` and stay in the private repository. Turning Keystrokes on brings key caps and sounds back if both had been switched off on their own (if only one is on, the other stays off). **Typewriter bell on Return** (off by default, Klack's "ding on return key"): Return and Enter ring a typewriter bell instead of the usual key sound; the recordings are `ding-down.wav` and `ding-up.wav` in `Resources/KeyboardSounds`, shared by every pack. Settings: Home, Presenting, Keystrokes.

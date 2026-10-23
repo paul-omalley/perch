@@ -44,6 +44,13 @@ final class AutomationExecutor {
         case "key-caps": return toggle("Key Caps", verb, isOn: store.config.keystrokes.enabled && store.config.keystrokes.showKeys, on: { self.store.config.keystrokes.showKeys = true; self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.showKeys = false })
         case "key-sound": return toggle("Keyboard Sound", verb, isOn: store.config.keystrokes.enabled && store.config.keystrokes.soundEnabled, on: { self.store.config.keystrokes.soundEnabled = true; self.store.config.keystrokes.enabled = true }, off: { self.store.config.keystrokes.soundEnabled = false })
         case "cursor-ring": return toggle("The cursor ring", verb, isOn: store.config.ring.alwaysOn, on: { self.store.config.ring.alwaysOn = true }, off: { self.store.config.ring.alwaysOn = false })
+        case "cursor-wrap": return toggle("Cursor Wrap", verb, isOn: store.config.pointerTools.wrapEnabled, on: { self.store.config.pointerTools.wrapEnabled = true }, off: { self.store.config.pointerTools.wrapEnabled = false })
+        case "auto-hide-cursor": return toggle("Auto Hide Cursor", verb, isOn: store.config.pointerTools.hideEnabled, on: { self.store.config.pointerTools.hideEnabled = true }, off: { self.store.config.pointerTools.hideEnabled = false })
+        case "spotlight" where verb == "show":
+            PointerToolsService.shared.showSpotlight(); return .success(AutomationReply("Spotlight shown"))
+        case "spotlight": return toggle("Spotlight", verb, isOn: store.config.pointerTools.spotlightEnabled, on: { self.store.config.pointerTools.spotlightEnabled = true }, off: { self.store.config.pointerTools.spotlightEnabled = false })
+        case "mouse-jump" where verb == "show":
+            PointerToolsService.shared.showJump(); return .success(AutomationReply("Mouse Jump shown"))
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
         case "action":
@@ -172,7 +179,8 @@ final class AutomationExecutor {
             version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", platform: "mac", paused: !engine.enabled,
             features: .init(keepAwake: .init(on: awake.isOn, detail: awake.isOn ? awake.statusText() : "", endsAt: awake.endsAt.map { iso.string(from: $0) }),
                             focusDim: feature(DesktopService.shared.dimOn), hideDesktop: feature(DesktopService.shared.desktopHidden),
-                            mirror: feature(MirrorService.shared.isOn), keystrokes: feature(store.config.keystrokes.enabled), cursorRing: feature(store.config.ring.alwaysOn)),
+                            mirror: feature(MirrorService.shared.isOn), keystrokes: feature(store.config.keystrokes.enabled), cursorRing: feature(store.config.ring.alwaysOn),
+                            cursorWrap: feature(store.config.pointerTools.wrapEnabled), autoHideCursor: feature(store.config.pointerTools.hideEnabled), spotlight: feature(store.config.pointerTools.spotlightEnabled)),
             settings: settings)
     }
 }

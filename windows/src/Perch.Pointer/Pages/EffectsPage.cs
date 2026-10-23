@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
@@ -27,6 +28,8 @@ internal sealed class EffectsPage : PointerPageBase
     private Sub? shown;
     private string zoomSignature = "";
     private Action? unsubscribe;
+    private DispatcherTimer? problemTimer;
+    private StackPanel? problemHost;
 
     public EffectsPage(bool shared = false) { this.shared = shared; }
 
@@ -61,20 +64,23 @@ internal sealed class EffectsPage : PointerPageBase
         foreach (var e in content) container.Children.Add(e);
     }
 
-    private string ZoomSignature() => $"{PointerConfig.Effects(Host.Config, Scope).Magnification:0.00}|{PointerConfig.Ring(Host.Config).MagnifierScale:0.00}";
+    /// <summary>What this page is showing, as the config holds it now: the zoom (which the wheel changes while the page is open) and the ring and effect settings (which a sync from another machine can change).</summary>
+    private string ZoomSignature() => $"{PointerConfig.Effects(Host.Config, Scope).Magnification:0.00}|{PointerConfig.Ring(Host.Config).MagnifierScale:0.00}|{Perch.Core.Config.ConfigJson.Serialize(PointerConfig.Ring(Host.Config))}|{Perch.Core.Config.ConfigJson.Serialize(PointerConfig.Effects(Host.Config, Scope))}";
 
     private void OnConfigChanged()
     {
         // Only a change from somewhere else counts: not an edit still waiting to be saved, nor one this page has just saved.
         Host.RunOnUi(() =>
         {
-            if (HasPendingEdits || Environment.TickCount64 - LastCommitTick < 700) return;
+            if (HasPendingEdits) return;
+            if (Environment.TickCount64 - LastCommitTick < 700) { zoomSignature = ZoomSignature(); return; }      // our own edit: the page already shows it
             if (ZoomSignature() != zoomSignature) Show(shown);
         });
     }
 
     public override void Closed()
     {
+        problemTimer?.Stop(); problemTimer = null;
         unsubscribe?.Invoke(); unsubscribe = null;
         base.Closed();
     }
@@ -236,6 +242,39 @@ internal sealed class EffectsPage : PointerPageBase
         return Ui.Row(title, null, wrap);
     }
 
+    /// <summary>The key combination that turns the ring on and off from anywhere, like the tray menu and the Home switch. Shared with the Mac, which keeps its own key code.</summary>
+    private UIElement ShortcutRow(RingSettings r) =>
+        Ui.Row("Shortcut to turn the ring on and off", "Click the box, then press the keys. Use Ctrl, Alt, Shift or the Windows key with another key. Alt is Option on a Mac, and the Windows key is Command.",
+            new ShortcutRecorder(r.ToggleKeyCode, r.ToggleModifiers, (code, mods) =>
+            {
+                Ring(x => { x.ToggleKeyCode = code; x.ToggleModifiers = mods.ToList(); });
+                CommitNow();
+                ShowProblemSoon();
+            }));
+
+    private UIElement ShortcutProblemHost()
+    {
+        problemHost = new StackPanel();
+        RefreshProblem();
+        return problemHost;
+    }
+
+    /// <summary>Tell the person when the shortcut did not take (another program has it). Windows says so a moment after the setting is saved.</summary>
+    private void RefreshProblem()
+    {
+        if (problemHost == null) return;
+        problemHost.Children.Clear();
+        if (PointerFeature.Current?.RingShortcutProblem is { } problem) problemHost.Children.Add(Ui.Notice(problem, StatusTone.Warning));
+    }
+
+    private void ShowProblemSoon()
+    {
+        problemTimer?.Stop();
+        problemTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        problemTimer.Tick += (_, _) => { problemTimer?.Stop(); RefreshProblem(); };
+        problemTimer.Start();
+    }
+
     private IEnumerable<UIElement> RingSettingsSections()
     {
         var r = PointerConfig.Ring(Host.Config);
@@ -244,12 +283,14 @@ internal sealed class EffectsPage : PointerPageBase
             Ui.ToggleRow("Show the ring around the pointer at all times", r.AlwaysOn
                 ? "The ring is on all the time, so it is not one of the effects that take turns when you double press. Turn this off to put it back in the cycle."
                 : "Off: the ring only appears when it is the effect you have chosen. Turn this on to keep it permanently, as a separate thing from the effects. The tray menu and any button can also turn it on and off.",
-                r.AlwaysOn, on => { Ring(x => x.AlwaysOn = on); Show(Sub.Ring); }));
+                r.AlwaysOn, on => { Ring(x => x.AlwaysOn = on); Show(Sub.Ring); }),
+            ShortcutRow(r),
+            ShortcutProblemHost());
 
         yield return Ui.Section("Ring look", null,
             Ui.ComboRow("Shape", null, Shapes, Array.IndexOf(Shapes, r.Shape), s => s == RingShape.Circle ? "Ellipse" : s.ToString(), s => Ring(x => x.Shape = s)),
             Ui.ComboRow("Line", null, new[] { RingStyle.Solid, RingStyle.Dashed }, r.Style == RingStyle.Solid ? 0 : 1, s => s.ToString(), s => Ring(x => x.Style = s)),
-            PageRows.Slider("Size", null, 16, 160, r.Diameter, v => Ring(x => x.Diameter = Math.Round(v)), v => $"{v:0} pt", 1),
+            PageRows.Slider("Size", null, RingSettings.SliderMinDiameter, 160, r.Diameter, v => Ring(x => x.Diameter = Math.Round(v)), v => $"{v:0} pt", 1),
             Presets("Size presets", RingSettings.SizePresets, r.Diameter, (x, v) => x.Diameter = v),
             PageRows.Slider("Border weight", null, 1, 24, r.Thickness, v => Ring(x => x.Thickness = Math.Round(v * 2) / 2), v => $"{v:0.0} pt", 0.5),
             Presets("Weight presets", RingSettings.WeightPresets, r.Thickness, (x, v) => x.Thickness = v),
@@ -289,40 +330,18 @@ internal sealed class EffectsPage : PointerPageBase
             var keys = MagnifierKeys.Offered;
             var key = Array.IndexOf(keys, r.MagnifierKey);
             magnifier.Add(Ui.ComboRow("Hold", "Any mouse button or key can open it too: on the Buttons page choose \"Cursor ring magnifier\" for it, held or as a toggle.", keys, key < 0 ? keys.Length - 1 : key, k => k.Title(), k => Ring(x => x.MagnifierKey = k), 260));
-            magnifier.Add(PageRows.Slider("Lens size", null, 80, 700, r.MagnifierLength, v => Ring(x => x.MagnifierLength = Math.Round(v / 10) * 10), v => $"{v:0} pt", 10));
+            magnifier.Add(PageRows.Slider("Lens size", null, RingSettings.SliderMinLensLength, 700, r.MagnifierLength, v => Ring(x => x.MagnifierLength = Math.Round(v / 10) * 10), v => $"{v:0} pt", 10));
             magnifier.Add(PageRows.Slider("Zoom", null, RingSettings.MinMagnification, RingSettings.MaxMagnification, r.MagnifierScale, v => Ring(x => x.MagnifierScale = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25));
             magnifier.Add(Presets("Zoom presets", RingSettings.ScalePresets, r.MagnifierScale, (x, v) => x.MagnifierScale = v));
             magnifier.Add(Ui.ComboRow("Picture", null, new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,
                 q => q == MagnifierQuality.Crisp ? "Crisp (sharp pixels)" : "Smooth", q => Ring(x => x.MagnifierQuality = q), 220));
             magnifier.Add(Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", null, ScrollModes, Array.IndexOf(ScrollModes, r.MagnifierScrollZoom), ScrollModeName, m => Ring(x => x.MagnifierScrollZoom = m), 230));
         }
-        yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose). Windows opens menus when Alt is let go on its own, so a Ctrl or Shift key may suit you better than Alt.",
+        yield return Ui.Section("Cursor ring magnifier", "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose). Perch stops Alt and the Windows key from opening a menu or Start when they only open the lens. On a keyboard layout with AltGr, Right Alt is also how you type some characters, so Right Ctrl may suit you better there.",
             magnifier.ToArray());
     }
 
-    /// <summary>A colour as a swatch and a hex box. Typing a colour that cannot be read puts the old one back.</summary>
-    internal static UIElement ColourRow(string title, string? description, RGBA colour, Action<string> changed)
-    {
-        Brush BrushOf(string hex)
-        {
-            var c = RGBA.ParseHex(hex) ?? (0, 0, 0);
-            return new SolidColorBrush(Color.FromRgb((byte)Math.Round(c.R * 255), (byte)Math.Round(c.G * 255), (byte)Math.Round(c.B * 255)));
-        }
-        var current = colour.ToHex();
-        var swatch = new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), Background = BrushOf(current), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
-        swatch.SetResourceReference(Border.BorderBrushProperty, "ControlStrokeColorDefaultBrush");
-        var box = new TextBox { Text = current, Width = 110 };
-        void Apply()
-        {
-            if (RGBA.ParseHex(box.Text) == null) { box.Text = current; return; }
-            var parsed = RGBA.ParseHex(box.Text)!.Value;
-            current = new RGBA(parsed.R, parsed.G, parsed.B).ToHex();
-            box.Text = current;
-            swatch.Background = BrushOf(current);
-            changed(current);
-        }
-        box.LostFocus += (_, _) => Apply();
-        box.KeyDown += (_, e) => { if (e.Key == Key.Enter) Apply(); };
-        return Ui.Row(title, description, Ui.Horizontal(swatch, box));
-    }
+    /// <summary>A colour as a swatch that opens a picker (hue strip, saturation and brightness square, hex box) and a hex box beside it. Typing a colour that cannot be read puts the old one back, and clicking in and out of a box without changing it writes nothing (it must not put an old colour back over one that arrived by sync).</summary>
+    internal static UIElement ColourRow(string title, string? description, RGBA colour, Action<string> changed) =>
+        Ui.Row(title, description, new ColourPicker(colour.ToHex(), changed));
 }

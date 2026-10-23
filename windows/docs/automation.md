@@ -54,3 +54,17 @@ The server, the registry registration, the named pipe, the Settings page and the
 ## Window layouts (Windows)
 
 The Mac's extra window actions also work on Windows, through `action.run` and any button: `firstThird`, `centreThird`, `lastThird`, `firstTwoThirds`, `centreTwoThirds`, `lastTwoThirds`, `centreHalf`, `topLeft`, `topRight`, `bottomLeft`, `bottomRight`, `almostMaximise`, `maximiseHeight`, `makeSmaller`, `makeLarger`, `moveLeft`, `moveRight`, `moveUp`, `moveDown`, `previousDisplay` and `restoreWindow`. Perch places the foreground window in the usable area (without the taskbar) of the display it is mostly on, restores a maximised window first, ignores the invisible resize borders so the edges you see line up, and `restoreWindow` goes back to where the window was before a run of layout actions. The older `snapLeft`, `snapRight`, `snapTop`, `snapBottom`, `maximise` and `nextDisplay` stay on the Windows snap keys.
+
+## Pointer tools
+
+Cursor Wrap, Auto Hide Cursor and the double-tap spotlight have the usual commands, and the spotlight and Mouse Jump can be shown on demand. They are the same ids as on the Mac.
+
+| Command | Does |
+|:--|:--|
+| `cursor-wrap.on` / `.off` / `.toggle` | Cursor Wrap (switches the setting, so it is saved and synced) |
+| `auto-hide-cursor.on` / `.off` / `.toggle` | Auto Hide Cursor |
+| `spotlight.on` / `.off` / `.toggle` | the double-tap spotlight (the setting) |
+| `spotlight.show` | shine the spotlight on the pointer now, whether or not the double tap is on |
+| `mouse-jump.show` | show the Mouse Jump map now |
+
+All are safe, so `perch://` links may run them: `perch://cursor-wrap/toggle`, `perch://spotlight/show`, `perch://mouse-jump/show`. From the command line: `perch cursor-wrap toggle`, `perch spotlight show`, `perch mouse-jump show`. The state (`perch state`, `GET /v1/state`) has three more features, `cursorWrap`, `autoHideCursor` and `spotlight`, each `{ "on": true }`; they are `true` when the setting is on (not while the spotlight is showing). An older Perch that does not send them is read as off. The Stream Deck plugin does not use these yet.

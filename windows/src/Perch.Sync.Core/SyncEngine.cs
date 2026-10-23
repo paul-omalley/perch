@@ -151,16 +151,52 @@ public sealed class SyncEngine
     }
 }
 
-/// <summary>When automatic sync runs and how it backs off after a failure (the Mac's timings).</summary>
+/// <summary>
+/// When automatic sync runs and how it backs off after a failure. Edits and polls are a little quicker than the Mac's (10 seconds, 2 minutes)
+/// because a Windows PC has no other way to learn that the Mac changed something; every rule is pure so a test can check it.
+/// </summary>
 public static class SyncPolicy
 {
     /// <summary>After any settings edit, sent this long after the last one, not on every slider tick.</summary>
-    public static readonly TimeSpan EditDelay = TimeSpan.FromSeconds(25);
-    /// <summary>A conditional request every few minutes: an unchanged copy costs next to nothing.</summary>
-    public static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(5);
+    public static readonly TimeSpan EditDelay = TimeSpan.FromSeconds(10);
+    /// <summary>A person who keeps adjusting things (a slider held down) still gets a push this long after the first unsent edit.</summary>
+    public static readonly TimeSpan EditMaxWait = TimeSpan.FromSeconds(60);
+    /// <summary>A conditional request every couple of minutes: an unchanged copy costs next to nothing.</summary>
+    public static readonly TimeSpan PollInterval = TimeSpan.FromMinutes(2);
     public static readonly TimeSpan AfterWake = TimeSpan.FromSeconds(8);
     public static readonly TimeSpan AtStart = TimeSpan.FromSeconds(6);
     public static readonly TimeSpan Rerun = TimeSpan.FromSeconds(3);
+    /// <summary>Perch's window came to the front: look soon, so what the Mac changed a minute ago is there when the person looks.</summary>
+    public static readonly TimeSpan AfterActivate = TimeSpan.FromSeconds(2);
+    /// <summary>Coming to the front does not look again if a round ran this recently.</summary>
+    public static readonly TimeSpan ActivateQuietPeriod = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// How long to wait before pushing an edit made at <paramref name="now"/>, when the oldest edit not yet sent was made at
+    /// <paramref name="firstUnsentEdit"/> (null if this is the first). Never longer than <see cref="EditDelay"/>, and never past
+    /// <see cref="EditMaxWait"/> after the first unsent edit.
+    /// </summary>
+    public static TimeSpan EditDelayFor(DateTimeOffset now, DateTimeOffset? firstUnsentEdit)
+    {
+        if (firstUnsentEdit is not { } first) return EditDelay;
+        var untilCap = first + EditMaxWait - now;
+        if (untilCap <= TimeSpan.Zero) return TimeSpan.Zero;
+        return untilCap < EditDelay ? untilCap : EditDelay;
+    }
+
+    /// <summary>Whether Perch coming to the front should look at the synced copy: not if a round has just run.</summary>
+    public static bool ShouldCheckOnActivate(DateTimeOffset now, DateTimeOffset? lastRoundStarted) =>
+        lastRoundStarted is not { } last || now - last >= ActivateQuietPeriod;
+
+    /// <summary>
+    /// When an automatic round was held back until <paramref name="blockedUntil"/>, how long to wait before trying again (a second after it
+    /// ends), so a change made during the hold-back is not left for the next poll. Null if nothing holds it back.
+    /// </summary>
+    public static TimeSpan? RetryWhenUnblocked(DateTimeOffset now, DateTimeOffset? blockedUntil)
+    {
+        if (blockedUntil is not { } until || now >= until) return null;
+        return until - now + TimeSpan.FromSeconds(1);
+    }
 
     /// <summary>Automatic rounds hold back after a failure: 1 minute, doubling, to a ceiling of 30. A person's click never waits.</summary>
     public static TimeSpan Backoff(int failures)
@@ -168,5 +204,29 @@ public static class SyncPolicy
         if (failures <= 0) return TimeSpan.Zero;
         var seconds = Math.Min(1800.0, 60.0 * Math.Pow(2, failures - 1));
         return TimeSpan.FromSeconds(seconds);
+    }
+}
+
+/// <summary>
+/// An item this PC used to carry through untouched (a "foreign" item: the Mac's macros, say) and now reads and writes itself. The record of
+/// what was last agreed holds the old, carried-through copy, so the first round after the change would look as if this PC had just changed or
+/// deleted the item, and send that over the Mac's. Forgetting the item from that record makes it a new item on both sides instead: this PC with
+/// nothing takes the synced copy, the same on both sides stays, and different on both sides is a conflict the person chooses.
+/// </summary>
+public static class NativeItemMigration
+{
+    /// <summary>
+    /// <paramref name="previouslyNative"/> is the list kept from the last run (null if there is none, which means the items of
+    /// <see cref="ConfigItems.OriginalNative"/>). Returns the record without the items that have become native since, and says which they were.
+    /// </summary>
+    public static SyncBase? Reconcile(SyncBase? @base, IReadOnlyCollection<string>? previouslyNative, IEnumerable<string> nowNative, out List<string> forgotten)
+    {
+        forgotten = new List<string>();
+        var before = new HashSet<string>(previouslyNative ?? ConfigItems.OriginalNative, StringComparer.Ordinal);
+        var added = nowNative.Where(k => !before.Contains(k)).ToList();
+        if (@base == null || added.Count == 0) return @base;
+        var items = PerchJson.CopyItems(@base.Items);
+        foreach (var k in added) if (items.Remove(k)) forgotten.Add(k);
+        return forgotten.Count == 0 ? @base : new SyncBase(items, @base.ETag, @base.Revision, @base.SyncedAt);
     }
 }

@@ -13,8 +13,8 @@ The Windows port of the Mac app's Backup and Sync, History and Health. Projects:
     device's History first, and offers Undo afterwards.
   * Sync: WebDAV over https (http only to this PC, for testing). One `state.json` on the server, written with `If-Match` /
     `If-None-Match` so two machines never half-overwrite each other; the Mac's three-way merge per item; a first-sync choice (merge,
-    use the synced copy, use this PC); a conflict list where you choose per item. Automatic: a change is sent 25 s after the last edit,
-    the server is checked every 5 minutes (a cheap conditional GET), and again 8 s after the PC wakes or unlocks (the host's SystemResumed event; any back-off is cleared); failures back off from
+    use the synced copy, use this PC); a conflict list where you choose per item. Automatic: a change is sent 10 s after the last edit (at most a minute after the first unsent one),
+    the server is checked every 2 minutes (a cheap conditional GET), 2 s after Perch's window comes to the front (not if a round ran in the last 30 s), and again 8 s after the PC wakes or unlocks (the host's SystemResumed event; any back-off is cleared); failures back off from
     1 minute doubling to 30. Marked **Experimental**, as on the Mac. Off until you turn it on.
 * **History** (a page for every device): snapshots of what the shared config holds for the device (settings, pointer and scroll
   overrides, button profiles). Taken 8 s after Perch starts, 15 s after changes stop, and before every restore, plus ones you save by
@@ -106,7 +106,7 @@ accepted); AES-256-GCM with a 12-byte nonce; the stored box is nonce + ciphertex
    **Test connection**. Expect: reach the folder (it makes it), write, safe-overwrite check, read back, clean up. If the server cannot refuse
    a stale write the page says Perch will double-check before each write; that is fine.
 3. **Save and turn on sync**. The first round creates `state.json`; the banner reads "Started the synced copy from this PC".
-4. Change a setting and wait 25 s (or press **Sync now**): "Sent 1 change". Open `C:\temp\perch-dav\perch-sync\state.json`: readable JSON.
+4. Change a setting and wait 10 s (or press **Sync now**): "Sent 1 change". Open `C:\temp\perch-dav\perch-sync\state.json`: readable JSON.
 5. Edit `state.json` by hand (change a `dpi` value inside an item, bump `revision`) and press **Sync now**: "Received 1 change", and the
    setting changes. **Undo the last change from the server** puts it back.
 6. Stop the server and press **Sync now**: a plain error ("Could not reach the server") and a gentle slow-down for automatic tries.

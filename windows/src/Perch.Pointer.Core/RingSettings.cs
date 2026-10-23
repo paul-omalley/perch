@@ -45,6 +45,12 @@ public static class MagnifierKeys
         _ => 0,
     };
 
+    /// <summary>
+    /// True for a key that opens a menu or the Start menu when it is pressed and let go on its own: Alt (the window's menu bar) and the Windows key
+    /// (Start). Holding one of these to open the lens would end with a menu, so the lens sends a harmless key in between (see CursorRingService).
+    /// </summary>
+    public static bool NeedsMenuMask(this MagnifierKey k) => k is MagnifierKey.OptionLeft or MagnifierKey.OptionRight or MagnifierKey.CommandLeft or MagnifierKey.CommandRight;
+
     /// <summary>What the key is called on a Windows keyboard.</summary>
     public static string Title(this MagnifierKey k) => k switch
     {
@@ -101,7 +107,7 @@ public sealed class RingSettings
     public PulseBehavior Pulse { get; set; } = PulseBehavior.Animated;
     public HideBehavior Hide { get; set; } = HideBehavior.Never;
     public AttentionBehavior Attention { get; set; } = AttentionBehavior.Never;
-    /// <summary>The Mac's shortcut that turns the ring on and off (a Mac key code). Kept so it survives; Windows turns the ring on and off from the tray, Home and any bound button.</summary>
+    /// <summary>The shortcut that turns the ring on and off from anywhere, as the Mac keeps it (a Mac key code, with modifier names control, option, command, shift). Windows registers it as a global hotkey (<see cref="HotKeySpec"/>; Option is Alt, Command is the Windows key), besides the tray, Home and any bound button.</summary>
     public int? ToggleKeyCode { get; set; }
     public List<string> ToggleModifiers { get; set; } = new();
     /// <summary>Turn the ring into a magnifier while <see cref="MagnifierKey"/> is held.</summary>
@@ -111,7 +117,7 @@ public sealed class RingSettings
     public double MagnifierLength { get; set; } = 310;
     public double MagnifierScale { get; set; } = 2;
     public MagnifierQuality MagnifierQuality { get; set; } = MagnifierQuality.Crisp;
-    /// <summary>Pinching on a trackpad changes the zoom while the lens is up.</summary>
+    /// <summary>Pinching on a trackpad changes the zoom while the lens is up (the Mac's). Kept so it survives a sync: Windows has no pinch to read (Perch's touchpad recogniser only reports swipes and taps), so it does nothing here and has no switch.</summary>
     public bool MagnifierPinchZoom { get; set; } = true;
     public ScrollZoomMode MagnifierScrollZoom { get; set; } = ScrollZoomMode.WithShift;
 
@@ -120,6 +126,12 @@ public sealed class RingSettings
     public RingSettings Clone() => PointerConfig.Roundtrip(this);
 
     public const double MinMagnification = 1.25, MaxMagnification = 8;
+
+    /// <summary>
+    /// Where the Size and Lens size sliders start, as on the Mac (20 and 120). The limits below that <see cref="Clamped"/> applies are wider (16 and 80), so a
+    /// ring or lens saved by an older version still loads as it was; only the slider cannot go that small now.
+    /// </summary>
+    public const double SliderMinDiameter = 20, SliderMinLensLength = 120;
 
     /// <summary>The same settings with every value held inside the range the controls allow, so a hand-edited file cannot draw nonsense.</summary>
     public RingSettings Clamped()

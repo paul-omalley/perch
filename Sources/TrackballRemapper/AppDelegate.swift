@@ -582,6 +582,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         KeepAwakeService.shared.shutdown()
+        PointerToolsService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
         hid.stop()
@@ -1153,6 +1154,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         KeepAwakeService.shared.apply(cfg.keepAwake)
         DesktopService.shared.apply(cfg.desktop)
         MirrorService.shared.apply(cfg.mirror)
+        PointerToolsService.shared.apply(cfg.pointerTools)
     }
 
     @objc private func toggleKeepAwake() {

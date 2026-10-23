@@ -12,6 +12,8 @@ final class GlobalHotKey {
     static let hideDesktop = GlobalHotKey(id: 4, name: "Hide Desktop")
     static let focusDim = GlobalHotKey(id: 5, name: "Focus Dim")
     static let mirror = GlobalHotKey(id: 6, name: "Mirror")
+    /// The Mouse Jump map.
+    static let mouseJump = GlobalHotKey(id: 7, name: "Mouse Jump")
 
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false

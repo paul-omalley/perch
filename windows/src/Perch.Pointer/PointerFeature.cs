@@ -86,6 +86,9 @@ public sealed class PointerFeature : IPerchFeature
     public static void SetMirror(bool on) { if (MirrorOn != on) ToggleMirror(); }
     public static void SetKeystrokes(bool on) { if (KeystrokesOn != on) ToggleKeystrokes(); }
     public static void SetCursorRing(bool on) { if (CursorRingOn != on) ToggleCursorRing(); }
+    public static void SetCursorWrap(bool on) { if (CursorWrapOn != on) ToggleCursorWrap(); }
+    public static void SetAutoHideCursor(bool on) { if (AutoHideCursorOn != on) ToggleAutoHideCursor(); }
+    public static void SetSpotlight(bool on) { if (SpotlightOn != on) ToggleSpotlight(); }
     /// <summary>A short message in the corner of the screen (a refused link, a command that did something).</summary>
     public static void Flash(string message) => Overlay.FlashHud.Show(message);
     public static bool DesktopHidden => Current?.Desktop.DesktopHidden ?? false;
@@ -94,6 +97,18 @@ public sealed class PointerFeature : IPerchFeature
     public static void ToggleFocusDim() => Current?.ToggleFocusDim();
     public static bool MirrorOn => Current?.Mirror.IsOn ?? false;
     public static void ToggleMirror() => Current?.ToggleMirror();
+
+    /// <summary>The pointer tools. Whether each is on is a setting (all off to begin with); the tray menu, Home, buttons and automation switch them.</summary>
+    public static bool CursorWrapOn => Current?.CursorWrapOn ?? false;
+    public static bool AutoHideCursorOn => Current?.AutoHideCursorOn ?? false;
+    public static bool SpotlightOn => Current?.SpotlightOn ?? false;
+    public static void ToggleCursorWrap() => Current?.ToggleCursorWrap();
+    public static void ToggleAutoHideCursor() => Current?.ToggleAutoHideCursor();
+    public static void ToggleSpotlight() => Current?.ToggleSpotlight();
+    /// <summary>Shine the spotlight on the pointer now (automation, and the Try it button), whether or not the double tap is switched on.</summary>
+    public static void ShowSpotlight() => Current?.Tools.ShowSpotlight();
+    /// <summary>Show the Mouse Jump map now.</summary>
+    public static void ShowMouseJump() => Current?.Tools.ShowJump();
 
     /// <summary>Whether Keystrokes is on.</summary>
     public static bool KeystrokesOn => Current?.KeystrokesAreOn ?? false;
@@ -114,5 +129,6 @@ public sealed class PointerFeature : IPerchFeature
         yield return new KeepAwakePage();
         yield return new DesktopPage();
         yield return new MirrorPage();
+        yield return new PointerToolsPage();
     }
 }

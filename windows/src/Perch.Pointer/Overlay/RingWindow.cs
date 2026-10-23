@@ -29,7 +29,6 @@ internal sealed class RingWindow : Window
     private RingSettings settings = new();
     private double inv = 1;
     private int pxWidth, pxHeight;
-    private Color baseColour = Colors.White;
 
     public RingWindow()
     {
@@ -50,8 +49,13 @@ internal sealed class RingWindow : Window
         surface.Children.Add(line);
         hwnd = new WindowInteropHelper(this).EnsureHandle();
         PointerNative.MakeOverlay(hwnd);
-        // The live lens must never film the ring it was opened from.
-        try { if (Environment.OSVersion.Version.Build >= 19041) PointerNative.SetWindowDisplayAffinity(hwnd, PointerNative.WDA_EXCLUDEFROMCAPTURE); }
+        // The live lens must never film the ring it was opened from. Excluding a window from capture needs Windows 10 version 2004 (build 19041)
+        // or newer. On an older build the ring cannot be hidden from the capture, so the live lens may show it for the moment the ring takes to fade out (a note is logged).
+        try
+        {
+            if (Environment.OSVersion.Version.Build >= 19041) PointerNative.SetWindowDisplayAffinity(hwnd, PointerNative.WDA_EXCLUDEFROMCAPTURE);
+            else Log.Warn($"Windows build {Environment.OSVersion.Version.Build} cannot leave the cursor ring out of screen capture (needs 19041, Windows 10 version 2004): the live magnifier may show the ring inside the lens. The lens still works.");
+        }
         catch (Exception e) { Log.Warn("Could not leave the ring out of screen capture: " + e.Message); }
     }
 
@@ -65,7 +69,19 @@ internal sealed class RingWindow : Window
         halo.Visibility = settings.Glow > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    public void SetColour(Color c) => baseColour = c;
+    private bool dpiChanged;
+
+    protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi)
+    {
+        base.OnDpiChanged(oldDpi, newDpi);
+        dpiChanged = true;
+    }
+
+    /// <summary>True once after the window moved to a screen with another scale: the ring must be placed and drawn again even if the pointer has stopped.</summary>
+    public bool TakeDpiChange() { var d = dpiChanged; dpiChanged = false; return d; }
+
+    /// <summary>Put the window back above other topmost windows without moving or resizing it.</summary>
+    public void Raise() => PointerNative.SetWindowPos(hwnd, PointerNative.HWND_TOPMOST, 0, 0, 0, 0, PointerNative.SWP_NOACTIVATE | PointerNative.SWP_NOMOVE | PointerNative.SWP_NOSIZE);
 
     /// <summary>Show the window (transparent until its opacity is raised).</summary>
     public void Present() { Show(); PointerNative.SetWindowPos(hwnd, PointerNative.HWND_TOPMOST, 0, 0, 1, 1, PointerNative.SWP_NOACTIVATE | PointerNative.SWP_SHOWWINDOW); }
@@ -143,6 +159,4 @@ internal sealed class RingWindow : Window
         r.Stroke = new SolidColorBrush(Mix(colour, 0.7 * (1 - progress)));
         r.StrokeThickness = Math.Max(settings.Thickness * (1 - progress * 0.6), 0.5);
     }
-
-    public void HideRipples() { foreach (var r in ripples) r.Visibility = Visibility.Collapsed; }
 }

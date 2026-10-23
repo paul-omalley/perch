@@ -62,7 +62,7 @@ extension DevicePage {
 }
 
 /// The presenting tools that have a page of their own.
-enum PresentingPage { case keepAwake, desktop, mirror }
+enum PresentingPage { case keepAwake, desktop, mirror, pointerTools }
 
 /// Where the window is, shared by the sidebar, the content pane and the inspector (three separate
 /// native panes). The window opens on Home, a gallery of your devices with nothing else. Choosing
@@ -253,6 +253,7 @@ struct SettingsContentRoot: View {
             case .keepAwake: KeepAwakePage(store: store, nav: nav)
             case .desktop: DesktopPage(store: store, nav: nav)
             case .mirror: MirrorPage(store: store, nav: nav)
+            case .pointerTools: PointerToolsPage(store: store, nav: nav)
             }
         } else if nav.showingAutomation {
             AutomationPage(store: store, nav: nav)

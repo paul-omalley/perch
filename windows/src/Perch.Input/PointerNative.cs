@@ -26,7 +26,7 @@ public static class PointerNative
     public const uint WDA_EXCLUDEFROMCAPTURE = 0x11;
     public const uint SRCCOPY = 0x00CC0020, CAPTUREBLT = 0x40000000;
     public static readonly IntPtr HWND_TOPMOST = new(-1);
-    public const uint SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
+    public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
     public const int VK_SHIFT = 0x10, VK_CONTROL = 0x11, VK_MENU = 0x12, VK_LWIN = 0x5B, VK_RWIN = 0x5C;
 
     [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT p);

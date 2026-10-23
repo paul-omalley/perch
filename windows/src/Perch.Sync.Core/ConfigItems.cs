@@ -16,8 +16,82 @@ namespace Perch.Sync.Core;
 /// </summary>
 public static class ConfigItems
 {
-    public static readonly string[] GlobalSections = { "gate", "effects", "pointerSpeed", "scroll", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror" };
+    /// <summary>
+    /// One shared ("global/...") item: its name on the server (the Mac's name, never changed once data exists), the top-level config section
+    /// this PC keeps it in, what it is called in a conflict or preview, and whether it is a JSON object or an array.
+    /// </summary>
+    public sealed record GlobalItem(string Name, string Title, string? Section = null, JsonValueKind Kind = JsonValueKind.Object)
+    {
+        /// <summary>The top-level key in config.json.</summary>
+        public string ConfigSection => Section ?? Name;
+        public string Key => "global/" + Name;
+
+        internal bool Accepts(JsonElement v) => Kind == JsonValueKind.Array ? v.ValueKind == JsonValueKind.Array : v.ValueKind == JsonValueKind.Object;
+    }
+
+    /// <summary>
+    /// THE place to register a shared setting so that it syncs and is in a backup (both read this list; so do <see cref="IsNative"/> and
+    /// <see cref="Title"/>). A new feature whose settings live in their own top-level section of config.json, and that the Mac also keeps
+    /// as <c>global/&lt;name&gt;</c>, adds one line here, using the Mac's name exactly (see SyncItems.swift). Nothing else is needed: any change
+    /// made through <c>IPerchHost.UpdateConfig</c> already schedules a push, and a pull goes back through <c>UpdateConfig</c>, so the feature's
+    /// own <c>ConfigChanged</c> handler sees the new values live. Sections that must stay per PC go in <see cref="PerComputerSections"/> instead,
+    /// and a test fails until every section a feature declares is in one list or the other.
+    /// </summary>
+    public static readonly IReadOnlyList<GlobalItem> Globals = new GlobalItem[]
+    {
+        new("gate", "Effect activation (all mice)"),
+        new("effects", "Effects (all mice)"),
+        new("pointerSpeed", "Slow pointer (all mice)"),
+        new("scroll", "Scroll mode (all mice)"),
+        new("ring", "Cursor ring"),
+        new("sharedWheel", "Wheel and smooth scrolling (all mice)"),
+        new("keystrokes", "Keystrokes"),
+        new("keepAwake", "Keep Awake"),
+        new("desktop", "Hide Desktop and Focus Dim"),
+        new("mirror", "Mirror"),
+        // ADD NEW SHARED SETTINGS HERE, one line each, with the Mac's name. For the Mac's global/pointerTools (Cursor Wrap, Auto Hide Cursor,
+        // spotlight, Mouse Jump) that is: new("pointerTools", "Pointer tools (wrap, auto hide, spotlight, Mouse Jump)"),
+        new("pointerTools", "Pointer tools (wrap, auto hide, spotlight, Mouse Jump)"),
+        // The Mac's global/macros: the same array as the macros section of config.json.
+        new("macros", "Macros (all devices)", Kind: JsonValueKind.Array),
+    };
+
+    /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>
+    public static readonly string[] GlobalSections = Globals.Where(g => g.Kind == JsonValueKind.Object).Select(g => g.Name).ToArray();
+
+    /// <summary>
+    /// The shared items this PC read and wrote itself before macros were added, in the order they were first released. A PC that has no
+    /// record of which items it treated as its own assumes exactly these, so it notices the ones added since (see <see cref="NativeItemMigration"/>).
+    /// </summary>
+    public static readonly string[] OriginalNative =
+    {
+        "global/bindings", "global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/ring", "global/sharedWheel",
+        "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror",
+    };
+
+    /// <summary>
+    /// Top-level sections of config.json that are handled item by item rather than as one <c>global/...</c> item (bindings, per-app profiles and
+    /// the two per-device sections) or that are only a format marker.
+    /// </summary>
+    public static readonly string[] StructuralSections = { "version", "bindings", "profiles", "deviceSettings", "deviceOverrides" };
+
+    /// <summary>
+    /// Top-level sections that deliberately never travel (a PC's own business, like a permission or a machine-bound token). Empty today:
+    /// the automation token and port, start at sign-in, appearance and the tray icon are kept outside config.json altogether. Add a section
+    /// here, with a reason, rather than leaving it out of both lists.
+    /// </summary>
+    public static readonly string[] PerComputerSections = Array.Empty<string>();
+
+    /// <summary>The names of every shared item this PC reads and writes itself, as server keys ("global/bindings", "global/ring", ...).</summary>
+    public static IEnumerable<string> NativeGlobalKeys() => new[] { GlobalBindings }.Concat(Globals.Select(g => g.Key));
+
     public const string GlobalBindings = "global/bindings";
+
+    private static GlobalItem? GlobalFor(string key)
+    {
+        var parts = key.Split('/', 3);
+        return parts[0] == "global" && parts.Length == 2 ? Globals.FirstOrDefault(g => g.Name == parts[1]) : null;
+    }
 
     public static string ProfileKey(string? device, string? app) => $"profile/{(string.IsNullOrEmpty(device) ? "any" : device)}/{(string.IsNullOrEmpty(app) ? "any" : app)}";
 
@@ -27,7 +101,7 @@ public static class ConfigItems
         var parts = key.Split('/', 3);
         return parts[0] switch
         {
-            "global" => parts.Length == 2 && (parts[1] == "bindings" || GlobalSections.Contains(parts[1])),
+            "global" => parts.Length == 2 && (parts[1] == "bindings" || GlobalFor(key) != null),
             "device" => parts.Length == 3 && parts[2] is "settings" or "overrides",
             "profile" => parts.Length == 3,
             _ => false,
@@ -40,8 +114,8 @@ public static class ConfigItems
     public static Dictionary<string, JsonElement> Items(AppConfig config)
     {
         var items = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
-        foreach (var name in GlobalSections)
-            if (config.Extra != null && config.Extra.TryGetValue(name, out var v) && v.ValueKind != JsonValueKind.Null) items["global/" + name] = v.Clone();
+        foreach (var g in Globals)
+            if (config.Extra != null && config.Extra.TryGetValue(g.ConfigSection, out var v) && g.Accepts(v)) items[g.Key] = v.Clone();
         items[GlobalBindings] = JsonSerializer.SerializeToElement(config.Bindings, ConfigJson.Options);
         AddPerDevice(items, config, "deviceSettings", "settings");
         AddPerDevice(items, config, "deviceOverrides", "overrides");
@@ -71,8 +145,8 @@ public static class ConfigItems
     public static void Apply(IReadOnlyDictionary<string, JsonElement> items, AppConfig config)
     {
         config.Extra ??= new Dictionary<string, JsonElement>();
-        foreach (var name in GlobalSections)
-            if (items.TryGetValue("global/" + name, out var v) && v.ValueKind == JsonValueKind.Object) config.Extra[name] = v.Clone();
+        foreach (var g in Globals)
+            if (items.TryGetValue(g.Key, out var v) && g.Accepts(v)) config.Extra[g.ConfigSection] = v.Clone();
         if (items.TryGetValue(GlobalBindings, out var b) && b.ValueKind == JsonValueKind.Array)
         {
             try { config.Bindings = b.Deserialize<List<ButtonBinding>>(ConfigJson.Options) ?? new List<ButtonBinding>(); }
@@ -115,20 +189,7 @@ public static class ConfigItems
         switch (parts[0])
         {
             case "global":
-                return (parts.Length > 1 ? parts[1] : "") switch
-                {
-                    "gate" => "Effect activation (all mice)",
-                    "effects" => "Effects (all mice)",
-                    "pointerSpeed" => "Slow pointer (all mice)",
-                    "scroll" => "Scroll mode (all mice)",
-                    "ring" => "Cursor ring",
-                    "keystrokes" => "Keystrokes",
-                    "keepAwake" => "Keep Awake",
-                    "desktop" => "Hide Desktop and Focus Dim",
-                    "mirror" => "Mirror",
-                    "sharedWheel" => "Wheel and smooth scrolling (all mice)",
-                    _ => "Shared button settings",
-                };
+                return parts.Length == 2 && GlobalFor(key) is { } g ? g.Title : "Shared button settings";
             case "device":
             {
                 var name = parts.Length > 1 ? deviceName(parts[1]) : "A device";

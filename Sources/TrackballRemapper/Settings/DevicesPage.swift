@@ -21,6 +21,7 @@ struct HomeView: View {
                 HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
                 HubTile("Desktop", "Hide the icons, and dim all but the active window", "rectangle.dashed") { nav.openPresenting(.desktop) }
                 HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
+                HubTile("Pointer tools", "Cursor wrap, auto hide, spotlight and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
             }
         case .shared?:
             HubPage(title: "Shared settings", detail: "Change things here once, then adjust any device on its own pages.", nav: nav) {
@@ -281,6 +282,8 @@ private struct QuickSwitches: View {
             Item(id: "mi", title: "Mirror", symbol: "person.crop.circle", on: f?.mirror.on ?? false, command: "mirror.toggle"),
             Item(id: "ks", title: "Keystrokes", symbol: "keyboard", on: f?.keystrokes.on ?? false, command: "keystrokes.toggle"),
             Item(id: "cr", title: "Cursor Ring", symbol: "circle.dashed", on: f?.cursorRing.on ?? false, command: "cursor-ring.toggle"),
+            Item(id: "cw", title: "Cursor Wrap", symbol: "arrow.left.arrow.right", on: f?.cursorWrap.on ?? false, command: "cursor-wrap.toggle"),
+            Item(id: "ah", title: "Auto Hide", symbol: "eye.slash", on: f?.autoHideCursor.on ?? false, command: "auto-hide-cursor.toggle"),
         ]
     }
 

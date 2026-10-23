@@ -52,12 +52,12 @@ internal sealed class MirrorWindow : Window
     /// <summary>The window's place on screen in pixels, or null before it is shown.</summary>
     public RectD? ScreenBounds => PresentingNative.GetWindowRect(Hwnd, out var r) ? new RectD(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top) : null;
 
-    /// <summary>Show the pictures from the camera.</summary>
+    /// <summary>Show the pictures from the camera: packed 4-byte BGRA, drawn as opaque (Bgr32 ignores the alpha byte, so a camera that leaves it at 0 cannot make the picture see-through or tint it).</summary>
     public void Show(CameraFrame f)
     {
         if (bitmap == null || bitmap.PixelWidth != f.Width || bitmap.PixelHeight != f.Height)
         {
-            bitmap = new WriteableBitmap(f.Width, f.Height, 96, 96, PixelFormats.Pbgra32, null);
+            bitmap = new WriteableBitmap(f.Width, f.Height, 96, 96, PixelFormats.Bgr32, null);
             picture.Source = bitmap;
         }
         bitmap.WritePixels(new Int32Rect(0, 0, f.Width, f.Height), f.Pixels, f.Stride, 0);

@@ -24,6 +24,8 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem hideDesktopItem = new("Hide Desktop") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem focusDimItem = new("Focus Dim") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem mirrorItem = new("Mirror") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem cursorWrapItem = new("Cursor Wrap") { CheckOnClick = false };
+    private readonly WF.ToolStripMenuItem autoHideItem = new("Auto Hide Cursor") { CheckOnClick = false };
 
     public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
     {
@@ -47,6 +49,10 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(focusDimItem);
         mirrorItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleMirror();
         menu.Items.Add(mirrorItem);
+        cursorWrapItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleCursorWrap();
+        menu.Items.Add(cursorWrapItem);
+        autoHideItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleAutoHideCursor();
+        menu.Items.Add(autoHideItem);
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Reset ELECOM driver", null, (_, _) => engine.ResetElecom());
         menu.Items.Add("Open logs folder", null, (_, _) => Open(Paths.LogDir));
@@ -77,6 +83,8 @@ internal sealed class TrayIcon : IDisposable
         hideDesktopItem.Checked = Perch.Pointer.PointerFeature.DesktopHidden;
         focusDimItem.Checked = Perch.Pointer.PointerFeature.FocusDimOn;
         mirrorItem.Checked = Perch.Pointer.PointerFeature.MirrorOn;
+        cursorWrapItem.Checked = Perch.Pointer.PointerFeature.CursorWrapOn;
+        autoHideItem.Checked = Perch.Pointer.PointerFeature.AutoHideCursorOn;
         RefreshKeepAwake();
         RefreshIcon();
         icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);

@@ -318,6 +318,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var keepAwake: KeepAwakeSettings
     public var desktop: DesktopSettings
     public var mirror: MirrorSettings
+    /// Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump.
+    public var pointerTools: PointerToolsSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -332,7 +334,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 keystrokes: KeystrokeSettings = KeystrokeSettings(),
                 keepAwake: KeepAwakeSettings = KeepAwakeSettings(),
                 desktop: DesktopSettings = DesktopSettings(),
-                mirror: MirrorSettings = MirrorSettings()) {
+                mirror: MirrorSettings = MirrorSettings(),
+                pointerTools: PointerToolsSettings = PointerToolsSettings()) {
+        self.pointerTools = pointerTools
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror
         self.ring = ring
@@ -365,6 +369,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         keepAwake = try c.decodeIfPresent(KeepAwakeSettings.self, forKey: .keepAwake) ?? KeepAwakeSettings()
         desktop = try c.decodeIfPresent(DesktopSettings.self, forKey: .desktop) ?? DesktopSettings()
         mirror = try c.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
+        pointerTools = try c.decodeIfPresent(PointerToolsSettings.self, forKey: .pointerTools) ?? PointerToolsSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

@@ -61,6 +61,9 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             Mirror = new AutomationFeature(PointerFeature.MirrorOn),
             Keystrokes = new AutomationFeature(PointerFeature.KeystrokesOn),
             CursorRing = new AutomationFeature(PointerFeature.CursorRingOn),
+            CursorWrap = new AutomationFeature(PointerFeature.CursorWrapOn),
+            AutoHideCursor = new AutomationFeature(PointerFeature.AutoHideCursorOn),
+            Spotlight = new AutomationFeature(PointerFeature.SpotlightOn),
             Settings = settings,
         };
     }
@@ -82,6 +85,15 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "key-caps": return KeyboardPart("Key Caps", verb, k => k.ShowKeys, (k, on) => k.ShowKeys = on);
             case "key-sound": return KeyboardPart("Keyboard Sound", verb, k => k.SoundEnabled, (k, on) => k.SoundEnabled = on);
             case "cursor-ring": return Toggle("Cursor ring", verb, PointerFeature.CursorRingOn, PointerFeature.SetCursorRing, () => PointerFeature.CursorRingOn);
+            case "cursor-wrap": return Toggle("Cursor Wrap", verb, PointerFeature.CursorWrapOn, PointerFeature.SetCursorWrap, () => PointerFeature.CursorWrapOn);
+            case "auto-hide-cursor": return Toggle("Auto Hide Cursor", verb, PointerFeature.AutoHideCursorOn, PointerFeature.SetAutoHideCursor, () => PointerFeature.AutoHideCursorOn);
+            case "spotlight" when verb == "show":
+                PointerFeature.ShowSpotlight();
+                return AutomationResult.Done("Spotlight shown");
+            case "spotlight": return Toggle("Spotlight", verb, PointerFeature.SpotlightOn, PointerFeature.SetSpotlight, () => PointerFeature.SpotlightOn);
+            case "mouse-jump" when verb == "show":
+                PointerFeature.ShowMouseJump();
+                return AutomationResult.Done("Mouse Jump shown");
             case "perch": return Pause(verb);
             case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
             case "action": return RunAction(inv.String("id")!);

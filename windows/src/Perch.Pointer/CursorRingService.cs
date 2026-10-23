@@ -19,6 +19,7 @@ namespace Perch.Pointer;
 internal sealed class CursorRingService
 {
     private const int VkLButton = 0x01, VkRButton = 0x02;
+    private const ushort VkMask = 0xE8;
     private const double RippleSeconds = 0.55;
 
     private readonly Func<IReadOnlyList<MonitorInfo>> monitors;
@@ -38,13 +39,18 @@ internal sealed class CursorRingService
     private double lastMove, lastPulse, lastTick, alpha;
     private double lastWindowScale = 1;
     private MagnifierSession? lens;
+    // What is on screen now, so a tick where nothing changed draws nothing (and the timer can slow down: see RingPacing).
+    private readonly record struct FrameKey(int X, int Y, double WindowScale, double Alpha, double Scale, double Tilt, double Pulse, Color Colour);
+    private FrameKey drawn;
+    private bool haveDrawn, redraw = true;
+    private double lastRaise;
 
     public CursorRingService(Func<IReadOnlyList<MonitorInfo>> monitors, Action<bool, ScrollZoomMode>? lensChanged, Action<double>? zoomChanged = null)
     {
         this.zoomChanged = zoomChanged;
         this.monitors = monitors;
         this.lensChanged = lensChanged;
-        timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(8) };
+        timer = new DispatcherTimer(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(RingPacing.ActiveMs) };
         timer.Tick += (_, _) => Tick();
         pulse.Stiffness = 300; pulse.Damping = 14;
     }
@@ -62,10 +68,11 @@ internal sealed class CursorRingService
         settings = s.Clamped();
         if (!settings.MagnifierEnabled || old.MagnifierKey != settings.MagnifierKey) EndLens();
         window?.Apply(settings);
+        redraw = true;
         Refresh();
     }
 
-    public void PushForced() { forced++; Refresh(); if (settings.Pulse == PulseBehavior.Animated) pulse.Kick(14); }
+    public void PushForced() { forced++; redraw = true; Refresh(); if (settings.Pulse == PulseBehavior.Animated) pulse.Kick(14); }
     public void PopForced() { forced = Math.Max(forced - 1, 0); Refresh(); }
 
     private void Refresh()
@@ -77,7 +84,9 @@ internal sealed class CursorRingService
                 window = new RingWindow();
                 window.Apply(settings);
                 window.Present();
+                haveDrawn = false;
             }
+            redraw = true;
             lastMove = clock.Elapsed.TotalSeconds;
         }
         else
@@ -86,6 +95,7 @@ internal sealed class CursorRingService
             holders.Clear();
             EndLens();
         }
+        SetPace(false);
         if (WantsTimer && !timer.IsEnabled) { lastTick = clock.Elapsed.TotalSeconds; timer.Start(); }
         else if (!WantsTimer && timer.IsEnabled) timer.Stop();
     }
@@ -113,6 +123,14 @@ internal sealed class CursorRingService
 
     private static bool Down(int vk) => (PointerNative.GetAsyncKeyState(vk) & 0x8000) != 0;
 
+    private void SetPace(bool rest)
+    {
+        var ms = RingPacing.IntervalMs(rest);
+        if (timer.Interval.TotalMilliseconds != ms) timer.Interval = TimeSpan.FromMilliseconds(ms);
+    }
+
+    private bool RippleActive() => rippleStart[0] >= 0 || rippleStart[1] >= 0;
+
     private void Tick()
     {
         try
@@ -121,7 +139,7 @@ internal sealed class CursorRingService
             var dt = Math.Min(now - lastTick, 0.1);
             lastTick = now;
             PollLensKey();
-            if (window == null) return;
+            if (window == null) { SetPace(true); return; }
 
             var (x, y) = PointerNative.Cursor();
             if (x != lastCursor.X || y != lastCursor.Y) { lastCursor = (x, y); lastMove = now; }
@@ -146,11 +164,28 @@ internal sealed class CursorRingService
 
             var scale = ScaleAt(x, y);
             lastWindowScale = scale;
-            window.PlaceAt(x, y, scale);
-            window.Opacity = alpha;
             var colour = ColourFor(left, right);
-            window.Draw(motion.Scale.Value, motion.Tilt.Value, colour, pulse.Value);
-            DrawRipples(now, colour);
+            var key = new FrameKey(x, y, scale, alpha, motion.Scale.Value, motion.Tilt.Value, pulse.Value, colour);
+            if (window.TakeDpiChange()) redraw = true;
+            var changed = redraw || !haveDrawn || key != drawn;
+            var rippling = RippleActive();
+            if (changed || rippling)
+            {
+                window.PlaceAt(x, y, scale);
+                window.Opacity = alpha;
+                window.Draw(motion.Scale.Value, motion.Tilt.Value, colour, pulse.Value);
+                DrawRipples(now, colour);
+                drawn = key; haveDrawn = true; redraw = false;
+            }
+            else if (now - lastRaise > RingPacing.RaiseEverySeconds)
+            {
+                // While it moves the ring puts itself on top of other topmost windows every frame; at rest it still does, twice a second.
+                window.Raise();
+                lastRaise = now;
+            }
+
+            var attention = ringShown ? RingPacing.SecondsToAttention(settings.AttentionInterval, sinceMove, now - lastPulse) : null;
+            SetPace(RingPacing.CanRest(changed, left || right, rippling, motion.Settled && pulse.Settled, alpha == target, attention));
         }
         catch (Exception e) { Log.Warn("Cursor ring frame failed: " + e.Message); }
     }
@@ -201,7 +236,19 @@ internal sealed class CursorRingService
         var held = Down(settings.MagnifierKey.VirtualKey());
         if (held == keyHeld) return;
         keyHeld = held;
-        if (held) StartLens(); else if (holders.Count == 0) EndLens();
+        if (held) { if (settings.MagnifierKey.NeedsMenuMask()) MaskMenu(); StartLens(); }
+        else if (holders.Count == 0) EndLens();
+    }
+
+    /// <summary>
+    /// Alt (and the Windows key) pressed and let go with nothing in between opens the window's menu bar (or Start). The lens is read from the key's
+    /// state, so Windows still sees that lone press. A key it does not know (VK_E8, unassigned, sent as Perch's own so Perch's hooks ignore it)
+    /// pressed in between makes it a chord and no menu opens: the same mask AutoHotkey and PowerToys use.
+    /// </summary>
+    private static void MaskMenu()
+    {
+        try { InputSender.Tap(new ushort[] { VkMask }); }
+        catch (Exception e) { Log.Warn("Could not stop the lens key from opening a menu: " + e.Message); }
     }
 
     /// <summary>A bound button or key went down: open the lens, and keep it open until every holder has let go.</summary>

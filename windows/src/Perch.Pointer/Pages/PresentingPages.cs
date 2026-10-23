@@ -239,7 +239,7 @@ internal sealed class DesktopPage : PresentingPageBase
         var s = local;
         var service = Service;
 
-        yield return Ui.Section("Hide Desktop", "Perch puts the wallpaper over the icons, so Explorer is not touched and nothing is moved. The icons cannot be clicked while it is on. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
+        yield return Ui.Section("Hide Desktop", "Perch hides the desktop's icon layer, so nothing is moved or deleted and the wallpaper stays. The icons come back when you turn it off, when Perch quits, and at the next start if Perch was closed unexpectedly. Turn it on and off from here, the tray menu, or any button (Tools > Hide the desktop icons).",
             Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }));
 
         yield return Ui.Section("Focus Dim", "The taskbar is never dimmed. It follows you as you switch windows and apps.",

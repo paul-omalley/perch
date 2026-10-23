@@ -22,6 +22,8 @@ public static class AutomationCli
         "  perch keep-awake on [--minutes N | --until 5pm | --app Keynote]\n" +
         "  perch keep-awake off | toggle\n" +
         "  perch focus-dim | hide-desktop | mirror | keystrokes | cursor-ring  on | off | toggle\n" +
+        "  perch cursor-wrap | auto-hide-cursor | spotlight  on | off | toggle\n" +
+        "  perch spotlight show             perch mouse-jump show\n" +
         "  perch perch pause | resume | toggle\n" +
         "  perch set <setting> <value>      perch get <setting>\n" +
         "  perch action <id>                perch macro <name>\n" +

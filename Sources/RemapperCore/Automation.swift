@@ -45,8 +45,20 @@ public struct AutomationState: Codable, Equatable, Sendable {
     }
     public struct Features: Codable, Equatable, Sendable {
         public var keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature
-        public init(keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature) {
+        public var cursorWrap: Feature, autoHideCursor: Feature, spotlight: Feature
+        public init(keepAwake: Feature, focusDim: Feature, hideDesktop: Feature, mirror: Feature, keystrokes: Feature, cursorRing: Feature,
+                    cursorWrap: Feature = Feature(on: false), autoHideCursor: Feature = Feature(on: false), spotlight: Feature = Feature(on: false)) {
             self.keepAwake = keepAwake; self.focusDim = focusDim; self.hideDesktop = hideDesktop; self.mirror = mirror; self.keystrokes = keystrokes; self.cursorRing = cursorRing
+            self.cursorWrap = cursorWrap; self.autoHideCursor = autoHideCursor; self.spotlight = spotlight
+        }
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            keepAwake = try c.decode(Feature.self, forKey: .keepAwake); focusDim = try c.decode(Feature.self, forKey: .focusDim)
+            hideDesktop = try c.decode(Feature.self, forKey: .hideDesktop); mirror = try c.decode(Feature.self, forKey: .mirror)
+            keystrokes = try c.decode(Feature.self, forKey: .keystrokes); cursorRing = try c.decode(Feature.self, forKey: .cursorRing)
+            cursorWrap = try c.decodeIfPresent(Feature.self, forKey: .cursorWrap) ?? Feature(on: false)
+            autoHideCursor = try c.decodeIfPresent(Feature.self, forKey: .autoHideCursor) ?? Feature(on: false)
+            spotlight = try c.decodeIfPresent(Feature.self, forKey: .spotlight) ?? Feature(on: false)
         }
     }
     public var app: String
@@ -64,8 +76,8 @@ public enum Automation {
     public static let defaultPort = 47615
 
     /// The features with on, off and toggle, by their name in a command.
-    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound"]
-    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound"]
+    public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight"]
+    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound", "cursor-wrap": "Cursor Wrap", "auto-hide-cursor": "Auto Hide Cursor", "spotlight": "Spotlight"]
 
     public static let commands: [AutomationCommandInfo] = {
         var list: [AutomationCommandInfo] = []
@@ -76,6 +88,8 @@ public enum Automation {
             list.append(AutomationCommandInfo(id: "\(feature).off", title: "\(name) off", safety: .safe, summary: "Turn \(name) off"))
             list.append(AutomationCommandInfo(id: "\(feature).toggle", title: "\(name) on or off", safety: .safe, summary: "Switch \(name) on or off"))
         }
+        list.append(AutomationCommandInfo(id: "spotlight.show", title: "Show the spotlight", safety: .safe, summary: "Shine the spotlight on the pointer now"))
+        list.append(AutomationCommandInfo(id: "mouse-jump.show", title: "Show Mouse Jump", safety: .safe, summary: "Show the map of your displays to jump the pointer"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))

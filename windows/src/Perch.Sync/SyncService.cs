@@ -29,6 +29,8 @@ internal sealed class SyncService : IDisposable
     private FirstSyncChoice? firstChoice;
     private CancellationTokenSource? debounce;
     private CancellationTokenSource? background;
+    private DateTimeOffset? firstUnsentEdit;
+    private DateTimeOffset? lastRoundStarted;
     private bool disposed;
 
     public SyncStatus Status { get; private set; }
@@ -51,8 +53,34 @@ internal sealed class SyncService : IDisposable
         settings = JsonFile.Load<SyncSettings>(settingsFile);
         if (string.IsNullOrEmpty(settings.HostID)) { settings.HostID = Guid.NewGuid().ToString().ToUpperInvariant(); }
         try { if (File.Exists(baseFile)) @base = SyncBase.TryParse(File.ReadAllBytes(baseFile)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        MigrateNativeItems();
         LastSynced = @base?.SyncedAt;
         Status = settings.Enabled ? (LastSynced.HasValue ? SyncStatus.UpToDate : SyncStatus.Idle) : SyncStatus.Off;
+    }
+
+    /// <summary>
+    /// An item this PC used to carry through (the Mac's macros, once) and now reads itself must be forgotten from the record of what was last
+    /// agreed, or the first round would send this PC's idea of it over the Mac's. The list of items this PC treated as its own is kept beside the record.
+    /// </summary>
+    private void MigrateNativeItems()
+    {
+        var listFile = Path.Combine(folder, "native-items.json");
+        var now = ConfigItems.NativeGlobalKeys().OrderBy(k => k, StringComparer.Ordinal).ToList();
+        List<string>? before = null;
+        try { if (File.Exists(listFile)) before = JsonSerializer.Deserialize<List<string>>(File.ReadAllText(listFile)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
+        var migrated = NativeItemMigration.Reconcile(@base, before, now, out var forgotten);
+        if (forgotten.Count > 0)
+        {
+            @base = migrated;
+            SaveBase();
+            Log.Info("sync: now reads " + string.Join(", ", forgotten) + " itself; the next round treats it as a new item");
+        }
+        if (before == null || !before.OrderBy(k => k, StringComparer.Ordinal).SequenceEqual(now))
+        {
+            try { Directory.CreateDirectory(folder); File.WriteAllText(listFile, JsonSerializer.Serialize(now)); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Warn("sync: could not save the list of items this PC reads: " + e.Message); }
+        }
     }
 
     public SyncSettings Settings => settings;
@@ -153,11 +181,23 @@ internal sealed class SyncService : IDisposable
         if (settings.Enabled) { StartBackground(); Schedule(SyncPolicy.AtStart); }
     }
 
-    /// <summary>Called after any settings edit: sent a little after the last one, not on every slider tick.</summary>
+    /// <summary>Called after any settings edit: sent a little after the last one, not on every slider tick (but within a minute of the first).</summary>
     public void ConfigChanged()
     {
         if (!settings.Enabled || applying || disposed) return;
-        Schedule(SyncPolicy.EditDelay);
+        var now = DateTimeOffset.UtcNow;
+        TimeSpan delay;
+        lock (gate) { firstUnsentEdit ??= now; delay = SyncPolicy.EditDelayFor(now, firstUnsentEdit); }
+        Schedule(delay);
+    }
+
+    /// <summary>Perch's window came to the front: see whether the Mac (or another PC) has changed something, unless a round has only just run.</summary>
+    public void Activated()
+    {
+        if (!settings.Enabled || disposed) return;
+        bool due;
+        lock (gate) due = !running && SyncPolicy.ShouldCheckOnActivate(DateTimeOffset.UtcNow, lastRoundStarted);
+        if (due) Schedule(SyncPolicy.AfterActivate);
     }
 
     private void Schedule(TimeSpan after)
@@ -218,13 +258,19 @@ internal sealed class SyncService : IDisposable
     public async Task SyncNowAsync(bool manual, FirstSyncChoice? choice = null, IReadOnlyDictionary<string, SyncChoice>? resolutions = null)
     {
         if (!settings.Enabled || disposed) return;
-        if (!manual && blockedUntil is { } until && DateTimeOffset.UtcNow < until) return;
+        if (!manual && SyncPolicy.RetryWhenUnblocked(DateTimeOffset.UtcNow, blockedUntil) is { } wait0)
+        {
+            Schedule(wait0);                      // held back after a failure: try again as soon as that ends, not at the next poll
+            return;
+        }
         lock (gate)
         {
             if (running) { runAgain = true; return; }
             running = true;
+            firstUnsentEdit = null; lastRoundStarted = DateTimeOffset.UtcNow;
         }
         Status = SyncStatus.Syncing; Notify();
+        TimeSpan? retryAfter = null;
         try
         {
             var password = Password();
@@ -245,11 +291,13 @@ internal sealed class SyncService : IDisposable
             var message = e is WebDavException or BackupException ? e.Message : e is OperationCanceledException ? "The server took too long to answer." : "Sync stopped: " + e.Message;
             Log.Warn($"sync: failed ({(e as WebDavException)?.Kind.ToString() ?? e.GetType().Name}); next automatic try in {(int)wait.TotalSeconds} s");
             Status = SyncStatus.Failed; FailureMessage = message; Detail = null;
+            retryAfter = wait + TimeSpan.FromSeconds(1);
         }
         bool again;
         lock (gate) { running = false; again = runAgain; runAgain = false; }
         Notify();
         if (again) Schedule(SyncPolicy.Rerun);
+        else if (retryAfter is { } retry && !manual && settings.Enabled && !disposed) Schedule(retry);     // do not wait for the next poll: the change is still waiting to go
     }
 
     private async Task FinishAsync(SyncResult result, IReadOnlyDictionary<string, JsonElement> local)

@@ -9,6 +9,7 @@ using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Pointer.Core;
 using Perch.Pointer.Overlay;
+using Perch.Pointer.PointerTools;
 using Perch.Pointer.Presenting;
 
 namespace Perch.Pointer;
@@ -79,10 +80,12 @@ internal sealed class PointerRuntime
     private IReadOnlyList<RectD> frames = Array.Empty<RectD>();
     private OverlaySession? session;
     private readonly CursorRingService ring;
+    private readonly RingHotKey ringKey;
     private readonly KeystrokeService keystrokes;
     private readonly KeepAwakeService keepAwake;
     private readonly DesktopService desktop;
     private readonly MirrorService mirror;
+    private readonly PointerToolsService tools;
     private GestureFeedbackOverlay? feedback;
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
@@ -104,12 +107,14 @@ internal sealed class PointerRuntime
         keystrokes = new KeystrokeService(ui, () => monitors);
         keepAwake = new KeepAwakeService(ui);
         mirror = new MirrorService(ui, () => monitors);
+        tools = new PointerToolsService(host, ui, () => monitors);
         desktop = new DesktopService(ui, () => monitors, () => mirror.Bounds is { } b ? new[] { b } : Array.Empty<RectD>());
         keepAwake.StoppedItself += why => FlashHud.Show("Keep Awake turned off: " + why);
         keepAwake.StartedItself += why => FlashHud.Show("Keep Awake turned on by " + why);
         keepAwake.Restored += how => FlashHud.Show("Keep Awake restored (" + how + ")");
         mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
+        ringKey = new RingHotKey(() => { if (started) ToggleRing(); });
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
         scrollTicker = new PointerTicker("Perch scroll mode", 1.0 / 125, ScrollTick);
@@ -166,6 +171,7 @@ internal sealed class PointerRuntime
             host.RegisterActionHandler(h);
         }
         RefreshMonitors();
+        host.AddPointerFilter(tools.Filter);         // first, so Cursor Wrap sees every move before the slow pointer can take it
         host.AddPointerFilter(filter);
         host.AddPointerFilter(keystrokes);
         host.RawMouseMove += OnRaw;
@@ -190,11 +196,14 @@ internal sealed class PointerRuntime
         CancelEverything();
         host.RemovePointerFilter(filter);
         host.RemovePointerFilter(keystrokes);
+        host.RemovePointerFilter(tools.Filter);
+        tools.Dispose();
         keystrokes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();
         ring.Stop();
+        ringKey.Dispose();
         FlashHud.Close();
         Log.Info("Pointer feature stopped");
     }
@@ -207,6 +216,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
         try { ring.Apply(PointerConfig.Ring(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
+        try { ringKey.Apply(PointerConfig.Ring(host.Config)); }
+        catch (Exception e) { Log.Error("Could not register the cursor ring shortcut", e); }
         try { keystrokes.Apply(PointerConfig.Keystrokes(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Keystrokes settings", e); }
         try { keepAwake.Apply(PointerConfig.KeepAwake(host.Config)); }
@@ -215,6 +226,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Hide Desktop and Focus Dim settings", e); }
         try { mirror.Apply(PointerConfig.Mirror(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Mirror settings", e); }
+        try { tools.Apply(PointerConfig.PointerTools(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
     }
 
     /// <summary>Woke from sleep, or the session came back: a release may have been lost while we were away, so end every mode.</summary>
@@ -225,7 +238,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); AfterEffects(); });
 
     private void RefreshMonitors()
     {
@@ -249,6 +262,7 @@ internal sealed class PointerRuntime
         Safely("slow pointer", () => SetSlow(null, null, quiet: true));
         Safely("wheel", () => wheel.Cancel());
         Safely("cursor ring lens", () => ring.ReleaseHolds());
+        Safely("pointer tools", () => tools.ReleaseAll());
         effectsBit = gestureBit = scrollBit = slowBit = 0;
         Safely("timers", AfterEffects);
         Safely("raw", UpdateRawWanted);
@@ -515,11 +529,34 @@ internal sealed class PointerRuntime
 
     public bool KeystrokesAreOn => PointerConfig.Keystrokes(host.Config).Enabled;
 
+    // The pointer tools: Cursor Wrap, Auto Hide Cursor, the spotlight and Mouse Jump. Whether each is on is a setting (all are off to begin with).
+
+    public PointerToolsService Tools => tools;
+    public bool CursorWrapOn => PointerConfig.PointerTools(host.Config).WrapEnabled;
+    public bool AutoHideCursorOn => PointerConfig.PointerTools(host.Config).HideEnabled;
+    public bool SpotlightOn => PointerConfig.PointerTools(host.Config).SpotlightEnabled;
+
+    private void ToggleTool(Func<PointerToolsSettings, bool> get, Action<PointerToolsSettings, bool> set, string name)
+    {
+        var copy = PointerConfig.Copy(host.Config);
+        var on = !get(PointerConfig.PointerTools(copy));
+        PointerConfig.UpdatePointerTools(copy, p => set(p, on));
+        host.UpdateConfig(copy);
+        FlashHud.Show(name + (on ? " on" : " off"));
+    }
+
+    public void ToggleCursorWrap() => ToggleTool(p => p.WrapEnabled, (p, v) => p.WrapEnabled = v, "Cursor Wrap");
+    public void ToggleAutoHideCursor() => ToggleTool(p => p.HideEnabled, (p, v) => p.HideEnabled = v, "Auto Hide Cursor");
+    public void ToggleSpotlight() => ToggleTool(p => p.SpotlightEnabled, (p, v) => p.SpotlightEnabled = v, "Spotlight");
+
     /// <summary>Play a few keys in a pack from the settings page.</summary>
     public void TryKeySound(KeystrokeSettings settings) => keystrokes.TrySound(settings);
 
     /// <summary>Ring the typewriter bell once from the settings page.</summary>
     public void TryBell(KeystrokeSettings settings) => keystrokes.TryBell(settings);
+
+    /// <summary>Why the cursor ring's on and off shortcut did not take (another program has it), or null.</summary>
+    public string? RingShortcutProblem => ringKey.Problem;
 
     public bool RingIsOn => PointerConfig.Ring(host.Config).AlwaysOn;
 

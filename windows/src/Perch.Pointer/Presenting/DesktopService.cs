@@ -2,10 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using Perch.Input;
 using Perch.Platform;
 using Perch.Platform.Native;
@@ -15,8 +13,8 @@ using Perch.Pointer.Overlay;
 namespace Perch.Pointer.Presenting;
 
 /// <summary>
-/// Hide Desktop and Focus Dim. Hide Desktop puts the wallpaper over the desktop icons (a window just above the desktop and below every other window,
-/// so nothing is moved and Explorer is not touched). Focus Dim darkens everything except the active window (or the active app's windows) and the taskbar.
+/// Hide Desktop and Focus Dim. Hide Desktop hides Explorer's desktop icon layer (nothing is moved or deleted, and the wallpaper stays), checks it every
+/// second while on, and always puts it back: on turning off, on exit, and at the next start if Perch was killed (a marker file is left while hidden). Focus Dim darkens everything except the active window (or the active app's windows) and the taskbar.
 /// Neither is on when Perch starts.
 /// </summary>
 internal sealed class DesktopService : IDisposable
@@ -33,8 +31,14 @@ internal sealed class DesktopService : IDisposable
     public DesktopService(Dispatcher ui, Func<IReadOnlyList<MonitorInfo>> monitors, Func<IReadOnlyList<RectD>> extraBright)
     {
         this.ui = ui; this.monitors = monitors; this.extraBright = extraBright;
-        coverTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(1) };
-        coverTimer.Tick += (_, _) => KeepCoversInPlace();
+        keepTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(1) };
+        keepTimer.Tick += (_, _) => KeepIconsHidden();
+        // Perch was killed or crashed last time with the icons hidden: bring them back before anything else.
+        try { if (icons.RecoverFromLastRun()) Log.Warn("Hide Desktop: the desktop icons had been left hidden by an earlier run, so they were shown again"); }
+        catch (Exception e) { Log.Warn("Could not check for hidden desktop icons: " + e.Message); }
+        // A normal exit that skips Dispose still puts them back.
+        exitHandler = (_, _) => { try { if (DesktopHidden) icons.Show(); } catch { } };
+        AppDomain.CurrentDomain.ProcessExit += exitHandler;
         dimTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(80) };
         dimTimer.Tick += (_, _) => UpdateDim(false);
     }
@@ -47,34 +51,24 @@ internal sealed class DesktopService : IDisposable
 
     // ---- Hide Desktop
 
-    private sealed class Cover
-    {
-        public required Window Window;
-        public required IntPtr Hwnd;
-        public required MonitorInfo Monitor;
-    }
-
-    private readonly List<Cover> covers = new();
-    private readonly DispatcherTimer coverTimer;
+    private readonly DesktopIconHider icons = new(new WindowsIconShell(), new FileIconMarker());
+    private readonly DispatcherTimer keepTimer;
+    private readonly EventHandler exitHandler;
 
     public void HideDesktop()
     {
         if (DesktopHidden) return;
         try
         {
-            var list = monitors();
-            if (list.Count == 0) { Log.Warn("Hide Desktop: Windows would not list the monitors"); return; }
-            var picture = WallpaperPicture.Load();
-            foreach (var m in list) covers.Add(MakeCover(m, picture, list));
+            if (!icons.Hide()) { Log.Warn("Hide Desktop: could not find the desktop icons (Explorer has no icon layer to hide)"); FlashHud.Show("Could not find the desktop icons to hide"); return; }
             DesktopHidden = true;
-            coverTimer.Start();
-            KeepCoversInPlace();
+            keepTimer.Start();
             Log.Info("Hide Desktop on");
         }
         catch (Exception e)
         {
             Log.Error("Hide Desktop failed", e);
-            DropCovers();
+            RestoreIcons();
         }
         Changed?.Invoke();
     }
@@ -82,49 +76,25 @@ internal sealed class DesktopService : IDisposable
     public void ShowDesktop()
     {
         if (!DesktopHidden) return;
-        DropCovers();
+        RestoreIcons();
         Log.Info("Hide Desktop off");
         Changed?.Invoke();
     }
 
     public void ToggleDesktop() { if (DesktopHidden) ShowDesktop(); else HideDesktop(); }
 
-    private void DropCovers()
+    private void RestoreIcons()
     {
-        coverTimer.Stop();
-        foreach (var c in covers) { try { c.Window.Close(); } catch (Exception e) { Log.Warn("Could not close a wallpaper cover: " + e.Message); } }
-        covers.Clear();
+        keepTimer.Stop();
+        try { icons.Show(); } catch (Exception e) { Log.Warn("Could not show the desktop icons again: " + e.Message); }
         DesktopHidden = false;
     }
 
-    private static Cover MakeCover(MonitorInfo m, WallpaperPicture picture, IReadOnlyList<MonitorInfo> all)
+    /// <summary>Explorer makes a new, visible icon layer when it restarts: keep hiding it while Hide Desktop is on.</summary>
+    private void KeepIconsHidden()
     {
-        var window = new Window
-        {
-            WindowStyle = WindowStyle.None, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false, ShowActivated = false, Focusable = false,
-            Background = new SolidColorBrush(picture.Background), WindowStartupLocation = WindowStartupLocation.Manual, Left = 0, Top = 0, Width = 1, Height = 1,
-        };
-        var hwnd = new WindowInteropHelper(window).EnsureHandle();
-        var ex = PresentingNative.GetWindowLong(hwnd, PresentingNative.GWL_EXSTYLE);
-        PointerNative.SetWindowLong(hwnd, PresentingNative.GWL_EXSTYLE, ex | PresentingNative.WS_EX_NOACTIVATE | PresentingNative.WS_EX_TOOLWINDOW);
-        window.Show();
-        PointerNative.SetWindowPos(hwnd, PresentingNative.IconWindow(), m.X, m.Y, m.Width, m.Height, PresentingNative.SWP_NOACTIVATE | PresentingNative.SWP_SHOWWINDOW);
-        var dpi = VisualTreeHelper.GetDpi(window);
-        var inv = dpi.DpiScaleX > 0 ? 1.0 / dpi.DpiScaleX : 1.0 / Math.Max(m.Scale, 0.5);
-        // Everything is laid out in physical pixels on a canvas that is scaled down to the window's units.
-        var canvas = new Canvas { Width = m.Width, Height = m.Height, ClipToBounds = true, RenderTransform = new ScaleTransform(inv, inv) };
-        picture.DrawOn(canvas, m, all);
-        window.Content = new Grid { Children = { canvas }, ClipToBounds = true };
-        return new Cover { Window = window, Hwnd = hwnd, Monitor = m };
-    }
-
-    /// <summary>Keep each cover just above the desktop and below every other window (Windows moves the desktop about when Explorer restarts).</summary>
-    private void KeepCoversInPlace()
-    {
-        var desktop = PresentingNative.IconWindow();
-        if (desktop == IntPtr.Zero) return;
-        foreach (var c in covers)
-            PointerNative.SetWindowPos(c.Hwnd, desktop, 0, 0, 0, 0, PresentingNative.SWP_NOMOVE | PresentingNative.SWP_NOSIZE | PresentingNative.SWP_NOACTIVATE);
+        try { if (icons.KeepHidden()) Log.Info("Hide Desktop: hid the desktop icons again"); }
+        catch (Exception e) { Log.Warn("Hide Desktop could not keep the icons hidden: " + e.Message); }
     }
 
     // ---- Focus Dim
@@ -379,88 +349,40 @@ internal sealed class DesktopService : IDisposable
         d.Shade.Opacity = settings.DimStrength;
     }
 
-    /// <summary>The screens changed: covers and dimming made for the old layout are thrown away and made again.</summary>
+    /// <summary>The screens changed: the icons stay hidden (checked again), and dimming made for the old layout is thrown away and made again.</summary>
     public void ScreensChanged()
     {
-        var hidden = DesktopHidden;
-        if (hidden) { DropCovers(); HideDesktop(); }
+        if (DesktopHidden) icons.KeepHidden();
         if (DimOn) { DropDims(); UpdateDim(true); }
     }
 
     public void Dispose()
     {
-        dimTimer.Stop(); coverTimer.Stop(); glideTimer?.Stop();
-        DropCovers(); DropDims();
+        dimTimer.Stop(); keepTimer.Stop(); glideTimer?.Stop();
+        AppDomain.CurrentDomain.ProcessExit -= exitHandler;
+        if (DesktopHidden) RestoreIcons();
+        DropDims();
         DimOn = false;
     }
 }
 
-/// <summary>The wallpaper as Windows has it: the picture (or a solid colour), how it is fitted, and the drawing of it for one monitor.</summary>
-internal sealed class WallpaperPicture
+/// <summary>Explorer's desktop icon layer, reached through Win32.</summary>
+internal sealed class WindowsIconShell : IDesktopIconShell
 {
-    private BitmapSource? image;
-    private WallpaperFit fit = WallpaperFit.Fill;
-    public Color Background { get; private set; } = Colors.Black;
+    public long FindIconLayer() => PresentingNative.IconLayer().ToInt64();
+    public bool IsVisible(long layer) => PresentingNative.IsWindowVisible(new IntPtr(layer));
+    public void SetVisible(long layer, bool visible) => PresentingNative.SetShownAsync(new IntPtr(layer), visible);
+}
 
-    public static WallpaperPicture Load()
+/// <summary>The note on disk that says the icons are hidden.</summary>
+internal sealed class FileIconMarker : IDesktopIconMarker
+{
+    private static string MarkerPath => System.IO.Path.Combine(Paths.DataDir, "desktop-icons-hidden");
+    public bool Exists => File.Exists(MarkerPath);
+    public void Write()
     {
-        var p = new WallpaperPicture();
-        try
-        {
-            using var desktop = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop");
-            var style = int.TryParse(desktop?.GetValue("WallpaperStyle") as string, out var s) ? s : 10;
-            var tile = (desktop?.GetValue("TileWallpaper") as string) == "1";
-            p.fit = WallpaperLayout.From(style, tile);
-            using var colours = Registry.CurrentUser.OpenSubKey(@"Control Panel\Colors");
-            var parts = (colours?.GetValue("Background") as string)?.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (parts is { Length: 3 } && byte.TryParse(parts[0], out var r) && byte.TryParse(parts[1], out var g) && byte.TryParse(parts[2], out var b)) p.Background = Color.FromRgb(r, g, b);
-        }
-        catch (Exception e) { Log.Warn("Could not read the wallpaper settings: " + e.Message); }
-
-        var path = PresentingNative.WallpaperPath();
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            path = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Themes\TranscodedWallpaper");
-        if (File.Exists(path))
-        {
-            try
-            {
-                var bmp = new BitmapImage();
-                bmp.BeginInit();
-                bmp.UriSource = new Uri(path);
-                bmp.CacheOption = BitmapCacheOption.OnLoad;
-                bmp.CreateOptions = BitmapCreateOptions.IgnoreColorProfile;
-                bmp.EndInit();
-                bmp.Freeze();
-                p.image = bmp;
-            }
-            catch (Exception e) { Log.Warn("Could not read the wallpaper picture: " + e.Message); }
-        }
-        return p;
+        Directory.CreateDirectory(Paths.DataDir);
+        File.WriteAllText(MarkerPath, DateTime.Now.ToString("O"));
     }
-
-    /// <summary>Draw it for one monitor on a canvas of that monitor's physical pixels.</summary>
-    public void DrawOn(Canvas canvas, MonitorInfo m, IReadOnlyList<MonitorInfo> all)
-    {
-        canvas.Background = new SolidColorBrush(Background);
-        if (image == null) return;
-        double iw = image.PixelWidth, ih = image.PixelHeight;
-        if (fit == WallpaperFit.Tile)
-        {
-            canvas.Background = new ImageBrush(image) { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, iw, ih), ViewportUnits = BrushMappingMode.Absolute, Stretch = Stretch.Fill };
-            return;
-        }
-        double ox = 0, oy = 0, tw = m.Width, th = m.Height;
-        if (fit == WallpaperFit.Span && all.Count > 1)
-        {
-            // One picture across every monitor: this monitor shows its own part of it.
-            var left = all.Min(a => a.X); var top = all.Min(a => a.Y);
-            tw = all.Max(a => a.X + a.Width) - left; th = all.Max(a => a.Y + a.Height) - top;
-            ox = left - m.X; oy = top - m.Y;
-        }
-        var (x, y, w, h) = WallpaperLayout.Place(fit, iw, ih, tw, th);
-        var picture = new System.Windows.Controls.Image { Source = image, Width = w, Height = h, Stretch = Stretch.Fill };
-        RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.HighQuality);
-        Canvas.SetLeft(picture, ox + x); Canvas.SetTop(picture, oy + y);
-        canvas.Children.Add(picture);
-    }
+    public void Clear() { try { if (File.Exists(MarkerPath)) File.Delete(MarkerPath); } catch (Exception e) { Log.Warn("Could not remove the hidden-icons note: " + e.Message); } }
 }

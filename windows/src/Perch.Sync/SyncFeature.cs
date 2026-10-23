@@ -24,6 +24,7 @@ public sealed class SyncFeature : IPerchFeature
 {
     private IPerchHost? host;
     private SyncServices? services;
+    private bool activatedHooked;
 
     public string Id => "sync";
 
@@ -61,6 +62,7 @@ public sealed class SyncFeature : IPerchFeature
             services = new SyncServices { Host = host, History = history, Applier = applier, Backup = backup, Sync = sync, Health = health, KeyUse = keyUse };
             host.ConfigChanged += OnConfigChanged;
             host.SystemResumed += OnResumed;
+            if (System.Windows.Application.Current is { } app) { app.Activated += OnActivated; activatedHooked = true; }
             history.Start();
             keyUse.Start();
             backup.Start();
@@ -83,6 +85,13 @@ public sealed class SyncFeature : IPerchFeature
         catch (Exception e) { Log.Warn("Backup and Sync could not note a config change: " + e.Message); }
     }
 
+    /// <summary>Perch's window came to the front: look at the synced copy (not if a round has only just run).</summary>
+    private void OnActivated(object? sender, EventArgs e)
+    {
+        try { services?.Sync.Activated(); }
+        catch (Exception ex) { Log.Warn("Backup and Sync could not handle the window coming forward: " + ex.Message); }
+    }
+
     private void OnResumed()
     {
         try
@@ -100,6 +109,8 @@ public sealed class SyncFeature : IPerchFeature
         try
         {
             if (host != null) { host.ConfigChanged -= OnConfigChanged; host.SystemResumed -= OnResumed; }
+            if (activatedHooked && System.Windows.Application.Current is { } app) app.Activated -= OnActivated;
+            activatedHooked = false;
             services?.Health.Stop();
             services?.KeyUse.Stop();
             services?.Sync.Dispose();
