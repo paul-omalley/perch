@@ -39,6 +39,44 @@ const GLYPHS = {
     <path d="M4 13q9-9 18 0t18 0" fill="none" stroke="${fg}" stroke-width="3" stroke-linecap="round"/>
     <path d="M4 23q9-9 18 0t18 0" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round"/>
     <path d="M4 33q9-9 18 0t18 0" fill="none" stroke="${fg}" stroke-width="3" stroke-linecap="round"/>`,
+  cursorWrap: ({ fg, hi, on }) => `
+    <rect x="10" y="8" width="24" height="28" rx="5" ${on ? `fill="${fg}" fill-opacity="0.28" stroke="${fg}"` : `fill="none" stroke="${fg}"`} stroke-width="3"/>
+    <path d="M27 22h14m-5-5 5 5-5 5" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M3 22h14m-5-5 5 5-5 5" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`,
+  autoHideCursor: ({ fg, hi, on }) => `
+    <path d="M12 6v29l7.5-7.5 5.5 12 5-2.3-5.5-11.6H33z" ${on ? `fill="${hi}" fill-opacity="0.22" stroke="${hi}" stroke-width="2.6" stroke-opacity="0.75"` : `fill="${hi}" stroke="${hi}" stroke-width="1.5"`} stroke-linejoin="round"/>
+    ${on ? `<path d="M5 40L39 4" stroke="${fg}" stroke-width="4" stroke-linecap="round"/>` : ""}`,
+  spotlight: ({ fg, hi, on }) => `
+    ${on ? `<circle cx="22" cy="22" r="13" fill="${fg}" fill-opacity="0.3"/>` : ""}
+    <path d="M22 3v7M22 34v7M3 22h7M34 22h7M8.6 8.6l5 5M30.4 30.4l5 5M35.4 8.6l-5 5M13.6 30.4l-5 5" fill="none" stroke="${fg}" stroke-width="3" stroke-linecap="round"/>
+    <path d="M18 14v16l4-4 3 7 3-1.3-3-6.7h5z" fill="${hi}" stroke="${hi}" stroke-width="1" stroke-linejoin="round"/>`,
+  alwaysOnTop: ({ fg, hi, on }) => `
+    <rect x="3" y="14" width="26" height="24" rx="3.5" fill="none" stroke="${fg}" stroke-width="2.6" opacity="0.55"/>
+    <rect x="12" y="6" width="28" height="24" rx="3.5" ${on ? `fill="${fg}"` : `fill="none" stroke="${fg}" stroke-width="3"`}/>
+    <path d="M12 13h28" stroke="${on ? TEAL : fg}" stroke-width="2.6"/>
+    <circle cx="35" cy="6" r="5" fill="${hi}" stroke="${on ? TEAL : DARK}" stroke-width="2"/>`,
+  zoom: ({ fg, hi }) => `
+    <circle cx="19" cy="19" r="14" fill="none" stroke="${fg}" stroke-width="3.2"/>
+    <path d="M30 30l11 11" stroke="${hi}" stroke-width="4.6" stroke-linecap="round"/>
+    <path d="M12.5 19h13M19 12.5v13" stroke="${hi}" stroke-width="3.2" stroke-linecap="round"/>`,
+  draw: ({ fg, hi }) => `
+    <path d="M30 4l10 10L16 38l-12 3 3-12z" fill="${hi}" stroke="${fg}" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M25 9l10 10" stroke="${fg}" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M7 29l8 8" stroke="${fg}" stroke-width="2.6" stroke-linecap="round"/>`,
+  mouseJump: ({ fg, hi }) => `
+    <rect x="2" y="16" width="14" height="22" rx="3" fill="none" stroke="${fg}" stroke-width="3"/>
+    <rect x="28" y="16" width="14" height="22" rx="3" fill="none" stroke="${fg}" stroke-width="3"/>
+    <path d="M9 11Q22 -2 35 11" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" stroke-dasharray="1 5.5"/>
+    <path d="M31 6l5 5-6 3" fill="none" stroke="${hi}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M32 24v10l2.8-2.5 2 4.3 1.9-.9-2-4.1H38z" fill="${hi}" stroke="${hi}" stroke-width="1" stroke-linejoin="round"/>`,
+  breakTimer: ({ fg, hi, on }) => `
+    <circle cx="22" cy="25" r="16" ${on ? `fill="${fg}"` : `fill="none" stroke="${fg}" stroke-width="3"`}/>
+    <path d="M16 4h12M22 4v5" stroke="${fg}" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M22 25V15M22 25l7 4" fill="none" stroke="${hi}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>`,
+  workspace: ({ fg, hi }) => `
+    <rect x="3" y="5" width="18" height="34" rx="3.5" fill="none" stroke="${fg}" stroke-width="3"/>
+    <rect x="25" y="5" width="16" height="15" rx="3.5" fill="${hi}" stroke="${hi}" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="25" y="24" width="16" height="15" rx="3.5" fill="none" stroke="${fg}" stroke-width="3"/>`,
   runAction: ({ fg, hi }) => `<path d="M25 3L10 25h11l-3 16L34 18H23z" fill="${hi}" stroke="${fg}" stroke-width="2" stroke-linejoin="round"/>`,
   command: ({ fg, hi }) => `
     <rect x="3" y="7" width="38" height="30" rx="5" fill="none" stroke="${fg}" stroke-width="3"/>

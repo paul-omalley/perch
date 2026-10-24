@@ -20,15 +20,30 @@ The plugin needs Stream Deck 6.5 or newer, and works on Mac (12 or later) and Wi
 | Mirror | shows or hides the camera mirror | lit while on |
 | Keystrokes | toggles Keystrokes | lit while on |
 | Cursor Ring | toggles the always-on cursor ring | lit while on |
+| Cursor Wrap | toggles Cursor Wrap (the pointer comes out the opposite edge of your screens) | lit while on |
+| Auto Hide Cursor | toggles Auto Hide Cursor (hides the pointer when it is still or while you type) | lit while on |
+| Find my pointer | toggles the double-tap Find my pointer; or, if you set it that way in the button's settings, shines it on the pointer now (`spotlight.show`) | lit while the feature is on, whichever way it is set |
+| Always On Top | pins the front window, or unpins it if it is pinned already (`always-on-top.toggle`) | lit while any window is pinned, with how many ("2 pinned") |
 | Pause Perch | pauses or resumes every remap and effect | lit while paused |
 | Scroll Direction | cycles the shared wheel direction: natural, traditional, system | the current direction |
 | Smooth Scrolling | toggles shared smooth scrolling | lit while on |
+| Zoom | freezes the screen under the pointer and zooms in (`zoom.show`; pressing it again leaves) | never lit |
+| Draw | freezes the screen under the pointer and lets you draw on it (`draw.show`) | never lit |
+| Mouse Jump | opens the map of your displays (`mouse-jump.show`) | never lit |
+| Break Timer | starts the full-screen break timer for the minutes in the button's settings (or Perch's own length if empty); press again while it counts down to end it (`break.start`, `break.stop`) | lit with the time left, counted by the button itself |
+| Workspace | runs the Perch workspace named in the button's settings (`workspace.run`) | the workspace name or your label |
 | Run Action | runs any Perch action by id (for example `snapLeft`, `maximise`, `slowPointer`) | your label |
 | Perch Command | sends any automation command, with JSON arguments if it needs them (for example `keep-awake.on` with `{"minutes": 30}`) | your label |
 
 If Perch is not running, or its automation is off, every button greys out and says "Perch not running". It finds Perch again by itself when it starts (the port and the token change each time, and the plugin reads `automation.json` again whenever a request fails). A button that is not set up properly (no action id, a time that is not a time) shows the Stream Deck alert and sends nothing; a command Perch refuses also shows the alert.
 
-Run Action, Perch Command and the guarded commands are allowed because the plugin has the token; the `perch://` link rules in Settings do not apply to it.
+Run Action, Perch Command, Workspace and the other guarded commands are allowed because the plugin has the token; the `perch://` link rules in Settings do not apply to it.
+
+Two choices worth knowing about:
+
+- **Find my pointer** is one button, not two. The "Find my pointer now" press is a setting on it ("When pressed") because the lit state is the same either way and a second button would only duplicate the list. If you want both on one deck, put two Find my pointer buttons on it with different settings. The ids and the state feature keep the name `spotlight`.
+- **Break Timer** cannot be lit from Perch's state: the state has no break timer feature. The button remembers the break it started (the minutes you set, or ten when empty, which is Perch's own default) and counts down to that time. If you end the break from Perch itself, or Perch's own break length is not ten and you left the minutes empty, the button can disagree with the screen until its countdown runs out; pressing it then sends `break.stop`, which is harmless. Set the minutes on the button to keep them in step.
+- **Workspace** is a text field, not a dropdown: Perch does not list workspaces in `/v1/state` or `/v1/commands`, and the settings panel has no token to ask for them. Type the name as it appears in Perch (a part of the name that fits only one workspace works).
 
 ## Where it looks for Perch
 
@@ -52,7 +67,7 @@ The mock serves the same protocol with state that changes when commands arrive. 
 npm test            # node --test
 ```
 
-- `test/core.test.js`: where the file is, state to button mapping, what each press sends, talking to the mock, finding a restarted Perch (new port and token), going offline and coming back, the poller.
+- `test/core.test.js`: where the file is, state to button mapping, what each press sends, talking to the mock, finding a restarted Perch (new port and token), going offline and coming back, the poller, and every new button's state, press, refusal and settings checks (the mock now has the new features and commands).
 - `test/plugin.test.js`: starts the real plugin with the real Stream Deck SDK against a pretend Stream Deck and the mock, then plays willAppear and keyDown events and checks the state, title, image and alert messages the plugin sends and the commands the mock receives, including Perch going away and returning.
 
 Needs `npm install` inside `com.paulomalley.perch.sdPlugin` first (the SDK; ignored by git).
@@ -67,4 +82,4 @@ Needs `npm install` inside `com.paulomalley.perch.sdPlugin` first (the SDK; igno
 
 ## Not checked on a real Stream Deck
 
-Everything above was tested against a pretend Stream Deck. Still to check with the real thing: that Stream Deck accepts the manifest and shows the group and pictures, that the settings panels (`ui/*.html`) save, how the titles sit on the keys, and Windows.
+Everything above was tested against a pretend Stream Deck. Still to check with the real thing: that Stream Deck accepts the manifest and shows the group and pictures, that the settings panels (`ui/*.html`) save, how the titles sit on the keys, and Windows. Also unchecked against the real Perch: whether `spotlight.show` works while the Find my pointer feature is off, what `break.stop` answers when no break is showing, and that the break countdown matches a break length other than ten minutes.

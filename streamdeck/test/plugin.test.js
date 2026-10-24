@@ -50,7 +50,7 @@ before(async () => {
   });
   const info = {
     application: { font: "Arial", language: "en", platform: "mac", platformVersion: "14.0", version: "6.9.0.1" },
-    plugin: { uuid: "com.paulomalley.perch", version: "1.0.0.0" },
+    plugin: { uuid: "com.paulomalley.perch", version: "1.1.0.0" },
     devicePixelRatio: 2, colors: {}, devices: [{ id: "dev1", name: "Stream Deck", size: { columns: 5, rows: 3 }, type: 0 }],
   };
   child = spawn(process.execPath, ["bin/plugin.js", "-port", String(wss.address().port), "-pluginUUID", "PLUGIN-UUID", "-registerEvent", "registerPlugin", "-info", JSON.stringify(info)],
@@ -120,11 +120,118 @@ test("a button that is not set up shows an alert and sends nothing", async () =>
   assert.equal(mock.log.length, count);
 });
 
+// ---------------------------------------------------------------- the pointer tools, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces
+
+const stateOf = (name) => (m) => m.event === "setState" && m.context === ctx(name);
+
+test("cursor wrap, auto hide cursor and find my pointer show the state, then flip when pressed", async () => {
+  for (const [name, command] of [["cursorWrap", "cursor-wrap.toggle"], ["autoHideCursor", "auto-hide-cursor.toggle"], ["spotlight", "spotlight.toggle"]]) {
+    appear(name);
+    const first = await waitFor(stateOf(name));
+    assert.equal(first.payload.state, 0, `${name} starts off`);
+    press(name);
+    await waitFor((m) => m.event === "showOk" && m.context === ctx(name));
+    assert.deepEqual(mock.log.at(-1), { command, args: {} });
+    await waitFor((m) => stateOf(name)(m) && m.payload.state === 1);
+  }
+});
+
+test("find my pointer set to show now sends spotlight.show and leaves the feature alone", async () => {
+  const lit = mock.features.spotlight.on;
+  appear("spotlight", { pressMode: "show" });
+  press("spotlight", { pressMode: "show" });
+  await waitFor((m) => m.event === "showOk" && m.context === ctx("spotlight") && sent.filter((x) => x.event === "showOk" && x.context === ctx("spotlight")).length >= 2);
+  assert.deepEqual(mock.log.at(-1), { command: "spotlight.show", args: {} });
+  assert.equal(mock.features.spotlight.on, lit);
+});
+
+test("always on top lights with the number of pinned windows as its title", async () => {
+  appear("alwaysOnTop");
+  await waitFor((m) => m.event === "setTitle" && m.context === ctx("alwaysOnTop") && m.payload.title === "Always\nOn Top");
+  press("alwaysOnTop");
+  await waitFor((m) => m.event === "showOk" && m.context === ctx("alwaysOnTop"));
+  assert.deepEqual(mock.log.at(-1), { command: "always-on-top.toggle", args: {} });
+  await waitFor((m) => m.event === "setTitle" && m.context === ctx("alwaysOnTop") && m.payload.title === "1 pinned");
+  await waitFor((m) => stateOf("alwaysOnTop")(m) && m.payload.state === 1);
+  mock.pinned = 3;                                      // two more pinned from Perch itself: the next poll shows it
+  await waitFor((m) => m.event === "setTitle" && m.context === ctx("alwaysOnTop") && m.payload.title === "3 pinned");
+  press("alwaysOnTop");                                 // pressed with windows pinned: Perch unpins the front one (the mock unpins all)
+  await waitFor((m) => stateOf("alwaysOnTop")(m) && m.payload.state === 0 && sent.filter(stateOf("alwaysOnTop")).length > 2 && m === sent.filter(stateOf("alwaysOnTop")).at(-1));
+});
+
+test("zoom, draw and mouse jump send their show commands", async () => {
+  for (const [name, command] of [["zoom", "zoom.show"], ["draw", "draw.show"], ["mouseJump", "mouse-jump.show"]]) {
+    appear(name);
+    press(name);
+    await waitFor((m) => m.event === "showOk" && m.context === ctx(name));
+    assert.deepEqual(mock.log.at(-1), { command, args: {} });
+  }
+});
+
+test("break timer starts with its minutes, counts down lit, and ends when pressed again", async () => {
+  const settings = { minutes: 5 };
+  appear("breakTimer", settings);
+  await waitFor((m) => m.event === "setTitle" && m.context === ctx("breakTimer") && m.payload.title === "Break\n5 min");
+  press("breakTimer", settings);
+  await waitFor((m) => m.event === "showOk" && m.context === ctx("breakTimer"));
+  assert.deepEqual(mock.log.at(-1), { command: "break.start", args: { minutes: 5 } });
+  const title = await waitFor((m) => m.event === "setTitle" && m.context === ctx("breakTimer") && /^[34]:\d\d$/.test(m.payload.title) || (m.event === "setTitle" && m.context === ctx("breakTimer") && /^5:00$/.test(m.payload.title)));
+  assert.match(title.payload.title, /^(4:5\d|5:00)$/);
+  await waitFor((m) => stateOf("breakTimer")(m) && m.payload.state === 1);
+  const marker = sent.length;
+  press("breakTimer", settings);
+  await waitFor((m) => m.event === "showOk" && m.context === ctx("breakTimer") && sent.indexOf(m) >= marker);
+  assert.deepEqual(mock.log.at(-1), { command: "break.stop", args: {} });
+  await waitFor((m) => stateOf("breakTimer")(m) && m.payload.state === 0 && sent.indexOf(m) >= marker);
+});
+
+test("break timer with a minutes setting that is out of range shows an alert and sends nothing", async () => {
+  const count = mock.log.length;
+  appear("breakTimer", { minutes: 500 });
+  press("breakTimer", { minutes: 500 });
+  await waitFor((m) => m.event === "showAlert" && m.context === ctx("breakTimer"));
+  assert.equal(mock.log.length, count);
+});
+
+test("workspace runs the named workspace, and shows an alert when Perch refuses it", async () => {
+  appear("workspace", { name: "Morning setup" });
+  await waitFor((m) => m.event === "setTitle" && m.context === ctx("workspace") && m.payload.title === "Morning setup");
+  press("workspace", { name: "Morning setup" });
+  await waitFor((m) => m.event === "showOk" && m.context === ctx("workspace"));
+  assert.deepEqual(mock.log.at(-1), { command: "workspace.run", args: { name: "Morning setup" } });
+
+  appear("workspace", { name: "Nowhere" });
+  press("workspace", { name: "Nowhere" });
+  await waitFor((m) => m.event === "showAlert" && m.context === ctx("workspace"));
+  assert.deepEqual(mock.log.at(-1), { command: "workspace.run", args: { name: "Nowhere" } });   // Perch was asked and said no
+
+  const count = mock.log.length;
+  appear("workspace", {});                              // not set up: nothing is sent
+  press("workspace", {});
+  await waitFor((m) => m.event === "showAlert" && m.context === ctx("workspace") && sent.filter((x) => x.event === "showAlert" && x.context === ctx("workspace")).length >= 2);
+  assert.equal(mock.log.length, count);
+});
+
+test("a refused toggle (Perch says no) shows an alert", async () => {
+  appear("cursorWrap");
+  const before = sent.filter((m) => m.event === "showAlert" && m.context === ctx("cursorWrap")).length;
+  const real = mock.run.bind(mock);
+  mock.run = (command, args) => command === "cursor-wrap.toggle" ? (mock.log.push({ command, args }), { ok: false, error: "Cursor Wrap is not available on this display setup." }) : real(command, args);
+  try {
+    press("cursorWrap");
+    await waitFor((m) => m.event === "showAlert" && m.context === ctx("cursorWrap") && sent.filter((x) => x.event === "showAlert" && x.context === ctx("cursorWrap")).length > before);
+  } finally { mock.run = real; }
+});
+
 test("when Perch goes away the buttons grey out, and they come back when it returns", async () => {
   const stopped = sent.length;
   await mock.stop();
   await waitFor((m) => m.event === "setTitle" && m.context === ctx("focusDim") && /not running/.test(m.payload.title) && sent.indexOf(m) >= stopped, 6000);
   await waitFor((m) => m.event === "setImage" && m.context === ctx("focusDim") && String(m.payload.image).startsWith("data:image/svg+xml") && sent.indexOf(m) >= stopped);
+  for (const name of ["cursorWrap", "autoHideCursor", "spotlight", "alwaysOnTop", "zoom", "draw", "mouseJump", "breakTimer", "workspace"]) {
+    await waitFor((m) => m.event === "setTitle" && m.context === ctx(name) && /not running/.test(m.payload.title) && sent.indexOf(m) >= stopped, 6000);
+    await waitFor((m) => m.event === "setImage" && m.context === ctx(name) && String(m.payload.image).startsWith("data:image/svg+xml") && sent.indexOf(m) >= stopped);
+  }
   const marker = sent.length;
   await mock.start();                                   // a new port, written to the same file
   await waitFor((m) => m.event === "setTitle" && m.context === ctx("focusDim") && !/not running/.test(m.payload.title) && sent.indexOf(m) >= marker, 8000);

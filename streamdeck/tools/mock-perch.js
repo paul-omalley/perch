@@ -15,7 +15,10 @@ const SAFE_SETTINGS = {
   "scroll.smooth": "bool", "pointer.slowFactor": "number", "keep-awake.allowScreenSaver": "bool",
   "focus-dim.mode": ["activeWindow", "allWindows"], "focus-dim.strength": "number", "keystrokes.sound": "bool", "keystrokes.volume": "number",
 };
-const FEATURES = { "focus-dim": "focusDim", "hide-desktop": "hideDesktop", "mirror": "mirror", "keystrokes": "keystrokes", "cursor-ring": "cursorRing" };
+const FEATURES = { "focus-dim": "focusDim", "hide-desktop": "hideDesktop", "mirror": "mirror", "keystrokes": "keystrokes", "cursor-ring": "cursorRing",
+                   "cursor-wrap": "cursorWrap", "auto-hide-cursor": "autoHideCursor", "spotlight": "spotlight" };
+const WORKSPACES = [{ id: "ws-morning", name: "Morning setup" }, { id: "ws-present", name: "Presenting" }, { id: "ws-pair-a", name: "Pairing A" }, { id: "ws-pair-b", name: "Pairing B" }];
+const PRESS_ONLY = { "spotlight.show": "Find my pointer", "mouse-jump.show": "Mouse Jump", "zoom.show": "Zoom", "draw.show": "Draw" };
 
 export class MockPerch {
   constructor({ file = process.env.PERCH_AUTOMATION_FILE || path.join(os.tmpdir(), `perch-mock-${process.pid}.json`), port = 0, token = crypto.randomBytes(32).toString("hex") } = {}) {
@@ -26,14 +29,17 @@ export class MockPerch {
 
   reset() {
     this.paused = false;
-    this.features = { keepAwake: { on: false }, focusDim: { on: false }, hideDesktop: { on: false }, mirror: { on: false }, keystrokes: { on: true }, cursorRing: { on: true } };
+    this.features = { keepAwake: { on: false }, focusDim: { on: false }, hideDesktop: { on: false }, mirror: { on: false }, keystrokes: { on: true }, cursorRing: { on: true }, cursorWrap: { on: false }, autoHideCursor: { on: false }, spotlight: { on: false } };
+    this.pinned = 0;                                // how many windows Always On Top has pinned
+    this.breakTimer = null;                         // { minutes } while a break is showing (Perch's real state does not say; the mock keeps it for the tests)
     this.settings = { "scroll.direction": "natural", "scroll.smooth": true };
     this.keepAwake = { on: false, detail: "", endsAt: null };
   }
 
   state() {
     const keepAwake = { on: this.keepAwake.on, detail: this.keepAwake.detail, endsAt: this.keepAwake.endsAt };
-    return { app: "Perch", version: "1.14.0", platform: "mock", paused: this.paused, features: { ...this.features, keepAwake }, settings: { ...this.settings } };
+    const alwaysOnTop = { on: this.pinned > 0, ...(this.pinned > 0 ? { detail: `${this.pinned} window${this.pinned === 1 ? "" : "s"}` } : {}) };
+    return { app: "Perch", version: "1.14.0", platform: "mock", paused: this.paused, features: { ...this.features, keepAwake, alwaysOnTop }, settings: { ...this.settings } };
   }
 
   async start() {
@@ -108,6 +114,27 @@ export class MockPerch {
         this.keepAwake = { on: true, detail, endsAt };
         return { ok: true, message: `Keep Awake on (${detail})` };
       }
+    }
+    if (feature === "always-on-top" && ["on", "off", "toggle"].includes(verb)) {
+      // on pins the front window, off unpins every window, toggle pins the front window or unpins it when it is already pinned.
+      this.pinned = verb === "off" || (verb === "toggle" && this.pinned > 0) ? 0 : this.pinned + 1;
+      return { ok: true, message: this.pinned > 0 ? "Pinned the front window" : "Unpinned every window" };
+    }
+    if (PRESS_ONLY[command]) return { ok: true, message: `${PRESS_ONLY[command]} shown` };
+    if (command === "break.start") {
+      if (args.minutes !== undefined && !(Number(args.minutes) >= 1 && Number(args.minutes) <= 180)) return { ok: false, error: "minutes is from 1 to 180." };
+      this.breakTimer = { minutes: args.minutes === undefined ? 10 : Number(args.minutes) };
+      return { ok: true, message: `Break timer started for ${this.breakTimer.minutes} minutes` };
+    }
+    if (command === "break.stop") { this.breakTimer = null; return { ok: true, message: "Break timer ended" }; }
+    if (command === "workspace.run") {
+      const wanted = String(args.id ?? args.name ?? "").trim().toLowerCase();
+      if (!wanted) return { ok: false, error: "workspace.run needs an id or a name." };
+      const exact = WORKSPACES.filter((w) => w.id.toLowerCase() === wanted || w.name.toLowerCase() === wanted);
+      const found = exact.length ? exact : WORKSPACES.filter((w) => w.name.toLowerCase().includes(wanted));
+      if (found.length === 0) return { ok: false, error: `No workspace called "${args.id ?? args.name}".` };
+      if (found.length > 1) return { ok: false, error: `More than one workspace fits "${args.id ?? args.name}".` };
+      return { ok: true, message: `Started the workspace ${found[0].name}` };
     }
     if (FEATURES[feature] && ["on", "off", "toggle"].includes(verb)) {
       const f = this.features[FEATURES[feature]];

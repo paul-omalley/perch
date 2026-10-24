@@ -22,9 +22,18 @@ const ACTIONS = [
   { kind: "mirror", glyph: "mirror", toggle: true, tip: "Show or hide the camera mirror." },
   { kind: "keystrokes", glyph: "keystrokes", toggle: true, tip: "Show your keystrokes on screen and play keyboard sounds." },
   { kind: "cursorRing", glyph: "cursorRing", toggle: true, tip: "Always show the ring around the cursor." },
+  { kind: "cursorWrap", glyph: "cursorWrap", toggle: true, tip: "Let the pointer wrap round the outer edges of your screens. Lit while on." },
+  { kind: "autoHideCursor", glyph: "autoHideCursor", toggle: true, tip: "Hide the pointer when it is still or while you type. Lit while on." },
+  { kind: "spotlight", glyph: "spotlight", toggle: true, tip: "Find my pointer: the double-tap spotlight that dims the screen round the pointer. Press to turn it on or off, or (in the settings) to shine it now. Lit while on.", pi: "spotlight" },
+  { kind: "alwaysOnTop", glyph: "alwaysOnTop", toggle: true, tip: "Pin the front window on top, or unpin it. Lit while any window is pinned, with how many." },
   { kind: "pause", glyph: "pause", toggle: true, tip: "Pause every Perch remap and effect. Lit while paused." },
   { kind: "scrollDirection", glyph: "scrollDirection", toggle: false, tip: "Each press changes the wheel direction: natural, traditional, then the system's own." },
   { kind: "smoothScroll", glyph: "smoothScroll", toggle: true, tip: "Turn smooth scrolling on or off for every mouse." },
+  { kind: "zoom", glyph: "zoom", toggle: false, tip: "Freeze the screen under the pointer and zoom in. Press again to leave." },
+  { kind: "draw", glyph: "draw", toggle: false, tip: "Freeze the screen under the pointer and draw on it. Press again to leave." },
+  { kind: "mouseJump", glyph: "mouseJump", toggle: false, tip: "Show the map of your displays and jump the pointer to one." },
+  { kind: "breakTimer", glyph: "breakTimer", toggle: true, tip: "Start a full-screen break timer on the pointer's display. Press again to end it. Lit with the time left while it runs.", pi: "breaktimer" },
+  { kind: "workspace", glyph: "workspace", toggle: false, tip: "Open a Perch workspace: its apps, with their windows put in place.", pi: "workspace" },
   { kind: "runAction", glyph: "runAction", toggle: false, tip: "Run any Perch button action by its id (for example snapLeft).", pi: "runaction" },
   { kind: "command", glyph: "command", toggle: false, tip: "Send any Perch automation command, with JSON arguments if it needs them.", pi: "command" },
 ];
@@ -40,8 +49,8 @@ const state = (image) => ({ Image: image, ShowTitle: true, TitleAlignment: "bott
 const manifest = {
   Name: "Perch",
   Author: "Paul O'Malley",
-  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor ring, scrolling and any Perch action.",
-  Version: "1.0.0.0",
+  Description: "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scrolling and any Perch action.",
+  Version: "1.1.0.0",
   UUID: "com.paulomalley.perch",
   Icon: "imgs/plugin",
   Category: "Perch",
@@ -78,6 +87,16 @@ const PANELS = {
     { key: "until", label: "Until", type: "text", placeholder: "5pm or 17:30", showWhen: ["mode", "until"] },
     { key: "app", label: "App name", type: "text", placeholder: "Keynote", showWhen: ["mode", "app"] },
   ], note: "Pressing it again while it is on turns Keep Awake off." },
+  spotlight: { heading: "Find my pointer", fields: [
+    { key: "pressMode", label: "When pressed", type: "select", options: [["toggle", "Turn Find my pointer on or off"], ["show", "Find my pointer now"]] },
+  ], note: "The button is lit while the double-tap Find my pointer is on, whichever you choose here. \"Find my pointer now\" shines the spotlight on the pointer straight away." },
+  breaktimer: { heading: "Break Timer", fields: [
+    { key: "minutes", label: "Minutes", type: "number", placeholder: "Perch's own length (10)" },
+  ], note: "From 1 to 180. Leave it empty to use the length set in Perch (Settings, Zoom and Draw). Pressing the button again while the countdown shows ends the break. The countdown is the button's own: Perch does not say whether a break is showing." },
+  workspace: { heading: "Workspace", fields: [
+    { key: "name", label: "Workspace", type: "text", placeholder: "Morning setup" },
+    { key: "title", label: "Label", type: "text", placeholder: "Morning" },
+  ], note: "The workspace's name, as in Perch's Workspaces list (or a part of it that fits only one). Perch opens its apps and puts their windows in place." },
   runaction: { heading: "Run Action", fields: [
     { key: "id", label: "Action id", type: "text", placeholder: "snapLeft" },
     { key: "title", label: "Label", type: "text", placeholder: "Snap left" },

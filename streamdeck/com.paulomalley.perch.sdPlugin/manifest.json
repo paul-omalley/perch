@@ -1,8 +1,8 @@
 {
   "Name": "Perch",
   "Author": "Paul O'Malley",
-  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor ring, scrolling and any Perch action.",
-  "Version": "1.0.0.0",
+  "Description": "Control Perch from your Stream Deck: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor tools, Find my pointer, Always On Top, Zoom, Draw, Mouse Jump, the break timer, workspaces, scrolling and any Perch action.",
+  "Version": "1.1.0.0",
   "UUID": "com.paulomalley.perch",
   "Icon": "imgs/plugin",
   "Category": "Perch",
@@ -252,6 +252,119 @@
       ]
     },
     {
+      "Name": "Cursor Wrap",
+      "UUID": "com.paulomalley.perch.cursorwrap",
+      "Icon": "imgs/cursorwrap-list",
+      "Tooltip": "Let the pointer wrap round the outer edges of your screens. Lit while on.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/cursorwrap-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/cursorwrap-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Auto Hide Cursor",
+      "UUID": "com.paulomalley.perch.autohidecursor",
+      "Icon": "imgs/autohidecursor-list",
+      "Tooltip": "Hide the pointer when it is still or while you type. Lit while on.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/autohidecursor-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/autohidecursor-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Find my pointer",
+      "UUID": "com.paulomalley.perch.spotlight",
+      "Icon": "imgs/spotlight-list",
+      "Tooltip": "Find my pointer: the double-tap spotlight that dims the screen round the pointer. Press to turn it on or off, or (in the settings) to shine it now. Lit while on.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/spotlight.html",
+      "States": [
+        {
+          "Image": "imgs/spotlight-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/spotlight-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Always On Top",
+      "UUID": "com.paulomalley.perch.alwaysontop",
+      "Icon": "imgs/alwaysontop-list",
+      "Tooltip": "Pin the front window on top, or unpin it. Lit while any window is pinned, with how many.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/alwaysontop-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/alwaysontop-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
       "Name": "Pause Perch",
       "UUID": "com.paulomalley.perch.pause",
       "Icon": "imgs/pause-list",
@@ -321,6 +434,120 @@
         },
         {
           "Image": "imgs/smoothscroll-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Zoom",
+      "UUID": "com.paulomalley.perch.zoom",
+      "Icon": "imgs/zoom-list",
+      "Tooltip": "Freeze the screen under the pointer and zoom in. Press again to leave.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/zoom",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Draw",
+      "UUID": "com.paulomalley.perch.draw",
+      "Icon": "imgs/draw-list",
+      "Tooltip": "Freeze the screen under the pointer and draw on it. Press again to leave.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/draw",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Mouse Jump",
+      "UUID": "com.paulomalley.perch.mousejump",
+      "Icon": "imgs/mousejump-list",
+      "Tooltip": "Show the map of your displays and jump the pointer to one.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "States": [
+        {
+          "Image": "imgs/mousejump",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Break Timer",
+      "UUID": "com.paulomalley.perch.breaktimer",
+      "Icon": "imgs/breaktimer-list",
+      "Tooltip": "Start a full-screen break timer on the pointer's display. Press again to end it. Lit with the time left while it runs.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/breaktimer.html",
+      "States": [
+        {
+          "Image": "imgs/breaktimer-off",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        },
+        {
+          "Image": "imgs/breaktimer-on",
+          "ShowTitle": true,
+          "TitleAlignment": "bottom",
+          "FontSize": 11,
+          "TitleColor": "#FFFFFF"
+        }
+      ]
+    },
+    {
+      "Name": "Workspace",
+      "UUID": "com.paulomalley.perch.workspace",
+      "Icon": "imgs/workspace-list",
+      "Tooltip": "Open a Perch workspace: its apps, with their windows put in place.",
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": true,
+      "DisableAutomaticStates": true,
+      "PropertyInspectorPath": "ui/workspace.html",
+      "States": [
+        {
+          "Image": "imgs/workspace",
           "ShowTitle": true,
           "TitleAlignment": "bottom",
           "FontSize": 11,

@@ -2,19 +2,20 @@
 // The logic is in core.js (so it can be tested without a Stream Deck) and the pictures in icons.js.
 
 import streamDeck, { SingletonAction } from "@elgato/streamdeck";
-import { KINDS, PerchClient, PerchOffline, StatePoller, commandFor, viewFor } from "./core.js";
+import { KINDS, PerchClient, PerchOffline, StatePoller, commandFor, runtimeAfter, viewFor } from "./core.js";
 import { GLYPH_NAMES, dataUrl, keySvg } from "./icons.js";
 
 const client = new PerchClient();
 let latest = null;                                   // the last state from Perch, or null while it cannot be reached
-const buttons = new Map();                           // action id -> { action, kind, settings, shown }
+const buttons = new Map();                           // action id -> { action, kind, settings, runtime, shown } (runtime: what the button remembers, such as a break it started)
 const GLYPH_FOR = { keyCaps: "keystrokes", keySound: "keystrokes", keepAwake: "keepAwake", focusDim: "focusDim", hideDesktop: "hideDesktop", mirror: "mirror", keystrokes: "keystrokes",
-                    cursorRing: "cursorRing", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command" };
+                    cursorRing: "cursorRing", cursorWrap: "cursorWrap", autoHideCursor: "autoHideCursor", spotlight: "spotlight", alwaysOnTop: "alwaysOnTop",
+                    zoom: "zoom", draw: "draw", mouseJump: "mouseJump", breakTimer: "breakTimer", workspace: "workspace", pause: "pause", scrollDirection: "scrollDirection", smoothScroll: "smoothScroll", runAction: "runAction", command: "command" };
 for (const g of Object.values(GLYPH_FOR)) if (!GLYPH_NAMES.includes(g)) throw new Error(`No drawing for ${g}`);
 
 /** Draw one button for the current state, sending Stream Deck only what changed. */
 function render(button, now = Date.now()) {
-  const view = viewFor(button.kind, latest, button.settings, now);
+  const view = viewFor(button.kind, latest, button.settings, now, button.runtime);
   const shown = button.shown ?? {};
   const key = `${view.state}|${view.title}|${view.offline}`;
   if (key === shown.key) return;
@@ -40,7 +41,7 @@ function makeAction(kindName) {
     manifestId = KINDS[kindName].id;
 
     onWillAppear(ev) {
-      buttons.set(ev.action.id, { action: ev.action, kind: kindName, settings: ev.payload.settings ?? {}, shown: null });
+      buttons.set(ev.action.id, { action: ev.action, kind: kindName, settings: ev.payload.settings ?? {}, runtime: {}, shown: null });
       poller.start();
       render(buttons.get(ev.action.id));
     }
@@ -61,7 +62,7 @@ function makeAction(kindName) {
     async onKeyDown(ev) {
       const button = buttons.get(ev.action.id);
       const settings = button?.settings ?? ev.payload.settings ?? {};
-      const request = commandFor(kindName, settings, latest);
+      const request = commandFor(kindName, settings, latest, button?.runtime);
       if (request.error) {
         streamDeck.logger.warn(`${kindName}: ${request.error}`);
         await ev.action.showAlert();
@@ -69,8 +70,15 @@ function makeAction(kindName) {
       }
       try {
         const reply = await client.command(request.command, request.args);
-        if (reply.ok) { if (reply.state) { latest = reply.state; renderAll(); } await ev.action.showOk(); }
-        else { streamDeck.logger.warn(`${request.command}: ${reply.error ?? "refused"}`); await ev.action.showAlert(); }
+        if (reply.ok) {
+          if (button) button.runtime = runtimeAfter(kindName, request, button.runtime);
+          if (reply.state) latest = reply.state;
+          renderAll();
+          await ev.action.showOk();
+        } else {
+          streamDeck.logger.warn(`${request.command}: ${reply.error ?? "refused"}`);
+          await ev.action.showAlert();
+        }
       } catch (error) {
         if (!(error instanceof PerchOffline)) streamDeck.logger.error(`${request.command}: ${error}`);
         await ev.action.showAlert();

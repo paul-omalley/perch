@@ -144,6 +144,16 @@ export const KINDS = {
   mirror:      { id: "com.paulomalley.perch.mirror",      label: "Mirror",       feature: "mirror",      prefix: "mirror" },
   keystrokes:  { id: "com.paulomalley.perch.keystrokes",  label: "Keystrokes",   feature: "keystrokes",  prefix: "keystrokes" },
   cursorRing:  { id: "com.paulomalley.perch.cursorring",  label: "Cursor Ring",  feature: "cursorRing",  prefix: "cursor-ring" },
+  cursorWrap:  { id: "com.paulomalley.perch.cursorwrap",  label: "Cursor Wrap",  feature: "cursorWrap",  prefix: "cursor-wrap" },
+  autoHideCursor: { id: "com.paulomalley.perch.autohidecursor", label: "Auto Hide Cursor", title: "Auto Hide\nCursor", feature: "autoHideCursor", prefix: "auto-hide-cursor" },
+  // "Find my pointer" is what Perch shows on screen; the command ids, the state feature and the settings keep the name spotlight.
+  spotlight:   { id: "com.paulomalley.perch.spotlight",   label: "Find my pointer", title: "Find my\npointer", feature: "spotlight", prefix: "spotlight" },
+  alwaysOnTop: { id: "com.paulomalley.perch.alwaysontop", label: "Always On Top", title: "Always\nOn Top", feature: "alwaysOnTop", prefix: "always-on-top" },
+  zoom:        { id: "com.paulomalley.perch.zoom",        label: "Zoom" },
+  draw:        { id: "com.paulomalley.perch.draw",        label: "Draw" },
+  mouseJump:   { id: "com.paulomalley.perch.mousejump",   label: "Mouse Jump" },
+  breakTimer:  { id: "com.paulomalley.perch.breaktimer",  label: "Break Timer" },
+  workspace:   { id: "com.paulomalley.perch.workspace",   label: "Workspace" },
   pause:       { id: "com.paulomalley.perch.pause",       label: "Pause Perch",  prefix: "perch" },
   scrollDirection: { id: "com.paulomalley.perch.scrolldirection", label: "Scroll Direction" },
   smoothScroll:    { id: "com.paulomalley.perch.smoothscroll",    label: "Smooth Scrolling" },
@@ -163,7 +173,7 @@ export function countdown(seconds) {
 }
 
 /** What a button should show: { state: 0 (off) or 1 (on), title, offline }. `state` is Perch's snapshot, or null when it cannot be reached. */
-export function viewFor(kindName, state, settings = {}, now = Date.now()) {
+export function viewFor(kindName, state, settings = {}, now = Date.now(), runtime = {}) {
   const kind = KINDS[kindName];
   if (!state) return { state: 0, title: "Perch\nnot running", offline: true };
 
@@ -188,24 +198,64 @@ export function viewFor(kindName, state, settings = {}, now = Date.now()) {
       const on = truthy(state.settings?.["scroll.smooth"]);
       return { state: on ? 1 : 0, title: on ? "Smooth\non" : "Smooth\noff", offline: false };
     }
+    case "alwaysOnTop": {
+      const f = state.features?.alwaysOnTop;
+      if (!f?.on) return { state: 0, title: kind.title, offline: false };
+      const n = leadingNumber(f.detail);                    // "2 windows": the count is the title, the way the menu counts them
+      return { state: 1, title: n === null ? "On" : `${n} pinned`, offline: false };
+    }
+    case "zoom": case "draw": case "mouseJump":
+      return { state: 0, title: kind.label.replace(" ", "\n"), offline: false };
+    case "breakTimer": {
+      // Perch's state does not say whether a break is showing, so the button counts down the one it started itself.
+      const left = breakSecondsLeft(runtime, now);
+      if (left > 0) return { state: 1, title: countdown(left), offline: false };
+      const minutes = Number(settings.minutes);
+      return { state: 0, title: minutes > 0 ? `Break\n${minutes} min` : "Break\nTimer", offline: false };
+    }
+    case "workspace": {
+      const name = String(settings.name || "").trim();
+      return { state: 0, title: String(settings.title || "").trim() || name || "Workspace", offline: false };
+    }
     case "runAction":
       return { state: 0, title: (settings.title || "").trim() || (settings.id ? settings.id : "Run\nAction"), offline: false };
     case "command":
       return { state: 0, title: (settings.title || "").trim() || (settings.command ? settings.command : "Perch\nCommand"), offline: false };
     default: {
       const on = !!state.features?.[kind.feature]?.on;
-      return { state: on ? 1 : 0, title: kind.label.replace(" ", "\n"), offline: false };
+      return { state: on ? 1 : 0, title: kind.title ?? kind.label.replace(" ", "\n"), offline: false };
     }
   }
 }
 
 function truthy(v) { return v === true || v === "true" || v === "on" || v === 1; }
+/** The number a text such as "2 windows" starts with, or null. */
+function leadingNumber(text) { const m = /^\s*(\d+)/.exec(String(text ?? "")); return m ? Number(m[1]) : null; }
+
+/** Perch's own default for the break timer when the button gives no minutes (Settings > Zoom and Draw > Break > Length). */
+export const DEFAULT_BREAK_MINUTES = 10;
+export const BREAK_MINUTES = { min: 1, max: 180 };
+/** Seconds left of the break this button started, or 0. `runtime` is the button's own memory ({ breakEndsAt } in ms). */
+export function breakSecondsLeft(runtime = {}, now = Date.now()) {
+  return Number.isFinite(runtime?.breakEndsAt) ? Math.max(Math.ceil((runtime.breakEndsAt - now) / 1000), 0) : 0;
+}
+
+/** What a button should remember once Perch has accepted its command (only the Break Timer remembers anything). */
+export function runtimeAfter(kindName, request, runtime = {}, now = Date.now()) {
+  if (kindName !== "breakTimer") return runtime;
+  if (request.command === "break.start") {
+    const minutes = Number(request.args?.minutes) || DEFAULT_BREAK_MINUTES;
+    return { ...runtime, breakEndsAt: now + minutes * 60000 };
+  }
+  if (request.command === "break.stop") return { ...runtime, breakEndsAt: null };
+  return runtime;
+}
 
 /**
  * What a press should send: { command, args }, or { error } when the button is not set up properly. `state` is the latest snapshot
  * (needed to know whether to turn Keep Awake on or off, and where the scroll direction is in its cycle).
  */
-export function commandFor(kindName, settings = {}, state = null) {
+export function commandFor(kindName, settings = {}, state = null, runtime = {}, now = Date.now()) {
   const kind = KINDS[kindName];
   switch (kindName) {
     case "keepAwake": {
@@ -227,7 +277,25 @@ export function commandFor(kindName, settings = {}, state = null) {
       return { command: "keep-awake.on", args: {} };
     }
     case "keyCaps": case "keySound": case "focusDim": case "hideDesktop": case "mirror": case "keystrokes": case "cursorRing":
+    case "cursorWrap": case "autoHideCursor": case "alwaysOnTop":
       return { command: `${kind.prefix}.toggle`, args: {} };
+    case "spotlight":
+      return { command: settings.pressMode === "show" ? "spotlight.show" : "spotlight.toggle", args: {} };
+    case "zoom": return { command: "zoom.show", args: {} };
+    case "draw": return { command: "draw.show", args: {} };
+    case "mouseJump": return { command: "mouse-jump.show", args: {} };
+    case "breakTimer": {
+      if (breakSecondsLeft(runtime, now) > 0) return { command: "break.stop", args: {} };
+      const text = String(settings.minutes ?? "").trim();
+      if (!text) return { command: "break.start", args: {} };      // Perch uses its own length
+      const minutes = Number(text);
+      if (!Number.isInteger(minutes) || minutes < BREAK_MINUTES.min || minutes > BREAK_MINUTES.max) return { error: `Set the minutes (${BREAK_MINUTES.min} to ${BREAK_MINUTES.max}) in the button's settings` };
+      return { command: "break.start", args: { minutes } };
+    }
+    case "workspace": {
+      const name = String(settings.name || "").trim();
+      return name ? { command: "workspace.run", args: { name } } : { error: "Set a workspace in the button's settings" };
+    }
     case "pause":
       return { command: "perch.toggle", args: {} };
     case "scrollDirection": {

@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { MockPerch } from "../tools/mock-perch.js";
-import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, commandFor, countdown, readAutomation, viewFor } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
+import { KINDS, PerchClient, PerchOffline, StatePoller, automationFileCandidates, breakSecondsLeft, commandFor, countdown, readAutomation, runtimeAfter, viewFor } from "../com.paulomalley.perch.sdPlugin/bin/core.js";
 
 const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), "perch-sd-")), "automation.json");
 const clientFor = (file) => new PerchClient({ readAutomationFile: () => readAutomation([file]), timeoutMs: 1000 });
@@ -244,4 +244,115 @@ test('key caps and sound reflect their own setting and the master switch', () =>
   assert.equal(viewFor('keySound', state).state, 0);
   assert.deepEqual(commandFor('keyCaps'), { command: 'key-caps.toggle', args: {} });
   assert.deepEqual(commandFor('keySound'), { command: 'key-sound.toggle', args: {} });
+});
+
+// ---------------------------------------------------------------- the pointer tools, window tools, break timer and workspaces
+
+const tools = (extra = {}) => ({ paused: false, features: { cursorWrap: { on: true }, autoHideCursor: { on: false }, spotlight: { on: true }, alwaysOnTop: { on: false }, ...extra }, settings: {} });
+
+test("cursor wrap, auto hide cursor and find my pointer follow their state features", () => {
+  const s = tools();
+  assert.equal(viewFor("cursorWrap", s).state, 1);
+  assert.equal(viewFor("autoHideCursor", s).state, 0);
+  assert.equal(viewFor("spotlight", s).state, 1);
+  assert.equal(viewFor("cursorWrap", { ...s, features: {} }).state, 0);           // an older Perch that does not know the feature
+  assert.equal(viewFor("autoHideCursor", s).title, "Auto Hide\nCursor");
+  assert.equal(viewFor("spotlight", s).title, "Find my\npointer");
+  assert.equal(KINDS.spotlight.label, "Find my pointer");
+  assert.equal(KINDS.spotlight.id, "com.paulomalley.perch.spotlight");           // the id keeps the old name
+});
+
+test("always on top shows how many windows are pinned", () => {
+  assert.deepEqual(viewFor("alwaysOnTop", tools()), { state: 0, title: "Always\nOn Top", offline: false });
+  assert.deepEqual(viewFor("alwaysOnTop", tools({ alwaysOnTop: { on: true, detail: "2 windows" } })), { state: 1, title: "2 pinned", offline: false });
+  assert.equal(viewFor("alwaysOnTop", tools({ alwaysOnTop: { on: true, detail: "1 window" } })).title, "1 pinned");
+  assert.equal(viewFor("alwaysOnTop", tools({ alwaysOnTop: { on: true } })).title, "On");
+  assert.equal(viewFor("alwaysOnTop", tools({ alwaysOnTop: { on: true, detail: "pinned" } })).title, "On");
+});
+
+test("the new toggles send their toggle command", () => {
+  assert.deepEqual(commandFor("cursorWrap"), { command: "cursor-wrap.toggle", args: {} });
+  assert.deepEqual(commandFor("autoHideCursor"), { command: "auto-hide-cursor.toggle", args: {} });
+  assert.deepEqual(commandFor("alwaysOnTop"), { command: "always-on-top.toggle", args: {} });
+  assert.deepEqual(commandFor("spotlight", {}), { command: "spotlight.toggle", args: {} });
+  assert.deepEqual(commandFor("spotlight", { pressMode: "toggle" }), { command: "spotlight.toggle", args: {} });
+});
+
+test("find my pointer can shine the spotlight now instead of switching the feature", () => {
+  assert.deepEqual(commandFor("spotlight", { pressMode: "show" }), { command: "spotlight.show", args: {} });
+  assert.equal(viewFor("spotlight", tools(), { pressMode: "show" }).state, 1);       // still lit from the feature
+});
+
+test("zoom, draw and mouse jump are plain presses with no lit state", () => {
+  assert.deepEqual(commandFor("zoom"), { command: "zoom.show", args: {} });
+  assert.deepEqual(commandFor("draw"), { command: "draw.show", args: {} });
+  assert.deepEqual(commandFor("mouseJump"), { command: "mouse-jump.show", args: {} });
+  for (const kind of ["zoom", "draw", "mouseJump"]) assert.equal(viewFor(kind, tools()).state, 0, kind);
+  assert.equal(viewFor("mouseJump", tools()).title, "Mouse\nJump");
+});
+
+test("break timer: start with the minutes, then end it while the countdown shows", () => {
+  const now = Date.parse("2026-10-24T10:00:00Z");
+  assert.deepEqual(commandFor("breakTimer", {}, tools(), {}, now), { command: "break.start", args: {} });
+  assert.deepEqual(commandFor("breakTimer", { minutes: "5" }, tools(), {}, now), { command: "break.start", args: { minutes: 5 } });
+  assert.deepEqual(commandFor("breakTimer", { minutes: 15 }, tools(), {}, now), { command: "break.start", args: { minutes: 15 } });
+  for (const bad of ["0", "181", "2.5", "soon", "-3"]) assert.ok(commandFor("breakTimer", { minutes: bad }, tools(), {}, now).error, bad);
+
+  const started = runtimeAfter("breakTimer", { command: "break.start", args: { minutes: 5 } }, {}, now);
+  assert.equal(breakSecondsLeft(started, now + 60000), 240);
+  assert.deepEqual(viewFor("breakTimer", tools(), { minutes: 5 }, now + 60000, started), { state: 1, title: "4:00", offline: false });
+  assert.deepEqual(commandFor("breakTimer", { minutes: 5 }, tools(), started, now + 60000), { command: "break.stop", args: {} });
+
+  assert.equal(viewFor("breakTimer", tools(), { minutes: 5 }, now + 301000, started).state, 0);          // the five minutes are up
+  assert.equal(commandFor("breakTimer", { minutes: 5 }, tools(), started, now + 301000).command, "break.start");
+  const stopped = runtimeAfter("breakTimer", { command: "break.stop", args: {} }, started, now + 60000);
+  assert.equal(breakSecondsLeft(stopped, now + 60000), 0);
+  assert.equal(viewFor("breakTimer", tools(), {}, now, {}).title, "Break\nTimer");
+  assert.equal(viewFor("breakTimer", tools(), { minutes: 5 }, now, {}).title, "Break\n5 min");
+});
+
+test("a break started without minutes counts down Perch's usual ten", () => {
+  const now = 1_000_000;
+  const started = runtimeAfter("breakTimer", { command: "break.start", args: {} }, {}, now);
+  assert.equal(breakSecondsLeft(started, now), 600);
+  assert.deepEqual(runtimeAfter("zoom", { command: "zoom.show", args: {} }, {}, now), {});     // nothing else remembers anything
+});
+
+test("workspace needs a name and sends it", () => {
+  assert.deepEqual(commandFor("workspace", { name: " Morning setup " }), { command: "workspace.run", args: { name: "Morning setup" } });
+  assert.ok(commandFor("workspace", {}).error);
+  assert.ok(commandFor("workspace", { name: "  " }).error);
+  assert.equal(viewFor("workspace", tools(), { name: "Morning setup" }).title, "Morning setup");
+  assert.equal(viewFor("workspace", tools(), { name: "Morning setup", title: "AM" }).title, "AM");
+  assert.equal(viewFor("workspace", tools(), {}).title, "Workspace");
+});
+
+test("the mock runs the new commands the way Perch words them", async () => {
+  const file = tmp();
+  const mock = await new MockPerch({ file }).start();
+  try {
+    const client = clientFor(file);
+    let s = (await client.command("cursor-wrap.toggle")).state;
+    assert.equal(s.features.cursorWrap.on, true);
+    s = (await client.command("auto-hide-cursor.on")).state;
+    assert.equal(s.features.autoHideCursor.on, true);
+    s = (await client.command("spotlight.toggle")).state;
+    assert.equal(s.features.spotlight.on, true);
+    assert.equal((await client.command("spotlight.show")).state.features.spotlight.on, true);   // showing it does not change the feature
+    s = (await client.command("always-on-top.toggle")).state;
+    assert.deepEqual(s.features.alwaysOnTop, { on: true, detail: "1 window" });
+    s = (await client.command("always-on-top.on")).state;
+    assert.equal(s.features.alwaysOnTop.detail, "2 windows");
+    s = (await client.command("always-on-top.off")).state;
+    assert.equal(s.features.alwaysOnTop.on, false);
+    for (const c of ["zoom.show", "draw.show", "mouse-jump.show"]) assert.equal((await client.command(c)).ok, true, c);
+    assert.equal((await client.command("break.start", { minutes: 5 })).ok, true);
+    assert.equal(mock.breakTimer.minutes, 5);
+    assert.equal((await client.command("break.start", { minutes: 500 })).ok, false);
+    assert.equal((await client.command("break.stop")).ok, true);
+    assert.equal(mock.breakTimer, null);
+    assert.equal((await client.command("workspace.run", { name: "morning" })).ok, true);       // part of a name that fits one
+    assert.match((await client.command("workspace.run", { name: "pairing" })).error, /More than one/);
+    assert.match((await client.command("workspace.run", { name: "Nowhere" })).error, /No workspace/);
+  } finally { await mock.stop(); }
 });

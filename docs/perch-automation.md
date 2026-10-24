@@ -164,7 +164,25 @@ The build: SwiftPM does not extract App Intents metadata, so `scripts/build-app.
 
 ## Stream Deck plugin
 
-A Node.js plugin (Stream Deck SDK, Node 20) that works on Mac and Windows. It reads `automation.json` (path per platform), polls `/v1/state` about every second, and sends commands to `/v1/command`. Actions: Keep Awake (toggle, with a setting for minutes or until), Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring, Pause Perch, Scroll Direction (cycles), Smooth Scrolling, Run Action (action id), and a generic Perch Command (command id and a JSON arguments box). Each toggle shows on and off artwork from the state, and Keep Awake can show the time left as the title.
+A Node.js plugin (Stream Deck SDK, Node 20, version 1.1.0) that works on Mac and Windows. It reads `automation.json` (path per platform), polls `/v1/state` about every second, and sends commands to `/v1/command`. Each toggle shows on and off artwork from the state, and a button greys out and says "Perch not running" when the server cannot be reached.
+
+| Button | Press sends | Lit from |
+|:--|:--|:--|
+| Keep Awake | `keep-awake.on` (usual time, `minutes`, `until` or `app`, from the button's settings) or `keep-awake.off` | `features.keepAwake` (title is the time left) |
+| Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring | `<feature>.toggle` | `features.focusDim`, `hideDesktop`, `mirror`, `keystrokes`, `cursorRing` |
+| Key Caps, Keyboard Sound | `key-caps.toggle`, `key-sound.toggle` | `features.keystrokes` and `keystrokes.showKeys` or `keystrokes.sound` |
+| Cursor Wrap | `cursor-wrap.toggle` | `features.cursorWrap` |
+| Auto Hide Cursor | `auto-hide-cursor.toggle` | `features.autoHideCursor` |
+| Find my pointer | `spotlight.toggle`, or `spotlight.show` when the button is set to "Find my pointer now" | `features.spotlight` |
+| Always On Top | `always-on-top.toggle` | `features.alwaysOnTop` (title is the count from `detail`, "2 pinned") |
+| Pause Perch | `perch.toggle` | `paused` |
+| Scroll Direction, Smooth Scrolling | `setting.set` for `scroll.direction` (cycles) and `scroll.smooth` | the same settings |
+| Zoom, Draw, Mouse Jump | `zoom.show`, `draw.show`, `mouse-jump.show` | not lit |
+| Break Timer | `break.start` (with `minutes` 1 to 180 when the button has them), then `break.stop` while its countdown shows | not in the state: the button counts down the break it started |
+| Workspace | `workspace.run` with `name` from the button's settings (guarded; allowed because the plugin has the token) | not lit |
+| Run Action, Perch Command | `action.run` with `id`; any command with JSON arguments | not lit |
+
+The state has no break timer feature, so the Break Timer button keeps its own countdown (the minutes it sent, or Perch's default of 10) and can drift from the screen if the break is ended in Perch; a client that wants the real state needs a `break` feature added to `/v1/state`. The state does not list workspaces either, so the Workspace button takes the name as text. A client that does not know a state feature should ignore it, and the plugin treats a missing feature as off.
 
 ## Independent keyboard controls (Mac)
 
