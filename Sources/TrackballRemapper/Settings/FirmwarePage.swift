@@ -64,7 +64,7 @@ struct FirmwarePage: View {
                     row("Firmware", report.standard.map { "v\($0)" } ?? "The keyboard does not report a version")
                 }
             } else if board == nil {
-                Text("Plug the keyboard in by cable to read its firmware.").foregroundStyle(.secondary)
+                Text("Plug the keyboard in by cable to read its firmware.").foregroundStyle(.perchSecondary)
             } else {
                 ProgressView().controlSize(.small)
             }
@@ -74,7 +74,7 @@ struct FirmwarePage: View {
     }
 
     private func row(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline) { Text(title).foregroundStyle(.secondary).frame(width: 90, alignment: .leading); Text(value) }
+        HStack(alignment: .firstTextBaseline) { Text(title).foregroundStyle(.perchSecondary).frame(width: 90, alignment: .leading); Text(value) }
     }
 
     private static func atLeast(_ version: String, _ major: Int, _ minor: Int, _ patch: Int) -> Bool {
@@ -90,13 +90,13 @@ struct FirmwarePage: View {
             Text("Updating").perchFont(.headline)
             if (kind.traits?.vendorID ?? 0) == 0x4F57 {
                 Text("Perch does not write firmware to this keyboard. QwertyKeys' updater sends four .uf2 files through its own web page using a transfer method that is not documented, and a wrong guess could leave your only keyboard unusable. Lighting & Settings has the Update Mode switch the updater needs.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.perchSecondary)
                 if let host = fw.installed?.alice?.first, Self.atLeast(host, 1, 0, 5) {
-                    Text("This keyboard is on v\(host). QwertyKeys' own updater refuses to run from a Mac below v1.0.5, so you are clear to use it from here.").foregroundStyle(.secondary)
+                    Text("This keyboard is on v\(host). QwertyKeys' own updater refuses to run from a Mac below v1.0.5, so you are clear to use it from here.").foregroundStyle(.perchSecondary)
                 }
                 Link("QwertyKeys' firmware guide for the QK Alice Duo", destination: URL(string: "https://qwertykeys.notion.site/QK-Alice-Duo-Firmware-Upgrade-Guide-1ce3d0900942803fbdafd654f5b3aca0")!)
             } else {
-                Text("Perch only writes firmware to Keychron keyboards, whose open firmware and standard bootloader it understands. Use the maker's own updater for this one.").foregroundStyle(.secondary)
+                Text("Perch only writes firmware to Keychron keyboards, whose open firmware and standard bootloader it understands. Use the maker's own updater for this one.").foregroundStyle(.perchSecondary)
             }
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
@@ -109,7 +109,7 @@ struct FirmwarePage: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Update the firmware").perchFont(.headline)
             Text("Keychron's keyboards use a standard bootloader that lives in the chip's ROM, so a bad update can be undone as long as you can put the keyboard back into update mode (hold Esc while plugging it in, or press the reset button under the space bar). Perch saves a copy of the current firmware first, checks everything, will not install an older file by accident, and reads the firmware back before it starts the keyboard on it. The Bluetooth module's own firmware is separate and is not touched.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             fileStep
             Divider()
             modeStep
@@ -117,7 +117,7 @@ struct FirmwarePage: View {
             flashStep
             resultView
             Text("To get back to update mode if you ever need to: switch the keyboard to Cable, then plug it in while holding Esc, or press the reset button under the space bar while connecting the cable.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading)
         .perchCardSurface()
@@ -126,12 +126,12 @@ struct FirmwarePage: View {
     private var fileStep: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("1. A firmware file").fontWeight(.semibold)
-            if fw.lookingForPublished { HStack { ProgressView().controlSize(.small); Text("Looking at what Keychron publishes…").foregroundStyle(.secondary) } }
+            if fw.lookingForPublished { HStack { ProgressView().controlSize(.small); Text("Looking at what Keychron publishes…").foregroundStyle(.perchSecondary) } }
             if let p = fw.published {
-                Text("Keychron's GitHub has \(p.fileName), last changed \(p.date.formatted(date: .abbreviated, time: .omitted)).").foregroundStyle(.secondary)
-                Text("That repository is not their release channel, so it is often older than what ships on the keyboard. For the newest, download the .bin from Keychron's firmware page for your model and choose it below.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Keychron's GitHub has \(p.fileName), last changed \(p.date.formatted(date: .abbreviated, time: .omitted)).").foregroundStyle(.perchSecondary)
+                Text("That repository is not their release channel, so it is often older than what ships on the keyboard. For the newest, download the .bin from Keychron's firmware page for your model and choose it below.").perchFont(.caption).foregroundStyle(.perchSecondary)
             } else if !fw.lookingForPublished {
-                Text("Perch did not find a published file for this model. Download the .bin from Keychron's firmware page for your keyboard and choose it below.").foregroundStyle(.secondary)
+                Text("Perch did not find a published file for this model. Download the .bin from Keychron's firmware page for your keyboard and choose it below.").foregroundStyle(.perchSecondary)
             }
             HStack {
                 if fw.published != nil { Button("Download Keychron's File") { fw.downloadPublished() }.disabled(fw.isBusy) }
@@ -141,7 +141,7 @@ struct FirmwarePage: View {
             if let file = fw.file {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("\(file.name) · \(file.bytes.count.formatted()) bytes").fontWeight(.medium)
-                    Text("SHA-256 \(file.sha256.prefix(16))…" + (file.builtAt.map { " · built \($0.formatted(date: .abbreviated, time: .shortened))" } ?? " · carries no build date")).font(.caption.monospaced()).foregroundStyle(.secondary)
+                    Text("SHA-256 \(file.sha256.prefix(16))…" + (file.builtAt.map { " · built \($0.formatted(date: .abbreviated, time: .shortened))" } ?? " · carries no build date")).font(.caption.monospaced()).foregroundStyle(.perchSecondary)
                     ageText
                     ForEach(fw.doubts(boardTitle: kind.title), id: \.self) { Label($0, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                     if fw.needsOverride || !fw.doubts(boardTitle: kind.title).isEmpty {
@@ -155,7 +155,7 @@ struct FirmwarePage: View {
     @ViewBuilder private var ageText: some View {
         switch fw.age {
         case .newer: Label("Built after the firmware on the keyboard.", systemImage: "arrow.up.circle").foregroundStyle(.green)
-        case .same: Label("The same build as the firmware on the keyboard.", systemImage: "equal.circle").foregroundStyle(.secondary)
+        case .same: Label("The same build as the firmware on the keyboard.", systemImage: "equal.circle").foregroundStyle(.perchSecondary)
         case .older, .uncertain, .unknown: EmptyView()
         }
     }
@@ -178,12 +178,12 @@ struct FirmwarePage: View {
             } else if let why = fw.updateBlocker(for: board), board != nil {
                 Label(why, systemImage: "nosign").foregroundStyle(.orange)
             } else {
-                Text("Perch saves a snapshot of your keys and settings, then restarts the keyboard into its bootloader. It stops typing until the update is done or you unplug it.").foregroundStyle(.secondary)
+                Text("Perch saves a snapshot of your keys and settings, then restarts the keyboard into its bootloader. It stops typing until the update is done or you unplug it.").foregroundStyle(.perchSecondary)
                 HStack {
                     Button("Enter Update Mode…") { confirmEnter = true }.disabled(board == nil || fw.file == nil || !overrideSatisfied || fw.isBusy)
                     Button("I Did It Myself: Look for It") { fw.lookForUpdateMode() }.disabled(fw.isBusy)
                 }
-                if fw.file == nil { Text("Choose a file first.").perchFont(.caption).foregroundStyle(.secondary) }
+                if fw.file == nil { Text("Choose a file first.").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
         }
     }
@@ -192,7 +192,7 @@ struct FirmwarePage: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("3. Check, then write").fontWeight(.semibold)
             HStack {
-                Button("Check Only") { fw.check() }.disabled(fw.updateMode == nil || fw.file == nil || !overrideSatisfied || !targetConfirmed || fw.isBusy)
+                Button { fw.check() } label: { HStack(spacing: 6) { if fw.isBusy { ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 14, height: 14) }; Text("Check Only") } }.disabled(fw.updateMode == nil || fw.file == nil || !overrideSatisfied || !targetConfirmed || fw.isBusy)
                 Button("Write the Firmware…") { confirmFlash = true }
                     .disabled(!(fw.stage == .checked) || !overrideSatisfied || !targetConfirmed || fw.isBusy)
             }
@@ -214,10 +214,10 @@ struct FirmwarePage: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label(text, systemImage: "checkmark.seal").foregroundStyle(.green)
                 if let backup = fw.backupOfOldFirmware {
-                    HStack { Text("A copy of the old firmware is saved: \(backup.lastPathComponent)").perchFont(.caption).foregroundStyle(.secondary)
-                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([backup]) }.buttonStyle(.link).font(.caption) }
+                    HStack { Text("A copy of the old firmware is saved: \(backup.lastPathComponent)").perchFont(.caption).foregroundStyle(.perchSecondary)
+                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([backup]) }.buttonStyle(.link).perchFont(.caption) }
                 }
-                if let note = fw.afterUpdateNote { Text(note).foregroundStyle(.secondary) }
+                if let note = fw.afterUpdateNote { Text(note).foregroundStyle(.perchSecondary) }
                 if let snapshot = fw.snapshotBeforeUpdate, fw.afterUpdateNote?.contains("changed") == true {
                     Button("Put My Keys and Settings Back") { Task { _ = await ConfigHistory.shared.restore(snapshot, kind: kind); fw.reset() } }
                 }

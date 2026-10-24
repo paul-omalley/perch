@@ -99,7 +99,7 @@ extension Automation {
         lines.append(line("Cursor ring", f.cursorRing))
         lines.append(line("Cursor Wrap", f.cursorWrap))
         lines.append(line("Auto Hide Cursor", f.autoHideCursor))
-        lines.append(line("Spotlight", f.spotlight))
+        lines.append(line("Find my pointer", f.spotlight))
         lines.append(line("Always On Top", f.alwaysOnTop))
         return lines.joined(separator: "\n")
     }

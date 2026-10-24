@@ -109,50 +109,60 @@ struct TrackpadPage: View {
     private var settings: TrackpadGestureSettings { store.config.trackpadSettings }
     private var scope: BindingScope { store.scope }
 
-    var body: some View {
-        HStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    header
-                    TrackpadIllustration(highlight: selected, cornerSize: settings.cornerSize)
-                        .frame(maxWidth: 520)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
-                    Text(selected.title).perchFont(.headline).frame(maxWidth: .infinity)
-                    testStrip
-                    systemWarnings
-                    fineTuning
-                    footnote
-                }
-                .padding(24)
-            }
-            .frame(maxWidth: .infinity)
+    /// Below this width the pad and the list stack, so neither is squeezed.
+    @State private var compact = false
 
-            Divider()
+    private var padColumn: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            header
+            TrackpadIllustration(highlight: selected, cornerSize: settings.cornerSize)
+                .frame(maxWidth: 520)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+            Text(selected.title).perchFont(.headline).frame(maxWidth: .infinity)
+            testStrip
+            systemWarnings
+            fineTuning
+            footnote
+        }
+        .padding(compact ? 16 : 24)
+    }
 
-            VStack(spacing: 0) {
-                listHeader
-                List(selection: Binding<TrackpadGesture?>(get: { selected }, set: { if let g = $0 { selected = g } })) {
-                    ForEach(TrackpadGesture.Group.allCases, id: \.self) { group in
-                        Section(group.title) {
-                            ForEach(TrackpadGesture.allCases.filter { $0.group == group }) { g in
-                                row(g).tag(g)
-                            }
+    private var gestureList: some View {
+        VStack(spacing: 0) {
+            listHeader
+            List(selection: Binding<TrackpadGesture?>(get: { selected }, set: { if let g = $0 { selected = g } })) {
+                ForEach(TrackpadGesture.Group.allCases, id: \.self) { group in
+                    Section(group.title) {
+                        ForEach(TrackpadGesture.allCases.filter { $0.group == group }) { g in
+                            row(g).tag(g)
                         }
                     }
                 }
-                .listStyle(.inset)
             }
-            .frame(width: 340)
+            .listStyle(.inset)
         }
-        .confirmationDialog("Remove the profile for \(scope.app.map(store.appName) ?? "this app")?",
-                            isPresented: $store.confirmRemoveApp) {
-            Button("Remove Profile", role: .destructive) {
-                if let id = scope.app { store.removeAppProfiles(id) }
+    }
+
+    var body: some View {
+        Group {
+            if compact {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        padColumn
+                        Divider()
+                        gestureList.frame(height: 560)
+                    }
+                }
+            } else {
+                HStack(spacing: 0) {
+                    ScrollView { padColumn }.frame(maxWidth: .infinity)
+                    Divider()
+                    gestureList.frame(width: 340)
+                }
             }
-        } message: {
-            Text("Its gestures go back to what they do in All Apps. This cannot be undone.")
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 700 } action: { compact = $0 }
         .onAppear {
             system = TrackpadService.systemSettings()
             // After this update, not during it: the service publishes changes of its own.
@@ -173,7 +183,7 @@ struct TrackpadPage: View {
                 Text("Trackpad").perchFont(.title2, .semibold)
                 TrackpadStatusChip(service: service)
             }
-            Text(statusLine).perchFont(.callout).foregroundStyle(.secondary)
+            Text(statusLine).perchFont(.callout).foregroundStyle(.perchSecondary)
         }
     }
 
@@ -201,14 +211,14 @@ struct TrackpadPage: View {
             HStack {
                 if let last = service.last {
                     Text(last.gesture.title).perchFont(.callout, .medium)
-                    Text(plainAgo(last.at)).perchFont(.callout).foregroundStyle(.secondary)
+                    Text(plainAgo(last.at)).perchFont(.callout).foregroundStyle(.perchSecondary)
                 } else {
                     Text(service.watching ? "Touch the pad. The last gesture Perch recognises shows here." : "The test starts when the pad is being read.")
-                        .perchFont(.callout).foregroundStyle(.secondary)
+                        .perchFont(.callout).foregroundStyle(.perchSecondary)
                 }
                 Spacer(minLength: 0)
                 if service.watching {
-                    Text(String(format: "biggest contact %.2f", service.largestSize)).perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                    Text(String(format: "biggest contact %.2f", service.largestSize)).perchFont(.caption).monospacedDigit().foregroundStyle(.perchSecondary)
                         .help("How big the largest thing on the pad is. Contacts above the palm limit under Fine tuning are ignored.")
                 }
             }
@@ -229,9 +239,9 @@ struct TrackpadPage: View {
             VStack(alignment: .leading, spacing: 6) {
                 Label("macOS will also act on some of these", systemImage: "exclamationmark.triangle.fill")
                     .perchFont(.callout, .semibold).foregroundStyle(.orange)
-                ForEach(overlaps, id: \.self) { Text("• \($0)").perchFont(.callout).foregroundStyle(.secondary) }
+                ForEach(overlaps, id: \.self) { Text("• \($0)").perchFont(.callout).foregroundStyle(.perchSecondary) }
                 Text("Perch watches the pad but never blocks macOS, so both would happen. Turn the macOS gesture off in System Settings > Trackpad (More Gestures, and Point & Click for taps and corners). Perch only reads those settings and never changes them.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 Button("Open Trackpad Settings") {
                     if let url = URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension") { NSWorkspace.shared.open(url) }
                 }
@@ -273,7 +283,7 @@ struct TrackpadPage: View {
             Text("Perch reads the trackpad through an undocumented Apple interface (MultitouchSupport). A macOS update could change or remove it. If that happens, only the trackpad feature turns itself off; mice, keyboards and everything else keep working.")
             Text("Perch only watches. Your trackpad keeps all of its normal behaviour, so a gesture that macOS also uses will do both.")
         }
-        .perchFont(.caption).foregroundStyle(.secondary)
+        .perchFont(.caption).foregroundStyle(.perchSecondary)
     }
 
     // MARK: Right: the gestures
@@ -285,7 +295,7 @@ struct TrackpadPage: View {
             Spacer()
             Text(custom == 0 ? "None set" : "\(custom) set")
                 .perchFont(.caption, .medium)
-                .foregroundStyle(custom == 0 ? Color.secondary : Color.accentColor)
+                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.accentColor)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.accentColor.opacity(0.14)), in: Capsule())
         }
@@ -309,7 +319,7 @@ struct TrackpadPage: View {
                 Text(custom ? summary
                      : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "Nothing · left to macOS")
                     .perchFont(.caption)
-                    .foregroundStyle(r.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.secondary))
+                    .foregroundStyle(r.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.perchSecondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)

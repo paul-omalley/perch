@@ -75,6 +75,12 @@ public static class PointerConfig
     public static ZoomToolsSettings ZoomTools(AppConfig c) => c.GetSection<ZoomToolsSettings>(ZoomToolsSection) ?? new ZoomToolsSettings();
     public static void UpdateZoomTools(AppConfig c, Action<ZoomToolsSettings> change) { var z = ZoomTools(c); change(z); c.SetSection(ZoomToolsSection, z); }
 
+    public const string HomeSection = "home";
+
+    /// <summary>What Home shows (the Mac's global/home): the ordered quick action ids. The usual eight until the person changes them; a missing or odd section reads as the usual set.</summary>
+    public static HomeSettings Home(AppConfig c) => c.GetSection<HomeSettings>(HomeSection) ?? new HomeSettings();
+    public static void UpdateHome(AppConfig c, Action<HomeSettings> change) { var h = Home(c); change(h); c.SetSection(HomeSection, h); }
+
     public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
     public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
 

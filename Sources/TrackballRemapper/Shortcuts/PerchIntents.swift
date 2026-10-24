@@ -63,7 +63,7 @@ struct KeepAwakeOffIntent: AppIntent {
 
 struct SetPerchToolIntent: AppIntent {
     static let title: LocalizedStringResource = "Turn a Perch Tool On or Off"
-    static let description = IntentDescription("Switches one of Perch's presenting and pointer tools: Mirror, Focus Dim, Hide Desktop, Keystrokes, Key Caps, Keyboard Sound, the cursor ring, Cursor Wrap, Auto Hide Cursor, Spotlight or Keep Awake.", categoryName: "Perch")
+    static let description = IntentDescription("Switches one of Perch's presenting and pointer tools: Mirror, Focus Dim, Hide Desktop, Keystrokes, Key Caps, Keyboard Sound, the cursor ring, Cursor Wrap, Auto Hide Cursor, Find my pointer or Keep Awake.", categoryName: "Perch")
     static let openAppWhenRun = false
 
     @Parameter(title: "Tool") var tool: PerchFeature

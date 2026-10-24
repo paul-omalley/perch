@@ -49,11 +49,11 @@ struct VialStatusCard: View {
 
     @ViewBuilder private func stateLabel(_ vial: KeyboardBoard.VialState) -> some View {
         if !vial.lockRead {
-            Label("Checking…", systemImage: "questionmark.circle").foregroundStyle(.secondary)
+            Label("Checking…", systemImage: "questionmark.circle").foregroundStyle(.perchSecondary)
         } else if vial.isUnlocked {
             Label("Unlocked", systemImage: "lock.open").foregroundStyle(.green)
         } else {
-            Label("Locked", systemImage: "lock").foregroundStyle(.secondary)
+            Label("Locked", systemImage: "lock").foregroundStyle(.perchSecondary)
         }
     }
 
@@ -76,11 +76,11 @@ struct VialStatusCard: View {
                     if let left = battery.left { BatteryChip(name: "Left", percent: left) }
                     if let right = battery.right { BatteryChip(name: "Right", percent: right) }
                 } else {
-                    Label("Battery: not reported", systemImage: "battery.0percent").foregroundStyle(.secondary)
+                    Label("Battery: not reported", systemImage: "battery.0percent").foregroundStyle(.perchSecondary)
                 }
             }
             if let caps = board.ergohavenCapabilities, !caps.names.isEmpty {
-                Text("Firmware extras: " + caps.names.joined(separator: ", ")).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text("Firmware extras: " + caps.names.joined(separator: ", ")).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(2)
             }
             Spacer()
         }

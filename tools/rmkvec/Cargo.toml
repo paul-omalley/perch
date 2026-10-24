@@ -1,0 +1,8 @@
+[package]
+name = "rmkvec"
+version = "0.1.0"
+edition = "2021"
+[dependencies]
+rmk-types = { path = "RMK_TYPES_PATH", default-features = false }
+postcard = { version = "1", features = ["experimental-derive"] }
+serde = { version = "1", default-features = false, features = ["derive"] }

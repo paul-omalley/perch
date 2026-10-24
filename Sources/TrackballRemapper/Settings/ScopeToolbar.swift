@@ -55,7 +55,7 @@ struct ScopeMenus: View {
             }
             if let id = store.scope.app {
                 Divider()
-                Button("Remove \(store.appName(id)) Profile…", role: .destructive) { store.confirmRemoveApp = true }
+                Button("Remove \(store.appName(id)) Profile", role: .destructive) { store.removeAppProfileWithUndo(id) }
             }
         } label: {
             HStack(spacing: 5) { Image(systemName: "app.dashed"); Text(store.scope.app.map(store.appName) ?? "All Apps") }

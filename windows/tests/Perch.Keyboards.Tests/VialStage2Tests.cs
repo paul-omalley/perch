@@ -247,7 +247,7 @@ public class VialErgohavenTests
         Assert.Equal((2, 3, 5), (found[1].Layer, found[1].Row, found[1].Col));
         Assert.Equal(new byte[] { 1, 2, 3 }, found[1].Payload);
         Assert.Empty(kb.Writes);
-        Assert.Equal(new byte[] { 0x08, 0xE8, 0x04, 0x34, 0x12 }, VialErgohaven.RequestKeyActionScan(0x1234).Take(5));
+        Assert.Equal(new byte[] { 0x08, 0xE8, 0x04, 0x01, 0x34, 0x12 }, VialErgohaven.RequestKeyActionScan(0x1234).Take(6));      // version in byte 3, cursor from byte 4
         Assert.Equal(new byte[] { 0x08, 0xE8, 0x03, 1, 2, 3, 4 }, VialErgohaven.RequestKeyAction(2, 3, 4).Take(7));
         Assert.Contains("3 bytes", VialErgohaven.Describe(new byte[] { 1, 2, 3 }));
     }
@@ -255,7 +255,7 @@ public class VialErgohavenTests
     [Fact]
     public void AKeyActionReplyHasStatusLengthAndPayload()
     {
-        var r = new byte[32]; r[0] = 8; r[1] = 0xE8; r[2] = 3; r[4] = 0; r[5] = 2; r[6] = 0xAA; r[7] = 0xBB;
+        var r = new byte[32]; r[0] = 8; r[1] = 0xE8; r[2] = 3; r[3] = 1; r[4] = 0; r[5] = 2; r[6] = 0xAA; r[7] = 0xBB;
         Assert.Equal(new byte[] { 0xAA, 0xBB }, VialErgohaven.ParseKeyAction(r));
         r[4] = 3;
         Assert.Null(VialErgohaven.ParseKeyAction(r));

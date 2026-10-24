@@ -29,7 +29,7 @@ struct MouseLookupApproval: View {
             Form {
                 Section {
                     LabeledContent("Confidence", value: result.confidence.capitalized)
-                    if !result.summary.isEmpty { Text(result.summary).foregroundStyle(.secondary) }
+                    if !result.summary.isEmpty { Text(result.summary).foregroundStyle(.perchSecondary) }
                     if result.confidence == "low" {
                         Label("Claude isn't sure which product this is. Check carefully before using any of it.", systemImage: "exclamationmark.triangle")
                             .foregroundStyle(.orange)
@@ -42,12 +42,12 @@ struct MouseLookupApproval: View {
 
                 Section("Name") {
                     if result.name.isEmpty {
-                        Text("No name found").foregroundStyle(.secondary)
+                        Text("No name found").foregroundStyle(.perchSecondary)
                     } else {
                         Toggle(isOn: $useName) {
                             VStack(alignment: .leading) {
                                 Text(result.name)
-                                if !result.maker.isEmpty { Text("by \(result.maker)").perchFont(.caption).foregroundStyle(.secondary) }
+                                if !result.maker.isEmpty { Text("by \(result.maker)").perchFont(.caption).foregroundStyle(.perchSecondary) }
                             }
                         }
                     }
@@ -55,15 +55,15 @@ struct MouseLookupApproval: View {
 
                 Section {
                     if result.images.isEmpty {
-                        Text("No photos found").foregroundStyle(.secondary)
+                        Text("No photos found").foregroundStyle(.perchSecondary)
                     } else {
                         ForEach(orderedImages, id: \.url) { image in
                             HStack(spacing: 12) {
                                 Button { chosenImage = (chosenImage == image.url) ? nil : image.url } label: {
                                     Image(systemName: chosenImage == image.url ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(chosenImage == image.url ? Color.accentColor : .secondary)
+                                        .foregroundStyle(chosenImage == image.url ? Color.accentColor : .perchSecondary)
                                 }
-                                .buttonStyle(.plain)
+                                .perchPress(radius: 8, scale: false)
                                 .disabled(thumbnails[image.url] == nil)
                                 thumbnail(for: image.url).frame(width: 110, height: 80)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -82,7 +82,7 @@ struct MouseLookupApproval: View {
                                         }
                                     }
                                     if !image.note.isEmpty { Text(image.note).perchFont(.caption) }
-                                    Text(image.page?.host ?? image.url.host ?? "").perchFont(.caption).foregroundStyle(.secondary)
+                                    Text(image.page?.host ?? image.url.host ?? "").perchFont(.caption).foregroundStyle(.perchSecondary)
                                     if let page = image.page { Link("Open source page", destination: page).perchFont(.caption) }
                                 }
                                 Spacer()
@@ -98,7 +98,7 @@ struct MouseLookupApproval: View {
 
                 Section("Button names") {
                     if !result.buttonNames.contains(where: { !$0.isEmpty }) {
-                        Text("No button names found").foregroundStyle(.secondary)
+                        Text("No button names found").foregroundStyle(.perchSecondary)
                     } else {
                         Toggle("Use these names", isOn: $useButtons)
                         ForEach(result.buttonNames.indices, id: \.self) { i in
@@ -129,7 +129,7 @@ struct MouseLookupApproval: View {
         if let data = thumbnails[url], let image = NSImage(data: data) {
             Image(nsImage: image).resizable().scaledToFit()
         } else if failed.contains(url) {
-            Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.secondary)
+            Image(systemName: "photo.badge.exclamationmark").foregroundStyle(.perchSecondary)
         } else {
             ProgressView()
         }

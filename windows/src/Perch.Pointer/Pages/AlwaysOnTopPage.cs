@@ -87,14 +87,14 @@ internal sealed class AlwaysOnTopPage : PresentingPageBase
                     W(x => { x.AlwaysOnTopKeyCode = code; x.AlwaysOnTopModifiers = mods.ToList(); });
                     CommitNow();
                     ShowProblemSoon();
-                })),
+                })).Anchor("pin.shortcut"),
             problemHost);
         RefreshProblem();
 
         yield return Ui.Section("Look", "The border and the see-through look change pinned windows as they are pinned, and are undone when a window is let go.",
             Ui.ToggleRow("Draw a border around pinned windows", "A thin coloured line that follows the window, so you can tell which one is pinned.", s.PinBorder, v => W(x => x.PinBorder = v, rebuild: true)),
             s.PinBorder ? EffectsPage.ColourRow("Border colour", "A hex colour such as #0A84FF.", s.PinBorderColor, hex => W(x => x.PinBorderColor.TrySetHex(hex))) : new Grid(),
-            PageRows.Slider("See-through", "100% is solid. A lower number lets what is behind the pinned window show through.", 30, 100, Math.Round(Math.Clamp(s.PinOpacity, 0.3, 1) * 100), v => W(x => x.PinOpacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5),
+            PageRows.Slider("See-through", "100% is solid. A lower number lets what is behind the pinned window show through.", 30, 100, Math.Round(Math.Clamp(s.PinOpacity, 0.3, 1) * 100), v => W(x => x.PinOpacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5).Anchor("pin.opacity"),
             Ui.ToggleRow("Let clicks go through pinned windows", "Clicks land on whatever is under the pinned window, so you can read it without it getting in the way. Use the shortcut or Unpin to get it back; you cannot click it while this is on.", s.PinClickThrough, v => W(x => x.PinClickThrough = v)));
     }
 

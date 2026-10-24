@@ -30,18 +30,17 @@ struct CursorRingSections: View {
     var body: some View {
         Group {
             Section {
-                RingPreview(settings: ring).frame(height: 170).clipShape(RoundedRectangle(cornerRadius: 10))
-                    .accessibilityHidden(true)
-                Text("Move the pointer over the preview and click with each button to see how the ring reacts. The settings below change it as you go.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                Text("The preview at the foot of this page is the real ring and changes as you do. Move the pointer over it and click with each button to see how the ring reacts; left alone, it presses by itself now and then.")
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 Toggle("Show the ring around the pointer at all times", isOn: binding(\.alwaysOn))
+                    .searchAnchor("ring.always-on")
                 Text(ring.alwaysOn ? "The ring is on all the time, so it is not one of the effects that take turns when you double press. Turn this off to put it back in the cycle." : "Off: the ring only appears when it is the effect you have chosen. Turn this on to keep it permanently, as a separate thing from the effects.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 LabeledContent("Shortcut to turn it on and off") {
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
                 Text("It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             } header: {
                 Text("Cursor Ring (the same on every device)")
             }
@@ -56,15 +55,16 @@ struct CursorRingSections: View {
                     Text("Solid").tag(RingStyle.solid); Text("Dashed").tag(RingStyle.dashed)
                 }
                 .pickerStyle(.segmented)
-                HStack { SliderRow(title: "Size", value: binding(\.diameter), range: 20...160, step: 1, format: "%.0f pt"); presetMenu("Presets", RingSettings.sizePresets, \.diameter) }
-                HStack { SliderRow(title: "Border weight", value: binding(\.thickness), range: 1...24, step: 0.5, format: "%.1f pt"); presetMenu("Presets", RingSettings.weightPresets, \.thickness) }
-                HStack { SliderRow(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt", unit: "pt"); presetMenu("Presets", RingSettings.glowPresets, \.glow) }
-                SliderRow(title: "Opacity", value: percent(\.opacity), range: 10...100, step: 5, format: "%.0f%%")
+                HStack { SliderRow(title: "Size", value: binding(\.diameter), range: 20...160, step: 1, format: "%.0f pt", anchor: "ring.size", defaultValue: RingSettings().diameter); presetMenu("Presets", RingSettings.sizePresets, \.diameter) }
+                HStack { SliderRow(title: "Border weight", value: binding(\.thickness), range: 1...24, step: 0.5, format: "%.1f pt", anchor: "ring.thickness", defaultValue: RingSettings().thickness); presetMenu("Presets", RingSettings.weightPresets, \.thickness) }
+                HStack { SliderRow(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt", unit: "pt", anchor: "ring.glow", defaultValue: RingSettings().glow); presetMenu("Presets", RingSettings.glowPresets, \.glow) }
+                SliderRow(title: "Opacity", value: percent(\.opacity), range: 10...100, step: 5, format: "%.0f%%", defaultValue: RingSettings().opacity * 100)
                 SliderRow(title: "Tint inside the ring", value: percent(\.fill), range: 0...50, step: 1, format: "%.0f%%")
             }
 
             Section("Ring colour") {
                 Toggle("Use the system accent colour", isOn: binding(\.useAccent))
+                    .searchAnchor("ring.colour")
                 if !ring.useAccent { ColorPicker("Ring colour", selection: colour(\.color), supportsOpacity: false) }
                 Toggle("A different colour for the left button", isOn: binding(\.leftClickColorEnabled))
                 if ring.leftClickColorEnabled { ColorPicker("Left button colour", selection: colour(\.leftClickColor), supportsOpacity: false) }
@@ -77,6 +77,7 @@ struct CursorRingSections: View {
                     Text("Shrink").tag(ClickBehavior.shrink); Text("Grow").tag(ClickBehavior.grow); Text("Nothing").tag(ClickBehavior.none)
                 }
                 .pickerStyle(.segmented)
+                .searchAnchor("ring.clicks")
                 if ring.clickBehavior == .shrink {
                     SliderRow(title: "Shrinks to", value: percent(\.pressedScale), range: 40...100, step: 5, format: "%.0f%%")
                 }
@@ -89,6 +90,7 @@ struct CursorRingSections: View {
                     Text("Never").tag(HideBehavior.never); Text("When the pointer rests").tag(HideBehavior.whenResting)
                     Text("While the pointer moves").tag(HideBehavior.whenMoving)
                 }
+                .searchAnchor("ring.hide")
                 Picker("Beg for attention while the pointer rests", selection: binding(\.attention)) {
                     Text("Never").tag(AttentionBehavior.never); Text("Sometimes").tag(AttentionBehavior.sometimes); Text("Often").tag(AttentionBehavior.often)
                 }
@@ -100,12 +102,13 @@ struct CursorRingSections: View {
 
             Section {
                 Toggle("Magnify while a key is held", isOn: binding(\.magnifierEnabled))
+                    .searchAnchor("ring.magnifier")
                 if ring.magnifierEnabled {
                     Picker("Hold", selection: binding(\.magnifierKey)) {
                         ForEach(MagnifierKey.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
                     Text("Any mouse button or key can open it too: in a device's Buttons page, choose \"Cursor ring magnifier\" for it, held or as a toggle. The cursor ring effect (Effects tab) opens this same lens.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     HStack { SliderRow(title: "Lens size", value: binding(\.magnifierLength), range: 120...700, step: 10, format: "%.0f pt"); presetMenu("Presets", [("Small", 200), ("Medium", 310), ("Large", 440)], \.magnifierLength) }
                     HStack { SliderRow(title: "Zoom", value: binding(\.magnifierScale), range: 1.25...8, step: 0.25, format: "%.2fx"); presetMenu("Presets", RingSettings.scalePresets, \.magnifierScale) }
                     Picker("Picture", selection: binding(\.magnifierQuality)) {
@@ -138,6 +141,10 @@ struct RingPreview: NSViewRepresentable {
 final class RingPreviewView: NSView {
     private let graphics: RingGraphics
     private var centre: CGPoint?
+    /// While nobody is pointing at it the ring presses by itself now and then (left, then right), so the click settings can be seen without a mouse.
+    private var demoTimer: Timer?
+    private var demoRight = false
+    private var hovering = false
 
     init(settings: RingSettings) {
         var shown = settings; shown.alwaysOn = true
@@ -148,6 +155,22 @@ final class RingPreviewView: NSView {
         layer?.backgroundColor = CGColor(gray: 0.13, alpha: 1)
         layer?.addSublayer(graphics.root)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil))
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            demoTimer = Timer.scheduledTimer(withTimeInterval: 2.6, repeats: true) { [weak self] _ in self?.demoPress() }
+        }
+    }
+
+    deinit { demoTimer?.invalidate() }
+
+    private func demoPress() {
+        guard !hovering, window != nil else { return }
+        let right = demoRight
+        demoRight.toggle()
+        graphics.setButtons(left: !right, right: right)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [weak self] in
+            guard let self, !self.hovering else { return }
+            self.graphics.setButtons(left: false, right: false)
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not used") }
@@ -173,8 +196,8 @@ final class RingPreviewView: NSView {
     override func mouseMoved(with event: NSEvent) { follow(event) }
     override func mouseDragged(with event: NSEvent) { follow(event) }
     override func rightMouseDragged(with event: NSEvent) { follow(event) }
-    override func mouseEntered(with event: NSEvent) { follow(event) }
-    override func mouseExited(with event: NSEvent) { centre = nil; needsLayout = true; graphics.setButtons(left: false, right: false) }
+    override func mouseEntered(with event: NSEvent) { hovering = true; graphics.setButtons(left: false, right: false); follow(event) }
+    override func mouseExited(with event: NSEvent) { hovering = false; centre = nil; needsLayout = true; graphics.setButtons(left: false, right: false) }
     override func mouseDown(with event: NSEvent) { follow(event); graphics.setButtons(left: true, right: NSEvent.pressedMouseButtons & 2 != 0) }
     override func mouseUp(with event: NSEvent) { graphics.setButtons(left: false, right: NSEvent.pressedMouseButtons & 2 != 0) }
     override func rightMouseDown(with event: NSEvent) { follow(event); graphics.setButtons(left: NSEvent.pressedMouseButtons & 1 != 0, right: true) }

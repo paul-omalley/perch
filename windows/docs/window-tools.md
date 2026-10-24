@@ -89,3 +89,9 @@ close anything. Exit code 0: all passed; 1: a check failed; 2: the report could 
 
 Not tested automatically (needs a real Windows desktop): the `SetWindowPos` calls, the border overlay following a window, see-through
 and click-through, launching and waiting for windows, and the dialog and pages.
+
+
+## Workspaces and the design pass
+
+Deleting a workspace, taking an app out of one (the cross on its row, or unticking in Redesign) and the like act at once and offer Undo for ten seconds (`ConfigEdits` and `ConfigUndo` in `Perch.Pointer.Core`; Undo puts the whole `workspaces` list back as it was). Apps and workspaces are put in order by dragging the handle at the left of a row (a "Change the order" group at the top lists the workspaces); there are no arrow buttons, and `Alt+Up` / `Alt+Down` on a handle move it. While a workspace runs its Run button is a spinner. Home's quick actions can include one tile per workspace (`workspace:<id>`; a tile whose workspace has been deleted stops showing).
+Check on a PC: drag an app in a workspace and Run it: the order is the new one; delete a workspace and Undo from the toast within ten seconds, then check Home's tile came back; drop a row with a flick and see it settle with a small overshoot.

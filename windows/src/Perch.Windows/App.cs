@@ -57,6 +57,7 @@ internal sealed class App : Application
     {
         AppearanceSettings.Load();
         AppearanceSettings.Apply();
+        Perch.Platform.Ui.PerchTheme.Install();          // the design tokens (docs/design-system.md), light and dark, following the theme from here on
 
         // Teach the action planner the kinds the features own before anything is resolved (a plan resolved earlier would be cached as "not available").
         Perch.Logitech.Core.LogitechRegistration.RegisterKinds();

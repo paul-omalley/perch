@@ -326,7 +326,10 @@ public class PointerToolsLogicTests
         Assert.Null(Automation.Problem(new AutomationInvocation("mouse-jump.show")));
         Assert.Equal("Cursor Wrap on", Automation.Info("cursor-wrap.on")!.Title);
         Assert.Equal("Auto Hide Cursor on or off", Automation.Info("auto-hide-cursor.toggle")!.Title);
-        Assert.Equal("Show the spotlight", Automation.Info("spotlight.show")!.Title);
+        // The double-tap spotlight is called Find my pointer on screen (the Mac's words); the command ids keep "spotlight".
+        Assert.Equal("Find my pointer now", Automation.Info("spotlight.show")!.Title);
+        Assert.Equal("Find my pointer on", Automation.Info("spotlight.on")!.Title);
+        Assert.Equal("Find my pointer on or off", Automation.Info("spotlight.toggle")!.Title);
     }
 
     [Fact]

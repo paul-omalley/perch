@@ -231,6 +231,7 @@ internal sealed class MacrosPage : PerchPage
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             Grid.SetColumn(left, 0); Grid.SetColumn(buttons, 1);
             g.Children.Add(left); g.Children.Add(buttons);
+            Ui.StackWhenNarrow(g, left, buttons);
             if (!string.IsNullOrEmpty(id)) rows[id] = ui;
             return g;
         }
@@ -317,18 +318,26 @@ internal sealed class MacrosPage : PerchPage
             Render();
         }
 
+        /// <summary>
+        /// Deletes the macro at once and offers Undo for ten seconds, which puts the whole macro list back as it was. A binding that played it stays and
+        /// shows "Macro not found" until another is picked (or the macro is back), so only the list changes.
+        /// </summary>
         private void DeleteMacro(string id)
         {
             var m = MacroStore.Find(macros, id);
             if (m == null) return;
             var n = uses.GetValueOrDefault(id);
-            var extra = n == 0 ? "" : $"\n\n{(n == 1 ? "One binding uses" : $"{n} bindings use")} it and will do nothing until you pick another macro.";
-            var answer = System.Windows.MessageBox.Show($"Delete the macro \"{MacroStore.DisplayName(m)}\"?{extra}", "Delete macro", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
-            if (answer != System.Windows.MessageBoxResult.Yes) return;
+            var name = MacroStore.DisplayName(m);
+            System.Text.Json.JsonElement? before = host.Config.Extra != null && host.Config.Extra.TryGetValue(MacroStore.Section, out var section) ? section.Clone() : null;
             rt.Stop(id);
             if (!Write(list => list.RemoveAll(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)))) return;
             if (string.Equals(selectedId, id, StringComparison.OrdinalIgnoreCase)) { selectedId = null; editing = null; }
             Render();
+            UndoableEdit.Offer(host, n == 0 ? $"Deleted {name}" : $"Deleted {name}, used by {n}", back =>
+            {
+                if (before is { } was) { back.Extra ??= new Dictionary<string, System.Text.Json.JsonElement>(); back.Extra[MacroStore.Section] = was; }
+                else back.Extra?.Remove(MacroStore.Section);
+            });
         }
 
         /// <summary>Change the macros on a copy of the config and hand it to the host. Returns false (and says why) if that failed.</summary>
@@ -447,18 +456,35 @@ internal sealed class MacrosPage : PerchPage
 
         // ---- steps
 
+        private readonly Dictionary<MacroStep, TextBlock> numbers = new();
+
         private void RenderSteps()
         {
             if (stepsHost == null || editing == null) return;
             stepsHost.Children.Clear();
+            numbers.Clear();
             if (editing.Steps.Count == 0)
                 stepsHost.Children.Add(Ui.Text("No steps yet. Use Add step, or press Record and type the keys.", 13, secondary: true).WithMargin(0, 4, 0, 4));
-            for (var i = 0; i < editing.Steps.Count; i++)
+            else
             {
-                if (i > 0) stepsHost.Children.Add(Ui.Divider());
-                stepsHost.Children.Add(StepRow(i));
+                // Drag the handle on a step to put the steps in order. A step is the same step before and after a move (its row is looked up by the step, not by a number).
+                var column = new ReorderableColumn<MacroStep>(editing.Steps.ToList(), StepRow, StepName, MoveStep);
+                stepsHost.Children.Add(column);
             }
             if (stepCount != null) stepCount.Text = $"{editing.Steps.Count} of {MacroLimits.MaxSteps} steps";
+        }
+
+        private static string StepName(MacroStep s) => string.IsNullOrEmpty(s.Type) ? "step" : StepTypes.Title(s.Type!) + " step";
+
+        /// <summary>A step was dropped in a new place: one change to the macro, one save.</summary>
+        private void MoveStep(int from, int to)
+        {
+            var e = editing;
+            if (e == null || from < 0 || from >= e.Steps.Count || to < 0 || to >= e.Steps.Count || from == to) return;
+            var step = e.Steps[from];
+            e.Steps.RemoveAt(from); e.Steps.Insert(to, step);
+            Commit();
+            for (var i = 0; i < e.Steps.Count; i++) if (numbers.TryGetValue(e.Steps[i], out var number)) number.Text = (i + 1).ToString(CultureInfo.InvariantCulture);
         }
 
         private void Later(Action a) => body.Dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() => { if (!disposed) a(); }));
@@ -499,18 +525,21 @@ internal sealed class MacrosPage : PerchPage
             return b;
         }
 
-        private FrameworkElement StepRow(int i)
+        private FrameworkElement StepRow(MacroStep s)
         {
             var e = editing!;
-            var s = e.Steps[i];
+            int Index() => e.Steps.IndexOf(s);
             var g = new Grid { Margin = new Thickness(0, 4, 0, 4) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var number = Ui.Caption((i + 1).ToString(CultureInfo.InvariantCulture));
+            var number = Ui.Caption((Index() + 1).ToString(CultureInfo.InvariantCulture));
             number.VerticalAlignment = VerticalAlignment.Center;
+            numbers[s] = number;
             Grid.SetColumn(number, 0);
 
             // The step type. An unknown type (from a newer version) is shown as it is and kept until another type is chosen.
@@ -526,7 +555,7 @@ internal sealed class MacrosPage : PerchPage
                 var k = typeBox.SelectedIndex;
                 if (k < 0 || k >= known.Count || known[k] == s.Type) return;
                 var type = known[k];
-                Later(() => { e.Steps[i] = MacroStep.Default(type); Commit(); RenderSteps(); });
+                Later(() => { var at = Index(); if (at < 0) return; e.Steps[at] = MacroStep.Default(type); Commit(); RenderSteps(); });
             };
             Grid.SetColumn(typeBox, 1);
 
@@ -541,24 +570,25 @@ internal sealed class MacrosPage : PerchPage
             }
             Grid.SetColumn(fields, 2);
 
+            // Moving a step is by its handle (drag, or Alt+Up and Alt+Down, or its menu): no arrow buttons here.
             var tools = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            tools.Children.Add(IconButton(SymbolRegular.ArrowUp24, "Move up", () => Move(i, i - 1), i > 0));
-            tools.Children.Add(IconButton(SymbolRegular.ArrowDown24, "Move down", () => Move(i, i + 1), i < e.Steps.Count - 1));
-            tools.Children.Add(AddStepButton(() => i + 1, "", iconOnly: true));
-            tools.Children.Add(IconButton(SymbolRegular.Delete24, "Delete this step", () => { e.Steps.RemoveAt(i); Commit(); RenderSteps(); }));
+            tools.Children.Add(AddStepButton(() => Index() + 1, "", iconOnly: true));
+            tools.Children.Add(IconButton(SymbolRegular.Delete24, "Delete this step", () => { var at = Index(); if (at >= 0) e.Steps.RemoveAt(at); Commit(); RenderSteps(); }));
             Grid.SetColumn(tools, 3);
 
             g.Children.Add(number); g.Children.Add(typeBox); g.Children.Add(fields); g.Children.Add(tools);
-            return g;
-        }
 
-        private void Move(int from, int to)
-        {
-            var e = editing!;
-            if (to < 0 || to >= e.Steps.Count) return;
-            (e.Steps[from], e.Steps[to]) = (e.Steps[to], e.Steps[from]);
-            Commit();
-            RenderSteps();
+            // In a narrow window the fields drop under the type, using the whole width.
+            var stacked = false;
+            g.SizeChanged += (_, args) =>
+            {
+                var narrow = args.NewSize.Width > 0 && args.NewSize.Width < Perch.Core.Design.ResponsiveLayout.MacroStepStackBelow;
+                if (narrow == stacked) return;
+                stacked = narrow;
+                if (narrow) { Grid.SetRow(fields, 1); Grid.SetColumn(fields, 1); Grid.SetColumnSpan(fields, 3); fields.Margin = new Thickness(0, 6, 0, 0); }
+                else { Grid.SetRow(fields, 0); Grid.SetColumn(fields, 2); Grid.SetColumnSpan(fields, 1); fields.Margin = new Thickness(0); }
+            };
+            return g;
         }
 
         private FrameworkElement Fields(MacroStep s)

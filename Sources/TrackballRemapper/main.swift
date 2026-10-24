@@ -260,6 +260,13 @@ if let i = CommandLine.arguments.firstIndex(of: "--vial-check"), i + 1 < Command
     RunLoop.main.run()
 }
 
+// --native-check <prefix>: drive the real keyboard code against a pretend Velvet and write <prefix>-report.txt. No hardware is touched (testing).
+// Needs PERCH_REGISTRY_DIR (a scratch folder) and, to find the fixtures, PERCH_DEMO_VELVET (the source folder).
+if let i = CommandLine.arguments.firstIndex(of: "--native-check"), i + 1 < CommandLine.arguments.count {
+    MainActor.assumeIsolated { _ = NSApplication.shared; NativeCheck.start(prefix: CommandLine.arguments[i + 1]) }
+    RunLoop.main.run()
+}
+
 // --system-action <name>: run one catalogue system action and exit (testing).
 if let i = CommandLine.arguments.firstIndex(of: "--system-action"), i + 1 < CommandLine.arguments.count {
     MainActor.assumeIsolated {
@@ -325,6 +332,10 @@ MainActor.assumeIsolated {
         if name == "backup" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialBackup = true }
         if name == "macros" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialMacros = true }
         if name == "home" || name == "devices" { SettingsNavigation.initialDevice = nil }
+        if name == "pointer" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPointer = true }
+        if name == "wheel" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialWheel = true }
+        if name == "automation" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialAutomation = true }
+        if name == "effects-all" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialEffects = true }
         if name == "keytester" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeyTester = true }
         if name == "typingtest" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialTypingTest = true }
         if name == "keystrokes" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeystrokes = true }

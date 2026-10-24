@@ -59,6 +59,7 @@ internal static class KeyboardUi
             BorderThickness = new Thickness(1);
             Cursor = Cursors.Hand;
             Focusable = true; KeyboardNavigation.SetIsTabStop(this, true);
+            this.Attach();                    // dims on the press, and shows the accent ring for the keyboard
             MouseLeftButtonUp += (_, e) => { Activated?.Invoke(); e.Handled = true; };
             KeyDown += (_, e) => { if (e.Key is Key.Enter or Key.Space) { Activated?.Invoke(); e.Handled = true; } };
             main.FontSize = Math.Max(9, unit * 0.27);
@@ -104,6 +105,8 @@ internal static class KeyboardUi
         public IReadOnlySet<(int Row, int Col)>? Highlight { get; set; }
         /// <summary>A fill for a key, or null for its usual one.</summary>
         public Func<ViaKey, Brush?>? Paint { get; set; }
+        /// <summary>A tooltip for a key (what it does, in words), or null for none.</summary>
+        public Func<ViaKey, string?>? Tip { get; set; }
 
         public KeyboardCanvas(IReadOnlyList<ViaKey> keys, Func<ViaKey, KeyLabel?> label, Action<ViaKey> onSelect, double maxWidth = 700, double maxHeight = 300)
         {
@@ -133,6 +136,7 @@ internal static class KeyboardUi
             {
                 var l = label(key);
                 cap.FillOverride = Paint?.Invoke(key);
+                cap.ToolTip = Tip?.Invoke(key);
                 var hold = Highlight?.Contains((key.Row, key.Col)) == true;
                 cap.Apply(l, Selection is { } s && s.Row == key.Row && s.Col == key.Col, hold);
                 System.Windows.Automation.AutomationProperties.SetName(cap, (hold ? "Unlock key, " : "") + (l == null ? "Key" : $"Key {l.Main}"));
@@ -159,9 +163,11 @@ internal static class KeyboardUi
         private readonly StackPanel list = new();
         private readonly TextBox search = new() { PlaceholderText = "Search keys (for example volume, ctrl, F5)" };
 
-        public KeycodePicker(IReadOnlyList<KeycodeGroup> groups, Action<ushort> choose, bool builders = true, bool hex = true, double maxHeight = 340, KeyNaming naming = KeyNaming.Windows)
+        private readonly int layerCount;
+
+        public KeycodePicker(IReadOnlyList<KeycodeGroup> groups, Action<ushort> choose, bool builders = true, bool hex = true, double maxHeight = 340, KeyNaming naming = KeyNaming.Windows, int layerCount = 0)
         {
-            this.groups = groups; this.choose = choose; this.naming = naming;
+            this.groups = groups; this.choose = choose; this.naming = naming; this.layerCount = layerCount;
             Children.Add(search);
             var scroll = new ScrollViewer { Content = list, MaxHeight = maxHeight, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0, 10, 0, 0) };
             Children.Add(scroll);
@@ -222,6 +228,20 @@ internal static class KeyboardUi
                 if (combo.SelectedIndex >= 0 && (mods & ~KeyMods.Right) != 0) choose(QmkKeycode.ModTap((ushort)keys[combo.SelectedIndex].Code, mods));
             }, "A key that types the key when tapped and acts as the modifier when held"));
             box.Children.Add(buttons);
+            if (layerCount > 1)
+            {
+                // Layer-tap: hold for a layer, tap for the key chosen above (QMK's LT; its layers go up to 15 and its key must be a basic one).
+                var layer = new ComboBox { MinWidth = 100, Margin = new Thickness(0, 0, 10, 6) };
+                for (var l = 0; l < Math.Min(layerCount, 16); l++) layer.Items.Add($"Layer {l}");
+                layer.SelectedIndex = Math.Min(1, layer.Items.Count - 1);
+                var lt = new WrapPanel();
+                lt.Children.Add(layer);
+                lt.Children.Add(Small("Tap for the key, hold for the layer", () =>
+                {
+                    if (combo.SelectedIndex >= 0 && layer.SelectedIndex >= 0) choose(QmkKeycode.LayerTap((ushort)keys[combo.SelectedIndex].Code, layer.SelectedIndex));
+                }, "A key that types the key above when tapped and turns the chosen layer on while it is held"));
+                box.Children.Add(lt);
+            }
             return box;
         }
 

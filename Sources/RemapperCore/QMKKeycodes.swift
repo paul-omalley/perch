@@ -290,6 +290,10 @@ public enum QMKKeycode {
         ]))
         g.append(Group(title: "Letters", items: items(basicNames, (0x04...0x1D).map(UInt16.init))))
         g.append(Group(title: "Numbers and symbols", items: items(basicNames, (0x1E...0x27).map(UInt16.init) + [0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38])))
+        // The characters Shift gives on a US layout, as one key each (Shift with the key under them), as QMK's own table has them.
+        let shifted: [(UInt16, String)] = [(0x1E, "!"), (0x1F, "@"), (0x20, "#"), (0x21, "$"), (0x22, "%"), (0x23, "^"), (0x24, "&"), (0x25, "*"), (0x26, "("), (0x27, ")"),
+                                           (0x2D, "_"), (0x2E, "+"), (0x2F, "{"), (0x30, "}"), (0x31, "|"), (0x33, ":"), (0x34, "\""), (0x35, "~"), (0x36, "<"), (0x37, ">"), (0x38, "?")]
+        g.append(Group(title: "Shifted symbols", items: shifted.map { Item(code: 0x0200 | $0.0, label: $0.1, detail: "Shift with \(basicNames[$0.0]?.1.lowercased() ?? "the key"): types \($0.1) on a US layout") }))
         g.append(Group(title: "Editing", items: items(basicNames, [0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x39, 0x49, 0x4C, 0x65])))
         g.append(Group(title: "Navigation", items: items(basicNames, [0x4A, 0x4B, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x46, 0x47, 0x48])))
         g.append(Group(title: "Function keys", items: items(basicNames, (0x3A...0x45).map(UInt16.init) + (0x68...0x73).map(UInt16.init))))

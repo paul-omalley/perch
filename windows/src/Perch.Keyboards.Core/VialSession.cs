@@ -120,16 +120,117 @@ public sealed class VialSession
     {
         var found = new List<ErgohavenNativeAction>();
         var cursor = 0;
-        while (found.Count < limit)
+        var end = ushort.MaxValue;
+        while (found.Count < limit && cursor <= end)
         {
-            var scan = VialErgohaven.ParseScan(via.Send(VialErgohaven.RequestKeyActionScan(cursor), 500, 1));
+            var scan = VialErgohaven.ParseScan(via.Send(VialErgohaven.RequestKeyActionScan(cursor), 500, 1), cursor);
             if (scan is not { } s || s.End) break;
             var (layer, row, col) = VialErgohaven.Position(s.FlatIndex, rows, cols);
             found.Add(new ErgohavenNativeAction(layer, row, col, s.Payload));
-            if (s.FlatIndex < cursor) break;       // a cursor that does not move on would loop for ever
+            cursor = s.FlatIndex + 1;     // the parser has refused an index below the cursor, so this always moves on
+        }
+        return found;
+    }
+
+    /// <summary>The native action's bytes at one position (a read), or null with the reason in <paramref name="problem"/>.</summary>
+    public byte[]? ReadNativeAt(int layer, int row, int col, out string? problem)
+    {
+        problem = null;
+        var reply = via.Send(VialErgohaven.RequestKeyAction(layer, row, col), 500, 1);
+        if (reply == null) { problem = "The keyboard did not answer."; return null; }
+        var payload = VialErgohaven.ParseKeyAction(reply);
+        if (payload == null) problem = VialErgohaven.GetStatus(reply, VialErgohaven.SubKeyActionGet) is { } st ? VialErgohaven.StatusText((int)st) : "The keyboard's answer was not understood.";
+        return payload;
+    }
+
+    /// <summary>Does the firmware hold a native action at exactly this position? A read through the scan (so it is false for a plain key). Null if the keyboard did not answer.</summary>
+    public bool? HasNativeAction(int layer, int row, int col, int rows, int cols)
+    {
+        var flat = VialErgohaven.FlatIndex(layer, row, col, rows, cols);
+        var reply = via.Send(VialErgohaven.RequestKeyActionScan(flat), 500, 1);
+        if (reply == null) return null;
+        var scan = VialErgohaven.ParseScan(reply, flat);
+        if (scan is not { } s) return null;
+        return !s.End && s.FlatIndex == flat;
+    }
+
+    /// <summary>
+    /// WRITE. Set the native action at one position, then read it back and compare the bytes. Nothing is sent while <see cref="Refusal"/> says no, or if the payload
+    /// does not fit a frame. Returns the reason in words when it did not work.
+    /// </summary>
+    public WriteResult WriteNativeAction(int layer, int row, int col, byte[] payload)
+    {
+        if (Refusal?.Invoke() is { } refused) return WriteResult.Failure(refused);
+        if (payload.Length == 0 || payload.Length > VialErgohaven.MaxPayload) return WriteResult.Failure($"That action is {payload.Length} bytes, and a key can take at most {VialErgohaven.MaxPayload}.");
+        var reply = via.Send(VialErgohaven.RequestSetKeyAction(layer, row, col, payload), 700, 1);
+        if (reply == null) return WriteResult.Failure("The keyboard did not answer.");
+        if (VialErgohaven.ParseStatus(reply, VialErgohaven.SubKeyActionGet) is not { } status) return WriteResult.Failure("The keyboard's answer was not understood.");
+        if (status != VialErgohaven.NativeStatus.Ok) return WriteResult.Failure("The keyboard refused: " + VialErgohaven.StatusText((int)status) + ".");
+        var back = ReadNativeAt(layer, row, col, out var why);
+        if (back == null) return WriteResult.Failure("The keyboard took the change but would not say what the key is now (" + why + ").");
+        return back.AsSpan().SequenceEqual(payload) ? WriteResult.Success()
+            : WriteResult.Failure("The keyboard took the change but reads the key back as " + RmkLabels.NameFor(back) + ".");
+    }
+
+    // ---- dynamic native actions (combo outputs and morse actions) and combo layers
+
+    /// <summary>The dynamic native actions the firmware holds (a read). Flat indexes below <paramref name="comboCount"/> are combo outputs; the rest are four per morse entry.</summary>
+    public List<ErgohavenDynamicAction> ReadDynamicActions(int comboCount, int morseCount)
+    {
+        var found = new List<ErgohavenDynamicAction>();
+        var end = comboCount + morseCount * 4;
+        var cursor = 0;
+        while (cursor < end && found.Count < 512)
+        {
+            var scan = VialErgohaven.ParseScan(via.Send(VialErgohaven.RequestDynamicScan(cursor), 500, 1), cursor, VialErgohaven.SubDynamicScan);
+            if (scan is not { } s || s.End || s.FlatIndex >= end) break;
+            var (isCombo, index, field) = VialErgohaven.DynamicPosition(s.FlatIndex, comboCount);
+            found.Add(new ErgohavenDynamicAction(isCombo, index, field, s.Payload));
             cursor = s.FlatIndex + 1;
         }
         return found;
+    }
+
+    public byte[]? ReadDynamicAction(bool isCombo, int index, int field, out string? problem)
+    {
+        problem = null;
+        var reply = via.Send(VialErgohaven.RequestDynamicAction(isCombo ? VialErgohaven.KindComboOutput : VialErgohaven.KindMorse, index, field), 500, 1);
+        if (reply == null) { problem = "The keyboard did not answer."; return null; }
+        var payload = VialErgohaven.ParseGet(reply, VialErgohaven.SubDynamicGet);
+        if (payload == null) problem = VialErgohaven.GetStatus(reply, VialErgohaven.SubDynamicGet) is { } st ? VialErgohaven.StatusText((int)st) : "The keyboard's answer was not understood.";
+        return payload;
+    }
+
+    /// <summary>WRITE. Set a combo's native output, or one native action of a morse entry, then read it back and compare.</summary>
+    public WriteResult WriteDynamicAction(bool isCombo, int index, int field, byte[] payload)
+    {
+        if (Refusal?.Invoke() is { } refused) return WriteResult.Failure(refused);
+        if (payload.Length == 0 || payload.Length > VialErgohaven.MaxPayload) return WriteResult.Failure($"That action is {payload.Length} bytes, and a slot can take at most {VialErgohaven.MaxPayload}.");
+        var kind = isCombo ? VialErgohaven.KindComboOutput : VialErgohaven.KindMorse;
+        var reply = via.Send(VialErgohaven.RequestSetDynamicAction(kind, index, isCombo ? 0 : field, payload), 700, 1);
+        if (reply == null) return WriteResult.Failure("The keyboard did not answer.");
+        if (VialErgohaven.ParseStatus(reply, VialErgohaven.SubDynamicGet) is not { } status) return WriteResult.Failure("The keyboard's answer was not understood.");
+        if (status != VialErgohaven.NativeStatus.Ok) return WriteResult.Failure("The keyboard refused: " + VialErgohaven.StatusText((int)status) + ".");
+        var back = ReadDynamicAction(isCombo, index, isCombo ? 0 : field, out var why);
+        if (back == null) return WriteResult.Failure("The keyboard took the change but would not say what it holds now (" + why + ").");
+        return back.AsSpan().SequenceEqual(payload) ? WriteResult.Success()
+            : WriteResult.Failure("The keyboard took the change but reads it back as " + RmkLabels.NameFor(back) + ".");
+    }
+
+    /// <summary>The layer a combo is limited to (a read): (true, null) for every layer, (true, n) for layer n, (false, null) if the keyboard did not give a usable answer.</summary>
+    public (bool Ok, int? Layer) ReadComboLayer(int index) => VialErgohaven.ParseComboLayer(via.Send(VialErgohaven.RequestComboLayer(index), 500, 1), index);
+
+    /// <summary>WRITE. Limit a combo to one layer, or let it work on every layer (null), then read it back.</summary>
+    public WriteResult WriteComboLayer(int index, int? layer)
+    {
+        if (Refusal?.Invoke() is { } refused) return WriteResult.Failure(refused);
+        var reply = via.Send(VialErgohaven.RequestSetComboLayer(index, layer), 700, 1);
+        if (reply == null) return WriteResult.Failure("The keyboard did not answer.");
+        var (ok, _) = VialErgohaven.ParseComboLayer(reply, index);
+        if (!ok) return WriteResult.Failure("The keyboard did not accept that layer.");
+        var (readOk, now) = ReadComboLayer(index);
+        if (!readOk) return WriteResult.Failure("The keyboard took the change but would not say which layer the combo is on now.");
+        return now == layer ? WriteResult.Success() : WriteResult.Failure("The keyboard did not keep that layer.");
     }
 
     /// <summary>WRITE: begin an unlock. The firmware answers with the same layout as the poll; true if it answered at all.</summary>

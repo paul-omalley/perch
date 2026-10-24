@@ -93,7 +93,7 @@ struct HapticPatternGrid: View {
         VStack(alignment: .leading, spacing: 14) {
             ForEach(HapticPattern.Category.allCases, id: \.self) { category in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(category.title).perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
+                    Text(category.title).perchFont(.subheadline, .semibold).foregroundStyle(.perchSecondary)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
                         ForEach(HapticPattern.patterns(in: category)) { pattern in
                             HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id) { onPick(pattern.id) }
@@ -127,7 +127,7 @@ private struct HapticPatternCard: View {
                 HStack(spacing: 4) {
                     Text(pattern.title).perchFont(.callout).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text("\(pattern.id)").font(.caption2.monospacedDigit()).foregroundStyle(.tertiary)
+                    Text("\(pattern.id)").perchFont(.caption).monospacedDigit().foregroundStyle(.perchTertiary)
                 }
             }
             .padding(8)
@@ -139,7 +139,7 @@ private struct HapticPatternCard: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .perchPress(radius: 10)
         .help("\(pattern.suits)\n(Logitech's name: \(pattern.logiName))")
         .accessibilityLabel("\(pattern.title), pattern \(pattern.id)")
         .accessibilityHint(pattern.suits)
@@ -169,14 +169,14 @@ struct HapticPatternChooser: View {
                 }
                 VStack(alignment: .leading, spacing: 0) {
                     Text(pattern?.title ?? "Pattern \(waveform)")
-                    if let pattern { Text(pattern.suits).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2) }
+                    if let pattern { Text(pattern.suits).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(2) }
                 }
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").perchFont(.caption).foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .perchPress(radius: 10)
         .popover(isPresented: $showing, arrowEdge: .bottom) {
             ScrollView {
                 HapticPatternGrid(selection: waveform) { id in

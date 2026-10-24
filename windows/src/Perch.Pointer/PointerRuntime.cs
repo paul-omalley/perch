@@ -580,7 +580,7 @@ internal sealed class PointerRuntime
 
     public void ToggleCursorWrap() => ToggleTool(p => p.WrapEnabled, (p, v) => p.WrapEnabled = v, "Cursor Wrap");
     public void ToggleAutoHideCursor() => ToggleTool(p => p.HideEnabled, (p, v) => p.HideEnabled = v, "Auto Hide Cursor");
-    public void ToggleSpotlight() => ToggleTool(p => p.SpotlightEnabled, (p, v) => p.SpotlightEnabled = v, "Spotlight");
+    public void ToggleSpotlight() => ToggleTool(p => p.SpotlightEnabled, (p, v) => p.SpotlightEnabled = v, "Find my pointer");
 
     /// <summary>Play a few keys in a pack from the settings page.</summary>
     public void TryKeySound(KeystrokeSettings settings) => keystrokes.TrySound(settings);

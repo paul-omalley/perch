@@ -1,3 +1,4 @@
+using Perch.Platform.Ui;
 using Trigger = Perch.Core.Config.Trigger;
 using System.Windows;
 using System.Windows.Controls;
@@ -75,6 +76,7 @@ internal sealed class DeviceDiagram : Panel
                 RenderTransformOrigin = new Point(0.5, 0.5),
             };
             System.Windows.Automation.AutomationProperties.SetName(pin, p.Name);
+            pin.Attach();                      // dims on the press, and shows the accent ring for the keyboard
             var trigger = p.Trigger;
             pin.MouseLeftButtonUp += (_, _) => this.onPick(trigger);
             pin.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; this.onPick(trigger); } };

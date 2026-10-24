@@ -16,7 +16,7 @@ struct MatrixTesterPage: View {
             Form {
                 Section {
                     Label("The keyboard isn't connected over USB. Plug it in by cable (Bluetooth and the 2.4 GHz receiver don't carry its switch matrix) and its switches can be tested here. To test any keyboard, including this Mac's own, use Key Tester under Shared settings.",
-                          systemImage: "cable.connector").foregroundStyle(.secondary)
+                          systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -51,7 +51,7 @@ private struct BoardMatrixTester: View {
                     Button("Reset") { board.resetMatrix() }
                 }
                 Text("Press each key on the keyboard. A key shows orange while it is down and stays green once it has been pressed, so you can see which switches you have not tried. Perch only asks the keyboard which switches are down, about thirty times a second while this page is open; it changes nothing on the keyboard.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 HStack(spacing: 22) {
                     Label("\(board.matrix.downCount) down", systemImage: "hand.tap").monospacedDigit()
                     Label("\(seenKeys) of \(totalKeys) keys tried", systemImage: "checkmark.circle").monospacedDigit()
@@ -59,15 +59,15 @@ private struct BoardMatrixTester: View {
                 }
                 if let note = board.matrixNote { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                 else if board.writesAreLocked && board.matrix.answered && board.matrix.seen.isEmpty {
-                    Label("If nothing lights up while you press keys: Vial hides the switches while the keyboard is locked. Unlock it from the Keys page and try again.", systemImage: "lock").foregroundStyle(.secondary)
+                    Label("If nothing lights up while you press keys: Vial hides the switches while the keyboard is locked. Unlock it from the Keys page and try again.", systemImage: "lock").foregroundStyle(.perchSecondary)
                 }
                 KeyboardCanvas(definition: board.definition, options: board.layoutOptions,
-                               label: { key in board.code(layer: 0, row: key.row, col: key.col).map { board.label($0, layer: 0) } },
-                               ghosts: hidden, tint: { tint($0.row, $0.col) })
+                               label: { key in board.keyLabel(layer: 0, row: key.row, col: key.col) },
+                               ghosts: hidden, tint: { tint($0.row, $0.col) }, help: { board.keyHelp(layer: 0, row: $0.row, col: $0.col) })
                     .frame(maxWidth: .infinity).padding(14).perchCardSurface()
                 if !hidden.filter({ !$0.isTrackball }).isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Not drawn with this layout").perchFont(.caption).foregroundStyle(.secondary)
+                        Text("Not drawn with this layout").perchFont(.caption).foregroundStyle(.perchSecondary)
                         HStack {
                             ForEach(Array(hidden.filter { !$0.isTrackball }.enumerated()), id: \.offset) { _, h in
                                 Text("r\(h.row) c\(h.col)").monospacedDigit().padding(.horizontal, 10).padding(.vertical, 5)
@@ -167,7 +167,7 @@ struct KeyTesterPage: View {
                     Button("Clear") { monitor.clear() }
                 }
                 Text("Press keys on any keyboard, including this Mac's own. Perch shows them here while this page is open: which key, when it went down and up, how many are held at once, the keyboard's repeat speed, and any key that bounces. It is shown on screen only, never saved or logged, and cleared when you leave.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 if !monitor.hasPermission {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Keys pressed in other apps need Input Monitoring. Until it is granted, only keys pressed while this window is in front are shown.", systemImage: "lock.shield").foregroundStyle(.orange)
@@ -200,8 +200,8 @@ struct KeyTesterPage: View {
                         Text("Modifiers").frame(width: 90, alignment: .leading); Text("Down at").frame(width: 90, alignment: .trailing)
                         Text("Held").frame(width: 80, alignment: .trailing); Text("Repeats").frame(width: 60, alignment: .trailing)
                     }
-                    .perchFont(.caption).foregroundStyle(.secondary).padding(.bottom, 4)
-                    if s.log.isEmpty { Text(monitor.listening ? "Waiting for a key…" : "Not listening").foregroundStyle(.secondary).padding(.vertical, 8) }
+                    .perchFont(.caption).foregroundStyle(.perchSecondary).padding(.bottom, 4)
+                    if s.log.isEmpty { Text(monitor.listening ? "Waiting for a key…" : "Not listening").foregroundStyle(.perchSecondary).padding(.vertical, 8) }
                     ForEach(s.log.suffix(60).reversed()) { p in
                         HStack {
                             Text(p.name).frame(width: 120, alignment: .leading); Text("\(p.keyCode)").frame(width: 50, alignment: .trailing)
@@ -224,7 +224,7 @@ struct KeyTesterPage: View {
 
     private func stat(_ title: String, _ value: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).perchFont(.caption).foregroundStyle(.secondary)
+            Text(title).perchFont(.caption).foregroundStyle(.perchSecondary)
             Text(value).font(.system(size: 15, weight: .semibold)).monospacedDigit().lineLimit(1)
         }
     }

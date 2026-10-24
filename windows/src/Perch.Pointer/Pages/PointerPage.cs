@@ -21,7 +21,7 @@ internal sealed class PointerPage : PointerPageBase
     public PointerPage(Part part = Part.All, bool shared = false) { this.part = part; this.shared = shared; }
 
     public override string Id => !shared ? "pointer.pointer" : part == Part.Speed ? "pointer.shared.speed" : "pointer.shared.wheel";
-    public override string Title => !shared ? "Pointer" : part == Part.Speed ? "Pointer speed (all devices)" : "Wheel and scrolling (all devices)";
+    public override string Title => !shared ? "Pointer" : part == Part.Speed ? "Pointer Speed" : "Wheel & Scrolling";
     public override SymbolRegular Icon => part == Part.Wheel ? SymbolRegular.ArrowSort24 : SymbolRegular.CursorHover24;
     public override int Order => shared ? (part == Part.Speed ? 31 : 32) : 10;
     protected override bool IsShared => shared;
@@ -45,7 +45,7 @@ internal sealed class PointerPage : PointerPageBase
         if (part != Part.Wheel) yield return Ui.Section("Slow pointer (sniper)", "Hold or toggle a button set to Slow pointer to slow the pointer for fine work. Games and apps that read the mouse directly are not slowed.",
             PageRows.Slider("Speed while slow", "A fraction of normal speed, applied on top of Windows's own pointer acceleration. Lower is finer. A button can override this on the Buttons page.",
                 5, 100, Math.Round(pointerSpeed.Factor * 100), v => Edit(c => PointerConfig.UpdatePointerSpeed(c, Scope, s => s.Factor = Math.Round(v) / 100)),
-                v => $"{v:0}%", 1),
+                v => $"{v:0}%", 1).Anchor("pointer.slow"),
             Ui.Row("Try it", "Slows the pointer for 15 seconds so you can feel the speed. Press again to stop early.",
                 Ui.ButtonFor("Try it for 15 seconds", () => { CommitNow(); PointerFeature.Current?.TestSlow(Scope); })));
 
@@ -53,8 +53,8 @@ internal sealed class PointerPage : PointerPageBase
         if (part != Part.Speed) yield return Ui.Section("Scroll mode (the ball scrolls)", "Used whenever a button is set to Scroll mode. The pointer stays put while the ball scrolls the page.",
             PageRows.Slider("Speed", "How far the page scrolls for each step of the ball. Raise it for faster scrolling.",
                 0.05, 1.5, Math.Round(scroll.Speed / 0.05) * 0.05, v => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.Speed = Math.Round(v / 0.05) * 0.05)),
-                v => $"{v:0.00} px per count", 0.05),
-            Ui.ToggleRow("Invert vertical direction", null, scroll.InvertVertical, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.InvertVertical = on))),
+                v => $"{v:0.00} px per count", 0.05).Anchor("wheel.ball"),
+            Ui.ToggleRow("Invert vertical direction", null, scroll.InvertVertical, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.InvertVertical = on))).Anchor("wheel.invert"),
             Ui.ToggleRow("Invert horizontal direction", null, scroll.InvertHorizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.InvertHorizontal = on))),
             Ui.ToggleRow("Allow sideways scrolling", null, scroll.Horizontal, on => Edit(c => PointerConfig.UpdateScroll(c, Scope, s => s.Horizontal = on))),
             Ui.ToggleRow("Lock to one direction at a time", "Stops a slightly wobbly roll from drifting sideways while you scroll down a page.", scroll.LockAxis,
@@ -72,6 +72,7 @@ internal sealed class PointerPage : PointerPageBase
         var combo = Ui.ComboRow("Wheel direction", shared ? "Which way a mouse's wheel goes unless it has chosen for itself. The touchpad is left alone." : "Which way this mouse's wheel goes. Only this mouse is changed; the touchpad and other mice are left alone.",
             prefs, Array.IndexOf(prefs, pref), p => p switch { ScrollDirectionPreference.Natural => "Natural", ScrollDirectionPreference.Traditional => "Traditional", _ => "Follow Windows" },
             p => { meaning.Text = MeaningOf(p); Edit(c => { if (shared) PointerConfig.UpdateSharedWheel(c, w => w.ScrollDirection = p == ScrollDirectionPreference.FollowSystem ? null : p); else PointerConfig.SetScrollDirection(c, Device, p); }); });
+        combo.Anchor("wheel.direction");
         if (part != Part.Speed) yield return Ui.Section("Scroll direction", null, combo, meaning.WithMargin(0, 8, 0, 0));
 
         if (part != Part.Speed && !shared) yield return ScrollTestCard();
@@ -103,7 +104,7 @@ internal sealed class PointerPage : PointerPageBase
             if (on && SmoothPresets.Match(new SmoothScrollSettings(true, smooth.Smoothness, smooth.Distance, smooth.Acceleration)) == SmoothPresets.Subtle) SmoothPresets.Apply(smooth, SmoothPresets.Smooth);
             else smooth.Enabled = on;
             SaveSmooth(); BuildSmooth();
-        }));
+        }).Anchor("wheel.smooth"));
         if (!smooth.Enabled) return;
         void Add(UIElement e) { smoothBody.Children.Add(Ui.Divider()); smoothBody.Children.Add(e); }
 

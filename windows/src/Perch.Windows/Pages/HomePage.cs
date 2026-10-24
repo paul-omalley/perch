@@ -1,137 +1,201 @@
+using System.Diagnostics;
+using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Perch.Core.Config;
+using Perch.Core.Design;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
-using Perch.Pointer;
+using Perch.Pointer.Core;
+using Perch.Windows.Control;
+using Perch.Windows.Engine;
 using Perch.Windows.Shell;
 using Wpf.Ui.Controls;
+using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace Perch.Windows.Pages;
 
 /// <summary>
-/// Home: three hubs (Presenting, Shared settings, Your devices) with a line on what each is doing, a row of quick switches for the things you flip
-/// all day, and a small Pause control. Choosing a hub opens its page; a connected device can be opened straight from its line on the card.
+/// Home: a header with one title and one live line, anything that needs a look, the quick actions (which you can choose), and three full-width rows
+/// into Presenting, Shared settings and Your devices. The Mac's Home, rule for rule (docs/home-design.md): the numbers it builds from are in
+/// <see cref="HomeCatalog"/>, <see cref="HomeStatus"/> and <see cref="HomeHubs"/> (Perch.Pointer.Core), so the words are the same on both.
 /// </summary>
 internal sealed class HomePage : PerchPage
 {
     private readonly FeatureHost features;
     private readonly Action<DeviceInfo> select;
+    private readonly Action openSearch;
+
     private DispatcherTimer? timer;
     private Action? refresh;
     private DeviceNoticePanel? notices;
+    private readonly HashSet<string> working = new();
 
-    public HomePage(FeatureHost features, Action<DeviceInfo> select) { this.features = features; this.select = select; }
+    public HomePage(FeatureHost features, Action<DeviceInfo> select, Action openSearch) { this.features = features; this.select = select; this.openSearch = openSearch; }
 
     public override string Id => "home";
     public override string Title => "Home";
     public override SymbolRegular Icon => SymbolRegular.Home24;
 
+    // ---------------------------------------------------------------- the page
+
     public override FrameworkElement Build(PageContext ctx)
     {
+        var engine = (PerchEngine)ctx.Host;
         var host = ctx.Host;
-        var content = new List<UIElement>();
+        var automation = new WindowsAutomationHost(engine);
+        working.Clear();
 
-        // Pause sits at the top right of the title, small and apart from the switches.
-        var pause = new Wpf.Ui.Controls.Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(8, 4, 8, 4), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
+        // ---- header: the mark, one title, one live line, and Pause
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = PerchTypeScale.Callout.Size };
+        var pause = new PressSurface { Radius = 12, Padding = new Thickness(10, 5, 10, 5), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
         pause.Click += (_, _) => { host.SetPaused(!host.IsPaused); refresh?.Invoke(); };
+        var pauseIcon = new SymbolIcon(SymbolRegular.Pause24) { FontSize = 14, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        var pauseText = new TextBlock { FontSize = PerchTypeScale.Caption.Size, VerticalAlignment = VerticalAlignment.Center };
+        var pauseRow = new StackPanel { Orientation = Orientation.Horizontal };
+        pauseRow.Children.Add(pauseIcon); pauseRow.Children.Add(pauseText);
+        pause.Content = pauseRow;
+
         var header = new Grid();
-        header.Children.Add(Ui.PageHeader("Perch", "Your devices, your presenting tools and the settings they share."));
-        header.Children.Add(pause);
-        content.Add(header);
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var mark = AppMark(36);
+        mark.Margin = new Thickness(0, 0, 12, 0); mark.VerticalAlignment = VerticalAlignment.Top;
+        var titleBlock = new StackPanel();
+        titleBlock.Children.Add(PerchText.Line(PerchTypeScale.Title, "Perch", FontWeights.Bold, heading: true));
+        status.Margin = new Thickness(0, 2, 0, 0);
+        titleBlock.Children.Add(status);
+        Grid.SetColumn(mark, 0); Grid.SetColumn(titleBlock, 1); Grid.SetColumn(pause, 2);
+        header.Children.Add(mark); header.Children.Add(titleBlock); header.Children.Add(pause);
 
-        var elecom = ((Engine.PerchEngine)host).ElecomStatus;
-        if (elecom.Contains("Mouse Assistant is running"))
-            content.Add(Ui.Notice(elecom, StatusTone.Warning));
+        // ---- the search field: looks like search, opens the palette
+        var search = SearchField();
 
-        // A new mouse or keyboard that wants a decision: shown here so it is not missed, and gone when there is none.
+        // ---- needs attention: new devices and the like, nothing shown when all is well
+        var attentionHost = new StackPanel { Visibility = Visibility.Collapsed };
         notices = new DeviceNoticePanel(select);
-        content.Add(notices.Root);
+        var attentionCards = new StackPanel();
+        var attentionHeading = Ui.Text("Needs attention", PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false);
+        attentionHeading.Margin = new Thickness(0, 0, 0, 10);
+        AutomationProperties.SetHeadingLevel(attentionHeading, System.Windows.Automation.AutomationHeadingLevel.Level2);
+        attentionHost.Children.Add(attentionHeading);
+        attentionHost.Children.Add(attentionCards);
+        attentionHost.Children.Add(notices.Root);
 
-        // Quick switches: one click, no page.
-        var switches = new WrapPanel { Margin = new Thickness(0, 0, 0, 14) };
-        var pills = new List<(Border Pill, System.Windows.Controls.TextBlock Label, Func<bool> On)>();
-        void Switch(string title, SymbolRegular symbol, Func<bool> on, Action toggle)
+        // ---- quick actions
+        var quickHost = new StackPanel();
+        var tilesHost = new StackPanel();
+        quickHost.Children.Add(QuickHeader(host));
+        quickHost.Children.Add(tilesHost);
+        var tiles = new Dictionary<string, HomeUi.Tile>();
+        var tileSignature = "\0";
+        void RebuildTiles(IReadOnlyList<HomeAction> actions)
         {
-            var label = new System.Windows.Controls.TextBlock { Text = title, FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-            var icon = new SymbolIcon(symbol) { FontSize = 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center };
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            row.Children.Add(icon); row.Children.Add(label);
-            var pill = new Border { CornerRadius = new CornerRadius(18), Padding = new Thickness(13, 7, 13, 7), Margin = new Thickness(0, 0, 8, 8), Child = row, Cursor = System.Windows.Input.Cursors.Hand, Focusable = true, FocusVisualStyle = null };
-            pill.MouseLeftButtonUp += (_, _) => { toggle(); refresh?.Invoke(); };
-            pill.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; toggle(); refresh?.Invoke(); } };
-            switches.Children.Add(pill);
-            pills.Add((pill, label, on));
-            System.Windows.Automation.AutomationProperties.SetName(pill, title);
+            tilesHost.Children.Clear();
+            tiles.Clear();
+            if (actions.Count == 0)
+            {
+                var empty = new Border
+                {
+                    Padding = new Thickness(16), MinHeight = HomeUi.Tile.Height, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+                    Child = Ui.Text("No quick actions. Choose Edit to add some.", PerchTypeScale.Callout.Size, null, secondary: true),
+                };
+                empty.SetResourceReference(Border.BackgroundProperty, PerchTheme.Card);
+                empty.SetResourceReference(Border.BorderBrushProperty, PerchTheme.Hairline);
+                tilesHost.Children.Add(empty);
+                return;
+            }
+            var grid = new AdaptiveGrid { MinTileWidth = 150, MaxTileWidth = 240, TileHeight = HomeUi.Tile.Height, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
+            foreach (var action in actions)
+            {
+                var tile = new HomeUi.Tile(action, t => RunTile(t, automation));
+                tiles[action.Id] = tile;
+                grid.Children.Add(tile.Surface);
+            }
+            tilesHost.Children.Add(grid);
         }
-        Switch("Keep Awake", SymbolRegular.WeatherSunny24, () => PointerFeature.KeepAwakeOn, PointerFeature.ToggleKeepAwake);
-        Switch("Focus Dim", SymbolRegular.WeatherMoon24, () => PointerFeature.FocusDimOn, PointerFeature.ToggleFocusDim);
-        Switch("Hide Desktop", SymbolRegular.Desktop24, () => PointerFeature.DesktopHidden, PointerFeature.ToggleHideDesktop);
-        Switch("Mirror", SymbolRegular.Video24, () => PointerFeature.MirrorOn, PointerFeature.ToggleMirror);
-        Switch("Keystrokes", SymbolRegular.Keyboard24, () => PointerFeature.KeystrokesOn, PointerFeature.ToggleKeystrokes);
-        Switch("Cursor Ring", SymbolRegular.Circle24, () => PointerFeature.CursorRingOn, PointerFeature.ToggleCursorRing);
-        Switch("Cursor Wrap", SymbolRegular.ArrowRepeatAll24, () => PointerFeature.CursorWrapOn, PointerFeature.ToggleCursorWrap);
-        Switch("Auto Hide", SymbolRegular.EyeOff24, () => PointerFeature.AutoHideCursorOn, PointerFeature.ToggleAutoHideCursor);
-        // On means a window is pinned: clicking lets them all go, or pins the window you were using (the last one in front before Perch).
-        Switch("Always On Top", SymbolRegular.Pin24, () => PointerFeature.AlwaysOnTopOn, () => { if (PointerFeature.AlwaysOnTopOn) PointerFeature.UnpinAll(); else PointerFeature.ToggleAlwaysOnTop(); });
-        content.Add(switches);
 
-        // The three hubs.
-        var presentingStatus = Ui.Text("", 13);
-        var sharedStatus = Ui.Text("", 13);
-        var devicesStatus = Ui.Text("", 13);
-        var devicesList = new StackPanel();
-        var cards = new WrapPanel();
-        cards.Children.Add(HubCard("Presenting", SymbolRegular.Sparkle24, presentingStatus, () => ctx.Navigate(HubPage.Presenting),
-            Ui.Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, Pointer tools, Always On Top, Workspaces, Zoom and Draw", 12, null, secondary: true)));
-        cards.Children.Add(HubCard("Shared settings", SymbolRegular.Options24, sharedStatus, () => ctx.Navigate(HubPage.Shared),
-            Ui.Text("Pointer, wheel, macros, automation, backup", 12, null, secondary: true)));
-        cards.Children.Add(HubCard("Your devices", SymbolRegular.Cursor24, devicesStatus, () => ctx.Navigate(HubPage.Devices), devicesList));
-        content.Add(cards);
+        // ---- your Perch: three rows
+        var rowsHost = new StackPanel();
+        var yourPerch = new StackPanel();
+        var yourHeading = Ui.Text("Your Perch", PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false);
+        yourHeading.Margin = new Thickness(0, 0, 0, 12);
+        AutomationProperties.SetHeadingLevel(yourHeading, System.Windows.Automation.AutomationHeadingLevel.Level2);
+        yourPerch.Children.Add(yourHeading);
+        yourPerch.Children.Add(rowsHost);
+        var rowSignature = "\0";
+
+        var column = new StackPanel();
+        void Section(FrameworkElement e) { e.Margin = new Thickness(e.Margin.Left, e.Margin.Top, e.Margin.Right, 24); column.Children.Add(e); }
+        Section(header); Section(search); Section(attentionHost); Section(quickHost); Section(yourPerch);
+        column.Children.Add(Footer());
 
         void Refresh()
         {
-            foreach (var (pill, label, on) in pills)
-            {
-                var isOn = on();
-                pill.SetResourceReference(Border.BackgroundProperty, isOn ? "AccentFillColorDefaultBrush" : "ControlFillColorSecondaryBrush");
-                label.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, isOn ? "TextOnAccentFillColorPrimaryBrush" : "TextFillColorPrimaryBrush");
-                label.FontWeight = isOn ? FontWeights.SemiBold : FontWeights.Normal;
-                System.Windows.Automation.AutomationProperties.SetHelpText(pill, isOn ? "On. Click to switch off." : "Off. Click to switch on.");
-            }
-            var paused = host.IsPaused;
-            pause.Content = paused ? "Resume Perch" : "Pause";
-            pause.Icon = new SymbolIcon(paused ? SymbolRegular.Play24 : SymbolRegular.Pause24) { FontSize = 14 };
-            pause.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, paused ? "SystemFillColorCautionBrush" : "TextFillColorSecondaryBrush");
-            pause.ToolTip = paused ? "Perch is paused: no button remaps or effects. Click to resume." : "Pause every button remap and effect for a moment.";
-
-            presentingStatus.Text = PresentingStatus();
-            var macros = Perch.Macros.Core.MacroStore.Read(host.Config).Count;
-            sharedStatus.Text = $"{macros} macro{(macros == 1 ? "" : "s")} · Automation {(AppearanceSettings.AutomationEnabled ? "on" : "off")}";
-
+            var state = SafeSnapshot(automation);
             var devices = features.Devices();
             notices?.Update(devices);
-            var connected = devices.Where(Connected).OrderBy(d => d.Class).ThenBy(d => d.Title).ToList();
-            var away = devices.Count - connected.Count;
-            devicesStatus.Text = devices.Count == 0 ? "No devices yet" : $"{connected.Count} connected" + (away > 0 ? $", {away} not connected" : "");
-            devicesList.Children.Clear();
-            if (connected.Count == 0) devicesList.Children.Add(Ui.Text("Mice, keyboards and the touchpad", 12, null, secondary: true));
-            foreach (var d in connected.Take(4))
+            var homeDevices = devices.Select(HomeDevice).ToList();
+            var connectedCount = homeDevices.Count(d => d.Connected);
+
+            // header
+            var line = HomeStatus.BuildLine(connectedCount, state);
+            FillStatus(status, line);
+            var paused = host.IsPaused;
+            pauseText.Text = paused ? "Resume Perch" : "Pause";
+            pauseIcon.Symbol = paused ? SymbolRegular.Play24 : SymbolRegular.Pause24;
+            var tone = paused ? PerchTheme.Warning : PerchTheme.Secondary;
+            pauseText.SetResourceReference(TextBlock.ForegroundProperty, tone);
+            pauseIcon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, tone);
+            pause.Describe(paused ? "Resume Perch" : "Pause Perch", paused ? "Perch is paused: no button remaps or effects. Resumes them." : "Pauses every button remap and effect for a moment.");
+            pause.ToolTip = paused ? "Perch is paused: no button remaps or effects. Click to resume." : "Pause every button remap and effect for a moment.";
+
+            // attention
+            var elecom = engine.ElecomStatus;
+            var wanted = new List<(SymbolRegular Symbol, string Text)>();
+            if (elecom.Contains("Mouse Assistant is running")) wanted.Add((SymbolRegular.Warning24, elecom));
+            var attentionSignature = string.Join("\n", wanted.Select(w => w.Text));
+            if (attentionCards.Tag as string != attentionSignature)
             {
-                var open = new Wpf.Ui.Controls.Button
-                {
-                    Content = d.Title, Appearance = ControlAppearance.Transparent, Padding = new Thickness(0, 2, 0, 2), HorizontalAlignment = HorizontalAlignment.Left,
-                    Icon = new SymbolIcon(d.Class == DeviceClass.Keyboard ? SymbolRegular.Keyboard24 : SymbolRegular.Cursor24) { FontSize = 14 },
-                };
-                System.Windows.Automation.AutomationProperties.SetName(open, "Open " + d.Title);
-                var device = d;
-                open.Click += (_, _) => select(device);
-                devicesList.Children.Add(open);
+                attentionCards.Tag = attentionSignature;
+                attentionCards.Children.Clear();
+                foreach (var (symbol, text) in wanted) attentionCards.Children.Add(HomeUi.Attention(symbol, text));
             }
-            if (connected.Count > 4) devicesList.Children.Add(Ui.Text($"and {connected.Count - 4} more", 12, null, secondary: true));
+            var anyAttention = wanted.Count > 0 || notices!.Root.Visibility == Visibility.Visible;
+            attentionHost.Visibility = anyAttention ? Visibility.Visible : Visibility.Collapsed;
+
+            // quick actions
+            var workspaces = WorkspaceStore.Read(host.Config);
+            var actions = HomeCatalog.Tiles(PointerConfig.Home(host.Config), workspaces);
+            var signature = string.Join("|", actions.Select(a => a.Id + ":" + a.Title));
+            if (signature != tileSignature) { tileSignature = signature; RebuildTiles(actions); }
+            foreach (var action in actions)
+            {
+                if (!tiles.TryGetValue(action.Id, out var tile)) continue;
+                var s = HomeCatalog.State(action, state);
+                tile.Apply(s.On, s.Line, working.Contains(action.Id));
+            }
+
+            // the three rows
+            var presenting = HomeHubs.Presenting(state);
+            var shared = HomeHubs.Shared(Perch.Macros.Core.MacroStore.Read(host.Config).Count, AppearanceSettings.AutomationEnabled);
+            var people = HomeHubs.Devices(homeDevices, DeviceChipLimit());
+            var rowsNow = string.Join("\n", new[] { Describe(presenting), Describe(shared), Describe(people) });
+            if (rowsNow != rowSignature)
+            {
+                rowSignature = rowsNow;
+                rowsHost.Children.Clear();
+                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Presenting", SymbolRegular.Sparkle24, presenting.Status, presenting.Chips, presenting.More,
+                                                            () => ctx.Navigate(HubPage.Presenting), chip => PresentingAction(ctx, chip))));
+                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Shared settings", SymbolRegular.Options24, shared.Status, shared.Chips, shared.More,
+                                                            () => ctx.Navigate(HubPage.Shared), chip => SharedAction(ctx, chip))));
+                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Your devices", SymbolRegular.Cursor24, people.Status, people.Chips, people.More,
+                                                            () => ctx.Navigate(HubPage.Devices), chip => DeviceAction(devices, chip))));
+            }
         }
 
         refresh = Refresh;
@@ -141,7 +205,7 @@ internal sealed class HomePage : PerchPage
         timer.Tick += (_, _) => { try { Refresh(); } catch (Exception e) { Log.Warn("Home refresh: " + e.Message); } };
         timer.Start();
 
-        return Ui.ScrollPage(new Border(), content.ToArray());
+        return Ui.ScrollPage(1000, new Border(), column);
     }
 
     public override void Closed()
@@ -149,245 +213,251 @@ internal sealed class HomePage : PerchPage
         timer?.Stop(); timer = null; refresh = null; notices = null;
     }
 
+    // ---------------------------------------------------------------- pieces
+
+    private static FrameworkElement Spaced(FrameworkElement row) { row.Margin = new Thickness(0, 0, 0, 12); return row; }
+
+    private static string Describe(HomeHubs.Row r) =>
+        r.Status + "|" + string.Join(",", r.Chips.Select(c => $"{c.Id}/{c.Text}/{c.Battery}/{c.Charging}")) + "|" + r.More;
+
+    /// <summary>How many device chips to show: a few fewer in a narrow window.</summary>
+    private static int DeviceChipLimit() => ResponsiveLayout.DeviceChipLimit(System.Windows.Application.Current?.MainWindow?.ActualWidth ?? 0);
+
+    private FrameworkElement QuickHeader(IPerchHost host)
+    {
+        var grid = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var left = new StackPanel();
+        var heading = Ui.Text("Quick actions", PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false);
+        AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level2);
+        left.Children.Add(heading);
+        left.Children.Add(Ui.Text("One click to switch things on or off", PerchTypeScale.Caption.Size, null, secondary: true));
+        var edit = new PressSurface { Radius = 12, Padding = new Thickness(10, 5, 12, 5), VerticalAlignment = VerticalAlignment.Top }.Describe("Edit quick actions", "Choose which quick actions show here, and their order");
+        edit.ToolTip = "Choose which quick actions show here, and their order";
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        var icon = new SymbolIcon(SymbolRegular.Options24) { FontSize = 14, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
+        var label = Ui.Text("Edit", PerchTypeScale.Caption.Size, null, wrap: false);
+        label.VerticalAlignment = VerticalAlignment.Center;
+        row.Children.Add(icon); row.Children.Add(label);
+        edit.Content = row;
+        edit.FillKey = PerchTheme.Chip;
+        edit.Click += (_, _) =>
+        {
+            var window = new QuickActionsWindow(host);
+            if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) window.Owner = owner;
+            window.ShowDialog();
+        };
+        Grid.SetColumn(left, 0); Grid.SetColumn(edit, 1);
+        grid.Children.Add(left); grid.Children.Add(edit);
+        return grid;
+    }
+
+    private PressSurface SearchField()
+    {
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var glass = new SymbolIcon(SymbolRegular.Search24) { FontSize = 16, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+        glass.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
+        var hint = Ui.Text("Search settings, actions and devices", PerchTypeScale.Callout.Size, null, secondary: true, wrap: false);
+        hint.VerticalAlignment = VerticalAlignment.Center; hint.TextTrimming = TextTrimming.CharacterEllipsis;
+        var keys = Ui.Text("Ctrl+K", PerchTypeScale.Caption.Size, null, wrap: false);
+        keys.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Tertiary);
+        keys.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(glass, 0); Grid.SetColumn(hint, 1); Grid.SetColumn(keys, 2);
+        row.Children.Add(glass); row.Children.Add(hint); row.Children.Add(keys);
+        var field = new PressSurface { Radius = 12, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = row, Padding = new Thickness(12, 0, 12, 0), Height = 34, ScaleOnPress = false }
+            .Describe("Search", "Opens search for any page, setting or action. Control K.");
+        field.VerticalContentAlignment = VerticalAlignment.Center;
+        field.Click += (_, _) => openSearch();
+        return field;
+    }
+
+    private static FrameworkElement Footer()
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        var version = Ui.Text("Perch " + Diagnose.Version, PerchTypeScale.Caption.Size, null, wrap: false);
+        version.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Tertiary);
+        var dot = Ui.Text("·", PerchTypeScale.Caption.Size, null, wrap: false);
+        dot.Margin = new Thickness(8, 0, 8, 0);
+        dot.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Tertiary);
+        var link = new System.Windows.Controls.Button { Content = "What is new", Cursor = System.Windows.Input.Cursors.Hand, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), FontSize = PerchTypeScale.Caption.Size, Template = LinkTemplate() };
+        link.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
+        AutomationProperties.SetName(link, "What is new, opens the releases page");
+        link.Click += (_, _) =>
+        {
+            try { Process.Start(new ProcessStartInfo("https://github.com/paul-omalley/perch/releases") { UseShellExecute = true })?.Dispose(); }
+            catch (Exception e) { Log.Warn("Could not open the releases page: " + e.Message); }
+        };
+        row.Children.Add(version); row.Children.Add(dot); row.Children.Add(link);
+        return row;
+    }
+
+    /// <summary>A button that is only underlined text.</summary>
+    private static ControlTemplate LinkTemplate()
+    {
+        var holder = new FrameworkElementFactory(typeof(TextBlock));
+        holder.SetValue(TextBlock.TextDecorationsProperty, TextDecorations.Underline);
+        holder.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("Content") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+        holder.SetBinding(TextBlock.ForegroundProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent) });
+        return new ControlTemplate(typeof(System.Windows.Controls.Button)) { VisualTree = holder };
+    }
+
+    /// <summary>"3 devices connected  ·  Keep Awake until 5:00 pm", with Paused in orange.</summary>
+    private static void FillStatus(TextBlock block, HomeStatus.Line line)
+    {
+        block.Inlines.Clear();
+        block.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Secondary);
+        if (line.Parts.Count == 0)
+        {
+            block.Inlines.Add(new System.Windows.Documents.Run("Nothing on yet"));
+            return;
+        }
+        for (var i = 0; i < line.Parts.Count; i++)
+        {
+            if (i > 0)
+            {
+                var sep = new System.Windows.Documents.Run("  ·  ");
+                sep.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, PerchTheme.Tertiary);
+                block.Inlines.Add(sep);
+            }
+            var run = new System.Windows.Documents.Run(line.Parts[i]);
+            if (i == 0 && line.Paused) run.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, PerchTheme.Warning);
+            block.Inlines.Add(run);
+        }
+    }
+
+    /// <summary>The app's own icon at a size, or a plain symbol if it cannot be read.</summary>
+    private static FrameworkElement AppMark(double size)
+    {
+        try
+        {
+            var path = Environment.ProcessPath;
+            if (path != null)
+            {
+                using var icon = System.Drawing.Icon.ExtractAssociatedIcon(path);
+                if (icon != null)
+                {
+                    var source = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(icon.Handle, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    source.Freeze();
+                    var image = new System.Windows.Controls.Image { Source = source, Width = size, Height = size, Stretch = Stretch.Uniform };
+                    RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+                    return image;
+                }
+            }
+        }
+        catch (Exception e) { Log.Warn("Home: the app icon could not be read: " + e.Message); }
+        var fallback = new SymbolIcon(SymbolRegular.Sparkle24) { FontSize = size * 0.7, Width = size, Height = size };
+        fallback.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Accent);
+        return fallback;
+    }
+
+    // ---------------------------------------------------------------- state
+
+    private static AutomationState? SafeSnapshot(WindowsAutomationHost host)
+    {
+        try { return host.SnapshotNow(); }
+        catch (Exception e) { Log.Warn("Home: could not read the state: " + e.Message); return null; }
+    }
+
     /// <summary>Whether a device is connected now (its status chip is green).</summary>
     internal static bool Connected(DeviceInfo d) => d.Tone == StatusTone.Good;
 
-    internal static string PresentingStatus()
+    private static readonly Regex Battery = new(@"(\d{1,3})\s*%\s*(charging|battery)?", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+
+    /// <summary>A device as Home sees it. A Logitech device says its battery in its second line ("Bluetooth, 82% battery").</summary>
+    internal static HomeHubs.Device HomeDevice(DeviceInfo d)
     {
-        var on = new[]
+        int? battery = null; var charging = false;
+        if (!string.IsNullOrEmpty(d.Subtitle) && Battery.Match(d.Subtitle) is { Success: true } m && int.TryParse(m.Groups[1].Value, out var pct) && pct is >= 0 and <= 100)
         {
-            ("Keep Awake", PointerFeature.KeepAwakeOn), ("Focus Dim", PointerFeature.FocusDimOn), ("Hide Desktop", PointerFeature.DesktopHidden),
-            ("Mirror", PointerFeature.MirrorOn), ("Keystrokes", PointerFeature.KeystrokesOn), ("Cursor ring", PointerFeature.CursorRingOn),
-            ("Cursor Wrap", PointerFeature.CursorWrapOn), ("Auto Hide Cursor", PointerFeature.AutoHideCursorOn), ("Spotlight", PointerFeature.SpotlightOn),
-            ("Always On Top", PointerFeature.AlwaysOnTopOn), ("Break timer", PointerFeature.BreakRunning),
-        }.Where(x => x.Item2).Select(x => x.Item1).ToList();
-        return on.Count == 0 ? "Nothing on right now" : string.Join(", ", on) + (on.Count == 1 ? " is on" : " are on");
-    }
-
-    /// <summary>One of the three big cards: what it holds and what it is doing right now.</summary>
-    private static FrameworkElement HubCard(string title, SymbolRegular symbol, System.Windows.Controls.TextBlock status, Action open, UIElement extra)
-    {
-        var head = new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var icon = new SymbolIcon(symbol) { FontSize = 26, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        var name = Ui.Text(title, 18, FontWeights.SemiBold, wrap: false);
-        name.VerticalAlignment = VerticalAlignment.Center;
-        var chevron = new SymbolIcon(SymbolRegular.ChevronRight24) { FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
-        chevron.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextFillColorTertiaryBrush");
-        Grid.SetColumn(icon, 0); Grid.SetColumn(name, 1); Grid.SetColumn(chevron, 2);
-        head.Children.Add(icon); head.Children.Add(name); head.Children.Add(chevron);
-
-        status.Margin = new Thickness(0, 12, 0, 6);
-        var stack = new StackPanel();
-        stack.Children.Add(head); stack.Children.Add(status); stack.Children.Add(extra);
-        var card = Ui.Card(stack, 18);
-        card.Width = 310; card.MinHeight = 150;
-        card.Margin = new Thickness(0, 0, 16, 16);
-        card.Cursor = System.Windows.Input.Cursors.Hand;
-        card.MouseLeftButtonUp += (_, _) => open();
-        card.Focusable = true;
-        card.FocusVisualStyle = null;
-        System.Windows.Automation.AutomationProperties.SetName(card, title);
-        card.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; open(); } };
-        card.GotKeyboardFocus += (_, _) => card.BorderThickness = new Thickness(2);
-        card.LostKeyboardFocus += (_, _) => card.BorderThickness = new Thickness(1);
-        return card;
-    }
-}
-
-/// <summary>A hub's page: its title, a way back to Home, and a grid of tiles (or, for Your devices, the device cards).</summary>
-internal sealed class HubPage : PerchPage
-{
-    public const string Presenting = "hub.presenting", Shared = "hub.shared", Devices = "hub.devices";
-
-    private readonly string id, title, detail;
-    private readonly FeatureHost features;
-    private readonly Action<DeviceInfo> select;
-
-    public HubPage(string id, string title, string detail, FeatureHost features, Action<DeviceInfo> select)
-    {
-        this.id = id; this.title = title; this.detail = detail; this.features = features; this.select = select;
-    }
-
-    private DeviceNoticePanel? notices;
-    private StackPanel? devicesTop;
-    private Wpf.Ui.Controls.Button? ignoredLink;
-    private DispatcherTimer? topTimer;
-
-    public override string Id => id;
-    public override string Title => title;
-    public override SymbolRegular Icon => SymbolRegular.Home24;
-
-    /// <summary>Keep the new-device prompts and the "ignored devices: offer again" link at the top of Your devices up to date.</summary>
-    private void RefreshTop()
-    {
-        notices?.Update(features.Devices());
-        if (ignoredLink == null) return;
-        var hidden = features.HiddenDeviceCount();
-        ignoredLink.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (hidden > 0) ignoredLink.Content = Perch.Core.Devices.DeviceNoticeText.IgnoredLink(hidden);
-    }
-
-    public override void Closed() { topTimer?.Stop(); topTimer = null; notices = null; devicesTop = null; ignoredLink = null; }
-
-    /// <summary>The name a tool page's way-back button shows for a hub.</summary>
-    public static string NameOf(string hubId) => hubId switch { Presenting => "Presenting", Shared => "Shared settings", Devices => "Your devices", _ => "Home" };
-
-    /// <summary>The three hub pages.</summary>
-    public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select)
-    {
-        yield return new HubPage(Presenting, "Presenting", "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror, the pointer tools (Cursor Wrap, Auto Hide Cursor, spotlight and Mouse Jump), Always On Top, Workspaces, and Zoom and Draw.", features, select);
-        yield return new HubPage(Shared, "Shared settings", "Change things here once, then adjust any device on its own pages.", features, select);
-        yield return new HubPage(Devices, "Your devices", "Choose a device to change its settings, buttons and effects.", features, select);
-    }
-
-    public override FrameworkElement Build(PageContext ctx)
-    {
-        var header = new Grid();
-        header.Children.Add(Ui.PageHeader(title, detail));
-        var home = Ui.ButtonFor("Home", () => ctx.Navigate("home"), SymbolRegular.Home24);
-        home.HorizontalAlignment = HorizontalAlignment.Right; home.VerticalAlignment = VerticalAlignment.Top;
-        header.Children.Add(home);
-
-        var content = new List<UIElement> { header };
-        switch (id)
-        {
-            case Presenting:
-                content.Add(Tiles(ctx,
-                    ("Effects", "Spotlight, magnifier and the cursor ring", SymbolRegular.Sparkle24, "pointer.shared.effects"),
-                    ("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes"),
-                    ("Keep Awake", "Stop the PC sleeping, for a time or until you say", SymbolRegular.WeatherSunny24, "pointer.shared.keepawake"),
-                    ("Desktop", "Hide the icons, and dim all but the active window", SymbolRegular.Desktop24, "pointer.shared.desktop"),
-                    ("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
-                    ("Pointer tools", "Wrap the pointer, hide it, spotlight it, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools"),
-                    ("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
-                    ("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces"),
-                    ("Zoom and Draw", "Freeze and zoom the screen, draw on it, and a break timer", SymbolRegular.ZoomIn24, "pointer.shared.zoomdraw")));
-                break;
-            case Shared:
-                content.Add(Tiles(ctx,
-                    ("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
-                    ("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
-                    ("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
-                    ("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
-                    ("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing"),
-                    ("Automation", "Stream Deck, Power Automate, scripts and links", SymbolRegular.Flash24, "automation"),
-                    ("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup"),
-                    ("Perch settings", "Startup, appearance and permissions", SymbolRegular.Settings24, "general")));
-                break;
-            default:
-                devicesTop = new StackPanel();
-                notices = new DeviceNoticePanel(select);
-                devicesTop.Children.Add(notices.Root);
-                ignoredLink = new Wpf.Ui.Controls.Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(2, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
-                ignoredLink.Click += (_, _) => { features.ShowHiddenDevicesAgain(); RefreshTop(); };
-                devicesTop.Children.Add(ignoredLink);
-                content.Add(devicesTop);
-                RefreshTop();
-                topTimer?.Stop();
-                topTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-                topTimer.Tick += (_, _) => { try { RefreshTop(); } catch (Exception e) { Log.Warn("Devices hub refresh: " + e.Message); } };
-                topTimer.Start();
-                content.AddRange(DeviceSections());
-                break;
+            battery = pct;
+            charging = string.Equals(m.Groups[2].Value, "charging", StringComparison.OrdinalIgnoreCase);
         }
-        return Ui.ScrollPage(new Border(), content.ToArray());
+        return new HomeHubs.Device(d.Kind, d.Title, Connected(d), battery, charging);
     }
 
-    private IEnumerable<UIElement> DeviceSections()
-    {
-        var devices = features.Devices().OrderBy(d => d.Class).ThenBy(d => d.Title).ToList();
-        if (devices.Count == 0)
-        {
-            yield return Ui.Notice("No devices found yet. Plug in or wake a mouse or keyboard Perch supports and it will appear here.", StatusTone.Info);
-            yield break;
-        }
-        var connected = devices.Where(HomePage.Connected).ToList();
-        var away = devices.Where(d => !HomePage.Connected(d)).ToList();
-        if (connected.Count > 0) { yield return Ui.Text("Connected", 16, FontWeights.SemiBold).WithMargin(2, 4, 0, 8); yield return Cards(connected); }
-        if (away.Count > 0) { yield return Ui.Text("Not connected", 16, FontWeights.SemiBold).WithMargin(2, 8, 0, 8); yield return Cards(away); }
-    }
+    // ---------------------------------------------------------------- doing things
 
-    private FrameworkElement Cards(IEnumerable<DeviceInfo> devices)
+    /// <summary>
+    /// Runs the tile's command, and shows a spinner on it at once. A switch keeps the spinner until the state flips (Keep Awake starting, the camera
+    /// starting) or four seconds have passed; an action that only does something keeps it a moment (a workspace, while it runs). Never less than a
+    /// quarter of a second, so it does not flicker.
+    /// </summary>
+    private void RunTile(HomeUi.Tile tile, WindowsAutomationHost automation)
     {
-        var wrap = new WrapPanel();
-        foreach (var d in devices) wrap.Children.Add(DeviceCard(d));
-        return wrap;
-    }
-
-    private FrameworkElement Tiles(PageContext ctx, params (string Title, string Detail, SymbolRegular Symbol, string Page)[] tiles)
-    {
-        var wrap = new WrapPanel();
-        foreach (var (t, d, s, page) in tiles)
+        var action = tile.Action;
+        if (!working.Add(action.Id)) return;
+        var before = HomeCatalog.State(action, SafeSnapshot(automation));
+        tile.Apply(before.On, before.Line, true);
+        var result = automation.RunNow(action.ToInvocation());
+        if (!result.Ok)
         {
-            if (!Known(page)) continue;
-            wrap.Children.Add(Tile(t, d, s, () => ctx.Navigate(page)));
+            working.Remove(action.Id);
+            ToastCenter.Show(result.Error ?? "That did not work.", SymbolRegular.Warning24);
+            refresh?.Invoke();
+            return;
         }
-        return wrap;
-    }
-
-    /// <summary>Whether a page exists in this build (a feature can fail to start).</summary>
-    private bool Known(string page) => page is "general" or "automation" || features.GlobalPages().Any(p => p.Id == page);
-
-    private static FrameworkElement Tile(string title, string detail, SymbolRegular symbol, Action open)
-    {
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        text.Children.Add(Ui.Text(title, 14, FontWeights.SemiBold, wrap: false));
-        text.Children.Add(Ui.Text(detail, 12, null, secondary: true).WithMargin(0, 2, 0, 0));
-        var icon = new SymbolIcon(symbol) { FontSize = 22, Margin = new Thickness(0, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(icon); row.Children.Add(text);
-        var card = Ui.Card(row, 14);
-        card.Width = 330; card.Height = 80;
-        card.Margin = new Thickness(0, 0, 14, 14);
-        card.Cursor = System.Windows.Input.Cursors.Hand;
-        card.MouseLeftButtonUp += (_, _) => open();
-        card.Focusable = true;
-        card.FocusVisualStyle = null;
-        System.Windows.Automation.AutomationProperties.SetName(card, title + ". " + detail);
-        card.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; open(); } };
-        return card;
-    }
-
-    private FrameworkElement DeviceCard(DeviceInfo d)
-    {
-        var stack = new StackPanel { Width = 240 };
-        FrameworkElement? art = null;
-        try { art = d.Art?.Invoke(110); } catch (Exception e) { Log.Warn($"Art for {d.Kind} failed: {e.Message}"); }
-        var photo = art == null ? DeviceArt.For(d.Kind) : null;
-        if (art != null)
+        var wasOn = before.On;
+        var started = DateTime.UtcNow;
+        var poll = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
+        poll.Tick += (_, _) =>
         {
-            art.HorizontalAlignment = HorizontalAlignment.Left;
-            stack.Children.Add(art);
-        }
-        else if (photo != null)
-        {
-            stack.Children.Add(new System.Windows.Controls.Image { Source = photo, Height = 110, HorizontalAlignment = HorizontalAlignment.Left, Stretch = Stretch.Uniform });
-        }
-        else
-        {
-            var icon = new SymbolIcon(d.Class == DeviceClass.Keyboard ? SymbolRegular.Keyboard24 : SymbolRegular.Cursor24) { FontSize = 30 };
-            icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, "TextFillColorSecondaryBrush");
-            stack.Children.Add(icon);
-        }
-        stack.Children.Add(Ui.Text(d.Title, 16, FontWeights.SemiBold).WithMargin(0, 10, 0, 0));
-        if (!string.IsNullOrEmpty(d.Subtitle)) stack.Children.Add(Ui.Text(d.Subtitle!, 12, null, secondary: true).WithMargin(0, 2, 0, 0));
-        stack.Children.Add(Ui.Chip(d.Status, d.Tone).WithMargin(0, 10, 0, 0));
-        var card = Ui.Card(stack, 18);
-        card.Margin = new Thickness(0, 0, 14, 14);
-        card.Cursor = System.Windows.Input.Cursors.Hand;
-        card.MouseLeftButtonUp += (_, _) => select(d);
-        card.Focusable = true;
-        card.FocusVisualStyle = null;
-        System.Windows.Automation.AutomationProperties.SetName(card, d.Title + ", " + d.Status);
-        card.KeyDown += (_, e) =>
-        {
-            if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; select(d); }
+            var elapsed = (DateTime.UtcNow - started).TotalSeconds;
+            if (elapsed < PerchMotionTokens.MinimumWorkingSeconds) return;
+            var done = elapsed >= 4;
+            if (!done)
+            {
+                if (action.Kind == HomeActionKind.Toggle) done = HomeCatalog.State(action, SafeSnapshot(automation)).On != wasOn;
+                else if (HomeCatalog.IsWorkspaceId(action.Id)) done = elapsed > 1.2;
+                else done = elapsed > 0.6;
+            }
+            if (!done) return;
+            poll.Stop();
+            working.Remove(action.Id);
+            refresh?.Invoke();
         };
-        card.GotKeyboardFocus += (_, _) => card.BorderThickness = new Thickness(2);
-        card.LostKeyboardFocus += (_, _) => card.BorderThickness = new Thickness(1);
-        return card;
+        poll.Start();
+        refresh?.Invoke();
+    }
+
+    /// <summary>A chip on the Presenting row opens the page for that tool.</summary>
+    private static Action? PresentingAction(PageContext ctx, HomeHubs.Chip chip)
+    {
+        (string Page, string? Anchor)? target = chip.Id switch
+        {
+            "Effects" or "Cursor Ring" => ("pointer.shared.effects", null),
+            "Keystrokes" => ("pointer.shared.keystrokes", null),
+            "Keep Awake" => ("pointer.shared.keepawake", null),
+            "Desktop" => ("pointer.shared.desktop", null),
+            "Focus Dim" => ("pointer.shared.desktop", "dim.toggle"),
+            "Hide Desktop" => ("pointer.shared.desktop", "desktop.hide"),
+            "Mirror" => ("pointer.shared.mirror", null),
+            "Windows" => ("pointer.shared.workspaces", null),
+            "Cursor Wrap" or "Auto Hide" => ("pointer.shared.tools", null),
+            "Find my pointer" => ("pointer.shared.tools", "find.toggle"),
+            "Always On Top" => ("pointer.shared.alwaysontop", null),
+            _ => null,
+        };
+        if (target is not { } t) return null;
+        return () => { if (t.Anchor != null && ctx.NavigateToAnchor != null) ctx.NavigateToAnchor(t.Page, t.Anchor); else ctx.Navigate(t.Page); };
+    }
+
+    private static Action? SharedAction(PageContext ctx, HomeHubs.Chip chip)
+    {
+        var page = chip.Id switch
+        {
+            "Pointer" => "pointer.shared.speed", "Wheel" => "pointer.shared.wheel", "Macros" => "macros", "Automation" => "automation", "Backup" => "sync.backup", _ => null,
+        };
+        return page == null ? null : () => ctx.Navigate(page);
+    }
+
+    private Action? DeviceAction(IReadOnlyList<DeviceInfo> devices, HomeHubs.Chip chip)
+    {
+        var device = devices.FirstOrDefault(d => d.Kind == chip.Id);
+        return device == null ? null : () => select(device);
     }
 }

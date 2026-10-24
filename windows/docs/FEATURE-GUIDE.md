@@ -26,7 +26,7 @@ Do not edit it: write down what and why in your final report, and work around it
 2. **Never leave a build broken.** Build and test your own projects before you finish and fix every error. Warnings in your code
    should be fixed too.
 3. **Windows 11, WPF, code only.** No XAML files. Build pages in C# from `Perch.Platform.Ui.Ui` (cards, rows, toggles, sliders, chips,
-   notices) so every page looks the same. Colours come from theme resources (the `Ui` helpers do that). Pages must work in light and dark.
+   notices) so every page looks the same. Colours come from theme resources (the `Ui` helpers do that). Pages must work in light and dark, and from 640 pixels wide (see "Look and feel").
 4. **A page must never throw out of `Build`** for ordinary reasons (device missing, file missing): show a `Ui.Notice` instead.
    The shell also catches, but a notice is better than an error page.
 5. **Threads.** Hooks and HID read threads are not the UI thread. Touch WPF objects only on the UI thread (`host.RunOnUi`). Hook
@@ -67,12 +67,40 @@ Do not edit it: write down what and why in your final report, and work around it
 
 ## Look and feel (mirror the Mac app, in Windows 11 clothes)
 
-Quiet cards with a hairline edge; a `P E R C H` wordmark over each page title (`Ui.PageHeader` does it); status chips; plain
+The look is written down once for both platforms in `../../docs/design-system.md` (tokens, type, motion, navigation, undo, search, drag to reorder) and
+`../../docs/home-design.md` (Home). The Windows layer builds it from the tested numbers in `Perch.Core.Design` (`PerchPalette`, `PerchTypeScale`, `PerchMotionTokens`,
+`NavigationBackStack`, `ReorderMath`, `ResponsiveLayout`) and `Perch.Platform/Ui`. Quiet cards with a hairline edge (radius 16), status chips, plain
 sentences, no jargon. Use `Ui.Section(title, description, rows...)` for groups, `Ui.ToggleRow`, `Ui.SliderRow`, `Ui.ComboRow`, `Ui.TextRow`,
-`Ui.Row(label, description, control)`, `Ui.ButtonFor`, `Ui.Chip`, `Ui.Notice`, `Ui.ScrollPage(header, content...)`. Controls come from
-WPF-UI (Fluent) and pick up Mica, light and dark automatically. Custom drawing (a keyboard layout, a device diagram) should use theme
-brushes via `SetResourceReference` with keys like `TextFillColorPrimaryBrush`, `CardBackgroundFillColorDefaultBrush`,
-`CardStrokeColorDefaultBrush`, `AccentFillColorDefaultBrush`, `ControlFillColorDefaultBrush`.
+`Ui.Row(label, description, control)`, `Ui.ButtonFor`, `Ui.Chip`, `Ui.Notice`, `Ui.ScrollPage(column, header, content...)`. Controls come from
+WPF-UI (Fluent) and pick up Mica, light and dark automatically.
+
+What every page and feature gets from the platform, and must use rather than reinvent:
+
+* **Tokens.** `PerchTheme` puts the palette (`PerchWindowBrush`, `PerchCardBrush`, `PerchPrimaryBrush`, `PerchSecondaryBrush`, `PerchTertiaryBrush`, `PerchHairlineBrush`,
+  `PerchAccentBrush` and friends) in the application resources, light and dark, and overrides `TextFillColorSecondaryBrush`, `TextFillColorTertiaryBrush`, `CardBackgroundFillColorDefaultBrush`
+  and `CardStrokeColorDefaultBrush` with the contrast-checked values (4.5 to 1 on the window and the card), so the old keys read well too. Always use
+  `SetResourceReference` (a brush looked up once would not follow light and dark). Nothing is drawn below 12 (`Ui.Text` raises a smaller size to 12). Large titles use
+  `PerchText.Line(style, ...)`, which sets the tracking (`TrackedText`); everything else is a plain `TextBlock`. In a Windows high contrast theme the tokens map onto the system colours.
+* **One header.** `Ui.PageHeader(title, subtitle)` is the page's only title (no spaced wordmark). The way back is the shell's and is named for where it goes; do not add a
+  "Home" button to a page. `Alt+Left`, Backspace (outside a text box) and the mouse's back button go back; `Ctrl+K` is Search; `Alt+Home` is Home; `Ctrl+1`, `Ctrl+2` and `Ctrl+3` open Presenting, Shared settings and Your devices.
+* **Narrow windows.** The window is as narrow as 640. `Ui.Row` and `PageRows.Slider` put their control under the label when the row is under 520 wide (`Ui.StackWhenNarrow` for a row of your own);
+  `Ui.ScrollPage` pads 24, or 16 when narrow, and centres a column (`Ui.FormColumn` 760, `Ui.HubColumn` 1020, `Ui.WideColumn` 1280). Never give a row a fixed width that is
+  wider than a narrow page; draw a picture that must be big in a `Viewbox`.
+* **Tappable custom surfaces** are a `PressSurface` (a real `Button`: press to 97 percent and 70 percent, hover fill, accent focus ring for the keyboard, Enter and Space, UI Automation Invoke).
+  For a surface that cannot be one (a key cap with its own rotation) call `.Attach()` (`PressFeedback`). Do not hand-roll `MouseLeftButtonUp` on a `Border`.
+* **Motion** goes through `PerchMotion` (`To`, `Fade`, `SlidePages`): eased 150 to 250 ms, instant when Windows has "Show animations" off, a cross-fade in a high contrast theme.
+* **Working.** Anything that takes a noticeable moment is `Working.Button(text, async work)` (a spinner in the icon's place, ignores a second press, at least a quarter of a second)
+  or `Working.Busy(text)` when the page is built while it is under way.
+* **Undo instead of "are you sure?".** A deletion that can be restored exactly acts at once: take what you are about to replace (`ConfigUndo.Capture` in `Perch.Pointer.Core`, or the raw section),
+  make the change, then `UndoableEdit.Do(host, "Deleted Coding", cfg => ConfigEdits.DeleteWorkspace(id, cfg) is { } undo ? undo.Restore : null)` or `UndoableEdit.Offer(host, message, restore)`.
+  The toast stays ten seconds, is read out, and a newer toast replaces it. Keep a confirmation for what writes to hardware, forgets a secret, or replaces every setting
+  (the list is in `../../docs/design-system.md`). `ToastCenter.Show` is for a plain "Done".
+* **Search.** Tag the row of every setting `Search` knows with `.Anchor("id")` (the id is in `Perch.Pointer.Core/SearchCatalog.cs`; a test, `SearchAnchorSourceTests`, fails if a catalogue id has no row).
+  A page that shows its settings in parts implements `IAnchorAware.Prepare(anchor)` to open the right part. New pages and settings go in `SearchCatalog`; a page's Search id is in `SearchCatalog.WindowsPageIds`.
+* **Drag to reorder** is `ReorderableColumn<T>` (a handle at the left, `ReorderMath` underneath). Give it the model, a row builder, a name, and a callback that changes the model once; do not rebuild the page from that callback.
+  The handle also takes Alt+Up and Alt+Down and has a menu (Move to the top, up, down, to the bottom), which is how a screen reader reorders (WPF has no named custom actions). No arrow buttons.
+* **Previews** are drawings docked under a page (`PreviewDock`, or a `PreviewDockHost` the page fills and empties): `RingPreview`, `FindMyPointerPreview`, `MirrorPreview`, `PenPreview` and the key caps
+  (`Perch.Pointer/Pages/Previews.cs`). They use the real renderers (`RingArtwork`, `KeyCapsLayer`, `PictureAdjust`).
 
 ### Sliders are typeable
 

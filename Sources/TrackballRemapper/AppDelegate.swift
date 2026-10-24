@@ -95,6 +95,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         DeviceRegistryStore.load()
         loadConfig()
+        MainActor.assumeIsolated { HomeDemo.apply(to: store) }     // only with PERCH_DEMO_HOME: made-up devices and tools for a photograph of Home
         lastDeviceSettings = store.config.deviceSettings      // devices get theirs as they connect; only later changes are re-sent
         lastDivertInputs = DivertInputs(bindings: store.config.bindings, profiles: store.config.profiles, invertThumbWheel: store.config.deviceSettings.compactMapValues { $0.invertThumbWheel })
         engine = Engine(config: config)
@@ -239,11 +240,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tap.handler = { [weak self] type, event in self?.engine.tapEvent(type: type, event: event) ?? false }
 
         logPermissions(accessibility: Permissions.accessibility, inputMonitoring: Permissions.inputMonitoring, screenRecording: Permissions.screenRecording)
+        // The Home demo (PERCH_DEMO_HOME) shows made-up devices, so it opens nothing: no HID, no keyboards, no event tap.
+        let demoHome = HomeDemo.active
+        if !demoHome {
         hid.start()
         logitech.start()
         standardMouse.start()
         mouseWatcher.setWatched(Set(DeviceCatalog.shared.registeredKinds))
         mouseWatcher.start()
+        }
         keyboards.onDiscovered = { [weak self] kind, traits in self?.store.registerKeyboard(kind, traits: traits) }
         keyboards.onBoardsChanged = { [weak self] in
             guard let self else { return }
@@ -251,11 +256,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self.refreshDetected()
         }
         keyboards.onPresenceChanged = { [weak self] in self?.keyboards.onBoardsChanged?() }
+        if !demoHome {
         keyboards.start()
         keyboards.startPresence()
+        } else { keyboards.addDemoVelvetIfAsked() }      // the made-up Velvet only (PERCH_DEMO_VELVET): no keyboard is opened
         elecom.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
         elecom.onStatusChanged = { [weak self] status in self?.store.elecomStatus = status }
-        elecom.start()
+        if !demoHome { elecom.start() }
         // macOS's own scroll direction changed: only mice that follow a chosen direction need rewriting.
         SystemScrolling.shared.onChange = { [weak self] _ in
             guard let self else { return }
@@ -272,19 +279,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             source.resume()
             signalSources.append(source)
         }
-        tap.start()
+        if !demoHome { tap.start() }
 
         if startInProbeMode { setProbing(true) }
         if let path = snapshotSettingsPath {
             DispatchQueue.main.async { [weak self] in self?.openSettings() }
             // PERCH_SNAPSHOT_HEIGHT makes the window taller first, to see content below the fold.
-            if let h = ProcessInfo.processInfo.environment["PERCH_SNAPSHOT_HEIGHT"].flatMap(Double.init) {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+            // PERCH_SNAPSHOT_WIDTH does the same for the width (to see how a page behaves when the window is narrow or wide). Each may be given alone.
+            let env = ProcessInfo.processInfo.environment
+            let wantedHeight = env["PERCH_SNAPSHOT_HEIGHT"].flatMap(Double.init), wantedWidth = env["PERCH_SNAPSHOT_WIDTH"].flatMap(Double.init)
+            if wantedHeight != nil || wantedWidth != nil {
+                // Twice: the first resize can fold the inspector away, and only then can the window go the rest of the way down.
+                for delay in [1.2, 1.9] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     if let w = NSApp.windows.first(where: { $0.title.contains("Perch") }) {
-                        var f = w.frame; f.size.height = h; f.origin.y = max(0, f.origin.y - (h - w.frame.height))
+                        // The size asked for is the window's: it may go below the usual minimum, but the window never goes below its own minSize.
+                        var f = w.frame
+                        let h = wantedHeight ?? f.height, wd = wantedWidth ?? f.width
+                        f.origin.y = max(0, f.origin.y - (h - f.height)); f.size.height = h; f.size.width = wd
                         w.setFrame(f, display: true)
                     }
-                }
+                } }
             }
             // PERCH_SNAPSHOT_DELAY waits longer, for devices that take a while to answer.
             let delay = ProcessInfo.processInfo.environment["PERCH_SNAPSHOT_DELAY"].flatMap(Double.init) ?? 2.5

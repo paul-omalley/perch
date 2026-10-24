@@ -15,7 +15,7 @@ struct PhotoCropSheet: View {
     var body: some View {
         VStack(spacing: 12) {
             Text("Drag a box around the mouse").perchFont(.headline)
-            Text("Only that part is kept. Drag again to redo it.").perchFont(.caption).foregroundStyle(.secondary)
+            Text("Only that part is kept. Drag again to redo it.").perchFont(.caption).foregroundStyle(.perchSecondary)
             if let image {
                 GeometryReader { geo in
                     let fit = fitted(image.size, in: geo.size)

@@ -14,7 +14,7 @@ why some internal names, the config folder and the bundle identifier still say T
 Keeping the identifier is deliberate: macOS ties your Accessibility, Input Monitoring and Screen
 Recording permissions to it.
 
-Perch 2.0 reorganises Home into three hubs (Presenting, Shared settings, Your devices) with a row of quick switches and a small Pause control, on both Mac and Windows. Since 1.9 Perch is also a presentation and peripheral manager: a cursor ring, Keystrokes (key caps and keyboard sounds), Keep Awake, Hide Desktop, Focus Dim and Mirror, and since 1.14 it can be controlled from a Stream Deck, Apple Shortcuts, Power Automate Desktop, scripts and `perch://` links. 2.2 added the pointer tools (Cursor Wrap, Auto Hide Cursor, a double-tap Spotlight and Mouse Jump), 2.3 added **Vial keyboards** (such as the Ergohaven Velvet, read from the keyboard itself), a Key Tester and a Typing Test, 2.4 added Always On Top and Workspaces, 2.5 added Zoom and Draw with a break timer, and 2.6 made Workspaces editable, added a Mirror quality setting, and (on Windows) a reworked Hide Desktop and global hotkeys for the presenting tools, and 2.7 made every slider typeable (click the number and type). There is a Windows version in `windows/` (same config, same features, same automation protocol). Both are in each GitHub release, with the Stream Deck plugin.
+Perch 2.0 reorganised Home into three hubs (Presenting, Shared settings, Your devices), on both Mac and Windows. On the Mac, Home is now a header with one live status line (devices connected, Keep Awake until when) and the Pause control, a **Needs attention** strip (conflicts, new devices, missing permissions), **Quick actions** (a grid of tiles you choose and order with **Edit**, including a tile per workspace; saved and synced as the `home` item) and the three hubs as full-width rows with chips (connected devices with their battery). It is responsive, and the window can now be as small as 640 x 520. The design and tokens are in `docs/home-design.md`. Since 1.9 Perch is also a presentation and peripheral manager: a cursor ring, Keystrokes (key caps and keyboard sounds), Keep Awake, Hide Desktop, Focus Dim and Mirror, and since 1.14 it can be controlled from a Stream Deck, Apple Shortcuts, Power Automate Desktop, scripts and `perch://` links. 2.2 added the pointer tools (Cursor Wrap, Auto Hide Cursor, Find my pointer, which is a double-tap spotlight, and Mouse Jump), 2.3 added **Vial keyboards** (such as the Ergohaven Velvet, read from the keyboard itself), a Key Tester and a Typing Test, 2.4 added Always On Top and Workspaces, 2.5 added Zoom and Draw with a break timer, and 2.6 made Workspaces editable, added a Mirror quality setting, and (on Windows) a reworked Hide Desktop and global hotkeys for the presenting tools, and 2.7 made every slider typeable (click the number and type). 2.8 is a design pass on both platforms: one navigation pattern (a back button named for where it goes), eased motion that respects Reduce Motion, press and hover feedback everywhere, undo toasts instead of confirmations, higher-contrast text, a **Search** palette (Command-K on the Mac, Ctrl+K on Windows), drag to reorder, live previews beside the ring, Keystrokes, Mirror, Find my pointer and the Draw pen, and (on the Mac) subtle haptics. 2.8 also adds native key actions for Vial-RMK keyboards such as the Velvet (not yet tried on the real keyboard). There is a Windows version in `windows/` (same config, same features, same automation protocol). Both are in each GitHub release, with the Stream Deck plugin.
 
 The full build and design guide (every subsystem, the rebuild order, what is verified) is in the vault next to the research guide: `Perch - Build and Design Guide.md`.
 
@@ -222,6 +222,31 @@ fixed point and saves both the lens window and the whole display as the composit
 (`<png>` and `<name>_display.png`). `--snapshot-settings <png> [--page buttons|pointer|effects|general]` opens the
 window, captures it with ScreenCaptureKit, saves a PNG and quits.
 
+## Search
+
+Press **Command-K** (or the magnifier in the toolbar, or the search field at the top of Home) and type: Perch finds any page, setting, command, workspace or device. The arrow keys move through the results, Return goes, Esc closes it, and a small grey "in Presenting > Pointer tools" says where each one lives. Choosing a setting opens its page, scrolls to its row and lights it for a couple of seconds; choosing a command (Keep Awake on, Zoom the screen, Run Coding) runs it and says so; what you chose last shows first, with the pages, when the box is empty.
+
+It forgives small slips ("keep awak", "pointr speed"), takes the first letters ("ptr spd") and knows other names for things: `dpi` finds Pointer Speed and the pointer resolution (DPI or CPI), `zoom` finds Zoom and Draw and the magnifier, `wrap` finds Cursor Wrap, `sleep` finds Keep Awake, `webcam` finds Mirror, `dark mode` finds Appearance, `spotlight` finds Find my pointer. Every word you type has to match something, so a longer search narrows it.
+
+How it is built: the matching, ranking, synonyms and recents are pure and tested (`RemapperCore/Search.swift`, `SearchTests`); the hand-kept list of pages and about seventy settings is `RemapperCore/SearchCatalog.swift` (a setting's `anchor` is the id of its row, and a test checks that every anchor is attached to a row in the app); `Settings/SearchIndex.swift` adds what exists right now (the automation commands, your workspaces, your devices and their pages); `Settings/SearchPalette.swift` is the panel; `Settings/SearchFocus.swift` scrolls a page to a row and lights it (`.searchAnchor("ring.size")` on a row, `.searchScroll()` on the page). To make a new setting findable, add it to `SearchCatalog.settings` and put `.searchAnchor("its.id")` on its row (or `anchor:` on a `SliderRow`). Pictures: `PERCH_DEMO_SEARCH=1` opens the palette (with `PERCH_DEMO_SEARCH_QUERY=dpi` to type in it), and `PERCH_DEMO_JUMP=<anchor>` asks the page that opens to scroll to a row and light it, both with `PERCH_DEMO_HOME=1` and a scratch `--config-file`; nothing is saved in that mode.
+
+## Keyboard shortcuts
+
+| Keys | What it does |
+|:--|:--|
+| Command-K | Search settings, actions and devices |
+| Command-[ | Back to the screen you came from |
+| Command-Shift-H | Go to Home |
+| Command-Option-1, 2, 3 | Open Presenting, Shared settings, Your devices |
+| Esc | Close the search box or Home's Edit sheet (other sheets have a Cancel button); in a number field, leave the value as it was |
+| Return | Go to the chosen search result; in a number field, apply what you typed |
+| Up and Down | Move through the search results |
+| Tab | Move through the controls; the focused one has a ring |
+
+A list that has an order (the apps in a workspace, the workspaces themselves, the quick actions on Home, a macro's steps) is put in order by dragging the handle at the left of a row: the row follows the pointer, the others slide out of the way, and it settles into the gap with a little spring. With VoiceOver, each row has the actions "Move up" and "Move down" (and the handle's right-click menu offers them too).
+
+Light taps on a Force Touch trackpad (Perch Settings > Feel > Haptic feedback, on by default): when a typed or dragged value snaps to a step the device has or to its default, when a quick action finishes, and when you undo. Never on every slider tick; a mouse or a Mac without a Force Touch trackpad feels nothing.
+
 ## Profiles: per mouse and per app
 
 The Buttons page has two menus under the picture: **Device** (the ones connected right now: IST Pro,
@@ -374,7 +399,7 @@ volume and brightness key events (up then down). Needs the same permissions as t
 
 Other test flags: `--config-file <path>` (use a different config, never write the real one),
 `--scope-device istPro|huge`, `--scope-app <bundle id>` (open the Buttons page on a profile),
-`--demo-gesture <png>` (show the gesture overlay and capture it), `--login-item on|off|status`.
+`--demo-gesture <png>` (show the gesture overlay and capture it), `--login-item on|off|status`. For photographing Home: `PERCH_DEMO_HOME=1` (made-up devices, tools and workspaces, and no device is opened; use it with `--config-file` and `PERCH_REGISTRY_DIR` on scratch paths), `PERCH_DEMO_ATTENTION=1`, `PERCH_DEMO_EDIT=1`, and `PERCH_SNAPSHOT_WIDTH` / `PERCH_SNAPSHOT_HEIGHT` for the window size with `--snapshot-settings`.
 
 ## Trying the effects without the button
 
@@ -604,7 +629,9 @@ A keyboard that answers Vial's `FE 00` question (Vial-QMK or Vial-RMK firmware) 
 - **Keyboard Settings page:** built from the definition's `settings` (switches, choices, numbers; the Velvet's trackball and auto layer). Values are read with `FE 0A`, written with `FE 0B` and read back; a switch that shares its setting with other bits changes only its own bit (`VialSettingsModel.swift`).
 - **Combos & More page:** tap dance, combos, key overrides and alt repeat slots, as many as the keyboard says it has (a kind with none is hidden). Each slot shows a summary such as "A + S → Esc" with the same key names as the keymap, and an editor uses the normal key picker; **Save** writes the slot and reads it back, **Clear** zeroes it (`VialDynamic.swift`).
 - **Macros:** Vial's macro bytes are the ones Perch writes for VIA, so macros work on a Vial board (protocol 4 and later; an older one is shown read only).
-- **Ergohaven extras:** a board whose definition has the Entropy block shows the battery of each half (read every minute while its page is open), its capability word, and marks keys that hold a native RMK action (`Ergohaven.swift`). Perch can tell that such a key has one but not what it is.
+- **Ergohaven extras:** a board whose definition has the Entropy block shows the battery of each half (read every minute while its page is open) and its capability word (`Ergohaven.swift`).
+- **RMK native key actions (Mac):** a key that holds what a 16-bit keycode cannot say (Universal Symbols, Russian letters, a key with modifiers, tap-hold with its own timing, one-shot keys, the repeat key, tap dance references) is drawn by name on the keys page, in the inspector, in the tooltip and in the Key Tester, instead of "Native" (`RMKAction.swift` decodes the firmware's own bytes, `RMKLabels.swift` names them). The key picker has a **Native** tab with Universal, Russian, Keys, Layers, Tap-hold, Special, Tap dance and Raw sections, shown only for what the keyboard's capability word allows. A combo's output and a tap dance's fields can be native too (Combos & More, with a "Works on layer" choice for combos on keyboards that support it). Changes are made only on your action and only while unlocked, are read back, can be undone, and keyboard backups, safety copies and Backup & Sync carry them in a `nativeActions` list of position and hex bytes (a VIA layout file cannot hold them, and says so when saved). The picker also gained a **Shifted symbols** group. `--vial-check` lists what it finds, decoded, and `--native-check <prefix>` runs the board code against a pretend Velvet. Details in `docs/rmk-actions.md` and `docs/vial.md`.
+- **RMK native key actions (Windows):** keys that hold what a 16-bit keycode cannot say (Universal Symbols, Russian letters, a key with modifiers, tap-hold with its own timing, one-shot keys, the repeat key, tap dance references) are drawn by name instead of "Native"; the key picker has a **Native** tab (shown only for what the keyboard's capability word allows), a combo's output and a tap dance's actions can be native too, and keyboard backups carry them in a `nativeActions` field. Writes are only done on your action, only while unlocked, and read back. Details in `docs/rmk-actions.md` and `windows/docs/keyboards.md`.
 - **Advanced page:** the standard QMK settings a Vial board reports (auto shift, tap-hold, combo term and so on), shown only when the keyboard lists them. The Velvet's firmware (RMK) lists none, so the page is absent there.
 - **Key Tester (the keyboard's own switches):** a page in the keyboard's sidebar that asks the keyboard which switches are down (VIA's read-only matrix state, about 30 times a second while the page is open) and draws them on the board: orange while down, green once tried. Keys the layout options hide are listed under "Not drawn with this layout". USB only, and a locked Vial board hides its matrix. Nothing is written.
 - **Check without writing:** `open -a Perch --args --vial-check <prefix>` writes `<prefix>-report.txt` for the first keyboard that answers as Vial. It refuses every command that changes a keyboard. The protocol notes are in `docs/vial.md`.
@@ -627,10 +654,10 @@ Four small helpers for the pointer, all off until you turn them on (Home, Presen
 
 - **Cursor Wrap** brings the pointer out on the opposite edge when you push it against the outer edge of all your displays, level with where it left. It does nothing between displays side by side, and by default not with one display or while a button is held down.
 - **Auto Hide Cursor** hides the pointer after it has been still for a set time, or as soon as you type, and shows it on the next movement. The pointer always comes back if Perch quits.
-- **Spotlight**: tap Control (or Option, Shift, Command) twice and the screen dims except a circle round the pointer, which follows it until you click, press Esc or tap again. Perch never records keys; it only sees that the modifier went down and up.
+- **Find my pointer**: tap Control (or Option, Shift, Command) twice and the screen dims except a circle round the pointer, which follows it until you click, press Esc or tap again. Perch never records keys; it only sees that the modifier went down and up. The page shows a small sample screen that changes as you set the circle size and how dark it is. (This is "Spotlight" in older notes and in the technical names: the automation commands (`spotlight.on`, `spotlight.show`), the state feature, the config keys (`spotlightEnabled` and the others) and the sync item keep the word `spotlight`, so nothing written against them breaks. Only the words on screen changed, because "Spotlight" is also the Mac's search, the Logitech Spotlight remote and the button-held spotlight effect on the Effects page.)
 - **Mouse Jump** opens a small map of your displays (with a live picture of each when Screen Recording is allowed). Click where you want the pointer, or press a display's number. Set its shortcut in the page.
 
-They sync and back up as one item (`global/pointerTools`) and have automation commands (`cursor-wrap`, `auto-hide-cursor`, `spotlight` with on, off and toggle; `spotlight show`; `mouse-jump show`).
+They sync and back up as one item (`global/pointerTools`) and have automation commands (`cursor-wrap`, `auto-hide-cursor`, `spotlight` with on, off and toggle, shown as "Find my pointer" on screen; `spotlight show`; `mouse-jump show`).
 
 ## Zoom and Draw
 
@@ -699,7 +726,7 @@ Keep Options+ and G HUB installed for firmware updates, but stop them running at
 
 ## Design documents
 
-Each larger feature has a short design contract in `docs/`, written so the Mac and Windows versions behave the same: `perch-automation.md` (the control protocol and every command), `vial.md` (Vial keyboards, with fixtures in `docs/fixtures/vial/`), `workspaces.md` (Always On Top and Workspaces) and `zoomit.md` (Zoom, Draw and the break timer). The Windows side has its own notes in `windows/docs/`.
+Each larger feature has a short design contract in `docs/`, written so the Mac and Windows versions behave the same: `design-system.md` (the look and feel: tokens, motion, navigation, undo, search, drag to reorder, haptics), `design-pass.md` (the review behind it), `home-design.md` (Home), `perch-automation.md` (the control protocol and every command), `vial.md` (Vial keyboards, with fixtures in `docs/fixtures/vial/`), `workspaces.md` (Always On Top and Workspaces) and `zoomit.md` (Zoom, Draw and the break timer). The Windows side has its own notes in `windows/docs/`.
 
 ## Packaging and installing elsewhere
 

@@ -66,7 +66,7 @@ struct MouseSetupSheet: View {
                         }
                     } else {
                         Label("Claude Code isn't installed on this Mac, so there's no sign-in to use.", systemImage: "info.circle")
-                            .foregroundStyle(.secondary).perchFont(.caption)
+                            .foregroundStyle(.perchSecondary).perchFont(.caption)
                     }
                     if method != .apiKey, !showKeyField {
                         Button(method == .none ? "Use an API key instead…" : "Use an API key as a fallback…") { showKeyField = true }
@@ -198,7 +198,7 @@ struct MouseSetupSheet: View {
         } else if let existingPhoto, let image = NSImage(contentsOf: DeviceRegistryStore.artURL(for: existingPhoto)) {
             Image(nsImage: image).resizable().scaledToFit()
         } else {
-            Image(systemName: "computermouse").font(.system(size: 44)).foregroundStyle(.secondary)
+            Image(systemName: "computermouse").font(.system(size: 44)).foregroundStyle(.perchSecondary)
         }
     }
 

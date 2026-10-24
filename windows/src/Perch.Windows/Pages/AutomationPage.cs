@@ -22,9 +22,9 @@ internal sealed class AutomationPage : PerchPage
         var switches = new List<UIElement>
         {
             Ui.ToggleRow("Allow automation", "Perch listens on this PC only, and every request needs the token below. Off stops it and removes the file that tells tools where to find Perch.",
-                         AppearanceSettings.AutomationEnabled, on => AppearanceSettings.SetAutomation(enabled: on)),
+                         AppearanceSettings.AutomationEnabled, on => AppearanceSettings.SetAutomation(enabled: on)).Anchor("automation.allow"),
             Ui.ToggleRow("Allow perch:// links", "Links such as perch://keep-awake/on?minutes=30 run the safe commands: turning features on and off, pausing, and a few settings.",
-                         AppearanceSettings.LinksEnabled, on => AppearanceSettings.SetAutomation(links: on)),
+                         AppearanceSettings.LinksEnabled, on => AppearanceSettings.SetAutomation(links: on)).Anchor("automation.links"),
             Ui.ToggleRow("Let links run any command", "Also lets a link press a button action or run a macro. Leave this off unless you need it: any web page can open a link.",
                          AppearanceSettings.LinksRunAny, on => AppearanceSettings.SetAutomation(linksRunAny: on)),
         };
@@ -63,7 +63,7 @@ internal sealed class AutomationPage : PerchPage
             Ui.Text("Links", 13, FontWeights.SemiBold),
             Ui.Caption("perch://keep-awake/on?minutes=30      perch://hide-desktop/toggle      perch://setting/set?key=scroll.smooth&value=off"));
 
-        return Ui.ScrollPage(Ui.PageHeader("Automation", "Control Perch from scripts, links and a Stream Deck."),
+        return Ui.ScrollPage(Ui.FormColumn, Ui.PageHeader("Automation", "Control Perch from scripts, links and a Stream Deck."),
             Ui.Section("Switches", null, switches.ToArray()),
             Ui.Section("Connection", null, status.ToArray()),
             Ui.Section("Examples", null, examples));

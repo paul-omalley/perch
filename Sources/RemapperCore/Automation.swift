@@ -78,7 +78,7 @@ public enum Automation {
 
     /// The features with on, off and toggle, by their name in a command.
     public static let toggles = ["keep-awake", "focus-dim", "hide-desktop", "mirror", "keystrokes", "cursor-ring", "key-caps", "key-sound", "cursor-wrap", "auto-hide-cursor", "spotlight", "always-on-top"]
-    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound", "cursor-wrap": "Cursor Wrap", "auto-hide-cursor": "Auto Hide Cursor", "spotlight": "Spotlight", "always-on-top": "Always On Top"]
+    private static let toggleTitles = ["keep-awake": "Keep Awake", "focus-dim": "Focus Dim", "hide-desktop": "Hide Desktop", "mirror": "Mirror", "keystrokes": "Keystrokes", "cursor-ring": "Cursor ring", "key-caps": "Key Caps", "key-sound": "Keyboard Sound", "cursor-wrap": "Cursor Wrap", "auto-hide-cursor": "Auto Hide Cursor", "spotlight": "Find my pointer", "always-on-top": "Always On Top"]
 
     public static let commands: [AutomationCommandInfo] = {
         var list: [AutomationCommandInfo] = []
@@ -95,7 +95,7 @@ public enum Automation {
             list.append(AutomationCommandInfo(id: "\(feature).off", title: "\(name) off", safety: .safe, summary: "Turn \(name) off"))
             list.append(AutomationCommandInfo(id: "\(feature).toggle", title: "\(name) on or off", safety: .safe, summary: "Switch \(name) on or off"))
         }
-        list.append(AutomationCommandInfo(id: "spotlight.show", title: "Show the spotlight", safety: .safe, summary: "Shine the spotlight on the pointer now"))
+        list.append(AutomationCommandInfo(id: "spotlight.show", title: "Find my pointer now", safety: .safe, summary: "Shine the spotlight (Find my pointer) on the pointer now"))
         list.append(AutomationCommandInfo(id: "mouse-jump.show", title: "Show Mouse Jump", safety: .safe, summary: "Show the map of your displays to jump the pointer"))
         list.append(AutomationCommandInfo(id: "zoom.show", title: "Zoom the screen", safety: .safe, summary: "Freeze the display under the pointer and zoom in on it (or leave, if it is showing)"))
         list.append(AutomationCommandInfo(id: "draw.show", title: "Draw on the screen", safety: .safe, summary: "Freeze the display under the pointer and draw on it (or leave, if it is showing)"))

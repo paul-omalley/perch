@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Perch.Core.Design;
 using Perch.Platform.Features;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
@@ -18,8 +19,18 @@ namespace Perch.Platform.Ui;
 /// </summary>
 public static class Ui
 {
-    public const double CardRadius = 12;
-    public const double PagePadding = 28;
+    /// <summary>The radius of a card and a hub row (docs/home-design.md); a quick tile is 14, a chip 12.</summary>
+    public const double CardRadius = 16;
+    /// <summary>The side padding of a page: 24, and 16 when the window is narrow (see <see cref="SidePadding"/>).</summary>
+    public const double PagePadding = 24;
+    public const double NarrowPagePadding = 16;
+    /// <summary>The widths that tell a page it is narrow.</summary>
+    public const double NarrowPage = Perch.Core.Design.ResponsiveLayout.NarrowPage, NarrowRow = Perch.Core.Design.ResponsiveLayout.NarrowRow;
+    /// <summary>How wide a column of form rows is (Mac: about 704 plus its padding), a hub page 980, a wide page (Macros, the key drawings) 1100.</summary>
+    public const double FormColumn = 760, HubColumn = 1020, WideColumn = 1280;
+
+    /// <summary>The side padding for a page of this width.</summary>
+    public static double SidePadding(double width) => Perch.Core.Design.ResponsiveLayout.SidePadding(width);
 
     // ---- theme brushes, looked up live so the page follows light and dark
 
@@ -35,21 +46,25 @@ public static class Ui
 
     public static TextBlock Text(string text, double size = 14, FontWeight? weight = null, bool secondary = false, bool wrap = true)
     {
-        var t = new TextBlock { Text = text, FontSize = size, FontWeight = weight ?? FontWeights.Normal, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap };
+        // Nothing is drawn below 12 (the type scale's floor); older pages that asked for 10 or 11 get 12.
+        var t = new TextBlock { Text = text, FontSize = PerchTheme.ClampSize(size), FontWeight = weight ?? FontWeights.Normal, TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap };
         t.SetResourceReference(TextBlock.ForegroundProperty, secondary ? "TextFillColorSecondaryBrush" : "TextFillColorPrimaryBrush");
         return t;
     }
 
     public static TextBlock Caption(string text) => Text(text, 12, null, secondary: true);
 
-    /// <summary>"P E R C H" over the page title, as on the Mac.</summary>
+    /// <summary>
+    /// The page's one title: a large title set once, and a line on what the page is for. The way back (named for the parent: Home, Presenting, Shared
+    /// settings, Your devices) is the shell's button above it and there is no spaced wordmark: the title is the only "Perch" a page says (Home's header
+    /// is the one place the name is the title).
+    /// </summary>
     public static FrameworkElement PageHeader(string title, string? subtitle = null)
     {
-        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 20) };
-        var mark = Text("P E R C H", 11, FontWeights.Light, secondary: true, wrap: false);
-        stack.Children.Add(mark);
-        stack.Children.Add(Text(title, 28, FontWeights.SemiBold, wrap: false).WithMargin(0, 2, 0, 0));
-        if (!string.IsNullOrEmpty(subtitle)) stack.Children.Add(Text(subtitle!, 14, null, secondary: true).WithMargin(0, 4, 0, 0));
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+        stack.Children.Add(PerchText.Line(PerchTypeScale.LargeTitle, title, FontWeights.Bold, heading: true));
+        if (!string.IsNullOrEmpty(subtitle))
+            stack.Children.Add(Text(subtitle!, PerchTypeScale.Callout.Size, null, secondary: true).WithMargin(0, 4, 0, 0));
         return stack;
     }
 
@@ -103,7 +118,7 @@ public static class Ui
     public static FrameworkElement Section(string? title, string? description, params UIElement[] rows)
     {
         var s = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
-        if (!string.IsNullOrEmpty(title)) s.Children.Add(Text(title!, 16, FontWeights.SemiBold).WithMargin(2, 0, 0, description == null ? 8 : 2));
+        if (!string.IsNullOrEmpty(title)) s.Children.Add(Text(title!, PerchTypeScale.Title3.Size, FontWeights.SemiBold).WithMargin(2, 0, 0, description == null ? 8 : 2));
         if (!string.IsNullOrEmpty(description)) s.Children.Add(Text(description!, 12, null, secondary: true).WithMargin(2, 0, 0, 8));
         var inner = new StackPanel();
         for (var i = 0; i < rows.Length; i++)
@@ -130,7 +145,43 @@ public static class Ui
         Grid.SetColumn(control, 1);
         g.Children.Add(left);
         g.Children.Add(control);
+        StackWhenNarrow(g, left, control);
         return g;
+    }
+
+    /// <summary>
+    /// A row of a label and a control that puts the control under the label when the row is narrow (under <see cref="NarrowRow"/>), so a slider or a
+    /// field never pushes a page sideways in a small window. Used by every row here; a page that builds its own two-column row can call it too.
+    /// </summary>
+    public static void StackWhenNarrow(Grid row, UIElement left, UIElement control)
+    {
+        if (row.RowDefinitions.Count == 0) { row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); row.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); }
+        var stacked = false;
+        // What the control and the label looked like when the row was wide, so they go back exactly.
+        var wideAlign = (control as FrameworkElement)?.HorizontalAlignment ?? HorizontalAlignment.Right;
+        var wideLeftMargin = (left as FrameworkElement)?.Margin ?? default;
+        var wideControlMargin = (control as FrameworkElement)?.Margin ?? default;
+        row.SizeChanged += (_, e) =>
+        {
+            var narrow = e.NewSize.Width > 0 && e.NewSize.Width < NarrowRow;
+            if (narrow == stacked) return;
+            stacked = narrow;
+            if (control is FrameworkElement fe)
+            {
+                if (narrow)
+                {
+                    Grid.SetRow(fe, 1); Grid.SetColumn(fe, 0); Grid.SetColumnSpan(fe, 2);
+                    fe.HorizontalAlignment = wideAlign == HorizontalAlignment.Stretch ? HorizontalAlignment.Stretch : HorizontalAlignment.Left;
+                    fe.Margin = new Thickness(wideControlMargin.Left, 6, wideControlMargin.Right, wideControlMargin.Bottom);
+                }
+                else
+                {
+                    Grid.SetRow(fe, 0); Grid.SetColumn(fe, 1); Grid.SetColumnSpan(fe, 1);
+                    fe.HorizontalAlignment = wideAlign; fe.Margin = wideControlMargin;
+                }
+            }
+            if (left is FrameworkElement l) l.Margin = narrow ? new Thickness(0) : wideLeftMargin;
+        };
     }
 
     public static Grid ToggleRow(string title, string? description, bool value, Action<bool> changed)
@@ -296,12 +347,39 @@ public static class Ui
         };
     }
 
-    /// <summary>A scrolling page body: header, then the content, with the standard margins.</summary>
-    public static ScrollViewer ScrollPage(FrameworkElement header, params UIElement[] content)
+    /// <summary>
+    /// A way back inside a page (from one effect's settings to the list of effects): a chevron and the parent's name in the accent colour, the same look as the
+    /// shell's back button, with press, hover and focus feedback.
+    /// </summary>
+    public static FrameworkElement BackLink(string title, Action click)
     {
-        var stack = new StackPanel { Margin = new Thickness(PagePadding, 22, PagePadding, PagePadding), MaxWidth = 1280, HorizontalAlignment = HorizontalAlignment.Stretch };
+        var chevron = new SymbolIcon(SymbolRegular.ChevronLeft24) { FontSize = 14, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        chevron.SetResourceReference(Control.ForegroundProperty, PerchTheme.Accent);
+        var label = new TextBlock { Text = title, FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
+        label.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Accent);
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(chevron); row.Children.Add(label);
+        var button = new PressSurface { Radius = 8, Content = row, Padding = new Thickness(8, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-8, 0, 0, 8) }
+            .Describe("Back to " + title);
+        button.Click += (_, _) => click();
+        return button;
+    }
+
+    /// <summary>A scrolling page body: header, then the content, with the standard margins (24 at the sides, 16 when narrow).</summary>
+    public static ScrollViewer ScrollPage(FrameworkElement header, params UIElement[] content) => ScrollPage(WideColumn, header, content);
+
+    /// <summary>A scrolling page body in a centred column no wider than <paramref name="column"/>: <see cref="FormColumn"/> for rows, <see cref="HubColumn"/> for tiles.</summary>
+    public static ScrollViewer ScrollPage(double column, FrameworkElement header, params UIElement[] content)
+    {
+        var stack = new StackPanel { Margin = new Thickness(PagePadding, 20, PagePadding, PagePadding), MaxWidth = column, HorizontalAlignment = HorizontalAlignment.Stretch };
         stack.Children.Add(header);
         foreach (var c in content) stack.Children.Add(c);
-        return new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        var scroller = new ScrollViewer { Content = stack, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        scroller.SizeChanged += (_, e) =>
+        {
+            var side = SidePadding(e.NewSize.Width);
+            if (Math.Abs(stack.Margin.Left - side) > 0.5) stack.Margin = new Thickness(side, stack.Margin.Top, side, stack.Margin.Bottom);
+        };
+        return scroller;
     }
 }

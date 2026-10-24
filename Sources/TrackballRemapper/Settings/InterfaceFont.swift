@@ -1,5 +1,6 @@
 import AppKit
 import CoreText
+import RemapperCore
 import SwiftUI
 
 /// The typeface the settings window and welcome window use. The system font is the default;
@@ -55,33 +56,32 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
 
     // MARK: Fonts
 
-    /// macOS's point sizes for the text styles.
-    private static func size(_ style: Font.TextStyle) -> CGFloat {
+    /// The Perch text style for a SwiftUI one. Sizes never go below 12 points and tracking follows the size (see `PerchTypeScale`).
+    static func perchStyle(_ style: Font.TextStyle) -> PerchTextStyle {
         switch style {
-        case .largeTitle: return 26
-        case .title: return 22
-        case .title2: return 17
-        case .title3: return 15
-        case .headline, .body: return 13
-        case .callout: return 12
-        case .subheadline: return 11
-        default: return 10        // footnote, caption, caption2
+        case .largeTitle: return PerchTypeScale.largeTitle
+        case .title: return PerchTypeScale.title
+        case .title2: return PerchTypeScale.title2
+        case .title3: return PerchTypeScale.title3
+        case .headline: return PerchTypeScale.headline
+        case .body: return PerchTypeScale.body
+        case .callout: return PerchTypeScale.callout
+        case .subheadline: return PerchTypeScale.subheadline
+        case .footnote: return PerchTypeScale.footnote
+        case .caption: return PerchTypeScale.caption
+        default: return PerchTypeScale.caption2
         }
     }
 
     /// A text style in this typeface. Variable fonts open at their lightest weight, so a weight
     /// is always set explicitly.
     func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        let size = CGFloat(Self.perchStyle(style).size)
+        let natural: Font.Weight = style == .headline ? .semibold : .regular
         switch self {
-        case .system:
-            let f = Font.system(style)
-            return weight.map { f.weight($0) } ?? f
-        case .rounded:
-            let f = Font.system(style, design: .rounded)
-            return weight.map { f.weight($0) } ?? f
-        default:
-            let natural: Font.Weight = style == .headline ? .semibold : .regular
-            return Font.custom(family ?? "", size: Self.size(style), relativeTo: style).weight(weight ?? natural)
+        case .system: return .system(size: size, weight: weight ?? natural)
+        case .rounded: return .system(size: size, weight: weight ?? natural, design: .rounded)
+        default: return Font.custom(family ?? "", size: size, relativeTo: style).weight(weight ?? natural)
         }
     }
 
@@ -154,7 +154,11 @@ private struct PerchFontModifier: ViewModifier {
     let style: Font.TextStyle
     let weight: Font.Weight?
 
-    func body(content: Content) -> some View { content.font(interfaceFont.font(style, weight: weight)) }
+    func body(content: Content) -> some View {
+        content
+            .font(interfaceFont.font(style, weight: weight))
+            .tracking(CGFloat(InterfaceFont.perchStyle(style).tracking))
+    }
 }
 
 extension View {
@@ -179,7 +183,7 @@ struct InterfaceFontPicker: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Aa").font(option.sample(size: 26, weight: .semibold))
                         Text(option.title).font(option.sample(size: 13, weight: .semibold)).lineLimit(1)
-                        Text(option.blurb).font(option.sample(size: 11)).foregroundStyle(.secondary).lineLimit(2)
+                        Text(option.blurb).font(option.sample(size: 12)).foregroundStyle(Color.perchSecondary).lineLimit(2)
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
@@ -191,7 +195,7 @@ struct InterfaceFontPicker: View {
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .perchPress(radius: 12)
                 .accessibilityLabel(option.title)
                 .accessibilityHint(option.blurb)
                 .accessibilityAddTraits(store.selected == option ? .isSelected : [])

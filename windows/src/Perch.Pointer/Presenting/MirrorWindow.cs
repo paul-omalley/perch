@@ -89,7 +89,7 @@ internal sealed class MirrorWindow : Window
 
     private static byte B(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
 
-    private static System.Windows.Media.Geometry Geometry(RingShape shape, double w, double h)
+    internal static System.Windows.Media.Geometry Geometry(RingShape shape, double w, double h)
     {
         if (shape == RingShape.Circle) return new EllipseGeometry(new Rect(0, 0, w, h));
         if (shape == RingShape.Square)

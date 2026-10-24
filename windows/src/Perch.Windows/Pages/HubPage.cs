@@ -1,0 +1,217 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Threading;
+using Perch.Core.Design;
+using Perch.Platform;
+using Perch.Platform.Features;
+using Perch.Platform.Ui;
+using Perch.Windows.Shell;
+using Wpf.Ui.Controls;
+using TextBlock = System.Windows.Controls.TextBlock;
+
+namespace Perch.Windows.Pages;
+
+/// <summary>
+/// A hub's page: its title, and a grid of tiles (or, for Your devices, the device cards). Presenting's tiles sit under four quiet headings (Screen tools,
+/// Keep running, Camera and keys, Windows), as on the Mac, and the old "Desktop" tile is two honest ones, Hide Desktop and Focus Dim, each opening
+/// the one page at its own section. The way back is the shell's: it says where it goes and Alt+Left does the same.
+/// </summary>
+internal sealed class HubPage : PerchPage
+{
+    public const string Presenting = "hub.presenting", Shared = "hub.shared", Devices = "hub.devices";
+
+    private readonly string id, title, detail;
+    private readonly FeatureHost features;
+    private readonly Action<DeviceInfo> select;
+
+    public HubPage(string id, string title, string detail, FeatureHost features, Action<DeviceInfo> select)
+    {
+        this.id = id; this.title = title; this.detail = detail; this.features = features; this.select = select;
+    }
+
+    private DeviceNoticePanel? notices;
+    private StackPanel? devicesTop;
+    private Wpf.Ui.Controls.Button? ignoredLink;
+    private DispatcherTimer? topTimer;
+
+    public override string Id => id;
+    public override string Title => title;
+    public override SymbolRegular Icon => SymbolRegular.Home24;
+
+    /// <summary>Keep the new-device prompts and the "ignored devices: offer again" link at the top of Your devices up to date.</summary>
+    private void RefreshTop()
+    {
+        notices?.Update(features.Devices());
+        if (ignoredLink == null) return;
+        var hidden = features.HiddenDeviceCount();
+        ignoredLink.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (hidden > 0) ignoredLink.Content = Perch.Core.Devices.DeviceNoticeText.IgnoredLink(hidden);
+    }
+
+    public override void Closed() { topTimer?.Stop(); topTimer = null; notices = null; devicesTop = null; ignoredLink = null; }
+
+    /// <summary>The name a tool page's way-back button shows for a hub.</summary>
+    public static string NameOf(string hubId) => hubId switch { Presenting => "Presenting", Shared => "Shared settings", Devices => "Your devices", _ => "Home" };
+
+    /// <summary>The three hub pages.</summary>
+    public static IEnumerable<HubPage> All(FeatureHost features, Action<DeviceInfo> select)
+    {
+        yield return new HubPage(Presenting, "Presenting", "Tools for showing your screen.", features, select);
+        yield return new HubPage(Shared, "Shared settings", "Change things here once, then adjust any device on its own pages.", features, select);
+        yield return new HubPage(Devices, "Your devices", "Choose a device to change its settings, buttons and effects.", features, select);
+    }
+
+    private sealed record TileSpec(string Title, string Detail, SymbolRegular Symbol, string Page, string? Anchor = null);
+
+    public override FrameworkElement Build(PageContext ctx)
+    {
+        var content = new List<UIElement>();
+        switch (id)
+        {
+            case Presenting:
+                content.AddRange(Group(ctx, "Screen tools",
+                    new TileSpec("Effects", "Spotlight, magnifier and the cursor ring", SymbolRegular.Sparkle24, "pointer.shared.effects"),
+                    new TileSpec("Pointer tools", "Wrap the pointer, hide it when it rests, jump between displays", SymbolRegular.CursorClick24, "pointer.shared.tools"),
+                    new TileSpec("Find my pointer", "Double tap a key to light up the pointer", SymbolRegular.Flashlight24, "pointer.shared.tools", "find.toggle"),
+                    new TileSpec("Zoom and Draw", "Freeze and zoom the screen, draw on it, and a break timer", SymbolRegular.ZoomIn24, "pointer.shared.zoomdraw")));
+                content.AddRange(Group(ctx, "Keep running",
+                    new TileSpec("Keep Awake", "Stop the PC sleeping, for a time or until you say", SymbolRegular.WeatherSunny24, "pointer.shared.keepawake"),
+                    new TileSpec("Hide Desktop", "Hide the desktop icons for a clean screen", SymbolRegular.Desktop24, "pointer.shared.desktop", "desktop.hide"),
+                    new TileSpec("Focus Dim", "Dim all but the window you are working in", SymbolRegular.WeatherMoon24, "pointer.shared.desktop", "dim.toggle")));
+                content.AddRange(Group(ctx, "Camera and keys",
+                    new TileSpec("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
+                    new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes")));
+                content.AddRange(Group(ctx, "Windows",
+                    new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
+                    new TileSpec("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces")));
+                break;
+            case Shared:
+                content.AddRange(Group(ctx, null,
+                    new TileSpec("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
+                    new TileSpec("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
+                    new TileSpec("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
+                    new TileSpec("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
+                    new TileSpec("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing"),
+                    new TileSpec("Automation", "Stream Deck, Power Automate, scripts and links", SymbolRegular.Flash24, "automation"),
+                    new TileSpec("Backup and sync", "Back up, and keep your PCs and Macs in step", SymbolRegular.ArrowSync24, "sync.backup"),
+                    new TileSpec("Perch Settings", "Startup, appearance and the files Perch keeps", SymbolRegular.Settings24, "general")));
+                break;
+            default:
+                devicesTop = new StackPanel();
+                notices = new DeviceNoticePanel(select);
+                devicesTop.Children.Add(notices.Root);
+                ignoredLink = new Wpf.Ui.Controls.Button { Appearance = ControlAppearance.Transparent, Padding = new Thickness(2, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 8) };
+                ignoredLink.Click += (_, _) => { features.ShowHiddenDevicesAgain(); RefreshTop(); };
+                devicesTop.Children.Add(ignoredLink);
+                content.Add(devicesTop);
+                RefreshTop();
+                topTimer?.Stop();
+                topTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+                topTimer.Tick += (_, _) => { try { RefreshTop(); } catch (Exception e) { Log.Warn("Devices hub refresh: " + e.Message); } };
+                topTimer.Start();
+                content.AddRange(DeviceSections());
+                break;
+        }
+        return Ui.ScrollPage(Ui.HubColumn, Ui.PageHeader(title, detail), content.ToArray());
+    }
+
+    private IEnumerable<UIElement> DeviceSections()
+    {
+        var devices = features.Devices().OrderBy(d => d.Class).ThenBy(d => d.Title).ToList();
+        if (devices.Count == 0)
+        {
+            yield return Ui.Notice("No devices found yet. Plug in or wake a mouse or keyboard Perch supports and it will appear here.", StatusTone.Info);
+            yield break;
+        }
+        var connected = devices.Where(HomePage.Connected).ToList();
+        var away = devices.Where(d => !HomePage.Connected(d)).ToList();
+        if (connected.Count > 0) { yield return Heading("Connected"); yield return Cards(connected); }
+        if (away.Count > 0) { yield return Heading("Not connected"); yield return Cards(away); }
+    }
+
+    private static FrameworkElement Heading(string text)
+    {
+        var t = Ui.Text(text, PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false).WithMargin(2, 4, 0, 8);
+        AutomationProperties.SetHeadingLevel(t, System.Windows.Automation.AutomationHeadingLevel.Level2);
+        return t;
+    }
+
+    private FrameworkElement Cards(IEnumerable<DeviceInfo> devices)
+    {
+        var wrap = new WrapPanel();
+        foreach (var d in devices) wrap.Children.Add(DeviceCard(d));
+        return wrap;
+    }
+
+    /// <summary>A quiet heading and its tiles. Tiles that point at a page this build does not have are left out.</summary>
+    private IEnumerable<UIElement> Group(PageContext ctx, string? heading, params TileSpec[] tiles)
+    {
+        var shown = tiles.Where(t => Known(t.Page)).ToList();
+        if (shown.Count == 0) yield break;
+        if (heading != null)
+        {
+            var h = Ui.Text(heading, PerchTypeScale.Caption.Size, FontWeights.SemiBold, secondary: true, wrap: false).WithMargin(2, 6, 0, 8);
+            AutomationProperties.SetHeadingLevel(h, System.Windows.Automation.AutomationHeadingLevel.Level2);
+            yield return h;
+        }
+        var grid = new AdaptiveGrid { MinTileWidth = 280, MaxTileWidth = 1000, TileHeight = 84, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 14) };
+        foreach (var t in shown) grid.Children.Add(Tile(t, () => { if (t.Anchor != null && ctx.NavigateToAnchor != null) ctx.NavigateToAnchor(t.Page, t.Anchor); else ctx.Navigate(t.Page); }));
+        yield return grid;
+    }
+
+    /// <summary>Whether a page exists in this build (a feature can fail to start).</summary>
+    private bool Known(string page) => page is "general" or "automation" || features.GlobalPages().Any(p => p.Id == page);
+
+    private static FrameworkElement Tile(TileSpec spec, Action open)
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Ui.Text(spec.Title, PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false));
+        var detail = Ui.Text(spec.Detail, PerchTypeScale.Callout.Size, null, secondary: true);
+        detail.Margin = new Thickness(0, 2, 0, 0); detail.TextTrimming = TextTrimming.CharacterEllipsis; detail.MaxHeight = 36;
+        text.Children.Add(detail);
+        var icon = new SymbolIcon(spec.Symbol) { FontSize = 22, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Accent);
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        Grid.SetColumn(icon, 0); Grid.SetColumn(text, 1);
+        row.Children.Add(icon); row.Children.Add(text);
+        var button = new PressSurface { Radius = Ui.CardRadius, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = row, Padding = new Thickness(16, 12, 16, 12) }
+            .Describe(spec.Title + ". " + spec.Detail, "Opens it");
+        button.VerticalContentAlignment = VerticalAlignment.Center;
+        button.Click += (_, _) => open();
+        return button;
+    }
+
+    private FrameworkElement DeviceCard(DeviceInfo d)
+    {
+        var stack = new StackPanel { Width = 240 };
+        FrameworkElement? art = null;
+        try { art = d.Art?.Invoke(110); } catch (Exception e) { Log.Warn($"Art for {d.Kind} failed: {e.Message}"); }
+        var photo = art == null ? DeviceArt.For(d.Kind) : null;
+        if (art != null)
+        {
+            art.HorizontalAlignment = HorizontalAlignment.Left;
+            stack.Children.Add(art);
+        }
+        else if (photo != null)
+        {
+            stack.Children.Add(new System.Windows.Controls.Image { Source = photo, Height = 110, HorizontalAlignment = HorizontalAlignment.Left, Stretch = System.Windows.Media.Stretch.Uniform });
+        }
+        else
+        {
+            var icon = new SymbolIcon(d.Class == DeviceClass.Keyboard ? SymbolRegular.Keyboard24 : SymbolRegular.Cursor24) { FontSize = 30 };
+            icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
+            stack.Children.Add(icon);
+        }
+        stack.Children.Add(Ui.Text(d.Title, PerchTypeScale.Title3.Size, FontWeights.SemiBold).WithMargin(0, 10, 0, 0));
+        if (!string.IsNullOrEmpty(d.Subtitle)) stack.Children.Add(Ui.Text(d.Subtitle!, PerchTypeScale.Callout.Size, null, secondary: true).WithMargin(0, 2, 0, 0));
+        stack.Children.Add(Ui.Chip(d.Status, d.Tone).WithMargin(0, 10, 0, 0));
+        var card = new PressSurface { Radius = Ui.CardRadius, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = stack, Padding = new Thickness(18), Margin = new Thickness(0, 0, 14, 14) }
+            .Describe(d.Title + ", " + d.Status, "Opens this device's pages");
+        card.VerticalContentAlignment = VerticalAlignment.Top;
+        card.Click += (_, _) => select(d);
+        return card;
+    }
+}

@@ -75,6 +75,8 @@ public sealed class PageContext
     public DeviceInfo? Device { get; init; }
     /// <summary>Ask the shell to show another page by id.</summary>
     public required Action<string> Navigate { get; init; }
+    /// <summary>Ask the shell to show a page and then scroll to one of its rows and light it (the row's Search anchor), or null if the shell cannot.</summary>
+    public Action<string, string?>? NavigateToAnchor { get; init; }
 }
 
 /// <summary>One page in the sidebar. Build it in code; it is rebuilt each time the page is shown, so it always starts fresh.</summary>

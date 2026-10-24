@@ -81,6 +81,9 @@ internal sealed class MatrixTesterPage : BoardPage
         canvas = new KeyboardCanvas(keys, k => new KeyLabel($"{k.Row},{k.Col}", KeyKind.Basic), _ => { })
         {
             Paint = k => Board.Matrix.Down.Contains((k.Row, k.Col)) ? PressedFill : Board.Matrix.Seen.Contains((k.Row, k.Col)) ? SeenFill : null,
+            // What the switch does on layer 0, in words (a native action by its own name).
+            Tip = k => Board.NativeAt(0, k.Row, k.Col) is { } native ? "Layer 0: " + RmkLabels.NameFor(native, Board.Naming)
+                : Board.Code(0, k.Row, k.Col) is ushort code ? "Layer 0: " + QmkKeycode.Detail(Board.Shown(code), null, Board.Naming) : null,
         };
         canvas.Refresh();
         counts = Ui.Text(CountsText(), 14, FontWeights.SemiBold);

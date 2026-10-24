@@ -15,7 +15,7 @@ struct KeyboardMacrosPage: View {
             Form {
                 Section {
                     Label("The keyboard isn't connected over USB. Plug it in by cable and its macros appear here.", systemImage: "cable.connector")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -31,6 +31,7 @@ private struct DraftMacroStep: Identifiable, Equatable {
 
 private struct BoardMacros: View {
     @ObservedObject var board: KeyboardBoard
+    @State private var stacked = false
     @State private var drafts: [[DraftMacroStep]] = []
     @State private var selected = 0
     @State private var message: String?
@@ -56,15 +57,16 @@ private struct BoardMacros: View {
                 }
                 if let problem = board.problem { Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
                 if board.isVial { VialStatusCard(board: board) }
-                if let block = board.macroEditingBlock { Label(block, systemImage: "info.circle").foregroundStyle(.secondary) }
+                if let block = board.macroEditingBlock { Label(block, systemImage: "info.circle").foregroundStyle(.perchSecondary) }
                 if (board.macroCount == 0 || board.macroBufferSize == 0), !board.loading, board.problem == nil {
                     Label("This keyboard reported no macro memory (\(board.macroCount) macros, \(board.macroBufferSize) bytes), so Perch cannot edit macros on it. Its firmware may have been built without them, or it did not answer that question.",
-                          systemImage: "info.circle").foregroundStyle(.secondary)
+                          systemImage: "info.circle").foregroundStyle(.perchSecondary)
                 } else if !drafts.isEmpty {
                     Text("A macro is a short script the keyboard runs when you press a key that holds it. Put one on a key from the Keys page, under Macros.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
-                    HStack(alignment: .top, spacing: 18) {
-                        slotList.frame(width: 230)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                    let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+                    layout {
+                        slotList.frame(width: stacked ? nil : 230)
                         editor.frame(maxWidth: .infinity, alignment: .leading)
                     }
                     memoryBar
@@ -73,6 +75,7 @@ private struct BoardMacros: View {
             .padding(.horizontal, 28).padding(.vertical, 22)
             .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 780 } action: { stacked = $0 }
         .onAppear(perform: syncFromBoard)
         .onChange(of: board.macros) { _, _ in if !dirty || drafts.isEmpty { syncFromBoard() } }
         .onDisappear { stopRecording() }
@@ -94,11 +97,11 @@ private struct BoardMacros: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("M\(i)").perchFont(.headline)
-                            Text(summary(of: i)).perchFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(summary(of: i)).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1)
                         }
                         Spacer()
                         let n = keysUsing(i)
-                        if n > 0 { Text("\(n) key\(n == 1 ? "" : "s")").perchFont(.caption2).foregroundStyle(.tertiary) }
+                        if n > 0 { Text("\(n) key\(n == 1 ? "" : "s")").perchFont(.caption2).foregroundStyle(.perchTertiary) }
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -106,7 +109,7 @@ private struct BoardMacros: View {
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .perchPress(radius: 10, scale: false)
             }
         }
     }
@@ -148,17 +151,16 @@ private struct BoardMacros: View {
 
             if drafts[selected].isEmpty {
                 Text("Nothing here yet. Add a step, or press Record and type what you want it to do.")
-                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 120)
+                    .foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 120)
             } else {
-                List {
-                    ForEach($drafts[selected]) { $step in
-                        StepRow(step: $step) { drafts[selected].removeAll { $0.id == step.id } }
-                    }
-                    .onMove { drafts[selected].move(fromOffsets: $0, toOffset: $1) }
+                // Drag a step by its handle to put the steps in order.
+                ReorderableColumn(items: drafts[selected], spacing: 0, dividers: true,
+                                  name: { step in "Step \((drafts[selected].firstIndex { $0.id == step.id } ?? 0) + 1)" },
+                                  move: { from, to in drafts[selected] = ReorderMath.moved(drafts[selected], from: from, to: to) }) { item in
+                    StepRow(step: stepBinding(item.id)) { drafts[selected].removeAll { $0.id == item.id } }
+                        .padding(.horizontal, 10).padding(.vertical, 4)
                 }
-                .listStyle(.inset)
-                .frame(minHeight: 140, maxHeight: 340)
-                .scrollContentBackground(.hidden)
+                .padding(.vertical, 6)
                 .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
 
@@ -171,7 +173,7 @@ private struct BoardMacros: View {
                 if board.writesAreLocked { Text("Unlock the keyboard first.").perchFont(.caption).foregroundStyle(.orange) }
                 if !fits { Text("Too big for the keyboard's macro memory, or it holds text the keyboard cannot type.")
                     .perchFont(.caption).foregroundStyle(.orange) }
-                else if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }
+                else if let message { Text(message).perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
         }
     }
@@ -185,7 +187,7 @@ private struct BoardMacros: View {
                     .foregroundStyle(recording ? .red : .primary)
             }
             Toggle("Keep my timing", isOn: $keepTiming).toggleStyle(.checkbox).disabled(recording)
-            if recording { Text("Type now. Everything you press is captured, nothing is sent to other apps.").perchFont(.caption).foregroundStyle(.secondary) }
+            if recording { Text("Type now. Everything you press is captured, nothing is sent to other apps.").perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
     }
 
@@ -194,13 +196,19 @@ private struct BoardMacros: View {
             ProgressView(value: Double(min(bytesUsed, board.macroBufferSize)), total: Double(max(board.macroBufferSize, 1)))
                 .tint(fits ? .accentColor : .orange)
             Text("\(bytesUsed) of \(board.macroBufferSize) bytes of macro memory used, shared by all \(board.macroCount) macros.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
     }
 
     // MARK: Actions
 
     private func add(_ action: MacroAction) { drafts[selected].append(DraftMacroStep(action: action)) }
+
+    /// A step by its name, so a row keeps its own data when the steps are moved.
+    private func stepBinding(_ id: UUID) -> Binding<DraftMacroStep> {
+        Binding(get: { drafts.indices.contains(selected) ? (drafts[selected].first { $0.id == id } ?? DraftMacroStep(action: .delay(0))) : DraftMacroStep(action: .delay(0)) },
+                set: { new in if drafts.indices.contains(selected), let i = drafts[selected].firstIndex(where: { $0.id == id }) { drafts[selected][i].action = new.action } })
+    }
 
     private func save() {
         message = nil
@@ -254,11 +262,11 @@ private struct StepRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+            ReorderGrip()
             content
             Spacer(minLength: 0)
             Button(role: .destructive, action: remove) { Image(systemName: "xmark.circle.fill") }
-                .buttonStyle(.plain).foregroundStyle(.secondary).help("Remove this step")
+                .perchPress(radius: 6).foregroundStyle(.perchSecondary).help("Remove this step")
         }
         .padding(.vertical, 2)
     }
@@ -266,7 +274,7 @@ private struct StepRow: View {
     @ViewBuilder private var content: some View {
         switch step.action {
         case .text(let s):
-            Text("Type").foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+            Text("Type").foregroundStyle(.perchSecondary).frame(width: 64, alignment: .leading)
             TextField("Text to type", text: Binding(
                 get: { s },
                 set: { step.action = .text(String($0.filter(VIAMacros.isTypable))) }))
@@ -275,12 +283,12 @@ private struct StepRow: View {
         case .down(let kc): keyRow(kc, verb: "Hold") { .down($0) }
         case .up(let kc): keyRow(kc, verb: "Release") { .up($0) }
         case .delay(let ms):
-            Text("Wait").foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
+            Text("Wait").foregroundStyle(.perchSecondary).frame(width: 64, alignment: .leading)
             TextField("ms", value: Binding(get: { ms }, set: { step.action = .delay(min(max($0, 0), VIAMacros.maxDelay)) }), format: .number)
                 .textFieldStyle(.roundedBorder).frame(width: 80)
-            Text("ms").foregroundStyle(.secondary)
+            Text("ms").foregroundStyle(.perchSecondary)
         case .raw(let bytes):
-            Text("Something Perch doesn't understand (\(bytes.count) bytes). It is kept as it is.").foregroundStyle(.secondary)
+            Text("Something Perch doesn't understand (\(bytes.count) bytes). It is kept as it is.").foregroundStyle(.perchSecondary)
         }
     }
 

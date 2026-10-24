@@ -23,28 +23,19 @@ struct BackupSyncPage: View {
     @State private var confirmDisconnect = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button { nav.goHome() } label: { Label("Home", systemImage: "chevron.left") }.buttonStyle(.borderless)
-                Spacer()
-                Text("Backup & Sync").perchFont(.headline)
-                Spacer()
-                Label("Home", systemImage: "chevron.left").hidden()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                banner
+                if !waiting.items.isEmpty { waitingKeyboards }
+                backupCard
+                syncCard
+                travelsCard
             }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    banner
-                    if !waiting.items.isEmpty { waitingKeyboards }
-                    backupCard
-                    syncCard
-                    travelsCard
-                }
-                .padding(.horizontal, 28).padding(.vertical, 18)
-                .frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity)
-            }
+            .padding(.horizontal, 28).padding(.vertical, 18)
+            .frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .searchScroll()
+        .pageHeader("Backup & Sync", detail: "A backup is a file you keep. Sync keeps your Macs and PCs in step.", nav: nav, column: 876, side: 50)
         .onAppear { backup.refresh() }
         .onReceive(sync.$status) { s in
             if s == .needsChoice { showChoice = true }
@@ -63,11 +54,10 @@ struct BackupSyncPage: View {
 
     @ViewBuilder private var banner: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Wordmark()
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(headline).perchFont(.title, .bold)
-                    Text(subline).perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(subline).perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
                 statusChip
@@ -117,7 +107,7 @@ struct BackupSyncPage: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Keyboards waiting for you").perchFont(.headline)
             Text("Perch never changes a keyboard by itself. These settings arrived from a backup or another Mac. Apply them when you are ready (the keyboard must be plugged in by cable), or keep what the keyboard has.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             ForEach(waiting.items.keys.sorted(), id: \.self) { id in
                 if let item = waiting.items[id] { WaitingKeyboardRow(id: id, item: item) }
             }
@@ -135,7 +125,7 @@ struct BackupSyncPage: View {
                 Spacer()
             }
             HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "folder").foregroundStyle(.secondary)
+                Image(systemName: "folder").foregroundStyle(.perchSecondary)
                 Text(abbreviated(backup.folder)).perchFont(.callout).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
                 Spacer()
                 Button("Change…") { chooseFolder() }
@@ -145,15 +135,16 @@ struct BackupSyncPage: View {
             if backup.settings.includeMacros {
                 passphraseControls
             } else {
-                Text("Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             HStack {
-                Button { backUpNow() } label: { Label("Back up now", systemImage: "arrow.down.doc") }
+                AsyncActionButton("Back up now", systemImage: "arrow.down.doc") { await Task.yield(); backUpNow() }
                     .buttonStyle(.borderedProminent).disabled(backup.settings.includeMacros && !backup.hasSavedPassphrase && passphrase.isEmpty)
                 Button { chooseRestoreFile() } label: { Label("Restore from file…", systemImage: "arrow.uturn.backward") }
             }
             Divider()
             Toggle("Back up automatically once a day", isOn: Binding(get: { backup.settings.automatic }, set: { backup.setAutomatic($0) }))
+                .searchAnchor("backup.auto")
             if backup.settings.automatic {
                 Stepper("Keep the latest \(backup.settings.keep) automatic backups", value: Binding(get: { backup.settings.keep }, set: { backup.setKeep($0) }), in: 1...365)
                     .perchFont(.callout)
@@ -161,19 +152,19 @@ struct BackupSyncPage: View {
                      ? (backup.hasSavedPassphrase ? "Automatic backups include your macros, sealed with the saved passphrase. Ones you make by hand are never deleted."
                                                   : "Automatic backups leave macros out until a passphrase is saved above. Ones you make by hand are never deleted.")
                      : "Automatic backups leave macros out. Ones you make by hand are never deleted.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             if let error = backup.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).perchFont(.caption) }
             if !backup.files.isEmpty {
                 Divider()
-                Text("Recent backups").perchFont(.subheadline).foregroundStyle(.secondary)
+                Text("Recent backups").perchFont(.subheadline).foregroundStyle(.perchSecondary)
                 ForEach(backup.files.prefix(6)) { file in
                     HStack {
-                        Image(systemName: file.isAutomatic ? "clock" : "hand.tap").foregroundStyle(.secondary).frame(width: 18)
+                        Image(systemName: file.isAutomatic ? "clock" : "hand.tap").foregroundStyle(.perchSecondary).frame(width: 18)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(file.date.formatted(date: .abbreviated, time: .shortened)).perchFont(.callout)
                             Text("\(file.name) · \(ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))")
-                                .perchFont(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                .perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
                         Button("Restore…") { open(file.url) }
@@ -195,7 +186,7 @@ struct BackupSyncPage: View {
                 Button("Forget", role: .destructive) { backup.forgetPassphrase() }
             }
             Text("Backups, including the daily one, seal your macros with it without asking. It stays on this Mac and is never written into a backup, so keep a copy somewhere safe: without it, the macros in a backup cannot be read, here or on another Mac.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         } else {
             HStack {
                 SecureField(changingPassphrase ? "New passphrase" : "Passphrase to seal macros", text: $passphrase)
@@ -208,7 +199,7 @@ struct BackupSyncPage: View {
                 if changingPassphrase { Button("Cancel") { passphrase = ""; changingPassphrase = false } }
             }
             Text("Macros can hold passwords, so they only go into a backup that is sealed. Save the passphrase here and every backup, including the automatic ones, includes them without asking. Or leave it unsaved and type it for each backup by hand. Keep a copy somewhere safe: without it the macros in a backup cannot be read.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
     }
 
@@ -222,37 +213,38 @@ struct BackupSyncPage: View {
                 Spacer()
             }
             Text("Keeps your settings the same on every Mac you sign in on, through a WebDAV folder on your own server. Changes on different things merge by themselves; if two Macs changed the same thing, Perch asks.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             if sync.settings.folder.isEmpty {
                 Button { showConnection = true } label: { Label("Set up the connection…", systemImage: "link") }.buttonStyle(.borderedProminent)
             } else {
                 Toggle("Sync this Mac", isOn: Binding(get: { sync.settings.enabled }, set: { sync.setEnabled($0) }))
                     .disabled(!sync.isConfigured)
                 HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: "server.rack").foregroundStyle(.secondary)
+                    Image(systemName: "server.rack").foregroundStyle(.perchSecondary)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(sync.settings.folder).perchFont(.callout).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                        Text("Signed in as \(sync.settings.username) · password in the Keychain").perchFont(.caption).foregroundStyle(.secondary)
+                        Text("Signed in as \(sync.settings.username) · password in the Keychain").perchFont(.caption).foregroundStyle(.perchSecondary)
                     }
                     Spacer()
                     Button("Edit…") { showConnection = true }
                 }
                 HStack {
-                    Button { Task { await sync.syncNow() } } label: { Label("Sync now", systemImage: "arrow.triangle.2.circlepath") }
+                    AsyncActionButton("Sync now", systemImage: "arrow.triangle.2.circlepath") { await sync.syncNow() }
                         .disabled(!sync.settings.enabled || sync.status == .syncing)
                     Button("Disconnect…", role: .destructive) { confirmDisconnect = true }
                         .confirmationDialog("Disconnect from the synced copy?", isPresented: $confirmDisconnect) {
                             Button("Disconnect", role: .destructive) { sync.disconnect() }
                         } message: { Text("This Mac forgets the server and the password. The copy on the server and the settings on this Mac are not changed.") }
-                    if case .failed = sync.status { Text("Automatic tries slow down after a failure; Sync now always tries.").perchFont(.caption).foregroundStyle(.secondary) }
+                    if case .failed = sync.status { Text("Automatic tries slow down after a failure; Sync now always tries.").perchFont(.caption).foregroundStyle(.perchSecondary) }
                 }
                 if case .failed(let message) = sync.status, message.contains("changed while Perch was working") {
                     Label("Perch checks the server's copy just before it writes, so it never overwrites something it has not read. That check kept failing. If another Mac or PC is syncing at the same moment, wait a minute and press Sync now. If it keeps happening, the brackets above show what Perch read and what the server said, and Test connection (below) shows how the server handles overwrite checks.",
-                          systemImage: "info.circle").perchFont(.caption).foregroundStyle(.secondary)
+                          systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
             }
         }
         .perchCard()
+        .searchAnchor("sync.toggle")
     }
 
     private var travelsCard: some View {
@@ -263,7 +255,7 @@ struct BackupSyncPage: View {
                 Text("**Keyboards** are never written to by sync or restore. They wait here until you apply them.")
                 Text("Use the same version of Perch on every Mac. The backup and sync files are plain JSON, so another app could read them one day.")
             }
-            .perchFont(.callout).foregroundStyle(.secondary).padding(.top, 6)
+            .perchFont(.callout).foregroundStyle(.perchSecondary).padding(.top, 6)
         } label: { Text("What is backed up and synced").perchFont(.headline) }
         .perchCard()
     }
@@ -324,25 +316,25 @@ private struct WaitingKeyboardRow: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.state.name).perchFont(.callout, .semibold)
-                    Text("From \(item.source) · \(plainAgo(item.date))" + (item.macros == nil ? "" : " · includes macros")).perchFont(.caption).foregroundStyle(.secondary)
+                    Text("From \(item.source) · \(plainAgo(item.date))" + (item.macros == nil ? "" : " · includes macros")).perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
                 Spacer()
                 Button(showChanges ? "Hide changes" : "See changes") { showChanges.toggle() }.buttonStyle(.link)
             }
             if showChanges {
                 let list = changes
-                if list.isEmpty { Text("Nothing readable to compare (the keyboard has not been read yet, or the settings match).").perchFont(.caption).foregroundStyle(.secondary) }
+                if list.isEmpty { Text("Nothing readable to compare (the keyboard has not been read yet, or the settings match).").perchFont(.caption).foregroundStyle(.perchSecondary) }
                 ForEach(list.prefix(12)) { change in
-                    Text("\(change.area): \(change.text)").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("\(change.area): \(change.text)").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
-                if list.count > 12 { Text("…and \(list.count - 12) more").perchFont(.caption).foregroundStyle(.secondary) }
+                if list.count > 12 { Text("…and \(list.count - 12) more").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
             HStack {
                 Button { apply() } label: { if working { ProgressView().controlSize(.small) } else { Text("Apply to keyboard") } }
                     .buttonStyle(.borderedProminent).disabled(working)
                 Button("Keep keyboard as it is") { SyncService.shared.keepKeyboard(id) }.disabled(working)
             }
-            if let result { Text(result).perchFont(.caption).foregroundStyle(.secondary) }
+            if let result { Text(result).perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
         .padding(12).perchCardSurface(radius: 12)
     }
@@ -375,7 +367,7 @@ private struct ConnectionSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Connect to your WebDAV folder").perchFont(.title2, .bold)
             Text("Use the folder address from your own server. Perch keeps a single file called state.json in it. The address must be https (plain http is only allowed for this Mac).")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             Form {
                 TextField("Folder address", text: $address, prompt: Text("https://sync.example.com/perch-sync"))
                 TextField("Username", text: $user)
@@ -383,7 +375,7 @@ private struct ConnectionSheet: View {
                 DisclosureGroup("Custom headers (for a proxy in front of the server)") {
                     TextEditor(text: $headers).font(.system(.caption, design: .monospaced)).frame(height: 60)
                         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.15)))
-                    Text("One per line, as Name: value").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("One per line, as Name: value").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
             }
             .formStyle(.grouped)
@@ -402,11 +394,11 @@ private struct ConnectionSheet: View {
                         Image(systemName: step.ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(step.ok ? .green : .red)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(step.title).perchFont(.callout)
-                            if !step.detail.isEmpty { Text(step.detail).perchFont(.caption).foregroundStyle(.secondary) }
+                            if !step.detail.isEmpty { Text(step.detail).perchFont(.caption).foregroundStyle(.perchSecondary) }
                         }
                     }
                 }
-                Text(report.summary).perchFont(.caption).foregroundStyle(report.ok ? Color.secondary : Color.red)
+                Text(report.summary).perchFont(.caption).foregroundStyle(report.ok ? Color.perchSecondary : Color.red)
             }
             Spacer(minLength: 0)
             HStack {
@@ -433,7 +425,7 @@ private struct ConnectionSheet: View {
         .sheet(isPresented: $showDiagnostics) {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Connection details").perchFont(.title2, .bold)
-                Text("For support. The password is never in here.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("For support. The password is never in here.").perchFont(.caption).foregroundStyle(.perchSecondary)
                 ScrollView { Text(report?.diagnostics ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(8).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
@@ -466,7 +458,7 @@ private struct FirstSyncSheet: View {
             Text("A synced copy already exists").perchFont(.title2, .bold)
             if let first = sync.firstSync {
                 Text("The server has \(first.remote.items) items, last written by \(first.remote.writerName) \(plainAgo(first.remote.updatedAt)). This Mac has \(first.local). Nothing has been changed on either side yet. Which should Perch use?")
-                    .perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
             choice("Merge both", "Keep everything from both. Anything different on both sides is asked about, item by item.", symbol: "arrow.triangle.merge", prominent: true) { sync.chooseFirst(.merge) }
             choice("Use the synced copy", "This Mac takes the synced settings. Your current ones are saved to History first, so you can go back.", symbol: "square.and.arrow.down") { sync.chooseFirst(.useSyncedCopy) }
@@ -481,10 +473,10 @@ private struct FirstSyncSheet: View {
     private func choice(_ title: String, _ detail: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         Button { action(); isPresented = false } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).frame(width: 26).foregroundStyle(prominent ? Color.accentColor : .secondary)
+                Image(systemName: symbol).frame(width: 26).foregroundStyle(prominent ? Color.accentColor : .perchSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).perchFont(.callout, .semibold)
-                    Text(detail).perchFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer()
             }
@@ -505,7 +497,7 @@ private struct ConflictSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Pick which version to keep").perchFont(.title2, .bold)
-            Text("These were changed on this Mac and on another. Nothing has been sent or changed yet.").perchFont(.caption).foregroundStyle(.secondary)
+            Text("These were changed on this Mac and on another. Nothing has been sent or changed yet.").perchFont(.caption).foregroundStyle(.perchSecondary)
             ScrollView {
                 VStack(spacing: 10) {
                     ForEach(sync.conflicts, id: \.key) { c in
@@ -538,7 +530,7 @@ private struct ConflictSheet: View {
 
     private func row(_ who: String, _ value: JSONValue?) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(who).perchFont(.caption).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
+            Text(who).perchFont(.caption).foregroundStyle(.perchSecondary).frame(width: 84, alignment: .leading)
             Text(value?.briefly(110) ?? "removed").font(.system(.caption, design: .monospaced)).lineLimit(2).textSelection(.enabled)
         }
     }
@@ -562,7 +554,7 @@ private struct RestoreSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Restore this backup?").perchFont(.title2, .bold)
             Text("Made on \(bundle.host) · \(bundle.createdAt.formatted(date: .abbreviated, time: .shortened)) · Perch \(bundle.appVersion)")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             if preview.isEmpty {
                 ContentUnavailableView("Nothing would change", systemImage: "checkmark.circle", description: Text("This Mac already matches that backup."))
             } else {
@@ -578,11 +570,11 @@ private struct RestoreSheet: View {
                                 HStack {
                                     Text(SyncItems.title(entry.key, deviceName: { DeviceKind($0).title })).perchFont(.callout)
                                     Spacer()
-                                    Text(entry.kind.rawValue).perchFont(.caption).foregroundStyle(.secondary)
+                                    Text(entry.kind.rawValue).perchFont(.caption).foregroundStyle(.perchSecondary)
                                 }
-                                ForEach(entry.details.prefix(6)) { d in Text("\(d.area): \(d.text)").perchFont(.caption).foregroundStyle(.secondary) }
-                                if entry.details.count > 6 { Text("…and \(entry.details.count - 6) more").perchFont(.caption).foregroundStyle(.secondary) }
-                                if entry.key.hasPrefix("keyboard/") { Text("Waits for you to apply it to the keyboard.").perchFont(.caption).foregroundStyle(.secondary) }
+                                ForEach(entry.details.prefix(6)) { d in Text("\(d.area): \(d.text)").perchFont(.caption).foregroundStyle(.perchSecondary) }
+                                if entry.details.count > 6 { Text("…and \(entry.details.count - 6) more").perchFont(.caption).foregroundStyle(.perchSecondary) }
+                                if entry.key.hasPrefix("keyboard/") { Text("Waits for you to apply it to the keyboard.").perchFont(.caption).foregroundStyle(.perchSecondary) }
                             }
                             Divider()
                         }
@@ -593,12 +585,12 @@ private struct RestoreSheet: View {
             if bundle.hasMacros {
                 if macroAccess == .openedWithSavedPassphrase {
                     Label("This backup has sealed macros. They open with the passphrase saved on this Mac.", systemImage: "key.fill")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 } else {
                     SecureField("Passphrase to include the sealed macros (optional)", text: $passphrase).textFieldStyle(.roundedBorder)
                 }
             }
-            Text("Your current settings are saved first (a full copy, and each mouse's History), so a restore can be undone.").perchFont(.caption).foregroundStyle(.secondary)
+            Text("Your current settings are saved first (a full copy, and each mouse's History), so a restore can be undone.").perchFont(.caption).foregroundStyle(.perchSecondary)
             if let problem { Text(problem).foregroundStyle(.red).perchFont(.caption) }
             Spacer(minLength: 0)
             HStack {

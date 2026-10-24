@@ -27,8 +27,12 @@ internal abstract class PresentingPageBase : PointerPageBase
     /// <summary>The service's change event, to follow it for as long as the page is open.</summary>
     protected abstract void Watch(Action changed, out Action stop);
 
+    /// <summary>The live preview to dock under the page, built once per time the page is shown, or null for none.</summary>
+    protected virtual FrameworkElement? CreateDock() => null;
+
     protected override IEnumerable<UIElement> Body()
     {
+        Dock = CreateDock();
         Rebuild();
         unsubscribe?.Invoke();
         Watch(() => ui.BeginInvoke(new Action(Rebuild)), out var stop);
@@ -99,6 +103,15 @@ internal sealed class KeepAwakePage : PresentingPageBase
         if (rebuild) Rebuild();
     }
 
+    /// <summary>Delete a schedule at once and offer Undo (it is put back in its place, exactly as it was).</summary>
+    private void DeleteSchedule(int index, string summary)
+    {
+        CommitNow();
+        UndoableEdit.Do(Host, $"Deleted the schedule {summary}", cfg => ConfigEdits.DeleteKeepAwakeSchedule(index, cfg) is { } undo ? undo.Restore : null,
+                        afterUndo: () => Dispatcher.CurrentDispatcher.BeginInvoke(new Action(Rebuild)));
+        Rebuild();
+    }
+
     protected override IEnumerable<UIElement> Sections()
     {
         local = PointerConfig.KeepAwake(Host.Config);
@@ -108,7 +121,7 @@ internal sealed class KeepAwakePage : PresentingPageBase
 
         var top = new List<UIElement>
         {
-            Ui.ToggleRow("Keep the PC awake", null, on, v => { if (v) service?.TurnOn(); else service?.TurnOff(); }),
+            Ui.ToggleRow("Keep the PC awake", null, on, v => { if (v) service?.TurnOn(); else service?.TurnOff(); }).Anchor("awake.toggle"),
         };
         if (service != null && on)
         {
@@ -165,7 +178,7 @@ internal sealed class KeepAwakePage : PresentingPageBase
             scheduleRows.Add(Ui.Row(item.Summary, item.IsValid ? (item.Enabled ? "On" : "Off") : "Not valid, so it is ignored",
                 Ui.Horizontal(
                     Ui.ButtonFor(item.Enabled ? "Turn off" : "Turn on", () => K(x => { if (index < x.Schedules.Count) x.Schedules[index].Enabled = !item.Enabled; }, rebuild: true)),
-                    Ui.ButtonFor("Delete", () => K(x => { if (index < x.Schedules.Count) x.Schedules.RemoveAt(index); }, rebuild: true)))));
+                    Ui.ButtonFor("Delete", () => DeleteSchedule(index, item.Summary)))));
         }
         if (s.Schedules.Count == 0) scheduleRows.Add(Ui.Caption("No schedules yet."));
         var phrase = new System.Windows.Controls.TextBox { Width = 330 };
@@ -184,22 +197,22 @@ internal sealed class KeepAwakePage : PresentingPageBase
         phrase.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) AddSchedule(); };
         scheduleRows.Add(Ui.Row("Add a schedule", "For example: weekdays 09:00 to 17:00, or every day except Saturday and Sunday from 08:30 to 18:00.", Ui.Horizontal(phrase, Ui.ButtonFor("Add", AddSchedule))));
         scheduleRows.Add(phraseNote);
-        yield return Ui.Section("Schedules", "Keep Awake turns itself on and off in these windows (checked every half minute while Perch is running). If you turn it off by hand, it stays off until that window has ended. Turning it on by hand always comes first.", scheduleRows.ToArray());
+        yield return Ui.Section("Schedules", "Keep Awake turns itself on and off in these windows (checked every half minute while Perch is running). If you turn it off by hand, it stays off until that window has ended. Turning it on by hand always comes first.", scheduleRows.ToArray()).Anchor("awake.schedules");
 
         yield return Ui.Section("When Perch starts", null,
             Ui.ToggleRow("Turn Keep Awake on when Perch starts", "For the time chosen below under \"Keep it on for\".", s.StartOnLaunch, v => K(x => x.StartOnLaunch = v)));
 
         var choices = new List<int?> { null }; choices.AddRange(KeepAwakeSettings.DurationChoices.Select(x => (int?)x));
         yield return Ui.Section("When it is turned on", null,
-            Ui.ComboRow("Keep it on for", null, choices, Math.Max(choices.IndexOf(s.DefaultMinutes), 0), KeepAwakeSettings.Title, v => K(x => x.DefaultMinutes = v), 200));
+            Ui.ComboRow("Keep it on for", null, choices, Math.Max(choices.IndexOf(s.DefaultMinutes), 0), KeepAwakeSettings.Title, v => K(x => x.DefaultMinutes = v), 200).Anchor("awake.duration"));
 
         var holds = new List<UIElement>
         {
             Ui.ToggleRow("Let the screen saver and display sleep start", s.AllowScreenSaver
                 ? "The PC itself stays awake, but the screen can dim, turn off or show the screen saver."
-                : "The screen stays on too, so the screen saver never starts.", s.AllowScreenSaver, v => K(x => x.AllowScreenSaver = v, rebuild: true)),
+                : "The screen stays on too, so the screen saver never starts.", s.AllowScreenSaver, v => K(x => x.AllowScreenSaver = v, rebuild: true)).Anchor("awake.screensaver"),
             Ui.ToggleRow("Let the PC sleep while the screen is locked", null, s.LockScreenAllowsSleep, v => K(x => x.LockScreenAllowsSleep = v)),
-            Ui.ToggleRow("Turn it off when the battery gets low", null, s.StopOnLowBattery, v => K(x => x.StopOnLowBattery = v, rebuild: true)),
+            Ui.ToggleRow("Turn it off when the battery gets low", null, s.StopOnLowBattery, v => K(x => x.StopOnLowBattery = v, rebuild: true)).Anchor("awake.battery"),
         };
         if (s.StopOnLowBattery)
             holds.Add(PageRows.Slider("Low battery is", "Only when the PC is not on the charger. A PC with no battery ignores this.", 5, 50, s.LowBatteryPercent, v => K(x => x.LowBatteryPercent = (int)Math.Round(v / 5) * 5), v => $"{v:0}%", 5));
@@ -214,7 +227,7 @@ internal sealed class DesktopPage : PresentingPageBase
     private DesktopSettings local = new();
 
     public override string Id => "pointer.shared.desktop";
-    public override string Title => "Desktop";
+    public override string Title => "Hide Desktop and Focus Dim";
     public override SymbolRegular Icon => SymbolRegular.Desktop24;
     public override int Order => 35;
     protected override string Detail => "Hide the desktop icons for a clean screen (the wallpaper stays), and dim everything but the window you are working in. Neither is on when Perch starts.";
@@ -246,7 +259,7 @@ internal sealed class DesktopPage : PresentingPageBase
 
         var hideRows = new List<UIElement>
         {
-            Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }),
+            Ui.ToggleRow("Hide the desktop icons", null, service?.DesktopHidden ?? false, v => { if (v) service?.HideDesktop(); else service?.ShowDesktop(); }).Anchor("desktop.hide"),
             ShortcutRow(PresentingTool.HideDesktop, "Shortcut", "Hides or shows the desktop icons from anywhere.", s.HideDesktopKeyCode, s.HideDesktopModifiers, (c, m) => D(x => { x.HideDesktopKeyCode = c; x.HideDesktopModifiers = m; })),
         };
         if (service is { Problem.Length: > 0 } && !service.DesktopHidden) hideRows.Add(Ui.Notice(service.Problem, StatusTone.Warning));
@@ -254,10 +267,10 @@ internal sealed class DesktopPage : PresentingPageBase
             hideRows.ToArray());
 
         yield return Ui.Section("Focus Dim", "The taskbar is never dimmed. It follows you as you switch windows and apps.",
-            Ui.ToggleRow("Dim everything but the active window", null, service?.DimOn ?? false, v => { if (v) service?.DimOnNow(); else service?.DimOff(); }),
+            Ui.ToggleRow("Focus Dim", "Dim everything but the active window.", service?.DimOn ?? false, v => { if (v) service?.DimOnNow(); else service?.DimOff(); }).Anchor("dim.toggle"),
             ShortcutRow(PresentingTool.FocusDim, "Shortcut", "Turns Focus Dim on or off from anywhere.", s.DimKeyCode, s.DimModifiers, (c, m) => D(x => { x.DimKeyCode = c; x.DimModifiers = m; })),
-            Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260),
-            PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1),
+            Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260).Anchor("dim.mode"),
+            PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1).Anchor("dim.strength"),
             EffectsPage.ColourRow("Dimming colour", "A hex colour such as #000000.", s.DimColor, hex => D(x => x.DimColor.TrySetHex(hex))),
             Ui.ToggleRow("Fade between windows", "The bright area glides from one window to the next, and the dimming fades in and out.", s.DimAnimates, v => D(x => x.DimAnimates = v)),
             PageRows.Slider("Fade time", null, 5, 150, Math.Round(s.DimFadeSeconds * 100), v => D(x => x.DimFadeSeconds = Math.Round(v) / 100), v => $"{v / 100:0.00} s", 5),
@@ -271,6 +284,16 @@ internal sealed class DesktopPage : PresentingPageBase
 internal sealed class MirrorPage : PresentingPageBase
 {
     private MirrorSettings local = new();
+    private MirrorPreview? preview;
+
+    protected override FrameworkElement? CreateDock()
+    {
+        preview = new MirrorPreview();
+        preview.Configure(PointerConfig.Mirror(Host.Config));
+        return preview;
+    }
+    protected override string DockCaption => "Mirror";
+    protected override double DockHeight => 160;
 
     public override string Id => "pointer.shared.mirror";
     public override string Title => "Mirror";
@@ -292,6 +315,7 @@ internal sealed class MirrorPage : PresentingPageBase
     private void M(Action<MirrorSettings> change, bool rebuild = false)
     {
         change(local);
+        preview?.Configure(local);
         Edit(c => PointerConfig.UpdateMirror(c, change));
         if (rebuild) Rebuild();
     }
@@ -312,7 +336,7 @@ internal sealed class MirrorPage : PresentingPageBase
         string QualityName(MirrorQuality q) => CameraFormatChoice.Title(q) + (CameraFormatChoice.AvailableQualities(formats).Contains(q) ? "" : " (this camera has none)");
         string RateName(int r) => r == 0 ? "Automatic (the best the camera makes)" : r + " fps" + (CameraFormatChoice.AvailableFrameRates(formats, s.Quality).Contains(r) ? "" : " (not at this size)");
 
-        yield return Ui.ComboRow("Quality", "The size of the picture. Automatic is about 720p.", qualities, Math.Max(qualities.IndexOf(s.Quality), 0), QualityName, q => M(x => x.Quality = q, rebuild: true), 260);
+        yield return Ui.ComboRow("Quality", "The size of the picture. Automatic is about 720p.", qualities, Math.Max(qualities.IndexOf(s.Quality), 0), QualityName, q => M(x => x.Quality = q, rebuild: true), 260).Anchor("mirror.quality");
         yield return Ui.ComboRow("Frame rate", "How many pictures a second.", rates, Math.Max(rates.IndexOf(s.FrameRate), 0), RateName, r => M(x => x.FrameRate = r, rebuild: true), 260);
         var line = service?.QualityDescription
             ?? (formats == null ? "Turn the Mirror on once and the choices here will list what your camera can do." : "Turn the Mirror on to see what is in use.");
@@ -328,7 +352,7 @@ internal sealed class MirrorPage : PresentingPageBase
 
         var top = new List<UIElement>
         {
-            Ui.ToggleRow("Show the Mirror", null, service?.IsOn ?? false, v => { if (v) service?.Show(); else service?.Hide(); }),
+            Ui.ToggleRow("Show the Mirror", null, service?.IsOn ?? false, v => { if (v) service?.Show(); else service?.Hide(); }).Anchor("mirror.toggle"),
         };
         top.Add(ShortcutRow(PresentingTool.Mirror, "Shortcut", "Shows or hides the Mirror from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => M(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; })));
         if (service?.Message is { } message) top.Add(Ui.Notice(message, StatusTone.Warning));
@@ -345,10 +369,10 @@ internal sealed class MirrorPage : PresentingPageBase
         if (s.CameraID != null && !cameras.Any(c => c.Id == s.CameraID)) cameras.Add((s.CameraID, "The camera chosen on another computer"));
         var cameraRows = new List<UIElement>
         {
-            Ui.ComboRow("Camera", null, cameras, Math.Max(cameras.FindIndex(c => c.Id == s.CameraID), 0), c => c.Name, c => M(x => x.CameraID = c.Id, rebuild: true), 300),
+            Ui.ComboRow("Camera", null, cameras, Math.Max(cameras.FindIndex(c => c.Id == s.CameraID), 0), c => c.Name, c => M(x => x.CameraID = c.Id, rebuild: true), 300).Anchor("mirror.camera"),
         };
         cameraRows.AddRange(QualityRows(s, service));
-        cameraRows.Add(Ui.ToggleRow("Flip it like a mirror", null, s.Flipped, v => M(x => x.Flipped = v)));
+        cameraRows.Add(Ui.ToggleRow("Flip it like a mirror", null, s.Flipped, v => M(x => x.Flipped = v)).Anchor("mirror.flip"));
         cameraRows.Add(PageRows.Slider("Brightness", null, -0.5, 0.5, s.Brightness, v => M(x => x.Brightness = Math.Round(v * 20) / 20), v => $"{v:+0.00;-0.00;0.00}", 0.05));
         cameraRows.Add(PageRows.Slider("Contrast", null, 0.5, 1.5, s.Contrast, v => M(x => x.Contrast = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
         cameraRows.Add(PageRows.Slider("Colour", null, 0, 2, s.Saturation, v => M(x => x.Saturation = Math.Round(v * 20) / 20), v => $"{v:0.00}", 0.05));
@@ -356,7 +380,7 @@ internal sealed class MirrorPage : PresentingPageBase
 
         var look = new List<UIElement>
         {
-            Ui.ComboRow("Shape", null, Shapes, Array.IndexOf(Shapes, s.Shape), ShapeName, v => M(x => x.Shape = v), 200),
+            Ui.ComboRow("Shape", null, Shapes, Array.IndexOf(Shapes, s.Shape), ShapeName, v => M(x => x.Shape = v), 200).Anchor("mirror.shape"),
             Ui.ComboRow("Proportions", null, Enum.GetValues<MirrorAspect>(), Array.IndexOf(Enum.GetValues<MirrorAspect>(), s.Aspect), a => a.Title(), a => M(x => x.Aspect = a), 220),
             PageRows.Slider("Size", null, 100, 600, s.Size, v => M(x => x.Size = Math.Round(v / 10) * 10), v => $"{v:0} px", 10),
             PageRows.Slider("Border", null, 0, 16, s.BorderWidth, v => M(x => x.BorderWidth = Math.Round(v * 2) / 2), v => $"{v:0.0} px", 0.5),
@@ -371,7 +395,7 @@ internal sealed class MirrorPage : PresentingPageBase
         var positions = Enum.GetValues<ScreenPosition>();
         var screens = new[] { KeystrokeScreens.Main, KeystrokeScreens.Pointer };
         yield return Ui.Section("Where", null,
-            Ui.ComboRow("Position", null, positions, Array.IndexOf(positions, s.Position), p => p.Title(), p => M(x => x.Position = p), 200),
+            Ui.ComboRow("Position", null, positions, Array.IndexOf(positions, s.Position), p => p.Title(), p => M(x => x.Position = p), 200).Anchor("mirror.position"),
             Ui.ComboRow("On", null, screens, Math.Max(Array.IndexOf(screens, s.Screens), 0), m => m == KeystrokeScreens.Main ? "The main screen" : "The screen the pointer is on", m => M(x => x.Screens = m), 260));
     }
 }

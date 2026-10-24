@@ -17,7 +17,7 @@ struct KeyboardMenusPage: View {
             Form {
                 Section {
                     Label("The keyboard isn't connected over USB. Plug it in by cable and its lighting and settings appear here.", systemImage: "cable.connector")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -59,7 +59,7 @@ private struct BoardMenus: View {
                 } else if top == menus.count {
                     KeychronSections(board: board)
                 }
-                if let notice { Section { Label(notice, systemImage: "info.circle").foregroundStyle(.secondary) } }
+                if let notice { Section { Label(notice, systemImage: "info.circle").foregroundStyle(.perchSecondary) } }
             }
             .formStyle(.grouped)
         }
@@ -173,7 +173,7 @@ private struct FirmwareNote: View {
                 Link("QwertyKeys' firmware guide for the QK Alice Duo", destination: URL(string: "https://qwertykeys.notion.site/QK-Alice-Duo-Firmware-Upgrade-Guide-1ce3d0900942803fbdafd654f5b3aca0")!)
             }
         }
-        .font(.caption).foregroundStyle(.secondary)
+        .perchFont(.caption).foregroundStyle(.perchSecondary)
     }
 }
 
@@ -186,10 +186,10 @@ private struct KeychronSections: View {
     var body: some View {
         if let k = board.keychron {
             Section {
-                LabeledContent("Firmware") { Text(k.firmware ?? "unknown").foregroundStyle(.secondary) }
+                LabeledContent("Firmware") { Text(k.firmware ?? "unknown").foregroundStyle(.perchSecondary) }
                 LabeledContent("Connections") {
                     Text(["USB", k.features.contains(.bluetooth) ? "Bluetooth" : nil, k.features.contains(.receiver24G) ? "2.4 GHz receiver" : nil]
-                        .compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.secondary)
+                        .compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.perchSecondary)
                 }
             } header: { Text("Keychron") } footer: {
                 Text("These settings are stored in the keyboard. The defaults named below are Keychron's, from their published firmware.")
@@ -197,7 +197,7 @@ private struct KeychronSections: View {
             if let debounce = k.debounce { DebounceSection(board: board, debounce: debounce) }
             if !k.snapClicks.isEmpty { SnapClickSection(board: board, pairs: k.snapClicks) }
             if let power = k.lowPower { PowerSection(board: board, power: power) }
-            if let note = board.keychronNote { Section { Label(note, systemImage: "info.circle").foregroundStyle(.secondary) } }
+            if let note = board.keychronNote { Section { Label(note, systemImage: "info.circle").foregroundStyle(.perchSecondary) } }
         }
     }
 }
@@ -242,7 +242,7 @@ private struct SnapClickSection: View {
         Section {
             ForEach(pairs.indices, id: \.self) { i in
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Pair \(i + 1)").foregroundStyle(.secondary)
+                    Text("Pair \(i + 1)").foregroundStyle(.perchSecondary)
                     HStack {
                         Picker("", selection: Binding(get: { pairs[i].type }, set: { var p = pairs[i]; p.type = $0; board.setSnapClick(index: i, p) })) {
                             ForEach(Keychron.SnapClickType.allCases, id: \.self) { Text($0.label).tag($0) }

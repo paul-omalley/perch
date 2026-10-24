@@ -36,6 +36,16 @@ internal sealed class WindowsAutomationHost : IAutomationHost
 
     public Task<AutomationState> SnapshotAsync() => OnUi(Snapshot);
 
+    /// <summary>The state now, for a caller already on the UI thread (Home reads it once a second to light its tiles).</summary>
+    public AutomationState SnapshotNow() => Snapshot();
+
+    /// <summary>Runs a command now, for a caller already on the UI thread (a Home tile, a result chosen in Search). Never throws.</summary>
+    public AutomationResult RunNow(AutomationInvocation invocation)
+    {
+        try { return Execute(invocation); }
+        catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
+    }
+
     public Task<AutomationResult> ExecuteAsync(AutomationInvocation invocation) =>
         OnUi(() =>
         {
@@ -90,8 +100,8 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "auto-hide-cursor": return Toggle("Auto Hide Cursor", verb, PointerFeature.AutoHideCursorOn, PointerFeature.SetAutoHideCursor, () => PointerFeature.AutoHideCursorOn);
             case "spotlight" when verb == "show":
                 PointerFeature.ShowSpotlight();
-                return AutomationResult.Done("Spotlight shown");
-            case "spotlight": return Toggle("Spotlight", verb, PointerFeature.SpotlightOn, PointerFeature.SetSpotlight, () => PointerFeature.SpotlightOn);
+                return AutomationResult.Done("Find my pointer shown");
+            case "spotlight": return Toggle("Find my pointer", verb, PointerFeature.SpotlightOn, PointerFeature.SetSpotlight, () => PointerFeature.SpotlightOn);
             case "mouse-jump" when verb == "show":
                 PointerFeature.ShowMouseJump();
                 return AutomationResult.Done("Mouse Jump shown");

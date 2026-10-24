@@ -24,6 +24,8 @@ internal sealed class KeystrokesPage : PointerPageBase
     private KeystrokeSettings local = new();
     private int step, generation;
 
+    protected override string DockCaption => "Key caps";
+
     public override string Id => "pointer.shared.keystrokes";
     public override string Title => "Keystrokes";
     public override SymbolRegular Icon => SymbolRegular.Keyboard24;
@@ -44,7 +46,7 @@ internal sealed class KeystrokesPage : PointerPageBase
     {
         local = PointerConfig.Keystrokes(Host.Config);
         container = new StackPanel();
-        previewCanvas = new Canvas { Height = 190, ClipToBounds = true, IsHitTestVisible = false };
+        previewCanvas = new Canvas { Width = 520, Height = 130, ClipToBounds = true, IsHitTestVisible = false };
         previewCanvas.SetResourceReference(Panel.BackgroundProperty, "ControlFillColorSecondaryBrush");
         preview = new KeyCapsLayer(previewCanvas);
         previewCanvas.SizeChanged += (_, _) => ShowSample();
@@ -53,7 +55,8 @@ internal sealed class KeystrokesPage : PointerPageBase
         previewTimer.Tick += (_, _) => { step++; ShowSample(); };
         previewTimer.Start();
         Rebuild();
-        yield return Ui.Section("Preview", null, new Border { Child = previewCanvas, CornerRadius = new CornerRadius(8), ClipToBounds = true });
+        // The key caps are drawn by the same code as the real ones, in the dock under the page.
+        Dock = new Border { Child = previewCanvas, CornerRadius = new CornerRadius(8), ClipToBounds = true };
         yield return container;
     }
 
@@ -122,10 +125,10 @@ internal sealed class KeystrokesPage : PointerPageBase
                 // Turning it on brings key caps and sounds back if both had been switched off on their own.
                 if (on) { var back = x.SwitchedOn(); x.Enabled = back.Enabled; x.ShowKeys = back.ShowKeys; x.SoundEnabled = back.SoundEnabled; }
                 else x.Enabled = false;
-            }, rebuild: true)),
+            }, rebuild: true)).Anchor("keys.enabled"),
             ToolShortcutRow.Make(PresentingTool.Keystrokes, "Shortcut", "Turns Keystrokes on or off from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => K(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; }), CommitNow));
 
-        var caps = new List<UIElement> { Ui.ToggleRow("Show the keys on screen", null, s.ShowKeys, on => K(x => x.ShowKeys = on, rebuild: true)) };
+        var caps = new List<UIElement> { Ui.ToggleRow("Show the keys on screen", null, s.ShowKeys, on => K(x => x.ShowKeys = on, rebuild: true)).Anchor("keys.show") };
         if (s.ShowKeys)
         {
             caps.Add(Ui.ComboRow("Show", null, Modes, Array.IndexOf(Modes, s.DisplayMode),
@@ -161,7 +164,7 @@ internal sealed class KeystrokesPage : PointerPageBase
             yield return Ui.Section("Colours", null, colours.ToArray());
         }
 
-        var sound = new List<UIElement> { Ui.ToggleRow("Play keyboard sounds", null, s.SoundEnabled, on => K(x => x.SoundEnabled = on, rebuild: true)) };
+        var sound = new List<UIElement> { Ui.ToggleRow("Play keyboard sounds", null, s.SoundEnabled, on => K(x => x.SoundEnabled = on, rebuild: true)).Anchor("keys.sound") };
         if (s.SoundEnabled)
         {
             var packs = KeySoundPlayer.Available();

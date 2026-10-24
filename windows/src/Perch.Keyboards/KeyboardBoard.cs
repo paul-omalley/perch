@@ -24,6 +24,8 @@ internal sealed class LayoutPreview
     public bool IncludeMacros { get; init; }
     /// <summary>Changes to keys that are protected (layer 0's top-right key on the Alice, or a Grave key on layer 0): not made without a typed confirmation.</summary>
     public List<(int Layer, int Row, int Col)> ProtectedChanges { get; init; } = new();
+    /// <summary>RMK native key actions a restore sets (a Vial keyboard that has them). Written after the plain keys.</summary>
+    public List<(int Layer, int Row, int Col, byte[] Payload)> NativeSets { get; init; } = new();
 }
 
 /// <summary>
@@ -107,7 +109,9 @@ internal sealed class KeyboardBoard : IDisposable
     public string? LockRefusal => Vial.WriteRefusal(IsVial, Unlocked == true);
 
     // Joined: "undo the entry before this one too" (a pair of layers edited together, or one set of layers copied onto the other).
-    private readonly Stack<(int Layer, int Row, int Col, ushort Old, bool Joined)> undo = new();
+    // OldNative: the native action the position held before (put back by Undo instead of the plain code).
+    private sealed record UndoStep(int Layer, int Row, int Col, ushort Old, bool Joined, byte[]? OldNative = null);
+    private readonly Stack<UndoStep> undo = new();
     private byte[]? previousMacros;          // in memory only
     private bool loadStarted;
     private bool menusRequested;
@@ -258,7 +262,10 @@ internal sealed class KeyboardBoard : IDisposable
     // ---- backup
 
     private KeyboardBackup? MakeBackup() =>
-        State == null ? null : KeyboardBackup.From(Title, VendorId, ProductId, State.Keymap, LayoutOptions, State.Encoders, Definition.EncoderCount, DateTimeOffset.UtcNow);
+        State == null ? null : KeyboardBackup.From(Title, VendorId, ProductId, State.Keymap, LayoutOptions, State.Encoders, Definition.EncoderCount, DateTimeOffset.UtcNow, nativeActions);
+
+    /// <summary>The keys, knobs, layout and RMK native actions as they are now, for a file the person saves. Null until the keyboard has been read.</summary>
+    public KeyboardBackup? CurrentBackup() => MakeBackup();
 
     /// <summary>Before the first change of a session, save the keys as they are (never the macros). Worker thread. Returns why not, or null.</summary>
     private string? EnsureBackup(KeyboardBackup? snapshot)
@@ -323,7 +330,9 @@ internal sealed class KeyboardBoard : IDisposable
         var st = State;
         if (st == null) return;
         var old = Code(layer, row, col);
-        if (old == null || old == code) return;
+        var oldNative = row >= 0 ? NativeAt(layer, row, col) : null;
+        // A key that holds a native action is written even when its plain code already reads as the one asked for: the write is what replaces the native action.
+        if (old == null || (old == code && oldNative == null)) return;
         if (LockRefusal is { } locked) { Tell(locked); return; }          // a locked Vial keyboard: nothing is sent
         var snapshot = backedUp ? null : MakeBackup();
         if (!Post(() =>
@@ -335,13 +344,21 @@ internal sealed class KeyboardBoard : IDisposable
             var result = row < 0
                 ? s.SetEncoder(st, Definition.EncoderCount, layer, -1 - row, col == 1, code)
                 : s.SetKey(st, layer, row, col, code);
-            Log.Info($"Keyboard {Title}: set layer {layer} {PlaceName(row, col)} to 0x{code:X4}: {(result.Ok ? "read back" : "not done")}");
+            // Over a native action: it must really be gone, which only the firmware's own scan can say.
+            if (result.Ok && oldNative != null)
+            {
+                var still = new VialSession(s).HasNativeAction(layer, row, col, Definition.MatrixRows, Definition.MatrixCols);
+                if (still != false)
+                    result = WriteResult.Failure(still == true ? "The key now reads as the plain key, but the keyboard still holds its native action there." : "Perch could not check that the native action was replaced.");
+            }
+            Log.Info($"Keyboard {Title}: set layer {layer} {PlaceName(row, col)} to 0x{code:X4}{(oldNative != null ? " over a native action" : "")}: {(result.Ok ? "read back" : "not done")}");
             OnUi(() =>
             {
                 if (result.Ok)
                 {
                     if (row < 0) st.Encoders[new EncoderSlot(layer, -1 - row, col == 1)] = code; else st.Keymap.Set(code, layer, row, col);
-                    if (recordUndo) undo.Push((layer, row, col, old.Value, joined));
+                    if (oldNative != null) { nativeActions.Remove((layer, row, col)); Raise(BoardChange.Native); }
+                    if (recordUndo) undo.Push(new UndoStep(layer, row, col, old.Value, joined, oldNative));
                     Tell(null);
                     RememberKeys();
                     Raise(BoardChange.Keys);
@@ -361,7 +378,8 @@ internal sealed class KeyboardBoard : IDisposable
         var last = undo.Pop();
         while (true)
         {
-            SetKey(last.Layer, last.Row, last.Col, last.Old, recordUndo: false);
+            if (last.OldNative != null) SetNativePayload(last.Layer, last.Row, last.Col, last.OldNative, recordUndo: false);
+            else SetKey(last.Layer, last.Row, last.Col, last.Old, recordUndo: false);
             if (!last.Joined || undo.Count == 0) break;
             last = undo.Pop();
         }
@@ -963,15 +981,18 @@ internal sealed class KeyboardBoard : IDisposable
     }
 
     private LayoutPreview Preview(ViaDeviceState st, ResolvedLayout resolved, List<(int Layer, int Row, int Col, ushort Code)> keyChanges,
-                                  List<(int, int, bool, ushort)> knobChanges, bool macrosChange, bool includeMacros, List<ushort> macroHazards)
+                                  List<(int, int, bool, ushort)> knobChanges, bool macrosChange, bool includeMacros, List<ushort> macroHazards, NativeRestorePlan? native = null)
     {
         var (hazards, guarded) = KeyGuards.Assess(VendorId, ProductId, Definition, LayoutOptions, st.Keymap, keyChanges, knobChanges.Select(c => c.Item4), macroHazards);
         if (hazards.Count > 0) throw ViaLayoutException.Hazardous(hazards);
+        // A plain key written over a native action replaces it, whether the plain code differs or not, so those count too.
+        var cleared = native?.NativeCleared ?? keyChanges.Count(c => NativeAt(c.Layer, c.Row, c.Col) != null);
+        var sets = native?.NativeSets ?? new List<(int, int, int, byte[])>();
         return new LayoutPreview
         {
-            Resolved = resolved, Change = LayoutChange.Between(st.Keymap, resolved.Keymap, knobChanges.Count), KeyChanges = keyChanges, KnobChanges = knobChanges,
+            Resolved = resolved, Change = LayoutChange.Between(st.Keymap, resolved.Keymap, knobChanges.Count) with { NativeChanges = sets.Count + cleared }, KeyChanges = keyChanges, KnobChanges = knobChanges,
             MacrosChange = macrosChange, IncludeMacros = includeMacros,
-            ProtectedChanges = guarded,
+            ProtectedChanges = guarded, NativeSets = sets,
         };
     }
 
@@ -989,8 +1010,10 @@ internal sealed class KeyboardBoard : IDisposable
         if (st.WriteBlockedReason != null) { done(st.WriteBlockedReason, false); return; }
         if (preview.ProtectedChanges.Count > 0 && !protectedConfirmed) { done("That would change a key Perch protects, and it was not confirmed, so nothing was changed.", false); return; }
         if (preview.Change.IsEmpty && !preview.MacrosChange) { done("The keyboard already matches that layout.", true); return; }
+        if (preview.NativeSets.Count > 0 && !CanEditNative) { done("This keyboard does not take native key actions, so nothing was changed.", false); return; }
         var snapshot = backedUp ? null : MakeBackup();
         var oldKeys = preview.KeyChanges.Select(c => (c.Layer, c.Row, c.Col, Old: st.Keymap.Code(c.Layer, c.Row, c.Col) ?? 0)).ToList();
+        var nativeBefore = new Dictionary<(int Layer, int Row, int Col), byte[]>(nativeActions);
         var oldKnobs = preview.KnobChanges.Select(c => (c.Layer, c.Index, c.Clockwise, Old: st.Encoders.GetValueOrDefault(new EncoderSlot(c.Layer, c.Index, c.Clockwise)))).ToList();
         if (!Post(() =>
         {
@@ -998,15 +1021,22 @@ internal sealed class KeyboardBoard : IDisposable
             if (s == null) { OnUi(() => done(why ?? "The keyboard is not available.", false)); return; }
             var problem = EnsureBackup(snapshot);
             if (problem != null) { OnUi(() => done(problem, false)); return; }
-            var total = preview.KeyChanges.Count + preview.KnobChanges.Count;
+            var total = preview.KeyChanges.Count + preview.KnobChanges.Count + preview.NativeSets.Count;
             var keysDone = 0;
             var knobsDone = 0;
             string? failure = null;
+            var vs = vial != null ? new VialSession(s) { Refusal = () => LockRefusal } : null;
             foreach (var c in preview.KeyChanges)
             {
                 var r = s.SetKey(st, c.Layer, c.Row, c.Col, c.Code);
                 if (!r.Ok) { failure = $"Stopped after {keysDone + knobsDone} of {total} changes: {r.Message}"; break; }
                 keysDone++;
+                // A plain key over a native action only counts once the firmware has let go of the action.
+                if (vs != null && nativeBefore.ContainsKey((c.Layer, c.Row, c.Col)) && vs.HasNativeAction(c.Layer, c.Row, c.Col, Definition.MatrixRows, Definition.MatrixCols) != false)
+                {
+                    failure = $"Stopped after {keysDone + knobsDone} of {total} changes: the keyboard still holds a native action at layer {c.Layer}, {PlaceName(c.Row, c.Col)}.";
+                    break;
+                }
             }
             if (failure == null)
                 foreach (var c in preview.KnobChanges)
@@ -1014,6 +1044,14 @@ internal sealed class KeyboardBoard : IDisposable
                     var r = s.SetEncoder(st, Definition.EncoderCount, c.Layer, c.Index, c.Clockwise, c.Code);
                     if (!r.Ok) { failure = $"Stopped after {keysDone + knobsDone} of {total} changes: {r.Message}"; break; }
                     knobsDone++;
+                }
+            var nativeTried = new List<(int Layer, int Row, int Col)>();
+            if (failure == null)
+                foreach (var n in preview.NativeSets)
+                {
+                    nativeTried.Add((n.Layer, n.Row, n.Col));
+                    var r = vs!.WriteNativeAction(n.Layer, n.Row, n.Col, n.Payload);
+                    if (!r.Ok) { failure = $"Stopped after {keysDone + knobsDone + nativeTried.Count - 1} of {total} changes: {r.Message}"; break; }
                 }
             var macroNote = "";
             if (failure == null && preview.Resolved.Macros != null && preview.MacrosChange)
@@ -1027,12 +1065,24 @@ internal sealed class KeyboardBoard : IDisposable
             else if (!preview.IncludeMacros) macroNote = "; macros left as they were";
 
             var rolledBack = "";
-            if (failure != null && (keysDone > 0 || knobsDone > 0))
+            if (failure != null && (keysDone > 0 || knobsDone > 0 || nativeTried.Count > 0))
             {
                 // Put back what this load had already changed, in reverse, from the values read just before it started (the same ones the copy saved first holds).
                 var stuck = 0;
+                for (var i = nativeTried.Count - 1; i >= 0; i--)
+                {
+                    var n = nativeTried[i];
+                    if (nativeBefore.TryGetValue(n, out var before)) { if (!vs!.WriteNativeAction(n.Layer, n.Row, n.Col, before).Ok) stuck++; }
+                    else if (st.Keymap.Code(n.Layer, n.Row, n.Col) is ushort plain && !s.SetKey(st, n.Layer, n.Row, n.Col, plain).Ok) stuck++;
+                }
                 for (var i = knobsDone - 1; i >= 0; i--) { var o = oldKnobs[i]; if (!s.SetEncoder(st, Definition.EncoderCount, o.Layer, o.Index, o.Clockwise, o.Old).Ok) stuck++; }
                 for (var i = keysDone - 1; i >= 0; i--) { var o = oldKeys[i]; if (!s.SetKey(st, o.Layer, o.Row, o.Col, o.Old).Ok) stuck++; }
+                // A native action that a plain key had replaced goes back too.
+                for (var i = keysDone - 1; i >= 0; i--)
+                {
+                    var c = preview.KeyChanges[i];
+                    if (nativeBefore.TryGetValue((c.Layer, c.Row, c.Col), out var was) && !vs!.WriteNativeAction(c.Layer, c.Row, c.Col, was).Ok) stuck++;
+                }
                 rolledBack = stuck == 0 ? " The keys it had changed were put back."
                                         : $" Perch could not put {stuck} key{(stuck == 1 ? "" : "s")} back; use \"Restore the copy saved this session\" on this page.";
             }
@@ -1044,6 +1094,7 @@ internal sealed class KeyboardBoard : IDisposable
                 done(failure != null ? failure + rolledBack
                      : $"Loaded: {preview.KeyChanges.Count} key{(preview.KeyChanges.Count == 1 ? "" : "s")}"
                        + (preview.KnobChanges.Count > 0 ? $", {preview.KnobChanges.Count} knob setting{(preview.KnobChanges.Count == 1 ? "" : "s")}" : "")
+                       + (preview.NativeSets.Count > 0 ? $", {preview.NativeSets.Count} native key action{(preview.NativeSets.Count == 1 ? "" : "s")}" : "")
                        + " changed" + macroNote + ". A copy of how the keys were is saved.", failure == null);
             });
         })) done(GoneMessage, false);
@@ -1064,7 +1115,22 @@ internal sealed class KeyboardBoard : IDisposable
         if (backup.KnobTurns(Definition.EncoderCount) is { } turns)
             foreach (var (slot, code) in turns)
                 if (st.Encoders.GetValueOrDefault(slot) != code) knobChanges.Add((slot.Layer, slot.Index, slot.Clockwise, code));
-        return Preview(st, new ResolvedLayout { Keymap = target }, target.Differences(st.Keymap), knobChanges, false, false, new List<ushort>());
+        // RMK native actions in the backup: a position that holds one gets it back and its plain code is left alone; a native key the backup holds plain is replaced.
+        var (backupNative, unreadable) = backup.NativeKeyActions();
+        if (unreadable > 0) throw ViaLayoutException.NativeUnreadable(unreadable);
+        if (backupNative.Count > 0)
+        {
+            if (!CanEditNative) throw ViaLayoutException.NativeUnsupported(backupNative.Count);
+            var refused = backupNative.Values.Select(RmkCodec.Decode).Where(a => a != null && (NativeRefusal(a) != null)).Count();
+            if (refused > 0) throw ViaLayoutException.NativeUnsupported(refused);
+            var risky = backupNative.Values.Select(RmkCodec.Decode).Where(a => a != null && RmkLabels.IsHazard(a)).Select(a => RmkLabels.Name(a!)).Distinct().ToList();
+            if (risky.Count > 0) throw ViaLayoutException.HazardousNative(risky);
+        }
+        var plan = RmkBackup.Plan(target, st.Keymap, backupNative, nativeActions);
+        // What the keys will be once it is done: the plain codes the plan writes, and the rest as they are now.
+        var effective = new ViaKeymap(st.Keymap.Layers, st.Keymap.Rows, st.Keymap.Cols, st.Keymap.Codes.ToArray());
+        foreach (var k in plan.KeyChanges) effective.Set(k.Code, k.Layer, k.Row, k.Col);
+        return Preview(st, new ResolvedLayout { Keymap = effective }, plan.KeyChanges, knobChanges, false, false, new List<ushort>(), plan);
     }
 
     // ---- Vial: lock state, unlock and lock. Reads are free; Unlock and Lock are only ever sent because the person pressed the button.
@@ -1191,6 +1257,174 @@ internal sealed class KeyboardBoard : IDisposable
     private Dictionary<(int Layer, int Row, int Col), byte[]> nativeActions = new();
     /// <summary>The RMK native action at a key (the firmware's own encoding), or null if the key holds an ordinary keycode.</summary>
     public byte[]? NativeAt(int layer, int row, int col) => nativeActions.TryGetValue((layer, row, col), out var p) ? p : null;
+
+    /// <summary>The RMK native action at a key read as a key action, or null if the key holds none or Perch does not know the bytes (it keeps them, and says "Native").</summary>
+    public RmkKeyAction? NativeDecodedAt(int layer, int row, int col) => NativeAt(layer, row, col) is { } p ? RmkCodec.Decode(p) : null;
+
+    public int NativeCount => nativeActions.Count;
+
+    /// <summary>Does this keyboard take RMK native key actions (capability bit 0x01)? Only then does the key picker have a Native tab.</summary>
+    public bool CanEditNative => vial != null && Capabilities is { } c && c.HasFlag(ErgohavenCapabilities.KeyActions);
+
+    /// <summary>Why <paramref name="action"/> cannot be put on a key of this keyboard (the bits it needs are missing, or it does not fit a frame), or null if it can.</summary>
+    public string? NativeRefusal(RmkKeyAction action, bool? dynamicCombo = null)
+    {
+        if (!CanEditNative || Capabilities is not { } caps) return "This keyboard does not take native key actions.";
+        var need = dynamicCombo is bool combo ? RmkCapabilityRules.RequiredForDynamic(combo, action) : RmkCapabilityRules.Required(action);
+        if ((caps & need) != need) return "This keyboard's firmware does not support " + VialErgohaven.CapabilityText(need & ~caps) + ".";
+        try { if (RmkCodec.Encode(action).Length > VialErgohaven.MaxPayload) return "That action is too big for the keyboard to take."; }
+        catch (ArgumentException e) { return e.Message; }
+        return null;
+    }
+
+    /// <summary>
+    /// Put an RMK native action on a key: written with <c>07 E8 03</c> only because the person chose it, only while unlocked, and read back to be sure. A copy of every key is
+    /// saved before the first change, and Undo puts back what the key held (a plain key, or the native action it had).
+    /// </summary>
+    public void SetNative(int layer, int row, int col, RmkKeyAction action)
+    {
+        if (NativeRefusal(action) is { } why) { Tell(why); return; }
+        SetNativePayload(layer, row, col, RmkCodec.Encode(action));
+    }
+
+    private void SetNativePayload(int layer, int row, int col, byte[] payload, bool recordUndo = true)
+    {
+        var st = State;
+        if (st == null || vial == null || row < 0) return;
+        var old = Code(layer, row, col);
+        if (old == null) return;
+        var oldNative = NativeAt(layer, row, col);
+        if (oldNative != null && oldNative.AsSpan().SequenceEqual(payload)) return;
+        if (WritesBlocked()) return;
+        var snapshot = backedUp ? null : MakeBackup();
+        if (!Post(() =>
+        {
+            var vs = OpenVial(out var why);
+            if (vs == null) { OnUi(() => { Problem = why; Raise(BoardChange.Problem); }); return; }
+            var problem = EnsureBackup(snapshot);
+            if (problem != null) { OnUi(() => Tell(problem)); return; }
+            var result = vs.WriteNativeAction(layer, row, col, payload);
+            // Sizes only in the log: never what the action is.
+            Log.Info($"Keyboard {Title}: set a native action ({payload.Length} bytes) on layer {layer}, {PlaceName(row, col)}: {(result.Ok ? "read back" : "not done")}");
+            OnUi(() =>
+            {
+                if (result.Ok)
+                {
+                    nativeActions[(layer, row, col)] = payload;
+                    if (recordUndo) undo.Push(new UndoStep(layer, row, col, old.Value, false, oldNative));
+                    Tell(null);
+                    Raise(BoardChange.Native);
+                    Raise(BoardChange.Keys);
+                }
+                else
+                {
+                    Tell((result.Message ?? "The keyboard did not accept that change.") + " Its keys have been read again.");
+                    Load();
+                }
+            });
+        })) Tell(GoneMessage);
+    }
+
+    // ---- dynamic native actions (a combo's output, a morse entry's tap, hold, double tap and tap-then-hold) and combo layers
+
+    public Dictionary<(bool IsCombo, int Index, int Field), byte[]> DynamicNative { get; } = new();
+    public bool DynamicNativeLoaded { get; private set; }
+    private bool dynamicNativeLoading;
+    public Dictionary<int, int?> ComboLayers { get; } = new();
+    private readonly HashSet<int> comboLayersAsked = new();
+
+    public bool HasComboOutputNative => vial != null && Capabilities is { } c && c.HasFlag(ErgohavenCapabilities.KeyActions) && c.HasFlag(ErgohavenCapabilities.ComboOutput);
+    public bool HasMorseNative => vial != null && Capabilities is { } c && c.HasFlag(ErgohavenCapabilities.KeyActions) && c.HasFlag(ErgohavenCapabilities.Morse);
+    public bool HasComboLayers => vial != null && Capabilities is { } c && c.HasFlag(ErgohavenCapabilities.ComboLayers);
+
+    /// <summary>The dynamic native action of a slot as bytes, or null if the slot has a plain one.</summary>
+    public byte[]? DynamicNativeAt(bool isCombo, int index, int field) => DynamicNative.TryGetValue((isCombo, index, isCombo ? 0 : field), out var p) ? p : null;
+
+    /// <summary>Ask the firmware which combo outputs and morse actions are native (a read; the answer lands as <see cref="BoardChange.Entries"/>).</summary>
+    public void LoadDynamicNative(bool again = false)
+    {
+        if (vial == null || disposed || dynamicNativeLoading || !(HasComboOutputNative || HasMorseNative)) return;
+        if (DynamicNativeLoaded && !again) return;
+        dynamicNativeLoading = true;
+        var combos = Math.Min(EntryCount(VialDynamicKind.Combo), 255);
+        var morse = Math.Min(EntryCount(VialDynamicKind.TapDance), 255);
+        if (!Post(() =>
+        {
+            var vs = OpenVial(out _);
+            var found = vs?.ReadDynamicActions(combos, morse);
+            OnUi(() =>
+            {
+                dynamicNativeLoading = false;
+                if (found == null) return;
+                DynamicNativeLoaded = true;
+                DynamicNative.Clear();
+                foreach (var f in found) DynamicNative[(f.IsCombo, f.Index, f.Field)] = f.Payload;
+                Log.Info($"Keyboard {Title}: {found.Count} native combo and morse actions");
+                Raise(BoardChange.Entries);
+            });
+        })) dynamicNativeLoading = false;
+    }
+
+    /// <summary>Set a combo's native output, or one native action of a morse entry (field 0 tap, 1 hold, 2 double tap, 3 tap then hold). Only because the person chose it; read back.</summary>
+    public void SetDynamicNative(bool isCombo, int index, int field, RmkKeyAction action)
+    {
+        if (vial == null || disposed) return;
+        if (!(isCombo ? HasComboOutputNative : HasMorseNative)) { EntriesNote = "This keyboard does not take native actions there."; Raise(BoardChange.Entries); return; }
+        if (NativeRefusal(action, isCombo) is { } why) { EntriesNote = why; Raise(BoardChange.Entries); return; }
+        if (LockRefusal is { } locked) { EntriesNote = locked; Raise(BoardChange.Entries); return; }
+        var payload = RmkCodec.Encode(action);
+        Post(() =>
+        {
+            var vs = OpenVial(out var problem);
+            if (vs == null) { OnUi(() => { EntriesNote = problem; Raise(BoardChange.Entries); }); return; }
+            var result = vs.WriteDynamicAction(isCombo, index, field, payload);
+            Log.Info($"Keyboard {Title}: set a native {(isCombo ? "combo output" : "morse action")} ({payload.Length} bytes): {(result.Ok ? "read back" : "not done")}");
+            OnUi(() =>
+            {
+                if (result.Ok) DynamicNative[(isCombo, index, isCombo ? 0 : field)] = payload;
+                EntriesNote = result.Ok ? null : result.Message;
+                Raise(BoardChange.Entries);
+            });
+        });
+    }
+
+    /// <summary>Read the layer of the combos on the tab being looked at (a read), once each.</summary>
+    public void LoadComboLayers(IEnumerable<int> indexes)
+    {
+        if (vial == null || disposed || !HasComboLayers) return;
+        var wanted = indexes.Where(i => comboLayersAsked.Add(i)).ToList();
+        if (wanted.Count == 0) return;
+        Post(() =>
+        {
+            var vs = OpenVial(out _);
+            if (vs == null) return;
+            foreach (var i in wanted)
+            {
+                var (ok, layer) = vs.ReadComboLayer(i);
+                if (ok) OnUi(() => { ComboLayers[i] = layer; Raise(BoardChange.Entries); });
+            }
+        });
+    }
+
+    /// <summary>Limit a combo to one layer, or none for every layer. Only because the person chose it; read back.</summary>
+    public void SetComboLayer(int index, int? layer)
+    {
+        if (vial == null || disposed || !HasComboLayers) return;
+        if (LockRefusal is { } locked) { EntriesNote = locked; Raise(BoardChange.Entries); return; }
+        Post(() =>
+        {
+            var vs = OpenVial(out var problem);
+            if (vs == null) { OnUi(() => { EntriesNote = problem; Raise(BoardChange.Entries); }); return; }
+            var result = vs.WriteComboLayer(index, layer);
+            var (ok, now) = vs.ReadComboLayer(index);
+            OnUi(() =>
+            {
+                if (ok) ComboLayers[index] = now;
+                EntriesNote = result.Ok ? null : result.Message;
+                Raise(BoardChange.Entries);
+            });
+        });
+    }
     public ErgohavenCapabilities? Capabilities => vial?.Capabilities;
     /// <summary>Does the keyboard report any of Vial's standard settings the Advanced page would draw?</summary>
     public bool HasAdvancedSettings => vial?.SupportedSettings is { } s && VialQmkSettings.ForKeyboard(s.ToList(), vial.Extras.Settings.SelectMany(g => g.Fields.Select(f => f.Qsid))).Count > 0;
@@ -1320,26 +1554,60 @@ internal sealed class KeyboardBoard : IDisposable
         });
     }
 
-    /// <summary>The person pressed Save (or Clear) on one entry: written, then read back.</summary>
+    /// <summary>
+    /// The person pressed Save (or Clear) on one entry: written, then read back. A combo or tap dance field that held an RMK native action and whose plain key the person did not
+    /// change keeps its native action: if saving the entry took it away, it is written again and checked.
+    /// </summary>
     public void SaveEntry(VialDynamicKind kind, int index, object entry)
     {
         if (vial == null || disposed) return;
         if (LockRefusal is { } locked) { EntriesNote = locked; Raise(BoardChange.Entries); return; }
+        var before = Entries.GetValueOrDefault((kind, index));
+        var keep = new List<(int Field, byte[] Payload)>();
+        if (kind is VialDynamicKind.Combo or VialDynamicKind.TapDance && before != null && !VialDynamic.IsEmpty(entry))
+        {
+            var isCombo = kind == VialDynamicKind.Combo;
+            var plainBefore = PlainFields(before);
+            var plainNow = PlainFields(entry);
+            for (var f = 0; f < plainNow.Length; f++)
+                if (plainBefore.Length == plainNow.Length && plainBefore[f] == plainNow[f] && DynamicNativeAt(isCombo, index, f) is { } held) keep.Add((f, held));
+        }
         Post(() =>
         {
             var vs = OpenVial(out var why);
             if (vs == null) { OnUi(() => { EntriesNote = why; Raise(BoardChange.Entries); }); return; }
             var result = vs.WriteEntry(kind, index, entry);
             var now = vs.ReadEntry(kind, index);
-            Log.Info($"Keyboard {Title}: {VialDynamic.Title(kind)} entry {index}: {(result.Ok ? "saved and read back" : "not done")}");
+            var restored = 0;
+            string? restoreProblem = null;
+            if (result.Ok)
+                foreach (var (field, payload) in keep)
+                {
+                    var isCombo = kind == VialDynamicKind.Combo;
+                    var held = vs.ReadDynamicAction(isCombo, index, field, out _);
+                    if (held != null && held.AsSpan().SequenceEqual(payload)) continue;
+                    var again = vs.WriteDynamicAction(isCombo, index, field, payload);
+                    if (again.Ok) restored++; else restoreProblem = "Saving the entry took away a native action, and Perch could not put it back: " + again.Message;
+                }
+            Log.Info($"Keyboard {Title}: {VialDynamic.Title(kind)} entry {index}: {(result.Ok ? "saved and read back" : "not done")}{(restored > 0 ? $", {restored} native action(s) put back" : "")}");
             OnUi(() =>
             {
                 if (now != null) Entries[(kind, index)] = now;
-                EntriesNote = result.Ok ? null : result.Message;
+                EntriesNote = result.Ok ? restoreProblem : result.Message;
                 Raise(BoardChange.Entries);
+                // A plain key saved over a slot may or may not have replaced a native action there: ask the firmware again instead of assuming.
+                if (kind is VialDynamicKind.Combo or VialDynamicKind.TapDance) LoadDynamicNative(again: true);
             });
         });
     }
+
+    /// <summary>The plain keycodes of an entry that a native action can stand in for: a combo's output; a tap dance's tap, hold, double tap and tap-then-hold.</summary>
+    private static ushort[] PlainFields(object entry) => entry switch
+    {
+        VialCombo c => new[] { c.Output },
+        VialTapDance t => new[] { t.OnTap, t.OnHold, t.OnDoubleTap, t.OnTapHold },
+        _ => Array.Empty<ushort>(),
+    };
 
     // battery of each half (Ergohaven)
 

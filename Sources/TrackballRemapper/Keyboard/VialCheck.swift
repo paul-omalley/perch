@@ -125,6 +125,11 @@ enum VialCheck {
             } else { out += "Keymap: could not be read\n" }
         } else { out += "Keymap: not read (no layer count or definition)\n" }
 
+        // RMK native key actions, decoded (reads only: the scans and the single-key read).
+        if let d = vialDefinition?.definition, let layers = transport.transact(VIA.requestLayerCount()).flatMap(VIA.layerCount(from:)) {
+            out += nativeReport(transport, layers: layers, rows: d.matrix.rows, cols: d.matrix.cols, combos: transport.transact(Vial.requestDynamicEntryCounts()).flatMap(Vial.dynamicEntryCounts(from:))?.combos ?? 0)
+        }
+
         // The settings pages' current values, read one by one.
         if let groups = vialDefinition?.extras.settings, !groups.isEmpty {
             out += "QMK settings (read only):\n"
@@ -138,6 +143,57 @@ enum VialCheck {
                     out += "    \(field.title) [qsid \(field.qsid)]: \(value)\n"
                 }
             }
+        }
+        return out
+    }
+
+    /// Every native key action and every native combo or tap dance action the keyboard holds, as bytes and as words, and the combo layers. Read only.
+    private static func nativeReport(_ transport: VIATransport, layers: Int, rows: Int, cols: Int, combos: Int) -> String {
+        var out = "Native key actions (read only):\n"
+        guard let caps = transport.transact(Ergohaven.requestCapabilities(), timeout: 0.5, retries: 1).flatMap(Ergohaven.capabilities(from:)) else {
+            return out + "  the keyboard does not report Ergohaven capabilities, so none are asked for\n"
+        }
+        out += "  capabilities: \(String(format: "0x%04X", caps.rawValue)) = \(caps.names.joined(separator: ", "))\n"
+        guard caps.contains(.keyActions) else { return out + "  native key actions are not supported\n" }
+        let found = Ergohaven.scanKeyActions(rows: rows, cols: cols) { transport.transact($0, timeout: 0.6, retries: 1) }
+        out += "  keys holding a native action: \(found.count)\n"
+        var unread = 0
+        for f in found {
+            let action = RMK.KeyAction.decode(f.payload)
+            if action.isRaw { unread += 1 }
+            out += "    layer \(f.layer) row \(f.row) col \(f.col): \(f.payload.map { String(format: "%02x", $0) }.joined(separator: " ")) = \(RMK.rustName(action)) (\(action.title()))\(action.isRaw ? "   <-- NOT DECODED" : "")\n"
+        }
+        if unread > 0 { out += "  \(unread) payload(s) above could not be decoded by Perch: they are kept as raw bytes and shown as \"Native\".\n" }
+        // One single-key read, to see what the keyboard says for a key: the first native key if there is one, else layer 0, row 0, column 0.
+        let probe = found.first.map { ($0.layer, $0.row, $0.col) } ?? (0, 0, 0)
+        let request = Ergohaven.requestKeyAction(layer: probe.0, row: probe.1, col: probe.2)
+        if let reply = transport.transact(request, timeout: 0.6, retries: 1) {
+            if let answer = Ergohaven.keyActionReply(from: reply, to: request) {
+                out += "  single-key read (08 E8 03) of layer \(probe.0) row \(probe.1) col \(probe.2): status \(answer.status)\(answer.payload.isEmpty ? "" : ", " + answer.payload.map { String(format: "%02x", $0) }.joined(separator: " ") + " = " + RMK.rustName(RMK.KeyAction.decode(answer.payload)))\n"
+            } else { out += "  single-key read: an answer Perch does not recognise: \(hex(reply, 14))\n" }
+        } else { out += "  single-key read: no reply\n" }
+        if caps.contains(.comboOutput) || caps.contains(.morse) {
+            let dynamic = Ergohaven.scanDynamicActions { transport.transact($0, timeout: 0.6, retries: 1) }
+            out += "  combo outputs and tap dance (morse) fields holding a native action: \(dynamic.count)\n"
+            for d in dynamic {
+                let action = RMK.KeyAction.decode(d.payload)
+                let target = Ergohaven.dynamicTarget(ofFlatIndex: d.index, comboCount: combos)
+                let where_: String
+                switch target {
+                case .comboOutput(let i)?: where_ = "combo \(i) output"
+                case .morse(let i, let f)?: where_ = "tap dance \(i), \(f.title.lowercased())"
+                case nil: where_ = "flat index \(d.index)"
+                }
+                out += "    \(where_): \(d.payload.map { String(format: "%02x", $0) }.joined(separator: " ")) = \(RMK.rustName(action)) (\(action.title()))\(action.isRaw ? "   <-- NOT DECODED" : "")\n"
+            }
+        }
+        if caps.contains(.comboLayers) {
+            var limited: [String] = []
+            for i in 0..<combos {
+                let request = Ergohaven.requestComboLayer(index: i)
+                if let r = transport.transact(request, timeout: 0.4, retries: 1).flatMap({ Ergohaven.comboLayerReply(from: $0, index: i) }), r.status == .ok, let layer = r.layer { limited.append("combo \(i): layer \(layer)") }
+            }
+            out += "  combos limited to one layer: \(limited.isEmpty ? "none" : limited.joined(separator: ", "))\n"
         }
         return out
     }

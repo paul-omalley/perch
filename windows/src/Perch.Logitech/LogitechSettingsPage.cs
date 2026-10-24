@@ -133,13 +133,13 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
             return new UIElement[]
             {
                 Ui.ChoiceSliderRow("Pointer resolution", $"How far the pointer moves for each bit of hand movement. The slider moves through the {choices.Count} settings this device supports. Click the number to type one.",
-                    choices, current, dpi => Edit(d => d.Dpi = dpi, false), "DPI"),
+                    choices, current, dpi => Edit(d => d.Dpi = dpi, false), "DPI").Anchor("device.dpi"),
             };
         }
         return new UIElement[]
         {
             Ui.SliderRow("Pointer resolution", "How far the pointer moves for each bit of hand movement.", st.DpiMin, st.DpiMax, current,
-                v => Edit(d => d.Dpi = (int)Math.Round(v), false), v => $"{(int)v} DPI", st.DpiStep),
+                v => Edit(d => d.Dpi = (int)Math.Round(v), false), v => $"{(int)v} DPI", st.DpiStep).Anchor("device.dpi"),
         };
     }
 

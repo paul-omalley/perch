@@ -67,7 +67,9 @@ public static class KeyGuards
 /// <summary>What loading a saved layout would change, in words, so the person can see it before it happens.</summary>
 public sealed record LayoutChange(int KeyChanges, int KnobChanges, IReadOnlyList<int> KeysPerLayer)
 {
-    public bool IsEmpty => KeyChanges == 0 && KnobChanges == 0;
+    /// <summary>Keys whose RMK native action would be written, or cleared back to a plain key (a Vial keyboard only).</summary>
+    public int NativeChanges { get; init; }
+    public bool IsEmpty => KeyChanges == 0 && KnobChanges == 0 && NativeChanges == 0;
     /// <summary>Keys on the layer the person types on would change.</summary>
     public bool TouchesLayerZero => KeysPerLayer.Count > 0 && KeysPerLayer[0] > 0;
 
@@ -89,6 +91,7 @@ public sealed record LayoutChange(int KeyChanges, int KnobChanges, IReadOnlyList
             parts.Add($"{KeyChanges} key{(KeyChanges == 1 ? "" : "s")} will change ({where})");
         }
         if (KnobChanges > 0) parts.Add($"{KnobChanges} knob setting{(KnobChanges == 1 ? "" : "s")} will change");
+        if (NativeChanges > 0) parts.Add($"{NativeChanges} native key action{(NativeChanges == 1 ? "" : "s")} will be written or cleared");
         return string.Join("; ", parts) + ".";
     }
 }

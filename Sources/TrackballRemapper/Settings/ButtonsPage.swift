@@ -8,43 +8,58 @@ struct ButtonsContent: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
 
+    /// Below this width the picture and the list stack, so neither is squeezed.
+    @State private var compact = false
+    private static let compactBelow: CGFloat = 640
+
+    private func stage(_ layout: DeviceLayout) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            DeviceHeader(name: layout.name, summary: store.headerSummary,
+                         connected: store.connectedDevices.contains(store.scope.device ?? .istPro))
+            if store.optionsPlusRunning, layout.isLogitech { OptionsPlusWarning() }
+            if store.mouseAssistantRunning, (store.scope.device ?? .istPro).isElecom { MouseAssistantWarning() }
+            MouseDiagram(layout: layout, store: store, selected: nav.selected)
+        }
+        .padding(compact ? 16 : 24)
+        .frame(maxWidth: .infinity)
+        // The stage runs up under the toolbar, so its glass has something to refract.
+        .background { StageBackdrop().ignoresSafeArea() }
+    }
+
+    private func controlList(_ layout: DeviceLayout) -> some View {
+        VStack(spacing: 0) {
+            ControlListHeader(layout: layout, store: store)
+            List(layout.controls, selection: Binding<Trigger?>(
+                get: { nav.selected },
+                set: { if let t = $0 { nav.selected = t } })) { c in
+                ControlListRow(control: c, store: store)
+                    .tag(c.trigger)
+            }
+            .listStyle(.inset)
+        }
+    }
+
     var body: some View {
         let layout = store.layout
-        HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 12) {
-                DeviceHeader(name: layout.name, summary: store.headerSummary,
-                             connected: store.connectedDevices.contains(store.scope.device ?? .istPro))
-                if store.optionsPlusRunning, layout.isLogitech { OptionsPlusWarning() }
-                if store.mouseAssistantRunning, (store.scope.device ?? .istPro).isElecom { MouseAssistantWarning() }
-                MouseDiagram(layout: layout, store: store, selected: nav.selected)
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity)
-            // The stage runs up under the toolbar, so its glass has something to refract.
-            .background { StageBackdrop().ignoresSafeArea() }
-
-            Divider()
-
-            VStack(spacing: 0) {
-                ControlListHeader(layout: layout, store: store)
-                List(layout.controls, selection: Binding<Trigger?>(
-                    get: { nav.selected },
-                    set: { if let t = $0 { nav.selected = t } })) { c in
-                    ControlListRow(control: c, store: store)
-                        .tag(c.trigger)
+        Group {
+            if compact {
+                // A narrow window: the picture on top (it keeps its size), the list under it, and the page scrolls.
+                ScrollView {
+                    VStack(spacing: 0) {
+                        stage(layout).frame(height: 420)
+                        Divider()
+                        controlList(layout).frame(height: CGFloat(layout.controls.count) * 46 + 64)
+                    }
                 }
-                .listStyle(.inset)
+            } else {
+                HStack(spacing: 0) {
+                    stage(layout)
+                    Divider()
+                    controlList(layout).frame(width: 300)
+                }
             }
-            .frame(width: 300)
         }
-        .confirmationDialog("Remove the profile for \(store.scope.app.map(store.appName) ?? "this app")?",
-                            isPresented: $store.confirmRemoveApp) {
-            Button("Remove Profile", role: .destructive) {
-                if let id = store.scope.app { store.removeAppProfiles(id) }
-            }
-        } message: {
-            Text("Its buttons go back to what they do in All Apps. This cannot be undone.")
-        }
+        .onGeometryChange(for: Bool.self) { $0.size.width < Self.compactBelow } action: { compact = $0 }
         // A different device has different controls, so pick one of its own.
         .onChange(of: layout.name) {
             if !layout.controls.contains(where: { $0.trigger == nav.selected }), let first = layout.controls.first {
@@ -68,11 +83,11 @@ private struct MouseAssistantWarning: View {
                 .foregroundStyle(.orange)
             Text("It takes the same buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run your ELECOM mouse.")
                 .perchFont(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.perchSecondary)
             Button("Quit Mouse Assistant") { MouseAssistant.quit() }
             Text("To stop it coming back, turn it off under System Settings > General > Login Items & Extensions > Allow in the Background.")
                 .perchFont(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.perchSecondary)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +105,7 @@ private struct OptionsPlusWarning: View {
                 .foregroundStyle(.orange)
             Text("It takes over the same buttons, so each press would do both its action and Perch's. Quit it to let Perch run your Logitech devices.")
                 .perchFont(.callout)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.perchSecondary)
             DisclosureGroup("How to stop it", isExpanded: $showHow) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Quit it for now, in Terminal:")
@@ -99,7 +114,7 @@ private struct OptionsPlusWarning: View {
                     Text("To stop it starting at every login, turn off Logi Options+ under System Settings > General > Login Items & Extensions.")
                 }
                 .perchFont(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.perchSecondary)
             }
             .perchFont(.callout)
         }
@@ -119,7 +134,7 @@ private struct DeviceHeader: View {
             Text(name).perchFont(.title2, .semibold)
             HStack(spacing: 6) {
                 Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                Text(summary).perchFont(.callout).foregroundStyle(.secondary)
+                Text(summary).perchFont(.callout).foregroundStyle(.perchSecondary)
             }
             .accessibilityElement(children: .combine)
         }
@@ -174,7 +189,7 @@ private struct ControlListHeader: View {
             Spacer()
             Text(custom == 0 ? "All default" : "\(custom) changed")
                 .perchFont(.caption, .medium)
-                .foregroundStyle(custom == 0 ? Color.secondary : Color.accentColor)
+                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.accentColor)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.accentColor.opacity(0.14)), in: Capsule())
         }
@@ -200,7 +215,7 @@ private struct ControlListRow: View {
                 Text(custom ? summary
                      : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "\(summary) · default")
                     .perchFont(.caption)
-                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.secondary))
+                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.perchSecondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -339,7 +354,7 @@ private struct InspectorHero: View {
                 Text(control.name).perchFont(.title3, .semibold).lineLimit(2)
                 Text(status)
                     .perchFont(.caption, .medium)
-                    .foregroundStyle(custom ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(custom ? Color.accentColor : Color.perchSecondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
                     .background(custom ? AnyShapeStyle(Color.accentColor.opacity(0.14)) : AnyShapeStyle(.quaternary), in: Capsule())
             }

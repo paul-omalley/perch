@@ -8,50 +8,79 @@ struct WorkspacesPage: View {
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject private var service = WorkspaceService.shared
     @State private var capturing = false
-    @State private var confirmDelete: Workspace?
     @State private var notice: String?
     @State private var editRequest: WorkspaceEditRequest?
     @State private var openedTestSheet = false
 
     private func index(of id: String) -> Int? { store.config.workspaces.firstIndex { $0.id == id } }
+    @State private var ordering = HomeDemo.dragDemo(for: "workspaces") != nil
+
+    /// The order of the workspaces (the menu bar and Home's list follow it): a short list to drag, folded away until it is wanted.
+    private var orderList: some View {
+        DisclosureGroup(isExpanded: $ordering) {
+            ReorderableColumn(items: store.config.workspaces, spacing: 0, dividers: true, label: "workspaces", name: { $0.name },
+                              move: { from, to in store.config.workspaces = ReorderMath.moved(store.config.workspaces, from: from, to: to) }) { w in
+                HStack(spacing: 8) {
+                    ReorderGrip()
+                    Image(systemName: "rectangle.3.group").foregroundStyle(Color.perchSecondary).frame(width: 20)
+                    Text(w.name).perchFont(.callout).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Text(w.summary).perchFont(.caption).foregroundStyle(Color.perchSecondary).lineLimit(1)
+                }
+                .padding(.vertical, 3)
+                .contentShape(Rectangle())
+            }
+            .padding(.top, 4)
+        } label: {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Change the order").perchFont(.callout, .medium)
+                Text("Drag the handle to put them in order. It is the order in the menu bar and on Home.").perchFont(.caption).foregroundStyle(Color.perchSecondary)
+            }
+        }
+    }
 
     var body: some View {
         Form {
             Section {
-                PresentingHeader(title: "Workspaces", detail: "A workspace is a named set of apps and where their windows go. Run one and Perch opens what is closed and puts every window in its place. It never closes or quits anything.", nav: nav)
                 if !Permissions.accessibility {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Accessibility permission is off", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.callout)
-                        Text("Perch moves windows through macOS's Accessibility feature, so it needs that permission to run a workspace.").perchFont(.caption).foregroundStyle(.secondary)
+                        Text("Perch moves windows through macOS's Accessibility feature, so it needs that permission to run a workspace.").perchFont(.caption).foregroundStyle(.perchSecondary)
                         Button("Open Accessibility settings") { Permissions.openSettings(.accessibility) }
                     }
                 }
                 HStack {
                     Text("Arrange your windows the way you like, then capture them. Positions are saved as fractions of each display, so a workspace still fits if the resolution changes.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     Spacer()
                     Button("Capture open windows…") { capturing = true }
                 }
                 if let progress = service.progress { Label(progress, systemImage: "hourglass").perchFont(.callout) }
-                else if let result = service.lastResult ?? notice { Text(result).perchFont(.callout).foregroundStyle(.secondary) }
+                else if let result = service.lastResult ?? notice { Text(result).perchFont(.callout).foregroundStyle(.perchSecondary) }
             }
 
+            if store.config.workspaces.count > 1 { Section { orderList } }
             if store.config.workspaces.isEmpty {
-                Section { Text("No workspaces yet. Open the apps you want, put their windows where you like, and choose Capture open windows.").perchFont(.caption).foregroundStyle(.secondary) }
+                Section { Text("No workspaces yet. Open the apps you want, put their windows where you like, and choose Capture open windows.").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
             ForEach(store.config.workspaces) { workspace in
-                WorkspaceSection(store: store, workspaceID: workspace.id, service: service, onDelete: { confirmDelete = $0 }, onNotice: { notice = $0 },
+                WorkspaceSection(store: store, workspaceID: workspace.id, service: service, onDelete: { w in store.undoable("Deleted \(w.name)") { ConfigEdits.deleteWorkspace(w.id, in: &$0) } }, onNotice: { notice = $0 },
                                  onEdit: { editRequest = WorkspaceEditRequest(workspaceID: workspace.id, kind: $0) })
+                    .perchInsertRemove()
             }
         }
         .formStyle(.grouped)
-        .sheet(isPresented: $capturing) { CaptureSheet(store: store, isPresented: $capturing) }
+        // Workspaces moving, arriving and leaving animate; the order of the apps inside one does not (a drag settles them itself).
+        .perchAnimation(PerchMotion.state, value: store.config.workspaces.map { [$0.id] + $0.items.map(\.id).sorted() })
+        .searchScroll()
+        .pageHeader("Workspaces", detail: "A named set of apps and where their windows go. Running one never closes or quits anything.", nav: nav)
+        .sheet(isPresented: $capturing) { CaptureSheet(store: store, isPresented: $capturing).perchSheetBackground() }
         .sheet(item: $editRequest) { request in
             switch request.kind {
             case .add, .redesign:
-                EditWorkspaceSheet(store: store, workspaceID: request.workspaceID, mode: request.kind == .add ? .add : .redesign) { done in notice = done ?? notice; editRequest = nil }
+                EditWorkspaceSheet(store: store, workspaceID: request.workspaceID, mode: request.kind == .add ? .add : .redesign) { done in notice = done ?? notice; editRequest = nil }.perchSheetBackground()
             case .addApp:
-                AddAppSheet(store: store, workspaceID: request.workspaceID) { done in notice = done ?? notice; editRequest = nil }
+                AddAppSheet(store: store, workspaceID: request.workspaceID) { done in notice = done ?? notice; editRequest = nil }.perchSheetBackground()
             }
         }
         .onAppear {
@@ -60,10 +89,6 @@ struct WorkspacesPage: View {
             openedTestSheet = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { editRequest = WorkspaceEditRequest(workspaceID: first.id, kind: kind) }
         }
-        .confirmationDialog("Delete \(confirmDelete?.name ?? "this workspace")?", isPresented: Binding(get: { confirmDelete != nil }, set: { if !$0 { confirmDelete = nil } }), titleVisibility: .visible) {
-            Button("Delete", role: .destructive) { if let w = confirmDelete { store.config.workspaces.removeAll { $0.id == w.id } }; confirmDelete = nil }
-            Button("Cancel", role: .cancel) { confirmDelete = nil }
-        } message: { Text("Its apps and windows are not touched.") }
     }
 }
 
@@ -86,7 +111,8 @@ private struct WorkspaceSection: View {
             Section {
                 HStack {
                     RenameField(store: store, workspaceID: workspaceID, name: workspace.name, editing: $renaming)
-                    Text(workspace.summary).perchFont(.caption).foregroundStyle(.secondary)
+                        .searchAnchor("workspace:\(workspaceID)")
+                    Text(workspace.summary).perchFont(.caption).foregroundStyle(.perchSecondary)
                     Spacer()
                     Menu {
                         Button("Add apps to this workspace…") { onEdit(.add) }
@@ -97,18 +123,27 @@ private struct WorkspaceSection: View {
                         Button("Rename") { renaming = true }
                         Button("Duplicate") { duplicate(workspace) }
                         Divider()
-                        Button("Delete…", role: .destructive) { onDelete(workspace) }
+                        Button("Delete", role: .destructive) { onDelete(workspace) }
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).fixedSize()
                     .accessibilityLabel("More for \(workspace.name)")
-                    Button(service.runningID == workspace.id ? "Running…" : "Run") { service.run(workspace) }
+                    Button { service.run(workspace) } label: {
+                        HStack(spacing: 6) {
+                            if service.runningID == workspace.id { ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 14, height: 14) }
+                            Text(service.runningID == workspace.id ? "Running…" : "Run")
+                        }
+                    }
                         .buttonStyle(.borderedProminent)
                         .disabled(service.isRunning || workspace.items.isEmpty)
                 }
-                ForEach(workspace.items) { item in
+                ReorderableColumn(items: workspace.items, spacing: 0, dividers: true, label: workspace.id == "demo-1" ? "items" : "", name: { $0.appName.isEmpty ? "App" : $0.appName },
+                                  move: { from, to in
+                                      guard let i = index else { return }
+                                      store.config.workspaces[i].items = ReorderMath.moved(store.config.workspaces[i].items, from: from, to: to)
+                                  }) { item in
                     ItemRow(store: store, workspaceID: workspaceID, itemID: item.id)
                 }
-                if workspace.items.isEmpty { Text("This workspace has no apps. Use its menu to add some, or delete it.").perchFont(.caption).foregroundStyle(.secondary) }
+                if workspace.items.isEmpty { Text("This workspace has no apps. Use its menu to add some, or delete it.").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
         }
     }
@@ -155,10 +190,10 @@ private struct ItemRow: View {
     var body: some View {
         if let w = wIndex, let i = iIndex {
             let item = store.config.workspaces[w].items[i]
-            let count = store.config.workspaces[w].items.count
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
-                    Image(systemName: item.mac == nil ? "exclamationmark.triangle" : "macwindow").foregroundStyle(item.mac == nil ? .orange : .secondary).frame(width: 20)
+                    ReorderGrip()
+                    Image(systemName: item.mac == nil ? "exclamationmark.triangle" : "macwindow").foregroundStyle(item.mac == nil ? Color.orange : Color.perchSecondary).frame(width: 20)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(item.appName.isEmpty ? "App" : item.appName).perchFont(.callout, .semibold)
                         placeMenu(item)
@@ -173,9 +208,7 @@ private struct ItemRow: View {
                     } label: { Image(systemName: "ellipsis.circle") }
                     .menuStyle(.borderlessButton).fixedSize()
                     .accessibilityLabel("More for \(item.appName)")
-                    Button { move(w, i, by: -1) } label: { Image(systemName: "arrow.up") }.buttonStyle(.borderless).disabled(i == 0).accessibilityLabel("Move up")
-                    Button { move(w, i, by: 1) } label: { Image(systemName: "arrow.down") }.buttonStyle(.borderless).disabled(i >= count - 1).accessibilityLabel("Move down")
-                    Button(role: .destructive) { store.config.workspaces[w].items.remove(at: i) } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel("Remove \(item.appName)")
+                    Button(role: .destructive) { store.undoable("Removed \(item.appName.isEmpty ? "the app" : item.appName) from \(store.config.workspaces[w].name)") { ConfigEdits.removeWorkspaceItems([item.id], from: workspaceID, in: &$0) } } label: { Image(systemName: "trash") }.buttonStyle(.borderless).accessibilityLabel("Remove \(item.appName)")
                 }
                 if item.mac == nil {
                     Text("This item has no Mac app, so it is skipped here. It comes from another platform's workspace.").perchFont(.caption).foregroundStyle(.orange)
@@ -191,7 +224,7 @@ private struct ItemRow: View {
                         .onChange(of: titleFocused) { _, now in if !now { titleEditing = false } }
                         .onAppear { titleFocused = true }
                 } else if let title = item.titleContains {
-                    Label("Only a window whose title contains \u{201C}\(title)\u{201D}", systemImage: "text.magnifyingglass").perchFont(.caption).foregroundStyle(.secondary)
+                    Label("Only a window whose title contains \u{201C}\(title)\u{201D}", systemImage: "text.magnifyingglass").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
             }
             .padding(.vertical, 2)
@@ -202,10 +235,6 @@ private struct ItemRow: View {
         guard let frame = item.frame else { return "Opened only, no place saved" }
         let display = item.display.map { $0.name.isEmpty ? "display \($0.index + 1)" : $0.name }
         return frame.words + (display.map { " on \($0)" } ?? "")
-    }
-
-    private func move(_ w: Int, _ i: Int, by delta: Int) {
-        store.config.workspaces[w].items = WorkspaceEdit.moved(store.config.workspaces[w].items, id: itemID, by: delta)
     }
 
     private func update(_ change: (WorkspaceItem) -> WorkspaceItem) {
@@ -253,13 +282,13 @@ private struct ItemRow: View {
         let now = WorkspaceEdit.percents(f)
         func field(_ label: String, _ value: Int, _ set: @escaping (Double) -> (Double, Double, Double, Double)) -> some View {
             HStack(spacing: 4) {
-                Text(label).perchFont(.caption).foregroundStyle(.secondary)
+                Text(label).perchFont(.caption).foregroundStyle(.perchSecondary)
                 TextField(label, value: Binding(get: { Double(value) }, set: { v in
                     let t = set(v)
                     update { WorkspaceEdit.placing($0, percentX: t.0, y: t.1, width: t.2, height: t.3) }
                 }), format: .number.precision(.fractionLength(0)))
                     .textFieldStyle(.roundedBorder).frame(width: 54).multilineTextAlignment(.trailing).labelsHidden()
-                Text("%").perchFont(.caption).foregroundStyle(.secondary)
+                Text("%").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         let x = Double(now.x), y = Double(now.y), w = Double(now.w), h = Double(now.h)
@@ -269,7 +298,7 @@ private struct ItemRow: View {
             field("Width", now.w) { (x, y, $0, h) }
             field("Height", now.h) { (x, y, w, $0) }
             Spacer()
-            Text("of the display, from its top left").perchFont(.caption).foregroundStyle(.secondary)
+            Text("of the display, from its top left").perchFont(.caption).foregroundStyle(.perchSecondary)
         }
         .padding(.leading, 30)
     }
@@ -287,13 +316,13 @@ private struct CaptureSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Capture open windows").perchFont(.title2, .bold)
-            Text("Choose the windows to keep. Perch saves each app and where its window is now.").perchFont(.callout).foregroundStyle(.secondary)
+            Text("Choose the windows to keep. Perch saves each app and where its window is now.").perchFont(.callout).foregroundStyle(.perchSecondary)
             if !Permissions.screenRecording {
-                Label("Without Screen Recording permission macOS hides window titles, so windows are listed by app only.", systemImage: "info.circle").perchFont(.caption).foregroundStyle(.secondary)
+                Label("Without Screen Recording permission macOS hides window titles, so windows are listed by app only.", systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             TextField("Name", text: $name).textFieldStyle(.roundedBorder)
             if windows.isEmpty {
-                Text("No windows to capture. Open some apps first, then choose Refresh.").perchFont(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
+                Text("No windows to capture. Open some apps first, then choose Refresh.").perchFont(.callout).foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -301,9 +330,9 @@ private struct CaptureSheet: View {
                             Toggle(isOn: Binding(get: { chosen.contains(w.id) }, set: { on in if on { chosen.insert(w.id) } else { chosen.remove(w.id) } })) {
                                 HStack {
                                     Text(w.appName).perchFont(.callout, .semibold)
-                                    if !w.title.isEmpty, w.title != w.appName { Text(w.title).perchFont(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                                    if !w.title.isEmpty, w.title != w.appName { Text(w.title).perchFont(.callout).foregroundStyle(.perchSecondary).lineLimit(1) }
                                     Spacer()
-                                    Text(WorkspaceCapture.displayName(for: w, displays: displays)).perchFont(.caption).foregroundStyle(.secondary)
+                                    Text(WorkspaceCapture.displayName(for: w, displays: displays)).perchFont(.caption).foregroundStyle(.perchSecondary)
                                 }
                             }
                             .toggleStyle(.checkbox)

@@ -100,11 +100,35 @@ internal sealed class ButtonsPage : PerchPage
             var two = new Grid();
             two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star), MinWidth = 240 });
             two.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
+            two.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            two.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetColumn(stageCard, 0);
             Grid.SetColumn(rightPane, 1);
             rightPane.Margin = new Thickness(16, 0, 0, 0);
             two.Children.Add(stageCard);
             two.Children.Add(rightPane);
+            // Under 700 wide the two halves stack: the picture, then the list of controls, each as wide as the page.
+            var stacked = false;
+            two.SizeChanged += (_, e) =>
+            {
+                var narrow = e.NewSize.Width > 0 && e.NewSize.Width < Perch.Core.Design.ResponsiveLayout.ButtonsStackBelow;
+                if (narrow == stacked) return;
+                stacked = narrow;
+                if (narrow)
+                {
+                    two.ColumnDefinitions[1].Width = new GridLength(0);
+                    Grid.SetRow(rightPane, 1); Grid.SetColumn(rightPane, 0);
+                    rightPane.Margin = new Thickness(0, 16, 0, 0);
+                    stageCard.Height = 420;
+                }
+                else
+                {
+                    two.ColumnDefinitions[1].Width = new GridLength(330);
+                    Grid.SetRow(rightPane, 0); Grid.SetColumn(rightPane, 1);
+                    rightPane.Margin = new Thickness(16, 0, 0, 0);
+                    stageCard.Height = 560;
+                }
+            };
             main = two;
         }
         else
@@ -254,7 +278,7 @@ internal sealed class ButtonsPage : PerchPage
 
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(10, 0, 0, 0) };
         text.Children.Add(Ui.Text(c.Name, 13, null, wrap: false));
-        var sub = Ui.Text(string.IsNullOrEmpty(from) ? summary : $"{summary} · {from}", 11.5, null, secondary: true, wrap: false);
+        var sub = Ui.Text(string.IsNullOrEmpty(from) ? summary : $"{summary} · {from}", 12, null, secondary: true, wrap: false);
         sub.TextTrimming = TextTrimming.CharacterEllipsis;
         if (own) sub.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AccentTextFillColorPrimaryBrush");
         text.Children.Add(sub);
@@ -265,16 +289,11 @@ internal sealed class ButtonsPage : PerchPage
         inner.Children.Add(badge);
         inner.Children.Add(text);
 
-        var row = new Border { Padding = new Thickness(10, 7, 10, 7), CornerRadius = new CornerRadius(5), Child = inner, Cursor = System.Windows.Input.Cursors.Hand, Focusable = true, FocusVisualStyle = null, BorderThickness = new Thickness(3, 0, 0, 0), Margin = new Thickness(0, 1, 0, 1) };
-        if (isSelected)
-        {
-            row.SetResourceReference(Border.BackgroundProperty, "ControlFillColorSecondaryBrush");
-            row.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
-        }
-        else row.Background = Brushes.Transparent;
-        System.Windows.Automation.AutomationProperties.SetName(row, c.Name + ", " + summary);
-        row.MouseLeftButtonUp += (_, _) => { selected = c.Trigger; Refresh(); };
-        row.KeyDown += (_, e) => { if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) { e.Handled = true; selected = c.Trigger; Refresh(); } };
+        // The list row is a button of its own: it answers the press, the pointer and the keyboard like every other tappable surface.
+        var row = new PressSurface { Radius = 8, Content = inner, Padding = new Thickness(10, 7, 10, 7), Margin = new Thickness(0, 1, 0, 1), HorizontalContentAlignment = HorizontalAlignment.Stretch };
+        if (isSelected) { row.FillKey = PerchTheme.Chip; row.EdgeKey = PerchTheme.Accent; }
+        row.Describe(c.Name + ", " + summary, isSelected ? "Selected" : "Shows what it does and how to change it");
+        row.Click += (_, _) => { selected = c.Trigger; Refresh(); };
         return row;
     }
 
@@ -301,7 +320,7 @@ internal sealed class ButtonsPage : PerchPage
 
         var info = new Control(c.Trigger, c.Name);
         var buttons = new List<UIElement> { Ui.ButtonFor("Change…", () => Change(info), SymbolRegular.Edit24, accent: true) };
-        if (own) buttons.Add(Ui.ButtonFor("Clear", () => Edit(info, own2 => own2.RemoveAll(b => b.Trigger == c.Trigger) > 0)));
+        if (own) buttons.Add(Ui.ButtonFor("Clear", () => Clear(info)));
         else if (!scope.IsEverything && source != null) buttons.Add(Ui.ButtonFor("Leave alone", () => Edit(info, own2 => { own2.Add(new ButtonBinding(c.Trigger, new ActionSpec(ActionKinds.Passthrough))); return true; })));
         var row = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
         foreach (var b in buttons) { ((FrameworkElement)b).Margin = new Thickness(0, 0, 8, 6); row.Children.Add(b); }
@@ -347,6 +366,22 @@ internal sealed class ButtonsPage : PerchPage
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         var result = dlg.Result;
         Edit(c, own => { own.RemoveAll(b => b.Trigger == c.Trigger); own.Add(new ButtonBinding(c.Trigger, result)); return true; });
+    }
+
+    /// <summary>Puts a control back to its normal behaviour at once, and offers Undo (the binding comes back as it was).</summary>
+    private void Clear(Control c)
+    {
+        var scope = Scope;
+        var removed = ctx.Host.Config.OwnBindings(scope).Where(b => b.Trigger == c.Trigger).ToList();
+        if (removed.Count == 0) return;
+        Edit(c, own => own.RemoveAll(b => b.Trigger == c.Trigger) > 0);
+        UndoableEdit.Offer(ctx.Host, $"Cleared {c.Title}", back =>
+        {
+            var own = back.OwnBindings(scope).ToList();
+            own.RemoveAll(b => b.Trigger == c.Trigger);
+            own.AddRange(removed);
+            back.SetOwnBindings(own, scope, scope.App);
+        }, afterUndo: () => Refresh());
     }
 
     private void Edit(Control c, Func<List<ButtonBinding>, bool> change)

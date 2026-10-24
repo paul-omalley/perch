@@ -36,6 +36,7 @@ internal static class PageRows
         right.Children.Add(slider); right.Children.Add(label);
         Grid.SetColumn(right, 1);
         g.Children.Add(left); g.Children.Add(right);
+        Ui.StackWhenNarrow(g, left, right);
         return g;
     }
 }

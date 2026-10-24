@@ -16,10 +16,10 @@ struct AutomationPage: View {
     var body: some View {
         Form {
             Section {
-                PresentingHeader(title: "Automation", detail: "Control Perch from a Stream Deck, Apple Shortcuts, Power Automate, scripts or links: turn things on and off and change a few settings.", nav: nav)
                 Toggle("Allow automation", isOn: Binding(get: { enabled }, set: { enabled = $0; AutomationService.enabled = $0; AutomationService.shared.applyEnabled() }))
+                    .searchAnchor("automation.allow")
                 Text("Perch listens on this Mac only (127.0.0.1) and everything except a ping needs a secret token. It is on by default; switch it off and nothing can reach Perch from outside.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
 
             if enabled {
@@ -29,7 +29,7 @@ struct AutomationPage: View {
                         .disabled(!links)
                     Text(linksAny ? "A link can run any button action or macro too. Web pages and documents can open links, so leave this off unless you need it."
                                   : "Links can only run the harmless ones: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor ring, pause, and a few settings. Button actions and macros need the tool or a Stream Deck.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     example("perch://keep-awake/on?minutes=30")
                     example("perch://focus-dim/toggle")
                 }
@@ -39,32 +39,32 @@ struct AutomationPage: View {
                         HStack { Text(toolPath).textSelection(.enabled).lineLimit(1).truncationMode(.middle); Button("Copy") { copy(toolPath) } }
                     }
                     Button("Make perch available in Terminal (~/.local/bin)") { note = installTool() }
-                    if let note { Text(note).perchFont(.caption).foregroundStyle(.secondary) }
+                    if let note { Text(note).perchFont(.caption).foregroundStyle(.perchSecondary) }
                     example("perch keep-awake on --minutes 30")
                     example("perch keep-awake on --until 5pm")
                     example("perch focus-dim toggle")
                     example("perch set scroll.direction natural")
                     example("perch state")
                     Text("In Apple Shortcuts see the Apple Shortcuts section below. In Stream Deck, install the Perch plugin, or use System > Open with the tool or a link.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
 
                 Section("Apple Shortcuts") {
                     Button("Open Shortcuts") { openShortcuts() }
                     Text("Add a Run Shell Script action (shell zsh, input none) and paste a line below, or an Open URLs action with a link. Both work in any Shortcut, on a schedule, from the menu bar or with Siri.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     example("\"\(toolPath)\" keep-awake on --minutes 30")
                     example("\"\(toolPath)\" keep-awake off")
                     example("\"\(toolPath)\" break start --minutes 10")
                     example("\"\(toolPath)\" state")
                     example("\"\(toolPath)\" \"$@\"")
                     Text("The last line runs whatever words the Shortcut passes in (set Pass Input to as arguments), for example \"focus-dim toggle\". The state line returns text a later action can use.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     example("perch://keep-awake/on?minutes=30")
                     example("perch://mirror/toggle")
                     example("perch://always-on-top/toggle")
                     Label(Self.nativeActionsNote, systemImage: Self.nativeActionsReady ? "checkmark.circle" : "info.circle")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
 
                 Section("Connection") {
@@ -73,7 +73,7 @@ struct AutomationPage: View {
                         Button("Copy token") { copy(AutomationService.shared.token) }
                         Button("Make a new token") { AutomationService.shared.makeToken(); note = "New token made. The Stream Deck plugin and the tool read it again on their own." }
                     }
-                    Text("The token and port are in automation.json beside Perch's settings. They are never synced or put in a backup.").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("The token and port are in automation.json beside Perch's settings. They are never synced or put in a backup.").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
 
                 Section("Commands") {
@@ -82,18 +82,20 @@ struct AutomationPage: View {
                             Text(c.id).font(.system(.callout, design: .monospaced))
                             if c.safety == .guarded { Text("guarded").perchFont(.caption).foregroundStyle(.orange) }
                             Spacer()
-                            Text(c.summary).perchFont(.caption).foregroundStyle(.secondary)
+                            Text(c.summary).perchFont(.caption).foregroundStyle(.perchSecondary)
                         }
                     }
                 }
             }
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .pageHeader("Automation", detail: "Control Perch from a Stream Deck, Shortcuts, scripts or links.", nav: nav)
     }
 
     private func example(_ text: String) -> some View {
         HStack {
-            Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled).foregroundStyle(.secondary)
+            Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled).foregroundStyle(.perchSecondary)
             Spacer()
             Button { copy(text) } label: { Image(systemName: "doc.on.doc") }.buttonStyle(.borderless).accessibilityLabel("Copy this example")
         }

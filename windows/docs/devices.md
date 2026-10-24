@@ -75,3 +75,8 @@ Before you start: quit ELECOM Mouse Assistant (tray icon too). Know the IST Pro'
 * Report rate, button profiles on the mouse.
 * ELECOM catalogue pins on a drawing of the mouse (the Mac's ControlLayout). Only the photo and the model picker are done.
 * Looking a mouse up online and cropping or choosing your own photo (the Mac's set-up sheet). A mouse can be renamed, hidden, forgotten or (for ELECOM) assigned a catalogue model.
+
+
+## Forgetting a mouse (the design pass)
+
+"Forget" (on Other mice, and on a mouse's Settings page when it is not connected) acts at once and a toast offers Undo for ten seconds. Undo puts the mouse back in the registry exactly as it was: its details, its place in the order and whether it was hidden. Saving a Logitech device's settings to the device (Logitech page) still asks first, because it writes the device's own memory.

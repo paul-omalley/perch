@@ -63,7 +63,7 @@ private struct WelcomeView: View {
                         .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
                     Text("Welcome to Perch").perchFont(.largeTitle, .bold)
                     Text("Your mice, trackballs and presenters, set up your way. Perch runs from the menu bar and replaces the vendors' own apps.")
-                        .perchFont(.body).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        .perchFont(.body).foregroundStyle(.perchSecondary).multilineTextAlignment(.center)
                         .frame(maxWidth: 400)
                 }
                 .padding(.top, 34)
@@ -104,7 +104,7 @@ private struct WelcomeView: View {
                     .keyboardShortcut(.defaultAction)
                     if !required {
                         Text("Without Accessibility, Perch cannot remap anything.")
-                            .perchFont(.caption).foregroundStyle(.secondary)
+                            .perchFont(.caption).foregroundStyle(.perchSecondary)
                     }
                 }
                 .padding(.bottom, 26)
@@ -150,10 +150,10 @@ private struct PermissionCard: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title).perchFont(.headline)
-                    if optional { Text("Optional").perchFont(.caption2, .medium).foregroundStyle(.secondary)
+                    if optional { Text("Optional").perchFont(.caption2, .medium).foregroundStyle(.perchSecondary)
                         .padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: Capsule()) }
                 }
-                Text(detail).perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             if granted {
@@ -184,7 +184,7 @@ private struct LoginCard: View {
                 Text(error ?? (state == .needsApproval
                                ? "Approve Perch under System Settings > General > Login Items."
                                : "So your buttons work as soon as you sit down."))
-                    .perchFont(.callout).foregroundStyle(error == nil ? Color.secondary : Color.red)
+                    .perchFont(.callout).foregroundStyle(error == nil ? Color.perchSecondary : Color.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)

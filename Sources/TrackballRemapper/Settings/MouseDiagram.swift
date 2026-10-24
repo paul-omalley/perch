@@ -67,7 +67,7 @@ struct MouseDiagram: View {
                     .tint(arranging ? .accentColor : .gray)
                 if arranging {
                     Text("Drag each pin onto its button on the photo.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                         .multilineTextAlignment(.trailing).frame(maxWidth: 180)
                 }
             }
@@ -228,7 +228,7 @@ private struct PinView: View {
             .frame(width: size, height: size)
             .glassEffect(glass, in: .circle)
             .scaleEffect(isSelected ? 1.15 : 1)
-            .animation(reduceMotion ? nil : .spring(duration: 0.25), value: isSelected)
+            .perchAnimation(PerchMotion.state, value: isSelected)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(control.name)

@@ -44,6 +44,10 @@ public static class VialReport
 {
     public const string Heading = "Perch Vial check";
 
+    /// <summary>One native action for the report: the words Perch reads it as, and its bytes (so what Perch could not read is still shown exactly).</summary>
+    public static string NativeLine(byte[] payload) =>
+        (RmkCodec.Decode(payload) is { } a ? RmkLabels.Name(a) + $" ({RmkNotation.Format(a)})" : "not read by Perch") + $" [{Convert.ToHexString(payload)}]";
+
     public static string Header(DateTime now, bool perchRunning)
     {
         var sb = new StringBuilder();
@@ -81,7 +85,8 @@ public static class VialReport
         L("");
 
         L("== Dynamic entries (FE 0D 00)");
-        if (vial.ReadDynamicCounts() is { } counts) L($"  tap dance {counts.TapDance}, combos {counts.Combos}, key overrides {counts.KeyOverrides}, alt repeat {counts.AltRepeat}, feature bits 0x{counts.FeatureBits:X2}");
+        var dynCounts = vial.ReadDynamicCounts();
+        if (dynCounts is { } counts) L($"  tap dance {counts.TapDance}, combos {counts.Combos}, key overrides {counts.KeyOverrides}, alt repeat {counts.AltRepeat}, feature bits 0x{counts.FeatureBits:X2}");
         else L("  No answer.");
         L("");
 
@@ -122,8 +127,28 @@ public static class VialReport
         if (caps is { } cc && cc.HasFlag(ErgohavenCapabilities.KeyActions))
         {
             var native = vial.ReadNativeActions(def.Via.MatrixRows, def.Via.MatrixCols, 64);
-            L($"  native key actions: {native.Count}{(native.Count == 0 ? "" : " (layer, row, column: payload)")}");
-            foreach (var n in native.Take(20)) L($"    {n.Layer}, {n.Row}, {n.Col}: {Convert.ToHexString(n.Payload)}");
+            L($"  native key actions: {native.Count}{(native.Count == 0 ? "" : " (layer, row, column: what Perch reads it as [bytes])")}");
+            foreach (var n in native.Take(20)) L($"    {n.Layer}, {n.Row}, {n.Col}: {NativeLine(n.Payload)}");
+            if (native.Count > 20) L($"    ... and {native.Count - 20} more");
+            if (dynCounts is { } dc && (cc.HasFlag(ErgohavenCapabilities.ComboOutput) || cc.HasFlag(ErgohavenCapabilities.Morse)))
+            {
+                var dynamic = vial.ReadDynamicActions(Math.Min(dc.Combos, 255), Math.Min(dc.TapDance, 255));
+                L($"  native combo outputs and tap dance actions: {dynamic.Count}");
+                foreach (var d in dynamic.Take(20))
+                    L($"    {(d.IsCombo ? $"combo {d.Index} output" : $"tap dance {d.Index} {new[] { "tap", "hold", "double tap", "tap then hold" }[Math.Clamp(d.Field, 0, 3)]}")}: {NativeLine(d.Payload)}");
+            }
+            if (dynCounts is { } lc && cc.HasFlag(ErgohavenCapabilities.ComboLayers))
+            {
+                var limited = new List<string>();
+                var unanswered = 0;
+                for (var i = 0; i < Math.Min(lc.Combos, 64); i++)
+                {
+                    var (okLayer, layer) = vial.ReadComboLayer(i);
+                    if (!okLayer) unanswered++;
+                    else if (layer is int l) limited.Add($"combo {i} on layer {l}");
+                }
+                L($"  combos limited to a layer: {(limited.Count == 0 ? "none" : string.Join(", ", limited))}{(unanswered > 0 ? $" ({unanswered} did not answer)" : "")}");
+            }
         }
         L("");
 

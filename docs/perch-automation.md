@@ -81,8 +81,8 @@ A command id is `<feature>.<verb>`. Arguments are a JSON object. Each command ha
 | `cursor-ring.on` / `.off` / `.toggle` | | safe | the cursor ring (always on) |
 | `cursor-wrap.on` / `.off` / `.toggle` | | safe | Cursor Wrap (the pointer wraps around the edges of the screens) |
 | `auto-hide-cursor.on` / `.off` / `.toggle` | | safe | Auto Hide Cursor (hide the pointer when it is still or while typing) |
-| `spotlight.on` / `.off` / `.toggle` | | safe | the double-tap spotlight (the feature, not the spotlight itself) |
-| `spotlight.show` | | safe | shine the spotlight on the pointer now |
+| `spotlight.on` / `.off` / `.toggle` | | safe | the double-tap spotlight (the feature, not the spotlight itself). Shown as **Find my pointer** on screen; the command ids stay `spotlight` |
+| `spotlight.show` | | safe | shine the spotlight on the pointer now (Find my pointer) |
 | `mouse-jump.show` | | safe | open the Mouse Jump map of the displays |
 | `zoom.show` | | safe | freeze the pointer's display and zoom in (leaves if it is showing); also `perch zoom show` |
 | `draw.show` | | safe | freeze the pointer's display and draw on it (leaves if it is showing) |
@@ -188,5 +188,5 @@ Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump are one s
 
 - **Cursor Wrap:** pushing the pointer against the outer edge of all the displays brings it out on the opposite side, level with where it left. It does nothing between displays that sit side by side, and (by default) not with one display or while a button is held.
 - **Auto Hide Cursor:** hides the pointer after it has been still for a set time, or as soon as you type, and shows it on the next movement or click. The hiding belongs to Perch's own connection on the Mac, so the pointer returns if Perch quits or crashes; Windows keeps a marker file and restores it at the next start.
-- **Spotlight:** tap a modifier (Control, Option, Shift or Command; Alt and Windows on Windows) twice and the screen dims except a circle round the pointer, which follows it until a click, Esc or another double tap. Keys are never recorded: only the modifier's own press and release are looked at.
+- **Find my pointer (`spotlight` in commands, state and config):** the double-tap spotlight is called Find my pointer in the Perch windows, because "Spotlight" is also macOS search and a Logitech remote. Only the words on screen changed: the command ids (`spotlight.on`, `spotlight.off`, `spotlight.toggle`, `spotlight.show`), the `spotlight` state feature, the `PointerToolsSettings` keys (`spotlightEnabled`, `spotlightKey`, `spotlightRadius`, `spotlightDim`, `spotlightFadeSeconds`) and the `global/pointerTools` sync item keep `spotlight`, so scripts, Stream Deck buttons, links and older configs keep working. Windows should show the same name and keep the same ids. Tap a modifier (Control, Option, Shift or Command; Alt and Windows on Windows) twice and the screen dims except a circle round the pointer, which follows it until a click, Esc or another double tap. Keys are never recorded: only the modifier's own press and release are looked at.
 - **Mouse Jump:** a small map of the displays opens (with a picture of each when Screen Recording is allowed); a click or a display's number moves the pointer there. Esc closes it.

@@ -6,7 +6,7 @@ namespace Perch.Keyboards.Core;
 
 public enum ViaLayoutProblem
 {
-    NotALayout, DifferentKeyboard, LayerCount, KeyCount, UnknownKeycodes, MacroCount, MacroUnreadable, MacroUnstorable, EncoderShape, OlderProtocol, Hazardous, NotRead,
+    NotALayout, DifferentKeyboard, LayerCount, KeyCount, UnknownKeycodes, MacroCount, MacroUnreadable, MacroUnstorable, EncoderShape, OlderProtocol, Hazardous, NotRead, NativeUnreadable, NativeUnsupported,
 }
 
 /// <summary>Why a saved layout cannot be used. The messages are plain sentences and never include macro text.</summary>
@@ -36,6 +36,12 @@ public sealed class ViaLayoutException : Exception
     public static ViaLayoutException Hazardous(IReadOnlyList<ushort> codes) =>
         new(ViaLayoutProblem.Hazardous, "That would put a key on this keyboard that restarts it, puts it into update mode or erases its settings ("
             + string.Join(", ", codes.Select(c => "0x" + c.ToString("X4"))) + "), so Perch will not load it. If you really want such a key, put it on by hand from the key list on the Keys page.", names: codes.Select(c => "0x" + c.ToString("X4")).ToList());
+    public static ViaLayoutException NativeUnreadable(int count) =>
+        new(ViaLayoutProblem.NativeUnreadable, $"That backup holds {count} native key action{(count == 1 ? "" : "s")} that Perch cannot read (a position that is not on this keyboard, or bytes that are not an action), so it will not restore it.", count);
+    public static ViaLayoutException NativeUnsupported(int count) =>
+        new(ViaLayoutProblem.NativeUnsupported, $"That backup holds {count} native key action{(count == 1 ? "" : "s")} that this keyboard cannot take, so Perch will not restore it.", count);
+    public static ViaLayoutException HazardousNative(IReadOnlyList<string> names) =>
+        new(ViaLayoutProblem.Hazardous, "That backup would put a native action on a key that restarts this keyboard or erases its settings (" + string.Join(", ", names) + "), so Perch will not restore it. If you really want such a key, put it on by hand from the Native tab of the key list.", names: names);
     public static ViaLayoutException EncoderShape() => new(ViaLayoutProblem.EncoderShape, "The knob settings in that layout do not fit this keyboard.");
     public static ViaLayoutException OlderProtocol(int version) =>
         new(ViaLayoutProblem.OlderProtocol, $"This keyboard uses an older version of VIA's protocol ({version}). Perch's key names are for protocol 12 and later, so it will not save or load layouts for it.", version);

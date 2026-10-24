@@ -22,6 +22,14 @@ internal static class AppearanceSettings
     public static bool LinksEnabled { get; private set; } = true;
     public static bool LinksRunAny { get; private set; }
     public static event Action? AutomationChanged;
+
+    /// <summary>What Search was used to open lately (entry ids, newest first). A per-PC preference, never synced.</summary>
+    public static Perch.Core.Search.SearchRecents SearchRecents
+    {
+        get => Perch.Core.Search.SearchRecents.FromEncoded(searchRecentsText);
+        set { searchRecentsText = value.Encoded; Save(); }
+    }
+    private static string searchRecentsText = "";
     public static Perch.Pointer.Core.AutomationSwitches AutomationSwitches => new(AutomationEnabled, LinksEnabled, LinksRunAny);
 
     public static void Load()
@@ -36,6 +44,7 @@ internal static class AppearanceSettings
                 if (d != null && d.TryGetValue("automation", out var au) && bool.TryParse(au, out var auto)) AutomationEnabled = auto;
                 if (d != null && d.TryGetValue("automationLinks", out var al) && bool.TryParse(al, out var links)) LinksEnabled = links;
                 if (d != null && d.TryGetValue("automationLinksAny", out var aa) && bool.TryParse(aa, out var any)) LinksRunAny = any;
+                if (d != null && d.TryGetValue("searchRecents", out var sr)) searchRecentsText = sr;
             }
         }
         catch (Exception e) { Log.Warn("Could not read windows-settings.json: " + e.Message); }
@@ -69,7 +78,7 @@ internal static class AppearanceSettings
         {
             Directory.CreateDirectory(Paths.DataDir);
             File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string> { ["appearance"] = Mode.ToString(), ["awakeIcon"] = AwakeStyle.ToString(),
-                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString() }));
+                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString(), ["searchRecents"] = searchRecentsText }));
         }
         catch (Exception e) { Log.Warn("Could not save windows-settings.json: " + e.Message); }
     }

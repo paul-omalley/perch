@@ -254,6 +254,29 @@ public sealed class DevicesFeature : IPerchFeature, IHiddenDevices
     internal void Forget(string kind) { lock (gate) { registry.Forget(kind); registry.Unignore(kind); } RefreshSoon(); Task.Run(SaveRegistry); }
 
     /// <summary>
+    /// Forgets a mouse at once and hands back what puts it back exactly as it was (its details, its place in the order, whether it was hidden), or null if
+    /// there was nothing to forget. The page offers that as Undo for ten seconds instead of asking "are you sure?".
+    /// </summary>
+    internal (string Name, Action Undo)? ForgetUndoable(string kind)
+    {
+        MouseTraits? traits; int index; bool hidden;
+        lock (gate)
+        {
+            traits = registry.Get(kind);
+            if (traits == null) return null;
+            index = registry.IndexOf(kind); hidden = registry.IsIgnored(kind);
+            registry.Forget(kind); registry.Unignore(kind);
+        }
+        RefreshSoon(); Task.Run(SaveRegistry);
+        var back = traits;
+        return (traits.Name, () =>
+        {
+            lock (gate) registry.Restore(kind, back, index, hidden);
+            RefreshSoon(); Task.Run(SaveRegistry);
+        });
+    }
+
+    /// <summary>
     /// A change made on the page (rename, hide, model): plan again from the interfaces already read, so the UI thread never waits on HID
     /// I/O (a sleeping Bluetooth mouse can stall a refresh for a while). The registry is saved in the background.
     /// </summary>

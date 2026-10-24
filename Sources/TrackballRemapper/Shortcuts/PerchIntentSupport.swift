@@ -59,7 +59,7 @@ enum PerchFeature: String, AppEnum {
     static let caseDisplayRepresentations: [PerchFeature: DisplayRepresentation] = [
         .keepAwake: "Keep Awake", .mirror: "Mirror", .focusDim: "Focus Dim", .hideDesktop: "Hide Desktop", .keystrokes: "Keystrokes",
         .keyCaps: "Key Caps", .keySound: "Keyboard Sound", .cursorRing: "Cursor ring", .cursorWrap: "Cursor Wrap", .autoHideCursor: "Auto Hide Cursor",
-        .spotlight: "Spotlight",
+        .spotlight: "Find my pointer",
     ]
 }
 

@@ -27,7 +27,7 @@ internal static class VialPageParts
     }
 
     public static IReadOnlyList<KeycodeGroup> Groups(KeyboardBoard board) =>
-        QmkKeycode.Groups(board.State?.LayerCount ?? 4, board.State?.MacroCount ?? 0, board.Definition.CustomKeycodes.Select(c => (c.Name, c.ShortName, c.Title)).ToList(), board.Naming);
+        QmkKeycode.Groups(board.State?.LayerCount ?? 4, board.State?.MacroCount ?? 0, board.Definition.CustomKeycodes.Select(c => (c.Name, c.ShortName, c.Title)).ToList(), board.Naming, tapDances: board.EntryCount(VialDynamicKind.TapDance));
 
     public static IReadOnlyList<string> CustomNames(KeyboardBoard board) => board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
 }
@@ -204,6 +204,22 @@ internal sealed class VialEntriesPage : BoardPage
     {
         // Only the slots on the tab being looked at are read, as they are asked for.
         if (Board.EntryCount(kind) > 0) Board.LoadEntries(kind, tab * KeyboardBoard.EntryTabSize);
+        // A combo or tap dance may hold RMK native actions (a read); a combo may be limited to a layer (also a read).
+        if (kind is VialDynamicKind.Combo or VialDynamicKind.TapDance) Board.LoadDynamicNative();
+        if (kind == VialDynamicKind.Combo) Board.LoadComboLayers(Enumerable.Range(tab * KeyboardBoard.EntryTabSize, KeyboardBoard.EntryTabSize).Where(i => i < Board.EntryCount(kind)));
+    }
+
+    private bool HoldsNative(int index) => kind switch
+    {
+        VialDynamicKind.Combo => Board.DynamicNativeAt(true, index, 0) != null,
+        VialDynamicKind.TapDance => Enumerable.Range(0, 4).Any(f => Board.DynamicNativeAt(false, index, f) != null),
+        _ => false,
+    };
+
+    private string? NativeWords(int index, int field)
+    {
+        var bytes = Board.DynamicNativeAt(kind == VialDynamicKind.Combo, index, field);
+        return bytes == null ? null : RmkLabels.NameFor(bytes, Board.Naming);
     }
 
     protected override bool NeedsRedraw(BoardChange change) => change switch
@@ -236,14 +252,16 @@ internal sealed class VialEntriesPage : BoardPage
         {
             var index = i;
             Board.Entries.TryGetValue((kind, i), out var entry);
-            var empty = entry == null || VialDynamic.IsEmpty(entry);
-            var label = entry == null ? "..." : VialDynamic.Summary(entry, custom);
+            var empty = (entry == null || VialDynamic.IsEmpty(entry)) && !HoldsNative(index);
+            var label = entry == null ? "..." : VialDynamic.Summary(entry, custom, f => NativeWords(index, f));
             var button = new Button { Content = label, HorizontalContentAlignment = HorizontalAlignment.Left, MinWidth = 280, Appearance = selected == i ? ControlAppearance.Primary : ControlAppearance.Secondary, Opacity = empty && selected != i ? 0.55 : 1 };
             button.Click += (_, _) => { selected = index; draft = Board.Entries.GetValueOrDefault((kind, index)) ?? VialDynamic.Empty(kind); Redraw(); };
             rows.Add(Ui.Row($"{Title} {i + 1}", null, button));
         }
         parts.Add(Ui.Section(null, count == 0 ? "This keyboard has no slots of this kind." : $"{count} slots, shown {KeyboardBoard.EntryTabSize} at a time. Empty ones are dimmed.", rows.ToArray()));
         if (selected is int s && draft != null && s < count) parts.Add(Editor(s, locked));
+        if (kind is VialDynamicKind.Combo or VialDynamicKind.TapDance && Board.CanEditNative && !(kind == VialDynamicKind.Combo ? Board.HasComboOutputNative : Board.HasMorseNative))
+            parts.Add(Ui.Caption("This keyboard's firmware does not take native actions in these slots.").WithMargin(2, 4, 0, 0));
         return Ui.ScrollPage(header, parts.ToArray());
     }
 
@@ -252,8 +270,18 @@ internal sealed class VialEntriesPage : BoardPage
         var rows = new List<UIElement>();
         var custom = VialPageParts.CustomNames(Board);
         string Cap(ushort code) { var l = QmkKeycode.Label(code, custom, Board.Naming); return l.Main.Length == 0 ? "None" : l.Sub is { Length: > 0 } ? $"{l.Main} ({l.Sub})" : l.Main; }
-        UIElement Key(string title, ushort code, Action<ushort> set) =>
-            Ui.Row(title, null, new KeyPickButton(Cap(code), () => VialPageParts.Groups(Board), c => { set(c); Redraw(); }, builders: true));
+        var isCombo = kind == VialDynamicKind.Combo;
+        var nativeHere = isCombo ? Board.HasComboOutputNative : kind == VialDynamicKind.TapDance && Board.HasMorseNative;
+        UIElement Key(string title, ushort code, Action<ushort> set, int? nativeField = null)
+        {
+            var held = nativeField is int hf ? NativeWords(index, hf) : null;
+            var pick = new KeyPickButton(held ?? Cap(code), () => VialPageParts.Groups(Board), c => { set(c); Redraw(); }, builders: true);
+            if (nativeField is not int field || !nativeHere) return Ui.Row(title, null, pick);
+            var native = new NativePickButton("Native...", () => new NativePickerOptions(Board.Capabilities ?? ErgohavenCapabilities.None, Board.State?.LayerCount ?? 4, 0, Board.Naming,
+                a => Board.NativeRefusal(a, isCombo), _ => { }, AllowMorse: false), a => Board.SetDynamicNative(isCombo, index, field, a));
+            native.IsEnabled = !locked;
+            return Ui.Row(title, held != null ? "Held by the keyboard as a native action. Choose a plain key and press Save to replace it." : null, Ui.Horizontal(pick, native));
+        }
         UIElement Mods(string title, byte bits, Action<byte> set)
         {
             var panel = new WrapPanel();
@@ -271,10 +299,10 @@ internal sealed class VialEntriesPage : BoardPage
         switch (draft)
         {
             case VialTapDance t:
-                rows.Add(Key("Tap", t.OnTap, c => draft = t with { OnTap = c }));
-                rows.Add(Key("Hold", t.OnHold, c => draft = t with { OnHold = c }));
-                rows.Add(Key("Double tap", t.OnDoubleTap, c => draft = t with { OnDoubleTap = c }));
-                rows.Add(Key("Tap, then hold", t.OnTapHold, c => draft = t with { OnTapHold = c }));
+                rows.Add(Key("Tap", t.OnTap, c => draft = t with { OnTap = c }, VialErgohaven.MorseTap));
+                rows.Add(Key("Hold", t.OnHold, c => draft = t with { OnHold = c }, VialErgohaven.MorseHold));
+                rows.Add(Key("Double tap", t.OnDoubleTap, c => draft = t with { OnDoubleTap = c }, VialErgohaven.MorseDoubleTap));
+                rows.Add(Key("Tap, then hold", t.OnTapHold, c => draft = t with { OnTapHold = c }, VialErgohaven.MorseTapHold));
                 rows.Add(Ui.TextRow("Tapping term (ms)", "How long a tap may take. 0 uses the keyboard's usual time.", t.TappingTerm.ToString(),
                     text => { if (ushort.TryParse(text.Trim(), out var v)) draft = t with { TappingTerm = v }; Redraw(); }, 100));
                 break;
@@ -283,7 +311,19 @@ internal sealed class VialEntriesPage : BoardPage
                 rows.Add(Key("Key 2", c.Input1, k => draft = c with { Input1 = k }));
                 rows.Add(Key("Key 3", c.Input2, k => draft = c with { Input2 = k }));
                 rows.Add(Key("Key 4", c.Input3, k => draft = c with { Input3 = k }));
-                rows.Add(Key("Sends", c.Output, k => draft = c with { Output = k }));
+                rows.Add(Key("Sends", c.Output, k => draft = c with { Output = k }, 0));
+                if (Board.HasComboLayers)
+                {
+                    var layers = Board.State?.LayerCount ?? 1;
+                    var choices = new List<int?> { null };
+                    for (var l = 0; l < layers; l++) choices.Add(l);
+                    var known = Board.ComboLayers.ContainsKey(index);
+                    var layerBox = new ComboBox { Width = 200, IsEnabled = !locked && known };
+                    foreach (var choice in choices) layerBox.Items.Add(choice is int li ? $"Layer {li} only" : "Every layer");
+                    layerBox.SelectedIndex = known ? Math.Max(0, choices.IndexOf(Board.ComboLayers[index])) : 0;
+                    layerBox.SelectionChanged += (_, _) => { if (known && layerBox.SelectedIndex >= 0 && choices[layerBox.SelectedIndex] != Board.ComboLayers[index]) Board.SetComboLayer(index, choices[layerBox.SelectedIndex]); };
+                    rows.Add(Ui.Row("Works on", known ? "Limit this combo to one layer. Changing it is written to the keyboard at once and read back." : "Reading the layer from the keyboard...", layerBox));
+                }
                 break;
             case VialKeyOverride o:
                 rows.Add(Key("When this key is pressed", o.Trigger, k => draft = o with { Trigger = k }));

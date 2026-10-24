@@ -43,7 +43,7 @@ internal sealed class BackupSyncPage : PerchPage
     private sealed class View : IDisposable
     {
         private readonly SyncServices s;
-        private readonly StackPanel body = new() { Margin = new Thickness(Ui.PagePadding, 22, Ui.PagePadding, Ui.PagePadding), MaxWidth = 1280, HorizontalAlignment = HorizontalAlignment.Stretch };
+        private readonly StackPanel body = new() { Margin = new Thickness(Ui.PagePadding, 22, Ui.PagePadding, Ui.PagePadding), MaxWidth = 820, HorizontalAlignment = HorizontalAlignment.Stretch };
         public ScrollViewer Root { get; }
 
         // what the person is in the middle of
@@ -134,9 +134,9 @@ internal sealed class BackupSyncPage : PerchPage
             rows.Add(Ui.Row("Backup folder", b.Folder + (b.FolderExists ? "" : "  (it will be made when you back up)"), folderButtons));
             rows.Add(PassphraseRow());
             rows.Add(Ui.Row("Back up now", "Writes one .perch file: plain, readable JSON that the Mac app can open too.", Ui.Horizontal(
-                Button("Back up now", BackUpNow, SymbolRegular.ArrowDownload24, accent: true),
+                Working.Button("Back up now", () => { PageSupport.Guard(BackUpNow)(); return Task.CompletedTask; }, SymbolRegular.ArrowDownload24, accent: true),
                 Button("Restore from file...", ChooseRestoreFile, SymbolRegular.ArrowUndo24))));
-            rows.Add(Ui.ToggleRow("Back up automatically once a day", "Off until you switch it on. Backups you make by hand are never deleted.", b.Settings.Automatic, on => { b.SetAutomatic(on); Render(); }));
+            rows.Add(Ui.ToggleRow("Back up automatically once a day", "Off until you switch it on. Backups you make by hand are never deleted.", b.Settings.Automatic, on => { b.SetAutomatic(on); Render(); }).Anchor("backup.auto"));
             if (b.Settings.Automatic)
             {
                 var keeps = new[] { 3, 7, 14, 30, 60, 90 };
@@ -294,11 +294,13 @@ internal sealed class BackupSyncPage : PerchPage
             }
             var rows = new List<UIElement>
             {
-                Ui.ToggleRow("Sync this PC", sync.IsConfigured ? "Sends a change a little after you make it, and checks every few minutes." : "Add the password first (Edit).", sync.Settings.Enabled, on => { sync.SetEnabled(on); Render(); }),
+                Ui.ToggleRow("Sync this PC", sync.IsConfigured ? "Sends a change a little after you make it, and checks every few minutes." : "Add the password first (Edit).", sync.Settings.Enabled, on => { sync.SetEnabled(on); Render(); }).Anchor("sync.toggle"),
                 Ui.Row(sync.Settings.Folder, $"Signed in as {sync.Settings.Username} · password {(sync.HasSavedPassword ? "saved on this PC, encrypted for your Windows account" : "not saved")}",
                        Button("Edit...", () => { StartEditing(); Render(); })),
                 Ui.Row("Sync now", sync.Status == SyncStatus.Failed ? "Automatic tries slow down after a failure; Sync now always tries." : (sync.Detail ?? "Reads the synced copy first, then sends only what changed."), Ui.Horizontal(
-                    Button("Sync now", () => _ = sync.SyncNowAsync(true), SymbolRegular.ArrowSync24).Also(b => b.IsEnabled = sync.Settings.Enabled && sync.Status != SyncStatus.Syncing),
+                    sync.Status == SyncStatus.Syncing
+                        ? Working.Busy("Syncing")
+                        : Working.Button("Sync now", () => sync.SyncNowAsync(true), SymbolRegular.ArrowSync24).Also(b => b.IsEnabled = sync.Settings.Enabled),
                     Button("Disconnect...", () =>
                     {
                         if (Dialogs.Confirm("Disconnect from the synced copy?", "This PC forgets the server and the password. The copy on the server and the settings on this PC are not changed."))

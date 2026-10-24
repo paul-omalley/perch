@@ -144,7 +144,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     @Published private(set) var canUndo = false
 
     /// `joined` means "undo the entry before this one too": a pair of layers edited together, or a whole copy of one set of layers onto the other.
-    private var undoStack: [(layer: Int, row: Int, col: Int, old: UInt16, joined: Bool)] = []
+    /// `native` is the native action the key held before the change (the firmware's bytes), nil for a plain key.
+    private var undoStack: [(layer: Int, row: Int, col: Int, old: UInt16, joined: Bool, native: [UInt8]?)] = []
     private var backedUp = false
 
     /// One turn of a knob on one layer. A knob's turns are stored apart from the matrix, so Perch addresses them as
@@ -259,19 +260,23 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// Change one key. Written to the keyboard at once, the way VIA does it; a backup is made before the first change.
     func setKey(layer: Int, row: Int, col: Int, code: UInt16, recordUndo: Bool = true, joined: Bool = false) {
         if row < 0 { setEncoder(layer: layer, index: -1 - row, clockwise: col == 1, code: code, recordUndo: recordUndo); return }
-        guard var map = keymap, let old = map.code(layer: layer, row: row, col: col), old != code else { return }
+        // A key that holds a native action is changed even if the code the keymap shows for it is the one asked for: the action under it is what is replaced.
+        let native = nativeActions[NativeKey(layer: layer, row: row, col: col)]
+        guard var map = keymap, let old = map.code(layer: layer, row: row, col: col), old != code || native != nil else { return }
         if refuseWhileLocked() { return }
         ensureBackup()
         map.set(code, layer: layer, row: row, col: col)
         keymap = map
-        if recordUndo { undoStack.append((layer, row, col, old, joined)); canUndo = true }
+        if recordUndo { undoStack.append((layer, row, col, old, joined, native)); canUndo = true }
         noteChanged()
         work.async { [self] in
             let reply = transport.transact(VIA.setKeycode(layer: layer, row: row, col: col, code: code))
             if reply == nil {
                 fail("The keyboard did not accept that change. Its keys have been read again.")
                 load()
+                return
             }
+            if native != nil { rereadNative(layer: layer, row: row, col: col, expectNative: false) }
         }
     }
 
@@ -281,7 +286,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         if refuseWhileLocked() { return }
         ensureBackup()
         encoderCodes[slot] = code
-        if recordUndo { undoStack.append((layer, Self.encoderRow(index), clockwise ? 1 : 0, old, false)); canUndo = true }
+        if recordUndo { undoStack.append((layer, Self.encoderRow(index), clockwise ? 1 : 0, old, false, nil)); canUndo = true }
         noteChanged()
         work.async { [self] in
             if transport.transact(VIA.setEncoder(layer: layer, index: index, clockwise: clockwise, code: code)) == nil {
@@ -294,7 +299,11 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     func undo() {
         guard var last = undoStack.popLast() else { return }
         while true {
-            setKey(layer: last.layer, row: last.row, col: last.col, code: last.old, recordUndo: false)
+            if let payload = last.native {
+                setNativeAction(layer: last.layer, row: last.row, col: last.col, action: RMK.KeyAction.decode(payload), recordUndo: false)
+            } else {
+                setKey(layer: last.layer, row: last.row, col: last.col, code: last.old, recordUndo: false)
+            }
             guard last.joined, let before = undoStack.popLast() else { break }
             last = before
         }
@@ -403,6 +412,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         var capabilities: Ergohaven.Capabilities?
         var battery: Ergohaven.Battery?
         var nativeActions: [Ergohaven.KeyAction] = []
+        var dynamicNatives: [Ergohaven.DynamicTarget: [UInt8]] = [:]
         var supportedSettings: [Int]?
     }
 
@@ -418,6 +428,13 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         }
         if out.capabilities?.contains(.keyActions) == true {
             out.nativeActions = Ergohaven.scanKeyActions(rows: rows, cols: cols) { self.transport.transact($0, timeout: 0.4, retries: 0) }
+            // The native actions behind combo outputs and morse (tap dance) fields: combos first, then four fields for each morse entry.
+            if out.capabilities?.contains(.comboOutput) == true || out.capabilities?.contains(.morse) == true {
+                let combos = out.counts?.combos ?? 0
+                for found in Ergohaven.scanDynamicActions(ask: { self.transport.transact($0, timeout: 0.4, retries: 0) }) {
+                    if let target = Ergohaven.dynamicTarget(ofFlatIndex: found.index, comboCount: combos) { out.dynamicNatives[target] = found.payload }
+                }
+            }
         }
         return out
     }
@@ -429,9 +446,13 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         ergohavenCapabilities = extras.capabilities
         battery = extras.battery
         nativeActions = Dictionary(extras.nativeActions.map { (NativeKey(layer: $0.layer, row: $0.row, col: $0.col), $0.payload) }, uniquingKeysWith: { a, _ in a })
+        dynamicNatives = extras.dynamicNatives
         Log.info("keyboard \(definition.name): Vial counts \(extras.counts.map { "tap dance \($0.tapDance), combos \($0.combos), overrides \($0.keyOverrides), alt repeat \($0.altRepeat)" } ?? "unknown"); "
                  + "Ergohaven capabilities \(extras.capabilities.map { $0.names.joined(separator: ", ") } ?? "none"); battery \(extras.battery.map { "\($0.left.map(String.init) ?? "?")/\($0.right.map(String.init) ?? "?")" } ?? "none"); "
-                 + "\(extras.nativeActions.count) native key actions")
+                 + "\(extras.nativeActions.count) native key actions, \(extras.dynamicNatives.count) native combo or tap dance actions")
+        for action in extras.nativeActions {
+            Log.info("keyboard \(definition.name): native action at layer \(action.layer) row \(action.row) col \(action.col): \(RMK.rustName(RMK.KeyAction.decode(action.payload)))")
+        }
         // The sidebar decides which pages to show from these.
         KeyboardService.shared.objectWillChange.send()
     }
@@ -559,18 +580,33 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         }
     }
 
-    /// Write one slot the person edited, then read it back to be sure. Only while unlocked.
+    /// Write one slot the person edited, then read it back to be sure. Only while unlocked. On a keyboard with native dynamic actions the slot's native
+    /// fields are read again afterwards, because the ordinary entry and a native action are two views of the same field.
     func saveDynamicEntry(_ entry: VialDynamicEntry, index: Int) {
         if refuseWhileLocked() { return }
         let kind = entry.kind
         guard index >= 0, index < dynamicSlotCount(kind) else { return }
+        let rereadNatives = (kind == .combo || kind == .tapDance) && ergohavenCapabilities?.contains(.keyActions) == true
+        let combos = dynamicSlotCount(.combo)
         work.async { [self] in
             let request = Vial.setDynamicEntry(kind, index: index, bytes: entry.bytes)
             let accepted = transport.transact(request, timeout: 0.7, retries: 0).map(Vial.dynamicWriteAccepted(reply:)) ?? false
             let back = transport.transact(Vial.requestDynamicEntry(kind, index: index), timeout: 0.5, retries: 1).flatMap { VialDynamicEntry(kind: kind, reply: $0) }
             Log.info("keyboard \(definition.name): wrote \(kind.singular) \(index): \(accepted ? "accepted" : "refused"), reads back \(back == entry ? "the same" : "different")")
+            var natives: [(Ergohaven.DynamicTarget, [UInt8]?)] = []
+            if rereadNatives {
+                let targets: [Ergohaven.DynamicTarget] = kind == .combo ? [.comboOutput(index: index)] : Ergohaven.DynamicTarget.Field.allCases.map { .morse(index: index, field: $0) }
+                for target in targets {
+                    let flat: Int
+                    switch target { case .comboOutput(let i): flat = i; case .morse(let i, let f): flat = combos + i * 4 + f.rawValue }
+                    if let step = transport.transact(Ergohaven.requestDynamicScan(from: flat), timeout: 0.4, retries: 1).flatMap({ Ergohaven.scanStep(from: $0, sub: Ergohaven.Sub.scanDynamicActions) }) {
+                        if case .found(let found, let payload) = step, found == flat { natives.append((target, payload)) } else { natives.append((target, nil)) }
+                    }
+                }
+            }
             DispatchQueue.main.async {
                 if let back { self.dynamicEntries[kind, default: [:]][index] = back }
+                for (target, payload) in natives { self.dynamicNatives[target] = payload }
                 self.dynamicNote = accepted && back == entry ? nil : "The keyboard did not keep that \(kind.singular). It shows what the keyboard has now."
             }
         }
@@ -597,15 +633,266 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         }
     }
 
+    // MARK: Ergohaven: reading native key actions
+
+    /// The native action a key holds, decoded. An action Perch cannot read comes back as `.raw`, with its bytes kept.
+    func nativeAction(layer: Int, row: Int, col: Int) -> RMK.KeyAction? {
+        nativeActions[NativeKey(layer: layer, row: row, col: col)].map(RMK.KeyAction.decode)
+    }
+
     /// What a key with a native action shows on its cap, instead of a number it has no name for.
     func nativeLabel(layer: Int, row: Int, col: Int) -> QMKKeycode.Label? {
-        nativeActions[NativeKey(layer: layer, row: row, col: col)].map { QMKKeycode.Label("Native", sub: "\($0.count) B", kind: .custom) }
+        nativeAction(layer: layer, row: row, col: col)?.label(naming: namingForLayer(layer))
     }
 
     func nativeDetail(layer: Int, row: Int, col: Int) -> String? {
-        nativeActions[NativeKey(layer: layer, row: row, col: col)].map {
-            "A native action of this keyboard's firmware (RMK). Perch can show that the key has one but not what it does: its bytes are " + $0.map { String(format: "%02x", $0) }.joined(separator: " ") + "."
+        nativeAction(layer: layer, row: row, col: col).map { $0.detail(naming: namingForLayer(layer)) }
+    }
+
+    /// The cap of a key: its native action if it has one, otherwise its code.
+    func keyLabel(layer: Int, row: Int, col: Int) -> QMKKeycode.Label? {
+        nativeLabel(layer: layer, row: row, col: col) ?? code(layer: layer, row: row, col: col).map { label($0, layer: layer) }
+    }
+
+    /// The tooltip of a key: what it does, in a sentence, and (for a native action) that it is one.
+    func keyHelp(layer: Int, row: Int, col: Int) -> String? {
+        if let action = nativeAction(layer: layer, row: row, col: col) {
+            let naming = namingForLayer(layer)
+            return "\(action.title(naming: naming)) (native action)\n\(action.detail(naming: naming))"
         }
+        return code(layer: layer, row: row, col: col).map { detail($0) }
+    }
+
+    /// True for a keyboard whose firmware takes native key actions (the capability bit), whatever its lock is.
+    var canEditNative: Bool { ergohavenCapabilities?.contains(.keyActions) == true }
+
+    /// The native actions as a backup keeps them: nil for a keyboard that has none to give, a list (maybe empty) for one that has.
+    var nativeBackup: [NativeActionBackup]? {
+        guard canEditNative else { return nil }
+        return NativeActionBackup.list(nativeActions.map { ($0.key.layer, $0.key.row, $0.key.col, $0.value) })
+    }
+
+    // MARK: Ergohaven: editing native key actions
+
+    /// A sentence about the last native change that did not go as asked; the Keys page shows it.
+    @Published var nativeNote: String?
+
+    /// What a key stands at after a write, read from the keyboard: whether it holds a native action (and its bytes), and the code the keymap shows.
+    private struct NativeReading { var answered = false; var payload: [UInt8]?; var code: UInt16? }
+
+    /// Reads only. Run on `work`.
+    private func readNative(layer: Int, row: Int, col: Int) -> NativeReading {
+        let rows = definition.matrix.rows, cols = definition.matrix.cols
+        let flat = layer * rows * cols + row * cols + col
+        var out = NativeReading()
+        if let step = transport.transact(Ergohaven.requestKeyActionScan(from: flat), timeout: 0.5, retries: 1).flatMap(Ergohaven.scanStep(from:)) {
+            out.answered = true
+            if case .found(let index, let payload) = step, index == flat { out.payload = payload }
+        }
+        out.code = transport.transact(VIA.requestKeymapBuffer(offset: 2 * flat, size: 2), timeout: 0.5, retries: 1)
+            .flatMap { VIA.bufferData(from: $0, size: 2) }.map { UInt16($0[0]) << 8 | UInt16($0[1]) }
+        return out
+    }
+
+    private func applyNative(_ reading: NativeReading, layer: Int, row: Int, col: Int) {
+        let key = NativeKey(layer: layer, row: row, col: col)
+        if reading.answered { nativeActions[key] = reading.payload }
+        if let code = reading.code { keymap?.set(code, layer: layer, row: row, col: col) }
+    }
+
+    /// After a plain write over a native key: read where it stands now (the firmware is expected to have replaced the action). Run on `work`.
+    private func rereadNative(layer: Int, row: Int, col: Int, expectNative: Bool) {
+        let reading = readNative(layer: layer, row: row, col: col)
+        DispatchQueue.main.async {
+            self.applyNative(reading, layer: layer, row: row, col: col)
+            if reading.payload != nil && !expectNative {
+                self.nativeNote = "The keyboard still holds a native action on that key. Try the change again, or check the key on the keyboard."
+            }
+        }
+    }
+
+    /// Why this keyboard cannot take `action`, in words; nil if it can.
+    func nativeRefusal(for action: RMK.KeyAction) -> String? {
+        guard let caps = ergohavenCapabilities, caps.contains(.keyActions) else { return "This keyboard does not take native actions." }
+        let missing = Ergohaven.Capabilities.required(for: action).subtracting(caps)
+        if !missing.isEmpty { return "This keyboard's firmware does not support " + missing.names.joined(separator: " and ") + "." }
+        return Ergohaven.setKeyAction(layer: 0, row: 0, col: 0, action: action) == nil ? "That action is too long for the keyboard to take." : nil
+    }
+
+    /// Put a native action on one key. Only on the person's action, only while unlocked: the action is written, read back, and the key read again. A backup
+    /// of the keyboard is made first. One Undo takes it back (the key's old native action, or its old code). `completion` gets a sentence if it did not go as asked.
+    func setNativeAction(layer: Int, row: Int, col: Int, action: RMK.KeyAction, recordUndo: Bool = true, completion: ((String?) -> Void)? = nil) {
+        func stop(_ message: String) { nativeNote = message; completion?(message) }
+        if let why = nativeRefusal(for: action) { stop(why); return }
+        guard row >= 0, let map = keymap, layer >= 0, layer < map.layers, row < map.rows, col >= 0, col < map.cols,
+              let request = Ergohaven.setKeyAction(layer: layer, row: row, col: col, action: action) else { stop("That is not a key position on this keyboard."); return }
+        if refuseWhileLocked() { completion?(Self.lockedMessage); return }
+        nativeNote = nil
+        ensureBackup()
+        let oldNative = nativeActions[NativeKey(layer: layer, row: row, col: col)]
+        let oldCode = map.code(layer: layer, row: row, col: col) ?? 0
+        work.async { [self] in
+            let status = transport.transact(request, timeout: 0.8, retries: 1).flatMap { Ergohaven.setReply(from: $0, to: request) }
+            guard status == .ok else {
+                let why = status?.problem ?? "The keyboard did not answer."
+                Log.info("keyboard \(definition.name): native action at layer \(layer) row \(row) col \(col) was not accepted: \(why)")
+                DispatchQueue.main.async { stop(why) }
+                return
+            }
+            let ask = Ergohaven.requestKeyAction(layer: layer, row: row, col: col)
+            let back = transport.transact(ask, timeout: 0.6, retries: 1).flatMap { Ergohaven.keyActionReply(from: $0, to: ask) }
+            let kept = back.map { $0.status == .ok && ($0.payload == action.bytes || RMK.KeyAction.decode($0.payload) == action) } ?? false
+            let reading = readNative(layer: layer, row: row, col: col)
+            Log.info("keyboard \(definition.name): wrote native action \(RMK.rustName(action)) at layer \(layer) row \(row) col \(col); reads back \(kept ? "the same" : "different")")
+            DispatchQueue.main.async {
+                self.applyNative(reading, layer: layer, row: row, col: col)
+                if recordUndo { self.undoStack.append((layer, row, col, oldCode, false, oldNative)); self.canUndo = true }
+                self.noteChanged()
+                self.nativeNote = kept ? nil : "The keyboard did not keep that exactly as written. It shows what the keyboard has now."
+                completion?(self.nativeNote)
+            }
+        }
+    }
+
+    // MARK: Ergohaven: dynamic native actions (combo outputs, morse fields) and combo layers
+
+    /// The native action behind a combo's output or a morse (tap dance) field, as the firmware's bytes. Only the ones the keyboard says are native.
+    @Published private(set) var dynamicNatives: [Ergohaven.DynamicTarget: [UInt8]] = [:]
+    /// The layer a combo is limited to, by combo index. A combo not in the list works on every layer.
+    @Published private(set) var comboLayers: [Int: Int] = [:]
+    @Published private(set) var comboLayersRead = false
+
+    func dynamicNative(_ target: Ergohaven.DynamicTarget) -> RMK.KeyAction? { dynamicNatives[target].map(RMK.KeyAction.decode) }
+
+    /// Can combo outputs, or morse fields, hold a native action on this keyboard?
+    func canEditDynamicNative(_ target: Ergohaven.DynamicTarget) -> Bool {
+        guard let caps = ergohavenCapabilities, caps.contains(.keyActions) else { return false }
+        switch target { case .comboOutput: return caps.contains(.comboOutput); case .morse: return caps.contains(.morse) }
+    }
+    var canEditComboLayers: Bool { ergohavenCapabilities?.contains([.keyActions, .comboLayers]) == true && dynamicSlotCount(.combo) > 0 }
+
+    private func dynamicFlat(_ target: Ergohaven.DynamicTarget) -> Int {
+        switch target {
+        case .comboOutput(let i): return i
+        case .morse(let i, let field): return dynamicSlotCount(.combo) + i * 4 + field.rawValue
+        }
+    }
+    private func dynamicWire(_ target: Ergohaven.DynamicTarget) -> (kind: Ergohaven.DynamicKind, index: Int, field: Int) {
+        switch target {
+        case .comboOutput(let i): return (.comboOutput, i, 0)
+        case .morse(let i, let field): return (.morse, i, field.rawValue)
+        }
+    }
+
+    /// Put a native action on a combo's output or one field of a morse entry. Same care as a key: written, read back, scanned again. Only while unlocked.
+    func setDynamicNative(_ target: Ergohaven.DynamicTarget, action: RMK.KeyAction, completion: ((String?) -> Void)? = nil) {
+        func stop(_ message: String) { dynamicNote = message; completion?(message) }
+        guard canEditDynamicNative(target) else { stop("This keyboard's firmware does not take native actions there."); return }
+        if let why = nativeRefusal(for: action) { stop(why); return }
+        let wire = dynamicWire(target)
+        guard let request = Ergohaven.setDynamicAction(kind: wire.kind, index: wire.index, field: wire.field, action: action) else { stop("That action is too long for the keyboard to take."); return }
+        if refuseWhileLocked() { completion?(Self.lockedMessage); return }
+        dynamicNote = nil
+        let flat = dynamicFlat(target)
+        work.async { [self] in
+            let status = transport.transact(request, timeout: 0.8, retries: 1).flatMap { Ergohaven.setReply(from: $0, sub: Ergohaven.Sub.dynamicAction, to: request) }
+            guard status == .ok else {
+                let why = status?.problem ?? "The keyboard did not answer."
+                DispatchQueue.main.async { stop(why) }
+                return
+            }
+            let ask = Ergohaven.requestDynamicAction(kind: wire.kind, index: wire.index, field: wire.field)
+            let back = transport.transact(ask, timeout: 0.6, retries: 1).flatMap { Ergohaven.dynamicActionReply(from: $0, to: ask) }
+            let kept = back.map { $0.status == .ok && ($0.payload == action.bytes || RMK.KeyAction.decode($0.payload) == action) } ?? false
+            var payload: [UInt8]?
+            var answered = false
+            if let step = transport.transact(Ergohaven.requestDynamicScan(from: flat), timeout: 0.5, retries: 1).flatMap({ Ergohaven.scanStep(from: $0, sub: Ergohaven.Sub.scanDynamicActions) }) {
+                answered = true
+                if case .found(let index, let bytes) = step, index == flat { payload = bytes }
+            }
+            Log.info("keyboard \(definition.name): wrote dynamic native action \(RMK.rustName(action)) to \(target); reads back \(kept ? "the same" : "different")")
+            DispatchQueue.main.async {
+                if answered { self.dynamicNatives[target] = payload }
+                self.noteChanged()
+                self.dynamicNote = kept ? nil : "The keyboard did not keep that exactly as written. It shows what the keyboard has now."
+                completion?(self.dynamicNote)
+            }
+        }
+    }
+
+    /// Take a native action off a combo output or morse field. The firmware has no "remove" frame that Perch knows of, so this writes the empty action
+    /// (`No`) there; the field's ordinary 16-bit entry is untouched. Not checked on a real keyboard.
+    func clearDynamicNative(_ target: Ergohaven.DynamicTarget, completion: ((String?) -> Void)? = nil) {
+        setDynamicNative(target, action: .no, completion: completion)
+    }
+
+    /// Read every combo's layer. Reads only.
+    func loadComboLayers() {
+        guard canEditComboLayers, !comboLayersRead else { return }
+        let count = dynamicSlotCount(.combo)
+        comboLayersRead = true
+        work.async { [self] in
+            var found: [Int: Int] = [:]
+            for i in 0..<count {
+                let request = Ergohaven.requestComboLayer(index: i)
+                if let reply = transport.transact(request, timeout: 0.4, retries: 1).flatMap({ Ergohaven.comboLayerReply(from: $0, index: i) }), reply.status == .ok, let layer = reply.layer { found[i] = layer }
+            }
+            DispatchQueue.main.async { self.comboLayers = found; Log.info("keyboard \(self.definition.name): read the layer of \(count) combos, \(found.count) limited to one") }
+        }
+    }
+
+    /// Limit a combo to one layer, or (nil) let it work on every layer. Written, read back. Only while unlocked.
+    func setComboLayer(index: Int, layer: Int?, completion: ((String?) -> Void)? = nil) {
+        func stop(_ message: String) { dynamicNote = message; completion?(message) }
+        guard canEditComboLayers, index >= 0, index < dynamicSlotCount(.combo) else { stop("This keyboard's firmware does not take combo layers."); return }
+        if refuseWhileLocked() { completion?(Self.lockedMessage); return }
+        dynamicNote = nil
+        let request = Ergohaven.setComboLayer(index: index, layer: layer)
+        work.async { [self] in
+            let answer = transport.transact(request, timeout: 0.8, retries: 1).flatMap { Ergohaven.comboLayerReply(from: $0, index: index) }
+            let back = transport.transact(Ergohaven.requestComboLayer(index: index), timeout: 0.6, retries: 1).flatMap { Ergohaven.comboLayerReply(from: $0, index: index) }
+            let kept = answer?.status == .ok && back?.status == .ok && back?.layer == layer
+            DispatchQueue.main.async {
+                if let back, back.status == .ok { self.comboLayers[index] = back.layer }
+                self.noteChanged()
+                self.dynamicNote = kept ? nil : (answer?.status.problem ?? "The keyboard did not keep that combo layer. It shows what the keyboard has now.")
+                completion?(self.dynamicNote)
+            }
+        }
+    }
+
+    /// True when nothing is set in a slot: the entry is empty and no native action sits behind any of its fields.
+    func dynamicSlotIsEmpty(_ kind: VialDynamicKind, index: Int) -> Bool {
+        guard let entry = dynamicEntries[kind]?[index], entry.isEmpty else { return false }
+        switch kind {
+        case .combo: return dynamicNatives[.comboOutput(index: index)] == nil && comboLayers[index] == nil
+        case .tapDance: return Ergohaven.DynamicTarget.Field.allCases.allSatisfy { dynamicNatives[.morse(index: index, field: $0)] == nil }
+        default: return true
+        }
+    }
+
+    /// A line for the Combos & More list that includes any native action behind a tap dance field or a combo's output.
+    func dynamicSummary(_ kind: VialDynamicKind, index: Int, entry: VialDynamicEntry) -> String {
+        let base = entry.summary(label: { label($0, layer: 0).main.replacingOccurrences(of: "\n", with: " ") }, naming: naming)
+        var extras: [String] = []
+        switch kind {
+        case .combo:
+            // A combo with a native output reads "A + S → ! Universal", not "→ none".
+            if let a = dynamicNative(.comboOutput(index: index)), case .combo(let keys, _) = entry.value {
+                let names = keys.filter { $0 != 0 }.map { label($0, layer: 0).main.replacingOccurrences(of: "\n", with: " ") }
+                var line = (names.isEmpty ? "" : names.joined(separator: " + ") + " → ") + a.summary(naming: naming)
+                if let layer = comboLayers[index] { line += ", layer \(layer) only" }
+                return line
+            }
+            if let layer = comboLayers[index] { extras.append("layer \(layer) only") }
+        case .tapDance:
+            for field in Ergohaven.DynamicTarget.Field.allCases {
+                if let a = dynamicNative(.morse(index: index, field: field)) { extras.append("\(field.title.lowercased()) " + a.summary(naming: naming)) }
+            }
+        default: break
+        }
+        if extras.isEmpty { return base }
+        return (entry.isEmpty ? "" : base + ", ") + extras.joined(separator: ", ")
     }
 
     // MARK: Matrix tester (reads only)
@@ -1066,6 +1353,9 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         var macros: Data?
         /// What each knob turn does: knob by knob, layer by layer, anticlockwise then clockwise. Absent for a keyboard with no knob.
         var encoders: [UInt16]?
+        /// RMK native key actions (Ergohaven Velvet), by position, as the firmware's own bytes in hex. Absent for a keyboard that has none to give and
+        /// for a backup made before Perch knew them (the keys that hold one are then left as they are on a restore); an empty list says there were none.
+        var nativeActions: [NativeActionBackup]?
     }
 
     /// The knob settings in the order a backup keeps them.
@@ -1097,7 +1387,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         }
         return KeyboardState(vendorID: vendorID, productID: productID, protocolVersion: protocolVersion, layers: map.layers, rows: map.rows, cols: map.cols,
                              codes: map.codes, layoutOptions: layoutOptions, macroCount: macroCount, macros: macroBytes.isEmpty ? nil : Data(macroBytes),
-                             encoders: encoderBackup, menuValues: menuValues, keychron: keychronState)
+                             encoders: encoderBackup, menuValues: menuValues, keychron: keychronState, nativeActions: nativeBackup)
     }
 
     private var connectSnapshotTaken = false
@@ -1137,9 +1427,14 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         var changes = 0
         // Keys.
         let per = target.rows * target.cols
+        // A key the snapshot holds a native action on is written below, not with the code it read as.
+        let nativeWanted = Set((canEditNative ? target.nativeActions : nil)?.map(\.position) ?? [])
         for i in 0..<min(target.codes.count, current.codes.count) where target.codes[i] != current.codes[i] {
-            setKey(layer: i / per, row: (i % per) / target.cols, col: (i % per) % target.cols, code: target.codes[i], recordUndo: false); changes += 1
+            let layer = i / per, row = (i % per) / target.cols, col = (i % per) % target.cols
+            if nativeWanted.contains(NativeActionBackup.Position(layer: layer, row: row, col: col)) { continue }
+            setKey(layer: layer, row: row, col: col, code: target.codes[i], recordUndo: false); changes += 1
         }
+        if canEditNative, let wanted = target.nativeActions { changes += restoreNative(wanted, codes: target.codes, rows: target.rows, cols: target.cols) }
         // Knobs.
         if let wanted = target.encoders, let have = current.encoders, wanted.count == have.count {
             let perKnob = target.layers * 2
@@ -1191,6 +1486,27 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         return RestoreReport(changed: changes, remaining: left, notes: rounded > 0 ? ["\(rounded) lighting \(rounded == 1 ? "value was" : "values were") rounded a step or two by the keyboard."] : [])
     }
 
+    /// Put the native actions of a backup back. A key that holds one the backup does not have goes back to the code the backup had for it; a key the
+    /// backup holds one on is written natively (only where it differs). Returns how many keys it changed. Only while unlocked (the callers check).
+    @discardableResult
+    private func restoreNative(_ wanted: [NativeActionBackup], codes: [UInt16], rows: Int, cols: Int) -> Int {
+        var changes = 0
+        let want = Dictionary(wanted.map { ($0.position, $0) }, uniquingKeysWith: { first, _ in first })
+        for key in nativeActions.keys.sorted(by: { ($0.layer, $0.row, $0.col) < ($1.layer, $1.row, $1.col) })
+        where want[NativeActionBackup.Position(layer: key.layer, row: key.row, col: key.col)] == nil {
+            let i = key.layer * rows * cols + key.row * cols + key.col
+            guard codes.indices.contains(i) else { continue }
+            setKey(layer: key.layer, row: key.row, col: key.col, code: codes[i], recordUndo: false); changes += 1
+        }
+        for entry in wanted.sorted(by: { ($0.layer, $0.row, $0.col) < ($1.layer, $1.row, $1.col) }) {
+            guard let payload = entry.payload, !payload.isEmpty else { continue }
+            if nativeActions[NativeKey(layer: entry.layer, row: entry.row, col: entry.col)] == payload { continue }
+            setNativeAction(layer: entry.layer, row: entry.row, col: entry.col, action: RMK.KeyAction.decode(payload), recordUndo: false)
+            changes += 1
+        }
+        return changes
+    }
+
     // MARK: Macros
 
     /// Write the macros to the keyboard, then read them back to be sure. A backup is made before the first change.
@@ -1233,7 +1549,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
         let target = url ?? dir.appendingPathComponent("keyboard-\(KeyboardDefinitions.key(vendorID, productID))-\(stamp).json")
         let backup = Backup(name: definition.name, vendorID: vendorID, productID: productID, date: Date(), layers: map.layers,
                             rows: map.rows, cols: map.cols, codes: map.codes, layoutOptions: layoutOptions,
-                            macros: macroBytes.isEmpty ? nil : Data(macroBytes), encoders: encoderBackup)
+                            macros: macroBytes.isEmpty ? nil : Data(macroBytes), encoders: encoderBackup, nativeActions: nativeBackup)
         let encoder = JSONEncoder(); encoder.dateEncodingStrategy = .iso8601; encoder.outputFormatting = [.prettyPrinted]
         try encoder.encode(backup).write(to: target, options: .atomic)
         return target
@@ -1250,8 +1566,11 @@ final class KeyboardBoard: ObservableObject, Identifiable {
             throw NSError(domain: "perch", code: 1, userInfo: [NSLocalizedDescriptionKey: "That backup is for a different keyboard layout."])
         }
         let target = VIAKeymap(layers: backup.layers, rows: backup.rows, cols: backup.cols, codes: backup.codes)
-        var changes = target.differences(from: current).count
-        for c in target.differences(from: current) { setKey(layer: c.layer, row: c.row, col: c.col, code: c.code) }
+        let nativeWanted = Set((canEditNative ? backup.nativeActions : nil)?.map(\.position) ?? [])
+        let plain = target.differences(from: current).filter { !nativeWanted.contains(NativeActionBackup.Position(layer: $0.layer, row: $0.row, col: $0.col)) }
+        var changes = plain.count
+        for c in plain { setKey(layer: c.layer, row: c.row, col: c.col, code: c.code) }
+        if canEditNative, let wanted = backup.nativeActions { changes += restoreNative(wanted, codes: backup.codes, rows: backup.rows, cols: backup.cols) }
         if let saved = backup.encoders, saved.count == definition.encoderCount * backup.layers * 2 {
             for i in 0..<definition.encoderCount { for l in 0..<backup.layers { for (d, clockwise) in [false, true].enumerated() {
                 let code = saved[(i * backup.layers + l) * 2 + d]
@@ -1427,6 +1746,7 @@ final class KeyboardService: ObservableObject {
 
     func start() {
         guard manager == nil else { return }
+        addDemoVelvetIfAsked()
         let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
         IOHIDManagerSetDeviceMatching(mgr, [kIOHIDPrimaryUsagePageKey: VIA.usagePage, kIOHIDPrimaryUsageKey: VIA.usage] as CFDictionary)
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -1441,6 +1761,60 @@ final class KeyboardService: ObservableObject {
         IOHIDManagerScheduleWithRunLoop(mgr, CFRunLoopGetMain(), CFRunLoopMode.defaultMode.rawValue)
         _ = IOHIDManagerOpen(mgr, IOOptionBits(kIOHIDOptionsTypeNone))
         manager = mgr
+    }
+
+    // MARK: A pretend Velvet, for photographs and checks
+
+    /// The simulator behind the demo Velvet, kept so a check can read what was sent to it.
+    private(set) var demoSimulator: ErgohavenSimulator?
+
+    /// `PERCH_DEMO_VELVET=<the Perch source folder>` adds an Ergohaven Velvet that does not exist: its definition and keymap are the fixtures in `docs/fixtures/vial`,
+    /// and it answers from `ErgohavenSimulator`, with a few native key actions, combos and tap dances made up for the picture. `PERCH_DEMO_LOCKED=1` starts it locked.
+    /// Nothing is sent to any hardware and nothing is cached. Use it with `--config-file` and `PERCH_REGISTRY_DIR` so the real settings are not touched.
+    func addDemoVelvetIfAsked() {
+        guard let root = ProcessInfo.processInfo.environment["PERCH_DEMO_VELVET"], !boards.contains(where: { $0.vendorID == 0xE126 && $0.productID == 0x00BE }) else { return }
+        guard let demo = Self.makeDemoVelvet(root: URL(fileURLWithPath: root), locked: ProcessInfo.processInfo.environment["PERCH_DEMO_LOCKED"] != nil) else {
+            Log.info("demo Velvet: could not read the fixtures under \(root)"); return
+        }
+        demoSimulator = demo.simulator
+        finishAdding(nil, transport: demo.transport, vendor: 0xE126, product: 0x00BE, name: "Ergohaven Velvet (demo)", maker: "Ergohaven", vial: (demo.info, demo.definition), cache: false)
+    }
+
+    /// The pieces of a pretend Velvet. `populated` puts a few native actions, a combo and a tap dance in it.
+    static func makeDemoVelvet(root: URL, locked: Bool, populated: Bool = true, capabilities: Ergohaven.Capabilities = Ergohaven.Capabilities(rawValue: 0x00FF))
+        -> (info: VialBoardInfo, definition: VialDefinition, simulator: ErgohavenSimulator, transport: VIATransport)? {
+        let fixtures = root.appendingPathComponent("docs/fixtures/vial")
+        guard let json = try? Data(contentsOf: fixtures.appendingPathComponent("velvet-definition.json")), let parsed = try? VialDefinition.parse(json: json),
+              let text = try? String(contentsOf: fixtures.appendingPathComponent("velvet-keymap.txt"), encoding: .utf8) else { return nil }
+        let rows = parsed.definition.matrix.rows, cols = parsed.definition.matrix.cols
+        var codes: [UInt16] = []
+        for line in text.split(separator: "\n") where !line.hasPrefix("layer") { codes += line.split(separator: " ").compactMap { UInt16($0, radix: 16) } }
+        let layers = max(1, codes.count / (rows * cols))
+        let sim = ErgohavenSimulator(layers: layers, rows: rows, cols: cols, codes: codes + [UInt16](repeating: 0, count: max(0, layers * rows * cols - codes.count)),
+                                     capabilities: capabilities, locked: locked)
+        if populated {
+            func put(_ layer: Int, _ row: Int, _ col: Int, _ action: RMK.KeyAction) { sim.natives[sim.flat(layer: layer, row: row, col: col)] = action.bytes }
+            let key = { (name: String) in RMK.hidIndex(named: name) ?? 0 }
+            put(0, 0, 0, .tapHold(tap: .key(.hid(key("Escape"))), hold: .modifier(.leftControl), profile: RMK.MorseProfile()))          // Esc, Ctrl on hold
+            put(0, 3, 1, .tapHold(tap: .key(.hid(key("Space"))), hold: .layerOn(1), profile: RMK.MorseProfile()))                          // Space, layer 1 on hold
+            put(0, 6, 2, RMK.Universal.action(forSymbol: RMK.Universal.symbols[1]))                                                        // Universal ,
+            put(0, 6, 3, RMK.Universal.action(forSymbol: RMK.Universal.symbols[0]))                                                        // Universal .
+            put(0, 5, 4, RMK.Universal.action(forLetter: RMK.Universal.russianLetters[2]))                                                 // Russian ю
+            put(0, 4, 5, .single(.keyWithModifier(hid: key("Backspace"), mods: .leftControl)))                                             // Ctrl+Backspace
+            put(0, 7, 2, .tapHold(tap: .keyWithModifier(hid: key("Kc0"), mods: .leftShift), hold: .modifier(.rightControl), profile: RMK.MorseProfile()))
+            put(0, 2, 0, .single(.oneShotModifier(.leftShift)))
+            put(2, 0, 2, RMK.Universal.action(forSymbol: RMK.Universal.symbols[4]))                                                        // Universal !
+            put(2, 1, 2, .single(.special(1)))                                                                                             // Repeat key
+            put(2, 2, 2, .morse(4))                                                                                                        // Tap dance 4
+            sim.entries[.combo] = [0: VialDynamicEntry(kind: .combo, value: .combo(keys: [0x0004, 0x0016, 0, 0], output: 0)).bytes]
+            sim.dynamicNatives[0] = RMK.Universal.action(forSymbol: RMK.Universal.symbols[4]).bytes                                          // combo 0 sends Universal !
+            sim.entries[.tapDance] = [4: VialDynamicEntry(kind: .tapDance, value: .tapDance(onTap: 0x0006, onHold: 0, onDoubleTap: 0, onTapHold: 0, tappingTerm: 0)).bytes]
+            sim.dynamicNatives[sim.comboCount + 4 * 4 + 1] = RMK.KeyAction.single(.special(1)).bytes                                         // tap dance 4, hold: Repeat
+            sim.dynamicNatives[sim.comboCount + 4 * 4 + 2] = RMK.Universal.action(forSymbol: RMK.Universal.symbols[11]).bytes               // double tap: Universal (
+            sim.comboLayers[0] = 0
+        }
+        let info = VialBoardInfo(protocolVersion: 6, keyboardID: "demo0000demo0000", extras: parsed.extras)
+        return (info, parsed, sim, VIATransport(simulator: { sim.respond($0) }))
     }
 
     func stop() {
@@ -1491,15 +1865,15 @@ final class KeyboardService: ObservableObject {
         }
     }
 
-    private func finishAdding(_ device: IOHIDDevice, transport: VIATransport, vendor: Int, product: Int, name: String, maker: String,
-                              vial: (info: VialBoardInfo, definition: VialDefinition)?) {
+    private func finishAdding(_ device: IOHIDDevice?, transport: VIATransport, vendor: Int, product: Int, name: String, maker: String,
+                              vial: (info: VialBoardInfo, definition: VialDefinition)?, cache: Bool = true) {
         let kind = DeviceKind.keyboard(vendorID: vendor, productID: product)
         guard !boards.contains(where: { $0.kind == kind }) else { return }
         // The keyboard's own definition comes first and is kept; a file the person supplied only serves a keyboard that has none.
-        if let vial { KeyboardDefinitions.cacheVial(vial.definition, vendorID: vendor, productID: product, keyboardID: vial.info.keyboardID) }
+        if let vial, cache { KeyboardDefinitions.cacheVial(vial.definition, vendorID: vendor, productID: product, keyboardID: vial.info.keyboardID) }
         guard let definition = vial?.definition.definition ?? KeyboardDefinitions.load(vendorID: vendor, productID: product) else {
             Log.info("VIA keyboard \(name) (\(KeyboardDefinitions.key(vendor, product))) has no definition")
-            if !unknown.contains(where: { $0.vendorID == vendor && $0.productID == product }) {
+            if let device, !unknown.contains(where: { $0.vendorID == vendor && $0.productID == product }) {
                 unknown.append(UnknownBoard(name: name, maker: maker, vendorID: vendor, productID: product, device: device))
             }
             transport.close()

@@ -1,0 +1,546 @@
+No	00
+Transparent	01
+Single(Key(Hid(A)))	02010004
+Single(LayerOn(1))	020401
+Single(LayerToggle(2))	020702
+Single(TriggerMacro(3))	020c03
+Single(Special(Repeat))	021201
+Single(Special(GraveEscape))	021200
+Single(User(5))	021305
+Tap(Key(Hid(B)))	03010005
+Morse(4)	0504
+Single(KeyWithModifier(A, LCtrl))	02030401
+Single(Key(Hid(No)))	02010000
+Single(Key(Hid(ErrorRollover)))	02010001
+Single(Key(Hid(PostFail)))	02010002
+Single(Key(Hid(ErrorUndefined)))	02010003
+Single(Key(Hid(B)))	02010005
+Single(Key(Hid(C)))	02010006
+Single(Key(Hid(D)))	02010007
+Single(Key(Hid(E)))	02010008
+Single(Key(Hid(F)))	02010009
+Single(Key(Hid(G)))	0201000a
+Single(Key(Hid(H)))	0201000b
+Single(Key(Hid(I)))	0201000c
+Single(Key(Hid(J)))	0201000d
+Single(Key(Hid(K)))	0201000e
+Single(Key(Hid(L)))	0201000f
+Single(Key(Hid(M)))	02010010
+Single(Key(Hid(N)))	02010011
+Single(Key(Hid(O)))	02010012
+Single(Key(Hid(P)))	02010013
+Single(Key(Hid(Q)))	02010014
+Single(Key(Hid(R)))	02010015
+Single(Key(Hid(S)))	02010016
+Single(Key(Hid(T)))	02010017
+Single(Key(Hid(U)))	02010018
+Single(Key(Hid(V)))	02010019
+Single(Key(Hid(W)))	0201001a
+Single(Key(Hid(X)))	0201001b
+Single(Key(Hid(Y)))	0201001c
+Single(Key(Hid(Z)))	0201001d
+Single(Key(Hid(Kc1)))	0201001e
+Single(Key(Hid(Kc2)))	0201001f
+Single(Key(Hid(Kc3)))	02010020
+Single(Key(Hid(Kc4)))	02010021
+Single(Key(Hid(Kc5)))	02010022
+Single(Key(Hid(Kc6)))	02010023
+Single(Key(Hid(Kc7)))	02010024
+Single(Key(Hid(Kc8)))	02010025
+Single(Key(Hid(Kc9)))	02010026
+Single(Key(Hid(Kc0)))	02010027
+Single(Key(Hid(Enter)))	02010028
+Single(Key(Hid(Escape)))	02010029
+Single(Key(Hid(Backspace)))	0201002a
+Single(Key(Hid(Tab)))	0201002b
+Single(Key(Hid(Space)))	0201002c
+Single(Key(Hid(Minus)))	0201002d
+Single(Key(Hid(Equal)))	0201002e
+Single(Key(Hid(LeftBracket)))	0201002f
+Single(Key(Hid(RightBracket)))	02010030
+Single(Key(Hid(Backslash)))	02010031
+Single(Key(Hid(NonusHash)))	02010032
+Single(Key(Hid(Semicolon)))	02010033
+Single(Key(Hid(Quote)))	02010034
+Single(Key(Hid(Grave)))	02010035
+Single(Key(Hid(Comma)))	02010036
+Single(Key(Hid(Dot)))	02010037
+Single(Key(Hid(Slash)))	02010038
+Single(Key(Hid(CapsLock)))	02010039
+Single(Key(Hid(F1)))	0201003a
+Single(Key(Hid(F2)))	0201003b
+Single(Key(Hid(F3)))	0201003c
+Single(Key(Hid(F4)))	0201003d
+Single(Key(Hid(F5)))	0201003e
+Single(Key(Hid(F6)))	0201003f
+Single(Key(Hid(F7)))	02010040
+Single(Key(Hid(F8)))	02010041
+Single(Key(Hid(F9)))	02010042
+Single(Key(Hid(F10)))	02010043
+Single(Key(Hid(F11)))	02010044
+Single(Key(Hid(F12)))	02010045
+Single(Key(Hid(PrintScreen)))	02010046
+Single(Key(Hid(ScrollLock)))	02010047
+Single(Key(Hid(Pause)))	02010048
+Single(Key(Hid(Insert)))	02010049
+Single(Key(Hid(Home)))	0201004a
+Single(Key(Hid(PageUp)))	0201004b
+Single(Key(Hid(Delete)))	0201004c
+Single(Key(Hid(End)))	0201004d
+Single(Key(Hid(PageDown)))	0201004e
+Single(Key(Hid(Right)))	0201004f
+Single(Key(Hid(Left)))	02010050
+Single(Key(Hid(Down)))	02010051
+Single(Key(Hid(Up)))	02010052
+Single(Key(Hid(NumLock)))	02010053
+Single(Key(Hid(KpSlash)))	02010054
+Single(Key(Hid(KpAsterisk)))	02010055
+Single(Key(Hid(KpMinus)))	02010056
+Single(Key(Hid(KpPlus)))	02010057
+Single(Key(Hid(KpEnter)))	02010058
+Single(Key(Hid(Kp1)))	02010059
+Single(Key(Hid(Kp2)))	0201005a
+Single(Key(Hid(Kp3)))	0201005b
+Single(Key(Hid(Kp4)))	0201005c
+Single(Key(Hid(Kp5)))	0201005d
+Single(Key(Hid(Kp6)))	0201005e
+Single(Key(Hid(Kp7)))	0201005f
+Single(Key(Hid(Kp8)))	02010060
+Single(Key(Hid(Kp9)))	02010061
+Single(Key(Hid(Kp0)))	02010062
+Single(Key(Hid(KpDot)))	02010063
+Single(Key(Hid(NonusBackslash)))	02010064
+Single(Key(Hid(Application)))	02010065
+Single(Key(Hid(KbPower)))	02010066
+Single(Key(Hid(KpEqual)))	02010067
+Single(Key(Hid(F13)))	02010068
+Single(Key(Hid(F14)))	02010069
+Single(Key(Hid(F15)))	0201006a
+Single(Key(Hid(F16)))	0201006b
+Single(Key(Hid(F17)))	0201006c
+Single(Key(Hid(F18)))	0201006d
+Single(Key(Hid(F19)))	0201006e
+Single(Key(Hid(F20)))	0201006f
+Single(Key(Hid(F21)))	02010070
+Single(Key(Hid(F22)))	02010071
+Single(Key(Hid(F23)))	02010072
+Single(Key(Hid(F24)))	02010073
+Single(Key(Hid(Execute)))	02010074
+Single(Key(Hid(Help)))	02010075
+Single(Key(Hid(Menu)))	02010076
+Single(Key(Hid(Select)))	02010077
+Single(Key(Hid(Stop)))	02010078
+Single(Key(Hid(Again)))	02010079
+Single(Key(Hid(Undo)))	0201007a
+Single(Key(Hid(Cut)))	0201007b
+Single(Key(Hid(Copy)))	0201007c
+Single(Key(Hid(Paste)))	0201007d
+Single(Key(Hid(Find)))	0201007e
+Single(Key(Hid(KbMute)))	0201007f
+Single(Key(Hid(KbVolumeUp)))	0201008001
+Single(Key(Hid(KbVolumeDown)))	0201008101
+Single(Key(Hid(LockingCapsLock)))	0201008201
+Single(Key(Hid(LockingNumLock)))	0201008301
+Single(Key(Hid(LockingScrollLock)))	0201008401
+Single(Key(Hid(KpComma)))	0201008501
+Single(Key(Hid(KpEqualAs400)))	0201008601
+Single(Key(Hid(International1)))	0201008701
+Single(Key(Hid(International2)))	0201008801
+Single(Key(Hid(International3)))	0201008901
+Single(Key(Hid(International4)))	0201008a01
+Single(Key(Hid(International5)))	0201008b01
+Single(Key(Hid(International6)))	0201008c01
+Single(Key(Hid(International7)))	0201008d01
+Single(Key(Hid(International8)))	0201008e01
+Single(Key(Hid(International9)))	0201008f01
+Single(Key(Hid(Language1)))	0201009001
+Single(Key(Hid(Language2)))	0201009101
+Single(Key(Hid(Language3)))	0201009201
+Single(Key(Hid(Language4)))	0201009301
+Single(Key(Hid(Language5)))	0201009401
+Single(Key(Hid(Language6)))	0201009501
+Single(Key(Hid(Language7)))	0201009601
+Single(Key(Hid(Language8)))	0201009701
+Single(Key(Hid(Language9)))	0201009801
+Single(Key(Hid(AlternateErase)))	0201009901
+Single(Key(Hid(SystemRequest)))	0201009a01
+Single(Key(Hid(Cancel)))	0201009b01
+Single(Key(Hid(Clear)))	0201009c01
+Single(Key(Hid(Prior)))	0201009d01
+Single(Key(Hid(Return)))	0201009e01
+Single(Key(Hid(Separator)))	0201009f01
+Single(Key(Hid(Out)))	020100a001
+Single(Key(Hid(Oper)))	020100a101
+Single(Key(Hid(ClearAgain)))	020100a201
+Single(Key(Hid(Crsel)))	020100a301
+Single(Key(Hid(Exsel)))	020100a401
+Single(Key(Hid(SystemPower)))	020100a501
+Single(Key(Hid(SystemSleep)))	020100a601
+Single(Key(Hid(SystemWake)))	020100a701
+Single(Key(Hid(AudioMute)))	020100a801
+Single(Key(Hid(AudioVolUp)))	020100a901
+Single(Key(Hid(AudioVolDown)))	020100aa01
+Single(Key(Hid(MediaNextTrack)))	020100ab01
+Single(Key(Hid(MediaPrevTrack)))	020100ac01
+Single(Key(Hid(MediaStop)))	020100ad01
+Single(Key(Hid(MediaPlayPause)))	020100ae01
+Single(Key(Hid(MediaSelect)))	020100af01
+Single(Key(Hid(MediaEject)))	020100b001
+Single(Key(Hid(Mail)))	020100b101
+Single(Key(Hid(Calculator)))	020100b201
+Single(Key(Hid(MyComputer)))	020100b301
+Single(Key(Hid(WwwSearch)))	020100b401
+Single(Key(Hid(WwwHome)))	020100b501
+Single(Key(Hid(WwwBack)))	020100b601
+Single(Key(Hid(WwwForward)))	020100b701
+Single(Key(Hid(WwwStop)))	020100b801
+Single(Key(Hid(WwwRefresh)))	020100b901
+Single(Key(Hid(WwwFavorites)))	020100ba01
+Single(Key(Hid(MediaFastForward)))	020100bb01
+Single(Key(Hid(MediaRewind)))	020100bc01
+Single(Key(Hid(BrightnessUp)))	020100bd01
+Single(Key(Hid(BrightnessDown)))	020100be01
+Single(Key(Hid(ControlPanel)))	020100bf01
+Single(Key(Hid(Assistant)))	020100c001
+Single(Key(Hid(MissionControl)))	020100c101
+Single(Key(Hid(Launchpad)))	020100c201
+Single(Key(Hid(MouseUp)))	020100c301
+Single(Key(Hid(MouseDown)))	020100c401
+Single(Key(Hid(MouseLeft)))	020100c501
+Single(Key(Hid(MouseRight)))	020100c601
+Single(Key(Hid(MouseBtn1)))	020100c701
+Single(Key(Hid(MouseBtn2)))	020100c801
+Single(Key(Hid(MouseBtn3)))	020100c901
+Single(Key(Hid(MouseBtn4)))	020100ca01
+Single(Key(Hid(MouseBtn5)))	020100cb01
+Single(Key(Hid(MouseBtn6)))	020100cc01
+Single(Key(Hid(MouseBtn7)))	020100cd01
+Single(Key(Hid(MouseBtn8)))	020100ce01
+Single(Key(Hid(MouseWheelUp)))	020100cf01
+Single(Key(Hid(MouseWheelDown)))	020100d001
+Single(Key(Hid(MouseWheelLeft)))	020100d101
+Single(Key(Hid(MouseWheelRight)))	020100d201
+Single(Key(Hid(MouseAccel0)))	020100d301
+Single(Key(Hid(MouseAccel1)))	020100d401
+Single(Key(Hid(MouseAccel2)))	020100d501
+Single(Key(Hid(LCtrl)))	020100d601
+Single(Key(Hid(LShift)))	020100d701
+Single(Key(Hid(LAlt)))	020100d801
+Single(Key(Hid(LGui)))	020100d901
+Single(Key(Hid(RCtrl)))	020100da01
+Single(Key(Hid(RShift)))	020100db01
+Single(Key(Hid(RAlt)))	020100dc01
+Single(Key(Hid(RGui)))	020100dd01
+Single(Key(Consumer(No)))	02010100
+Single(Key(Consumer(SnapShot)))	02010101
+Single(Key(Consumer(BrightnessUp)))	02010102
+Single(Key(Consumer(BrightnessDown)))	02010103
+Single(Key(Consumer(Play)))	02010104
+Single(Key(Consumer(Pause)))	02010105
+Single(Key(Consumer(Record)))	02010106
+Single(Key(Consumer(FastForward)))	02010107
+Single(Key(Consumer(Rewind)))	02010108
+Single(Key(Consumer(NextTrack)))	02010109
+Single(Key(Consumer(PrevTrack)))	0201010a
+Single(Key(Consumer(StopPlay)))	0201010b
+Single(Key(Consumer(Eject)))	0201010c
+Single(Key(Consumer(RandomPlay)))	0201010d
+Single(Key(Consumer(Repeat)))	0201010e
+Single(Key(Consumer(StopEject)))	0201010f
+Single(Key(Consumer(PlayPause)))	02010110
+Single(Key(Consumer(Mute)))	02010111
+Single(Key(Consumer(VolumeIncrement)))	02010112
+Single(Key(Consumer(VolumeDecrement)))	02010113
+Single(Key(Consumer(Reserved)))	02010114
+Single(Key(Consumer(Email)))	02010115
+Single(Key(Consumer(Calculator)))	02010116
+Single(Key(Consumer(LocalBrowser)))	02010117
+Single(Key(Consumer(Lock)))	02010118
+Single(Key(Consumer(ControlPanel)))	02010119
+Single(Key(Consumer(Assistant)))	0201011a
+Single(Key(Consumer(New)))	0201011b
+Single(Key(Consumer(Open)))	0201011c
+Single(Key(Consumer(Close)))	0201011d
+Single(Key(Consumer(Exit)))	0201011e
+Single(Key(Consumer(Maximize)))	0201011f
+Single(Key(Consumer(Minimize)))	02010120
+Single(Key(Consumer(Save)))	02010121
+Single(Key(Consumer(Print)))	02010122
+Single(Key(Consumer(Properties)))	02010123
+Single(Key(Consumer(Undo)))	02010124
+Single(Key(Consumer(Copy)))	02010125
+Single(Key(Consumer(Cut)))	02010126
+Single(Key(Consumer(Paste)))	02010127
+Single(Key(Consumer(SelectAll)))	02010128
+Single(Key(Consumer(Find)))	02010129
+Single(Key(Consumer(Search)))	0201012a
+Single(Key(Consumer(Home)))	0201012b
+Single(Key(Consumer(Back)))	0201012c
+Single(Key(Consumer(Forward)))	0201012d
+Single(Key(Consumer(Stop)))	0201012e
+Single(Key(Consumer(Refresh)))	0201012f
+Single(Key(Consumer(Bookmarks)))	02010130
+Single(Key(Consumer(NextKeyboardLayoutSelect)))	02010131
+Single(Key(Consumer(DesktopShowAllWindows)))	02010132
+Single(Key(Consumer(AcSoftKeyLeft)))	02010133
+Single(Key(SystemControl(No)))	02010200
+Single(Key(SystemControl(PowerDown)))	02010201
+Single(Key(SystemControl(Sleep)))	02010202
+Single(Key(SystemControl(WakeUp)))	02010203
+Single(Key(SystemControl(Restart)))	02010204
+Single(Light(BacklightOn))	021000
+Single(Light(BacklightOff))	021001
+Single(Light(BacklightToggle))	021002
+Single(Light(BacklightDown))	021003
+Single(Light(BacklightUp))	021004
+Single(Light(BacklightStep))	021005
+Single(Light(BacklightToggleBreathing))	021006
+Single(Light(RgbTog))	021007
+Single(Light(RgbModeForward))	021008
+Single(Light(RgbModeReverse))	021009
+Single(Light(RgbHui))	02100a
+Single(Light(RgbHud))	02100b
+Single(Light(RgbSai))	02100c
+Single(Light(RgbSad))	02100d
+Single(Light(RgbVai))	02100e
+Single(Light(RgbVad))	02100f
+Single(Light(RgbSpi))	021010
+Single(Light(RgbSpd))	021011
+Single(Light(RgbModePlain))	021012
+Single(Light(RgbModeBreathe))	021013
+Single(Light(RgbModeRainbow))	021014
+Single(Light(RgbModeSwirl))	021015
+Single(Light(RgbModeSnake))	021016
+Single(Light(RgbModeKnight))	021017
+Single(Light(RgbModeXmas))	021018
+Single(Light(RgbModeGradient))	021019
+Single(Light(RgbModeRgbtest))	02101a
+Single(Light(RgbModeTwinkle))	02101b
+Single(KeyboardControl(Bootloader))	021100
+Single(KeyboardControl(Reboot))	021101
+Single(KeyboardControl(DebugToggle))	021102
+Single(KeyboardControl(ClearEeprom))	021103
+Single(KeyboardControl(OutputAuto))	021104
+Single(KeyboardControl(OutputUsb))	021105
+Single(KeyboardControl(OutputBluetooth))	021106
+Single(KeyboardControl(ComboOn))	021107
+Single(KeyboardControl(ComboOff))	021108
+Single(KeyboardControl(ComboToggle))	021109
+Single(KeyboardControl(CapsWordToggle))	02110a
+Single(LayerOn(0))	020400
+Single(LayerOff(0))	020600
+Single(LayerToggle(0))	020700
+Single(DefaultLayer(0))	020800
+Single(LayerToggleOnly(0))	020900
+Single(OneShotLayer(0))	020d00
+Single(PersistentDefaultLayer(0))	021400
+Single(LayerOff(1))	020601
+Single(LayerToggle(1))	020701
+Single(DefaultLayer(1))	020801
+Single(LayerToggleOnly(1))	020901
+Single(OneShotLayer(1))	020d01
+Single(PersistentDefaultLayer(1))	021401
+Single(LayerOn(2))	020402
+Single(LayerOff(2))	020602
+Single(DefaultLayer(2))	020802
+Single(LayerToggleOnly(2))	020902
+Single(OneShotLayer(2))	020d02
+Single(PersistentDefaultLayer(2))	021402
+Single(LayerOn(7))	020407
+Single(LayerOff(7))	020607
+Single(LayerToggle(7))	020707
+Single(DefaultLayer(7))	020807
+Single(LayerToggleOnly(7))	020907
+Single(OneShotLayer(7))	020d07
+Single(PersistentDefaultLayer(7))	021407
+Single(LayerOn(15))	02040f
+Single(LayerOff(15))	02060f
+Single(LayerToggle(15))	02070f
+Single(DefaultLayer(15))	02080f
+Single(LayerToggleOnly(15))	02090f
+Single(OneShotLayer(15))	020d0f
+Single(PersistentDefaultLayer(15))	02140f
+Single(LayerOn(16))	020410
+Single(LayerOff(16))	020610
+Single(LayerToggle(16))	020710
+Single(DefaultLayer(16))	020810
+Single(LayerToggleOnly(16))	020910
+Single(OneShotLayer(16))	020d10
+Single(PersistentDefaultLayer(16))	021410
+Single(LayerOn(31))	02041f
+Single(LayerOff(31))	02061f
+Single(LayerToggle(31))	02071f
+Single(DefaultLayer(31))	02081f
+Single(LayerToggleOnly(31))	02091f
+Single(OneShotLayer(31))	020d1f
+Single(PersistentDefaultLayer(31))	02141f
+Single(LayerOn(255))	0204ff
+Single(LayerOff(255))	0206ff
+Single(LayerToggle(255))	0207ff
+Single(DefaultLayer(255))	0208ff
+Single(LayerToggleOnly(255))	0209ff
+Single(OneShotLayer(255))	020dff
+Single(PersistentDefaultLayer(255))	0214ff
+Single(TriggerMacro(0))	020c00
+Single(TriggerMacro(1))	020c01
+Single(TriggerMacro(31))	020c1f
+Single(TriggerMacro(127))	020c7f
+Single(TriggerMacro(128))	020c80
+Single(TriggerMacro(255))	020cff
+Single(User(0))	021300
+Single(User(1))	021301
+Single(User(127))	02137f
+Single(User(128))	021380
+Single(User(129))	021381
+Single(User(130))	021382
+Single(User(131))	021383
+Single(User(132))	021384
+Single(User(144))	021390
+Single(User(145))	021391
+Single(User(159))	02139f
+Single(User(175))	0213af
+Single(User(176))	0213b0
+Single(User(177))	0213b1
+Single(User(178))	0213b2
+Single(User(179))	0213b3
+Single(User(255))	0213ff
+Single(TriLayerLower)	020a
+Single(TriLayerUpper)	020b
+Single(No)	0200
+Single(Modifier(none))	020200
+Single(OneShotModifier(none))	020e00
+Single(KeyWithModifier(C, none))	02030600
+Single(LayerOnWithModifier(2, none))	02050200
+Single(Modifier(LCtrl))	020201
+Single(OneShotModifier(LCtrl))	020e01
+Single(KeyWithModifier(C, LCtrl))	02030601
+Single(LayerOnWithModifier(2, LCtrl))	02050201
+Single(Modifier(LShift))	020202
+Single(OneShotModifier(LShift))	020e02
+Single(KeyWithModifier(C, LShift))	02030602
+Single(LayerOnWithModifier(2, LShift))	02050202
+Single(Modifier(LAlt))	020204
+Single(OneShotModifier(LAlt))	020e04
+Single(KeyWithModifier(C, LAlt))	02030604
+Single(LayerOnWithModifier(2, LAlt))	02050204
+Single(Modifier(LGui))	020208
+Single(OneShotModifier(LGui))	020e08
+Single(KeyWithModifier(C, LGui))	02030608
+Single(LayerOnWithModifier(2, LGui))	02050208
+Single(Modifier(RCtrl))	020210
+Single(OneShotModifier(RCtrl))	020e10
+Single(KeyWithModifier(C, RCtrl))	02030610
+Single(LayerOnWithModifier(2, RCtrl))	02050210
+Single(Modifier(RShift))	020220
+Single(OneShotModifier(RShift))	020e20
+Single(KeyWithModifier(C, RShift))	02030620
+Single(LayerOnWithModifier(2, RShift))	02050220
+Single(Modifier(RAlt))	020240
+Single(OneShotModifier(RAlt))	020e40
+Single(KeyWithModifier(C, RAlt))	02030640
+Single(LayerOnWithModifier(2, RAlt))	02050240
+Single(Modifier(RGui))	020280
+Single(OneShotModifier(RGui))	020e80
+Single(KeyWithModifier(C, RGui))	02030680
+Single(LayerOnWithModifier(2, RGui))	02050280
+Single(Modifier(LCtrl+LShift))	020203
+Single(OneShotModifier(LCtrl+LShift))	020e03
+Single(KeyWithModifier(C, LCtrl+LShift))	02030603
+Single(LayerOnWithModifier(2, LCtrl+LShift))	02050203
+Single(Modifier(LCtrl+LAlt))	020205
+Single(OneShotModifier(LCtrl+LAlt))	020e05
+Single(KeyWithModifier(C, LCtrl+LAlt))	02030605
+Single(LayerOnWithModifier(2, LCtrl+LAlt))	02050205
+Single(Modifier(LCtrl+LShift+LAlt+LGui))	02020f
+Single(OneShotModifier(LCtrl+LShift+LAlt+LGui))	020e0f
+Single(KeyWithModifier(C, LCtrl+LShift+LAlt+LGui))	0203060f
+Single(LayerOnWithModifier(2, LCtrl+LShift+LAlt+LGui))	0205020f
+Single(Modifier(RCtrl+RShift+RAlt+RGui))	0202f0
+Single(OneShotModifier(RCtrl+RShift+RAlt+RGui))	020ef0
+Single(KeyWithModifier(C, RCtrl+RShift+RAlt+RGui))	020306f0
+Single(LayerOnWithModifier(2, RCtrl+RShift+RAlt+RGui))	020502f0
+Single(Modifier(LCtrl+LShift+LAlt+LGui+RCtrl+RShift+RAlt+RGui))	0202ff
+Single(OneShotModifier(LCtrl+LShift+LAlt+LGui+RCtrl+RShift+RAlt+RGui))	020eff
+Single(KeyWithModifier(C, LCtrl+LShift+LAlt+LGui+RCtrl+RShift+RAlt+RGui))	020306ff
+Single(LayerOnWithModifier(2, LCtrl+LShift+LAlt+LGui+RCtrl+RShift+RAlt+RGui))	020502ff
+Single(OneShotKey(A))	020f04
+Single(KeyWithModifier(A, LShift))	02030402
+Single(OneShotKey(Space))	020f2c
+Single(KeyWithModifier(Space, LShift))	02032c02
+Single(OneShotKey(Kc1))	020f1e
+Single(KeyWithModifier(Kc1, LShift))	02031e02
+Single(OneShotKey(Enter))	020f28
+Single(KeyWithModifier(Enter, LShift))	02032802
+Single(OneShotKey(LeftBracket))	020f2f
+Single(KeyWithModifier(LeftBracket, LShift))	02032f02
+Single(OneShotKey(F12))	020f45
+Single(KeyWithModifier(F12, LShift))	02034502
+Single(OneShotKey(LCtrl))	020fd601
+Single(KeyWithModifier(LCtrl, LShift))	0203d60102
+Single(OneShotKey(RGui))	020fdd01
+Single(KeyWithModifier(RGui, LShift))	0203dd0102
+Single(LayerOnWithModifier(0, LCtrl+LShift))	02050003
+Single(LayerOnWithModifier(1, LCtrl+LShift))	02050103
+Single(LayerOnWithModifier(15, LCtrl+LShift))	02050f03
+Single(LayerOnWithModifier(255, LCtrl+LShift))	0205ff03
+Tap(Key(Hid(A)))	03010004
+Tap(Key(Hid(Space)))	0301002c
+Tap(Key(Hid(MouseBtn1)))	030100c701
+Tap(Key(Hid(RGui)))	030100dd01
+Tap(User(144))	031390
+Tap(LayerOn(1))	030401
+Tap(No)	0300
+Morse(0)	0500
+Morse(1)	0501
+Morse(31)	051f
+Morse(127)	057f
+Morse(128)	0580
+Morse(255)	05ff
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04010004020100
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=200,gap=-))	040100040201c801
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=1,gap=-))	04010004020101
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=8191,gap=-))	040100040201ff3f
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=150))	0401000402018080b009
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=T,flow=-,mode=-,hold=-,gap=-))	040100040201808006
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=F,flow=-,mode=-,hold=-,gap=-))	040100040201808004
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=Normal,hold=-,gap=-))	040100040201808080800c
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=HoldOnOtherPress,hold=-,gap=-))	0401000402018080808008
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=PermissiveHold,hold=-,gap=-))	0401000402018080808004
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=T,flow=-,mode=PermissiveHold,hold=250,gap=120))	040100040201fa81c68704
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=F,flow=-,mode=HoldOnOtherPress,hold=180,gap=8191))	040100040201b481fcff0b
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=T,mode=-,hold=-,gap=-))	04010004020180c001
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=F,mode=-,hold=-,gap=-))	040100040201808001
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=T,mode=Normal,hold=300,gap=100))	040100040201acc2a1860c
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=T,flow=T,mode=Normal,hold=8191,gap=8191))	040100040201ffffffff0f
+TapHold(Key(Hid(A)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=128,gap=-))	0401000402018001
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020100
+TapHold(Key(Hid(Space)), Modifier(LCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020100
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020200
+TapHold(Key(Hid(Space)), Modifier(LShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020200
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LAlt), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020400
+TapHold(Key(Hid(Space)), Modifier(LAlt), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020400
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020800
+TapHold(Key(Hid(Space)), Modifier(LGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020800
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(RCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702021000
+TapHold(Key(Hid(Space)), Modifier(RCtrl), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c021000
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(RShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702022000
+TapHold(Key(Hid(Space)), Modifier(RShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c022000
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(RAlt), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702024000
+TapHold(Key(Hid(Space)), Modifier(RAlt), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c024000
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(RGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702028000
+TapHold(Key(Hid(Space)), Modifier(RGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c028000
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LCtrl+LShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020300
+TapHold(Key(Hid(Space)), Modifier(LCtrl+LShift), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020300
+TapHold(KeyWithModifier(Kc0, LShift), Modifier(LCtrl+LShift+LAlt+LGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04032702020f00
+TapHold(Key(Hid(Space)), Modifier(LCtrl+LShift+LAlt+LGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c020f00
+TapHold(Key(Hid(Space)), LayerOn(0), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c040000
+TapHold(Key(Hid(Space)), LayerOn(1), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c040100
+TapHold(Key(Hid(Space)), LayerOn(3), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c040300
+TapHold(Key(Hid(Space)), LayerOn(15), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c040f00
+TapHold(Key(Hid(Space)), LayerOn(31), P(uni=-,flow=-,mode=-,hold=-,gap=-))	0401002c041f00
+TapHold(Key(Hid(Escape)), Key(Hid(LCtrl)), P(uni=-,flow=-,mode=-,hold=-,gap=-))	040100290100d60100
+TapHold(User(144), LayerOn(2), P(uni=-,flow=-,mode=-,hold=-,gap=-))	041390040200
+TapHold(User(176), Modifier(LShift), P(uni=-,flow=-,mode=-,hold=200,gap=-))	0413b00202c801
+TapHold(Key(Consumer(PlayPause)), LayerToggle(1), P(uni=-,flow=-,mode=-,hold=-,gap=-))	04010110070100
+TapHold(TriggerMacro(2), OneShotModifier(LGui), P(uni=-,flow=-,mode=-,hold=-,gap=-))	040c020e0800
+TapHold(No, No, P(uni=-,flow=-,mode=-,hold=-,gap=-))	04000000

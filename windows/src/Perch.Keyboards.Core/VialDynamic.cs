@@ -141,6 +141,28 @@ public static class VialDynamic
         }
     }
 
+    /// <summary>
+    /// The same one-line summary when some of the entry's actions are RMK native ones: <paramref name="native"/> gives the words for a field (a combo's output is field 0; a tap dance's
+    /// tap, hold, double tap and tap then hold are fields 0 to 3), or null when that field is an ordinary keycode.
+    /// </summary>
+    public static string Summary(object entry, IReadOnlyList<string>? custom, Func<int, string?> native)
+    {
+        string K(ushort code) { var l = QmkKeycode.Label(code, custom); return l.Sub is { Length: > 0 } ? $"{l.Main} ({l.Sub})" : l.Main.Length == 0 ? "none" : l.Main; }
+        switch (entry)
+        {
+            case VialCombo c:
+                var inputs = c.Inputs.Where(i => i != 0).Select(K).ToList();
+                var output = native(0) ?? (c.Output == 0 ? null : K(c.Output));
+                return inputs.Count == 0 && output == null ? "Empty" : $"{(inputs.Count == 0 ? "none" : string.Join(" + ", inputs))} -> {output ?? "none"}";
+            case VialTapDance t:
+                var parts = new List<string>();
+                void Add(string name, ushort code, int field) { if (native(field) is { } n) parts.Add($"{name} {n}"); else if (code != 0) parts.Add($"{name} {K(code)}"); }
+                Add("tap", t.OnTap, 0); Add("hold", t.OnHold, 1); Add("double tap", t.OnDoubleTap, 2); Add("tap then hold", t.OnTapHold, 3);
+                return parts.Count == 0 ? "Empty" : string.Join(", ", parts);
+            default: return Summary(entry, custom);
+        }
+    }
+
     /// <summary>Vial's modifier byte: bits 0 to 3 left Ctrl, Shift, Alt, Gui; bits 4 to 7 the right-hand ones. Shown as the left-hand names unless only right-hand bits are set.</summary>
     public static KeyMods ModsFromBits(byte bits)
     {

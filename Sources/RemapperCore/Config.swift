@@ -326,6 +326,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var workspaces: [Workspace]
     /// Zoom, Draw and the Break Timer (the ZoomIt-style presenting tool) and their settings.
     public var zoomTools: ZoomToolsSettings
+    /// What Home shows: the quick actions and their order.
+    public var home: HomeSettings
 
     public init(version: Int = 1, gate: GateConfig = GateConfig(),
                 effects: EffectSettings = EffectSettings(),
@@ -344,7 +346,9 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 pointerTools: PointerToolsSettings = PointerToolsSettings(),
                 windowTools: WindowToolsSettings = WindowToolsSettings(),
                 workspaces: [Workspace] = [],
-                zoomTools: ZoomToolsSettings = ZoomToolsSettings()) {
+                zoomTools: ZoomToolsSettings = ZoomToolsSettings(),
+                home: HomeSettings = HomeSettings()) {
+        self.home = home
         self.pointerTools = pointerTools
         self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools
         self.keystrokes = keystrokes
@@ -383,6 +387,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
         workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []
         zoomTools = (try? c.decodeIfPresent(ZoomToolsSettings.self, forKey: .zoomTools)) ?? ZoomToolsSettings()
+        home = (try? c.decodeIfPresent(HomeSettings.self, forKey: .home)) ?? HomeSettings()
     }
 
     /// Starting point. These assume a HUGE on its own receiver, where Fn1 to Fn3

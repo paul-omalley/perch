@@ -24,29 +24,19 @@ struct KeystrokesPage: View {
     var body: some View {
         Form {
             Section {
-                KeystrokePreview(settings: s).frame(height: 190).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityHidden(true)
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Keystrokes").perchFont(.title, .bold)
-                        Text("Show the keys you press as key caps on screen, and hear a mechanical keyboard as you type.")
-                            .perchFont(.callout).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    Button { nav.goHome() } label: { Label(nav.homeTitle, systemImage: nav.homeSymbol) }
-                }
                 Toggle("Keystrokes", isOn: Binding(get: { store.config.keystrokes.enabled },
                                                    set: { store.config.keystrokes = $0 ? store.config.keystrokes.switchedOn : { var k = store.config.keystrokes; k.enabled = false; return k }() }))
+                    .searchAnchor("keys.enabled")
                 LabeledContent("Shortcut to turn it on and off") {
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
                 Text("It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn Keystrokes on or off). It needs Input Monitoring, which Perch already has. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
-            } header: {
-                Text("Preview")
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
 
             Section("Key caps") {
                 Toggle("Show the keys on screen", isOn: binding(\.showKeys))
+                    .searchAnchor("keys.show")
                 if s.showKeys {
                     Picker("Show", selection: binding(\.displayMode)) {
                         Text("All keystrokes").tag(KeystrokeDisplayMode.all)
@@ -71,9 +61,9 @@ struct KeystrokesPage: View {
                     .pickerStyle(.segmented)
                     Picker("Size", selection: binding(\.size)) { ForEach(KeyCapSize.allCases, id: \.self) { Text($0.title).tag($0) } }
                     Picker("Transition", selection: binding(\.transition)) { ForEach(KeyTransition.allCases, id: \.self) { Text($0.title).tag($0) } }
-                    SliderRow(title: "Stay on screen for", value: binding(\.duration), range: 0.3...5, step: 0.1, format: "%.1f s")
+                    SliderRow(title: "Stay on screen for", value: binding(\.duration), range: 0.3...5, step: 0.1, format: "%.1f s", defaultValue: KeystrokeSettings().duration)
                     SliderRow(title: "Space between keys", value: binding(\.spacing), range: 0...30, step: 1, format: "%.0f pt")
-                    SliderRow(title: "Opacity", value: percent(\.opacity), range: 30...100, step: 1, format: "%.0f%%")
+                    SliderRow(title: "Opacity", value: percent(\.opacity), range: 30...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().opacity * 100)
                 }
 
                 Section("Colours") {
@@ -88,16 +78,17 @@ struct KeystrokesPage: View {
 
             Section {
                 Toggle("Play keyboard sounds", isOn: binding(\.soundEnabled))
+                    .searchAnchor("keys.sound")
                 if s.soundEnabled {
                     Picker("Keyboard", selection: binding(\.soundPack)) {
                         ForEach(KeySoundPlayer.shared.packNames, id: \.self) { Text($0).tag($0) }
                     }
-                    SliderRow(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%")
+                    SliderRow(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().soundVolume * 100)
                     SliderRow(title: "Stereo spread", value: percent(\.soundSpread), range: 0...100, step: 5, format: "%.0f%%",
                               help: "How far a key's sound moves toward its side of the keyboard.")
                     Toggle("Play the sound of a key coming back up", isOn: binding(\.keyUpSounds))
                     Toggle("Typewriter bell on Return", isOn: binding(\.returnBell))
-                    Text("Return and Enter ring a typewriter bell instead of the usual key sound.").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("Return and Enter ring a typewriter bell instead of the usual key sound.").perchFont(.caption).foregroundStyle(.perchSecondary)
                     // The ways to hear it, together on a line of their own so the sliders and switches above line up.
                     HStack(spacing: 10) {
                         Spacer()
@@ -114,6 +105,12 @@ struct KeystrokesPage: View {
             }
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .previewDock {
+            KeystrokePreview(settings: s).frame(height: 120).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(maxWidth: 560).accessibilityHidden(true)
+        }
+        .pageHeader("Keystrokes", detail: "Show the keys you press as key caps on screen, and hear a mechanical keyboard as you type.", nav: nav)
         .onAppear { KeySoundPlayer.shared.use(pack: s.soundPack) }
     }
 

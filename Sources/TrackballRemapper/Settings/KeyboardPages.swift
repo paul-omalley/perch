@@ -20,6 +20,8 @@ struct KeyboardCanvas: View {
     var ghosts: [VIADefinition.HiddenKey] = []
     /// A colour to wash over a key (for the key tester).
     var tint: ((VIADefinition.Key) -> Color?)?
+    /// What a key does, in a sentence, for its tooltip.
+    var help: ((VIADefinition.Key) -> String?)?
 
     var body: some View {
         let keys = definition.visibleKeys(options: options)
@@ -37,6 +39,7 @@ struct KeyboardCanvas: View {
                         .rotationEffect(.degrees(key.r))
                         .position(x: pad + (c.x - box.minX) * unit, y: pad + (c.y - box.minY) * unit)
                         .onTapGesture { onSelect?(key) }
+                        .help(help?(key) ?? "")
                         .accessibilityLabel(label(key)?.main ?? "Key")
                 }
                 ForEach(Array(drawnGhosts.enumerated()), id: \.offset) { _, ghost in
@@ -93,11 +96,12 @@ private struct KeyCap: View {
             VStack(spacing: 0) {
                 Text(label?.main ?? "").font(.system(size: max(7, unit * 0.30), weight: .medium)).lineLimit(1).minimumScaleFactor(0.5)
                 if let sub = label?.sub, !sub.isEmpty {
-                    Text(sub).font(.system(size: max(6, unit * 0.22))).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.5)
+                    Text(sub).font(.system(size: max(6, unit * 0.22))).foregroundStyle(.perchSecondary).lineLimit(1).minimumScaleFactor(0.5)
                 }
             }
             .padding(2)
         }
+        .perchAnimation(PerchMotion.state, value: selected)
         .opacity(label?.kind == .transparent ? 0.7 : 1)
     }
 }
@@ -121,7 +125,7 @@ struct KeyboardGlyph: View {
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         } else {
-            Image(systemName: "keyboard").font(.system(size: 54)).foregroundStyle(.secondary)
+            Image(systemName: "keyboard").font(.system(size: 54)).foregroundStyle(.perchSecondary)
         }
     }
 
@@ -229,7 +233,7 @@ struct LayerStrip: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Layer").perchFont(.caption).foregroundStyle(.secondary)
+            Text("Layer").perchFont(.caption).foregroundStyle(.perchSecondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 52), spacing: 6)], alignment: .leading, spacing: 6) {
                 ForEach(0..<layers, id: \.self) { l in
                     Button { layer = l } label: {
@@ -268,7 +272,7 @@ struct KeyboardKeysPage: View {
                 Section {
                     HStack(spacing: 12) {
                         ProgressView(value: reading).frame(width: 160)
-                        Text("Reading the keyboard's own definition (Vial)…").foregroundStyle(.secondary)
+                        Text("Reading the keyboard's own definition (Vial)…").foregroundStyle(.perchSecondary)
                     }
                 } header: { Text(kind.title) }
             }
@@ -280,7 +284,7 @@ struct KeyboardKeysPage: View {
             Form {
                 Section {
                     Label("The keyboard isn't connected over USB. Plug it in by cable (Bluetooth and the 2.4 GHz receiver don't carry its settings) and its keys appear here.",
-                          systemImage: "cable.connector").foregroundStyle(.secondary)
+                          systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -312,7 +316,7 @@ private struct LastKnownKeys: View {
             VStack(alignment: .leading, spacing: 16) {
                 Text(kind.title).perchFont(.title2, .bold)
                 Label("Last read from the keyboard on \(date.formatted(date: .abbreviated, time: .shortened)). It isn't on a cable now (Bluetooth and the 2.4 GHz receiver don't carry its keys), so this is read only. Plug it in to change anything.",
-                      systemImage: "cable.connector").foregroundStyle(.secondary)
+                      systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 Picker("Layer", selection: $layer) {
                     ForEach(0..<map.layers, id: \.self) { Text(title($0)).tag($0) }
                 }
@@ -341,10 +345,7 @@ private struct BoardKeys: View {
     @State private var includeMacros = false
     @State private var openedOnLive = false
 
-    private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? {
-        if let native = board.nativeLabel(layer: layer, row: key.row, col: key.col) { return native }
-        return board.code(layer: layer, row: key.row, col: key.col).map { board.label($0, layer: layer) }
-    }
+    private func label(_ key: VIADefinition.Key) -> QMKKeycode.Label? { board.keyLabel(layer: layer, row: key.row, col: key.col) }
 
     private var selectedCode: UInt16? { selected.flatMap { board.code(layer: layer, row: $0.row, col: $0.col) } }
 
@@ -365,7 +366,7 @@ private struct BoardKeys: View {
                 if board.hasOSLayers { osLayersCard }
                 if board.isSplitBoard {
                     Label("This keyboard is split. VIA only answers on the half that has the USB cable in it, so Perch reads and changes the keys through that half. If the keys do not load, check the cable is in the half you mean to configure.",
-                          systemImage: "info.circle").foregroundStyle(.secondary)
+                          systemImage: "info.circle").foregroundStyle(.perchSecondary)
                 }
                 if board.hasOlderProtocol {
                     Label("This keyboard uses an older version of VIA's protocol (\(board.protocolVersion)). Some keys may be numbered differently from what Perch shows, so check each change on the keyboard.",
@@ -384,7 +385,7 @@ private struct BoardKeys: View {
                     KeyboardCanvas(definition: board.definition, options: board.layoutOptions, label: label,
                                    selection: selected, onSelect: { selected = ($0.row, $0.col); picking = true },
                                    highlight: board.vial.map { v in { key in v.unlock.keysToHold.contains(Vial.UnlockKey(row: key.row, col: key.col)) } },
-                                   ghosts: board.hiddenKeys)
+                                   ghosts: board.hiddenKeys, help: { board.keyHelp(layer: layer, row: $0.row, col: $0.col) })
                         .frame(maxWidth: .infinity)
                         .padding(14)
                         .perchCardSurface()
@@ -402,7 +403,14 @@ private struct BoardKeys: View {
             .padding(.horizontal, 28).padding(.vertical, 22)
             .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
         }
-        .onAppear { if let live = board.liveDefaultLayer, !openedOnLive { layer = live; openedOnLive = true } }
+        .onAppear {
+            if let live = board.liveDefaultLayer, !openedOnLive { layer = live; openedOnLive = true }
+            // PERCH_DEMO_PICK=<layer>,<row>,<column> opens the picker on that key (for a photograph of the demo keyboard).
+            if let spec = ProcessInfo.processInfo.environment["PERCH_DEMO_PICK"] {
+                let p = spec.split(separator: ",").compactMap { Int($0) }
+                if p.count == 3 { layer = p[0]; selected = (p[1], p[2]); picking = true }
+            }
+        }
         .onChange(of: board.liveDefaultLayer) { _, live in if let live, !openedOnLive { layer = live; openedOnLive = true } }
         .sheet(isPresented: $picking) {
             if let selected, let code = selectedCode {
@@ -416,15 +424,15 @@ private struct BoardKeys: View {
         let others = board.hiddenKeys.filter { !$0.isTrackball }
         if !others.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Not drawn with this layout").perchFont(.caption).foregroundStyle(.secondary)
-                Text("These keys are on the keyboard but the chosen layout leaves them off the picture. They can still be changed.").perchFont(.caption).foregroundStyle(.tertiary)
+                Text("Not drawn with this layout").perchFont(.caption).foregroundStyle(.perchSecondary)
+                Text("These keys are on the keyboard but the chosen layout leaves them off the picture. They can still be changed.").perchFont(.caption).foregroundStyle(.perchTertiary)
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 120, maximum: 180), spacing: 8)], alignment: .leading, spacing: 8) {
                     ForEach(Array(others.enumerated()), id: \.offset) { _, hidden in
                         let current = selected.map { $0.row == hidden.row && $0.col == hidden.col } ?? false
                         Button { selected = (hidden.row, hidden.col); picking = true } label: {
                             HStack(spacing: 6) {
-                                Text(board.code(layer: layer, row: hidden.row, col: hidden.col).map { board.label($0, layer: layer).main } ?? "?").font(.system(size: 13, weight: .semibold)).lineLimit(1)
-                                Text("r\(hidden.row) c\(hidden.col)").perchFont(.caption).foregroundStyle(.secondary)
+                                Text(board.keyLabel(layer: layer, row: hidden.row, col: hidden.col)?.main ?? "?").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                                Text("r\(hidden.row) c\(hidden.col)").perchFont(.caption).foregroundStyle(.perchSecondary)
                             }
                             .frame(maxWidth: .infinity)
                         }
@@ -443,14 +451,14 @@ private struct BoardKeys: View {
             Toggle("Use the same layout at both switch positions", isOn: Binding(get: { board.keepsLayoutOnMac }, set: { board.keepsLayoutOnMac = $0 }))
             if board.keepsLayoutOnMac {
                 Text("The keys are as you set them whichever way the switch is. Perch turns the switch's \"swap Alt and GUI\" setting off again each time you flip it, so Option and Command stay where they are shown (Command is the Windows key on a PC). Perch has to be running to do this.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             } else {
                 Label(board.swapsAltGui
                       ? "The switch is at macOS, so the keyboard is swapping Option and Command. The keys below show what each one sends now."
                       : "The switch is at Windows. The keys below are as stored: Alt and the Windows key.",
-                      systemImage: board.swapsAltGui ? "command" : "pc").foregroundStyle(.secondary)
+                      systemImage: board.swapsAltGui ? "command" : "pc").foregroundStyle(.perchSecondary)
                 Text("Turn the option on to keep one layout at both positions instead of having the switch swap Option and Command.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
@@ -467,14 +475,14 @@ private struct BoardKeys: View {
         VStack(alignment: .leading, spacing: 10) {
             if let live = board.liveDefaultLayer {
                 Label("The keyboard's switch is at \(live >= 2 ? "Windows" : "Mac"): layer \(live) is the base layer now (\(live >= 2 ? "Fn is layer 3" : "Fn is layer 1")). The ● marks it.",
-                      systemImage: live >= 2 ? "pc" : "command").foregroundStyle(.secondary)
+                      systemImage: live >= 2 ? "pc" : "command").foregroundStyle(.perchSecondary)
             } else {
                 Label("This keyboard's firmware does not say which way its switch is, so Perch cannot mark the live layer. Layers 0 and 1 are the ones used at the Mac position of the switch, 2 and 3 at the Windows position.",
-                      systemImage: "questionmark.circle").foregroundStyle(.secondary)
+                      systemImage: "questionmark.circle").foregroundStyle(.perchSecondary)
             }
             Toggle("Edit the Mac and Windows layers together", isOn: Binding(get: { board.mirrorsOSLayers }, set: { board.mirrorsOSLayers = $0 }))
             Text("A change to a key on one system's layer is made on the other's too (layer 0 with 2, 1 with 3), so you get one layout whichever way the switch is. Layer keys follow their own system's layers, Keychron's Option and Command keys become the normal Alt and Windows keys, and keys that only exist on one system (Mission Control, Task View and the like) are left alone. One Undo takes back both.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             HStack {
                 Button("Make Windows match Mac…") { confirmMirror(from: 0) }
                 Button("Make Mac match Windows…") { confirmMirror(from: 2) }
@@ -514,7 +522,7 @@ private struct BoardKeys: View {
                 Text(count == 1 ? "Knob" : "Knobs").perchFont(.headline)
                 ForEach(0..<count, id: \.self) { index in
                     HStack(spacing: 14) {
-                        if count > 1 { Text("Knob \(index + 1)").foregroundStyle(.secondary).frame(width: 60, alignment: .leading) }
+                        if count > 1 { Text("Knob \(index + 1)").foregroundStyle(.perchSecondary).frame(width: 60, alignment: .leading) }
                         ForEach([false, true], id: \.self) { clockwise in
                             let row = KeyboardBoard.encoderRow(index), col = clockwise ? 1 : 0
                             let code = board.code(layer: layer, row: row, col: col)
@@ -523,7 +531,7 @@ private struct BoardKeys: View {
                                        selected: selected.map { $0.row == row && $0.col == col } ?? false, unit: 44)
                                     .frame(width: 70, height: 44)
                                     .onTapGesture { selected = (row, col); picking = true }
-                                Text(clockwise ? "Turn right ↻" : "Turn left ↺").perchFont(.caption).foregroundStyle(.secondary)
+                                Text(clockwise ? "Turn right ↻" : "Turn left ↺").perchFont(.caption).foregroundStyle(.perchSecondary)
                             }
                         }
                         Spacer()
@@ -536,21 +544,32 @@ private struct BoardKeys: View {
     @ViewBuilder private var inspector: some View {
         if let selected, let code = selectedCode {
             let l = board.label(code, layer: layer)
+            let native = board.nativeAction(layer: layer, row: selected.row, col: selected.col)
+            let naming = board.namingForLayer(layer)
             HStack(spacing: 14) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.secondary)
-                    Text(board.nativeDetail(layer: layer, row: selected.row, col: selected.col) ?? board.detail(code))
-                    Text(String(format: "Stored as keycode 0x%04X", code) + (board.shown(code) != code ? String(format: ", sent as 0x%04X while the switch is at macOS", board.shown(code)) : ""))
-                        .perchFont(.caption).foregroundStyle(.tertiary).monospaced()
+                    Text("Layer \(layer), \(KeyboardBoard.placeName(row: selected.row, col: selected.col))").perchFont(.caption).foregroundStyle(.perchSecondary)
+                    if let native {
+                        Text("\(native.title(naming: naming)) · native action").font(.headline)
+                        Text(native.detail(naming: naming))
+                        Text("The firmware's own bytes: " + native.bytes.map { String(format: "%02x", $0) }.joined(separator: " ")
+                             + String(format: ". The keymap shows keycode 0x%04X for it.", code))
+                            .perchFont(.caption).foregroundStyle(.perchTertiary).monospaced()
+                    } else {
+                        Text(board.detail(code))
+                        Text(String(format: "Stored as keycode 0x%04X", code) + (board.shown(code) != code ? String(format: ", sent as 0x%04X while the switch is at macOS", board.shown(code)) : ""))
+                            .perchFont(.caption).foregroundStyle(.perchTertiary).monospaced()
+                    }
+                    if let note = board.nativeNote { Label(note, systemImage: "exclamationmark.triangle").perchFont(.caption).foregroundStyle(.orange) }
                 }
                 Spacer()
-                Text(board.nativeLabel(layer: layer, row: selected.row, col: selected.col)?.main ?? l.main).font(.title2.weight(.semibold))
+                Text(native?.label(naming: naming).main ?? l.main).font(.title2.weight(.semibold))
                 Button("Change…") { picking = true }
             }
             .padding(14)
             .perchCardSurface()
         } else {
-            Text("Click a key to see what it does and change it.").foregroundStyle(.secondary)
+            Text("Click a key to see what it does and change it.").foregroundStyle(.perchSecondary)
         }
     }
 
@@ -560,7 +579,7 @@ private struct BoardKeys: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Layout").perchFont(.headline)
                 Text("Which of the board's key shapes your keymap is drawn with. This is stored on the keyboard and only changes the picture.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 ForEach(labels.indices, id: \.self) { i in
                     if labels[i].choices.isEmpty {
                         Toggle(labels[i].name, isOn: Binding(
@@ -583,14 +602,14 @@ private struct BoardKeys: View {
             Text("Keys safety copy").perchFont(.headline)
             Text((board.backupURL.map { "A copy of every key was saved before your first change: \($0.lastPathComponent). " }
                  ?? "Perch saves a copy of every key before your first change, so nothing is ever lost. ")
-                 + "These copies hold keys and knobs only, never macros. For a backup of everything (all your devices and settings), use Backup & Sync.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                 + "These copies hold keys and knobs\(board.canEditNative ? " and native actions" : "") only, never macros. For a backup of everything (all your devices and settings), use Backup & Sync.")
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             HStack {
                 Button("Undo Last Change") { board.undo() }.disabled(!board.canUndo)
                 Button("Save Keys to a File…") { exportBackup() }
                 Button("Restore Keys from a File…") { restore() }
             }
-            if let message { Text(message).perchFont(.caption).foregroundStyle(.secondary) }
+            if let message { Text(message).perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
     }
 
@@ -598,12 +617,12 @@ private struct BoardKeys: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Layout files (VIA format)").perchFont(.headline)
             Text("A layout file is every layer's keys\(board.definition.encoderCount > 0 ? ", the knob" : "") and, if you choose, this keyboard's macros, in the file format VIA's own app uses, so it loads there too and a layout from VIA loads here.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             Toggle("Include this keyboard's macros in layout files", isOn: $includeMacros)
             Text((includeMacros ? "Macros are written out as text, so a file with them holds anything typed in them, passwords included. Keep it somewhere private."
                                 : "Macros are left out when saving, and left as they are when loading.")
                  + " This only covers the layout files you save or load here, and resets each time. Backup & Sync has its own, separate macro setting.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             HStack {
                 Button("Save Layout…") { saveLayout() }
                 Button("Load Layout…") { loadLayout() }
@@ -618,7 +637,9 @@ private struct BoardKeys: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try board.layoutText(includeMacros: includeMacros).write(to: url, atomically: true, encoding: .utf8)
+            let natives = board.nativeActions.count
             message = "Saved the layout to \(url.lastPathComponent)."
+                + (natives > 0 ? " A VIA layout file cannot hold native actions, so the \(natives) key\(natives == 1 ? "" : "s") that hold one are in it as the keymap shows them. \"Save Keys to a File\" keeps the native actions." : "")
         } catch { message = "Could not save the layout: \(error.localizedDescription)" }
     }
 
@@ -630,6 +651,7 @@ private struct BoardKeys: View {
         alert.messageText = "Load \(url.lastPathComponent) onto \(kind.title)?"
         alert.informativeText = "This changes the keyboard's keys to match the file. Perch saves a backup of how they are now first. "
             + (includeMacros ? "The keyboard's macros will be replaced too." : "Its macros are left alone.")
+            + (board.nativeActions.isEmpty ? "" : " A layout file has no native actions, so the keys that hold one keep it unless the file puts a different key there.")
         alert.addButton(withTitle: "Load")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -671,8 +693,15 @@ struct KeycodePicker: View {
     /// When set, the chosen code goes here instead of onto a key (for the fields of a tap dance, combo and so on), and `title` heads the sheet.
     var title: String?
     var onPick: ((UInt16) -> Void)?
+    /// For a field that can hold a native action (a combo's output, a tap dance field): where it goes and what it holds now. Without these, a picker for a
+    /// field of a dynamic entry offers keycodes only.
+    var nativeTarget: Ergohaven.DynamicTarget?
+    var currentNative: RMK.KeyAction?
+    var onPickNative: ((RMK.KeyAction) -> Void)?
     let done: () -> Void
 
+    private enum Tab: String, CaseIterable, Identifiable { case keys = "Keys", native = "Native"; var id: String { rawValue } }
+    @State private var tab = ProcessInfo.processInfo.environment["PERCH_DEMO_PICKER_TAB"] == "native" ? Tab.native : Tab.keys
     @State private var search = ""
     @State private var hex = ""
     @State private var mods = QMKKeycode.Mods()
@@ -682,6 +711,19 @@ struct KeycodePicker: View {
         QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
                           custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) }, naming: board.namingForLayer(layer),
                           tapDances: board.dynamicCounts?.tapDance ?? 0)
+    }
+
+    /// The Native tab: for a key of the keymap, when the keyboard takes native actions; for a field of an entry, when it says so for that field.
+    private var showsNative: Bool {
+        if onPick != nil { return onPickNative != nil && (nativeTarget.map { board.canEditDynamicNative($0) } ?? false) }
+        return row >= 0 && board.canEditNative
+    }
+    private var nativeNow: RMK.KeyAction? { onPick != nil ? currentNative : board.nativeAction(layer: layer, row: row, col: col) }
+
+    private func applyNative(_ action: RMK.KeyAction) {
+        if let onPickNative { onPickNative(action); done(); return }
+        board.setNativeAction(layer: layer, row: row, col: col, action: action)
+        done()
     }
 
     /// `code` is what the key should do now. With the switch at macOS the keyboard swaps Option and Command, so the code stored is the swapped one.
@@ -697,15 +739,25 @@ struct KeycodePicker: View {
             HStack {
                 Text(title ?? "Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
                 Spacer()
-                Text("Now: \(board.label(current, layer: layer).main)").foregroundStyle(.secondary)
+                Text("Now: \(nativeNow?.label(naming: board.namingForLayer(layer)).main ?? board.label(current, layer: layer).main)").foregroundStyle(.perchSecondary)
             }
             .padding(16)
+            if showsNative {
+                Picker("Tab", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
+                    .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.bottom, 8)
+            }
+            if showsNative && tab == .native {
+                ScrollView {
+                    NativeActionPicker(board: board, layer: layer, current: nativeNow, forField: onPick != nil, pick: applyNative).padding(16)
+                }
+                if board.writesAreLocked { Label("Unlock the keyboard first: a locked keyboard keeps its keys as they are.", systemImage: "lock").foregroundStyle(.orange).padding(.horizontal, 16).padding(.bottom, 6) }
+            } else {
             TextField("Search keys", text: $search).textFieldStyle(.roundedBorder).padding(.horizontal, 16)
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(filtered) { group in
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(group.title).perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
+                            Text(group.title).perchFont(.subheadline, .semibold).foregroundStyle(.perchSecondary)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 62, maximum: 92), spacing: 6)], alignment: .leading, spacing: 6) {
                                 ForEach(group.items) { item in
                                     Button { apply(item.code) } label: {
@@ -721,10 +773,13 @@ struct KeycodePicker: View {
                 }
                 .padding(16)
             }
+            }
             Divider()
             HStack {
-                TextField("Keycode in hex (for example 0x0106)", text: $hex).textFieldStyle(.roundedBorder).frame(width: 260)
-                Button("Use") { if let v = parsedHex { apply(v, raw: true) } }.disabled(parsedHex == nil)
+                if !(showsNative && tab == .native) {
+                    TextField("Keycode in hex (for example 0x0106)", text: $hex).textFieldStyle(.roundedBorder).frame(width: 260)
+                    Button("Use") { if let v = parsedHex { apply(v, raw: true) } }.disabled(parsedHex == nil)
+                }
                 Spacer()
                 Button("Cancel", action: done).keyboardShortcut(.cancelAction)
             }
@@ -750,7 +805,7 @@ struct KeycodePicker: View {
     /// A key with modifiers held (Ctrl+C), or a key that does one thing on tap and another on hold.
     @ViewBuilder private var builders: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Build a combination").perchFont(.subheadline, .semibold).foregroundStyle(.secondary)
+            Text("Build a combination").perchFont(.subheadline, .semibold).foregroundStyle(.perchSecondary)
             HStack {
                 Toggle("⌃ Ctrl", isOn: bit(.control)); Toggle("⇧ Shift", isOn: bit(.shift))
                 Toggle(board.naming == .mac ? "⌥ Option" : "Alt", isOn: bit(.alt)); Toggle(board.naming == .mac ? "⌘ Command" : "Win", isOn: bit(.gui))

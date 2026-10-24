@@ -63,8 +63,8 @@ Cursor Wrap, Auto Hide Cursor and the double-tap spotlight have the usual comman
 |:--|:--|
 | `cursor-wrap.on` / `.off` / `.toggle` | Cursor Wrap (switches the setting, so it is saved and synced) |
 | `auto-hide-cursor.on` / `.off` / `.toggle` | Auto Hide Cursor |
-| `spotlight.on` / `.off` / `.toggle` | the double-tap spotlight (the setting) |
-| `spotlight.show` | shine the spotlight on the pointer now, whether or not the double tap is on |
+| `spotlight.on` / `.off` / `.toggle` | the double-tap spotlight (the setting). Shown as **Find my pointer** on screen; the ids stay `spotlight` |
+| `spotlight.show` | shine the spotlight (Find my pointer) on the pointer now, whether or not the double tap is on |
 | `mouse-jump.show` | show the Mouse Jump map now |
 
 All are safe, so `perch://` links may run them: `perch://cursor-wrap/toggle`, `perch://spotlight/show`, `perch://mouse-jump/show`. From the command line: `perch cursor-wrap toggle`, `perch spotlight show`, `perch mouse-jump show`. The state (`perch state`, `GET /v1/state`) has three more features, `cursorWrap`, `autoHideCursor` and `spotlight`, each `{ "on": true }`; they are `true` when the setting is on (not while the spotlight is showing). An older Perch that does not send them is read as off. The Stream Deck plugin does not use these yet.

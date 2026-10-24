@@ -154,7 +154,7 @@ public static class Automation
     {
         ["keep-awake"] = "Keep Awake", ["focus-dim"] = "Focus Dim", ["hide-desktop"] = "Hide Desktop", ["mirror"] = "Mirror",
         ["keystrokes"] = "Keystrokes", ["cursor-ring"] = "Cursor ring", ["key-caps"] = "Key Caps", ["key-sound"] = "Keyboard Sound",
-        ["cursor-wrap"] = "Cursor Wrap", ["auto-hide-cursor"] = "Auto Hide Cursor", ["spotlight"] = "Spotlight", ["always-on-top"] = "Always On Top",
+        ["cursor-wrap"] = "Cursor Wrap", ["auto-hide-cursor"] = "Auto Hide Cursor", ["spotlight"] = "Find my pointer", ["always-on-top"] = "Always On Top",
     };
 
     public static readonly IReadOnlyList<AutomationCommandInfo> Commands = BuildCommands();
@@ -170,7 +170,7 @@ public static class Automation
             list.Add(new($"{feature}.off", $"{name} off", AutomationSafety.Safe, Array.Empty<string>(), pin ? "Unpin every pinned window" : $"Turn {name} off"));
             list.Add(new($"{feature}.toggle", $"{name} on or off", AutomationSafety.Safe, Array.Empty<string>(), pin ? "Pin or unpin the front window" : $"Switch {name} on or off"));
         }
-        list.Add(new("spotlight.show", "Show the spotlight", AutomationSafety.Safe, Array.Empty<string>(), "Shine the spotlight on the pointer now"));
+        list.Add(new("spotlight.show", "Find my pointer now", AutomationSafety.Safe, Array.Empty<string>(), "Shine the spotlight (Find my pointer) on the pointer now"));
         list.Add(new("mouse-jump.show", "Show Mouse Jump", AutomationSafety.Safe, Array.Empty<string>(), "Show the map of your displays to jump the pointer"));
         list.Add(new("zoom.show", "Show a still zoom", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and zoom into it (Esc leaves)"));
         list.Add(new("draw.show", "Draw on the screen", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and draw on it (Esc leaves)"));

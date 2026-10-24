@@ -30,11 +30,10 @@ struct ZoomDrawPage: View {
         let s = store.config.zoomTools
         Form {
             Section {
-                PresentingHeader(title: "Zoom and Draw", detail: "Freeze the display under the pointer as a still picture. Zoom in and pan with the mouse, draw on it with a pen, shapes and text, then copy or save it. A break timer fills the display with a countdown.", nav: nav)
                 if !Permissions.screenRecording {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Screen Recording permission is off", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.callout)
-                        Text("The still picture is made with Screen Recording, so Zoom and Draw need that permission. Nothing is recorded or saved unless you save a picture yourself. The break timer works without it.").perchFont(.caption).foregroundStyle(.secondary)
+                        Text("The still picture is made with Screen Recording, so Zoom and Draw need that permission. Nothing is recorded or saved unless you save a picture yourself. The break timer works without it.").perchFont(.caption).foregroundStyle(.perchSecondary)
                         Button("Open Screen Recording settings") { Permissions.openSettings(.screenRecording) }
                     }
                 }
@@ -48,26 +47,29 @@ struct ZoomDrawPage: View {
 
             Section("Shortcuts") {
                 LabeledContent("Zoom") { ShortcutRecorder(keyCode: binding(\.zoomKeyCode), modifiers: binding(\.zoomModifiers)) }
+                    .searchAnchor("zoom.shortcuts")
                 LabeledContent("Draw") { ShortcutRecorder(keyCode: binding(\.drawKeyCode), modifiers: binding(\.drawModifiers)) }
                 LabeledContent("Break timer") { ShortcutRecorder(keyCode: binding(\.breakKeyCode), modifiers: binding(\.breakModifiers)) }
                 Text("None are set to start with. Press the zoom shortcut again to leave it. The draw shortcut draws on the zoomed picture if it is showing, or on a plain picture of the display. The break shortcut starts the timer, or ends it if it is running.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
 
             Section("Zoom") {
-                SliderRow(title: "Start at", value: binding(\.zoomStartLevel), range: 1.25...8, step: 0.25, format: "%.2fx")
+                SliderRow(title: "Start at", value: binding(\.zoomStartLevel), range: 1.25...8, step: 0.25, format: "%.2fx", anchor: "zoom.start", defaultValue: ZoomToolsSettings().zoomStartLevel)
                 Toggle("Glide between levels", isOn: binding(\.zoomAnimates))
             }
 
             Section("Draw") {
+                PenPreview(colour: s.penColor, width: s.penWidth, highlighterOpacity: s.highlighterOpacity).accessibilityHidden(true)
                 ColorPicker("Pen colour", selection: colour(\.penColor), supportsOpacity: false)
-                SliderRow(title: "Pen width", value: binding(\.penWidth), range: 1...40, step: 1, format: "%.0f pt")
+                    .searchAnchor("draw.colour")
+                SliderRow(title: "Pen width", value: binding(\.penWidth), range: 1...40, step: 1, format: "%.0f pt", anchor: "draw.width", defaultValue: ZoomToolsSettings().penWidth)
                 SliderRow(title: "Highlighter strength", value: Binding(get: { s.highlighterOpacity * 100 }, set: { store.config.zoomTools.highlighterOpacity = $0 / 100 }), range: 10...80, step: 5, format: "%.0f%%")
                 SliderRow(title: "Text size", value: binding(\.textSize), range: 12...200, step: 2, format: "%.0f pt")
             }
 
             Section("Break timer") {
-                SliderRow(title: "Length", value: Binding(get: { Double(s.breakMinutes) }, set: { store.config.zoomTools.breakMinutes = Int($0) }), range: 1...180, step: 1, format: "%.0f min")
+                SliderRow(title: "Length", value: Binding(get: { Double(s.breakMinutes) }, set: { store.config.zoomTools.breakMinutes = Int($0) }), range: 1...180, step: 1, format: "%.0f min", anchor: "break.length", defaultValue: Double(ZoomToolsSettings().breakMinutes))
                 ColorPicker("Background", selection: colour(\.breakBackground), supportsOpacity: false)
                 Toggle("Count up the time since the break ended", isOn: binding(\.breakShowElapsed))
                 Toggle("Play a sound when the time is up", isOn: binding(\.breakSound))
@@ -83,7 +85,7 @@ struct ZoomDrawPage: View {
                         }
                     }
                 }
-                Text("Up and Down (or plus and minus) add or remove a minute while it runs. Esc ends it.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Up and Down (or plus and minus) add or remove a minute while it runs. Esc ends it.").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
 
             Section("Keys while it shows") {
@@ -107,6 +109,8 @@ struct ZoomDrawPage: View {
             }
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .pageHeader("Zoom and Draw", detail: "Zoom, pan and draw on a still of your screen, and run a break timer.", nav: nav)
     }
 
     private func keyList(_ rows: [(String, String)]) -> some View {
@@ -114,7 +118,7 @@ struct ZoomDrawPage: View {
             ForEach(rows, id: \.0) { row in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text(row.0).font(.system(.callout, design: .monospaced)).frame(width: 150, alignment: .leading)
-                    Text(row.1).perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(row.1).perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
         }

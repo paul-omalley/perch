@@ -65,8 +65,7 @@ internal sealed class RingWindow : Window
     public void Apply(RingSettings s)
     {
         settings = s.Clamped();
-        halo.Effect = settings.Glow > 0 ? new BlurEffect { Radius = Math.Max(settings.Glow * 0.55, 1), RenderingBias = RenderingBias.Performance } : null;
-        halo.Visibility = settings.Glow > 0 ? Visibility.Visible : Visibility.Collapsed;
+        RingArtwork.ConfigureHalo(halo, settings);
     }
 
     private bool dpiChanged;
@@ -106,41 +105,9 @@ internal sealed class RingWindow : Window
         PointerNative.SetWindowPos(hwnd, PointerNative.HWND_TOPMOST, centreX - pxWidth / 2, centreY - pxHeight / 2, pxWidth, pxHeight, PointerNative.SWP_NOACTIVATE);
     }
 
-    private static Color Mix(Color c, double alpha) => Color.FromArgb((byte)Math.Round(Math.Clamp(alpha, 0, 1) * 255), c.R, c.G, c.B);
-
     /// <summary>Draw the ring at the given scale and tilt (degrees), in the given colour.</summary>
-    public void Draw(double scale, double tilt, Color colour, double pulse)
-    {
-        var s = settings;
-        var cx = surface.Width / 2; var cy = surface.Height / 2;
-        var radius = s.Diameter / 2 * Math.Max(scale, 0.05) * Math.Max(pulse, 0.05);
-        var outline = RingMath.Tilt(RingMath.Outline(s.Shape, radius), tilt, RingMath.PerspectiveDistance(radius));
-        var geometry = Polygon(outline, cx, cy);
-        line.Data = geometry;
-        line.Stroke = new SolidColorBrush(colour);
-        line.StrokeThickness = s.Thickness;
-        line.StrokeLineJoin = PenLineJoin.Round;
-        line.StrokeDashArray = s.Style == RingStyle.Dashed ? new DoubleCollection { RingMath.DashLength, RingMath.DashGap } : null;
-        line.StrokeDashCap = PenLineCap.Round;
-        line.Fill = s.Fill > 0 ? new SolidColorBrush(Mix(colour, s.Fill)) : null;
-        if (s.Glow > 0)
-        {
-            halo.Data = geometry;
-            halo.Stroke = new SolidColorBrush(Mix(colour, 0.9));
-            halo.StrokeThickness = s.Thickness + s.Glow * 0.5;
-            halo.StrokeLineJoin = PenLineJoin.Round;
-        }
-    }
-
-    private static Geometry Polygon(PointD[] pts, double cx, double cy)
-    {
-        var figure = new PathFigure { StartPoint = new Point(cx + pts[0].X, cy + pts[0].Y), IsClosed = true, IsFilled = true };
-        figure.Segments.Add(new PolyLineSegment(pts.Skip(1).Select(p => new Point(cx + p.X, cy + p.Y)), true) { IsSmoothJoin = true });
-        var g = new PathGeometry();
-        g.Figures.Add(figure);
-        g.Freeze();
-        return g;
-    }
+    public void Draw(double scale, double tilt, Color colour, double pulse) =>
+        RingArtwork.Draw(line, halo, settings, surface.Width / 2, surface.Height / 2, scale, tilt, colour, pulse);
 
     /// <summary>One ripple of a ring spreading out and fading. <paramref name="progress"/> runs from 0 to 1.</summary>
     public void DrawRipple(int index, double progress, Color colour, double startScale)
@@ -151,12 +118,6 @@ internal sealed class RingWindow : Window
             ripples.Add(p);
             surface.Children.Insert(0, p);
         }
-        var r = ripples[index];
-        if (progress >= 1) { r.Visibility = Visibility.Collapsed; return; }
-        r.Visibility = Visibility.Visible;
-        var radius = settings.Diameter / 2 * (startScale + (1.8 - startScale) * (1 - Math.Pow(1 - progress, 3)));
-        r.Data = Polygon(RingMath.Outline(settings.Shape, radius), surface.Width / 2, surface.Height / 2);
-        r.Stroke = new SolidColorBrush(Mix(colour, 0.7 * (1 - progress)));
-        r.StrokeThickness = Math.Max(settings.Thickness * (1 - progress * 0.6), 0.5);
+        RingArtwork.DrawRipple(ripples[index], settings, surface.Width / 2, surface.Height / 2, progress, colour, startScale);
     }
 }

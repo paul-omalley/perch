@@ -79,7 +79,6 @@ struct EditWorkspaceSheet: View {
     @State private var ticked: Set<String> = []
     @State private var known: Set<String> = []
     @State private var name = ""
-    @State private var confirming = false
     private let displays = WindowList.displays()
 
     private var workspace: Workspace? { store.config.workspaces.first { $0.id == workspaceID } }
@@ -94,17 +93,17 @@ struct EditWorkspaceSheet: View {
             Text(mode == .add
                  ? "These windows are open now and not in the workspace. Tick the ones to add; each is saved with its display and where it is now. What is already in the workspace is not touched."
                  : "Every open window is listed. Tick what the workspace should have. A ticked window already in the workspace keeps its settings and takes the window's display and place now; an unticked one is removed. Apps that are not open are listed too and stay unless you untick them.")
-                .perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             if !Permissions.screenRecording {
                 Label("Without Screen Recording permission macOS hides window titles. An app set to look for a window title cannot be matched, so it shows as not open.", systemImage: "info.circle")
-                    .perchFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
             if mode == .redesign {
                 TextField("Name", text: $name).textFieldStyle(.roundedBorder)
             }
             if rows.isEmpty {
                 Text(mode == .add ? "Every open window is already in this workspace. Open something else, then choose Refresh." : "No windows are open and the workspace has no apps.")
-                    .perchFont(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 80)
+                    .perchFont(.callout).foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
@@ -115,7 +114,7 @@ struct EditWorkspaceSheet: View {
                 .frame(minHeight: 160, maxHeight: 340)
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
             }
-            if let preview, mode == .redesign { Text(preview.summary).perchFont(.caption).foregroundStyle(.secondary) }
+            if let preview, mode == .redesign { Text(preview.summary).perchFont(.caption).foregroundStyle(.perchSecondary) }
             HStack {
                 Button("Refresh") { load(keepChoices: true) }
                 Spacer()
@@ -128,10 +127,6 @@ struct EditWorkspaceSheet: View {
         .padding(22)
         .frame(width: 560)
         .onAppear { name = workspace?.name ?? ""; load(keepChoices: false); WorkspaceSheetTest.snapshotSheet() }
-        .confirmationDialog("Remove \(removing.count) app\(removing.count == 1 ? "" : "s") from \(workspace?.name ?? "the workspace")?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Remove and save", role: .destructive) { apply() }
-            Button("Go back", role: .cancel) {}
-        } message: { Text(removing.map { $0.appName.isEmpty ? "An app" : $0.appName }.joined(separator: ", ") + ". The apps themselves are not closed or changed.") }
     }
 
     private var addTitle: String { ticked.isEmpty ? "Add" : "Add \(ticked.count) app\(ticked.count == 1 ? "" : "s")" }
@@ -140,9 +135,9 @@ struct EditWorkspaceSheet: View {
         Toggle(isOn: Binding(get: { ticked.contains(row.id) }, set: { on in if on { ticked.insert(row.id) } else { ticked.remove(row.id) } })) {
             HStack(spacing: 8) {
                 Text(row.appName).perchFont(.callout, .semibold)
-                if !row.detail.isEmpty { Text(row.detail).perchFont(.callout).foregroundStyle(.secondary).lineLimit(1) }
+                if !row.detail.isEmpty { Text(row.detail).perchFont(.callout).foregroundStyle(.perchSecondary).lineLimit(1) }
                 Spacer()
-                if let w = row.window { Text(WorkspaceCapture.displayName(for: w, displays: displays)).perchFont(.caption).foregroundStyle(.secondary) }
+                if let w = row.window { Text(WorkspaceCapture.displayName(for: w, displays: displays)).perchFont(.caption).foregroundStyle(.perchSecondary) }
                 if mode == .redesign { tag(row.state) }
             }
         }
@@ -151,7 +146,7 @@ struct EditWorkspaceSheet: View {
 
     @ViewBuilder private func tag(_ state: WorkspaceEditRow.State) -> some View {
         switch state {
-        case .inWorkspace: Text("In this workspace").perchFont(.caption).foregroundStyle(.secondary)
+        case .inWorkspace: Text("In this workspace").perchFont(.caption).foregroundStyle(.perchSecondary)
         case .notOpen: Text("Not open").perchFont(.caption).foregroundStyle(.orange)
         case .newWindow: Text("New").perchFont(.caption, .semibold).foregroundStyle(Color.accentColor)
         }
@@ -172,12 +167,20 @@ struct EditWorkspaceSheet: View {
     }
 
     private func save() {
-        if mode == .redesign, !removing.isEmpty { confirming = true } else { apply() }
+        apply()
     }
 
     private func apply() {
         guard let i = store.config.workspaces.firstIndex(where: { $0.id == workspaceID }), let result = preview else { onClose(nil); return }
+        // Apps the new layout drops are taken out at once; the toast offers Undo for the whole change.
+        let dropped = mode == .redesign ? removing.count : 0
+        let undo = ConfigUndo.capture([.workspaces], from: store.config)
         store.config.workspaces[i] = result.workspace
+        if dropped > 0 {
+            ToastCenter.shared.offerUndo("Removed \(dropped) app\(dropped == 1 ? "" : "s") from \(result.workspace.name)") { [store] in
+                var c = store.config; undo.restore(into: &c); store.config = c
+            }
+        }
         let label = result.workspace.name
         onClose(mode == .add ? "Added \(result.added) to \(label)" : "\(label): \(result.summary)")
     }
@@ -204,16 +207,16 @@ struct AddAppSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Add an app that is not open").perchFont(.title2, .bold)
-            Text("Choose the app, then where its window goes. Perch opens it when it runs the workspace if it is closed.").perchFont(.callout).foregroundStyle(.secondary)
+            Text("Choose the app, then where its window goes. Perch opens it when it runs the workspace if it is closed.").perchFont(.callout).foregroundStyle(.perchSecondary)
             HStack {
                 Button("Choose app…") { choose() }
-                if bundleID.isEmpty { Text("No app chosen").perchFont(.callout).foregroundStyle(.secondary) }
-                else { VStack(alignment: .leading, spacing: 1) { Text(appName).perchFont(.callout, .semibold); Text(bundleID).perchFont(.caption).foregroundStyle(.secondary) } }
+                if bundleID.isEmpty { Text("No app chosen").perchFont(.callout).foregroundStyle(.perchSecondary) }
+                else { VStack(alignment: .leading, spacing: 1) { Text(appName).perchFont(.callout, .semibold); Text(bundleID).perchFont(.caption).foregroundStyle(.perchSecondary) } }
             }
             if let problem { Text(problem).perchFont(.caption).foregroundStyle(.orange) }
             if alreadyThere {
                 Label("This workspace already has \(appName). Adding it again makes a second item; give each a window title to look for so they do not fight over one window.", systemImage: "info.circle")
-                    .perchFont(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
             Picker("Layout", selection: $placeID) {
                 Text("Just open it, do not place it").tag(Self.justOpen)

@@ -123,3 +123,8 @@ first 8 characters of the id, and "Macro not found: <8 characters>".
 * **The runner** (optional): set `Perch.Macros.MacroActions.Runner = new MyRunner()` where `MyRunner : IMacroActionRunner` calls the app's
   `ActionRunner.Run(plan)`, so `action` steps use exactly the plain-binding code. If it is not set, a built-in copy is used (the same
   set of plans the Pointer feature's gesture runner handles, minus `shell`).
+
+
+## Deleting and ordering (the design pass)
+
+Deleting a macro acts at once and a toast offers Undo for ten seconds; Undo puts the whole macro list back as it was (a binding that played the macro was never changed, so it works again). A macro's steps are put in order by dragging the handle at the left of a step (or `Alt+Up` and `Alt+Down` on it); the arrow buttons are gone. The keyboard macros page (the keyboard's own macros, written on Save) does the same with its steps; nothing is sent to the keyboard until Save, which still asks when it would send other macros again. Under 780 pixels a step's fields drop under its type.

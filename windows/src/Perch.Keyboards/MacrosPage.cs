@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 using Perch.Keyboards.Core;
 using Perch.Platform;
 using Perch.Platform.Features;
@@ -130,7 +131,7 @@ internal sealed class MacrosPage : BoardPage
             // Plain text blocks, so the text takes its colour from the button (readable on the accent colour when this slot is chosen).
             var content = new StackPanel { MinWidth = 92 };
             content.Children.Add(new TextBlock { Text = $"M{i}", FontSize = 14, FontWeight = FontWeights.SemiBold });
-            content.Children.Add(new TextBlock { Text = Summary(i) + (uses > 0 ? $" · {uses} key{(uses == 1 ? "" : "s")}" : ""), FontSize = 11, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 150 });
+            content.Children.Add(new TextBlock { Text = Summary(i) + (uses > 0 ? $" · {uses} key{(uses == 1 ? "" : "s")}" : ""), FontSize = 12, Opacity = 0.8, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 150 });
             var b = new Button
             {
                 Content = content, HorizontalContentAlignment = HorizontalAlignment.Left,
@@ -181,7 +182,11 @@ internal sealed class MacrosPage : BoardPage
         if (steps.Count == 0)
             stack.Children.Add(Ui.Text("Nothing here yet. Add a step, or press Record and type what you want it to do.", 13, secondary: true).WithMargin(0, 18, 0, 18));
         else
-            for (var i = 0; i < steps.Count; i++) stack.Children.Add(StepRow(i));
+        {
+            // Drag the handle on a step to put the steps in order. The drafts change once, when the step is let go; the page is drawn again after it has settled.
+            var column = new ReorderableColumn<MacroAction>(steps.ToList(), a => StepRow(a), StepName, (from, to) => MoveStep(from, to), dividers: false);
+            stack.Children.Add(column);
+        }
 
         var actions = new WrapPanel { Margin = new Thickness(0, 14, 0, 0) };
         var save = Ui.ButtonFor("Save to keyboard", Save, SymbolRegular.Send24, accent: true);
@@ -220,11 +225,31 @@ internal sealed class MacrosPage : BoardPage
         return button;
     }
 
-    private FrameworkElement StepRow(int index)
+    private static string StepName(MacroAction a) => a.Kind switch
+    {
+        MacroKind.Text => "Type text step", MacroKind.Tap => "Press a key step", MacroKind.Down => "Hold a key step", MacroKind.Up => "Let a key go step", MacroKind.Delay => "Wait step", _ => "step",
+    };
+
+    private DispatcherTimer? settleTimer;
+
+    /// <summary>A step was dropped somewhere else: one change to the draft, then the page is drawn again once the row has settled so every row knows its new place.</summary>
+    private void MoveStep(int from, int to)
     {
         var steps = drafts[selected];
-        var action = steps[index];
-        var grid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+        if (from < 0 || from >= steps.Count || to < 0 || to >= steps.Count || from == to) return;
+        var moved = steps[from];
+        steps.RemoveAt(from); steps.Insert(to, moved);
+        settleTimer?.Stop();
+        settleTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(420) };
+        settleTimer.Tick += (_, _) => { settleTimer?.Stop(); Redraw(); };
+        settleTimer.Start();
+    }
+
+    private FrameworkElement StepRow(MacroAction action)
+    {
+        var steps = drafts[selected];
+        var index = steps.IndexOf(action);
+        var grid = new Grid { Margin = new Thickness(0, 4, 0, 4) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -236,20 +261,19 @@ internal sealed class MacrosPage : BoardPage
         Grid.SetColumn(content, 1);
         grid.Children.Add(content);
 
+        // Moving a step is by its handle (drag, Alt+Up and Alt+Down, or its menu); there are no arrow buttons.
         var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        tools.Children.Add(Tool("Up", index > 0, () => Swap(index, index - 1)));
-        tools.Children.Add(Tool("Down", index < steps.Count - 1, () => Swap(index, index + 1)));
-        tools.Children.Add(Tool("Remove", true, () => { steps.RemoveAt(index); Redraw(); }));
+        tools.Children.Add(Tool("Remove", true, () =>
+        {
+            // A step edited in place has been replaced by a new object, so the old one may not be found: its place when the page was drawn is the fallback.
+            var at = steps.IndexOf(action);
+            if (at < 0) at = index;
+            if (at >= 0 && at < steps.Count) steps.RemoveAt(at);
+            Redraw();
+        }));
         Grid.SetColumn(tools, 2);
         grid.Children.Add(tools);
         return grid;
-    }
-
-    private void Swap(int a, int b)
-    {
-        var steps = drafts[selected];
-        (steps[a], steps[b]) = (steps[b], steps[a]);
-        Redraw();
     }
 
     private static Button Tool(string text, bool enabled, Action click)

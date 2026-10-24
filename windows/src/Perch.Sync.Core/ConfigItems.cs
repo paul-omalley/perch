@@ -59,6 +59,8 @@ public static class ConfigItems
         new("workspaces", "Workspaces", Kind: JsonValueKind.Array),
         // The Mac's global/zoomTools (Zoom, Draw and the break timer; docs/zoomit.md).
         new("zoomTools", "Zoom and Draw"),
+        // The Mac's global/home: which quick actions Home shows, in order ({ "quickActions": [...] }; docs/home-design.md).
+        new("home", "Home (quick actions)"),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

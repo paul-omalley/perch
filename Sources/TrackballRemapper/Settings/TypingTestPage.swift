@@ -280,11 +280,11 @@ struct TypingTestPage: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 22) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Time").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("Time").perchFont(.caption).foregroundStyle(.perchSecondary)
                     limitPicker([.seconds15, .seconds30, .seconds60, .seconds120], suffix: "s")
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Words").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("Words").perchFont(.caption).foregroundStyle(.perchSecondary)
                     limitPicker([.words10, .words25, .words50, .words100], suffix: "")
                 }
                 Spacer()
@@ -315,7 +315,7 @@ struct TypingTestPage: View {
                         .background(on ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
                         .foregroundStyle(on ? Color.white : Color.primary)
                 }
-                .buttonStyle(.plain)
+                .perchPress(radius: 7)
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -342,16 +342,16 @@ struct TypingTestPage: View {
                 if !focused {
                     Button { focusToken += 1 } label: {
                         Label("Click here to start typing", systemImage: "cursorarrow.click").perchFont(.headline)
-                            .padding(.horizontal, 14).padding(.vertical, 8).background(.thinMaterial, in: Capsule())
+                            .padding(.horizontal, 14).padding(.vertical, 8).perchMaterial(.thinMaterial, in: Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .perchPress(radius: 18)
                     .frame(maxWidth: .infinity, minHeight: 130)
                 }
             }
             .contentShape(Rectangle())
             .onTapGesture { focusToken += 1 }
             Text(model.phase == .ready ? "The clock starts with your first key. Backspace fixes a slip, Esc or Tab starts a new text." : "Esc or Tab starts a new text.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
         .padding(16).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
     }
@@ -379,7 +379,7 @@ struct TypingTestPage: View {
 
     private func stat(_ title: String, _ value: String, big: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).perchFont(.caption).foregroundStyle(.secondary)
+            Text(title).perchFont(.caption).foregroundStyle(.perchSecondary)
             Text(value).font(.system(size: big ? 30 : 17, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1)
         }
     }
@@ -390,11 +390,11 @@ struct TypingTestPage: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 36) {
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("WPM").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("WPM").perchFont(.caption).foregroundStyle(.perchSecondary)
                     Text(String(format: "%.0f", r.wpm)).font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
                 }
                 VStack(alignment: .leading, spacing: 0) {
-                    Text("Accuracy").perchFont(.caption).foregroundStyle(.secondary)
+                    Text("Accuracy").perchFont(.caption).foregroundStyle(.perchSecondary)
                     Text(String(format: "%.1f%%", r.accuracy)).font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
                 }
                 Spacer()
@@ -412,14 +412,14 @@ struct TypingTestPage: View {
                 Text("Keys you missed").perchFont(.headline)
                 let worst = r.worstKeys
                 if worst.isEmpty {
-                    Text("None. A clean run.").foregroundStyle(.secondary)
+                    Text("None. A clean run.").foregroundStyle(.perchSecondary)
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 8) {
                         ForEach(Array(worst.prefix(16).enumerated()), id: \.offset) { _, k in
                             HStack(spacing: 8) {
                                 Text(k.key == " " ? "space" : String(k.key)).font(.system(size: 15, weight: .semibold, design: .monospaced)).frame(minWidth: 40)
                                     .padding(.vertical, 3).padding(.horizontal, 6).background(Color.red.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
-                                Text("\(k.errors) missed of \(k.strokes)").monospacedDigit().foregroundStyle(.secondary)
+                                Text("\(k.errors) missed of \(k.strokes)").monospacedDigit().foregroundStyle(.perchSecondary)
                             }
                         }
                     }
@@ -435,7 +435,7 @@ struct TypingTestPage: View {
         VStack(spacing: 6) {
             TypingKeyboard(next: model.phase == .finished ? nil : model.nextCharacter, errors: model.phase == .finished ? (model.result?.errorsByKey ?? [:]) : [:])
             if model.phase == .finished, model.result?.worstKeys.isEmpty == false {
-                Text("Keys you missed are shaded red.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Keys you missed are shaded red.").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         .padding(14).frame(maxWidth: .infinity).perchCardSurface()
@@ -449,13 +449,13 @@ struct TypingTestPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("History").perchFont(.headline)
-                Text("last \(TypingStore.maxHistory) tests").perchFont(.caption).foregroundStyle(.secondary)
+                Text("last \(TypingStore.maxHistory) tests").perchFont(.caption).foregroundStyle(.perchSecondary)
                 Spacer()
                 if all.count > 8 { Button(showAllHistory ? "Show fewer" : "Show all \(all.count)") { showAllHistory.toggle() } }
                 if !all.isEmpty { Button("Clear history") { model.clearHistory() } }
             }
             if all.isEmpty {
-                Text("Finished tests are listed here with their date, mode, words a minute and accuracy.").foregroundStyle(.secondary)
+                Text("Finished tests are listed here with their date, mode, words a minute and accuracy.").foregroundStyle(.perchSecondary)
             } else {
                 HStack {
                     Text("When").frame(width: 150, alignment: .leading)
@@ -463,7 +463,7 @@ struct TypingTestPage: View {
                     Text("WPM").frame(width: 60, alignment: .trailing)
                     Text("Accuracy").frame(width: 80, alignment: .trailing)
                 }
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
                 ForEach(shown) { e in
                     HStack {
                         Text(e.when.formatted(date: .abbreviated, time: .shortened)).frame(width: 150, alignment: .leading)
@@ -481,7 +481,7 @@ struct TypingTestPage: View {
     private var privacyNote: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Perch only sees keys typed in this window while the test has focus. It never records what you type: only the result numbers and how often each key was missed are saved, on this Mac, in the typing-history file in Perch's data folder. The adaptive mode uses those counts.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             if let note = model.loadNote { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.caption) }
             if !model.store.errors.isEmpty { Button("Forget the key counts") { model.clearKeyCounts() }.perchFont(.caption) }
         }

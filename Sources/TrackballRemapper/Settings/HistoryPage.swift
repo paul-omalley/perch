@@ -32,10 +32,10 @@ struct HistoryPage: View {
                     Button("Save a Snapshot…") { saveByHand() }.disabled(current == nil)
                 }
                 Text("Perch keeps a copy of \(kind.title)'s settings when it starts, before your first change and after you stop changing things. Pick one to see what is different from now, and put it back if you want. Everything stays on this Mac.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
                 if snapshots.isEmpty {
                     Label("Nothing has been saved yet. The first snapshot appears a few seconds after \(kind.title) connects.", systemImage: "clock.arrow.circlepath")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.perchSecondary)
                 } else {
                     VStack(spacing: 0) {
                         ForEach(snapshots) { snapshot in
@@ -63,19 +63,19 @@ struct HistoryPage: View {
         let count = current == nil ? nil : changes(from: snapshot).count
         return Button { selectedID = selectedID == snapshot.id ? nil : snapshot.id; report = nil } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol(snapshot.reason)).frame(width: 22).foregroundStyle(snapshot.reason.isPinned ? Color.accentColor : .secondary)
+                Image(systemName: symbol(snapshot.reason)).frame(width: 22).foregroundStyle(snapshot.reason.isPinned ? Color.accentColor : .perchSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(snapshot.date.formatted(date: .abbreviated, time: .shortened)).fontWeight(.medium)
-                    Text([snapshot.reason.title, snapshot.note].compactMap { $0 }.joined(separator: " · ")).perchFont(.caption).foregroundStyle(.secondary)
+                    Text([snapshot.reason.title, snapshot.note].compactMap { $0 }.joined(separator: " · ")).perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
                 Spacer()
-                if let count { Text(count == 0 ? "Same as now" : "\(count) different").perchFont(.caption).foregroundStyle(.secondary) }
+                if let count { Text(count == 0 ? "Same as now" : "\(count) different").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
             .background(snapshot.id == selectedID ? Color.accentColor.opacity(0.12) : .clear)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .perchPress(radius: 0, scale: false)
     }
 
     private func symbol(_ reason: DeviceSnapshot.Reason) -> String {
@@ -95,16 +95,16 @@ struct HistoryPage: View {
             Text(snapshot.date.formatted(date: .complete, time: .shortened)).perchFont(.headline)
             if current == nil {
                 Text(kind.isKeyboard ? "Plug the keyboard in by cable to compare this with how it is now and to restore it." : "Nothing to compare with yet.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.perchSecondary)
             } else if list.isEmpty {
-                Text("Exactly how \(kind.title) is now.").foregroundStyle(.secondary)
+                Text("Exactly how \(kind.title) is now.").foregroundStyle(.perchSecondary)
             } else {
-                Text("Restoring this would change:").foregroundStyle(.secondary)
+                Text("Restoring this would change:").foregroundStyle(.perchSecondary)
                 ForEach(grouped.keys.sorted(), id: \.self) { area in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(area).perchFont(.caption).foregroundStyle(.secondary)
+                        Text(area).perchFont(.caption).foregroundStyle(.perchSecondary)
                         ForEach((grouped[area] ?? []).prefix(60)) { Text($0.text).font(.callout) }
-                        if (grouped[area]?.count ?? 0) > 60 { Text("and \((grouped[area]?.count ?? 0) - 60) more").perchFont(.caption).foregroundStyle(.secondary) }
+                        if (grouped[area]?.count ?? 0) > 60 { Text("and \((grouped[area]?.count ?? 0) - 60) more").perchFont(.caption).foregroundStyle(.perchSecondary) }
                     }
                 }
             }
@@ -123,7 +123,7 @@ struct HistoryPage: View {
         VStack(alignment: .leading, spacing: 6) {
             Label(r.summary, systemImage: r.failure == nil && r.remaining.isEmpty ? "checkmark.seal" : "exclamationmark.triangle")
                 .foregroundStyle(r.failure == nil && r.remaining.isEmpty ? Color.green : Color.orange)
-            ForEach(r.remaining.prefix(20)) { Text($0.text).font(.callout).foregroundStyle(.secondary) }
+            ForEach(r.remaining.prefix(20)) { Text($0.text).font(.callout).foregroundStyle(.perchSecondary) }
         }
     }
 

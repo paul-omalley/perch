@@ -11,13 +11,16 @@ using Wpf.Ui.Controls;
 namespace Perch.Pointer.Pages;
 
 /// <summary>
-/// Pointer tools (the Mac's Pointer tools page): Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump. One setting for the whole PC,
+/// Pointer tools (the Mac's Pointer tools page): Cursor Wrap, Auto Hide Cursor, Find my pointer (the double-tap spotlight) and Mouse Jump. One setting for the whole PC,
 /// shared with the Mac. All four are off until they are turned on.
 /// </summary>
 internal sealed class PointerToolsPage : PointerPageBase
 {
     private readonly StackPanel container = new();
     private PointerToolsSettings local = new();
+    private FindMyPointerPreview? preview;
+    protected override string DockCaption => "Find my pointer";
+    protected override double DockHeight => 190;
     private readonly Dispatcher ui = System.Windows.Application.Current.Dispatcher;
     private Action? unsubscribe;
     private DispatcherTimer? problemTimer;
@@ -27,13 +30,16 @@ internal sealed class PointerToolsPage : PointerPageBase
     public override string Title => "Pointer tools";
     public override SymbolRegular Icon => SymbolRegular.CursorClick24;
     public override int Order => 37;
-    public override string? Subtitle => "Wrap the pointer around the screen edges, hide it while you type, spotlight it, and jump it between displays. All are off until you turn them on.";
+    public override string? Subtitle => "Wrap the pointer around the screen edges, hide it while you type, find it with a circle of light, and jump it between displays. All are off until you turn them on.";
     protected override bool IsShared => true;
 
     private static readonly SpotlightKey[] Keys = { SpotlightKey.Control, SpotlightKey.Option, SpotlightKey.Shift, SpotlightKey.Command };
 
     protected override IEnumerable<UIElement> Body()
     {
+        preview = new FindMyPointerPreview();
+        preview.Configure(PointerConfig.PointerTools(Host.Config));
+        Dock = preview;
         Rebuild();
         unsubscribe?.Invoke();
         // Something else switched a tool on or off (the tray menu, Home, a button or automation): show it. Not for this page's own saves, which would rebuild it under a slider being dragged.
@@ -67,6 +73,7 @@ internal sealed class PointerToolsPage : PointerPageBase
     private void T(Action<PointerToolsSettings> change, bool rebuild = false)
     {
         change(local);
+        preview?.Configure(local);
         Edit(c => PointerConfig.UpdatePointerTools(c, change));
         if (rebuild) Rebuild();
     }
@@ -77,7 +84,7 @@ internal sealed class PointerToolsPage : PointerPageBase
         var s = local;
 
         // Cursor Wrap
-        var wrap = new List<UIElement> { Ui.ToggleRow("Wrap the pointer around the edges of the screens", null, s.WrapEnabled, v => T(x => x.WrapEnabled = v, rebuild: true)) };
+        var wrap = new List<UIElement> { Ui.ToggleRow("Cursor Wrap", "Wrap the pointer around the edges of the screens.", s.WrapEnabled, v => T(x => x.WrapEnabled = v, rebuild: true)).Anchor("wrap.toggle") };
         if (s.WrapEnabled)
         {
             wrap.Add(Ui.ToggleRow("Left and right", null, s.WrapHorizontal, v => T(x => x.WrapHorizontal = v)));
@@ -89,30 +96,30 @@ internal sealed class PointerToolsPage : PointerPageBase
         yield return Ui.Section("Cursor Wrap", null, wrap.ToArray());
 
         // Auto Hide Cursor
-        var hide = new List<UIElement> { Ui.ToggleRow("Hide the pointer when it is not moving", null, s.HideEnabled, v => T(x => x.HideEnabled = v, rebuild: true)) };
+        var hide = new List<UIElement> { Ui.ToggleRow("Auto Hide Cursor", "Hide the pointer when it is not moving.", s.HideEnabled, v => T(x => x.HideEnabled = v, rebuild: true)).Anchor("autohide.toggle") };
         if (s.HideEnabled)
         {
-            hide.Add(PageRows.Slider("Hide after", null, 1, 30, Math.Clamp(s.HideAfterSeconds, 1, 30), v => T(x => x.HideAfterSeconds = Math.Round(v * 2) / 2), v => $"{v:0.0} s", 0.5));
+            hide.Add(PageRows.Slider("Auto Hide delay", "Hide the pointer after it has rested this long.", 1, 30, Math.Clamp(s.HideAfterSeconds, 1, 30), v => T(x => x.HideAfterSeconds = Math.Round(v * 2) / 2), v => $"{v:0.0} s", 0.5).Anchor("autohide.delay"));
             hide.Add(Ui.ToggleRow("Hide it as soon as I type", null, s.HideWhileTyping, v => T(x => x.HideWhileTyping = v)));
         }
         hide.Add(Ui.Caption("Moving the pointer or pressing a button brings it back. The pointer always comes back if Perch quits, and the next time Perch starts if it was closed unexpectedly. Programs that draw their own pointer (some games and drawing tools) still show it."));
         yield return Ui.Section("Auto Hide Cursor", null, hide.ToArray());
 
-        // Spotlight
-        var spot = new List<UIElement> { Ui.ToggleRow("Tap a key twice to spotlight the pointer", null, s.SpotlightEnabled, v => T(x => x.SpotlightEnabled = v, rebuild: true)) };
+        // Find my pointer (the double-tap spotlight; its settings and command ids keep the name "spotlight")
+        var spot = new List<UIElement> { Ui.ToggleRow("Find my pointer", "Tap a key twice and the screen dims except a circle round the pointer.", s.SpotlightEnabled, v => T(x => x.SpotlightEnabled = v, rebuild: true)).Anchor("find.toggle") };
         if (s.SpotlightEnabled)
         {
             spot.Add(Ui.ComboRow("Key", "Alt is Option on a Mac, and the Windows key is Command.", Keys, Math.Max(Array.IndexOf(Keys, s.SpotlightKey), 0), k => k.WindowsTitle(), k => T(x => x.SpotlightKey = k), 200));
-            spot.Add(PageRows.Slider("Circle size", null, 60, 400, Math.Clamp(s.SpotlightRadius, 60, 400), v => T(x => x.SpotlightRadius = Math.Round(v / 10) * 10), v => $"{v:0} px", 10));
-            spot.Add(PageRows.Slider("How dark", null, 10, 95, Math.Round(Math.Clamp(s.SpotlightDim, 0.1, 0.95) * 100), v => T(x => x.SpotlightDim = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5));
+            spot.Add(PageRows.Slider("Circle size", null, 60, 400, Math.Clamp(s.SpotlightRadius, 60, 400), v => T(x => x.SpotlightRadius = Math.Round(v / 10) * 10), v => $"{v:0} px", 10).Anchor("find.size"));
+            spot.Add(PageRows.Slider("How dark", null, 10, 95, Math.Round(Math.Clamp(s.SpotlightDim, 0.1, 0.95) * 100), v => T(x => x.SpotlightDim = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5).Anchor("find.dark"));
             spot.Add(PageRows.Slider("Fade away after", null, 0, 20, Math.Clamp(s.SpotlightFadeSeconds, 0, 20), v => T(x => x.SpotlightFadeSeconds = Math.Round(v)), v => v < 0.5 ? "Click or Esc" : $"{v:0} s", 1));
         }
         spot.Add(Ui.Row("Try it", "The screen dims except a circle around the pointer, which follows it until you click, press Esc or tap again.",
             Ui.ButtonFor("Try it", () => PointerFeature.ShowSpotlight())));
-        yield return Ui.Section("Spotlight", null, spot.ToArray());
+        yield return Ui.Section("Find my pointer", null, spot.ToArray());
 
         // Mouse Jump
-        var jumpRows = new List<UIElement> { Ui.ToggleRow("Jump the pointer from a map of your displays", null, s.JumpEnabled, v => T(x => x.JumpEnabled = v, rebuild: true)) };
+        var jumpRows = new List<UIElement> { Ui.ToggleRow("Mouse Jump", "Jump the pointer from a map of your displays.", s.JumpEnabled, v => T(x => x.JumpEnabled = v, rebuild: true)).Anchor("jump.toggle") };
         if (s.JumpEnabled)
         {
             problemHost = new StackPanel();

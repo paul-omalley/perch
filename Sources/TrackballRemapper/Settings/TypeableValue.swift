@@ -47,13 +47,13 @@ struct TypeableValue: View {
                 Button(action: begin) {
                     Text(display)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.perchSecondary)
                         .lineLimit(1)
                         .padding(.horizontal, 6)
                         .frame(minWidth: width ?? 44, maxWidth: width, minHeight: Self.height, maxHeight: Self.height, alignment: .trailing)
                         .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
                 }
-                .buttonStyle(.plain)
+                .perchPress(radius: 6)
                 .help("Click to type a number (\(rangeText))")
                 .accessibilityLabel("\(title), \(display)")
                 .accessibilityValue(display)
@@ -82,7 +82,7 @@ struct TypeableValue: View {
         HStack(spacing: 3) {
             ValueTextField(text: $typed, label: "\(title), type a value from \(rangeText)", onCommit: commit, onCancel: { editing = false })
                 .frame(height: 18)
-            if !shownUnit.isEmpty { Text(shownUnit).foregroundStyle(.tertiary).lineLimit(1).fixedSize() }
+            if !shownUnit.isEmpty { Text(shownUnit).foregroundStyle(.perchTertiary).lineLimit(1).fixedSize() }
         }
         .padding(.horizontal, 6)
         .frame(width: width ?? 92, height: Self.height)
@@ -98,7 +98,7 @@ struct TypeableValue: View {
                 .foregroundStyle(.orange)
                 .lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 1)
-                .background(.regularMaterial, in: Capsule())
+                .perchMaterial(.regularMaterial, in: Capsule())
                 .fixedSize()
                 .frame(width: 0, alignment: .trailing)      // zero wide, trailing edge at the value: the note grows leftwards
                 .offset(x: -6)
@@ -120,7 +120,10 @@ struct TypeableValue: View {
         guard let number = NumberEntry.parse(typed) else { return }
         let result = NumberEntry.apply(number, range: range, step: step)
         if abs(result.value - value) > 1e-9 { onCommit(result.value) }
-        if let message = result.note { showNote(message, for: result.value) }
+        if let message = result.note {
+            showNote(message, for: result.value)
+            Haptics.fire(.snapToStep)       // what was typed had to move to the nearest value the slider allows
+        }
     }
 
     private func showNote(_ message: String, for resulting: Double) {

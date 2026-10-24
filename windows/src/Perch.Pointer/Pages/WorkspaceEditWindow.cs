@@ -161,13 +161,6 @@ internal sealed class WorkspaceEditWindow : FluentWindow
         var choices = boxes.Select(b => (b.Row, b.Box.IsChecked == true)).ToList();
         if (Redesign)
         {
-            var removing = WorkspaceMerge.RemovalsOf(choices);
-            if (removing > 0)
-            {
-                var answer = System.Windows.MessageBox.Show(this, $"Take {removing} app{(removing == 1 ? "" : "s")} out of \"{workspace.Name}\"? This only removes {(removing == 1 ? "it" : "them")} from the saved layout. No app or window is closed.",
-                    "Remove from workspace", System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
-                if (answer != System.Windows.MessageBoxResult.Yes) return;
-            }
             NewName = nameBox.Text;
         }
         else if (!choices.Any(c => c.Item2)) { Say("Tick at least one window to add."); return; }

@@ -86,7 +86,7 @@ enum PresentingPage {
     var title: String {
         switch self {
         case .keepAwake: return "Keep Awake"
-        case .desktop: return "Desktop"
+        case .desktop: return "Hide Desktop and Focus Dim"
         case .mirror: return "Mirror"
         case .pointerTools: return "Pointer tools"
         case .alwaysOnTop: return "Always On Top"
@@ -96,9 +96,41 @@ enum PresentingPage {
     }
 }
 
+/// The screen showing in the content pane. A device's own pages are all one screen (switching between them is a tab change, not a trip).
+enum NavScreen: Hashable {
+    case home
+    case hub(HomeHub)
+    case device(DeviceKind)
+    case presenting(PresentingPage)
+    case effects, pointer, wheel, macros, backup, keystrokes, automation, keyTester, typingTest, perchSettings
+
+    /// What a back button that leads here says.
+    var title: String {
+        switch self {
+        case .home: return "Home"
+        case .hub(let h): return h.title
+        case .device(let k): return k.title
+        case .presenting(let p): return p.title
+        case .effects: return "Effects"
+        case .pointer: return "Pointer Speed"
+        case .wheel: return "Wheel & Scrolling"
+        case .macros: return "Macros"
+        case .backup: return "Backup & Sync"
+        case .keystrokes: return "Keystrokes"
+        case .automation: return "Automation"
+        case .keyTester: return "Key Tester"
+        case .typingTest: return "Typing Test"
+        case .perchSettings: return "Perch Settings"
+        }
+    }
+}
+
 /// Where the window is, shared by the sidebar, the content pane and the inspector (three separate
-/// native panes). The window opens on Home, a gallery of your devices with nothing else. Choosing
-/// one opens its workspace; Home always brings you back.
+/// native panes). The window opens on Home, with the quick actions and the three hubs. Choosing
+/// one opens it; the back button on every page, Command-[ and the house in the toolbar lead back.
+///
+/// Every move to a new screen records the one it left on a back stack (`NavigationBackStack`), so Back returns to where you were rather than
+/// to a fixed parent, and the button can say where that is ("Presenting", "Home", "Your devices").
 final class SettingsNavigation: ObservableObject {
     /// Only changed by the screenshot test flags.
     static var initialDevice: DeviceKind?
@@ -111,10 +143,21 @@ final class SettingsNavigation: ObservableObject {
     static var initialKeyTester = false
     static var initialTypingTest = false
     static var initialPresenting: PresentingPage?
+    static var initialPointer = false
+    static var initialWheel = false
+    static var initialAutomation = false
+    static var initialEffects = false
+
+    /// The window that is showing this navigation, so the menu commands (Back, Go to Home, the hubs) can reach it.
+    nonisolated(unsafe) static weak var current: SettingsNavigation?
 
     /// The device whose workspace is open, or nil for Home.
     @Published var device: DeviceKind? = SettingsNavigation.initialDevice
-    @Published var page: SettingsPage = SettingsNavigation.initialPage
+    @Published var page: SettingsPage = SettingsNavigation.initialPage {
+        didSet { if let device { lastPages[device] = page } }
+    }
+    /// The page each device was on, so coming back to a device (Back from a shared page opened from its Effects page) returns to the same page.
+    private var lastPages: [DeviceKind: SettingsPage] = [:]
     /// Perch's own settings (permissions, appearance, startup), opened from Home.
     @Published var showingGeneral = SettingsNavigation.initialGeneral
     /// Backup & Sync, opened from Home. It sits inside the "general" area, so the sidebar stays folded away.
@@ -122,15 +165,15 @@ final class SettingsNavigation: ObservableObject {
     /// Macros, opened from Home. Like Backup & Sync, it belongs to Perch as a whole rather than to one device.
     @Published var showingMacros = SettingsNavigation.initialMacros
     /// The cursor ring and its magnifier, opened from Home. Like Macros, it belongs to Perch as a whole.
-    @Published var showingEffects = false
+    @Published var showingEffects = SettingsNavigation.initialEffects
     /// The slow pointer and scroll mode every device starts from, opened from Home.
-    @Published var showingPointer = false
+    @Published var showingPointer = SettingsNavigation.initialPointer
     /// The wheel direction, smooth scrolling and ball scrolling every device starts from, opened from Home.
-    @Published var showingWheel = false
+    @Published var showingWheel = SettingsNavigation.initialWheel
     /// Keystrokes (key caps and keyboard sounds), opened from Home.
     @Published var showingKeystrokes = SettingsNavigation.initialKeystrokes
     /// Automation (the control server, links and the perch tool), opened from Home.
-    @Published var showingAutomation = false
+    @Published var showingAutomation = SettingsNavigation.initialAutomation
     /// The key tester (any keyboard, through macOS) and the typing test, opened from Shared settings.
     @Published var showingKeyTester = SettingsNavigation.initialKeyTester
     @Published var showingTypingTest = SettingsNavigation.initialTypingTest
@@ -139,26 +182,74 @@ final class SettingsNavigation: ObservableObject {
     @Published var selected = Trigger(.hidBit, 3)
     /// Which of the three Home hubs is open (Presenting, Shared settings, Your devices), or nil for Home itself.
     @Published var hub: HomeHub? = SettingsNavigation.initialHub
+    /// Whether the search palette (Command-K) is showing over the window.
+    @Published var paletteOpen = HomeDemo.openSearch
+    /// Where Back goes, newest last.
+    @Published private(set) var backStack = NavigationBackStack<NavScreen>()
+    /// Which way the last move went, read while the screens slide so the one leaving and the one arriving agree (see `PageTransition`).
+    let direction = NavDirection()
 
-    /// What the way-back button on a page says: the hub it came from, or Home.
-    var homeTitle: String { hub?.title ?? "Home" }
-    var homeSymbol: String { hub == nil ? "house" : "chevron.left" }
+    /// The screen showing now.
+    var screen: NavScreen {
+        if let presentingPage { return .presenting(presentingPage) }
+        if showingKeyTester { return .keyTester }
+        if showingTypingTest { return .typingTest }
+        if showingAutomation { return .automation }
+        if showingKeystrokes { return .keystrokes }
+        if showingWheel { return .wheel }
+        if showingPointer { return .pointer }
+        if showingEffects { return .effects }
+        if showingMacros { return .macros }
+        if showingBackup { return .backup }
+        if showingGeneral { return .perchSettings }
+        if let device { return .device(device) }
+        if let hub { return .hub(hub) }
+        return .home
+    }
 
+    /// Where Back goes now: the screen you came from, or, with no history (the window was opened straight onto a page), the hub it belongs to or Home.
+    var backTarget: NavScreen {
+        if let top = backStack.top { return top }
+        if case .hub = screen { return .home }
+        if case .home = screen { return .home }
+        return hub.map { .hub($0) } ?? .home
+    }
+
+    /// What the back button on a page says.
+    var backTitle: String { backTarget.title }
+    var canGoBack: Bool { screen != .home }
     var isHome: Bool { device == nil && !showingGeneral }
+    /// Home itself, not a hub.
+    var isRootHome: Bool { screen == .home }
+
+    // MARK: Moving
+
+    private var restoring = false
+
+    /// Runs a move to another screen and, if it went somewhere new, remembers where it came from.
+    private func move(forward: Bool = true, _ change: () -> Void) {
+        let before = screen
+        direction.forward = forward
+        change()
+        if !restoring, screen != before { backStack.push(before) }
+    }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
     private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false) {
-        showingAutomation = automation
-        showingKeyTester = keyTester
-        showingTypingTest = typingTest
-        showingKeystrokes = keystrokes
-        presentingPage = presenting
-        showingEffects = effects
-        showingPointer = pointer
-        showingWheel = wheel
-        showingMacros = macros
-        showingBackup = backup
-        showingGeneral = true
+        move {
+            device = nil
+            showingAutomation = automation
+            showingKeyTester = keyTester
+            showingTypingTest = typingTest
+            showingKeystrokes = keystrokes
+            presentingPage = presenting
+            showingEffects = effects
+            showingPointer = pointer
+            showingWheel = wheel
+            showingMacros = macros
+            showingBackup = backup
+            showingGeneral = true
+        }
     }
 
     func openBackup() { openGeneralPage(backup: true) }
@@ -171,33 +262,43 @@ final class SettingsNavigation: ObservableObject {
     func openKeyTester() { openGeneralPage(keyTester: true) }
     func openTypingTest() { openGeneralPage(typingTest: true) }
     func openPresenting(_ page: PresentingPage) { openGeneralPage(presenting: page) }
+    /// Perch's own settings (permissions, appearance, startup).
+    func openPerchSettings() { openGeneralPage() }
 
     func open(_ kind: DeviceKind) {
-        showingBackup = false
-        showingMacros = false
-        showingEffects = false
-        showingPointer = false
-        showingWheel = false
-        showingKeystrokes = false
-        showingAutomation = false
-        showingKeyTester = false
-        showingTypingTest = false
-        presentingPage = nil
-        showingGeneral = false
-        page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
-        selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
-        device = kind
+        move {
+            clearGeneral()
+            page = kind.isKeyboard ? .keys : (kind.isTrackpad ? .trackpad : .settings)
+            selected = DeviceLayout.layout(for: kind).controls.first?.trigger ?? Trigger(.hidBit, 0)
+            device = kind
+        }
     }
 
     /// Open one of the three hubs from Home.
-    func openHub(_ h: HomeHub) { goHome(); hub = h }
+    func openHub(_ h: HomeHub) { move { clearScreens(); hub = h } }
 
-    /// All the way back to Home (the three hubs), from anywhere.
-    func goLanding() { goHome(); hub = nil }
+    /// All the way to Home (the quick actions and the three hubs), from anywhere. The screen it leaves goes on the back stack.
+    func goLanding() { move(forward: false) { clearScreens(); hub = nil } }
 
-    func goHome() {
-        device = nil
-        presentingPage = nil
+    /// One step back: to the screen you came from.
+    func back() {
+        let target = backStack.pop() ?? backTarget
+        restoring = true
+        defer { restoring = false }
+        move(forward: false) { show(target) }
+    }
+
+    /// Kept for the callers that say "go home" meaning "leave this page": it is Back.
+    func goHome() { back() }
+    var homeTitle: String { backTitle }
+
+    /// Opens the Presenting, Shared settings or Your devices hub (Command-Option-1, 2, 3).
+    func openHubByNumber(_ n: Int) {
+        let hubs: [HomeHub] = [.presenting, .shared, .devices]
+        if hubs.indices.contains(n - 1) { openHub(hubs[n - 1]) }
+    }
+
+    private func clearGeneral() {
         showingBackup = false
         showingMacros = false
         showingEffects = false
@@ -207,8 +308,59 @@ final class SettingsNavigation: ObservableObject {
         showingAutomation = false
         showingKeyTester = false
         showingTypingTest = false
+        presentingPage = nil
         showingGeneral = false
     }
+
+    private func clearScreens() {
+        device = nil
+        clearGeneral()
+    }
+
+    /// Puts the window on a screen without recording anything (Back uses it).
+    private func show(_ screen: NavScreen) {
+        switch screen {
+        case .home: clearScreens(); hub = nil
+        case .hub(let h): clearScreens(); hub = h
+        case .device(let k):
+            let keepPage = device == k
+            clearGeneral()
+            device = k
+            if !keepPage { page = lastPages[k] ?? (k.isKeyboard ? .keys : (k.isTrackpad ? .trackpad : .settings)) }
+        case .presenting(let p): openGeneralPageUnrecorded(presenting: p)
+        case .effects: openGeneralPageUnrecorded(effects: true)
+        case .pointer: openGeneralPageUnrecorded(pointer: true)
+        case .wheel: openGeneralPageUnrecorded(wheel: true)
+        case .macros: openGeneralPageUnrecorded(macros: true)
+        case .backup: openGeneralPageUnrecorded(backup: true)
+        case .keystrokes: openGeneralPageUnrecorded(keystrokes: true)
+        case .automation: openGeneralPageUnrecorded(automation: true)
+        case .keyTester: openGeneralPageUnrecorded(keyTester: true)
+        case .typingTest: openGeneralPageUnrecorded(typingTest: true)
+        case .perchSettings: openGeneralPageUnrecorded()
+        }
+    }
+
+    private func openGeneralPageUnrecorded(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false) {
+        device = nil
+        showingAutomation = automation
+        showingKeyTester = keyTester
+        showingTypingTest = typingTest
+        showingKeystrokes = keystrokes
+        presentingPage = presenting
+        showingEffects = effects
+        showingPointer = pointer
+        showingWheel = wheel
+        showingMacros = macros
+        showingBackup = backup
+        showingGeneral = true
+    }
+}
+
+/// A flag the sliding pages read while they move. It is a class so the page that is leaving, which was drawn before the move was decided,
+/// still sees which way it is going.
+final class NavDirection {
+    var forward = true
 }
 
 /// The three groups on Home.
@@ -217,7 +369,7 @@ enum HomeHub: String {
     var title: String { switch self { case .presenting: return "Presenting"; case .shared: return "Shared settings"; case .devices: return "Your devices" } }
 }
 
-/// The sidebar of a device's workspace: a way home, the device, and its pages.
+/// The sidebar of a device's workspace: a way back, the device, and its pages.
 struct SidebarView: View {
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject var store: SettingsStore
@@ -227,11 +379,19 @@ struct SidebarView: View {
             get: { nav.device == nil ? nil : nav.page },
             set: { if let p = $0 { nav.page = p } })) {
             Section {
-                Button { nav.goHome() } label: {
-                    Label(nav.homeTitle, systemImage: nav.homeSymbol)
+                // The same back button every page has, named for where it goes.
+                Button { nav.back() } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
+                        Text(nav.backTitle).perchFont(.callout, .medium)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.vertical, 2)
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("Back")
+                .perchPress(radius: 8)
+                .help("Back to \(nav.backTitle)   \u{2318}[")
+                .accessibilityLabel("Back to \(nav.backTitle)")
             }
             if let kind = nav.device {
                 Section {
@@ -248,6 +408,7 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
+        .background { VibrantSidebarBackground() }
     }
 }
 
@@ -270,9 +431,9 @@ private struct SidebarDeviceCard: View {
                 HStack(spacing: 5) {
                     Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
                     Text(status?.connection ?? (keyboardService.wirelessTransport(for: kind).map { "Connected over \($0). Plug in to change keys." } ?? (connected ? "Connected" : "Not connected")))
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                     if let pct = status?.batteryPercent {
-                        Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                        Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.perchSecondary)
                     }
                 }
             }
@@ -283,14 +444,38 @@ private struct SidebarDeviceCard: View {
     }
 }
 
-/// The middle pane: Home, a device's pages, or Perch's own settings.
+/// The middle pane: Home, a device's pages, or Perch's own settings. Moving between screens slides: the new one arrives from the trailing
+/// edge, the old one drifts away, and going back runs the same path in reverse (a cross-fade with Reduce Motion on). The sidebar and the
+/// toolbar stay where they are. It is a spring, so a second move can start before the first has finished.
 struct SettingsContentRoot: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
     let actions: SettingsActions
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var width: CGFloat = 800
 
     var body: some View {
-        Group { content }.toastHost()
+        ZStack {
+            content
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(.background)
+                .id(nav.screen)
+                .transition(.perchPage(nav.direction, reduceMotion: reduceMotion))
+        }
+        .clipped()
+        .environment(\.perchPageWidth, width)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .animation(reduceMotion ? PerchMotion.reducedFade : PerchMotion.page, value: nav.screen)
+        .overlay {
+            if nav.paletteOpen {
+                SearchPaletteHost(store: store, nav: nav)
+                    .perchTransition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
+                    .zIndex(2)
+            }
+        }
+        .perchAnimation(PerchMotion.state, value: nav.paletteOpen)
+        .task { if let anchor = HomeDemo.jumpAnchor { SearchFocus.shared.jump(to: anchor) } }      // a picture of a search result arriving (PERCH_DEMO_JUMP)
+        .toastHost()
     }
 
     @ViewBuilder private var content: some View {
@@ -323,7 +508,7 @@ struct SettingsContentRoot: View {
         } else if nav.showingBackup {
             BackupSyncPage(store: store, nav: nav)
         } else if nav.showingGeneral {
-            GeneralTab(actions: actions, goHome: { nav.goHome() })
+            GeneralTab(actions: actions, nav: nav)
         } else if let device = nav.device {
             // On a keyboard with a trackball the mouse pages are for the ball's own mouse kind.
             let kind = LinkedDevices.target(of: nav.page, in: device)
@@ -361,6 +546,10 @@ struct SliderRow: View {
     /// What follows the number while it is being typed, for a row whose format has no number in it ("none", "Click or Esc").
     var unit: String?
     var help: String?
+    /// The id a search result scrolls to and lights (see `SearchCatalog`).
+    var anchor: String?
+    /// What the value is when nothing has been changed. Arriving at it gives one light tap on a Force Touch trackpad (never on every tick).
+    var defaultValue: Double?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -379,9 +568,13 @@ struct SliderRow: View {
                     .accessibilityLabel(title).accessibilityValue(String(format: format, value))
             }
             if let help {
-                Text(help).perchFont(.caption).foregroundStyle(.secondary)
+                Text(help).perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
+        .onChange(of: value) { old, new in
+            if let defaultValue, HapticRules.arrivedAtDefault(old: old, new: new, default: defaultValue, tolerance: step / 2) { Haptics.fire(.snapToDefault) }
+        }
+        .searchAnchor(anchor)
     }
 }
 
@@ -394,6 +587,7 @@ struct ChoiceSliderRow: View {
     @Binding var value: Int
     var format = "%d"
     var help: String?
+    var anchor: String?
 
     /// The number is a field as well as a label: click it, type a number and press Return. It snaps to the nearest value the device really has.
     @State private var editing = false
@@ -431,17 +625,17 @@ struct ChoiceSliderRow: View {
                             .onSubmit(commit)
                             .onExitCommand { editing = false }                 // Escape: leave it as it was
                             .onChange(of: focused) { _, now in if !now && editing { commit() } }
-                        if !unit.isEmpty { Text(unit).foregroundStyle(.secondary) }
+                        if !unit.isEmpty { Text(unit).foregroundStyle(.perchSecondary) }
                     }
                 } else {
                     Button { typed = String(shown); editing = true } label: {
                         Text(String(format: format, shown))
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.perchSecondary)
                             .padding(.horizontal, 6).padding(.vertical, 2)
                             .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.06)))
                     }
-                    .buttonStyle(.plain)
+                    .perchPress(radius: 6)
                     .help("Click to type a number")
                     .accessibilityHint("Type a value instead of using the slider")
                 }
@@ -456,11 +650,12 @@ struct ChoiceSliderRow: View {
                 Text(snappedNote).perchFont(.caption).foregroundStyle(.orange)
             }
             if let help {
-                Text(help).perchFont(.caption).foregroundStyle(.secondary)
+                Text(help).perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityValue(String(format: format, shown))
+        .searchAnchor(anchor)
     }
 
     /// Take what was typed: the nearest value this device supports. Anything that is not a number leaves it as it was.
@@ -470,6 +665,7 @@ struct ChoiceSliderRow: View {
         let (nearest, exact) = (snap.value, snap.exact)
         let wanted = Int(typed.filter(\.isNumber)) ?? nearest
         if nearest != value { value = nearest }
+        if !exact { Haptics.fire(.snapToStep) }        // what was typed had to move to a step the mouse really has
         snappedNote = exact ? nil : "\(wanted) is not a setting this mouse has: using the closest, \(String(format: format, nearest))."
     }
 }
@@ -488,7 +684,8 @@ struct SlowPointerSection: View {
                       value: Binding(get: { store.config.pointerSpeed(for: kind).factor * 100 },
                                      set: { v in store.config.updatePointerSpeed(for: kind) { $0.factor = v / 100 } }),
                       range: 5...100, step: 1, format: "%.0f%%",
-                      help: "A fraction of normal speed, applied on top of macOS's own acceleration. Lower is finer. Individual buttons can override this on the Buttons page.")
+                      help: "A fraction of normal speed, applied on top of macOS's own acceleration. Lower is finer. Individual buttons can override this on the Buttons page.",
+                      anchor: "pointer.slow")
             Button("Try it for 15 seconds") { actions.testSlowPointer() }
         } header: {
             Text("Slow Pointer (Sniper)")
@@ -506,17 +703,19 @@ struct ScrollModeSection: View {
             SliderRow(title: "Speed",
                       value: store.scroll(kind, \.speed),
                       range: 0.05...1.5, step: 0.05, format: "%.2f px per count",
-                      help: "How far the page scrolls for each step of the ball. Raise it for faster scrolling.")
+                      help: "How far the page scrolls for each step of the ball. Raise it for faster scrolling.",
+                      anchor: "wheel.ball")
             Toggle("Invert vertical direction", isOn: store.scroll(kind, \.invertVertical))
+                .searchAnchor("wheel.invert")
             Toggle("Invert horizontal direction", isOn: store.scroll(kind, \.invertHorizontal))
             Toggle("Allow sideways scrolling", isOn: store.scroll(kind, \.horizontal))
             Toggle("Lock to one direction at a time", isOn: store.scroll(kind, \.lockAxis))
             Text("Locking stops a slightly wobbly roll from drifting sideways while you scroll down a page.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
             DisclosureGroup("Advanced") {
                 Toggle("Send trackpad-style scroll gestures", isOn: store.scroll(kind, \.smoothPhases))
                 Text("Off by default. Some web pages, notably Chrome on Threads and Google Photos, react badly to it.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         } header: {
             Text("Scroll Mode (the ball scrolls)")
@@ -540,11 +739,30 @@ struct EffectsTab: View {
     /// The overview lists the effects; each one's own settings are on a page of their own, with a way back.
     enum Page: String { case spotlight = "Spotlight", magnifier = "Magnifier", ring = "Cursor Ring" }
     @State private var page: Page?
+    @ObservedObject private var focus = SearchFocus.shared
+
+    /// A search result for one of the effects' own settings opens that effect's page first (the ring, the magnifier), or the list.
+    private func followSearch() {
+        guard let target = focus.target else { return }
+        if target.hasPrefix("ring.") { page = .ring }
+        else if target.hasPrefix("magnifier.") { page = .magnifier }
+        else if target.hasPrefix("effects.") { page = nil }
+    }
+
+    /// The ring's preview stays at the foot of its page while its settings scroll above it.
+    @ViewBuilder private func docked<V: View>(_ view: V) -> some View {
+        if page == .ring {
+            view.previewDock {
+                RingPreview(settings: store.config.ring).frame(height: 120).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(maxWidth: 560).accessibilityHidden(true)
+            }
+        } else { view }
+    }
 
     var body: some View {
-        Form {
+        let form = Form {
             if let page {
-                backBar(page)
+                if kind != nil { backBar(page) }
                 switch page {
                 case .spotlight: spotlightSettings
                 case .magnifier: magnifierSettings
@@ -555,18 +773,33 @@ struct EffectsTab: View {
             }
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .onAppear(perform: followSearch)
+        .onChange(of: focus.request) { _, _ in followSearch() }
+        // The shared Effects page has the one page header; a device's Effects page has the device's sidebar (and its back button) instead.
+        if kind == nil {
+            docked(form).pageHeader(page?.rawValue ?? "Effects",
+                            detail: page == nil ? "Spotlight, magnifier and the cursor ring." : (page == .ring ? "The cursor ring is the same on every device." : nil),
+                            nav: nav,
+                            back: page.map { _ in PageBack(title: "Effects") { perchWithAnimation { self.page = nil } } }) {
+                if let page { Button("Preview") { actions.preview(page == .spotlight ? .vignette : (page == .magnifier ? .magnifier : .ring)) } }
+            }
+        } else {
+            docked(form)
+        }
     }
 
+    /// Inside a device's Effects page: a step back to the list of effects, the effect's name and its Preview.
     private func backBar(_ page: Page) -> some View {
         Section {
             HStack {
-                Button { self.page = nil } label: { Label("Effects", systemImage: "chevron.left") }
+                PageBackButton("Effects") { perchWithAnimation { self.page = nil } }.padding(.leading, -8)
                 Spacer()
-                Text(page.rawValue).perchFont(.headline)
+                Text(page.rawValue).perchFont(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 Button("Preview") { actions.preview(page == .spotlight ? .vignette : (page == .magnifier ? .magnifier : .ring)) }
             }
-            if page == .ring { Text("The cursor ring is the same on every device.").perchFont(.caption).foregroundStyle(.secondary) }
+            if page == .ring { Text("The cursor ring is the same on every device.").perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
     }
 
@@ -582,17 +815,17 @@ struct EffectsTab: View {
             }
             .pickerStyle(.radioGroup)
             Text("Toggle mode always follows the pointer, since nothing is being held.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         } header: {
             Text("Highlighter in Hold Mode")
         }
 
         Section {
-            effectRow(.vignette, "Spotlight", "Dims the screen around the pointer", .spotlight)
-            effectRow(.magnifier, "Magnifier", "A lens that magnifies the screen around the pointer", .magnifier)
+            effectRow(.vignette, "Spotlight", "Dims the screen around the pointer", .spotlight).searchAnchor("effects.spotlight")
+            effectRow(.magnifier, "Magnifier", "A lens that magnifies the screen around the pointer", .magnifier).searchAnchor("effects.magnifier")
             effectRow(.ring, "Cursor ring", ringAlwaysOn ? "On all the time, so it is not one of the effects that take turns" : "A ring around the pointer, with its own magnifier", .ring)
             Text("A double click or double press cycles through the ticked effects, in this order. Open an effect's settings with its Settings button.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         } header: {
             Text("Effects")
         }
@@ -629,13 +862,23 @@ struct EffectsTab: View {
 
     /// One effect: whether it takes part in the cycle, a preview, and a way to its own settings.
     private func effectRow(_ effect: EffectKind, _ title: String, _ detail: String, _ page: Page) -> some View {
-        HStack(spacing: 10) {
-            effectToggle(effect, title: title)
-                .disabled(effect == .ring && ringAlwaysOn)
-            Spacer(minLength: 8)
-            Text(detail).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.trailing)
+        let toggle = effectToggle(effect, title: title).disabled(effect == .ring && ringAlwaysOn)
+        let buttons = HStack(spacing: 10) {
             Button("Preview") { actions.preview(effect) }
             Button { self.page = page } label: { Label("Settings", systemImage: "chevron.right").labelStyle(.titleAndIcon) }
+        }
+        // Wide: everything on one line. Narrow: the buttons stay on the line and the words move under it, so nothing is cut off.
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) {
+                toggle
+                Spacer(minLength: 8)
+                Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1).multilineTextAlignment(.trailing)
+                buttons
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) { toggle; Spacer(minLength: 8); buttons }
+                Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -675,7 +918,7 @@ struct EffectsTab: View {
                       range: 10...100, step: 1, format: "%.0f%% of screen height")
             SliderRow(title: "Magnification", value: store.effects(kind, \.magnification),
                       range: 1.25...8, step: 0.25, format: "%.2fx",
-                      help: "Logi Options+ is fixed at 2x.")
+                      help: "Logi Options+ is fixed at 2x.", anchor: "magnifier.magnification", defaultValue: EffectSettings().magnification)
             ColorPicker("Rim colour", selection: Binding(
                 get: { effects.magnifierColor.color },
                 set: { c in store.config.updateEffects(for: kind) { $0.magnifierColor = $0.magnifierColor.withColor(c) } }),
@@ -688,7 +931,7 @@ struct EffectsTab: View {
                 Toggle("Show the pointer inside the lens", isOn: store.effects(kind, \.lensShowsCursor))
             } else {
                 Text("Off gives Logi's behaviour: a single frozen snapshot taken when the lens appears.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
     }
@@ -706,7 +949,7 @@ struct EffectsTab: View {
                 } else {
                     HStack {
                         Label("The \(kind.title) is using the shared settings. Change anything here and it gets its own.", systemImage: "person.2")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.perchSecondary)
                         Spacer()
                         Button("Edit the Shared Settings") { nav.openEffects() }
                     }
@@ -714,7 +957,7 @@ struct EffectsTab: View {
             } else {
                 Label("These are the shared settings. Every mouse and the trackpad uses them until you change something on its own Effects page.",
                       systemImage: "person.2")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.perchSecondary)
             }
         }
     }
@@ -738,36 +981,24 @@ struct EffectsTab: View {
 
 private struct GeneralTab: View {
     let actions: SettingsActions
-    let goHome: () -> Void
+    @ObservedObject var nav: SettingsNavigation
     @State private var refresh = 0
     @State private var confirmReset = false
     @State private var appearance = AppearanceMode.saved
     @State private var loginState = LaunchAtLogin.state
     @State private var loginError: String?
     @State private var dockWhileOpen = DockPresence.enabled
+    @State private var haptics = Haptics.enabled
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(action: goHome) { Label("Home", systemImage: "chevron.left") }
-                    .buttonStyle(.borderless)
-                Spacer()
-                Text("Perch Settings").perchFont(.headline)
-                Spacer()
-                // Balances the Home button so the title sits in the middle.
-                Label("Home", systemImage: "chevron.left").hidden()
-            }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
-            form
-        }
-    }
+    var body: some View { form }
 
     private var form: some View {
         Form {
             Section {
                 permissionRow("Accessibility", granted: Permissions.accessibility,
                               detail: "Needed to intercept buttons and send shortcuts.", pane: .accessibility)
+                    .searchAnchor("settings.permissions")
                 permissionRow("Input Monitoring", granted: Permissions.inputMonitoring == kIOHIDAccessTypeGranted,
                               detail: "Needed to read the trackball's raw buttons and movement.", pane: .inputMonitoring)
                 permissionRow("Screen Recording", granted: Permissions.screenRecording,
@@ -790,6 +1021,7 @@ private struct GeneralTab: View {
                     ForEach(AppearanceMode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
+                .searchAnchor("settings.appearance")
             } header: {
                 Text("Appearance")
             } footer: {
@@ -798,7 +1030,9 @@ private struct GeneralTab: View {
 
             Section {
                 MenuBarIconPicker()
+                    .searchAnchor("settings.menubar")
                 Toggle("Show Perch in the Dock while its window is open", isOn: Binding(get: { dockWhileOpen }, set: { dockWhileOpen = $0; DockPresence.enabled = $0 }))
+                    .searchAnchor("settings.dock")
             } header: {
                 Text("Menu bar and Dock")
             } footer: {
@@ -807,10 +1041,20 @@ private struct GeneralTab: View {
 
             Section {
                 InterfaceFontPicker()
+                    .searchAnchor("settings.font")
             } header: {
                 Text("Font")
             } footer: {
                 Text("Changes the typeface in this window and the welcome window. The menu bar, toolbar and pop-up menus are drawn by macOS and keep the system font.")
+            }
+
+            Section {
+                Toggle("Haptic feedback", isOn: Binding(get: { haptics }, set: { haptics = $0; Haptics.enabled = $0; if $0 { Haptics.snap() } }))
+                    .searchAnchor("settings.haptic")
+            } header: {
+                Text("Feel")
+            } footer: {
+                Text("A light tap on a Force Touch trackpad when a value snaps to a step or its default, a quick action finishes, or you undo something. Never on every slider tick. A mouse or a Mac without a Force Touch trackpad feels nothing. This is separate from the haptic motor in an MX Master 3S, which is set on that mouse's own Settings page.")
             }
 
             Section("Startup") {
@@ -820,6 +1064,7 @@ private struct GeneralTab: View {
                         loginError = LaunchAtLogin.set(on)
                         loginState = LaunchAtLogin.state
                     }))
+                    .searchAnchor("settings.login")
                 if loginState == .needsApproval {
                     HStack {
                         Label("macOS needs you to approve this in Login Items.", systemImage: "exclamationmark.triangle.fill")
@@ -832,7 +1077,7 @@ private struct GeneralTab: View {
                     Text(loginError).perchFont(.caption).foregroundStyle(.red)
                 }
                 Text("It starts quietly in the menu bar. For a stable location, copy the app to Applications first (scripts/install.sh does this).")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
 
             Section("Configuration File") {
@@ -840,6 +1085,7 @@ private struct GeneralTab: View {
                     Button("Open in editor") { actions.openConfigFile() }
                     Button("Show in Finder") { actions.revealConfigFile() }
                 }
+                .searchAnchor("settings.config")
                 Button("Reset everything to defaults…", role: .destructive) { confirmReset = true }
                     .confirmationDialog("Reset all settings and buttons?", isPresented: $confirmReset) {
                         Button("Reset", role: .destructive) { actions.resetToDefaults() }
@@ -849,6 +1095,8 @@ private struct GeneralTab: View {
             }
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .pageHeader("Perch Settings", detail: "Permissions, appearance, the menu bar and Dock, the font, feel, and login.", nav: nav)
         .onReceive(timer) { _ in refresh += 1; loginState = LaunchAtLogin.state }
     }
 
@@ -865,7 +1113,7 @@ private struct GeneralTab: View {
                 .foregroundStyle(granted ? .green : .red)
             VStack(alignment: .leading) {
                 Text(name)
-                Text(detail).perchFont(.caption).foregroundStyle(.secondary)
+                Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             Spacer()
             if !granted {
@@ -883,26 +1131,6 @@ struct OnboardSave {
 }
 
 
-/// A title and a way back, at the top of a page of settings every device shares.
-private struct SharedPageHeader: View {
-    let title: String
-    let detail: String
-    @ObservedObject var nav: SettingsNavigation
-
-    var body: some View {
-        Section {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(title).perchFont(.title, .bold)
-                    Text(detail).perchFont(.callout).foregroundStyle(.secondary)
-                }
-                Spacer()
-                Button { nav.goHome() } label: { Label(nav.homeTitle, systemImage: nav.homeSymbol) }
-            }
-        }
-    }
-}
-
 /// How fast the pointer goes when slowed, for every mouse and the trackpad until one is given its own.
 struct SharedPointerPage: View {
     @ObservedObject var store: SettingsStore
@@ -911,10 +1139,11 @@ struct SharedPointerPage: View {
 
     var body: some View {
         Form {
-            SharedPageHeader(title: "Pointer Speed", detail: "Shared by every mouse and the trackpad until you change something on a device's own Effects page.", nav: nav)
             SlowPointerSection(kind: nil, store: store, actions: actions)
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .pageHeader("Pointer Speed", detail: "Shared by every mouse and the trackpad until a device gets its own.", nav: nav)
     }
 }
 
@@ -925,11 +1154,12 @@ struct SharedWheelPage: View {
 
     var body: some View {
         Form {
-            SharedPageHeader(title: "Wheel & Scrolling", detail: "Shared by every mouse until you change something on its own Settings page. Nothing here is written to a mouse; Perch does it as the scrolls pass through.", nav: nav)
             ScrollDirectionSection(kind: nil, store: store)
             SmoothScrollSection(kind: nil, store: store)
             ScrollModeSection(kind: nil, store: store)
         }
         .formStyle(.grouped)
+        .searchScroll()
+        .pageHeader("Wheel & Scrolling", detail: "Shared by every mouse until one gets its own. Nothing here is written to a mouse.", nav: nav)
     }
 }

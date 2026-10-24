@@ -283,7 +283,7 @@ public static class QmkKeycode
     private static IEnumerable<ushort> Range(int from, int to) => Enumerable.Range(from, to - from + 1).Select(i => (ushort)i);
 
     /// <summary>The codes offered for typing into a key, grouped.</summary>
-    public static List<KeycodeGroup> Groups(int layers, int macros, IReadOnlyList<(string Name, string? Short, string? Title)>? custom = null, KeyNaming naming = KeyNaming.Windows, string customTitle = "This keyboard")
+    public static List<KeycodeGroup> Groups(int layers, int macros, IReadOnlyList<(string Name, string? Short, string? Title)>? custom = null, KeyNaming naming = KeyNaming.Windows, string customTitle = "This keyboard", int tapDances = 0)
     {
         custom ??= Array.Empty<(string, string?, string?)>();
         (string, string)? Basic(ushort c) => QmkKeycode.Basic(c, naming);
@@ -323,6 +323,18 @@ public static class QmkKeycode
         }
         g.Add(new("Layers", layerItems));
         g.Add(new("Macros", Enumerable.Range(0, Math.Max(0, macros)).Select(i => new KeycodeItem((ushort)(MacroBase + i), $"M{i}", $"Macro {i}")).ToList()));
+        // The keyboard's tap dance slots (Vial's TD(n)), when it has any; what each does is set on the Tap dance page.
+        g.Add(new("Tap dance", Enumerable.Range(0, Math.Clamp(tapDances, 0, 256)).Select(i => new KeycodeItem((ushort)(TapDanceBase + i), $"TD {i}", $"Tap dance {i} (set up on the Tap dance page)")).ToList()));
+        // A modifier that stays on for the next key press only, one hand at a time.
+        var oneShot = new List<KeycodeItem>();
+        foreach (var right in new[] { false, true })
+            foreach (var bit in new[] { KeyMods.Control, KeyMods.Shift, KeyMods.Alt, KeyMods.Gui })
+            {
+                var mods = right ? bit | KeyMods.Right : bit;
+                var text = ModsText(mods, naming);
+                oneShot.Add(new KeycodeItem((ushort)(OneShotModBase | ((int)mods & 0x1F)), "OS " + text, $"{text} for the next key press only"));
+            }
+        g.Add(new("One-shot modifiers", oneShot));
         g.Add(new("Lighting", Items(Light, Range(0x7800, 0x7806).Concat(Range(0x7820, 0x782A)).Concat(Range(0x7840, 0x784C)))));
         if (custom.Count > 0)
             g.Add(new(customTitle, custom.Select((c, i) => new KeycodeItem((ushort)(CustomBase + i), c.Short ?? c.Name, c.Title ?? c.Name)).ToList()));

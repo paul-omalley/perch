@@ -15,19 +15,30 @@ struct HomeView: View {
         switch nav.hub {
         case nil: landing
         case .presenting?:
-            HubPage(title: "Presenting", detail: "Effects and tools for showing your screen: the cursor ring, key caps, Keep Awake, Hide Desktop, Focus Dim, Mirror, pointer tools, Always On Top, Zoom and Draw, and Workspaces.", nav: nav) {
-                HubTile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
-                HubTile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
-                HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
-                HubTile("Desktop", "Hide the icons, and dim all but the active window", "rectangle.dashed") { nav.openPresenting(.desktop) }
-                HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
-                HubTile("Pointer tools", "Cursor wrap, auto hide, spotlight and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
-                HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
-                HubTile("Zoom and Draw", "Zoom, pan and draw on a still of the screen, and a break timer", "plus.magnifyingglass") { nav.openPresenting(.zoomDraw) }
-                HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
+            HubPage(title: "Presenting", detail: "Tools for showing your screen.", nav: nav) {
+                HubGroup("Screen tools") {
+                    HubTile("Effects", "Spotlight, magnifier and the cursor ring", "circle.dashed") { nav.openEffects() }
+                    HubTile("Pointer tools", "Cursor wrap, auto hide and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
+                    HubTile("Find my pointer", "Double tap a key to light up where the pointer is", "flashlight.on.fill") { nav.openPresenting(.pointerTools, anchor: "find.toggle") }
+                    HubTile("Zoom and Draw", "Zoom, pan and draw on a still of the screen, and a break timer", "plus.magnifyingglass") { nav.openPresenting(.zoomDraw) }
+                }
+                HubGroup("Keep running") {
+                    HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }
+                    HubTile("Hide Desktop", "Cover the desktop icons with your wallpaper", "rectangle.dashed") { nav.openPresenting(.desktop, anchor: "desktop.hide") }
+                    HubTile("Focus Dim", "Dim everything but the window you are working in", "moon") { nav.openPresenting(.desktop, anchor: "dim.toggle") }
+                }
+                HubGroup("Camera and keys") {
+                    HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
+                    HubTile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
+                }
+                HubGroup("Windows") {
+                    HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
+                    HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
+                }
             }
         case .shared?:
             HubPage(title: "Shared settings", detail: "Change things here once, then adjust any device on its own pages.", nav: nav) {
+                HubGroup(nil) {
                 HubTile("Pointer Speed", "How fast the pointer goes when slowed", "cursorarrow.motionlines") { nav.openPointer() }
                 HubTile("Wheel & Scrolling", "Direction, smooth scrolling and ball scroll", "arrow.up.and.down.circle") { nav.openWheel() }
                 HubTile("Macros", "Lists of keys, text and clicks a button can play", "list.bullet.rectangle") { nav.openMacros() }
@@ -35,7 +46,8 @@ struct HomeView: View {
                 HubTile("Typing Test", "Words a minute, accuracy and the keys you miss", "text.cursor") { nav.openTypingTest() }
                 HubTile("Automation", "Stream Deck, Shortcuts, scripts and links", "bolt.horizontal") { nav.openAutomation() }
                 HubTile("Backup & Sync", "Back up, and keep your Macs in step", "arrow.triangle.2.circlepath") { nav.openBackup() }
-                HubTile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.showingGeneral = true }
+                HubTile("Perch Settings", "Permissions, appearance and startup", "gearshape") { nav.openPerchSettings() }
+                }
             }
         case .devices?:
             devicesHub
@@ -47,75 +59,7 @@ struct HomeView: View {
     private var connected: [DeviceKind] { store.knownDevices.filter { store.isConnected($0) } }
     private var away: [DeviceKind] { store.knownDevices.filter { !store.isConnected($0) } }
 
-    private var landing: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Wordmark()
-                    Text("Perch").perchFont(.title, .bold)
-                    Text("Your devices, your presenting tools and the settings they share.").perchFont(.callout).foregroundStyle(.secondary)
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .overlay(alignment: .topTrailing) { PauseButton() }
-
-                ConflictBanners(store: store, kind: nil)
-                newDeviceBanners
-
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let state = AutomationService.shared.snapshot?()
-                    VStack(alignment: .leading, spacing: 20) {
-                        QuickSwitches(state: state)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250, maximum: 400), spacing: 16, alignment: .top)], alignment: .leading, spacing: 16) {
-                            HubCard(title: "Presenting", symbol: "sparkles.rectangle.stack", status: presentingStatus(state), open: { nav.openHub(.presenting) }) {
-                                Text("Effects, Keystrokes, Keep Awake, Desktop, Mirror, windows").perchFont(.caption).foregroundStyle(.secondary)
-                            }
-                            HubCard(title: "Shared settings", symbol: "slider.horizontal.3", status: sharedStatus, open: { nav.openHub(.shared) }) {
-                                Text("Pointer, wheel, macros, automation, backup").perchFont(.caption).foregroundStyle(.secondary)
-                            }
-                            HubCard(title: "Your devices", symbol: "computermouse", status: devicesStatus, open: { nav.openHub(.devices) }) {
-                                if connected.isEmpty {
-                                    Text("Mice, keyboards and the trackpad").perchFont(.caption).foregroundStyle(.secondary)
-                                } else {
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        ForEach(Array(connected.prefix(4)), id: \.self) { kind in
-                                            Button { nav.open(kind) } label: {
-                                                Label(kind.title, systemImage: kind.symbol).perchFont(.caption).lineLimit(1)
-                                            }
-                                            .buttonStyle(.plain)
-                                            .accessibilityLabel("Open \(kind.title)")
-                                        }
-                                        if connected.count > 4 { Text("and \(connected.count - 4) more").perchFont(.caption).foregroundStyle(.secondary) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
-            .frame(maxWidth: 980, alignment: .leading)
-            .frame(maxWidth: .infinity)
-            .onAppear { TrackpadService.shared.refreshPresence() }
-        }
-    }
-
-    private func presentingStatus(_ state: AutomationState?) -> String {
-        guard let f = state?.features else { return "Tools for showing your screen" }
-        let on = [("Keep Awake", f.keepAwake.on), ("Focus Dim", f.focusDim.on), ("Hide Desktop", f.hideDesktop.on), ("Mirror", f.mirror.on),
-                  ("Keystrokes", f.keystrokes.on), ("Cursor ring", f.cursorRing.on), ("Always On Top", f.alwaysOnTop.on)].filter { $0.1 }.map { $0.0 }
-        return on.isEmpty ? "Nothing on right now" : on.joined(separator: ", ") + (on.count == 1 ? " is on" : " are on")
-    }
-
-    private var sharedStatus: String {
-        let macros = store.config.macroList.count
-        return "\(macros) macro\(macros == 1 ? "" : "s") · Automation \(AutomationService.enabled ? "on" : "off")"
-    }
-
-    private var devicesStatus: String {
-        if store.knownDevices.isEmpty { return "No devices yet" }
-        return "\(connected.count) connected" + (away.isEmpty ? "" : ", \(away.count) not connected")
-    }
+    private var landing: some View { HomeLanding(store: store, nav: nav) }
 
     /// A new mouse or keyboard Perch has found: shown on Home so it is not missed.
     @ViewBuilder private var newDeviceBanners: some View {
@@ -138,8 +82,6 @@ struct HomeView: View {
     private var devicesHub: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HubHeader(title: "Your devices", detail: "Choose a device to change its settings, buttons and effects.", nav: nav)
-
                 ConflictBanners(store: store, kind: nil)
                 newDeviceBanners
 
@@ -157,43 +99,26 @@ struct HomeView: View {
                 if !connected.isEmpty { section("Connected", connected) }
                 if !away.isEmpty { section("Not Connected", away) }
             }
-            .animation(.easeInOut(duration: 0.25), value: store.connectedDevices)
+            .perchAnimation(PerchMotion.state, value: store.connectedDevices)
             .onAppear { TrackpadService.shared.refreshPresence() }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)
             .frame(maxWidth: 980, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .pageHeader("Your devices", detail: "Choose a device to change its settings, buttons and effects.", nav: nav, column: 1036, side: 56)
     }
 
     /// A titled grid of cards. Devices move between "Connected" and "Not Connected" as they are plugged in or removed.
     private func section(_ title: String, _ kinds: [DeviceKind]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(title).perchFont(.headline).foregroundStyle(.secondary)
+            Text(title).perchFont(.headline).foregroundStyle(.perchSecondary)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                 ForEach(kinds, id: \.self) { kind in
                     DeviceCard(kind: kind, store: store) { nav.open(kind) }
                         .transition(.opacity)
                 }
             }
-        }
-    }
-}
-
-/// The title row of a hub page, with the way back to Home.
-private struct HubHeader: View {
-    let title: String
-    let detail: String
-    @ObservedObject var nav: SettingsNavigation
-
-    var body: some View {
-        HStack(alignment: .top) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).perchFont(.title, .bold)
-                Text(detail).perchFont(.callout).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button { nav.goLanding() } label: { Label("Home", systemImage: "house") }
         }
     }
 }
@@ -207,54 +132,35 @@ private struct HubPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HubHeader(title: title, detail: detail, nav: nav)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 460), spacing: 14)], alignment: .leading, spacing: 14) { content }
+            VStack(alignment: .leading, spacing: 22) {
+                content
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)
             .frame(maxWidth: 980, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .pageHeader(title, detail: detail, nav: nav, column: 1036, side: 56)
     }
 }
 
-/// One of the three big cards on Home: what it holds, and what it is doing right now.
-private struct HubCard<Extra: View>: View {
-    let title: String
-    let symbol: String
-    let status: String
-    let open: () -> Void
-    @ViewBuilder var extra: Extra
-    @State private var hovering = false
+/// A group of tiles under a quiet heading, so a hub with many tools reads in pieces (Screen tools, Keep running, Camera and keys, Windows).
+private struct HubGroup<Content: View>: View {
+    let title: String?
+    @ViewBuilder var content: Content
+
+    init(_ title: String?, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 26)).foregroundStyle(.tint).frame(width: 34)
-                Text(title).perchFont(.title3, .bold)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").foregroundStyle(.tertiary)
-            }
-            Text(status).perchFont(.callout).foregroundStyle(.primary).lineLimit(2).multilineTextAlignment(.leading)
-            extra
-            Spacer(minLength: 0)
+            if let title { Text(title).perchFont(.caption, .semibold).foregroundStyle(Color.perchSecondary).accessibilityAddTraits(.isHeader) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 460), spacing: 14)], alignment: .leading, spacing: 14) { content }
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.primary.opacity(hovering ? 0.09 : 0.05)))
-        .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .onTapGesture(perform: open)
-        .onHover { hovering = $0 }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(title). \(status)")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(named: "Open", open)
     }
 }
 
 /// A small control to pause Perch (every remap and effect), and to resume it. The same thing as Pause Perch in the menu bar.
-private struct PauseButton: View {
+struct PauseButton: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { _ in
             let paused = AutomationService.shared.snapshot?().paused ?? false
@@ -263,54 +169,11 @@ private struct PauseButton: View {
             } label: {
                 Label(paused ? "Resume Perch" : "Pause", systemImage: paused ? "play.circle.fill" : "pause.circle")
                     .perchFont(.caption, paused ? .semibold : .regular)
-                    .foregroundStyle(paused ? Color.orange : Color.secondary)
+                    .foregroundStyle(paused ? Color.orange : Color.perchSecondary)
             }
-            .buttonStyle(.plain)
+            .perchPress(radius: 8)
             .help(paused ? "Perch is paused: no button remaps or effects. Click to resume." : "Pause every button remap and effect for a moment.")
             .accessibilityLabel(paused ? "Resume Perch" : "Pause Perch")
-        }
-    }
-}
-
-/// A row of switches for the tools you flip all day: one click, no page.
-private struct QuickSwitches: View {
-    let state: AutomationState?
-
-    private struct Item: Identifiable { let id: String; let title: String; let symbol: String; let on: Bool; let command: String }
-
-    private var items: [Item] {
-        let f = state?.features
-        return [
-            Item(id: "ka", title: "Keep Awake", symbol: "cup.and.saucer", on: f?.keepAwake.on ?? false, command: "keep-awake.toggle"),
-            Item(id: "fd", title: "Focus Dim", symbol: "moon", on: f?.focusDim.on ?? false, command: "focus-dim.toggle"),
-            Item(id: "hd", title: "Hide Desktop", symbol: "rectangle.dashed", on: f?.hideDesktop.on ?? false, command: "hide-desktop.toggle"),
-            Item(id: "mi", title: "Mirror", symbol: "person.crop.circle", on: f?.mirror.on ?? false, command: "mirror.toggle"),
-            Item(id: "ks", title: "Keystrokes", symbol: "keyboard", on: f?.keystrokes.on ?? false, command: "keystrokes.toggle"),
-            Item(id: "cr", title: "Cursor Ring", symbol: "circle.dashed", on: f?.cursorRing.on ?? false, command: "cursor-ring.toggle"),
-            Item(id: "cw", title: "Cursor Wrap", symbol: "arrow.left.arrow.right", on: f?.cursorWrap.on ?? false, command: "cursor-wrap.toggle"),
-            Item(id: "ah", title: "Auto Hide", symbol: "eye.slash", on: f?.autoHideCursor.on ?? false, command: "auto-hide-cursor.toggle"),
-            Item(id: "pt", title: "Always On Top", symbol: "pin", on: f?.alwaysOnTop.on ?? false, command: "always-on-top.toggle"),
-        ]
-    }
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(items) { item in
-                    Button {
-                        MainActor.assumeIsolated { _ = AutomationService.shared.execute?(AutomationInvocation(command: item.command)) }
-                    } label: {
-                        Label(item.title, systemImage: item.symbol)
-                            .perchFont(.callout, item.on ? .semibold : .regular)
-                            .padding(.horizontal, 12).padding(.vertical, 7)
-                            .foregroundStyle(item.on ? Color.white : Color.primary)
-                            .background(Capsule().fill(item.on ? Color.accentColor : Color.primary.opacity(0.07)))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(item.title), \(item.on ? "on" : "off")")
-                    .accessibilityHint("Switches it \(item.on ? "off" : "on")")
-                }
-            }
         }
     }
 }
@@ -332,39 +195,45 @@ private struct HubTile: View {
                 Image(systemName: symbol).font(.title3).frame(width: 28).foregroundStyle(.tint)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).perchFont(.callout, .semibold)
-                    Text(detail).perchFont(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }
             .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 76, maxHeight: 76, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .perchPress(radius: 12)
         .accessibilityLabel("\(title). \(detail)")
     }
 }
 
 /// A VIA keyboard that is plugged in but has no definition yet: its keys can be read once Perch has one.
-private struct PendingKeyboardCard: View {
+struct PendingKeyboardCard: View {
     let board: UnknownBoard
     @State private var searching = false
     @State private var message: String?
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "keyboard").font(.system(size: 30)).foregroundStyle(.secondary).frame(width: 44)
+        let info = HStack(spacing: 14) {
+            Image(systemName: "keyboard").font(.system(size: 30)).foregroundStyle(.perchSecondary).frame(width: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(board.name).perchFont(.headline)
                 Text(message ?? "Perch needs this keyboard's VIA definition to show and change its keys.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+        }
+        let buttons = HStack {
             if searching { ProgressView().controlSize(.small) }
             Button("Choose File…") { chooseFile() }.disabled(searching)
             Button("Find Online") { findOnline() }.buttonStyle(.borderedProminent).disabled(searching)
                 .help("Looks for it in VIA's public list of keyboards (github.com/the-via/keyboards).")
+        }
+        // Wide: one line. Narrow: the buttons go under the words.
+        return ViewThatFits(in: .horizontal) {
+            HStack { info; Spacer(); buttons }
+            VStack(alignment: .leading, spacing: 10) { info; HStack { Spacer(); buttons } }
         }
         .padding(14)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -401,24 +270,29 @@ private struct PendingKeyboardCard: View {
 }
 
 /// A mouse that is plugged in but not set up. It stays quiet until you choose to add it.
-private struct PendingMouseCard: View {
+struct PendingMouseCard: View {
     let mouse: DetectedMouse
     @ObservedObject var store: SettingsStore
     @State private var settingUp = false
 
     var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "computermouse").font(.system(size: 30)).foregroundStyle(.secondary).frame(width: 44)
+        let info = HStack(spacing: 14) {
+            Image(systemName: "computermouse").font(.system(size: 30)).foregroundStyle(.perchSecondary).frame(width: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(mouse.name).perchFont(.headline)
                 Text("\(mouse.maker.isEmpty ? "Unknown maker" : mouse.maker) · \(mouse.buttonCount) buttons\(mouse.hasScrollWheel ? " · scroll wheel" : "") · \(mouse.transport)")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+        }
+        let buttons = HStack {
             Button("Ignore") { store.ignore(mouse) }
                 .help("This isn't a mouse for Perch to manage (a keyboard with mouse keys, for example). It won't be offered again.")
             Button("Not Now") { store.dismissedMice.insert(mouse.kind) }
             Button("Set Up…") { settingUp = true }.buttonStyle(.borderedProminent)
+        }
+        return ViewThatFits(in: .horizontal) {
+            HStack { info; Spacer(); buttons }
+            VStack(alignment: .leading, spacing: 10) { info; HStack { Spacer(); buttons } }
         }
         .padding(14)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
@@ -451,12 +325,12 @@ private struct DeviceCard: View {
                     } else {
                         HStack(spacing: 6) {
                             Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                            Text(subtitle).perchFont(.caption).foregroundStyle(.secondary)
+                            Text(subtitle).perchFont(.caption).foregroundStyle(.perchSecondary)
                             if let pct = status?.batteryPercent {
-                                Text("·").foregroundStyle(.tertiary)
+                                Text("·").foregroundStyle(.perchTertiary)
                                 Image(systemName: (status?.charging ?? false) ? "battery.100percent.bolt" : "battery.50percent")
-                                    .foregroundStyle(pct < 20 ? .red : .secondary)
-                                Text("\(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.secondary)
+                                    .foregroundStyle(pct < 20 ? Color.red : Color.perchSecondary)
+                                Text("\(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.perchSecondary)
                             }
                         }
                     }
@@ -471,9 +345,9 @@ private struct DeviceCard: View {
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .perchPress(radius: 20, hover: false)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovering)
+        .perchAnimation(PerchMotion.quick, value: hovering)
         .accessibilityLabel("\(kind.title), \(subtitle)")
         .accessibilityHint("Opens this device's settings")
     }
@@ -498,7 +372,7 @@ struct DevicePicture: View {
             Image(nsImage: image).resizable().scaledToFit()
                 .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
         } else {
-            Image(systemName: kind.symbol).font(.system(size: 54)).foregroundStyle(.secondary)
+            Image(systemName: kind.symbol).font(.system(size: 54)).foregroundStyle(.perchSecondary)
         }
     }
 }
@@ -523,7 +397,7 @@ struct DeviceSettingsPage: View {
             } else if kind.isLogitech {
                 Section {
                     Label("Not connected. Press a button or move it to wake it, or plug in its receiver.", systemImage: "moon.zzz")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(.perchSecondary)
                 } header: {
                     Text(kind.title)
                 }
@@ -549,6 +423,7 @@ struct DeviceSettingsPage: View {
             if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
         }
         .formStyle(.grouped)
+        .searchScroll()
     }
 }
 
@@ -557,7 +432,6 @@ private struct RegisteredMouseSection: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
     @State private var editing = false
-    @State private var confirmForget = false
 
     private var traits: DeviceTraits? { _ = store.registryRevision; return kind.traits }
     private var isKeyboardTrackball: Bool { LinkedDevices.keyboard(of: kind) != nil }
@@ -574,7 +448,7 @@ private struct RegisteredMouseSection: View {
             HStack {
                 Button("Edit Details…") { editing = true }
                 // A keyboard's trackball is set up with its keyboard, so forgetting it would only set it up again.
-                if !isKeyboardTrackball { Button("Forget This Mouse", role: .destructive) { confirmForget = true } }
+                if !isKeyboardTrackball { Button("Forget This Mouse", role: .destructive) { store.forgetWithUndo(kind) } }
             }
         } header: {
             Text(kind.title)
@@ -585,11 +459,6 @@ private struct RegisteredMouseSection: View {
         }
         .sheet(isPresented: $editing) {
             MouseSetupSheet(store: store, detected: nil, editing: kind) { editing = false }
-        }
-        .confirmationDialog("Forget \(kind.title)?", isPresented: $confirmForget) {
-            Button("Forget and Delete Its Settings", role: .destructive) { store.forget(kind) }
-        } message: {
-            Text("Its name, photo and everything you set for it in Perch are removed. It shows up as a new mouse if it is still plugged in.")
         }
     }
 }
@@ -620,9 +489,9 @@ private struct IstProResolutionSection: View {
     var body: some View {
         Section {
             ForEach(0..<ElecomIstPro.stageCount, id: \.self) { i in
-                ChoiceSliderRow(title: "Stage \(i + 1)", choices: ElecomIstPro.cpiChoices, value: stage(i), format: "%d CPI")
+                ChoiceSliderRow(title: "Stage \(i + 1)", choices: ElecomIstPro.cpiChoices, value: stage(i), format: "%d CPI", anchor: i == 0 ? "device.dpi" : nil)
             }
-            Text(statusText).perchFont(.caption).foregroundStyle(store.elecomStatus.message == nil ? Color.secondary : Color.orange)
+            Text(statusText).perchFont(.caption).foregroundStyle(store.elecomStatus.message == nil ? Color.perchSecondary : Color.orange)
             HStack {
                 Button("Send to the Mouse Again") { actions.sendResolution() }
                     .disabled(store.elecomStatus.routes.isEmpty)
@@ -741,6 +610,7 @@ struct SmoothScrollSection: View {
     var body: some View {
         Section {
             Toggle("Smooth scrolling", isOn: binding(\.enabled))
+                .searchAnchor("wheel.smooth")
             if current.enabled {
                 SliderRow(title: "Glide", value: binding(\.smoothness), range: 0...1, step: 0.05, format: "%.2f",
                           help: "Left is quick and snappy; right keeps gliding after the click, like a free-spinning wheel.")
@@ -751,7 +621,7 @@ struct SmoothScrollSection: View {
                 DisclosureGroup("Advanced") {
                     Toggle("Tag scrolls like a trackpad", isOn: binding(\.usePhases))
                     Text("Lets Safari and other apps rubber-band at the ends. Some web pages (Chrome on Threads and Google Photos) react badly to it, so it is off unless you want it.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
                 SmoothScrollTryArea()
             }
@@ -767,14 +637,14 @@ struct SmoothScrollSection: View {
 private struct SmoothScrollTryArea: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("Try it: scroll here with this mouse").perchFont(.caption).foregroundStyle(.secondary)
+            Text("Try it: scroll here with this mouse").perchFont(.caption).foregroundStyle(.perchSecondary)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(1...60, id: \.self) { i in
                         HStack {
                             Text("Line \(i)")
                             Spacer()
-                            Text(String(repeating: "\u{2022}", count: i % 7 + 1)).foregroundStyle(.tertiary)
+                            Text(String(repeating: "\u{2022}", count: i % 7 + 1)).foregroundStyle(.perchTertiary)
                         }
                         .padding(.horizontal, 10).padding(.vertical, 6)
                         .background(i % 2 == 0 ? Color.clear : Color.primary.opacity(0.04))
@@ -826,7 +696,8 @@ struct ScrollDirectionSection: View {
                 Text("Traditional").tag(ScrollDirectionPreference.traditional)
             }
             .pickerStyle(.segmented)
-            Text(meaning).perchFont(.caption).foregroundStyle(.secondary)
+            .searchAnchor("wheel.direction")
+            Text(meaning).perchFont(.caption).foregroundStyle(.perchSecondary)
         } header: {
             Text("Scroll direction")
         } footer: {
@@ -956,7 +827,7 @@ private struct LogitechDeviceSection: View {
             Text(onMouse.wrappedValue
                  ? "The mouse follows the profile stored in it, so it works the same with Perch closed, or on a different computer. Perch's buttons, resolution and trigger settings are not used while this is on."
                  : "Perch is in charge: it sets the mouse up each time it connects, and runs your button actions. Turn this on to make the mouse work on its own.")
-                .font(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
 
             if status.onboardFormat == 8 {
                 Button("Save These Buttons to the Mouse…") { confirmSave = true }
@@ -967,10 +838,10 @@ private struct LogitechDeviceSection: View {
                     } message: {
                         Text(savePreview.joined(separator: "\n"))
                     }
-                ForEach(saveResult, id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary) }
+                ForEach(saveResult, id: \.self) { Text($0).perchFont(.caption).foregroundStyle(.perchSecondary) }
             } else if let format = status.onboardFormat {
                 Text("This mouse stores its profile in format \(format), which Perch cannot write yet.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         } header: {
             Text("Run without Perch")
@@ -1025,10 +896,12 @@ private struct LogitechDeviceSection: View {
                               value: Binding(get: { Double(dpi.wrappedValue) }, set: { dpi.wrappedValue = Int($0) }),
                               range: Double(status.dpiMin)...Double(status.dpiMax), step: Double(status.dpiStep),
                               format: "%.0f DPI",
-                              help: "How far the pointer moves for each bit of hand movement.")
+                              help: "How far the pointer moves for each bit of hand movement.",
+                              anchor: "device.dpi")
                 } else {
                     ChoiceSliderRow(title: "Pointer resolution", choices: status.dpiChoices, value: dpi, format: "%d DPI",
-                                    help: "How far the pointer moves for each bit of hand movement. The slider moves through the \(status.dpiChoices.count) settings this mouse supports.")
+                                    help: "How far the pointer moves for each bit of hand movement. The slider moves through the \(status.dpiChoices.count) settings this mouse supports.",
+                                    anchor: "device.dpi")
                 }
             }
 
@@ -1074,10 +947,10 @@ private struct LogitechDeviceSection: View {
                 if let chosen = kind.flatMap({ store.config.deviceSettings(for: $0).reportRate }), let actual = status.reportRateIndex, chosen != actual {
                     Label("The mouse is still reporting at \(SettingsText.hertz(actual)). It has not accepted \(SettingsText.hertz(chosen)) from Perch.",
                           systemImage: "exclamationmark.triangle.fill")
-                        .font(.caption).foregroundStyle(.orange)
+                        .perchFont(.caption).foregroundStyle(.orange)
                 } else {
                     Text("How often the mouse reports its movement. Higher is smoother and uses more battery.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
             }
 
@@ -1113,7 +986,7 @@ private struct BatteryView: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: charging ? "battery.100percent.bolt" : symbol)
-                .foregroundStyle(percent < 20 && !charging ? .red : .secondary)
+                .foregroundStyle(percent < 20 && !charging ? Color.red : Color.perchSecondary)
             Text("\(percent)%").monospacedDigit()
         }
         .accessibilityElement(children: .ignore)

@@ -89,7 +89,7 @@ internal sealed class DeviceSettingsPage : PerchPage
 
         var content = new List<UIElement>();
         if (DeviceImages.HeaderPhoto(DeviceImages.VendorArt(DeviceKinds.IstPro)) is { } photo) content.Add(photo);
-        content.Add(Ui.Section("Resolution", "The button on the mouse cycles through these three stages. They are kept in the mouse, so they stay when Perch is closed.", rows));
+        content.Add(Ui.Section("Resolution", "The button on the mouse cycles through these three stages. They are kept in the mouse, so they stay when Perch is closed.", rows).Anchor("device.dpi"));
         content.Add(statusHost);
         content.Add(buttons);
         content.Add(Ui.Section("Connection", null,
@@ -270,7 +270,11 @@ internal sealed class DeviceSettingsPage : PerchPage
         }
 
         var actions = Ui.Horizontal(Ui.ButtonFor("Hide this mouse", () => { feature.Hide(d.Kind); ctx.Navigate("home"); }, SymbolRegular.EyeOff24));
-        if (!d.Connected) actions.Children.Add(Ui.ButtonFor("Forget this mouse", () => { feature.Forget(d.Kind); ctx.Navigate("home"); }, SymbolRegular.Delete24));
+        if (!d.Connected) actions.Children.Add(Ui.ButtonFor("Forget this mouse", () =>
+        {
+            if (feature.ForgetUndoable(d.Kind) is { } forgotten) ToastCenter.OfferUndo($"Forgot {forgotten.Name}", forgotten.Undo);
+            ctx.Navigate("home");
+        }, SymbolRegular.Delete24));
         actions.Margin = new Thickness(0, 0, 0, 12);
         content.Add(actions);
         content.Add(Ui.Caption("Hiding a mouse takes it off Home (use it for a keyboard that also shows up as a mouse). You can show it again from Other mice.").WithMargin(2, 0, 0, 0));

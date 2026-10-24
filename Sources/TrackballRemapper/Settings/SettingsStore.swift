@@ -167,7 +167,6 @@ final class SettingsStore: ObservableObject {
     @Published var mouseAssistantRunning = false
     @Published var elecomStatus = ElecomStatus()
     /// Asks the Buttons page to confirm removing the chosen app's profile (the menu lives in the toolbar).
-    @Published var confirmRemoveApp = false
     var headerSummary: String {
         guard let kind = scope.device else { return deviceSummary }
         if !kind.isLogitech {

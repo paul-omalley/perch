@@ -32,14 +32,14 @@ internal sealed class KnownMicePage : PerchPage
             {
                 var rows = known.Select(k => (UIElement)Ui.Row(k.Traits.Name, $"USB {k.Traits.VendorID:X4}:{k.Traits.ProductID:X4}",
                     Ui.Horizontal(Ui.ButtonFor("Hide", () => { feature.Hide(k.Kind); Refresh(ctx); }),
-                                  Ui.ButtonFor("Forget", () => { feature.Forget(k.Kind); Refresh(ctx); })))).ToArray();
+                                  Ui.ButtonFor("Forget", () => { Forget(k.Kind); Refresh(ctx); })))).ToArray();
                 content.Add(Ui.Section("Seen before", "Forgetting a mouse that is plugged in only makes Perch notice it afresh.", rows));
             }
             if (hidden.Count > 0)
             {
                 var rows = hidden.Select(k => (UIElement)Ui.Row(k.Traits?.Name ?? k.Kind, k.Traits == null ? null : $"USB {k.Traits.VendorID:X4}:{k.Traits.ProductID:X4}",
                     Ui.Horizontal(Ui.ButtonFor("Show again", () => { feature.Show(k.Kind); Refresh(ctx); }),
-                                  Ui.ButtonFor("Forget", () => { feature.Forget(k.Kind); Refresh(ctx); })))).ToArray();
+                                  Ui.ButtonFor("Forget", () => { Forget(k.Kind); Refresh(ctx); })))).ToArray();
                 content.Add(Ui.Section("Hidden", "These are kept off Home. Mice that Perch handles elsewhere (Logitech devices and the keyboards' own mouse parts) never appear here.", rows));
             }
         }
@@ -51,4 +51,11 @@ internal sealed class KnownMicePage : PerchPage
     }
 
     private void Refresh(PageContext ctx) => ctx.Navigate(Id);
+
+    /// <summary>Forgets a mouse at once, with Undo for ten seconds.</summary>
+    private void Forget(string kind)
+    {
+        if (feature.ForgetUndoable(kind) is not { } forgotten) return;
+        ToastCenter.OfferUndo($"Forgot {forgotten.Name}", forgotten.Undo);
+    }
 }

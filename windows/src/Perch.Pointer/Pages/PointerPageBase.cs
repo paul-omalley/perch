@@ -32,13 +32,32 @@ internal abstract class PointerPageBase : PerchPage
 
     protected abstract IEnumerable<UIElement> Body();
 
+    /// <summary>How wide the page's column of rows is (the form column, centred). A page with wide content says so.</summary>
+    protected virtual double Column => Ui.FormColumn;
+
+    /// <summary>
+    /// A live preview to dock at the foot of the page (the thing the settings above it change, drawn small), set by <see cref="Body"/> while the page is
+    /// built. Null for none. <see cref="DockCaption"/> says what it shows.
+    /// </summary>
+    protected FrameworkElement? Dock { get; set; }
+    /// <summary>A dock the page fills and empties itself (a preview that belongs to only one part of the page). Wins over <see cref="Dock"/>.</summary>
+    protected PreviewDockHost? DockHost { get; set; }
+    protected virtual string DockCaption => Title;
+    protected virtual double DockHeight => 150;
+
+    /// <summary>The title shown on the page: the page's own title without the "(all devices)" tail the sidebar uses to tell the shared pages apart.</summary>
+    protected virtual string HeaderTitle => Title.Replace(" (all devices)", "");
+
     public sealed override FrameworkElement Build(PageContext ctx)
     {
         Ctx = ctx;
+        Dock = null; DockHost = null;
         try
         {
             if (ctx.Device == null && !IsShared) return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("Choose a mouse on Home to see its pointer settings.", StatusTone.Info));
-            return Ui.ScrollPage(Ui.PageHeader(Title, Subtitle ?? ctx.Device?.Title ?? "Shared by every mouse until one is given its own"), Body().ToArray());
+            var page = Ui.ScrollPage(Column, Ui.PageHeader(HeaderTitle, Subtitle ?? ctx.Device?.Title ?? "Shared by every mouse until one is given its own"), Body().ToArray());
+            if (DockHost != null) return PreviewDock.Wrap(page, DockHost);
+            return Dock == null ? page : PreviewDock.Wrap(page, Dock, DockCaption, DockHeight);
         }
         catch (Exception e)
         {

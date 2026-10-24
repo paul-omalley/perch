@@ -9,73 +9,41 @@ struct MacrosPage: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject private var player = MacroPlayer.shared
+    @State private var stacked = false
     @State private var selectedID: String?
-    @State private var confirmDelete = false
 
     private var macros: [PerchMacro] { store.config.macroList }
     private var selected: PerchMacro? { selectedID.flatMap { store.config.macro(withID: $0) } }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button { nav.goHome() } label: { Label("Home", systemImage: "chevron.left") }.buttonStyle(.borderless)
-                Spacer()
-                Text("Macros").perchFont(.headline)
-                Spacer()
-                Label("Home", systemImage: "chevron.left").hidden()
-            }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 4)
-
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    banner
-                    passwordWarning
-                    HStack(alignment: .top, spacing: 18) {
-                        list.frame(width: 250)
-                        Group {
-                            if let macro = selected {
-                                MacroEditor(macro: binding(for: macro.id), store: store).id(macro.id)
-                            } else {
-                                Text(macros.isEmpty ? "No macros yet. Choose New to make one, then choose it on a button or gesture with the action Run a macro."
-                                                    : "Choose a macro on the left to edit it.")
-                                    .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 160)
-                            }
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                passwordWarning
+                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+                layout {
+                    list.frame(width: stacked ? nil : 250, height: stacked ? 230 : nil)
+                    Group {
+                        if let macro = selected {
+                            MacroEditor(macro: binding(for: macro.id), store: store).id(macro.id)
+                        } else {
+                            Text(macros.isEmpty ? "No macros yet. Choose New to make one, then choose it on a button or gesture with the action Run a macro."
+                                                : "Choose a macro on the left to edit it.")
+                                .foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 160)
                         }
-                        .frame(maxWidth: .infinity, alignment: .topLeading)
                     }
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
-                .padding(.horizontal, 28).padding(.vertical, 18)
-                .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
             }
+            .padding(.horizontal, 28).padding(.vertical, 18)
+            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
         }
+        .pageHeader("Macros", detail: "Lists of keys, text, waits and clicks that a button, wheel notch or gesture can play.", nav: nav, column: 1156, side: 56) {
+            Button(role: .destructive) { player.stopAll() } label: { Label("Stop All Macros", systemImage: "stop.circle") }
+                .disabled(player.running.isEmpty)
+                .help("Stops every macro that is playing and lets go of every key and button it holds")
+        }
+        .onGeometryChange(for: Bool.self) { $0.size.width < 780 } action: { stacked = $0 }
         .onAppear { if selectedID == nil || selected == nil { selectedID = macros.first?.id } }
-        .confirmationDialog("Delete \"\(selected?.name ?? "this macro")\"?", isPresented: $confirmDelete) {
-            Button("Delete Macro", role: .destructive) { deleteSelected() }
-        } message: {
-            let uses = selected.map { store.config.bindingCount(forMacro: $0.id) } ?? 0
-            Text(uses == 0 ? "This cannot be undone."
-                           : "\(uses) button\(uses == 1 ? "" : "s") or gesture\(uses == 1 ? "" : "s") play it. They stay, and show \"Macro not found\" until you choose another. This cannot be undone.")
-        }
-    }
-
-    // MARK: Header
-
-    private var banner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Wordmark()
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Macros").perchFont(.title, .bold)
-                    Text("A macro is a list of steps: keys, text, waits, clicks and scrolls. Give one to a mouse button, a wheel notch or a trackpad gesture by choosing Run a macro in its action list. The same macros work in Perch for Windows.")
-                        .perchFont(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-                Button(role: .destructive) { player.stopAll() } label: { Label("Stop All Macros", systemImage: "stop.circle") }
-                    .disabled(player.running.isEmpty)
-                    .help("Stops every macro that is playing and lets go of every key and button it holds")
-            }
-        }
-        .perchCard(radius: 20)
     }
 
     private var passwordWarning: some View {
@@ -93,7 +61,7 @@ struct MacrosPage: View {
                     HStack(spacing: 8) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(m.name).perchFont(.headline).lineLimit(1)
-                            Text(rowSubtitle(m)).perchFont(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(rowSubtitle(m)).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1)
                         }
                         Spacer(minLength: 0)
                         if player.isRunning(m.id) { ProgressView().controlSize(.small).help("Playing now") }
@@ -103,13 +71,15 @@ struct MacrosPage: View {
                     .background(selectedID == m.id ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .perchPress(radius: 10, scale: false)
                 .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(selectedID == m.id ? .isSelected : [])
+                .perchInsertRemove()
             }
             HStack {
                 Button { newMacro() } label: { Label("New", systemImage: "plus") }
                 Button { duplicateSelected() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }.disabled(selected == nil)
-                Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }.disabled(selected == nil)
+                Button(role: .destructive) { deleteSelected() } label: { Label("Delete", systemImage: "trash") }.disabled(selected == nil)
             }
             .labelStyle(.iconOnly).buttonStyle(.bordered)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,10 +125,12 @@ struct MacrosPage: View {
     }
 
     private func deleteSelected() {
-        guard let id = selectedID else { return }
+        guard let id = selectedID, let macro = selected else { return }
         player.stop(id)
         let index = macros.firstIndex { $0.id == id } ?? 0
-        store.config.removeMacro(withID: id)
+        let uses = store.config.bindingCount(forMacro: id)
+        let name = macro.name.isEmpty ? "the macro" : "\"\(macro.name)\""
+        store.undoable("Deleted \(name)" + (uses == 0 ? "" : ", used by \(uses)"), afterUndo: { selectedID = id }) { ConfigEdits.deleteMacro(id, in: &$0) }
         let rest = store.config.macroList
         selectedID = rest.isEmpty ? nil : rest[min(index, rest.count - 1)].id
     }
@@ -175,6 +147,9 @@ private struct MacroEditor: View {
     @State private var countdown: Int?
     @State private var countdownTask: Task<Void, Never>?
     @State private var notice: String?
+    /// A name for each step that stays with it when steps are moved, so a row that is dragged is the same row before and after.
+    @State private var stepIDs: [Int] = []
+    @State private var nextStepID = 1
 
     private var running: Bool { player.isRunning(macro.id) }
     private var playable: Bool { !MacroPlanner.pass(macro).isEmpty }
@@ -189,7 +164,7 @@ private struct MacroEditor: View {
             let problems = macro.problems
             if !problems.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(problems, id: \.self) { Label($0, systemImage: "info.circle").perchFont(.caption).foregroundStyle(.secondary) }
+                    ForEach(problems, id: \.self) { Label($0, systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary) }
                 }
             }
         }
@@ -208,7 +183,7 @@ private struct MacroEditor: View {
                 }
                 .labelsHidden().pickerStyle(.menu).fixedSize()
             }
-            Text(modeHelp).perchFont(.caption).foregroundStyle(.secondary)
+            Text(modeHelp).perchFont(.caption).foregroundStyle(.perchSecondary)
 
             if macro.mode == .repeatCount {
                 LabeledContent("Repeat") {
@@ -228,7 +203,7 @@ private struct MacroEditor: View {
                         Text("ms")
                     }
                 }
-                Text("Never less than 10 ms, so a loop cannot spin. A run always ends after 10 minutes.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("Never less than 10 ms, so a loop cannot spin. A run always ends after 10 minutes.").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
             LabeledContent("If it is already playing") {
                 Picker("If it is already playing", selection: $macro.ifRunning) {
@@ -238,7 +213,7 @@ private struct MacroEditor: View {
                 .disabled(macro.mode == .toggle)
             }
             if macro.mode == .toggle {
-                Text("A macro that starts and stops with each press always stops when pressed again.").perchFont(.caption).foregroundStyle(.secondary)
+                Text("A macro that starts and stops with each press always stops when pressed again.").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         .perchCard()
@@ -258,14 +233,14 @@ private struct MacroEditor: View {
     private var stepsHeader: some View {
         HStack {
             Text("Steps").perchFont(.headline)
-            Text("\(macro.steps.count) of \(MacroLimits.maxSteps)").perchFont(.caption).foregroundStyle(.secondary)
+            Text("\(macro.steps.count) of \(MacroLimits.maxSteps)").perchFont(.caption).foregroundStyle(.perchSecondary)
             Spacer()
             Menu {
                 ForEach(StepKind.allCases) { kind in Button(kind.title) { addStep(kind.newStep()) } }
             } label: { Label("Add Step", systemImage: "plus") }
                 .menuStyle(.borderlessButton).fixedSize()
                 .disabled(macro.steps.count >= MacroLimits.maxSteps)
-            Button(role: .destructive) { macro.steps = [] } label: { Label("Clear", systemImage: "trash") }
+            Button(role: .destructive) { macro.steps = []; stepIDs = [] } label: { Label("Clear", systemImage: "trash") }
                 .disabled(macro.steps.isEmpty)
         }
     }
@@ -273,24 +248,57 @@ private struct MacroEditor: View {
     @ViewBuilder private var stepList: some View {
         if macro.steps.isEmpty {
             Text("Nothing here yet. Add a step, or press Record and type what you want it to do.")
-                .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 100)
+                .foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 100)
         } else {
-            List {
-                ForEach(macro.steps.indices, id: \.self) { i in
-                    MacroStepRow(step: stepBinding(i), number: i + 1,
-                                 canMoveUp: i > 0, canMoveDown: i < macro.steps.count - 1,
-                                 canAdd: macro.steps.count < MacroLimits.maxSteps,
-                                 moveUp: { macro.steps.swapAt(i, i - 1) }, moveDown: { macro.steps.swapAt(i, i + 1) },
-                                 addBelow: { kind in macro.steps.insert(kind.newStep(), at: min(i + 1, macro.steps.count)) },
-                                 remove: { if macro.steps.indices.contains(i) { macro.steps.remove(at: i) } })
-                }
-                .onMove { macro.steps.move(fromOffsets: $0, toOffset: $1) }
+            // The steps can be dragged by their handle; the step numbers follow the new order.
+            ReorderableColumn(items: stepItems, spacing: 0, dividers: true, label: "steps", name: { "Step \($0.index + 1)" },
+                              move: { from, to in moveStep(from: from, to: to) }) { item in
+                MacroStepRow(step: stepBinding(item.index), number: item.index + 1,
+                             canAdd: macro.steps.count < MacroLimits.maxSteps,
+                             addBelow: { kind in insertStep(kind.newStep(), at: min(item.index + 1, macro.steps.count)) },
+                             remove: { removeStep(at: item.index) })
+                    .padding(.horizontal, 10).padding(.vertical, 4)
             }
-            .listStyle(.inset)
-            .frame(minHeight: 160, maxHeight: 460)
-            .scrollContentBackground(.hidden)
+            .padding(.vertical, 6)
             .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .onAppear(perform: reconcileStepIDs)
+            .onChange(of: macro.steps.count) { _, _ in reconcileStepIDs() }
         }
+    }
+
+    // MARK: Keeping a name with each step
+
+    private struct StepItem: Identifiable { let id: Int; let index: Int }
+
+    private var stepItems: [StepItem] {
+        // A step that has no name yet gets the one `reconcileStepIDs` is about to give it, so a row keeps its identity through that.
+        macro.steps.indices.map { i in StepItem(id: stepIDs.indices.contains(i) ? stepIDs[i] : nextStepID + (i - stepIDs.count), index: i) }
+    }
+
+    /// Steps can also arrive from outside (a recording, an undo): give the new ones a name and drop the ones that have gone.
+    private func reconcileStepIDs() {
+        while stepIDs.count < macro.steps.count { stepIDs.append(nextStepID); nextStepID += 1 }
+        if stepIDs.count > macro.steps.count { stepIDs.removeLast(stepIDs.count - macro.steps.count) }
+    }
+
+    private func moveStep(from: Int, to: Int) {
+        reconcileStepIDs()
+        macro.steps = ReorderMath.moved(macro.steps, from: from, to: to)
+        stepIDs = ReorderMath.moved(stepIDs, from: from, to: to)
+    }
+
+    private func insertStep(_ step: MacroStep, at index: Int) {
+        reconcileStepIDs()
+        guard macro.steps.count < MacroLimits.maxSteps else { return }
+        macro.steps.insert(step, at: index)
+        stepIDs.insert(nextStepID, at: min(index, stepIDs.count)); nextStepID += 1
+    }
+
+    private func removeStep(at index: Int) {
+        reconcileStepIDs()
+        guard macro.steps.indices.contains(index) else { return }
+        macro.steps.remove(at: index)
+        stepIDs.remove(at: index)
     }
 
     private func stepBinding(_ i: Int) -> Binding<MacroStep> {
@@ -330,12 +338,12 @@ private struct MacroEditor: View {
                 Text(recording.hearsEverything
                      ? "Press the keys you want. They are captured, not sent to other apps, and nothing is saved until you press Stop. It stops by itself after 2 minutes."
                      : "Perch has no Accessibility permission, so it only hears keys pressed while this window is in front, and not system shortcuts such as Command-Space. Nothing is saved until you press Stop.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             } else {
                 Text(keepTiming ? "Waits are the real pauses, rounded to 10 ms." : "Every step is 50 ms after the one before.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
-            if let notice { Text(notice).perchFont(.caption).foregroundStyle(.secondary) }
+            if let notice { Text(notice).perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
         .onAppear { recording.onTimeUp = { stopRecording() } }
     }
@@ -376,7 +384,7 @@ private struct MacroEditor: View {
                 }
             }
             Text("Test waits 3 seconds so you can switch to the app you want to try it in, then plays the macro once for real. A repeat-while-held macro plays once in a test; a start-and-stop macro keeps going until you stop it.")
-                .perchFont(.caption).foregroundStyle(.secondary)
+                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
     }
 
@@ -458,46 +466,45 @@ private let actionStepHidden: Set<String> = [
 private struct MacroStepRow: View {
     @Binding var step: MacroStep
     let number: Int
-    let canMoveUp: Bool
-    let canMoveDown: Bool
     let canAdd: Bool
-    let moveUp: () -> Void
-    let moveDown: () -> Void
     let addBelow: (StepKind) -> Void
     let remove: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary).padding(.top, 5)
-            Text("\(number)").monospacedDigit().foregroundStyle(.secondary).frame(width: 26, alignment: .trailing).padding(.top, 4)
+            ReorderGrip().padding(.top, 1)
+            Text("\(number)").monospacedDigit().foregroundStyle(.perchSecondary).frame(width: 26, alignment: .trailing).padding(.top, 4)
             VStack(alignment: .leading, spacing: 6) {
                 if let kind = step.content.kind {
-                    HStack(spacing: 8) {
-                        Picker("Step type", selection: Binding(get: { kind }, set: { if $0 != kind { step.content = $0.newStep().content } })) {
-                            ForEach(StepKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-                        }
-                        .labelsHidden().pickerStyle(.menu).frame(width: 170)
-                        fields
+                    // On one line when there is room; in a narrow window the fields drop under the type, so the row never forces the page wider.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 8) { typePicker(kind); fields }
+                        VStack(alignment: .leading, spacing: 6) { typePicker(kind); HStack(spacing: 8) { fields } }
                     }
                 } else {
                     Text("A step this version of Perch does not understand. It is kept as it is, and skipped when the macro plays.")
-                        .foregroundStyle(.secondary).padding(.top, 4)
+                        .foregroundStyle(.perchSecondary).padding(.top, 4)
                 }
                 if case .action = step.content { actionEditor }
             }
             Spacer(minLength: 0)
             HStack(spacing: 2) {
-                Button(action: moveUp) { Image(systemName: "chevron.up") }.disabled(!canMoveUp).help("Move up")
-                Button(action: moveDown) { Image(systemName: "chevron.down") }.disabled(!canMoveDown).help("Move down")
                 Menu {
                     ForEach(StepKind.allCases) { kind in Button(kind.title) { addBelow(kind) } }
                 } label: { Image(systemName: "plus.circle") }
                     .menuStyle(.borderlessButton).fixedSize().disabled(!canAdd).help("Add a step below")
                 Button(role: .destructive, action: remove) { Image(systemName: "xmark.circle.fill") }.help("Remove this step")
             }
-            .buttonStyle(.plain).foregroundStyle(.secondary).padding(.top, 4)
+            .perchPress(radius: 6).foregroundStyle(.perchSecondary).padding(.top, 4)
         }
         .padding(.vertical, 2)
+    }
+
+    private func typePicker(_ kind: StepKind) -> some View {
+        Picker("Step type", selection: Binding(get: { kind }, set: { if $0 != kind { step.content = $0.newStep().content } })) {
+            ForEach(StepKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
+        }
+        .labelsHidden().pickerStyle(.menu).frame(width: 170)
     }
 
     // MARK: Fields for each type
@@ -515,7 +522,7 @@ private struct MacroStepRow: View {
         case .wait(let ms):
             TextField("ms", value: Binding(get: { ms }, set: { step.content = .wait(ms: min(max($0, MacroLimits.minWaitMilliseconds), MacroLimits.maxWaitMilliseconds)) }), format: .number)
                 .textFieldStyle(.roundedBorder).frame(width: 80)
-            Text("ms").foregroundStyle(.secondary)
+            Text("ms").foregroundStyle(.perchSecondary)
         case .mouse(let button, let action, let count):
             Picker("Button", selection: Binding(get: { button }, set: { step.content = .mouse(button: $0, action: action, count: count) })) {
                 ForEach(MacroMouseButton.allCases, id: \.self) { Text($0.title).tag($0) }
@@ -531,11 +538,11 @@ private struct MacroStepRow: View {
                     .fixedSize()
             }
         case .scroll(let x, let y):
-            Text("Up").foregroundStyle(.secondary)
+            Text("Up").foregroundStyle(.perchSecondary)
             TextField("lines", value: Binding(get: { y }, set: { step.content = .scroll(x: x, y: $0) }), format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-            Text("Right").foregroundStyle(.secondary)
+            Text("Right").foregroundStyle(.perchSecondary)
             TextField("lines", value: Binding(get: { x }, set: { step.content = .scroll(x: $0, y: y) }), format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-            Text("lines").foregroundStyle(.secondary).help("Negative numbers scroll down and left")
+            Text("lines").foregroundStyle(.perchSecondary).help("Negative numbers scroll down and left")
         case .action, .unknown:
             EmptyView()
         }
@@ -558,7 +565,7 @@ private struct MacroStepRow: View {
             }
             if actionRow.wrappedValue.actionID != ActionCatalog.none, case .action(let spec) = step.content, spec.kind == .system || spec.kind == .launch {
                 Text("The macro does not wait for this to finish. Add a Wait step after it if the next step depends on it.")
-                    .perchFont(.caption).foregroundStyle(.secondary)
+                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             }
         }
         .padding(.leading, 4)
@@ -621,7 +628,7 @@ struct MacroChooser: View {
         }
         .pickerStyle(.menu)
         if macros.isEmpty {
-            Text("There are no macros yet. Make one on the Macros page, which is on Home.").perchFont(.caption).foregroundStyle(.secondary)
+            Text("There are no macros yet. Make one on the Macros page, which is on Home.").perchFont(.caption).foregroundStyle(.perchSecondary)
         } else if !target.isEmpty, match == nil {
             Label("Macro not found. It may have been deleted, or not have reached this Mac yet. Choose another.", systemImage: "exclamationmark.triangle.fill")
                 .perchFont(.caption).foregroundStyle(.orange)

@@ -15,6 +15,22 @@ Mac app.
 - `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`.
 - Design: the vault note "Perch for Windows - Design Spec". Evidence and spike results: "Perch for Windows - Feasibility Assessment".
 
+## The window
+
+The window follows the Mac's design (`../docs/design-system.md`, `../docs/home-design.md`; the Windows side is in `docs/FEATURE-GUIDE.md`, "Look and feel"). It opens 1280 by 800 and can be as small as 640 by 520: under 860 wide the sidebar folds into a
+drawer behind a menu button, and rows, the Buttons page and the Macros editor stack what does not fit.
+
+* **Home**: one title and one live line ("3 devices connected  ·  Keep Awake until 5:00 pm"), anything that needs a look, the **Quick actions** (a grid of tiles; **Edit** chooses which ones, drags them into order and can reset them to the usual set; the choice
+  is the shared `home` setting, synced and backed up like the others) and three full-width rows into **Presenting**, **Shared settings** and **Your devices**, each with a line on what is on and chips that open a tool.
+* **Presenting** groups its tiles under Screen tools (Effects, Pointer tools, Find my pointer, Zoom and Draw), Keep running (Keep Awake, Hide Desktop, Focus Dim), Camera and keys (Mirror, Keystrokes) and Windows (Always On Top, Workspaces).
+* **Find my pointer** is the double-tap spotlight (Pointer tools). Only the words changed: the command ids (`spotlight.on`, `.off`, `.toggle`, `.show`), the `spotlight` state feature and the `spotlight...` keys in `global/pointerTools` keep the old name, so scripts, links and older configs work.
+* **Search** (`Ctrl+K`, the magnifier in the title bar or the field on Home) finds any page, setting, safe command, workspace or device. Type any part of a name or what it does ("dpi", "zoom", "wrap", "sleep"); the arrow keys and Enter go, Esc closes. Choosing a setting opens its page, scrolls to the row and lights it for a moment; choosing a command runs it and says so.
+* **Undo instead of "are you sure?"**: deleting a workspace, taking apps out of one, deleting a macro, clearing a button, forgetting a mouse and deleting a Keep Awake schedule act at once and a toast offers **Undo** for ten seconds. Writing to a mouse or keyboard, restoring a backup and the like still ask first.
+* **Drag to reorder** (the handle at the left of a row): the apps in a workspace, the workspaces, the quick actions in Edit, the steps of a macro and of a keyboard macro. Without a mouse: focus the handle and press `Alt+Up` or `Alt+Down`, or open its menu with Enter.
+* **Previews** under the page for the cursor ring, Keystrokes, Mirror, Find my pointer and the Draw pen change as the settings above them do.
+
+Keyboard: `Ctrl+K` search, `Alt+Left` (or Backspace outside a text box, or the mouse's back button) back, `Alt+Home` Home, `Ctrl+1`, `Ctrl+2`, `Ctrl+3` the three hubs, `Esc` closes search, the drawer and the Edit sheet.
+
 Build and test (any OS with the .NET 8 SDK):
 
     dotnet test tests/Perch.Core.Tests

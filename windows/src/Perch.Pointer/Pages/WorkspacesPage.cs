@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using Perch.Core.Design;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
@@ -27,13 +28,35 @@ internal sealed class WorkspacesPage : PresentingPageBase
 
     private static WorkspaceService? Service => PointerFeature.Current?.Workspaces;
 
+    /// <summary>While a dropped row settles into place the page must not be rebuilt under it: changes in this window are this page's own.</summary>
+    private long quietUntil;
+
     protected override void Watch(Action changed, out Action stop)
     {
         var s = Service;
         if (s == null) { stop = () => { }; return; }
+        void OnConfig() { if (Environment.TickCount64 >= quietUntil) changed(); }
         s.Changed += changed;
-        Host.ConfigChanged += changed;                     // a sync or an edit from elsewhere
-        stop = () => { s.Changed -= changed; Host.ConfigChanged -= changed; };
+        Host.ConfigChanged += OnConfig;                    // a sync or an edit from elsewhere
+        stop = () => { s.Changed -= changed; Host.ConfigChanged -= OnConfig; };
+    }
+
+    private System.Windows.Threading.DispatcherTimer? settleTimer;
+
+    /// <summary>Lets the page keep still while a row settles, then rebuilds it once (so what sits below shows the new order).</summary>
+    private void RebuildAfterSettle()
+    {
+        quietUntil = Environment.TickCount64 + 450;
+        settleTimer?.Stop();
+        settleTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        settleTimer.Tick += (_, _) => { settleTimer?.Stop(); Rebuild(); };
+        settleTimer.Start();
+    }
+
+    public override void Closed()
+    {
+        settleTimer?.Stop(); settleTimer = null;
+        base.Closed();
     }
 
     private void Tell(string text, StatusTone tone = StatusTone.Info) { message = text; messageTone = tone; Rebuild(); }
@@ -57,8 +80,28 @@ internal sealed class WorkspacesPage : PresentingPageBase
             yield break;
         }
 
+        // A workspace is a whole section, so the order of the workspaces is changed in a short list of their own.
+        if (all.Count >= 2)
+        {
+            var column = new ReorderableColumn<Workspace>(all, w => OrderRow(w), w => w.Name, (from, to) =>
+            {
+                quietUntil = Environment.TickCount64 + 450;
+                service.EditAll(list => { var moved = ReorderMath.Moved(list, from, to); list.Clear(); list.AddRange(moved); });
+                RebuildAfterSettle();
+            });
+            yield return Ui.Section("Change the order", "Drag the handle on a workspace to move it. The order is the one Home and the tray menu use.", column);
+        }
+
         foreach (var w in all)
-            yield return WorkspaceCard(service, w);
+            yield return WorkspaceCard(service, w).Anchor("workspace:" + w.Id);
+    }
+
+    private static FrameworkElement OrderRow(Workspace w)
+    {
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 6, 0, 6) };
+        text.Children.Add(Ui.Text(w.Name, 14, FontWeights.SemiBold, wrap: false));
+        text.Children.Add(Ui.Text(WorkspaceLayout.Summary(w), 12, null, secondary: true, wrap: false));
+        return text;
     }
 
     private FrameworkElement WorkspaceCard(WorkspaceService service, Workspace w)
@@ -67,12 +110,18 @@ internal sealed class WorkspacesPage : PresentingPageBase
         var rows = new List<UIElement>();
 
         var actions = new WrapPanel();
-        var run = Ui.ButtonFor("Run", () =>
+        // While this workspace runs, its button is a spinner (the page is drawn again when the run starts and ends).
+        Wpf.Ui.Controls.Button run;
+        if (service.IsRunning && string.Equals(service.RunningName, w.Name, StringComparison.Ordinal)) run = Working.Busy("Running");
+        else
         {
-            var error = service.Start(w);
-            if (error != null) Tell(error, StatusTone.Warning); else Rebuild();
-        }, SymbolRegular.Play24, accent: true);
-        run.IsEnabled = !service.IsRunning;
+            run = Ui.ButtonFor("Run", () =>
+            {
+                var error = service.Start(w);
+                if (error != null) Tell(error, StatusTone.Warning); else Rebuild();
+            }, SymbolRegular.Play24, accent: true);
+            run.IsEnabled = !service.IsRunning;
+        }
         actions.Children.Add(run);
         actions.Children.Add(Ui.ButtonFor("Update from open windows", () => UpdateFrom(service, w), SymbolRegular.ArrowSync24));
         Wpf.Ui.Controls.Button? editButton = null;
@@ -91,17 +140,20 @@ internal sealed class WorkspacesPage : PresentingPageBase
             Tell(final == text.Trim() ? $"Renamed to {final}." : $"That name was taken, so it is now {final}.");
         }, 280));
 
-        for (var i = 0; i < w.Items.Count; i++)
-        {
-            var index = i; var item = w.Items[i];
-            rows.Add(ItemRow(service, w, index, item));
-        }
         if (w.Items.Count == 0) rows.Add(Ui.Row("No apps in this workspace", "Use Edit above to add the apps that are open, or an app that is not open.", new Grid()));
+        else
+        {
+            // Drag the handle on an app to put the apps in order (the same on the Mac: its list is the same list).
+            ReorderableColumn<WorkspaceItem>? column = null;
+            column = new ReorderableColumn<WorkspaceItem>(w.Items, item => ItemRow(service, w, item, () => column!.Items.ToList().IndexOf(item)), item => item.DisplayName,
+                (from, to) => { quietUntil = Environment.TickCount64 + 450; service.Edit(id, x => x.Items = ReorderMath.Moved(x.Items, from, to)); }, dividers: true);
+            rows.Add(column);
+        }
 
         return Ui.Section(w.Name, null, rows.ToArray());
     }
 
-    private UIElement ItemRow(WorkspaceService service, Workspace w, int index, WorkspaceItem item)
+    private FrameworkElement ItemRow(WorkspaceService service, Workspace w, WorkspaceItem item, Func<int> indexOf)
     {
         var id = w.Id;
         var forThisPc = !string.IsNullOrWhiteSpace(item.Windows?.Exe);
@@ -112,20 +164,29 @@ internal sealed class WorkspacesPage : PresentingPageBase
         if (forThisPc)
         {
             var open = new ToggleSwitch { IsChecked = item.LaunchIfClosed, Content = "Open it if it is closed", Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
-            open.Checked += (_, _) => service.Edit(id, x => WorkspaceEdit.SetLaunch(x, index, true));
-            open.Unchecked += (_, _) => service.Edit(id, x => WorkspaceEdit.SetLaunch(x, index, false));
+            open.Checked += (_, _) => service.Edit(id, x => WorkspaceEdit.SetLaunch(x, indexOf(), true));
+            open.Unchecked += (_, _) => service.Edit(id, x => WorkspaceEdit.SetLaunch(x, indexOf(), false));
             controls.Children.Add(open);
         }
         if (forThisPc)
         {
             Wpf.Ui.Controls.Button? place = null;
-            place = SmallButton("Change where it goes", SymbolRegular.WindowLocationTarget20, true, () => ShowMenu(place!, PlacementMenu(service, w, index, item)));
+            place = SmallButton("Change where it goes", SymbolRegular.WindowLocationTarget20, true, () => ShowMenu(place!, PlacementMenu(service, w, indexOf(), item)));
             controls.Children.Add(place);
         }
-        controls.Children.Add(SmallButton("Move up", SymbolRegular.ArrowUp24, index > 0, () => { service.Edit(id, x => WorkspaceEdit.MoveItem(x, index, -1)); Rebuild(); }));
-        controls.Children.Add(SmallButton("Move down", SymbolRegular.ArrowDown24, index < w.Items.Count - 1, () => { service.Edit(id, x => WorkspaceEdit.MoveItem(x, index, 1)); Rebuild(); }));
-        controls.Children.Add(SmallButton("Remove from the workspace", SymbolRegular.Dismiss24, true, () => { service.Edit(id, x => WorkspaceEdit.RemoveItem(x, index)); Rebuild(); }));
-        return Ui.Row(WorkspaceLayout.ItemLine(item), detail, controls);
+        controls.Children.Add(SmallButton("Remove from the workspace", SymbolRegular.Dismiss24, true, () => RemoveItem(service, w, item, indexOf())));
+        var row = Ui.Row(WorkspaceLayout.ItemLine(item), detail, controls);
+        row.Margin = new Thickness(0, 4, 0, 4);
+        return row;
+    }
+
+    /// <summary>Takes an app out of a workspace at once, and offers Undo (the app and its window are never touched).</summary>
+    private void RemoveItem(WorkspaceService service, Workspace w, WorkspaceItem item, int index)
+    {
+        if (index < 0) return;
+        var undo = ConfigUndo.Capture(new[] { ConfigUndo.Slice.Workspaces }, Host.Config);
+        service.Edit(w.Id, x => WorkspaceEdit.RemoveItem(x, index));
+        UndoableEdit.Offer(Host, $"Removed {item.DisplayName} from {w.Name}", undo.Restore);
     }
 
     // ---- menus
@@ -193,9 +254,13 @@ internal sealed class WorkspacesPage : PresentingPageBase
         var dialog = new WorkspaceEditWindow(service, w, redesign: true);
         if (System.Windows.Application.Current?.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
         if (dialog.ShowDialog() != true) return;
+        // Taking apps out acts at once; Undo puts the whole workspace back as it was before.
+        var before = ConfigUndo.Capture(new[] { ConfigUndo.Slice.Workspaces }, Host.Config);
         var outcome = service.Redesign(w.Id, dialog.Choices, dialog.ItemCountAtStart, dialog.NewName);
         if (outcome == null) { Tell($"{w.Name} changed while you were editing it, so nothing was saved. Open Redesign again.", StatusTone.Warning); return; }
         Tell($"Saved {w.Name}: kept {outcome.Kept}, moved {outcome.Updated} to where they are now, removed {outcome.Removed}, added {outcome.Added}.", StatusTone.Good);
+        if (outcome.Removed > 0)
+            UndoableEdit.Offer(Host, $"Removed {outcome.Removed} app{(outcome.Removed == 1 ? "" : "s")} from {w.Name}", before.Restore);
     }
 
     private void AddClosed(WorkspaceService service, Workspace w)
@@ -237,12 +302,10 @@ internal sealed class WorkspacesPage : PresentingPageBase
         Tell(text, outcome.Updated > 0 ? StatusTone.Good : StatusTone.Warning);
     }
 
+    /// <summary>Deletes the workspace at once and offers Undo. Only the saved layout goes: no app or window is closed, and the apps stay where they are.</summary>
     private void Delete(WorkspaceService service, Workspace w)
     {
-        var answer = System.Windows.MessageBox.Show($"Delete the workspace \"{w.Name}\"? This only removes the saved layout. No app or window is closed.", "Delete workspace",
-            System.Windows.MessageBoxButton.YesNo, System.Windows.MessageBoxImage.Question);
-        if (answer != System.Windows.MessageBoxResult.Yes) return;
-        service.Delete(w.Id);
-        Tell($"Deleted {w.Name}.");
+        message = null;
+        UndoableEdit.Do(Host, $"Deleted {w.Name}", cfg => ConfigEdits.DeleteWorkspace(w.Id, cfg) is { } undo ? undo.Restore : null);
     }
 }

@@ -13,7 +13,7 @@ struct VialSettingsPage: View {
         } else {
             Form {
                 Section {
-                    Label("The keyboard isn't connected over USB. Plug it in by cable and its settings appear here.", systemImage: "cable.connector").foregroundStyle(.secondary)
+                    Label("The keyboard isn't connected over USB. Plug it in by cable and its settings appear here.", systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -32,7 +32,7 @@ struct VialAdvancedPage: View {
         } else {
             Form {
                 Section {
-                    Label("The keyboard isn't connected over USB. Plug it in by cable and its advanced settings appear here.", systemImage: "cable.connector").foregroundStyle(.secondary)
+                    Label("The keyboard isn't connected over USB. Plug it in by cable and its advanced settings appear here.", systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -67,7 +67,7 @@ private struct BoardVialSettings: View {
                 Section {
                     Text(advanced ? "These are Vial's standard QMK settings, shown for the ones this keyboard's firmware has. Each change is sent when you make it, and read back to check the keyboard kept it. They need the keyboard unlocked."
                                   : "These are the settings the keyboard's firmware keeps. Each change is sent when you make it, and read back to check the keyboard kept it. They need the keyboard unlocked.")
-                        .perchFont(.caption).foregroundStyle(.secondary)
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
             }
             .formStyle(.grouped)
@@ -90,7 +90,7 @@ private struct SettingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             control
-            if let reason { Text(reason).perchFont(.caption).foregroundStyle(.secondary) }
+            if let reason { Text(reason).perchFont(.caption).foregroundStyle(.perchSecondary) }
         }
     }
 
@@ -171,7 +171,7 @@ struct VialDynamicPage: View {
         } else {
             Form {
                 Section {
-                    Label("The keyboard isn't connected over USB. Plug it in by cable and its tap dance, combos and key overrides appear here.", systemImage: "cable.connector").foregroundStyle(.secondary)
+                    Label("The keyboard isn't connected over USB. Plug it in by cable and its tap dance, combos and key overrides appear here.", systemImage: "cable.connector").foregroundStyle(.perchSecondary)
                 } header: { Text(kind.title) }
             }
             .formStyle(.grouped)
@@ -183,14 +183,14 @@ private struct EditingSlot: Identifiable { let kind: VialDynamicKind; let index:
 
 private struct BoardVialDynamic: View {
     @ObservedObject var board: KeyboardBoard
-    @State private var selectedKind: VialDynamicKind = .tapDance
+    @State private var selectedKind: VialDynamicKind = VialDynamicKind(rawValue: ProcessInfo.processInfo.environment["PERCH_DEMO_KIND"] ?? "") ?? .tapDance
     @State private var showEmpty = false
     @State private var editing: EditingSlot?
 
     private var kinds: [VialDynamicKind] { board.dynamicKinds }
     private var kindNow: VialDynamicKind { kinds.contains(selectedKind) ? selectedKind : (kinds.first ?? .tapDance) }
 
-    private func summary(_ entry: VialDynamicEntry) -> String { entry.summary(label: { board.label($0, layer: 0).main.replacingOccurrences(of: "\n", with: " ") }, naming: board.naming) }
+    private func summary(_ kind: VialDynamicKind, _ index: Int, _ entry: VialDynamicEntry) -> String { board.dynamicSummary(kind, index: index, entry: entry) }
 
     var body: some View {
         ScrollView {
@@ -202,7 +202,7 @@ private struct BoardVialDynamic: View {
                 }
                 VialStatusCard(board: board)
                 if kinds.isEmpty {
-                    Label("This keyboard has no tap dance, combo, key override or alt repeat slots.", systemImage: "info.circle").foregroundStyle(.secondary)
+                    Label("This keyboard has no tap dance, combo, key override or alt repeat slots.", systemImage: "info.circle").foregroundStyle(.perchSecondary)
                 } else {
                     if kinds.count > 1 {
                         Picker("Kind", selection: Binding(get: { kindNow }, set: { selectedKind = $0 })) {
@@ -211,7 +211,7 @@ private struct BoardVialDynamic: View {
                         .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 460)
                     }
                     if let note = board.dynamicNote { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange) }
-                    Text(blurb(kindNow)).perchFont(.caption).foregroundStyle(.secondary)
+                    Text(blurb(kindNow)).perchFont(.caption).foregroundStyle(.perchSecondary)
                     list(kindNow)
                 }
             }
@@ -220,9 +220,20 @@ private struct BoardVialDynamic: View {
         }
         // Only the tab on show is read, and only once: the slots of the other tabs are not asked for until they are opened.
         // The slot count arrives after the page opens, so it is part of the id: reading starts as soon as there is something to read.
-        .task(id: "\(kindNow.rawValue)-\(board.dynamicSlotCount(kindNow))") { if board.dynamicEntries[kindNow] == nil { board.loadDynamicEntries(kindNow) } }
+        .task(id: "\(kindNow.rawValue)-\(board.dynamicSlotCount(kindNow))") {
+            if board.dynamicEntries[kindNow] == nil { board.loadDynamicEntries(kindNow) }
+            if kindNow == .combo { board.loadComboLayers() }
+        }
         .sheet(item: $editing) { slot in
             DynamicEntryEditor(board: board, kind: slot.kind, index: slot.index) { editing = nil }
+        }
+        .task {
+            // PERCH_DEMO_EDIT=<kind>:<slot> opens that slot's editor (for a photograph of the demo keyboard).
+            let spec = (ProcessInfo.processInfo.environment["PERCH_DEMO_EDIT"] ?? "").split(separator: ":")
+            if spec.count == 2, let kind = VialDynamicKind(rawValue: String(spec[0])), let slot = Int(spec[1]) {
+                try? await Task.sleep(for: .seconds(1.2))
+                editing = EditingSlot(kind: kind, index: slot)
+            }
         }
     }
 
@@ -238,8 +249,8 @@ private struct BoardVialDynamic: View {
     @ViewBuilder private func list(_ kind: VialDynamicKind) -> some View {
         let count = board.dynamicSlotCount(kind)
         let entries = board.dynamicEntries[kind] ?? [:]
-        let rows = (0..<count).filter { showEmpty || !(entries[$0]?.isEmpty ?? true) }
-        let firstEmpty = (0..<count).first { entries[$0]?.isEmpty ?? false }
+        let rows = (0..<count).filter { showEmpty || !(entries[$0] == nil || board.dynamicSlotIsEmpty(kind, index: $0)) }
+        let firstEmpty = (0..<count).first { entries[$0] != nil && board.dynamicSlotIsEmpty(kind, index: $0) }
         HStack {
             Toggle("Show empty slots", isOn: $showEmpty).toggleStyle(.checkbox)
             Spacer()
@@ -248,14 +259,14 @@ private struct BoardVialDynamic: View {
                 .help(board.writesAreLocked ? "Unlock the keyboard first" : "Use the first empty slot")
         }
         if rows.isEmpty {
-            Text(board.dynamicLoading.contains(kind) || board.dynamicEntries[kind] == nil ? "Reading the slots… \(entries.count) of \(count) so far" : "No \(kind.title.lowercased()) set up yet. \(count) slots are free.").foregroundStyle(.secondary)
+            Text(board.dynamicLoading.contains(kind) || board.dynamicEntries[kind] == nil ? "Reading the slots… \(entries.count) of \(count) so far" : "No \(kind.title.lowercased()) set up yet. \(count) slots are free.").foregroundStyle(.perchSecondary)
         }
         VStack(spacing: 0) {
             ForEach(rows, id: \.self) { i in
                 let entry = entries[i]
                 HStack(spacing: 12) {
-                    Text("\(i)").monospacedDigit().foregroundStyle(.secondary).frame(width: 28, alignment: .trailing)
-                    Text(entry.map(summary) ?? "…").foregroundStyle(entry?.isEmpty == false ? .primary : .secondary).lineLimit(1)
+                    Text("\(i)").monospacedDigit().foregroundStyle(.perchSecondary).frame(width: 28, alignment: .trailing)
+                    Text(entry.map { summary(kind, i, $0) } ?? "…").foregroundStyle(entry != nil && !board.dynamicSlotIsEmpty(kind, index: i) ? Color.primary : Color.perchSecondary).lineLimit(1)
                     Spacer()
                     Button("Edit…") { editing = EditingSlot(kind: kind, index: i) }.disabled(entry == nil)
                 }
@@ -277,6 +288,12 @@ private struct EntryDraft: Equatable {
     var layers: UInt16 = 0xFFFF
     var triggerMods: UInt8 = 0, negativeMods: UInt8 = 0, suppressedMods: UInt8 = 0
     var options: UInt8 = 0
+    /// Native actions chosen in this editor, by field (not written until Save).
+    var natives: [Int: RMK.KeyAction] = [:]
+    /// Fields given an ordinary key in this editor: any native action there is replaced by it.
+    var plain: Set<Int> = []
+    /// For a combo: the one layer it works on (nil: every layer).
+    var comboLayer: Int?
 
     init(_ entry: VialDynamicEntry) {
         kind = entry.kind
@@ -313,7 +330,9 @@ private struct DynamicEntryEditor: View {
     init(board: KeyboardBoard, kind: VialDynamicKind, index: Int, done: @escaping () -> Void) {
         self.board = board; self.kind = kind; self.index = index; self.done = done
         let entry = board.dynamicEntries[kind]?[index] ?? kind.blank
-        _draft = State(initialValue: EntryDraft(entry)); _original = State(initialValue: entry)
+        var draft = EntryDraft(entry)
+        draft.comboLayer = board.comboLayers[index]
+        _draft = State(initialValue: draft); _original = State(initialValue: entry)
     }
 
     private var fields: [String] {
@@ -334,14 +353,43 @@ private struct DynamicEntryEditor: View {
     }
 
     private func name(_ code: UInt16) -> String { code == 0 ? "None" : board.label(code, layer: 0).main.replacingOccurrences(of: "\n", with: " ") }
-    private var changed: Bool { draft.entry != original }
+    private var originalComboLayer: Int? { board.comboLayers[index] }
+    private var changed: Bool { draft.entry != original || !draft.natives.isEmpty || !draft.plain.isEmpty || (kind == .combo && board.canEditComboLayers && draft.comboLayer != originalComboLayer) }
+
+    /// Where a native action for this field would go on the keyboard: a tap dance's four fields, a combo's output (field 4).
+    private func target(_ field: Int) -> Ergohaven.DynamicTarget? {
+        switch kind {
+        case .tapDance: return Ergohaven.DynamicTarget.Field(rawValue: field).map { .morse(index: index, field: $0) }
+        case .combo: return field == 4 ? .comboOutput(index: index) : nil
+        default: return nil
+        }
+    }
+    /// The native action a field holds or is about to hold, unless an ordinary key replaces it.
+    private func nativeNow(_ field: Int) -> RMK.KeyAction? {
+        if draft.plain.contains(field) { return nil }
+        if let pending = draft.natives[field] { return pending }
+        return target(field).flatMap { board.dynamicNative($0) }
+    }
+    private func fieldName(_ field: Int) -> String { nativeNow(field).map { $0.summary(naming: board.naming) } ?? name(draft.codes[field]) }
+
+    /// Write the slot, then the native actions its fields hold. The ordinary entry is written first, and the native fields that stay are written again after
+    /// it so the entry write cannot lose them (the ordinary entry and a native action are two views of the same field).
+    private func save() {
+        board.saveDynamicEntry(draft.entry, index: index)
+        for field in 0..<5 {
+            guard let t = target(field), let action = nativeNow(field) else { continue }
+            board.setDynamicNative(t, action: action)
+        }
+        if kind == .combo, board.canEditComboLayers, draft.comboLayer != originalComboLayer { board.setComboLayer(index: index, layer: draft.comboLayer) }
+        done()
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
                 Text("\(kind.title): slot \(index)").perchFont(.headline)
                 Spacer()
-                Text(draft.entry.summary(label: { board.label($0, layer: 0).main }, naming: board.naming)).foregroundStyle(.secondary).lineLimit(1)
+                Text(board.dynamicSummary(kind, index: index, entry: draft.entry)).foregroundStyle(.perchSecondary).lineLimit(1)
             }
             .padding(16)
             ScrollView {
@@ -349,13 +397,27 @@ private struct DynamicEntryEditor: View {
                     ForEach(fields.indices, id: \.self) { i in
                         HStack {
                             Text(fields[i]).frame(width: 190, alignment: .leading)
-                            Button(name(draft.codes[i])) { pickingField = i }.frame(minWidth: 90)
-                            if draft.codes[i] != 0 { Button { draft.codes[i] = 0 } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.secondary).help("Clear this key") }
+                            Button(fieldName(i)) { pickingField = i }.frame(minWidth: 90)
+                            if nativeNow(i) != nil {
+                                Text("native").perchFont(.caption).foregroundStyle(.perchSecondary)
+                                    .help(nativeNow(i)?.detail(naming: board.naming) ?? "")
+                            }
+                            if draft.codes[i] != 0 || nativeNow(i) != nil {
+                                Button { draft.codes[i] = 0; draft.natives[i] = nil; if target(i) != nil { draft.plain.insert(i) } } label: { Image(systemName: "xmark.circle.fill") }
+                                    .perchPress(radius: 6).foregroundStyle(.perchSecondary).help("Clear this key")
+                            }
                             Spacer()
                         }
                     }
                     if kind == .tapDance {
                         Stepper(value: $draft.term, in: 0...5000, step: 10) { Text("Tapping term: \(draft.term == 0 ? "the keyboard's default" : "\(draft.term) ms")") }
+                    }
+                    if kind == .combo, board.canEditComboLayers {
+                        Picker("Works on", selection: $draft.comboLayer) {
+                            Text("Every layer").tag(Int?.none)
+                            ForEach(0..<max(1, board.keymap?.layers ?? 16), id: \.self) { Text("Layer \($0) only").tag(Int?.some($0)) }
+                        }
+                        .frame(maxWidth: 320)
                     }
                     if kind == .keyOverride {
                         ModMask(title: "Trigger modifiers (held to activate)", mask: $draft.triggerMods)
@@ -376,9 +438,9 @@ private struct DynamicEntryEditor: View {
                 if board.writesAreLocked { Label("Unlock the keyboard first", systemImage: "lock").foregroundStyle(.orange) }
                 Spacer()
                 Button("Clear this slot", role: .destructive) { board.clearDynamicEntry(kind, index: index); done() }
-                    .disabled(board.writesAreLocked || (original.isEmpty && original.bytes.allSatisfy { $0 == 0 }))
+                    .disabled(board.writesAreLocked || (original.isEmpty && original.bytes.allSatisfy { $0 == 0 } && board.dynamicSlotIsEmpty(kind, index: index)))
                 Button("Cancel", action: done).keyboardShortcut(.cancelAction)
-                Button("Save") { board.saveDynamicEntry(draft.entry, index: index); done() }
+                Button("Save") { save() }
                     .buttonStyle(.borderedProminent).disabled(board.writesAreLocked || !changed)
             }
             .padding(16)
@@ -387,7 +449,9 @@ private struct DynamicEntryEditor: View {
         .sheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } })) {
             if let field = pickingField {
                 KeycodePicker(board: board, layer: 0, row: 0, col: 0, current: draft.codes[field], title: "\(kind.title), slot \(index): \(fields[field])",
-                              onPick: { draft.codes[field] = $0 }) { pickingField = nil }
+                              onPick: { draft.codes[field] = $0; draft.natives[field] = nil; if target(field) != nil { draft.plain.insert(field) } },
+                              nativeTarget: target(field), currentNative: nativeNow(field),
+                              onPickNative: { draft.natives[field] = $0; draft.plain.remove(field) }) { pickingField = nil }
             }
         }
     }
@@ -423,11 +487,11 @@ private struct ModMask: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).perchFont(.caption).foregroundStyle(.secondary)
+            Text(title).perchFont(.caption).foregroundStyle(.perchSecondary)
             HStack(spacing: 14) {
                 ForEach(0..<8, id: \.self) { bit in
                     Toggle((bit < 4 ? "" : "R ") + names[bit % 4], isOn: Binding(get: { mask & (1 << UInt8(bit)) != 0 }, set: { if $0 { mask |= 1 << UInt8(bit) } else { mask &= ~(1 << UInt8(bit)) } }))
-                        .toggleStyle(.checkbox).font(.caption)
+                        .toggleStyle(.checkbox).perchFont(.caption)
                 }
             }
         }

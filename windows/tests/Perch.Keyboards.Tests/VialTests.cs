@@ -68,30 +68,103 @@ internal sealed class FakeVialKeyboard : IViaTransport
     public byte[] CapabilityReply { get; set; } = { 0x08, 0xE8, 0x02, 0x01, 0xFF, 0x00 };
     public List<(int Flat, byte[] Payload)> NativeActions { get; } = new();
 
+    public int Rows { get; set; } = 8;
+    public int Cols { get; set; } = 6;
+    /// <summary>When true a VIA keycode write leaves a native action in place (a firmware that keeps two things at one position): lets a test see Perch notice.</summary>
+    public bool ViaWriteKeepsNative { get; set; }
+    /// <summary>The status a set of a native action answers with (0 ok, 4 refused).</summary>
+    public byte NativeSetStatus { get; set; }
+    /// <summary>When true a set is acknowledged but not kept.</summary>
+    public bool NativeSetNotKept { get; set; }
+    /// <summary>Dynamic native actions: (kind, index, field) to the bytes. Combo outputs are kind 0 field 0; morse is kind 1.</summary>
+    public Dictionary<(int Kind, int Index, int Field), byte[]> DynamicActions { get; } = new();
+    public Dictionary<int, int?> ComboLayers { get; } = new();
+
+    private byte[] Ergohaven(byte[] packet)
+    {
+        var reply = new byte[32];
+        Array.Copy(packet, reply, 32);
+        var isSet = packet[0] == 0x07;
+        switch (packet[2])
+        {
+            case 0x01: Array.Copy(BatteryReply, reply, BatteryReply.Length); break;
+            case 0x02: Array.Copy(CapabilityReply, reply, CapabilityReply.Length); break;
+            case 0x03 when packet[3] == 1:
+            {
+                var flat = (packet[4] * Rows + packet[5]) * Cols + packet[6];
+                if (isSet)
+                {
+                    reply[4] = NativeSetStatus;
+                    if (NativeSetStatus == 0 && !NativeSetNotKept)
+                    {
+                        NativeActions.RemoveAll(n => n.Flat == flat);
+                        NativeActions.Add((flat, packet.AsSpan(8, packet[7]).ToArray()));
+                    }
+                    break;
+                }
+                var found = NativeActions.FirstOrDefault(n => n.Flat == flat);
+                if (found.Payload == null) { reply[4] = 1; break; }
+                reply[4] = 0; reply[5] = (byte)found.Payload.Length;
+                Array.Copy(found.Payload, 0, reply, 6, found.Payload.Length);
+                break;
+            }
+            case 0x04 when packet[3] == 1:
+            {
+                var cursor = packet[4] | packet[5] << 8;
+                var next = NativeActions.Where(n => n.Flat >= cursor).OrderBy(n => n.Flat).Select(n => ((int, byte[])?)n).FirstOrDefault();
+                if (next is not { } n2) { reply[4] = 1; break; }
+                reply[4] = 0; reply[5] = (byte)n2.Item1; reply[6] = (byte)(n2.Item1 >> 8); reply[7] = (byte)n2.Item2.Length;
+                Array.Copy(n2.Item2, 0, reply, 8, n2.Item2.Length);
+                break;
+            }
+            case 0x05 when packet[3] == 1:
+            {
+                if (isSet)
+                {
+                    reply[4] = NativeSetStatus;
+                    if (NativeSetStatus == 0 && !NativeSetNotKept) DynamicActions[(packet[4], packet[5], packet[6])] = packet.AsSpan(8, packet[7]).ToArray();
+                    break;
+                }
+                if (!DynamicActions.TryGetValue((packet[4], packet[5], packet[6]), out var bytes)) { reply[4] = 1; break; }
+                reply[4] = 0; reply[5] = (byte)bytes.Length;
+                Array.Copy(bytes, 0, reply, 6, bytes.Length);
+                break;
+            }
+            case 0x06 when packet[3] == 1:
+            {
+                var cursor = packet[4] | packet[5] << 8;
+                var combos = Counts[1];
+                var flats = DynamicActions.Select(d => (Flat: d.Key.Kind == 0 ? d.Key.Index : combos + d.Key.Index * 4 + d.Key.Field, Bytes: d.Value))
+                    .Where(d => d.Flat >= cursor).OrderBy(d => d.Flat).ToList();
+                if (flats.Count == 0) { reply[4] = 1; break; }
+                reply[4] = 0; reply[5] = (byte)flats[0].Flat; reply[6] = (byte)(flats[0].Flat >> 8); reply[7] = (byte)flats[0].Bytes.Length;
+                Array.Copy(flats[0].Bytes, 0, reply, 8, flats[0].Bytes.Length);
+                break;
+            }
+            case 0x07 when packet[3] == 1:
+            {
+                var index = packet[4];
+                if (isSet) { reply[4] = 0; ComboLayers[index] = packet[5] == 1 ? packet[6] : null; reply[7] = index; break; }
+                reply[4] = 0; reply[7] = index;
+                var layer = ComboLayers.GetValueOrDefault(index);
+                reply[5] = (byte)(layer.HasValue ? 1 : 0); reply[6] = (byte)(layer ?? 0);
+                break;
+            }
+            default: reply[0] = 0xFF; break;
+        }
+        return reply;
+    }
+
     public byte[]? Transact(byte[] packet, int timeoutMs)
     {
         Sent.Add((byte[])packet.Clone());
         var reply = new byte[32];
-        if (packet[0] == 0x08 && packet[1] == 0xE8 && IsVial)
+        if (packet[0] is 0x07 or 0x08 && packet[1] == 0xE8 && IsVial) return Ergohaven(packet);
+        if (packet[0] == 0x05 && !ViaWriteKeepsNative)
         {
-            Array.Copy(packet, reply, 32);
-            switch (packet[2])
-            {
-                case 0x01: Array.Copy(BatteryReply, reply, BatteryReply.Length); break;
-                case 0x02: Array.Copy(CapabilityReply, reply, CapabilityReply.Length); break;
-                case 0x04:
-                {
-                    var cursor = packet[3] | packet[4] << 8;
-                    var candidates = NativeActions.Where(n => n.Flat >= cursor).OrderBy(n => n.Flat).ToList();
-                    if (candidates.Count == 0) { reply[4] = 1; break; }
-                    var next = candidates[0];
-                    reply[4] = 0; reply[5] = (byte)next.Flat; reply[6] = (byte)(next.Flat >> 8); reply[7] = (byte)next.Payload.Length;
-                    Array.Copy(next.Payload, 0, reply, 8, next.Payload.Length);
-                    break;
-                }
-                default: reply[0] = 0xFF; break;
-            }
-            return reply;
+            // A VIA keycode written over a key replaces whatever native action it held (what RMK's keymap does: one action per position).
+            var flat = (packet[1] * Rows + packet[2]) * Cols + packet[3];
+            NativeActions.RemoveAll(n => n.Flat == flat);
         }
         if (packet[0] != 0xFE && ViaBackend != null) return ViaBackend.Transact(packet, timeoutMs);
         if (packet[0] != 0xFE)

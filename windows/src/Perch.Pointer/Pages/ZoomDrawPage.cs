@@ -18,9 +18,18 @@ namespace Perch.Pointer.Pages;
 internal sealed class ZoomDrawPage : PresentingPageBase
 {
     private ZoomToolsSettings local = new();
+    private PenPreview? preview;
     private StackPanel? problemHost;
     private DispatcherTimer? problemTimer;
     private string? lastMessage;
+
+    protected override FrameworkElement? CreateDock()
+    {
+        preview = new PenPreview();
+        preview.Configure(PointerConfig.ZoomTools(Host.Config));
+        return preview;
+    }
+    protected override string DockCaption => "Draw pen";
 
     public override string Id => "pointer.shared.zoomdraw";
     public override string Title => "Zoom and Draw";
@@ -47,6 +56,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
     private void Z(Action<ZoomToolsSettings> change, bool rebuild = false)
     {
         change(local);
+        preview?.Configure(local);
         Edit(c => PointerConfig.UpdateZoomTools(c, change));
         if (rebuild) Rebuild();
     }
@@ -76,7 +86,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
 
         problemHost = new StackPanel();
         yield return Ui.Section("Shortcuts", "Click a box, then press the keys. Use Ctrl, Alt, Shift or the Windows key with another key. Press a shortcut again to leave its mode.",
-            Shortcut("Zoom", "A still picture of the display the pointer is on, zoomed in.", s.ZoomKeyCode, s.ZoomModifiers, (x, c, m) => { x.ZoomKeyCode = c; x.ZoomModifiers = m; }),
+            Shortcut("Zoom", "A still picture of the display the pointer is on, zoomed in.", s.ZoomKeyCode, s.ZoomModifiers, (x, c, m) => { x.ZoomKeyCode = c; x.ZoomModifiers = m; }).Anchor("zoom.shortcuts"),
             Shortcut("Draw", "Draw on the picture, or on the screen at normal size when there is no zoom.", s.DrawKeyCode, s.DrawModifiers, (x, c, m) => { x.DrawKeyCode = c; x.DrawModifiers = m; }),
             Shortcut("Break timer", "A full-screen countdown. Press it again to end the break.", s.BreakKeyCode, s.BreakModifiers, (x, c, m) => { x.BreakKeyCode = c; x.BreakModifiers = m; }),
             problemHost);
@@ -84,12 +94,12 @@ internal sealed class ZoomDrawPage : PresentingPageBase
 
         yield return Ui.Section("Zoom", null,
             PageRows.Slider("Start at", "How far the zoom goes in to begin with. The wheel or Up and Down change it by a quarter at a time, from 1x to 8x.", 1.25, 8, Math.Clamp(s.ZoomStartLevel, 1.25, 8),
-                v => Z(x => x.ZoomStartLevel = Math.Round(v * 4) / 4), v => $"{v:0.##}x", 0.25),
+                v => Z(x => x.ZoomStartLevel = Math.Round(v * 4) / 4), v => $"{v:0.##}x", 0.25).Anchor("zoom.start"),
             Ui.ToggleRow("Ease in and out", "The zoom glides between levels instead of jumping.", s.ZoomAnimates, v => Z(x => x.ZoomAnimates = v)));
 
         yield return Ui.Section("Pen and text", null,
-            EffectsPage.ColourRow("Pen colour", "A hex colour such as #FF0000. Keys R G B O Y P change it while drawing.", s.PenColor, hex => Z(x => x.PenColor.TrySetHex(hex))),
-            PageRows.Slider("Pen width", "In pixels on the screen. [ and ] change it while drawing.", 1, 40, Math.Clamp(s.PenWidth, 1, 40), v => Z(x => x.PenWidth = Math.Round(v)), v => $"{v:0} px", 1),
+            EffectsPage.ColourRow("Pen colour", "A hex colour such as #FF0000. Keys R G B O Y P change it while drawing.", s.PenColor, hex => Z(x => x.PenColor.TrySetHex(hex))).Anchor("draw.colour"),
+            PageRows.Slider("Pen width", "In pixels on the screen. [ and ] change it while drawing.", 1, 40, Math.Clamp(s.PenWidth, 1, 40), v => Z(x => x.PenWidth = Math.Round(v)), v => $"{v:0} px", 1).Anchor("draw.width"),
             PageRows.Slider("Highlighter strength", "How solid a highlighter stroke is (Shift with a colour key). Lower lets more of the picture show through.", 10, 80, Math.Round(Math.Clamp(s.HighlighterOpacity, 0.1, 0.8) * 100),
                 v => Z(x => x.HighlighterOpacity = Math.Round(v / 5) * 5 / 100), v => $"{v:0}%", 5),
             PageRows.Slider("Text size", "In pixels on the screen. The wheel changes it while you type.", 12, 200, Math.Clamp(s.TextSize, 12, 200), v => Z(x => x.TextSize = Math.Round(v / 2) * 2), v => $"{v:0} px", 2));
@@ -110,7 +120,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
         yield return Ui.Section("Break timer", null,
             new UIElement[]
             {
-                PageRows.Slider("Minutes", "How long a break starts with. Up and Down add or take off a minute while it runs.", 1, 180, Math.Clamp(s.BreakMinutes, 1, 180), v => Z(x => x.BreakMinutes = (int)Math.Round(v)), v => $"{v:0} min", 1),
+                PageRows.Slider("Minutes", "How long a break starts with. Up and Down add or take off a minute while it runs.", 1, 180, Math.Clamp(s.BreakMinutes, 1, 180), v => Z(x => x.BreakMinutes = (int)Math.Round(v)), v => $"{v:0} min", 1).Anchor("break.length"),
                 EffectsPage.ColourRow("Background", "A hex colour such as #000000. The digits are white or black, whichever reads better.", s.BreakBackground, hex => Z(x => x.BreakBackground.TrySetHex(hex))),
                 Ui.ToggleRow("Count up after it ends", "After \"Break over\", show how long the break has run over.", s.BreakShowElapsed, v => Z(x => x.BreakShowElapsed = v)),
             }.Concat(soundRows).ToArray());

@@ -66,16 +66,58 @@ public struct KeyboardState: Codable, Equatable, Sendable {
     /// The keyboard's own lighting and settings menus, by control name.
     public var menuValues: [String: Int]
     public var keychron: KeychronSnapshot?
+    /// RMK native key actions (Ergohaven Velvet), position by position as the firmware's own bytes. Nil for a keyboard that has none to give (or an older
+    /// snapshot); an empty list says "none were set", so a restore can put a plain key back.
+    public var nativeActions: [NativeActionBackup]?
 
     public init(vendorID: Int, productID: Int, protocolVersion: Int, layers: Int, rows: Int, cols: Int, codes: [UInt16],
                 layoutOptions: [Int] = [], macroCount: Int = 0, macros: Data? = nil, encoders: [UInt16]? = nil,
-                menuValues: [String: Int] = [:], keychron: KeychronSnapshot? = nil) {
+                menuValues: [String: Int] = [:], keychron: KeychronSnapshot? = nil, nativeActions: [NativeActionBackup]? = nil) {
         self.vendorID = vendorID; self.productID = productID; self.protocolVersion = protocolVersion
         self.layers = layers; self.rows = rows; self.cols = cols; self.codes = codes; self.layoutOptions = layoutOptions
         self.macroCount = macroCount; self.macros = macros; self.encoders = encoders; self.menuValues = menuValues; self.keychron = keychron
+        self.nativeActions = nativeActions
     }
 
     public var keymap: VIAKeymap { VIAKeymap(layers: layers, rows: rows, cols: cols, codes: codes) }
+}
+
+/// One RMK native key action as a backup keeps it: where it is, and the firmware's own bytes in hex (so nothing is lost, even for an action Perch cannot name).
+public struct NativeActionBackup: Codable, Equatable, Hashable, Sendable {
+    public var layer: Int
+    public var row: Int
+    public var col: Int
+    public var hex: String
+
+    public struct Position: Hashable, Sendable {
+        public let layer: Int, row: Int, col: Int
+        public init(layer: Int, row: Int, col: Int) { self.layer = layer; self.row = row; self.col = col }
+    }
+    public var position: Position { Position(layer: layer, row: row, col: col) }
+
+    public init(layer: Int, row: Int, col: Int, hex: String) { self.layer = layer; self.row = row; self.col = col; self.hex = hex }
+    public init(layer: Int, row: Int, col: Int, payload: [UInt8]) {
+        self.init(layer: layer, row: row, col: col, hex: payload.map { String(format: "%02x", $0) }.joined())
+    }
+
+    /// The firmware's bytes; nil if the text is not a whole number of hex pairs.
+    public var payload: [UInt8]? {
+        guard hex.count % 2 == 0 else { return nil }
+        var out: [UInt8] = [], i = hex.startIndex
+        while i < hex.endIndex {
+            let j = hex.index(i, offsetBy: 2)
+            guard let b = UInt8(hex[i..<j], radix: 16) else { return nil }
+            out.append(b); i = j
+        }
+        return out
+    }
+    public var action: RMK.KeyAction { RMK.KeyAction.decode(payload ?? []) }
+
+    /// The list a backup keeps for a keyboard: sorted by place, so two copies of the same keys compare equal.
+    public static func list(_ found: [(layer: Int, row: Int, col: Int, payload: [UInt8])]) -> [NativeActionBackup] {
+        found.map { NativeActionBackup(layer: $0.layer, row: $0.row, col: $0.col, payload: $0.payload) }
+            .sorted { ($0.layer, $0.row, $0.col) < ($1.layer, $1.row, $1.col) }
+    }
 }
 
 /// What a Keychron board holds beyond VIA.
@@ -175,6 +217,7 @@ public enum SnapshotDiff {
                 out.append(SnapshotChange(area: "Keys", text: "Layer \(layer), row \(position / max(a.cols, 1)), column \(position % max(a.cols, 1)): \(key(a.codes[i])) → \(key(b.codes[i]))"))
             }
         }
+        if let na = a.nativeActions, let nb = b.nativeActions { out += nativeChanges(na, nb) }
         if let ea = a.encoders, let eb = b.encoders, ea.count == eb.count, a.layers > 0 {
             let perKnob = a.layers * 2
             for i in 0..<ea.count where ea[i] != eb[i] {
@@ -203,6 +246,18 @@ public enum SnapshotDiff {
             if ka.backlightSeconds != kb.backlightSeconds || ka.sleepSeconds != kb.sleepSeconds {
                 out.append(SnapshotChange(area: "Keychron", text: "Wireless power saving: backlight \(ka.backlightSeconds.map { "\($0) s" } ?? "unknown"), sleep \(ka.sleepSeconds.map { "\($0) s" } ?? "unknown") → backlight \(kb.backlightSeconds.map { "\($0) s" } ?? "unknown"), sleep \(kb.sleepSeconds.map { "\($0) s" } ?? "unknown")"))
             }
+        }
+        return out
+    }
+
+    /// Native key actions that differ, as words ("Layer 0, row 1, column 2: Native A -> Universal ,").
+    private static func nativeChanges(_ a: [NativeActionBackup], _ b: [NativeActionBackup]) -> [SnapshotChange] {
+        func name(_ e: NativeActionBackup?) -> String { e.map { $0.action.title() } ?? "a normal key" }
+        let before = Dictionary(a.map { ($0.position, $0) }, uniquingKeysWith: { first, _ in first })
+        let after = Dictionary(b.map { ($0.position, $0) }, uniquingKeysWith: { first, _ in first })
+        var out: [SnapshotChange] = []
+        for position in Set(before.keys).union(after.keys).sorted(by: { ($0.layer, $0.row, $0.col) < ($1.layer, $1.row, $1.col) }) where before[position]?.hex != after[position]?.hex {
+            out.append(SnapshotChange(area: "Native actions", text: "Layer \(position.layer), row \(position.row), column \(position.col): \(name(before[position])) → \(name(after[position]))"))
         }
         return out
     }

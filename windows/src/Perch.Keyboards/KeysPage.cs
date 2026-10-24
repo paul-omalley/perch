@@ -80,7 +80,7 @@ internal sealed class KeysPage : BoardPage
             var own = QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer));
             return new KeyLabel(own.Main.Length == 0 ? "None" : own.Main, "Trackball tap", own.Kind);
         }
-        if (Board.NativeAt(layer, key.Row, key.Col) != null) return new KeyLabel("Native", "RMK", KeyKind.Custom);
+        if (Board.NativeAt(layer, key.Row, key.Col) is { } native) return RmkLabels.CapFor(native, Board.NamingForLayer(layer));
         return code == null ? null : QmkKeycode.Label(Board.Shown(code.Value), CustomNames(), Board.NamingForLayer(layer));
     }
 
@@ -125,7 +125,11 @@ internal sealed class KeysPage : BoardPage
         keys.AddRange(hidden.Where(h => h.IsTrackball).Select(h => h.Key));
         var holding = Board.IsVial && Board.UnlockPhase is VialUnlockPhase.Started or VialUnlockPhase.Polling
             ? Board.UnlockKeys.Select(k => (k.Row, k.Col)).ToHashSet() : null;
-        var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); }) { Selection = selected, Highlight = holding };
+        var canvas = new KeyboardCanvas(keys, LabelFor, key => { selected = (key.Row, key.Col); picking = true; Redraw(); })
+        {
+            Selection = selected, Highlight = holding,
+            Tip = key => Board.NativeAt(layer, key.Row, key.Col) is { } native ? RmkLabels.NameFor(native, Board.NamingForLayer(layer)) + "\nRMK native action" : null,
+        };
         canvas.Refresh();
         parts.Add(Ui.Card(canvas, 14).WithMargin(0, 0, 0, 18));
 
@@ -148,7 +152,8 @@ internal sealed class KeysPage : BoardPage
         foreach (var h in keys)
         {
             var row = h.Row; var col = h.Col;
-            var l = Board.Code(layer, row, col) is { } c ? QmkKeycode.Label(Board.Shown(c), CustomNames(), Board.NamingForLayer(layer)).Main : "?";
+            var l = Board.NativeAt(layer, row, col) is { } n ? RmkLabels.CapFor(n, Board.NamingForLayer(layer)).Main
+                : Board.Code(layer, row, col) is { } c ? QmkKeycode.Label(Board.Shown(c), CustomNames(), Board.NamingForLayer(layer)).Main : "?";
             var b = new Wpf.Ui.Controls.Button
             {
                 Content = $"{h.Title}: {(l.Length == 0 ? "None" : l)}", Margin = new Thickness(0, 0, 6, 6),
@@ -315,13 +320,24 @@ internal sealed class KeysPage : BoardPage
     {
         if (selected is not { } s || Board.Code(layer, s.Row, s.Col) is not { } code)
             return Ui.Text("Click a key to see what it does and change it.", 13, secondary: true).WithMargin(2, 0, 0, 18);
-        var label = QmkKeycode.Label(Board.Shown(code), CustomNames(), Board.NamingForLayer(layer));
+        var naming = Board.NamingForLayer(layer);
+        var nativeBytes = Board.NativeAt(layer, s.Row, s.Col);
+        var label = nativeBytes != null ? RmkLabels.CapFor(nativeBytes, naming) : QmkKeycode.Label(Board.Shown(code), CustomNames(), naming);
         var custom = Board.Definition.CustomKeycodes.Select(c => (c.Name, c.Title)).ToList();
         var left = new StackPanel();
         left.Children.Add(Ui.Caption($"Layer {layer}, {PlaceText(s.Row, s.Col)}"));
-        left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, Board.NamingForLayer(layer)), 14).WithMargin(0, 3, 0, 0));
-        if (Board.NativeAt(layer, s.Row, s.Col) is { } native) left.Children.Add(Ui.Caption(VialErgohaven.Describe(native)).WithMargin(0, 3, 0, 0));
-        left.Children.Add(Ui.Caption($"Stored as keycode 0x{code:X4}" + (Board.Shown(code) != code ? $", sent as 0x{Board.Shown(code):X4} while the switch is at macOS" : "")).WithMargin(0, 3, 0, 0));
+        if (nativeBytes != null)
+        {
+            // A native action: the keyboard's own kind of key, so the plain keycode it also reads as means nothing here.
+            left.Children.Add(Ui.Text(RmkLabels.NameFor(nativeBytes, naming), 14, FontWeights.SemiBold).WithMargin(0, 3, 0, 0));
+            left.Children.Add(Ui.Text(RmkLabels.DescribeFor(nativeBytes, naming), 13, secondary: true).WithMargin(0, 3, 0, 0));
+            left.Children.Add(Ui.Caption($"An RMK native action of the keyboard's firmware ({nativeBytes.Length} byte{(nativeBytes.Length == 1 ? "" : "s")}: {Convert.ToHexString(nativeBytes)}).").WithMargin(0, 3, 0, 0));
+        }
+        else
+        {
+            left.Children.Add(Ui.Text(QmkKeycode.Detail(Board.Shown(code), custom, naming), 14).WithMargin(0, 3, 0, 0));
+            left.Children.Add(Ui.Caption($"Stored as keycode 0x{code:X4}" + (Board.Shown(code) != code ? $", sent as 0x{Board.Shown(code):X4} while the switch is at macOS" : "")).WithMargin(0, 3, 0, 0));
+        }
         var name = Ui.Text(label.Sub is { Length: > 0 } ? $"{label.Main} ({label.Sub})" : label.Main.Length == 0 ? "None" : label.Main, 20, FontWeights.SemiBold, wrap: false);
         name.VerticalAlignment = VerticalAlignment.Center;
         name.Margin = new Thickness(0, 0, 14, 0);
@@ -338,19 +354,48 @@ internal sealed class KeysPage : BoardPage
         return Ui.Section(null, null, grid);
     }
 
+    private int pickerTab;      // 0 the keys, 1 the native actions (only on a keyboard that takes them)
+
     private UIElement Picker()
     {
         var s = selected!.Value;
-        var groups = QmkKeycode.Groups(Board.State!.LayerCount, Board.State.MacroCount,
-            Board.Definition.CustomKeycodes.Select(c => (c.Name, (string?)c.ShortName, (string?)c.Title)).ToList(),
-            customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: Board.NamingForLayer(layer));
-        var picker = new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: Board.NamingForLayer(layer));
-        return Ui.Section("Choose what this key does", "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.", picker);
+        var naming = Board.NamingForLayer(layer);
+        // A knob turn is a VIA keycode only; native actions belong to the matrix keys.
+        var native = Board.CanEditNative && s.Row >= 0;
+        if (!native) pickerTab = 0;
+        var parts = new List<UIElement>();
+        if (native) parts.Add(Segmented(new List<string> { "Keys", "Native" }, pickerTab, t => { pickerTab = t; Redraw(); }));
+        if (pickerTab == 1 && native)
+        {
+            parts.Add(new NativeActionPicker(new NativePickerOptions(Board.Capabilities ?? ErgohavenCapabilities.None, Board.State!.LayerCount, Board.EntryCount(VialDynamicKind.TapDance), naming,
+                action => Board.NativeRefusal(action),
+                action => ChooseNative(s.Row, s.Col, action))));
+        }
+        else
+        {
+            var groups = QmkKeycode.Groups(Board.State!.LayerCount, Board.State.MacroCount,
+                Board.Definition.CustomKeycodes.Select(c => (c.Name, (string?)c.ShortName, (string?)c.Title)).ToList(),
+                customTitle: KeyboardNotes.CustomGroupTitle(Board.VendorId, Board.ProductId), naming: naming, tapDances: Board.EntryCount(VialDynamicKind.TapDance));
+            parts.Add(new KeycodePicker(groups, code => Choose(s.Row, s.Col, code), naming: naming, layerCount: Board.State.LayerCount));
+        }
+        return Ui.Section("Choose what this key does",
+            pickerTab == 1 ? "A native action is written to the keyboard as soon as you choose it, and read back to check. Unlock the keyboard first." : "Pick one from the list, or build a combination. It is written to the keyboard as soon as you choose.",
+            parts.ToArray());
+    }
+
+    private void ChooseNative(int row, int col, RmkKeyAction action)
+    {
+        picking = false;
+        Board.SetNative(layer, row, col, action);
+        Redraw();
     }
 
     private void Choose(int row, int col, ushort code)
     {
         if (KeyGuards.ConfirmationFor(code) is { } warning && !Confirm("Put this on a key?", warning, "Use it")) return;
+        if (row >= 0 && Board.NativeAt(layer, row, col) != null
+            && !Confirm("Replace the native action?", $"This key holds an RMK native action ({RmkLabels.NameFor(Board.NativeAt(layer, row, col)!, Board.NamingForLayer(layer))}). A plain key replaces it. Undo puts it back.", "Replace"))
+            return;
         picking = false;
         Board.SetKeyEverywhere(layer, row, col, Board.Stored(code));
         Redraw();
@@ -403,9 +448,10 @@ internal sealed class KeysPage : BoardPage
         if (dialog.ShowDialog() != true) return;
         try
         {
-            var backup = KeyboardBackup.From(Board.Title, Board.VendorId, Board.ProductId, Board.State!.Keymap, Board.LayoutOptions, Board.State.Encoders, Board.Definition.EncoderCount, DateTimeOffset.UtcNow);
+            var backup = Board.CurrentBackup() ?? throw new InvalidOperationException("The keyboard has not been read yet.");
             File.WriteAllText(dialog.FileName, backup.ToJson());
-            SetMessage("Saved the keys to " + Path.GetFileName(dialog.FileName) + ". Macros are not in a backup.", StatusTone.Good);
+            SetMessage("Saved the keys to " + Path.GetFileName(dialog.FileName) + ". Macros are not in a backup."
+                + (Board.NativeCount > 0 ? $" The {Board.NativeCount} native key action{(Board.NativeCount == 1 ? "" : "s")} on this keyboard {(Board.NativeCount == 1 ? "is" : "are")} in it." : ""), StatusTone.Good);
         }
         catch (Exception e) { SetMessage("Could not save the backup: " + e.Message, StatusTone.Bad); }
     }
@@ -482,7 +528,10 @@ internal sealed class KeysPage : BoardPage
         try
         {
             File.WriteAllText(dialog.FileName, Board.LayoutText(includeMacros));
-            SetMessage("Saved the layout to " + Path.GetFileName(dialog.FileName) + ".", StatusTone.Good);
+            // A VIA layout file is a list of 16-bit keycodes; an RMK native action does not fit in one, so it is left out and the file stays valid.
+            SetMessage("Saved the layout to " + Path.GetFileName(dialog.FileName) + "."
+                + (Board.NativeCount > 0 ? $" {Board.NativeCount} key{(Board.NativeCount == 1 ? " holds" : "s hold")} a native action, which a VIA layout file cannot keep, so {(Board.NativeCount == 1 ? "it is" : "they are")} not in it. \"Save keys to a file\" keeps them." : ""),
+                Board.NativeCount > 0 ? StatusTone.Warning : StatusTone.Good);
         }
         catch (ViaLayoutException e) { SetMessage(e.Message, StatusTone.Bad); }
         catch (Exception e) { SetMessage("Could not save the layout: " + e.Message, StatusTone.Bad); }
@@ -500,6 +549,7 @@ internal sealed class KeysPage : BoardPage
             if (preview.Change.TouchesLayerZero) text += "\n\nThis changes keys on layer 0, the layer you type on.";
             text += preview.IncludeMacros ? (preview.MacrosChange ? "\n\nThe keyboard's macros will be replaced too." : "\n\nThe macros already match.") : "\n\nThe keyboard's macros are left alone.";
             text += "\n\nPerch saves a copy of how the keys are now first.";
+            if (preview.Change.NativeChanges > 0) text += $"\n\n{preview.Change.NativeChanges} key{(preview.Change.NativeChanges == 1 ? " that holds" : "s that hold")} a native action will be replaced by the plain key in the file. Undo or the copy saved first puts {(preview.Change.NativeChanges == 1 ? "it" : "them")} back.";
             if (!Confirm($"Load {Path.GetFileName(dialog.FileName)} onto {Board.Title}?", text, "Load")) return;
             Apply(preview);
         }

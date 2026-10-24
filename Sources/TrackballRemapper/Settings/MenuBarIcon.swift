@@ -177,14 +177,14 @@ struct MenuBarIconPicker: View {
                     VStack(spacing: 6) {
                         HStack(spacing: 4) {
                             Image(nsImage: chosen.image(awake: false)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 20, height: 20).opacity(0.45)
-                            Image(systemName: "arrow.right").font(.system(size: 8)).foregroundStyle(.tertiary)
+                            Image(systemName: "arrow.right").font(.system(size: 8)).foregroundStyle(.perchTertiary)
                             Image(nsImage: chosen.image(awake: true, style: style)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 26, height: 26)
                         }
                         .foregroundStyle(.primary)
                         .frame(width: 92, height: 44)
                         .background(.quaternary.opacity(awake == style ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(awake == style ? Color.accentColor : .clear, lineWidth: 2))
-                        Text(style.title).perchFont(.caption).foregroundStyle(awake == style ? .primary : .secondary)
+                        Text(style.title).perchFont(.caption).foregroundStyle(awake == style ? Color.primary : Color.perchSecondary)
                     }
                 }
                 .buttonStyle(PressableStyle())
@@ -210,7 +210,7 @@ struct MenuBarIconPicker: View {
                             .frame(width: 58, height: 44)
                             .background(.quaternary.opacity(chosen == icon ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(chosen == icon ? Color.accentColor : .clear, lineWidth: 2))
-                        Text(icon.title).perchFont(.caption).foregroundStyle(chosen == icon ? .primary : .secondary)
+                        Text(icon.title).perchFont(.caption).foregroundStyle(chosen == icon ? Color.primary : Color.perchSecondary)
                     }
                 }
                 .buttonStyle(PressableStyle())

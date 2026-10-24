@@ -88,6 +88,19 @@ public sealed class MouseRegistry
         return true;
     }
 
+    /// <summary>Where a mouse sits in the order, or -1 when it is not known (to put it back in the same place after a Forget is undone).</summary>
+    public int IndexOf(string kind) => data.Order.IndexOf(kind);
+
+    /// <summary>Put a forgotten mouse back: its details, its place in the order and whether it was hidden. False if it is known again already.</summary>
+    public bool Restore(string kind, MouseTraits traits, int index, bool ignored)
+    {
+        if (data.Devices.ContainsKey(kind)) return false;
+        data.Devices[kind] = traits;
+        data.Order.Insert(Math.Clamp(index, 0, data.Order.Count), kind);
+        if (ignored) Ignore(kind);
+        return true;
+    }
+
     public bool Forget(string kind)
     {
         var had = data.Devices.Remove(kind);
