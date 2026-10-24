@@ -133,13 +133,18 @@ private struct IntegerSettingRow: View {
             Group {
                 if slides {
                     Slider(value: $draft, in: Double(range.lowerBound)...Double(range.upperBound), step: 1) { editing = $0; if !$0 { commit(Int(draft)) } }
+                        .accessibilityLabel(title).accessibilityValue("\(Int(draft))")
                 } else {
                     Color.clear
                 }
             }
             .frame(width: 180)
             if slides {
-                Text("\(Int(draft))").monospacedDigit().frame(width: 52, alignment: .trailing)
+                // Typing a number is the same as letting go of the slider: it is sent once.
+                TypeableValue(title: title, value: draft, range: Double(range.lowerBound)...Double(range.upperBound), step: 1, format: "%.0f", width: TypeableValue.fixedWidth) {
+                    draft = $0
+                    commit(Int($0))
+                }
             } else {
                 TextField("", value: Binding(get: { Int(draft) }, set: { draft = Double(min(max($0, range.lowerBound), range.upperBound)) }), format: .number.grouping(.never))
                     .multilineTextAlignment(.trailing).textFieldStyle(.roundedBorder).frame(width: 72).monospacedDigit()

@@ -74,6 +74,20 @@ WPF-UI (Fluent) and pick up Mica, light and dark automatically. Custom drawing (
 brushes via `SetResourceReference` with keys like `TextFillColorPrimaryBrush`, `CardBackgroundFillColorDefaultBrush`,
 `CardStrokeColorDefaultBrush`, `AccentFillColorDefaultBrush`, `ControlFillColorDefaultBrush`.
 
+### Sliders are typeable
+
+Never build a bare `Slider` with a text label. `Ui.SliderRow` (and `PageRows.Slider` on the Pointer pages) put a click-to-type number beside the
+slider; for a layout of your own call `TypableSlider.Field(slider, title, format, step, width)` and put the field where the label would go. It
+is an `EditableNumber` of one fixed width, so nothing moves when it opens. Click the number to type (or Tab to it and press Enter, Space or F2); Enter,
+Tab or clicking away applies, Esc cancels. The text goes through `Perch.Core.Devices.NumberEntry`: spaces, a trailing unit or `%`, thousands
+commas and a decimal point or comma are accepted, anything else puts the number back quietly. The value is then limited to the slider's range
+and moved to the nearest multiple of its step counted from the minimum, and a short orange note ("Limited to 95", "Rounded to 0.5") shows beside the field for
+four seconds. The result is set on the slider, so your change handler runs once, exactly as for a drag: a row that writes to hardware and waits for
+the drag to stop (Vial settings) keeps its own wait and sends once. The row works in its own units (a percent shown, a fraction stored), so
+the typed number is in what the slider shows. A format that is not a number ("Click or Esc" for 0) is shown as it is and the field opens with the
+number. The field's accessible name is the row title and its range. A slider over a list of choices uses `Ui.ChoiceSliderRow`, which snaps a typed number to the nearest choice.
+Text boxes for whole numbers (macro repeat counts and waits) read what is typed with `NumberEntry.Resolve` too.
+
 ## How to build and test (several people build at once: follow this exactly)
 
 ```sh

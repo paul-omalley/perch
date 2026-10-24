@@ -141,17 +141,19 @@ public static class Ui
         return Row(title, description, t);
     }
 
-    /// <summary>A slider with its current value shown beside it.</summary>
+    /// <summary>
+    /// A slider with its current value beside it. The value is a click-to-type field (<see cref="TypableSlider"/>): a typed number is limited to the
+    /// slider's range and moved to its <paramref name="step"/>, then goes through <paramref name="changed"/> once, as a drag would.
+    /// </summary>
     public static Grid SliderRow(string title, string? description, double min, double max, double value, Action<double> changed,
-                                 Func<double, string>? format = null, double step = 0)
+                                 Func<double, string>? format = null, double step = 0, string? unit = null)
     {
         format ??= v => v.ToString("0.##");
         var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), Width = 200, VerticalAlignment = VerticalAlignment.Center };
         if (step > 0) { slider.TickFrequency = step; slider.IsSnapToTickEnabled = true; }
-        var label = Text(format(slider.Value), 13, null, secondary: true, wrap: false);
-        label.Width = 64; label.TextAlignment = TextAlignment.Right; label.VerticalAlignment = VerticalAlignment.Center;
-        slider.ValueChanged += (_, e) => { label.Text = format(e.NewValue); changed(e.NewValue); };
-        return Row(title, description, Horizontal(slider, label));
+        var field = TypableSlider.Field(slider, title, format, step, 84, unit);
+        slider.ValueChanged += (_, e) => changed(e.NewValue);
+        return Row(title, description, Horizontal(slider, field));
     }
 
     /// <summary>
@@ -165,7 +167,9 @@ public static class Ui
         var slider = new Slider { Minimum = 0, Maximum = Math.Max(choices.Count - 1, 1), Value = index, Width = 200, VerticalAlignment = VerticalAlignment.Center };
         if (choices.Count <= 30) { slider.TickFrequency = 1; slider.IsSnapToTickEnabled = true; }
         string Format(int v) => $"{v:N0} {unit}";
-        var editor = new EditableNumber(96) { Display = () => Format(value), EditText = () => value.ToString() };
+        var editor = new EditableNumber(96) { Display = () => Format(value), EditText = () => value.ToString(), Suffix = unit };
+        System.Windows.Automation.AutomationProperties.SetName(slider, title);
+        editor.AutomationName = $"{title}, type a value; it moves to the nearest of the {choices.Count} settings";
         var note = Text("", 12, null, secondary: false, wrap: true).WithMargin(0, 2, 0, 0);
         note.Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x8A, 0x1E));
         note.Visibility = Visibility.Collapsed;

@@ -177,6 +177,8 @@ retuning for a trackball.
 
 Menu bar icon > **Settings...** (or `open -n build/Perch.app --args --settings`).
 
+**Every slider can be typed into.** Click the number beside a slider, type a value ("95", "1,5", "2 s", "50%") and press Return; Esc leaves it as it was and clicking elsewhere applies it. It is pulled into the slider's range and moved to its step, and a short orange note says so when it had to change it ("Limited to 95", "Rounded to 0.5"). A typed value is sent to a keyboard once, like letting go of the slider. The shared view is `Settings/TypeableValue.swift` and the reading and rounding is `RemapperCore/NumberEntry.swift`. For window snapshots, `PERCH_SNAPSHOT_EDIT="<row title>"` opens a row's field and `PERCH_SNAPSHOT_TYPE="<row title>|<text>"` types into it and applies it; `--page pointertools|desktop|mirror` opens those pages.
+
 **Liquid Glass, done the way macOS wants it.** The window is a native split view (sidebar,
 content, inspector), which is what makes macOS 26 draw the sidebar and inspector as floating
 glass. Glass is used for the controls that float above content (the pins over the mouse), not

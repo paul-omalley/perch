@@ -218,7 +218,12 @@ private struct DebounceSection: View {
                         if !editing { board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: Int(milliseconds))) }
                     }
                     .frame(width: 180)
-                    Text("\(Int(milliseconds)) ms").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
+                    .accessibilityLabel("Debounce time").accessibilityValue("\(Int(milliseconds)) milliseconds")
+                    // A typed number counts as letting go of the slider: it is sent to the keyboard once.
+                    TypeableValue(title: "Debounce time", value: milliseconds, range: 0...50, step: 1, format: "%.0f ms", width: TypeableValue.fixedWidth) {
+                        milliseconds = $0
+                        board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: Int($0)))
+                    }
                 }
             }
         } header: { Text("Debounce") } footer: {
@@ -330,7 +335,11 @@ private struct ControlRow: View {
                     Slider(value: Binding(get: { Double(known ?? low) }, set: { board.setMenuValue(control, Int($0.rounded())) }),
                            in: Double(low)...Double(high))
                         .frame(width: 180)
-                    Text("\(known ?? low)").monospacedDigit().foregroundStyle(.secondary).frame(width: 52, alignment: .trailing)
+                        .accessibilityLabel(control.label).accessibilityValue("\(known ?? low)")
+                    // A typed number is sent to the keyboard once, like one step of the slider.
+                    TypeableValue(title: control.label, value: Double(known ?? low), range: Double(low)...Double(high), step: 1, format: "%.0f", width: TypeableValue.fixedWidth) {
+                        board.setMenuValue(control, Int($0.rounded()))
+                    }
                 }
             }
         case .toggle:

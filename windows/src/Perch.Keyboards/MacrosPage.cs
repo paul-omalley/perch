@@ -319,7 +319,7 @@ internal sealed class MacrosPage : BoardPage
                 box.LostFocus += (_, _) =>
                 {
                     // No redraw here: replacing the page between a mouse press and its release would lose the click on the button that took the focus.
-                    var ms = int.TryParse(box.Text, out var v) ? Math.Clamp(v, 0, ViaMacros.MaxDelay) : steps[index].Milliseconds;
+                    var ms = Perch.Core.Devices.NumberEntry.Resolve(box.Text, 0, ViaMacros.MaxDelay, 1) is { } r ? (int)r.Value : steps[index].Milliseconds;
                     if (steps[index].Milliseconds != ms) steps[index] = MacroAction.Delay(ms);
                     box.Text = ms.ToString();
                     RefreshStatus();

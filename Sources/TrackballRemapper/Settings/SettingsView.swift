@@ -358,6 +358,8 @@ struct SliderRow: View {
     let range: ClosedRange<Double>
     var step: Double = 1
     var format = "%.0f"
+    /// What follows the number while it is being typed, for a row whose format has no number in it ("none", "Click or Esc").
+    var unit: String?
     var help: String?
 
     var body: some View {
@@ -365,15 +367,16 @@ struct SliderRow: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text(String(format: format, value))
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                // The number is also a field: click it and type, and it is read, kept in range and moved to the step.
+                TypeableValue(title: title, value: value, range: range, step: step, format: format, unit: unit) { value = $0 }
             }
             if (range.upperBound - range.lowerBound) / step > 100 {
                 // A very long range would draw hundreds of tick marks, so it slides smoothly and snaps to the step.
                 Slider(value: Binding(get: { value }, set: { value = (($0 - range.lowerBound) / step).rounded() * step + range.lowerBound }), in: range)
+                    .accessibilityLabel(title).accessibilityValue(String(format: format, value))
             } else {
                 Slider(value: $value, in: range, step: step)
+                    .accessibilityLabel(title).accessibilityValue(String(format: format, value))
             }
             if let help {
                 Text(help).perchFont(.caption).foregroundStyle(.secondary)

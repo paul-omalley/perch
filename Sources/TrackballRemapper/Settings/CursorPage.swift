@@ -58,7 +58,7 @@ struct CursorRingSections: View {
                 .pickerStyle(.segmented)
                 HStack { SliderRow(title: "Size", value: binding(\.diameter), range: 20...160, step: 1, format: "%.0f pt"); presetMenu("Presets", RingSettings.sizePresets, \.diameter) }
                 HStack { SliderRow(title: "Border weight", value: binding(\.thickness), range: 1...24, step: 0.5, format: "%.1f pt"); presetMenu("Presets", RingSettings.weightPresets, \.thickness) }
-                HStack { SliderRow(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt"); presetMenu("Presets", RingSettings.glowPresets, \.glow) }
+                HStack { SliderRow(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt", unit: "pt"); presetMenu("Presets", RingSettings.glowPresets, \.glow) }
                 SliderRow(title: "Opacity", value: percent(\.opacity), range: 10...100, step: 5, format: "%.0f%%")
                 SliderRow(title: "Tint inside the ring", value: percent(\.fill), range: 0...50, step: 1, format: "%.0f%%")
             }

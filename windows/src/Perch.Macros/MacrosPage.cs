@@ -639,7 +639,8 @@ internal sealed class MacrosPage : PerchPage
             var tb = new TextBox { Text = current.ToString(CultureInfo.InvariantCulture), Width = 84, ToolTip = $"{min} to {max}" };
             tb.LostFocus += (_, _) =>
             {
-                var v = int.TryParse(tb.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed) ? Math.Clamp(parsed, min, max) : current;
+                // Read as leniently as a slider's number ("1,000", "500 ms"), kept in range and whole; something that is not a number goes back.
+                var v = Perch.Core.Devices.NumberEntry.Resolve(tb.Text, min, max, 1) is { } r ? (int)r.Value : current;
                 tb.Text = v.ToString(CultureInfo.InvariantCulture);
                 if (v != current) { current = v; apply(v); }
             };
@@ -652,8 +653,7 @@ internal sealed class MacrosPage : PerchPage
             var tb = new TextBox { Text = current.ToString("0.##", CultureInfo.InvariantCulture), Width = 76, ToolTip = $"-{MacroLimits.MaxScrollLines:0} to {MacroLimits.MaxScrollLines:0}" };
             tb.LostFocus += (_, _) =>
             {
-                var ok = double.TryParse(tb.Text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed) && !double.IsNaN(parsed) && !double.IsInfinity(parsed);
-                var v = ok ? Math.Clamp(parsed, -MacroLimits.MaxScrollLines, MacroLimits.MaxScrollLines) : current;
+                var v = Perch.Core.Devices.NumberEntry.Resolve(tb.Text, -MacroLimits.MaxScrollLines, MacroLimits.MaxScrollLines, 0) is { } r ? r.Value : current;
                 tb.Text = v.ToString("0.##", CultureInfo.InvariantCulture);
                 if (v != current) { current = v; apply(v); }
             };

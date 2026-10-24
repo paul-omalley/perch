@@ -317,7 +317,7 @@ MainActor.assumeIsolated {
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-welcome"), i + 1 < CommandLine.arguments.count {
         delegate.snapshotWelcomePath = CommandLine.arguments[i + 1]
     }
-    // --page home|general|backup|macros|keytester|typingtest|alwaysontop|workspaces|zoomdraw|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
+    // --page home|general|backup|macros|keytester|typingtest|alwaysontop|workspaces|zoomdraw|pointertools|desktop|mirror|settings|buttons|effects|keys|vialSettings|dynamicEntries (the device pages need --device, or --scope-device).
     if let i = CommandLine.arguments.firstIndex(of: "--page"), i + 1 < CommandLine.arguments.count {
         let name = CommandLine.arguments[i + 1]
         if let page = SettingsPage(rawValue: name) { SettingsNavigation.initialPage = page }
@@ -330,6 +330,9 @@ MainActor.assumeIsolated {
         if name == "keystrokes" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialKeystrokes = true }
         if name == "alwaysontop" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .alwaysOnTop }
         if name == "workspaces" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .workspaces }
+        if name == "pointertools" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .pointerTools }
+        if name == "desktop" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .desktop }
+        if name == "mirror" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .mirror }
         if name == "zoomdraw" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .zoomDraw }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }

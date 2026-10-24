@@ -134,7 +134,9 @@ internal sealed class DeviceSettingsPage : PerchPage
             VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0),
         };
         // The value is a clickable number: type a CPI and it snaps to a hundred inside the mouse's range.
-        var label = new EditableNumber(96) { Display = () => Cpi(stages[i]), EditText = () => stages[i].ToString() };
+        var label = new EditableNumber(96) { Display = () => Cpi(stages[i]), EditText = () => stages[i].ToString(), Suffix = "CPI" };
+        System.Windows.Automation.AutomationProperties.SetName(slider, $"Stage {i + 1} resolution");
+        label.AutomationName = $"Stage {i + 1} resolution, type a value from {ElecomIstPro.CpiMin} to {ElecomIstPro.CpiMax}";
         sliders[i] = slider; labels[i] = label;
         var note = Ui.Text("", 12, null, secondary: false, wrap: true);
         note.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0xE0, 0x8A, 0x1E));

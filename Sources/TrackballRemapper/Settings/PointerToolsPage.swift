@@ -48,7 +48,7 @@ struct PointerToolsPage: View {
                     }
                     SliderRow(title: "Circle size", value: binding(\.spotlightRadius), range: 60...400, step: 10, format: "%.0f pt")
                     SliderRow(title: "How dark", value: Binding(get: { s.spotlightDim * 100 }, set: { store.config.pointerTools.spotlightDim = $0 / 100 }), range: 10...95, step: 5, format: "%.0f%%")
-                    SliderRow(title: "Fade away after", value: binding(\.spotlightFadeSeconds), range: 0...20, step: 1, format: s.spotlightFadeSeconds == 0 ? "Click or Esc" : "%.0f s")
+                    SliderRow(title: "Fade away after", value: binding(\.spotlightFadeSeconds), range: 0...20, step: 1, format: s.spotlightFadeSeconds == 0 ? "Click or Esc" : "%.0f s", unit: "s")
                 }
                 HStack {
                     Text("The screen dims except a circle around the pointer, which follows it until you click, press Esc or tap again.")

@@ -136,8 +136,8 @@ internal sealed class VialSettingsPage : BoardPage
                 var min = field.Min ?? 0;
                 var max = field.Max ?? 255;
                 var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), IsSnapToTickEnabled = true, TickFrequency = 1, VerticalAlignment = VerticalAlignment.Center };
-                var label = Ui.Text(Math.Clamp(value, min, max).ToString(), 13, null, secondary: true, wrap: false);
-                label.Width = 56; label.TextAlignment = TextAlignment.Right; label.VerticalAlignment = VerticalAlignment.Center;
+                // The number is a click-to-type field; a typed value goes through the slider, so it is sent once, after the same short wait as a drag.
+                var label = TypableSlider.Field(slider, field.Title, v => ((long)Math.Round(v)).ToString(), 1, 64);
                 var grid = new Grid { Width = ControlWidth };
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                 grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -148,7 +148,6 @@ internal sealed class VialSettingsPage : BoardPage
                 slider.ValueChanged += (_, e) =>
                 {
                     var n = (long)Math.Round(e.NewValue);
-                    label.Text = n.ToString();
                     if (n == current) return;
                     if (!debounce.TryGetValue(field.Qsid, out var timer))
                     {

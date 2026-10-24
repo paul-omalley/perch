@@ -7,12 +7,12 @@ namespace Perch.Pointer.Pages;
 
 /// <summary>
 /// Rows that use the width they are given. The shared slider row has a fixed 200 pixel slider, which leaves the right half of a wide
-/// window empty; here the label takes the left share and the slider stretches across the right, with its value beside it.
+/// window empty; here the label takes the left share and the slider stretches across the right, with its value beside it (click it to type one).
 /// </summary>
 internal static class PageRows
 {
     public static Grid Slider(string title, string? description, double min, double max, double value, Action<double> changed,
-                              Func<double, string>? format = null, double step = 0)
+                              Func<double, string>? format = null, double step = 0, string? unit = null)
     {
         format ??= v => v.ToString("0.##");
         var g = new Grid { MinHeight = 38 };
@@ -25,9 +25,10 @@ internal static class PageRows
 
         var slider = new Slider { Minimum = min, Maximum = max, Value = Math.Clamp(value, min, max), HorizontalAlignment = HorizontalAlignment.Stretch, VerticalAlignment = VerticalAlignment.Center };
         if (step > 0) { slider.TickFrequency = step; slider.IsSnapToTickEnabled = true; }
-        var label = Ui.Text(format(slider.Value), 13, null, secondary: true, wrap: false);
-        label.Width = 96; label.TextAlignment = TextAlignment.Right; label.VerticalAlignment = VerticalAlignment.Center; label.Margin = new Thickness(12, 0, 0, 0);
-        slider.ValueChanged += (_, e) => { label.Text = format(e.NewValue); changed(e.NewValue); };
+        // The value is a click-to-type field of one fixed width, so the rows line up and the field does not move when it opens for typing.
+        var label = TypableSlider.Field(slider, title, format, step, 120, unit);
+        label.Margin = new Thickness(12, 0, 0, 0);
+        slider.ValueChanged += (_, e) => changed(e.NewValue);
         var right = new Grid { VerticalAlignment = VerticalAlignment.Center };
         right.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         right.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

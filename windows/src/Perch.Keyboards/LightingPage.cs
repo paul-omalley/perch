@@ -197,10 +197,14 @@ internal sealed class LightingPage : BoardPage
         }
         hueSlider.ValueChanged += (_, _) => Changed();
         satSlider.ValueChanged += (_, _) => Changed();
+        // Each has its number beside it to type over (0 to 255, as the keyboard stores it); a typed number moves the slider and so is sent once.
+        var hueField = TypableSlider.Field(hueSlider, "Hue", v => ((int)Math.Round(v)).ToString(), 1, 56);
+        var satField = TypableSlider.Field(satSlider, "Saturation", v => ((int)Math.Round(v)).ToString(), 1, 56);
+        hueField.Margin = satField.Margin = new Thickness(10, 0, 0, 0);
 
         var sliders = new StackPanel();
-        sliders.Children.Add(Ui.Horizontal(Ui.Caption("Hue").Also(t => t.Width = 70), hueSlider));
-        sliders.Children.Add(Ui.Horizontal(Ui.Caption("Saturation").Also(t => t.Width = 70), satSlider));
+        sliders.Children.Add(Ui.Horizontal(Ui.Caption("Hue").Also(t => t.Width = 70), hueSlider, hueField));
+        sliders.Children.Add(Ui.Horizontal(Ui.Caption("Saturation").Also(t => t.Width = 70), satSlider, satField));
         var presets = new WrapPanel { Margin = new Thickness(0, 6, 0, 0), MaxWidth = 340 };
         foreach (var (name, word) in ViaMenuModel.ColourPresets)
         {
