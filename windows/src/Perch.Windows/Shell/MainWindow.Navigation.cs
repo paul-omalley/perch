@@ -332,7 +332,7 @@ internal sealed partial class MainWindow
     // ---------------------------------------------------------------- the self test
 
     /// <summary>
-    /// Build every page once, for every device, and report which ones throw. Used by <c>Perch.exe --selftest-ui</c> to catch
+    /// Build every page twice (the second build is what opening a page again does, on the same page object), for every device, and report which ones throw. Used by <c>Perch.exe --selftest-ui</c> to catch
     /// problems that only show when a page is built on a real Windows desktop (a missing theme resource, a bad binding). It also reports every
     /// Search anchor the catalogue names that no built page carries.
     /// </summary>
@@ -343,14 +343,31 @@ internal sealed partial class MainWindow
         var anchors = new HashSet<string>();
         void Try(PerchPage p, DeviceInfo? d)
         {
+            var label = $"{p.Id}{(d != null ? "  [" + d.Title + "]" : "")}";
+            FrameworkElement? first;               // kept alive on purpose: the shell still holds the old page while the next one is built
             try
             {
-                var content = p.Build(new PageContext { Host = engine, Device = d, Navigate = _ => { } });
-                foreach (var a in Anchors.All(content)) anchors.Add(a);
-                sb.AppendLine($"ok    {p.Id}{(d != null ? "  [" + d.Title + "]" : "")}");
+                first = p.Build(new PageContext { Host = engine, Device = d, Navigate = _ => { } });
+                foreach (var a in Anchors.All(first)) anchors.Add(a);
+                // A value box beside a slider that shows nothing (its text was never filled in) is the bug that left every slider on a real PC blank.
+                var blank = EditableNumber.BlankUnder(first).ToList();
+                if (blank.Count > 0) { bad++; sb.AppendLine($"FAIL  {label}: {blank.Count} value box(es) with no number in them: {string.Join("; ", blank)}"); }
                 p.Closed();
             }
-            catch (Exception e) { bad++; sb.AppendLine($"FAIL  {p.Id}{(d != null ? "  [" + d.Title + "]" : "")}: {e}"); Log.Error("Self-test: page failed: " + p.Id, e); }
+            catch (Exception e) { bad++; sb.AppendLine($"FAIL  {label}: first build: {e}"); Log.Error("Self-test: page failed: " + p.Id, e); try { p.Closed(); } catch { } return; }
+            try
+            {
+                // The shell keeps one page object and builds it again every time the page is opened. An element kept from the first build and added to the
+                // second ("already the logical child of another element") only shows up here.
+                var second = p.Build(new PageContext { Host = engine, Device = d, Navigate = _ => { } });
+                GC.KeepAlive(first);
+                GC.KeepAlive(second);
+                var blank = EditableNumber.BlankUnder(second).ToList();
+                if (blank.Count > 0) { bad++; sb.AppendLine($"FAIL  {label}: second build: {blank.Count} value box(es) with no number in them: {string.Join("; ", blank)}"); }
+                sb.AppendLine($"ok    {label}  (built twice)");
+                p.Closed();
+            }
+            catch (Exception e) { bad++; sb.AppendLine($"FAIL  {label}: second build (the page was opened again): {e}"); Log.Error("Self-test: page failed on its second build: " + p.Id, e); try { p.Closed(); } catch { } }
         }
         foreach (var p in features.GlobalPages().Append(new AutomationPage()).Append(new GeneralPage())) Try(p, null);
         Try(new HomePage(features, _ => { }, () => { }), null);

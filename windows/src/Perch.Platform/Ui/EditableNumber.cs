@@ -31,8 +31,21 @@ public sealed class EditableNumber : Grid
     private TextBlock? noteText;
     private bool editing;
 
-    /// <summary>The text to show now, such as "1,600 DPI".</summary>
-    public Func<string> Display { get; set; } = () => "";
+    private Func<string> display = () => "";
+
+    /// <summary>
+    /// The text to show now, such as "1,600 DPI". Setting it shows the value straight away: callers hand it over in an object initialiser, after the
+    /// constructor has run, so without this the box stayed empty until something happened to call <see cref="Refresh"/> (a slider that never moved
+    /// never did, which left every value box on a freshly opened page blank).
+    /// </summary>
+    public Func<string> Display
+    {
+        get => display;
+        set { display = value ?? (() => ""); Refresh(); }
+    }
+
+    /// <summary>The text the box is showing right now (what a screen reader reads). Empty means the box is blank, which is a bug on any row with a value.</summary>
+    public string ShownText => label.Text;
     /// <summary>The number as shown for editing, without its unit.</summary>
     public Func<string> EditText { get; set; } = () => "";
     /// <summary>Take what was typed. Returns a note to show under the slider (an empty or null one clears it).</summary>
@@ -67,7 +80,9 @@ public sealed class EditableNumber : Grid
     {
         Width = width;
         VerticalAlignment = VerticalAlignment.Center;
-        label = Ui.Text("", 13, null, secondary: true, wrap: false);
+        // Primary, not secondary: the box sits on WPF-UI's translucent ControlFillColorSecondaryBrush, which Perch does not override, and the quiet
+        // secondary text dipped to 4.49 to 1 on it in dark over a hovered card. The number is the point of the row, so it gets the strong colour.
+        label = Ui.Text("", 13, null, secondary: false, wrap: false);
         label.TextAlignment = TextAlignment.Right;
         label.TextTrimming = TextTrimming.CharacterEllipsis;
         label.VerticalAlignment = VerticalAlignment.Center;
@@ -100,11 +115,23 @@ public sealed class EditableNumber : Grid
         Children.Add(editor);
         noteTimer.Tick += (_, _) => HideNote();
         Unloaded += (_, _) => HideNote();
+        Loaded += (_, _) => Refresh();                                              // belt and braces: whatever the value became since it was built
         Refresh();
     }
 
+    /// <summary>
+    /// Every value box under a page (or any element) that is showing nothing, as the accessible name of each (for the self-test: a value box with no
+    /// value is always a bug, and it cannot be seen without a screen). Walks the logical tree, so the page does not have to be on screen.
+    /// </summary>
+    public static IEnumerable<string> BlankUnder(DependencyObject root)
+    {
+        if (root is EditableNumber n && string.IsNullOrEmpty(n.ShownText)) yield return AutomationProperties.GetName(n.shown) is { Length: > 0 } name ? name : "(unnamed value box)";
+        foreach (var child in LogicalTreeHelper.GetChildren(root))
+            if (child is DependencyObject d) foreach (var x in BlankUnder(d)) yield return x;
+    }
+
     /// <summary>Show the current value again (after a slider moved, or a reset).</summary>
-    public void Refresh() => label.Text = Display();
+    public void Refresh() => label.Text = display();
 
     /// <summary>Show a short orange note beside the field for a few seconds (null or empty clears it).</summary>
     public void FlashNote(string? text)

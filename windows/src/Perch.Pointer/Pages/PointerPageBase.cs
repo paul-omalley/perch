@@ -62,6 +62,9 @@ internal abstract class PointerPageBase : PerchPage
         catch (Exception e)
         {
             Log.Error($"Pointer page '{Id}' failed to build", e);
+            // An element kept between builds ("already the logical child of another element") is a bug the shell can recover from (it asks for fresh page objects
+            // and builds once more) and the self-test must see. Showing the notice here would hide it from both.
+            if (e is InvalidOperationException) throw;
             return Ui.ScrollPage(Ui.PageHeader(Title), Ui.Notice("This page could not be shown: " + e.Message, StatusTone.Bad));
         }
     }

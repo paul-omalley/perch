@@ -16,7 +16,7 @@ namespace Perch.Pointer.Pages;
 /// </summary>
 internal sealed class PointerToolsPage : PointerPageBase
 {
-    private readonly StackPanel container = new();
+    private StackPanel container = new();      // made again by every Build (the shell builds the same page object each time it is opened)
     private PointerToolsSettings local = new();
     private FindMyPointerPreview? preview;
     protected override string DockCaption => "Find my pointer";
@@ -40,6 +40,7 @@ internal sealed class PointerToolsPage : PointerPageBase
         preview = new FindMyPointerPreview();
         preview.Configure(PointerConfig.PointerTools(Host.Config));
         Dock = preview;
+        container = new StackPanel();
         Rebuild();
         unsubscribe?.Invoke();
         // Something else switched a tool on or off (the tray menu, Home, a button or automation): show it. Not for this page's own saves, which would rebuild it under a slider being dragged.

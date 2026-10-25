@@ -1,8 +1,3 @@
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
-using System.Windows.Media;
-using System.Windows.Shapes;
 using System.Windows.Threading;
 using Perch.Input;
 using Perch.Platform;
@@ -49,7 +44,7 @@ internal sealed class DesktopService : IDisposable
         var before = settings;
         settings = s.Clamped();
         if (!DimOn) return;
-        // A change between plain dimming and a style with blur needs the dimming windows made again (the frosted layer sits under them).
+        // A change between plain dimming and a style with blur needs the dimming windows made again (the frosted windows go under the tint ones).
         if (FocusDimLook.NeedsBlur(before.DimStyle) != FocusDimLook.NeedsBlur(settings.DimStyle)) DropDims();
         UpdateDim(true);
     }
@@ -127,28 +122,23 @@ internal sealed class DesktopService : IDisposable
     }
 
     // ---- Focus Dim
+    //
+    // How it keeps up with a window. The bright window is followed with Windows's own window events (WinEventHooks): the foreground window changing, a window
+    // being dragged or sized, moving or resizing, closing, minimising. Every event asks for an update, and UpdateThrottle turns a flood of them into at most one
+    // batch per ~8 ms. The batch itself is cheap: DimLayers moves a handful of plain windows with one DeferWindowPos call and repaints nothing. While the user is
+    // dragging or sizing the active window the bright area is that window's live frame, one to one, with no glide; the glide (Fade between windows) is only for
+    // focus moving to another window on the same monitors. The 80 ms timer stays as a safety net for what no event reports (a window opening, the order of windows).
 
     /// <summary>A bright rectangle in screen pixels.</summary>
     private readonly record struct Hole(double X, double Y, double W, double H)
     {
         public static Hole Lerp(Hole a, Hole b, double t) => new(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.W + (b.W - a.W) * t, a.H + (b.H - a.H) * t);
         public Hole Collapsed() => new(X + W / 2, Y + H / 2, 0, 0);
+        public (double X, double Y, double W, double H) Tuple => (X, Y, W, H);
     }
 
-    private sealed class DimSurface
-    {
-        public required OverlayWindow Window;
-        public required System.Windows.Shapes.Path Shade;
-        public string Signature = "";
-        public bool Visible;
-        /// <summary>The frosted layer under the colour layer, for the Blur styles; null for plain Dim, or when Windows would not blur.</summary>
-        public DimBlur? Blur;
-    }
-
-    /// <summary>Windows refused the blur this time, so Focus Dim only dims until it is switched off and on again.</summary>
-    private bool blurBroken;
-
-    private readonly Dictionary<int, DimSurface> dims = new();
+    /// <summary>The dimming windows of every monitor (tint, and frost for the Blur styles); null while Focus Dim is off.</summary>
+    private DimLayers? layers;
     private readonly DispatcherTimer dimTimer;
 
     // Focus Dim follows the window that has held the focus for the settle time, then moves the bright area over to it.
@@ -161,12 +151,24 @@ internal sealed class DesktopService : IDisposable
     private bool gliding;
     private DispatcherTimer? glideTimer;
 
+    private WinEventHooks? hooks;
+    private readonly UpdateThrottle throttle = new();
+    private DispatcherTimer? throttleTimer;
+    private bool pendingFull;
+    private readonly BatchStats stats = new();
+    private Dictionary<long, RECT> lastBounds = new();    // the bounds of every window at the last full look, kept up to date for the bright ones by the events
+    private IntPtr dragWindow;                            // the window the user is dragging or sizing now (between the start and end events)
+    private double lastMoveEvent = double.NegativeInfinity;
+
+    /// <summary>True while the user is dragging or sizing a window (it stops counting a second after the last event, in case the end event is missed).</summary>
+    private bool UserIsMoving => dragWindow != IntPtr.Zero && clock.Elapsed.TotalSeconds - lastMoveEvent < 1.0;
+
     public void DimOnNow()
     {
         if (DimOn) return;
         DimOn = true;
-        blurBroken = false;
         follower.Reset(); committed = new(); shown = new(); gliding = false;
+        StartFollowing();
         dimTimer.Start();
         UpdateDim(true);
         Log.Info("Focus Dim on");
@@ -178,6 +180,7 @@ internal sealed class DesktopService : IDisposable
         if (!DimOn) return;
         DimOn = false;
         dimTimer.Stop();
+        StopFollowing();
         StopGlide();
         DropDims();
         Log.Info("Focus Dim off");
@@ -188,12 +191,130 @@ internal sealed class DesktopService : IDisposable
 
     private void DropDims()
     {
-        foreach (var d in dims.Values)
+        try { layers?.Dispose(); } catch { /* the windows are going anyway */ }
+        layers = null;
+    }
+
+    // ---- following the window with events
+
+    private void StartFollowing()
+    {
+        StopFollowing();
+        try
         {
-            try { d.Window.CloseQuietly(); } catch { }
-            try { d.Blur?.Dispose(); } catch { }
+            hooks = new WinEventHooks(OnWinEvent);
+            var ok = hooks.Start();
+            // With events the timer is only a safety net; without them it has to keep up on its own.
+            dimTimer.Interval = TimeSpan.FromMilliseconds(ok ? 80 : 33);
+            if (!ok) Log.Warn("Focus Dim: the window events are not available, so it follows by polling and will be less smooth");
         }
-        dims.Clear();
+        catch (Exception e)
+        {
+            Log.Warn("Focus Dim: could not follow the window with events, so it polls: " + e.Message);
+            dimTimer.Interval = TimeSpan.FromMilliseconds(33);
+        }
+    }
+
+    private void StopFollowing()
+    {
+        try { hooks?.Dispose(); } catch { /* the process is ending */ }
+        hooks = null;
+        throttleTimer?.Stop();
+        throttle.Reset();
+        pendingFull = false;
+        dragWindow = IntPtr.Zero;
+    }
+
+    private bool IsBright(IntPtr hwnd) => hwnd != IntPtr.Zero && committed.Contains(hwnd.ToInt64());
+
+    private void OnWinEvent(uint eventType, IntPtr hwnd, int idObject, int idChild)
+    {
+        if (!DimOn) return;
+        var now = clock.Elapsed.TotalSeconds;
+        switch (eventType)
+        {
+            case WinEventHooks.LocationChange:
+                // Only the window itself (not its caret or a child) and only a bright one is worth a batch.
+                if (idObject != WinEventHooks.ObjIdWindow || idChild != 0 || !IsBright(hwnd)) return;
+                stats.Event();
+                if (hwnd == dragWindow) lastMoveEvent = now;
+                RequestUpdate(false);
+                break;
+            case WinEventHooks.MoveSizeStart:
+                // From here the bright area is the live frame of the window, one to one: any glide in flight is cancelled.
+                dragWindow = hwnd; lastMoveEvent = now;
+                StopGlide();
+                RequestUpdate(true);
+                break;
+            case WinEventHooks.MoveSizeEnd:
+                dragWindow = IntPtr.Zero;
+                RequestUpdate(true);
+                break;
+            case WinEventHooks.ObjectDestroy:
+                if (idObject == WinEventHooks.ObjIdWindow && IsBright(hwnd)) RequestUpdate(true);
+                break;
+            default:      // a new foreground window, a window minimised or restored
+                RequestUpdate(true);
+                break;
+        }
+    }
+
+    /// <summary>Ask for the dimming to catch up with the windows. Runs now if it has been a frame since the last one, otherwise once at the end of the frame; events in between join it.</summary>
+    private void RequestUpdate(bool full)
+    {
+        pendingFull |= full;
+        var decision = throttle.Request(clock.Elapsed.TotalSeconds);
+        switch (decision.Action)
+        {
+            case ThrottleAction.RunNow:
+                RunPending();
+                break;
+            case ThrottleAction.Schedule:
+                throttleTimer ??= new DispatcherTimer(DispatcherPriority.Render, ui);
+                throttleTimer.Interval = TimeSpan.FromSeconds(Math.Max(decision.DelaySeconds, 0.001));
+                throttleTimer.Tick -= ThrottleTick;
+                throttleTimer.Tick += ThrottleTick;
+                throttleTimer.Start();
+                break;
+        }
+    }
+
+    private void ThrottleTick(object? sender, EventArgs e)
+    {
+        throttleTimer?.Stop();
+        throttle.Fired(clock.Elapsed.TotalSeconds);
+        RunPending();
+    }
+
+    private void RunPending()
+    {
+        if (!DimOn) { pendingFull = false; return; }
+        var full = pendingFull;
+        pendingFull = false;
+        if (full) UpdateDim(false); else FollowBrightWindows();
+    }
+
+    /// <summary>
+    /// The fast path for a bright window that moved or resized: read the live frame of just those windows and move the rectangles to it, with no glide.
+    /// Anything unusual (a window gone or minimised) falls back to the full look.
+    /// </summary>
+    private void FollowBrightWindows()
+    {
+        try
+        {
+            if (committed.Count == 0) { UpdateDim(false); return; }
+            foreach (var n in committed)
+            {
+                var h = new IntPtr(n);
+                if (PresentingNative.IsIconic(h) || PresentingNative.VisibleBounds(h) is not { } r) { UpdateDim(false); return; }
+                lastBounds[n] = r;
+            }
+            var target = HolesOf(committed, lastBounds);
+            if (gliding) { glideTo = target; return; }          // the glide is still on its way to a window that has moved: it ends on the new place
+            shown = target;
+            Redraw(monitors(), false);
+        }
+        catch (Exception e) { Log.Warn("Focus Dim could not follow the window: " + e.Message); }
     }
 
     /// <summary>The windows on screen, front to back, as the rules want them: only ordinary, visible windows, with the active one first.</summary>
@@ -241,9 +362,9 @@ internal sealed class DesktopService : IDisposable
         {
             var list = monitors();
             if (list.Count == 0) return;
-            if (dims.Count != list.Count) { DropDims(); }
             var (windows, frontPid, front) = WindowsOnScreen();
             var byNumber = windows.ToDictionary(w => w.Window.Number, w => w.Bounds);
+            lastBounds = byNumber;
             var transient = settings.DimIgnoreSystemPrompts && IsTransientForeground(front);
 
             // The window kept bright went away (closed or minimised): the next one is shown at once.
@@ -260,11 +381,18 @@ internal sealed class DesktopService : IDisposable
                     var from = shown.Count > 0 && committed.Count > 0 ? new List<Hole>(shown) : null;
                     committed = numbers;
                     var to = HolesOf(committed, byNumber);
-                    if (from != null && to.Count > 0 && settings.DimAnimates && !force) StartGlide(from, to);
+                    // Glide only to a window on the same monitors, and never while the user is dragging a window; otherwise the bright area snaps to the live frame.
+                    var monitorBoxes = list.Select(m => (m.X, m.Y, m.Width, m.Height)).ToList();
+                    var crosses = from != null && FocusDimMotion.CrossesMonitors(from.Select(h => h.Tuple), to.Select(h => h.Tuple), monitorBoxes);
+                    var move = FocusDimMotion.DecideMove(settings.DimAnimates && !force, UserIsMoving, from != null && to.Count > 0, crosses);
+                    if (move == FocusDimMotion.Move.Glide) StartGlide(from!, to);
                     else { StopGlide(); shown = to; }
                 }
                 else if (candidate == follower.Current) committed = numbers;     // the same window, so its run of windows may have changed: follow that now
             }
+
+            // Location changes and closings are only heard from the processes that own the bright windows (this one too, when its own window is bright).
+            hooks?.FollowProcesses(committed.Select(n => (uint)PresentingNative.PidOf(new IntPtr(n))).Distinct().ToList());
 
             var target = HolesOf(committed, byNumber);
             if (gliding) glideTo = target;
@@ -282,7 +410,7 @@ internal sealed class DesktopService : IDisposable
         return holes;
     }
 
-    /// <summary>Draw the shade on every monitor: the bright windows (where they are now, part way through a glide), the taskbars and Perch's own windows.</summary>
+    /// <summary>Show the shade on every monitor in one batch: everything except the bright windows (where they are now, part way through a glide), the taskbars and Perch's own windows.</summary>
     private void Redraw(IReadOnlyList<MonitorInfo> list, bool force)
     {
         var holes = new List<(double X, double Y, double W, double H)>();
@@ -294,17 +422,14 @@ internal sealed class DesktopService : IDisposable
         foreach (var t in PresentingNative.Taskbars()) holes.Add((t.Left, t.Top, t.Right - t.Left, t.Bottom - t.Top));
         foreach (var e in extraBright()) holes.Add((e.X, e.Y, e.Width, e.Height));
         var show = committed.Count > 0 && shown.Count > 0;
-        var colour = Color.FromRgb(Byte(settings.DimColor.R), Byte(settings.DimColor.G), Byte(settings.DimColor.B));
-        for (var i = 0; i < list.Count; i++)
+        var fade = settings.DimAnimates ? Math.Min(settings.DimFadeSeconds, 0.35) : 0;
+        layers ??= new DimLayers(ui);
+        var batch = layers.Present(list, holes, show, settings.DimStyle, settings.DimStrength, settings.DimBlurRadius,
+            (Byte(settings.DimColor.R), Byte(settings.DimColor.G), Byte(settings.DimColor.B)), fade, force);
+        if (batch.WindowsMoved > 0)
         {
-            if (!dims.TryGetValue(i, out var d)) d = MakeDim(i, list[i]);
-            var signature = string.Join('|', holes.Select(h => $"{h.X:0},{h.Y:0},{h.W:0},{h.H:0}")) + $"/{settings.DimStrength:0.00}/{colour}/{show}/{settings.DimStyle}/{settings.DimBlurRadius:0}";
-            if (!force && d.Signature == signature) continue;
-            d.Signature = signature;
-            DrawDim(d, holes, colour, show);
-            var fade = settings.DimAnimates ? Math.Min(settings.DimFadeSeconds, 0.35) : 0;
-            if (show != d.Visible) { d.Visible = show; d.Window.FadeTo(show ? 1 : 0, fade); }
-            else if (force) d.Window.FadeTo(show ? 1 : 0, 0);
+            stats.Batch(batch.Milliseconds, batch.WindowsMoved);
+            if (stats.Report(clock.Elapsed.TotalSeconds) is { } line) Log.Info(line);
         }
     }
 
@@ -346,6 +471,7 @@ internal sealed class DesktopService : IDisposable
             gliding = false;
             shown = glideTo.Where(h => h.W > 0 && h.H > 0).ToList();
             StopGlide();
+            try { Redraw(monitors(), false); } catch (Exception ex) { Log.Warn("Focus Dim could not move: " + ex.Message); }
         }
     }
 
@@ -357,62 +483,6 @@ internal sealed class DesktopService : IDisposable
 
     private static byte Byte(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
 
-    private DimSurface MakeDim(int index, MonitorInfo m)
-    {
-        // The frosted layer is made first so the colour layer is above it.
-        var blur = MakeBlur(m);
-        var window = new OverlayWindow(m, excludeFromCapture: false);
-        var shade = new System.Windows.Shapes.Path { IsHitTestVisible = false };
-        window.Surface.Children.Add(shade);
-        window.Present();
-        // The frosted windows sit directly under this colour window, however many of them the bright windows need.
-        if (blur != null) blur.Above = window.Hwnd;
-        var d = new DimSurface { Window = window, Shade = shade, Blur = blur };
-        dims[index] = d;
-        return d;
-    }
-
-    /// <summary>The frosted layer for one monitor, or null for plain Dim, or when Windows would not blur (then Focus Dim only dims, and says so once in the log).</summary>
-    private DimBlur? MakeBlur(MonitorInfo m)
-    {
-        if (!FocusDimLook.NeedsBlur(settings.DimStyle) || blurBroken) return null;
-        DimBlur? blur = null;
-        try
-        {
-            blur = new DimBlur(m);
-            if (blur.Works) return blur;
-            Log.Info("Focus Dim: Windows would not blur the screen here, so it only dims");
-        }
-        catch (Exception e) { Log.Warn("Focus Dim: the blur could not be made, so it only dims: " + e.Message); }
-        blurBroken = true;
-        try { blur?.Dispose(); } catch { /* it never showed */ }
-        return null;
-    }
-
-    private void DrawDim(DimSurface d, List<(double X, double Y, double W, double H)> holes, Color colour, bool show)
-    {
-        var w = d.Window;
-        var m = w.Monitor;
-        var full = new RectangleGeometry(new Rect(0, 0, w.Surface.Width, w.Surface.Height));
-        System.Windows.Media.Geometry? cut = null;
-        foreach (var h in holes)
-        {
-            var topLeft = w.ToSurface(new PointD(h.X, h.Y));
-            var rect = new Rect(topLeft, new Size(h.W * w.Inv, h.H * w.Inv));
-            rect.Intersect(new Rect(0, 0, w.Surface.Width, w.Surface.Height));
-            if (rect.IsEmpty || rect.Width < 1 || rect.Height < 1) continue;
-            System.Windows.Media.Geometry hole = new RectangleGeometry(rect);
-            cut = cut == null ? hole : new CombinedGeometry(GeometryCombineMode.Union, cut, hole);
-        }
-        d.Shade.Data = cut == null ? full : new CombinedGeometry(GeometryCombineMode.Exclude, full, cut);
-        d.Shade.Fill = new SolidColorBrush(colour);
-        var look = FocusDimLook.For(settings.DimStyle, settings.DimStrength, settings.DimBlurRadius, d.Blur != null);
-        d.Shade.Opacity = look.TintOpacity;
-        // The frosted layer is made of rectangles that leave the bright windows alone (and is not there at all while nothing is dimmed).
-        d.Blur?.Cut(show ? holes : null);
-        d.Blur?.SetShown(look.BlurOpacity);
-    }
-
     /// <summary>The screens changed: the icons stay hidden (checked again), and dimming made for the old layout is thrown away and made again.</summary>
     public void ScreensChanged()
     {
@@ -423,6 +493,7 @@ internal sealed class DesktopService : IDisposable
     public void Dispose()
     {
         dimTimer.Stop(); keepTimer.Stop(); glideTimer?.Stop();
+        StopFollowing();
         AppDomain.CurrentDomain.ProcessExit -= exitHandler;
         if (DesktopHidden) RestoreIcons();
         DropDims();

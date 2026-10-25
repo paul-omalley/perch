@@ -16,7 +16,9 @@ namespace Perch.Pointer.Pages;
 /// </summary>
 internal abstract class PresentingPageBase : PointerPageBase
 {
-    private readonly StackPanel container = new();
+    // Made again by every Build (see Body): the shell keeps one page object and builds it each time the page is opened, and an element can only have one
+    // parent, so a container made once would still belong to the first build's page when the second build tried to add it to its own.
+    private StackPanel container = new();
     private DispatcherTimer? clock;
     private Action? unsubscribe;
 
@@ -33,6 +35,7 @@ internal abstract class PresentingPageBase : PointerPageBase
     protected override IEnumerable<UIElement> Body()
     {
         Dock = CreateDock();
+        container = new StackPanel();
         Rebuild();
         unsubscribe?.Invoke();
         Watch(() => ui.BeginInvoke(new Action(Rebuild)), out var stop);

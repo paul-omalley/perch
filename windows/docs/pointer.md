@@ -60,15 +60,61 @@ Profiles are keyed by the program's file name in lower case (`AppProfiles` in `P
 
 ## Focus Dim: Dim, Blur, Dim and blur
 
-The Focus Dim section of Hide Desktop and Focus Dim has **What it does to the rest** (Dim, Blur, Dim and blur) and, for the two blur styles, **Blur amount** (1 to 30). Blur
-is a frosted layer made with Windows's own blur-behind (`SetWindowCompositionAttribute`, acrylic where Windows has it, the plain blur-behind otherwise) on ordinary,
-click-through windows under the dimming one. Windows's blur accent frosts a window's whole rectangle and ignores a window region (the first version cut a region and the
-whole screen came out frosted, the bright window included), so there is no region: for each monitor the area outside the bright windows and the taskbar is worked out as a
-few non-overlapping rectangles (`FocusDimLook.Complement` / `BlurRectsIn`, in `Perch.Pointer.Core/FocusDimLook.cs`, tested without Windows), and one blur window per
-rectangle is placed over it with `SetWindowPos` (`Perch.Pointer/Presenting/DimBlur.cs`). The windows come from a small pool per monitor (unused ones are hidden, a few spares
-kept, the rest closed), sit directly under that monitor's dimming window, and during a glide only the ones whose rectangle changed are moved. No frosted window overlaps a
-bright window, even by a pixel (`FocusDimLook.BlurHoleMargin`, 0, can pull the frost 1 px back if the acrylic edge bleeds). Windows has one blur strength, so the amount sets how much of the frosted layer shows (a quarter to all of it)
-rather than a radius. If Windows refuses the blur Focus Dim dims only, and says so once in the log ("Windows would not blur the screen here"). Never run on a PC: see the checks below.
+The Focus Dim section of Hide Desktop and Focus Dim has **What it does to the rest** (Dim, Blur, Dim and blur) and, for the two blur styles, **Blur amount** (1 to 30).
+Everything outside the bright windows and the taskbar is worked out, for each monitor, as a few non-overlapping rectangles (`FocusDimLook.Complement` / `BlurRectsIn`, in
+`Perch.Pointer.Core/FocusDimLook.cs`, tested without Windows). Each rectangle is one small, plain Win32 window (not WPF), click-through, never active and topmost
+(`Perch.Pointer/Presenting/NativeFill.cs`): a **tint** window filled with the dimming colour, and for the blur styles a **frost** window directly under it
+(`DimBlur.cs`, `BlurPiece`), which carries Windows's own blur-behind (`SetWindowCompositionAttribute`, acrylic where Windows has it, the plain blur-behind otherwise).
+Windows's blur accent frosts a window's whole rectangle and ignores a window region (the first version cut a region and the whole screen came out frosted, the bright window
+included), which is why the frost is built from rectangles that never cover a bright window, not even by a pixel (`FocusDimLook.BlurHoleMargin`, 0, can pull the frost 1 px
+back if the acrylic edge bleeds). Strength is the window's alpha (`SetLayeredWindowAttributes`), so the compositor does the dimming and the blur on the graphics card.
+Windows has one blur strength, so **Blur amount** sets how much of the frosted layer shows (a quarter to all of it) rather than a radius. If Windows refuses the blur Focus
+Dim dims only, and says so once in the log ("Windows would not blur the screen here"). The pieces come from a small pool per monitor (`DimLayers.cs`): unused ones are hidden,
+and four hidden spares per monitor are kept ready (see Smoothness), the rest closed.
+
+## Focus Dim: smoothness
+
+Reported on a three monitor PC (a 27 inch, a 3440x1440 ultrawide, a third): dragging the active window was choppy, and moving it from one monitor to another flickered and left
+blur artefacts. The causes, and what replaced them:
+
+* **A software repaint per frame.** Every move re-rendered a full-monitor WPF layered window (`AllowsTransparency`) with a new `CombinedGeometry` on the UI thread, which on
+  3440x1440 is far slower than a frame. Now no WPF window is drawn at all: moving a bright window moves a handful of plain windows and repaints nothing.
+* **Polling.** The window was found by an 80 ms timer, so a drag updated about 12 times a second. Now `WinEventHooks.cs` follows it with `SetWinEventHook`
+  (`EVENT_SYSTEM_FOREGROUND`, `MOVESIZESTART/END`, `OBJECT_LOCATIONCHANGE` for the window itself, `OBJECT_DESTROY`, `MINIMIZESTART/END`), out of context on the UI thread, taken
+  off again when Focus Dim turns off. Foreground, move/size start and end and minimise are rare, so they are hooked for every process; location change and destroy are raised
+  system-wide for every window, caret and the mouse cursor, so they are hooked **only for the processes that own the bright windows** (the `idProcess` argument, re-hooked
+  whenever the bright windows change), and Windows never posts the rest to Perch. That includes Perch's own process when its own window is the bright one (so dragging Perch's
+  window still updates the dimming live; this is why `WINEVENT_SKIPOWNPROCESS` is not used). If a process hook cannot be set it falls back to one system-wide hook for those two
+  events. The callback is a `static readonly` delegate that routes to the active instance (null after the hooks are taken off), so a late queued event can never reach a collected
+  delegate. The 80 ms timer stays as a safety net for what no event reports (a window opening, the order of windows); if the hooks cannot be set it
+  runs at 33 ms and says so in the log.
+* **A flood of events.** A 1000 Hz mouse raises hundreds of location events a second. `UpdateThrottle` (Core) lets the first through at once and then at most one batch per
+  8 ms (in practice one per display frame); events in between join the waiting one. Only events for the bright windows count.
+* **Dim and frost moved at different moments.** The tint was one WPF window, the frost several windows moved one `SetWindowPos` at a time, so they disagreed for frames.
+  Now every change to every monitor (tint and frost) is ONE `BeginDeferWindowPos` / `EndDeferWindowPos` batch (`DimLayers.Present`). A hole that spans two monitors cuts both,
+  and the destination monitor's rectangles are in the same batch as the source's, so nothing waits for the window to arrive. `RectSlots` (Core) keeps each rectangle on the
+  window that already carried it and only the windows whose rectangle changed are in the batch (a pure move uses `SWP_NOSIZE`, so it repaints nothing; a resize only fills the new
+  area with a flat colour, and the new area is painted before the next frame is composed).
+* **The glide fighting the drag.** The eased glide of the bright area ("Fade between windows") ran on while the user dragged, so the hole lagged the window. Now
+  `FocusDimMotion.DecideMove` (Core) glides only when focus moves to another window on the same monitors and the user is not dragging or sizing a window; a drag cancels any glide
+  and the hole is the window's live visible frame (`DWMWA_EXTENDED_FRAME_BOUNDS`, rounded outward) every batch; a new bright window on another monitor snaps. The fade in and out
+  when Focus Dim turns on or off is the same as before (window alpha, stepped together for tint and frost).
+* **No window made in the middle of a drag.** A bright window reaching a screen edge changes how many rectangles the rest of the monitor splits into, and a new window
+  means a `CreateWindowEx` plus the glass and blur calls. So each monitor's pool (`RectSlots.Trim`) is kept at the windows in use plus four hidden spares (tint, and frost for the
+  Blur styles), made shortly after the first look is on screen, when the UI thread is idle, and kept (hidden, never shown) when the dimming fades away. A rectangle count that
+  goes up takes a spare that already exists. All of the windows are closed when Focus Dim is switched off, the monitors change, or Perch closes.
+* **Accepted:** with rectangles the window's rounded corners can show tiny dim triangles at the hole's corners.
+
+To diagnose it on a PC: while a window is being dragged Focus Dim writes one line a second (never more, and none unless at least three batches were made in that second) to
+the Perch log, for example
+
+    Focus Dim smoothness: 60 batches/s, average 1.20 ms, longest 3.80 ms, 6.0 windows moved per batch, 410 window events/s
+
+`batches/s` is how many one-batch updates ran (about 60 on a 60 Hz display is smooth; a lot lower means the UI thread is busy), `average` and `longest` are how long the batch
+took (it should be a millisecond or two; if `longest` is tens of milliseconds, a window had to be made or a large resize painted), `windows moved per batch` is how many of the
+pooled windows changed, and `window events/s` is how many location events for the bright window arrived (many more than `batches/s` is expected, that is the throttle). The log
+is `perch.log` (General page, Logs, Open folder). To put the blur windows back on WPF if the plain ones do not frost on some PC, set the environment variable `PERCH_DIM_WPF_BLUR=1` before starting
+Perch (slower, and it may flicker again).
 
 ## What it stores
 
@@ -191,11 +237,15 @@ Check on a PC: the previews change as sliders move and never leave a timer runni
 * **Profiles.** Add app lists only programs with a visible window, in name order, without the ones that already have a profile; Remove profile then Undo brings the profile and its buttons back, and the
   In app row goes back to it.
 * **Focus Dim blur.** With Blur or Dim and blur: the screen outside the active window should be frosted (not black, not clear), the bright window and the taskbar sharp, and following focus should move
-  the frosted rectangles with the window (a little tearing at the seams during the glide is possible; none once it settles). Check these in order: (1) the focused window is sharp, with no
+  the frosted rectangles with the window. Check these in order: (1) the focused window is sharp, with no
   frosted fringe on its border (if the acrylic edge bleeds a pixel or two over it, set `FocusDimLook.BlurHoleMargin` to 1); (2) no thin line of unfrosted screen between neighbouring rectangles
   (this is where a gap would show, as sharp strips above, below and at the sides of the window); (3) the second monitor and a window dragged across the seam; (4) the blur amount slider (it works through
-  each window's alpha; if Windows ignores that for a blurred window the blur shows in full at every amount). This is the least certain code here: a non-layered WPF window with the blur accent has
-  never been run on a PC. If the screen goes black, stays clear, or is still frosted over the focused window, switch the style to Dim and send the log lines that start "Focus Dim". Fallback if
-  acrylic itself will not behave over the window's edge: change `AccentAcrylicBlurBehind` to be skipped in `DimBlur.TurnOnBlur` so only the plain blur-behind (accent 3) is used.
+  each window's alpha; if Windows ignores that for a blurred window the blur shows in full at every amount). The frost windows are now plain Win32 windows, not WPF: if the screen goes black, stays clear, or is
+  still frosted over the focused window, set `PERCH_DIM_WPF_BLUR=1` to compare with the old recipe, then switch the style to Dim and send the log lines that start "Focus Dim". Fallback if
+  acrylic itself will not behave over the window's edge: change `AccentAcrylicBlurBehind` to be skipped in `BlurPiece.TurnOnBlur` so only the plain blur-behind (accent 3) is used.
+* **Focus Dim smoothness** (Dim, Blur and Dim and blur in turn). Drag the active window slowly and quickly in a circle on one monitor: the bright area stays exactly on the window with no lag and no
+  choppiness, and no frost shows over the window. Drag it from one monitor to the next and back, across the seam, slowly: no flicker, no strip of unfrosted or undimmed screen, no black frame. Resize it by
+  an edge and a corner. Click another window on the same monitor with Fade between windows on: the bright area glides; on another monitor it snaps. Look at the `Focus Dim smoothness` log line during a drag
+  (see Focus Dim: smoothness above): about 60 batches/s and an average of a few milliseconds or less.
 * **Lens.** Show the pointer inside the lens: the arrow appears magnified and in the right place, also over a text cursor and a busy cursor (it uses the cursor Windows reports now).
 

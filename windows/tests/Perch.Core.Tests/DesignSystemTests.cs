@@ -215,6 +215,27 @@ public class DesignSystemTests
     }
 }
 
+public class ValueBoxContrastTests
+{
+    // The value box beside a slider is text (primary: secondary dipped to 4.49 to 1 in dark over a hovered card) over WPF-UI's ControlFillColorSecondaryBrush, which Perch does not override: a white wash
+    // at 8 percent in dark (#15FFFFFF) and #F9F9F9 at 50 percent in light (#80F9F9F9), laid over whatever surface the row sits on.
+    private static DesignColour BoxFill(PaletteMode mode) =>
+        mode == PaletteMode.Dark ? new DesignColour(1, 1, 1, 0x15 / 255.0) : new DesignColour(0xF9 / 255.0, 0xF9 / 255.0, 0xF9 / 255.0, 0x80 / 255.0);
+
+    [Theory]
+    [InlineData(PaletteMode.Light)]
+    [InlineData(PaletteMode.Dark)]
+    public void TheNumberInTheValueBoxIsReadableOnEverySurface(PaletteMode mode)
+    {
+        foreach (var surface in PerchPalette.Surfaces(mode))
+        {
+            var box = BoxFill(mode).Over(surface.Colour);
+            var ratio = Contrast.Ratio(PerchPalette.Primary(mode), box);
+            Assert.True(ratio >= Contrast.MinimumText, $"{mode} primary text in the value box on {surface.Name}: {ratio:0.00} to 1");
+        }
+    }
+}
+
 public class ResponsiveLayoutTests
 {
     [Theory]

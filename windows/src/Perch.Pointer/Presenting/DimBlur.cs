@@ -4,25 +4,22 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using Perch.Input;
 using Perch.Platform;
-using Perch.Pointer.Core;
 
 namespace Perch.Pointer.Presenting;
 
 /// <summary>
-/// The frosted layer under Focus Dim's colour layer. Windows's blur accent (<c>SetWindowCompositionAttribute</c>: acrylic where Windows has it, the plain
-/// blur-behind otherwise) frosts the whole rectangle of the window it is set on and ignores a window region, so the frost cannot be cut around the bright
-/// windows. Instead there is no region at all: for each monitor the area outside the bright windows is worked out as a few non-overlapping rectangles
-/// (<see cref="FocusDimLook.BlurRectsIn"/>), and one ordinary (not layered) transparent window per rectangle carries the accent, each placed with
-/// <c>SetWindowPos</c> exactly over its rectangle. A small pool of such windows grows and shrinks with the rectangle count; windows not needed are hidden
-/// (and a few spares kept, the rest closed). Nothing frosted ever overlaps a bright window, not even by a pixel; <see cref="FocusDimLook.BlurHoleMargin"/>
-/// can pull the frost back a further pixel if the acrylic edge is seen to bleed. The windows are click-through, never active, and sit directly under the
-/// monitor's dimming colour window (<see cref="Above"/>). During a glide only the rectangles that changed are moved. Nothing here was run on a PC: if Windows
-/// refuses the blur, <see cref="Works"/> says so, the windows are closed, and Focus Dim carries on with the dimming alone.
+/// One frosted window, a piece of the frosted layer under Focus Dim's tint. Windows's blur accent (<c>SetWindowCompositionAttribute</c>: acrylic where Windows has
+/// it, the plain blur-behind otherwise) frosts the whole rectangle of the window it is set on and ignores a window region, so the frost cannot be cut around the
+/// bright windows. Instead <see cref="DimLayers"/> works the area outside the bright windows out as a few non-overlapping rectangles
+/// (<see cref="Perch.Pointer.Core.FocusDimLook.BlurRectsIn"/>) and gives each one of these, placed with SetWindowPos in one batch together with the tint pieces.
+/// A piece is a plain Win32 window (<see cref="NativeFill"/>), not WPF, so moving or resizing it costs the compositor nothing and makes WPF rebuild no render target
+/// (the WPF windows flickered and left artefacts while resized every frame). The recipe is the one the WPF window used: the glass is extended over the whole
+/// frame so the black the window paints is clear, then the accent is switched on, and the window is layered so its alpha sets how much of the frost shows.
+/// Set the environment variable <c>PERCH_DIM_WPF_BLUR=1</c> to make the pieces WPF windows again (the previous, slower recipe) if the plain ones do not frost on some PC.
+/// If Windows refuses the accent, <see cref="Create"/> returns null and Focus Dim carries on with the dimming alone.
 /// </summary>
-internal sealed class DimBlur : IDisposable
+internal sealed class BlurPiece
 {
-    // ---- Windows
-
     [StructLayout(LayoutKind.Sequential)]
     private struct AccentPolicy { public int AccentState, AccentFlags; public uint GradientColor; public int AnimationId; }
 
@@ -33,50 +30,40 @@ internal sealed class DimBlur : IDisposable
     private struct Margins { public int Left, Right, Top, Bottom; }
 
     [DllImport("user32.dll")] private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref CompositionAttributeData data);
-    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint colour, byte alpha, uint flags);
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern IntPtr GetWindowLong(IntPtr hwnd, int index);
-    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern IntPtr SetWindowLong(IntPtr hwnd, int index, IntPtr value);
     [DllImport("dwmapi.dll")] private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
 
     private const int WcaAccentPolicy = 19, AccentBlurBehind = 3, AccentAcrylicBlurBehind = 4;
-    private const int GwlExStyle = -20;
-    private const long WsExLayered = 0x80000;
-    private const uint LwaAlpha = 2, SwpNoMove = 0x2, SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpShowWindow = 0x40, SwpHideWindow = 0x80;
     private const int AcrylicBuild = 17134;           // Windows 10 version 1803
-    private const int SpareWindows = 4;                // hidden windows kept ready for the next time there are more rectangles
+    private const uint SwpNoMove = 0x2, SwpNoSize = 0x1, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpHideWindow = 0x80;
 
-    /// <summary>One frosted window over one rectangle.</summary>
-    private sealed class Piece
-    {
-        public required Window Window;
-        public required IntPtr Hwnd;
-        public bool Shown;
-        public (int Left, int Top, int Right, int Bottom) Rect;   // in monitor pixels; only meaningful while Shown
-        public byte Alpha = 255;
-    }
+    private static readonly bool useWpf = Environment.GetEnvironmentVariable("PERCH_DIM_WPF_BLUR") == "1";
 
-    private readonly MonitorInfo monitor;
-    private readonly List<Piece> pieces = new();
-    private byte alpha = 255;
-    private bool disposed;
-    private bool warnedLater;
+    private readonly Window? wpf;
+    public IntPtr Hwnd { get; }
+    public bool Shown;
+    public (int Left, int Top, int Right, int Bottom) Rect;   // in monitor pixels; only meaningful while Shown
+    public int Alpha = -1;                                      // the window alpha last set (-1: never)
 
-    /// <summary>True once Windows has accepted the blur (tried on the first window, made when this is created).</summary>
-    public bool Works { get; private set; }
-
-    /// <summary>The window the frost must sit directly under (the monitor's dimming colour window). Zero puts it at the top of the topmost windows.</summary>
-    public IntPtr Above { get; set; } = IntPtr.Zero;
-
-    public DimBlur(MonitorInfo monitor)
-    {
-        this.monitor = monitor;
-        var first = NewPiece();
-        Works = first != null;
-        if (first != null) pieces.Add(first);
-    }
+    private BlurPiece(IntPtr hwnd, Window? window) { Hwnd = hwnd; wpf = window; }
 
     /// <summary>A new, hidden frosted window, or null if Windows would not blur it.</summary>
-    private Piece? NewPiece()
+    public static BlurPiece? Create(MonitorInfo monitor)
+    {
+        if (useWpf) return CreateWpf(monitor);
+        IntPtr hwnd = IntPtr.Zero;
+        try
+        {
+            hwnd = NativeFill.MakeFrost();
+            var all = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+            try { DwmExtendFrameIntoClientArea(hwnd, ref all); } catch (Exception e) { Log.Warn("Focus Dim blur: could not extend the glass: " + e.Message); }
+            if (TurnOnBlur(hwnd)) return new BlurPiece(hwnd, null);
+        }
+        catch (Exception e) { Log.Warn("Focus Dim blur: a frosted window could not be made: " + e.Message); }
+        if (hwnd != IntPtr.Zero) NativeFill.Destroy(hwnd);
+        return null;
+    }
+
+    private static BlurPiece? CreateWpf(MonitorInfo monitor)
     {
         var window = new Window
         {
@@ -86,7 +73,6 @@ internal sealed class DimBlur : IDisposable
         };
         var hwnd = new WindowInteropHelper(window).EnsureHandle();
         PointerNative.MakeOverlay(hwnd);
-        // A window that is not layered shows black where WPF draws nothing, unless the glass is extended over all of it and the drawing surface is clear.
         if (HwndSource.FromHwnd(hwnd)?.CompositionTarget is { } target) target.BackgroundColor = Colors.Transparent;
         var all = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
         try { DwmExtendFrameIntoClientArea(hwnd, ref all); } catch (Exception e) { Log.Warn("Focus Dim blur: could not extend the glass: " + e.Message); }
@@ -95,12 +81,12 @@ internal sealed class DimBlur : IDisposable
             try { window.Close(); } catch { /* it never showed */ }
             return null;
         }
-        // WPF only draws a window it has shown; it is hidden again straight away, before anything is painted.
         window.Show();
         PointerNative.SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpHideWindow);
-        var piece = new Piece { Window = window, Hwnd = hwnd };
-        ApplyAlpha(piece);
-        return piece;
+        // The WPF window is not layered until it is given an alpha.
+        var style = PointerNative.GetWindowLong(hwnd, PointerNative.GWL_EXSTYLE);
+        PointerNative.SetWindowLong(hwnd, PointerNative.GWL_EXSTYLE, style | PointerNative.WS_EX_LAYERED);
+        return new BlurPiece(hwnd, window);
     }
 
     private static bool TurnOnBlur(IntPtr hwnd)
@@ -130,90 +116,22 @@ internal sealed class DimBlur : IDisposable
         finally { Marshal.FreeHGlobal(memory); }
     }
 
-    /// <summary>
-    /// Frost everything on the monitor except the bright rectangles (pixels on the virtual desktop). Null shows nothing frosted at all. Windows are only
-    /// touched when their rectangle changed, so a glide that moves a bright window moves just the frosted windows beside it.
-    /// </summary>
-    public void Cut(IEnumerable<(double X, double Y, double W, double H)>? holes)
+    /// <summary>How much of the frost shows through this window, 0 to 255 (the window's alpha). Only written when it changed.</summary>
+    public void SetAlpha(byte alpha)
     {
-        if (disposed) return;
-        var rects = FocusDimLook.BlurRectsIn(holes, monitor.X, monitor.Y, monitor.Width, monitor.Height);
-        while (pieces.Count < rects.Count)
-        {
-            var piece = NewPiece();
-            if (piece == null)
-            {
-                if (!warnedLater) { warnedLater = true; Log.Warn("Focus Dim: Windows would not blur one more frosted window, so part of the screen is only dimmed"); }
-                break;
-            }
-            pieces.Add(piece);
-        }
-        for (var i = 0; i < pieces.Count; i++)
-        {
-            var piece = pieces[i];
-            if (i >= rects.Count) { Hide(piece); continue; }
-            Place(piece, rects[i]);
-        }
-        // Keep a few spare hidden windows; close the rest.
-        var keep = Math.Max(rects.Count, 1) + SpareWindows;
-        while (pieces.Count > keep)
-        {
-            Close(pieces[^1]);
-            pieces.RemoveAt(pieces.Count - 1);
-        }
-    }
-
-    private void Place(Piece piece, (int Left, int Top, int Right, int Bottom) rect)
-    {
-        if (piece.Shown && piece.Rect == rect) return;
-        var flags = SwpNoActivate | SwpShowWindow;
-        // A window already showing keeps its place in the stack; one coming up goes directly under the dimming window.
-        if (piece.Shown) flags |= SwpNoZOrder;
-        var after = Above != IntPtr.Zero ? Above : PointerNative.HWND_TOPMOST;
-        PointerNative.SetWindowPos(piece.Hwnd, after, monitor.X + rect.Left, monitor.Y + rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top, flags);
-        piece.Rect = rect;
-        piece.Shown = true;
-    }
-
-    private static void Hide(Piece piece)
-    {
-        if (!piece.Shown) return;
-        PointerNative.SetWindowPos(piece.Hwnd, IntPtr.Zero, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpHideWindow);
-        piece.Shown = false;
-    }
-
-    private static void Close(Piece piece)
-    {
-        try { piece.Window.Close(); }
-        catch (Exception e) { Log.Warn("Could not close a Focus Dim blur window: " + e.Message); }
-    }
-
-    /// <summary>How much of the frosted layer shows, 0 to 1. Uses each window's own alpha; if Windows ignores that for a blurred window the layer simply shows in full.</summary>
-    public void SetShown(double fraction)
-    {
-        var a = (byte)Math.Round(Math.Clamp(fraction, 0, 1) * 255);
-        if (a == alpha) return;
-        alpha = a;
-        foreach (var piece in pieces) ApplyAlpha(piece);
-    }
-
-    private void ApplyAlpha(Piece piece)
-    {
-        if (piece.Alpha == alpha) return;
-        piece.Alpha = alpha;
-        try
-        {
-            var style = GetWindowLong(piece.Hwnd, GwlExStyle).ToInt64();
-            if ((style & WsExLayered) == 0) SetWindowLong(piece.Hwnd, GwlExStyle, new IntPtr(style | WsExLayered));
-            SetLayeredWindowAttributes(piece.Hwnd, 0, alpha, LwaAlpha);
-        }
+        if (Alpha == alpha) return;
+        Alpha = alpha;
+        try { NativeFill.SetAlpha(Hwnd, alpha); }
         catch (Exception e) { Log.Warn("Focus Dim blur: could not set how much shows: " + e.Message); }
     }
 
-    public void Dispose()
+    public void Close()
     {
-        disposed = true;
-        foreach (var piece in pieces) Close(piece);
-        pieces.Clear();
+        try
+        {
+            if (wpf != null) wpf.Close();
+            else NativeFill.Destroy(Hwnd);
+        }
+        catch (Exception e) { Log.Warn("Could not close a Focus Dim blur window: " + e.Message); }
     }
 }
