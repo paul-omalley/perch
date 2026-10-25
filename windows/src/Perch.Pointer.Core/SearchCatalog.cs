@@ -174,6 +174,7 @@ public static class SearchCatalog
             // Perch Settings (the Windows General page)
             Setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", general, sharedPerch, W("dark mode", "light mode", "theme", "system")),
             Setting("settings.login", "Open Perch at login", "power", general, sharedPerch, W("startup", "launch at login", "start with windows", "sign in")),
+            Setting("settings.menubar", "Tray icon picture", "menubar.rectangle", general, sharedPerch, W("menu bar icon", "status item", "bird", "mouse", "trackball", "keyboard", "keep awake mark", "notification area", "near the clock")),
             Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "settings file")),
             // A device's own settings
             Setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages")),
@@ -184,7 +185,6 @@ public static class SearchCatalog
     public static readonly IReadOnlyDictionary<string, string> MacOnlySettings = new Dictionary<string, string>
     {
         ["settings.permissions"] = "Windows has no Accessibility, Input Monitoring or Screen Recording permissions to grant",
-        ["settings.menubar"] = "The Mac's menu bar icon; the tray icon has no matching setting",
         ["settings.dock"] = "The Mac's Dock icon",
         ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",

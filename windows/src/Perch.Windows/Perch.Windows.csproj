@@ -21,6 +21,8 @@
   </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets\VendorArt\*.png" />
+    <!-- The bird pictures for the tray icon (256 pixel masters, made by windows/tools/make-tray-art.py); read by Tray/TrayIconFactory.cs. -->
+    <EmbeddedResource Include="Assets\TrayArt\*.png" LogicalName="TrayArt.%(Filename)%(Extension)" />
     <!-- The keyboard sound packs for Keystrokes (decoded from an installed Klack by scripts/import-klack-sounds.py; private repository only). -->
     <None Include="..\..\..\Resources\KeyboardSounds\**\*.*" Link="KeyboardSounds\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

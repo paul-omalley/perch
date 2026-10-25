@@ -102,6 +102,11 @@ What every page and feature gets from the platform, and must use rather than rei
 * **Previews** are drawings docked under a page (`PreviewDock`, or a `PreviewDockHost` the page fills and empties): `RingPreview`, `FindMyPointerPreview`, `MirrorPreview`, `PenPreview` and the key caps
   (`Perch.Pointer/Pages/Previews.cs`). They use the real renderers (`RingArtwork`, `KeyCapsLayer`, `PictureAdjust`).
 
+### The tray icon
+
+The picture near the clock (six choices, default Bird, plus Keep Awake's amber mark) is drawn by pure code in `Perch.Core/Tray` and set on Perch Settings next to the Keep Awake style; see `tray-icon.md`.
+A feature that wants to change what the tray shows should ask `TrayIcon` to redraw rather than draw its own icon, and never touch `Assets/Perch.ico`, which is the app icon.
+
 ### Sliders are typeable
 
 Never build a bare `Slider` with a text label. `Ui.SliderRow` (and `PageRows.Slider` on the Pointer pages) put a click-to-type number beside the

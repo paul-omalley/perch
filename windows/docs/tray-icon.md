@@ -1,0 +1,58 @@
+# The tray icon picture
+
+The icon near the clock has the same six pictures as the Mac's menu bar (`Sources/TrackballRemapper/Settings/MenuBarIcon.swift`): **Bird** (the
+default), **Bird on mouse**, **Colour bird**, **Mouse**, **Trackball** and **Keyboard**. The app icon (`Assets/Perch.ico`: the exe, the shortcut and the
+window) is a different thing and is not touched.
+
+## Where it is set
+
+Perch Settings (the General page), in the first card, under Appearance:
+
+* **Tray icon picture**: which of the six, with a small preview drawn by the code that draws the tray icon.
+* **Tray icon when Keep Awake is on**: On a cup, Cup badge, Solid amber or No change, with a preview of the picture that way.
+
+Both are a preference of this PC, like the Mac's `menuBarIcon` and `menuBarAwakeStyle` defaults: they are saved in `windows-settings.json` beside the
+config (`trayPicture`, `awakeIcon`), never in the synced `config.json`. `trayPicture` holds the Mac's ids (`bird`, `birdOnMouse`, `birdColour`, `mouse`,
+`trackball`, `keyboard`); an unknown or missing value is the Bird. Search finds it as "Tray icon picture" (also "menu bar icon", "bird", "keep awake mark");
+its id is the Mac's `settings.menubar`.
+
+## What is drawn
+
+* **Bird, Bird on mouse, Colour bird** come from the Mac's artwork, redrawn at 256 pixels by `tools/make-tray-art.py` (it imports `scripts/make-icons.py`, so the
+  bird is the same bird) into `Assets/TrayArt/*.png`, embedded in the program. The first two are black with the shape as alpha; the third is full colour.
+* **Mouse, Trackball and Keyboard** are drawn in code (`Perch.Core/Tray/TrayIconComposer.cs`, class `TrayArt`) as simple filled silhouettes with a few cut-outs, in the
+  bird's style: a mouse with its button seam and wheel, a ball rising out of a base, a keyboard with rows of keys (fewer, bigger keys below 24 pixels).
+* **One-colour pictures take the taskbar's ink.** Perch reads `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize\SystemUsesLightTheme` (the taskbar follows
+  the system theme, not the apps' one) and draws white on a dark taskbar and near-black (`#1A1A1A`) on a light one. It redraws when Windows says a preference or the
+  display settings changed (`SystemEvents`), and the one-second timer that already watches Keep Awake re-reads the value, so a theme switch shows within a second.
+  The colour bird keeps its colours on both.
+* **Keep Awake's mark** follows the Mac's three: the picture sitting on an **amber cup** (the bird perches with its feet in the rim; the drawn pictures stand on it), a
+  **cup badge** (an amber cup bottom right with a thin clear halo round it, not the Mac's big clear circle, which would bite too much out of a full-size picture), or **Solid**
+  (an amber rounded square with the picture cut out of it; the colour bird is cut out too, because coral on amber melts together at 16 pixels). No change leaves the picture alone.
+  The Windows tray has never had a separate paused picture (Pause shows in the tooltip and the menu), so there is none here.
+
+## Sizes
+
+The icon is built at the size Windows wants, `SystemInformation.SmallIconSize` (16 at 100% scaling, 20 at 125%, 24 at 150%, 32 at 200%, more above that), and the same icon
+file also holds 16, 20, 24 and 32, each drawn natively at that size (not scaled from one) so Windows can pick an exact match. Pictures are averaged down from the 256 pixel
+master (a box filter) or sampled from shapes at six by six points a pixel, so edges are anti-aliased and the same at every size.
+
+The icon is made as a real `.ico` in memory (32 bit bitmap entries with alpha, written by `IcoWriter`) and loaded with `new Icon(stream, size)`, so there is no `GetHicon` handle to
+destroy: the `Icon` owns its data and is disposed when it is replaced. The old icon is disposed after the new one is on the `NotifyIcon`.
+
+## Code map
+
+* `Perch.Core/Tray/TrayPicture.cs`: the ids, titles, the forgiving parse of the saved value, which pictures are one colour, the ink for a light or dark taskbar, the icon sizes.
+* `Perch.Core/Tray/TrayRaster.cs`: `Pixmap` (premultiplied RGBA), `Mask`, shapes, the box-filter scaler. No GDI+.
+* `Perch.Core/Tray/TrayIconComposer.cs`: the picture and Keep Awake's mark at any size, and the drawn pictures and the cup. `IcoWriter.cs`: the `.ico` bytes.
+* `Perch.Windows/Tray/TrayIconFactory.cs`: reads the embedded art, the registry value and the small icon size, and makes the `Icon`. `TrayIcon.cs` asks for a redraw when the picture,
+  Keep Awake, the theme or the size changes. `Shell/AppearanceSettings.cs` keeps the setting. `Pages/GeneralPage.cs` is the row.
+* Tests: `tests/Perch.Core.Tests/TrayPictureTests.cs` (parse, ink, sizes, every picture at every style and size, the `.ico` layout).
+
+## Trying it on a PC
+
+1. Settings, General: pick each picture; the tray icon changes at once. Look at 100%, 125%, 150% and 200% scaling (Windows Settings, Display). Sign out and in after changing scaling, as Windows asks.
+2. Windows Settings, Personalisation, Colours, "Choose your mode" Light, then Dark (and Custom with the Windows mode set differently from the app mode): one-colour pictures should flip between near-black and white
+   within a second; the colour bird should not change.
+3. Turn Keep Awake on from the tray menu, then try the three styles and No change.
+4. Quit and start Perch: the same picture comes back. Edit `trayPicture` in `windows-settings.json` to `nonsense`: the Bird.

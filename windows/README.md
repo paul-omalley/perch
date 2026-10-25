@@ -11,8 +11,9 @@ Mac app.
 - Zoom and Draw (a still zoom of the display the pointer is on, drawing on it, and a full-screen break timer; three hot keys, a tray submenu, `zoom show`, `draw show`, `break start --minutes 5`) shares `global/zoomTools` with the Mac and has a self check, `Perch.exe --zoom-check <prefix>`. See `docs/zoom-draw.md`.
 - `src/Perch.Windows`: the tray app (WinForms): ELECOM engine, hooks, input injection, settings window.
 - Every slider is also typeable: click the number beside it, type (units, `%`, thousands commas and a decimal comma are fine), Enter or clicking away applies it, Esc cancels, and a short orange note says if it was limited to the range or rounded to the step. One shared control (`Perch.Platform/Ui/TypableSlider.cs` on `EditableNumber`) and one pure rule set (`Perch.Core/Devices/NumberEntry.cs`, the same as the Mac's `NumberEntry`). See `docs/FEATURE-GUIDE.md`.
+- The tray icon has the Mac's six pictures (Bird, Bird on mouse, Colour bird, Mouse, Trackball, Keyboard; the Bird by default), chosen in Perch Settings next to the Keep Awake style (amber cup, cup badge or solid). One-colour pictures turn white or near-black to suit the taskbar and are drawn at the current icon size. The drawing is pure code in `src/Perch.Core/Tray` (tested), the bird art is `src/Perch.Windows/Assets/TrayArt` (made by `tools/make-tray-art.py`). See `docs/tray-icon.md`.
 - `tests/Perch.Core.Tests`: xunit tests, including a round trip of a real Mac `config.json`.
-- `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`.
+- `tools/gen_catalog.py`: regenerates `MacCatalog.g.cs` from the Mac app's `ActionCatalog.swift`. `tools/make-tray-art.py`: redraws the tray bird art from the Mac's `scripts/make-icons.py`.
 - Design: the vault note "Perch for Windows - Design Spec". Evidence and spike results: "Perch for Windows - Feasibility Assessment".
 
 ## The window

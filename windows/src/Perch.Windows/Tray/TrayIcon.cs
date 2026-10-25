@@ -1,8 +1,9 @@
+using Microsoft.Win32;
+using Perch.Core.Tray;
 using Perch.Platform;
 using Perch.Windows.Engine;
 using WF = System.Windows.Forms;
 using GDI = System.Drawing;
-using System.Runtime.InteropServices;
 using Perch.Windows.Shell;
 
 namespace Perch.Windows.Tray;
@@ -13,7 +14,8 @@ internal sealed class TrayIcon : IDisposable
     private readonly PerchEngine engine;
     private readonly WF.NotifyIcon icon;
     private readonly WF.Timer awakeWatch = new() { Interval = 1000 };
-    private bool lastAwake; private TrayAwakeStyle lastStyle;
+    private bool lastAwake, lastLight; private TrayAwakeStyle lastStyle; private TrayPicture lastPicture; private int lastSize;
+    private readonly Action settingsChanged, systemChanged;
     private readonly WF.ToolStripMenuItem statusItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem elecomItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem appItem = new() { Enabled = false };
@@ -69,12 +71,19 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Quit Perch", null, (_, _) => quit());
         menu.Opening += (_, _) => Refresh();
 
-        icon = new WF.NotifyIcon { Icon = MakeIcon(TrayAwakeStyle.None), Text = "Perch", ContextMenuStrip = menu, Visible = true };
+        icon = new WF.NotifyIcon { Text = "Perch", ContextMenuStrip = menu, Visible = true };
+        RefreshIcon();
         icon.DoubleClick += (_, _) => show(null);
         icon.MouseClick += (_, e) => { if (e.Button == WF.MouseButtons.Left) show(null); };
         engine.StatusChanged += () => engine.RunOnUi(Refresh);
         awakeWatch.Tick += (_, _) => RefreshIcon();
         awakeWatch.Start();
+        // Redraw at once when the picture is changed in Settings, and when Windows changes theme or scaling (the timer would notice within a second anyway).
+        settingsChanged = () => engine.RunOnUi(RefreshIcon);
+        systemChanged = () => engine.RunOnUi(RefreshIcon);
+        AppearanceSettings.TrayIconChanged += settingsChanged;
+        SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         Refresh();
     }
 
@@ -221,97 +230,34 @@ internal sealed class TrayIcon : IDisposable
         catch (Exception e) { Log.Error("Could not open " + path, e); }
     }
 
-    /// <summary>The picture near the clock: the plain icon, or the one with Keep Awake's mark when it is on.</summary>
+    private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => systemChanged();
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => systemChanged();
+
+    /// <summary>
+    /// The picture near the clock: the chosen one, with Keep Awake's mark when it is on, in white or near-black to suit the taskbar and at the size
+    /// Windows wants at the current scaling. Redrawn only when one of those changes.
+    /// </summary>
     private void RefreshIcon()
     {
         var awake = Perch.Pointer.PointerFeature.KeepAwakeOn;
         var style = AppearanceSettings.AwakeStyle;
-        if (awake == lastAwake && style == lastStyle && icon.Icon != null) return;
-        lastAwake = awake; lastStyle = style;
+        var picture = AppearanceSettings.TrayPicture;
+        var light = TrayIconFactory.TaskbarIsLight();
+        var size = TrayIconFactory.SmallIconSize();
+        if (awake == lastAwake && style == lastStyle && picture == lastPicture && light == lastLight && size == lastSize && icon.Icon != null) return;
+        lastAwake = awake; lastStyle = style; lastPicture = picture; lastLight = light; lastSize = size;
         var old = icon.Icon;
-        icon.Icon = MakeIcon(awake ? style : TrayAwakeStyle.None);
-        old?.Dispose();
-    }
-
-    [DllImport("user32.dll")] private static extern bool DestroyIcon(IntPtr handle);
-
-    private static readonly GDI.Color Teal = GDI.Color.FromArgb(0x1E, 0x88, 0xA8);
-    private static readonly GDI.Color Amber = GDI.Color.FromArgb(0xEE, 0x8C, 0x24);
-
-    private static GDI.Drawing2D.GraphicsPath Rounded(float x, float y, float w, float h, float r)
-    {
-        var path = new GDI.Drawing2D.GraphicsPath();
-        path.AddArc(x, y, 2 * r, 2 * r, 180, 90); path.AddArc(x + w - 2 * r, y, 2 * r, 2 * r, 270, 90);
-        path.AddArc(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r, 0, 90); path.AddArc(x, y + h - 2 * r, 2 * r, 2 * r, 90, 90);
-        path.CloseFigure();
-        return path;
-    }
-
-    /// <summary>The Perch square with its white P, drawn into a box of the given size.</summary>
-    private static void DrawPerch(GDI.Graphics g, GDI.RectangleF box, GDI.Color fill)
-    {
-        var k = box.Width / 32f;
-        using var path = Rounded(box.X + k, box.Y + k, box.Width - 2 * k, box.Height - 2 * k, 5 * k);
-        using var brush = new GDI.SolidBrush(fill);
-        g.FillPath(brush, path);
-        using var font = new GDI.Font("Segoe UI", 17 * k, GDI.FontStyle.Bold, GDI.GraphicsUnit.Pixel);
-        using var white = new GDI.SolidBrush(GDI.Color.White);
-        var size = g.MeasureString("P", font);
-        g.DrawString("P", font, white, box.X + (box.Width - size.Width) / 2 + 0.5f * k, box.Y + (box.Height - size.Height) / 2 + k);
-    }
-
-    /// <summary>A small coffee cup (body, rim and handle) fitted into the box.</summary>
-    private static void DrawCup(GDI.Graphics g, GDI.RectangleF box, GDI.Color ink)
-    {
-        var bodyW = box.Width * 0.76f;
-        var left = box.X; var right = box.X + bodyW; var top = box.Y; var bottom = box.Bottom;
-        using var brush = new GDI.SolidBrush(ink);
-        var pts = new[]
-        {
-            new GDI.PointF(left, top), new GDI.PointF(right, top), new GDI.PointF(right - bodyW * 0.12f, bottom - box.Height * 0.12f),
-            new GDI.PointF(right - bodyW * 0.3f, bottom), new GDI.PointF(left + bodyW * 0.3f, bottom), new GDI.PointF(left + bodyW * 0.12f, bottom - box.Height * 0.12f),
-        };
-        g.FillPolygon(brush, pts);
-        using var pen = new GDI.Pen(ink, Math.Max(box.Height * 0.17f, 1.5f));
-        g.DrawArc(pen, right - bodyW * 0.18f, top + box.Height * 0.14f, box.Width * 0.3f, box.Height * 0.52f, -90, 180);
-    }
-
-    /// <summary>The icon drawn in code: a rounded teal square with a white P, or the same with Keep Awake's mark.</summary>
-    private static GDI.Icon MakeIcon(TrayAwakeStyle awake)
-    {
-        using var bmp = new GDI.Bitmap(32, 32);
-        using (var g = GDI.Graphics.FromImage(bmp))
-        {
-            g.SmoothingMode = GDI.Drawing2D.SmoothingMode.AntiAlias;
-            g.TextRenderingHint = GDI.Text.TextRenderingHint.AntiAliasGridFit;
-            switch (awake)
-            {
-                case TrayAwakeStyle.OnCup:
-                    DrawPerch(g, new GDI.RectangleF(8, 0, 17, 17), Teal);
-                    DrawCup(g, new GDI.RectangleF(3, 15, 23, 15), Amber);
-                    break;
-                case TrayAwakeStyle.CupBadge:
-                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Teal);
-                    using (var ring = new GDI.SolidBrush(GDI.Color.FromArgb(0x20, 0x20, 0x20))) g.FillEllipse(ring, 12, 12, 20, 20);
-                    using (var disc = new GDI.SolidBrush(Amber)) g.FillEllipse(disc, 13.5f, 13.5f, 17, 17);
-                    DrawCup(g, new GDI.RectangleF(16.2f, 17.5f, 11.5f, 9.5f), GDI.Color.White);
-                    break;
-                case TrayAwakeStyle.Solid:
-                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Amber);
-                    break;
-                default:
-                    DrawPerch(g, new GDI.RectangleF(0, 0, 32, 32), Teal);
-                    break;
-            }
-        }
-        var h = bmp.GetHicon();
-        try { using var temp = GDI.Icon.FromHandle(h); return (GDI.Icon)temp.Clone(); }
-        finally { DestroyIcon(h); }
+        try { icon.Icon = TrayIconFactory.Make(picture, awake ? style : TrayAwakeStyle.None, light, size); }
+        catch (Exception e) { Log.Error("Could not draw the tray icon", e); icon.Icon ??= GDI.SystemIcons.Application; return; }
+        if (old != null && !ReferenceEquals(old, GDI.SystemIcons.Application)) old.Dispose();
     }
 
     public void Dispose()
     {
         awakeWatch.Stop(); awakeWatch.Dispose();
+        AppearanceSettings.TrayIconChanged -= settingsChanged;
+        SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         icon.Visible = false;
         icon.Dispose();
     }

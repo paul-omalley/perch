@@ -26,7 +26,7 @@ public static class PerchSymbols
         ["speaker.wave.2"] = "Speaker224", ["arrow.left.arrow.right"] = "ArrowSwap24", ["eye.slash"] = "EyeOff24", ["flashlight.on.fill"] = "Flashlight24",
         ["pause.circle"] = "PauseCircle24", ["rectangle.on.rectangle"] = "DualScreen24", ["pencil.tip"] = "Pen24", ["timer"] = "Timer24",
         ["record.circle"] = "Record24", ["lightbulb"] = "Lightbulb24", ["square.stack.3d.up"] = "Grid24", ["clock.arrow.circlepath"] = "History24",
-        ["hand.tap"] = "Gesture24", ["waveform.path.ecg"] = "HeartPulse24", ["cpu"] = "DeveloperBoard24",
+        ["hand.tap"] = "Gesture24", ["menubar.rectangle"] = "Desktop24", ["waveform.path.ecg"] = "HeartPulse24", ["cpu"] = "DeveloperBoard24",
     };
 
     /// <summary>The Fluent icon name for a Mac symbol name (<see cref="Fallback"/> when there is none).</summary>
