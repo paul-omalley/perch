@@ -23,7 +23,7 @@ limits and rules. In short: `config.json` gets a top-level `macros` array, and a
   Perch's own hooks ignore it.
 * `action` steps run through the shared planner, then through `MacroActions.Runner` if the app set one, or a built-in copy of the
   app's runner if not (see "What the lead must wire").
-* The page **Macros** (global, under Perch, just before Backup and Sync): the list (New, Duplicate, Delete, Edit, Test with a
+* The page **Macros** (global, opened from Shared settings, next to Backup and Sync): the list (New, Duplicate, Delete, Edit, Test with a
   "Running... Stop" state, Stop all macros), and an editor for the selected macro.
 
 ## The editor
@@ -67,7 +67,7 @@ first 8 characters of the id, and "Macro not found: <8 characters>".
 
 ## How to test it on your PC
 
-1. **The basic macro.** Open Perch, go to **Macros** (under Perch, before Backup and Sync). Press **New macro**, then **Edit** it. Name it
+1. **The basic macro.** Open Perch, go to **Macros** (Home, Shared settings). Press **New macro**, then **Edit** it. Name it
    `Calculator`. Add steps: *Key* (click the key box, press the Windows key; choose "Hold down"), *Key* R (tap), *Key* Windows key
    ("Let go"), *Wait* 500, *Type text* `calc`, *Key* Enter (tap). Press **Test**: Run opens and the calculator starts. (The same thing in
    one step: an *Perch action* step of "Launch & automate: Keyboard shortcut" with `win+r`.)

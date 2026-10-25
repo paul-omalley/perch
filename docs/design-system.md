@@ -72,7 +72,7 @@ Page transitions have spatial consistency. Opening a hub or a page from Home sli
 
 One header on every page (`PageHeader`): a back button at the top left (chevron and the parent's name, "Home", "Presenting", "Shared settings", "Your devices", or the device's name), the page title once as a large title, one line on what the page is for, and any actions on the right. The header is pinned; content scrolls under it and fades out along its lower edge (a short gradient, shown only once something has scrolled under, instead of a hairline; with Increase Contrast it becomes a plain strong line). There is no "Home" button inside a page and no spaced "PERCH" wordmark.
 
-A device's workspace has its back button at the top of its sidebar instead, built from the same back button.
+A device's workspace has its back button at the top of its sidebar instead, built from the same back button. Windows does the same (`ShellLayout`): no sidebar on Home, the hubs or shared pages, a device sidebar only on a device's pages, and the back button also over the page when the window is narrow and the sidebar is a drawer.
 
 The toolbar has exactly one house button, "Go to Home", hidden when you are already on Home. Back is a real history: every move to a new screen pushes the one it left onto a back stack (`NavigationBackStack`, capped at 40, the same place twice in a row recorded once), so Back returns to where you were and the button can name it. With no history (the window was opened straight onto a page) Back goes to the page's hub or Home.
 

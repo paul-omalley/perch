@@ -55,7 +55,7 @@ Unknown fields in all of these survive a save. The feature writes nothing to any
 Do these in order. Keep a second mouse or the keyboard handy for the first run in case a mode misbehaves (Pause from the tray
 turns every mode off at once).
 
-1. **Pages.** Open Perch, pick a mouse on Home. The sidebar should show Buttons, **Pointer** and **Effects**. Both new pages
+1. **Pages.** Open Perch, pick a mouse on Home. The device sidebar that comes in should show Buttons, **Pointer** and **Effects**. Both new pages
    should build with no red notice, in light and dark. Run `Perch.exe --selftest-ui` and check there are no FAIL lines for
    `pointer.pointer` or `pointer.effects`.
 2. **Mac bindings load.** Copy a Mac `config.json` with an `effects`, `scrollMode`, `pointerSpeed` and `gesture` binding. On the

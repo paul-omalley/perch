@@ -65,25 +65,7 @@ internal sealed partial class MainWindow
     }
 
     /// <summary>Where Back goes from a page that was opened with no history: its hub, or Home.</summary>
-    private string ParentOf(string id)
-    {
-        if (id == "home") return "home";
-        if (id.StartsWith("hub.", StringComparison.Ordinal)) return "home";
-        if (PresentingPages.Contains(id)) return HubPage.Presenting;
-        if (SharedPages.Contains(id)) return HubPage.Shared;
-        return "home";
-    }
-
-    internal static readonly HashSet<string> PresentingPages = new()
-    {
-        "pointer.shared.effects", "pointer.shared.keystrokes", "pointer.shared.keepawake", "pointer.shared.desktop", "pointer.shared.mirror",
-        "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.workspaces",
-    };
-
-    internal static readonly HashSet<string> SharedPages = new()
-    {
-        "pointer.shared.speed", "pointer.shared.wheel", "macros", "keyboards.keytester", "keyboards.typing", "automation", "sync.backup", "general",
-    };
+    private static string ParentOf(string id) => ShellLayout.ParentOf(id);
 
     private string TitleOf(NavPlace place)
     {
@@ -100,14 +82,18 @@ internal sealed partial class MainWindow
     private void UpdateChrome()
     {
         var home = currentId == "home";
-        backBar.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
         homeButton.Visibility = home ? Visibility.Collapsed : Visibility.Visible;
-        if (backLabel != null) backLabel.Text = BackTitle();
-        if (backButton != null)
+        ApplySidebar();
+        backBar.Visibility = ShellLayout.ShowsBackBar(home, SidebarShown, narrow) ? Visibility.Visible : Visibility.Collapsed;
+        var title = BackTitle();
+        if (backLabel != null) backLabel.Text = title;
+        if (sideBackLabel != null) sideBackLabel.Text = title;
+        var name = "Back to " + title;
+        foreach (var button in new[] { backButton, sideBackButton })
         {
-            var name = "Back to " + BackTitle();
-            System.Windows.Automation.AutomationProperties.SetName(backButton, name);
-            backButton.ToolTip = name + "   Alt+Left";
+            if (button == null) continue;
+            System.Windows.Automation.AutomationProperties.SetName(button, name);
+            button.ToolTip = name + "   Alt+Left";
         }
     }
 

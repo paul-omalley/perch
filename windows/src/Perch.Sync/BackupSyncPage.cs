@@ -318,8 +318,8 @@ internal sealed class BackupSyncPage : PerchPage
         {
             var st = s.Sync.Settings;
             editingConnection = true; report = null; password = "";
-            address = string.IsNullOrEmpty(st.Folder) ? "https://sync.omalley.biz/perch-sync" : st.Folder;
-            user = string.IsNullOrEmpty(st.Username) ? "paul" : st.Username;
+            address = st.Folder ?? "";
+            user = st.Username ?? "";
             headers = st.Headers;
         }
 

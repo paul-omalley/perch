@@ -33,6 +33,69 @@ public static class ResponsiveLayout
     public static double TileWidth(double width, int columns, double maxTile, double spacing) =>
         Math.Min(maxTile, (width - spacing * (columns - 1)) / Math.Max(columns, 1));
 
+    /// <summary>
+    /// The height of each row of a tile grid: the tallest tile in the row, and never less than <paramref name="minHeight"/>. A tile is as tall as its
+    /// text needs (a fixed height cut the quick actions' status line off), so the rows follow what was measured.
+    /// </summary>
+    public static double[] RowHeights(IReadOnlyList<double> desired, int columns, double minHeight)
+    {
+        var rows = columns <= 0 ? 0 : (int)Math.Ceiling(desired.Count / (double)columns);
+        var heights = new double[rows];
+        for (var i = 0; i < rows; i++) heights[i] = minHeight;
+        for (var i = 0; i < desired.Count; i++) heights[i / columns] = Math.Max(heights[i / columns], desired[i]);
+        return heights;
+    }
+
     /// <summary>How many device chips Home shows on its row: a few fewer in a narrow window.</summary>
     public static int DeviceChipLimit(double windowWidth) => windowWidth > 0 && windowWidth < 700 ? 6 : 8;
+}
+
+/// <summary>
+/// Where the window shows its sidebar, as rules (the Mac's: <c>SettingsWindow.apply</c> folds the sidebar away unless a device's workspace is open).
+/// Home, the three hubs and every page that is not about one device are full width with a back button over the page; a device's pages have the
+/// sidebar (the way back, the device, its pages) and the back button lives at its top instead. In a narrow window the sidebar is a drawer, so
+/// the back button stays over the page too, where it can be reached with the drawer shut.
+/// </summary>
+public static class ShellLayout
+{
+    public const string HomeId = "home", PresentingHub = "hub.presenting", SharedHub = "hub.shared", DevicesHub = "hub.devices";
+
+    /// <summary>Whether the device sidebar shows: only on a page of a device, and only while that device is known.</summary>
+    public static bool ShowsSidebar(bool isDevicePage, bool hasDevice) => isDevicePage && hasDevice;
+
+    /// <summary>Whether the back bar over the page shows: on every page but Home, except where the sidebar's own back button is in view.</summary>
+    public static bool ShowsBackBar(bool isHome, bool sidebarShown, bool narrow) => !isHome && (!sidebarShown || narrow);
+
+    /// <summary>Whether the sidebar's menu button (which opens the drawer) shows: only in a narrow window, and only where there is a sidebar.</summary>
+    public static bool ShowsMenuButton(bool sidebarShown, bool narrow) => sidebarShown && narrow;
+
+    /// <summary>The width the sidebar column takes: nothing when there is no sidebar, or when it is a drawer.</summary>
+    public static double SidebarColumn(bool sidebarShown, bool narrow, double sidebarWidth) => sidebarShown && !narrow ? sidebarWidth : 0;
+
+    /// <summary>The pages Presenting opens.</summary>
+    public static readonly IReadOnlySet<string> PresentingPages = new HashSet<string>
+    {
+        "pointer.shared.effects", "pointer.shared.keystrokes", "pointer.shared.keepawake", "pointer.shared.desktop", "pointer.shared.mirror",
+        "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.workspaces",
+    };
+
+    /// <summary>The pages Shared settings opens.</summary>
+    public static readonly IReadOnlySet<string> SharedPages = new HashSet<string>
+    {
+        "pointer.shared.speed", "pointer.shared.wheel", "macros", "keyboards.keytester", "keyboards.typing", "automation", "sync.backup", "general",
+    };
+
+    /// <summary>The pages Your devices opens under "Manage" (they used to be reached only from the sidebar): the mice Perch has seen, and the Logitech receivers.</summary>
+    public static readonly IReadOnlySet<string> DevicesPages = new HashSet<string> { "devices.mice", "logitech.overview" };
+
+    /// <summary>The hub a page belongs to, which is where Back goes from it when it was opened with no history; Home for anything else.</summary>
+    public static string ParentOf(string id)
+    {
+        if (id == HomeId) return HomeId;
+        if (id.StartsWith("hub.", StringComparison.Ordinal)) return HomeId;
+        if (PresentingPages.Contains(id)) return PresentingHub;
+        if (SharedPages.Contains(id)) return SharedHub;
+        if (DevicesPages.Contains(id)) return DevicesHub;
+        return HomeId;
+    }
 }

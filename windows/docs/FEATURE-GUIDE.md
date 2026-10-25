@@ -50,8 +50,8 @@ Do not edit it: write down what and why in your final report, and work around it
   `Start` runs on the UI thread and must return quickly (start threads for slow work). `Stop` must restore anything you changed.
 * `DeviceInfo`: what you want on the Home page. `Kind` is the config's device kind string (`"mxMaster3S"`, `"kbd-4f57-4110"`).
   Register display names for kinds with `DeviceKinds.RegisterTitle(kind, title)` and USB ids with `DeviceKinds.RegisterUsb(...)`.
-* `PerchPage`: one sidebar page: `Id` (unique, prefix with your feature name), `Title`, `Icon` (a `SymbolRegular`), `Order`, `Build(PageContext)`.
-  Device pages appear after the built-in Buttons page when the user picks one of your devices. Global pages appear under "Perch".
+* `PerchPage`: one page: `Id` (unique, prefix with your feature name), `Title`, `Icon` (a `SymbolRegular`), `Order`, `Build(PageContext)`.
+  Device pages appear in the device sidebar (after the built-in Buttons page) when the user picks one of your devices; that sidebar shows only on a device's pages. Global pages have no sidebar: they are full width and must be reachable from a hub (Presenting, Shared settings, or Your devices under "Manage"; see `ShellLayout` in `Perch.Core.Design`).
 * `IPerchHost` (what you are given): config read and update, `ConfigChanged`, current app, pause state, `Resolved(device)` (the bindings
   in force, already planned for Windows), `Fire(TriggerEvent)` (report a button or notch from a device you read yourself),
   `RegisterActionHandler` plus `ActionPlanner.RegisterKind` (own an action kind such as `scrollMode`), `AddPointerFilter` (see

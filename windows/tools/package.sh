@@ -3,7 +3,7 @@
 # Usage: tools/package.sh [version]     Output: dist/Perch-Windows-<version>.zip
 set -e
 cd "$(dirname "$0")/.."
-VERSION="${1:-2.8.1}"
+VERSION="${1:-2.8.2}"
 dotnet test Perch.sln
 rm -rf dist/stage && mkdir -p dist/stage/"Perch for Windows"
 dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o dist/stage/"Perch for Windows"
@@ -16,8 +16,13 @@ cp dist/cli/perch.exe dist/stage/"Perch for Windows"/cli/perch.exe
 cp package/README.txt package/*.cmd dist/stage/"Perch for Windows"/
 mkdir -p dist/stage/"Perch for Windows"/docs
 for f in pointer logitech keyboards sync devices touchpad macros automation; do [ -f docs/$f.md ] && cp docs/$f.md dist/stage/"Perch for Windows"/docs/; done
-if [ -f "$HOME/Library/Application Support/TrackballRemapper/config.json" ]; then
+if [ -z "${PERCH_CLEAN:-}" ] && [ -f "$HOME/Library/Application Support/TrackballRemapper/config.json" ]; then
   cp "$HOME/Library/Application Support/TrackballRemapper/config.json" dist/stage/"Perch for Windows"/config.seed.json
+fi
+# PERCH_CLEAN=1: a build for someone else (or a fresh PC): no personal config seed, no personal server address in the bundled docs.
+if [ -n "${PERCH_CLEAN:-}" ]; then
+  rm -f dist/stage/"Perch for Windows"/config.seed.json
+  find dist/stage/"Perch for Windows"/docs -name "*.md" -exec sed -i.bak -e "s#https://sync.omalley.biz/perch-sync#https://your-server.example/perch-sync#g" -e "s#sync.omalley.biz#your-server.example#g" -e "s#user paul#your user#g" {} \; -exec rm -f {}.bak \;
 fi
 rm -f dist/Perch-Windows-"$VERSION".zip
 ( cd dist/stage && zip -qr ../Perch-Windows-"$VERSION".zip "Perch for Windows" )

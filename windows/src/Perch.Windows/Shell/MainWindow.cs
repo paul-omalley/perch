@@ -16,9 +16,10 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace Perch.Windows.Shell;
 
 /// <summary>
-/// The Perch window: a Mica backdrop, a sidebar (Home, then the pages of the device you picked, then the global pages) and the page itself. The same
-/// shape as the Mac app's window: pick a device on Home and the sidebar fills with that device's pages. The window can be narrow (it opens 1280 by 800
-/// and shrinks to 640 by 520): under 860 pixels the sidebar folds into a drawer behind a menu button, and the pages stack what does not fit.
+/// The Perch window: a Mica backdrop and the page. The same shape as the Mac app's window: Home, the three hubs and every page that is not about one
+/// device are full width, with the back button over the page; pick a device and a sidebar comes in with the way back, the device and that device's pages
+/// (<see cref="ShellLayout"/> says when). The window can be narrow (it opens 1280 by 800 and shrinks to 640 by 520): under 860 pixels the device sidebar
+/// folds into a drawer behind a menu button, and the pages stack what does not fit.
 ///
 /// Navigation follows docs/design-system.md: every page has one title and one way back, named for where it goes (Home, Presenting, Shared settings, or
 /// the page you came from), backed by a real history (<see cref="NavigationBackStack{TPlace}"/>); Alt+Left, Backspace (outside a text box) or the
@@ -82,7 +83,7 @@ internal sealed partial class MainWindow : FluentWindow
         Panel.SetZIndex(toolbar, 5);
         root.Children.Add(toolbar);
 
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(SidebarWidth) });
+        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0) });          // the device sidebar: 0 until a device page is open
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         Grid.SetRow(body, 1);
         root.Children.Add(body);
@@ -129,6 +130,9 @@ internal sealed partial class MainWindow : FluentWindow
     private readonly Grid backBar = new() { Visibility = Visibility.Collapsed };
     private PressSurface? backButton;
     private TextBlock? backLabel;
+    /// <summary>The way back at the top of the device sidebar (built again with it).</summary>
+    private PressSurface? sideBackButton;
+    private TextBlock? sideBackLabel;
 
     /// <summary>The page area: the back bar on top, then the page (or two of them, for the length of a slide).</summary>
     private FrameworkElement BuildContentArea()
@@ -201,12 +205,27 @@ internal sealed partial class MainWindow : FluentWindow
 
     private void ApplyWidth()
     {
-        var wasNarrow = narrow;
         narrow = ResponsiveLayout.SidebarFolds(ActualWidth);
         searchHint.Visibility = ActualWidth < 760 ? Visibility.Collapsed : Visibility.Visible;
         searchKeys.Visibility = searchHint.Visibility;
-        if (narrow == wasNarrow && sideScroller.Parent != null) return;
-        PlaceSidebar();
+        UpdateChrome();                  // places the sidebar, and says which back button is in view
+    }
+
+    /// <summary>Whether the page showing is one of a device's (the sidebar's pages, or its keyboard's trackball pages).</summary>
+    private bool IsDevicePage(string id) => devicePageIds.Contains(id) || pageDevice.ContainsKey(id);
+
+    /// <summary>The device sidebar shows on a device's pages and nowhere else: Home, the hubs and every shared page are full width.</summary>
+    private bool SidebarShown => ShellLayout.ShowsSidebar(IsDevicePage(currentId), device != null);
+
+    /// <summary>Settles the sidebar: its column (or its drawer, when narrow), its menu button, and whether it is there at all.</summary>
+    private void ApplySidebar()
+    {
+        var show = SidebarShown;
+        if (narrow != ReferenceEquals(drawer.Child, sideScroller) || sideScroller.Parent == null) PlaceSidebar();
+        sideScroller.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        body.ColumnDefinitions[0].Width = new GridLength(ShellLayout.SidebarColumn(show, narrow, SidebarWidth));
+        menuButton.Visibility = ShellLayout.ShowsMenuButton(show, narrow) ? Visibility.Visible : Visibility.Collapsed;
+        if (!show || !narrow) SetDrawer(false);
     }
 
     /// <summary>Wide: the sidebar is the first column. Narrow: it is a drawer over the page, opened by the menu button.</summary>
@@ -214,19 +233,11 @@ internal sealed partial class MainWindow : FluentWindow
     {
         if (sideScroller.Parent is Panel p) p.Children.Remove(sideScroller);
         else if (sideScroller.Parent is Border b) b.Child = null;
-        if (narrow)
-        {
-            body.ColumnDefinitions[0].Width = new GridLength(0);
-            drawer.Child = sideScroller;
-            menuButton.Visibility = Visibility.Visible;
-        }
+        if (narrow) drawer.Child = sideScroller;
         else
         {
-            body.ColumnDefinitions[0].Width = new GridLength(SidebarWidth);
             Grid.SetColumn(sideScroller, 0);
             body.Children.Insert(0, sideScroller);
-            menuButton.Visibility = Visibility.Collapsed;
-            SetDrawer(false);
         }
     }
 
@@ -276,7 +287,6 @@ internal sealed partial class MainWindow : FluentWindow
                 // The device the sidebar was built for has gone (unplugged, hidden, forgotten): do not leave its pages open.
                 device = null;
                 devSig += "!gone";
-                if (!IsHomeOrHub(currentId) && !IsGlobal(currentId)) currentId = "home";
             }
             else device = now;
         }
@@ -286,7 +296,7 @@ internal sealed partial class MainWindow : FluentWindow
         {
             deviceSignature = devSig;
             RebuildSidebar();
-            if (!pages.ContainsKey(currentId)) currentId = "home";
+            if (!pages.ContainsKey(currentId)) Go("home", forward: false);       // a page of the device that has gone: nothing is left to show
         }
         if (statSig != statusSignature)
         {
@@ -296,10 +306,6 @@ internal sealed partial class MainWindow : FluentWindow
         else if (devicesChanged && currentId == HubPage.Devices) Refresh(currentId);
     }
 
-    private static bool IsHomeOrHub(string id) => id == "home" || id.StartsWith("hub.", StringComparison.Ordinal);
-
-    private bool IsGlobal(string id) => features.GlobalPages().Any(p => p.Id == id) || id == "general";
-
     private PerchPage? Find(string id)
     {
         if (pages.TryGetValue(id, out var p)) return p;
@@ -308,6 +314,10 @@ internal sealed partial class MainWindow : FluentWindow
 
     private void Register(PerchPage p) => pages[p.Id] = p;
 
+    /// <summary>
+    /// Registers every page the window can open (so each is reachable by id from a hub, Home, a device card, Search or the tray) and fills the device
+    /// sidebar: the way back, the picked device with its picture and status, and that device's pages. The sidebar is only shown on a device's pages.
+    /// </summary>
     private void RebuildSidebar()
     {
         pages.Clear();
@@ -317,34 +327,30 @@ internal sealed partial class MainWindow : FluentWindow
         sidebar.Children.Clear();
 
         Register(new HomePage(features, SelectDevice, () => OpenSearch()));
-        foreach (var hub in HubPage.All(features, SelectDevice)) Register(hub);        // the three hubs open from Home rows; they are not in the rail
-        sidebar.Children.Add(Item("home", "Home", SymbolRegular.Home24));
+        foreach (var hub in HubPage.All(features, SelectDevice)) Register(hub);        // the three hubs open from Home rows
 
-        // Every device gets its own entry (with its picture and status); the one you picked opens to show its pages beneath it.
-        var devices = features.Devices().OrderBy(d => d.Class).ThenBy(d => d.Title).ToList();
-        sidebar.Children.Add(Header("Devices"));
-        if (devices.Count == 0)
-            sidebar.Children.Add(Ui.Text("Nothing found yet. Plug in or wake a supported mouse or keyboard.", 12, null, secondary: true).WithMargin(14, 2, 8, 6));
-        foreach (var d in devices)
+        // Pages that are not about one device. They are full width and have no sidebar: Presenting, Shared settings and Your devices (Manage) open them.
+        foreach (var p in features.GlobalPages().Append(new AutomationPage()).Append(new GeneralPage())) Register(p);
+
+        sidebar.Children.Add(SideBackButton());
+        if (device != null)
         {
-            var selected = device != null && device.Kind == d.Kind;
-            sidebar.Children.Add(DeviceItem(d, selected));
-            if (!selected) continue;
+            sidebar.Children.Add(DeviceCard(device));
             var devicePages = new List<PerchPage>();
-            if (d.Class == DeviceClass.Mouse) devicePages.Add(new ButtonsPage());
-            devicePages.AddRange(features.PagesFor(d));
+            if (device.Class == DeviceClass.Mouse) devicePages.Add(new ButtonsPage());
+            devicePages.AddRange(features.PagesFor(device));
             foreach (var p in devicePages.OrderBy(p => p.Order).ThenBy(p => p.Title))
             {
                 Register(p);
                 devicePageIds.Add(p.Id);
-                sidebar.Children.Add(Item(p.Id, p.Title, p.Icon, indent: 22));
+                sidebar.Children.Add(Item(p.Id, p.Title, p.Icon));
             }
 
             // A keyboard with a pointing device built in (a Keyball's trackball) is one device: its mouse pages follow, under a small heading.
-            if (d.PointerKind != null)
+            if (device.PointerKind != null)
             {
-                var pointer = features.AllDevices().FirstOrDefault(x => x.Kind == d.PointerKind)
-                              ?? new DeviceInfo { Kind = d.PointerKind, Title = d.Title + " trackball", Class = DeviceClass.Mouse, Status = d.Status, Tone = d.Tone };
+                var pointer = features.AllDevices().FirstOrDefault(x => x.Kind == device.PointerKind)
+                              ?? new DeviceInfo { Kind = device.PointerKind, Title = device.Title + " trackball", Class = DeviceClass.Mouse, Status = device.Status, Tone = device.Tone };
                 var pointerPages = new List<PerchPage> { new ButtonsPage() };
                 // History and Health are about the whole device and already listed above.
                 pointerPages.AddRange(features.PagesFor(pointer).Where(p => !p.Id.StartsWith("sync.", StringComparison.Ordinal)));
@@ -353,93 +359,74 @@ internal sealed partial class MainWindow : FluentWindow
                 {
                     Register(p);
                     pageDevice[p.Id] = pointer;
-                    sidebar.Children.Add(Item(p.Id, p.Title, p.Icon, indent: 22));
+                    sidebar.Children.Add(Item(p.Id, p.Title, p.Icon));
                 }
             }
         }
-
-        // Pages that are not about one device: device management first, then Perch itself.
-        var globals = features.GlobalPages().OrderBy(p => p.Order).ThenBy(p => p.Title).ToList();
-        var manage = globals.Where(p => p.Id.StartsWith("devices.", StringComparison.Ordinal) || p.Id.StartsWith("logitech.", StringComparison.Ordinal)).ToList();
-        var perch = globals.Except(manage).ToList();
-        perch.Add(new AutomationPage());
-        perch.Add(new GeneralPage());
-        if (manage.Count > 0)
-        {
-            sidebar.Children.Add(Header("Manage"));
-            foreach (var p in manage) { Register(p); sidebar.Children.Add(Item(p.Id, p.Title, p.Icon)); }
-        }
-        sidebar.Children.Add(Header("Perch"));
-        foreach (var p in perch.OrderBy(p => p is GeneralPage ? 1 : 0).ThenBy(p => p.Order))
-        {
-            Register(p);
-            sidebar.Children.Add(Item(p.Id, p.Title, p.Icon));
-        }
+        UpdateChrome();
         HighlightCurrent();
     }
 
-    /// <summary>One device in the rail: its picture, its name, and a dot for its status.</summary>
-    private FrameworkElement DeviceItem(DeviceInfo d, bool selected)
+    /// <summary>The same back button every page has, named for where it goes, at the top of the device sidebar.</summary>
+    private FrameworkElement SideBackButton()
     {
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(44) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var chevron = new SymbolIcon(SymbolRegular.ChevronLeft24) { FontSize = 14, Margin = new Thickness(0, 0, 4, 0), VerticalAlignment = VerticalAlignment.Center };
+        chevron.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Accent);
+        sideBackLabel = new TextBlock { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+        sideBackLabel.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Accent);
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(chevron); row.Children.Add(sideBackLabel);
+        sideBackButton = new PressSurface { Radius = 8, Content = row, Padding = new Thickness(8, 4, 10, 4), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 6) };
+        sideBackButton.Click += (_, _) => GoBack();
+        return sideBackButton;
+    }
 
+    /// <summary>The device whose pages are open: its picture, its name, and whether it is connected.</summary>
+    private FrameworkElement DeviceCard(DeviceInfo d)
+    {
         FrameworkElement? thumb = null;
-        try { thumb = d.Art?.Invoke(30); } catch (Exception e) { Log.Warn($"Art for {d.Kind} failed: {e.Message}"); }
+        try { thumb = d.Art?.Invoke(88); } catch (Exception e) { Log.Warn($"Art for {d.Kind} failed: {e.Message}"); }
         if (thumb == null)
         {
             var photo = DeviceArt.For(d.Kind);
-            if (photo != null) thumb = new System.Windows.Controls.Image { Source = photo, Height = 30, Stretch = Stretch.Uniform };
+            if (photo != null) thumb = new System.Windows.Controls.Image { Source = photo, Height = 88, Stretch = Stretch.Uniform };
         }
         if (thumb == null)
         {
-            var icon = new SymbolIcon(d.Class == DeviceClass.Keyboard ? SymbolRegular.Keyboard24 : SymbolRegular.Cursor24) { FontSize = 20 };
+            var icon = new SymbolIcon(d.Class == DeviceClass.Keyboard ? SymbolRegular.Keyboard24 : SymbolRegular.Cursor24) { FontSize = 40 };
             icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
             thumb = icon;
         }
-        thumb.HorizontalAlignment = HorizontalAlignment.Left; thumb.VerticalAlignment = VerticalAlignment.Center;
-        thumb.MaxWidth = 40;
-        Grid.SetColumn(thumb, 0);
+        thumb.HorizontalAlignment = HorizontalAlignment.Center; thumb.VerticalAlignment = VerticalAlignment.Center;
+        thumb.MaxWidth = 220;
 
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        var title = Ui.Text(d.Title, 13, selected ? FontWeights.SemiBold : FontWeights.Normal, wrap: false);
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.Children.Add(title);
-        var sub = Ui.Text(string.IsNullOrEmpty(d.Status) ? "" : d.Status, 12, null, secondary: true, wrap: false);
-        sub.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.Children.Add(sub);
-        Grid.SetColumn(text, 1);
-
-        var dot = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Ui.ToneColor(d.Tone)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 2, 0) };
-        Grid.SetColumn(dot, 2);
-
-        grid.Children.Add(thumb); grid.Children.Add(text); grid.Children.Add(dot);
-
-        var b = new Button
-        {
-            Content = grid, Appearance = ControlAppearance.Transparent,
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(10, 6, 10, 6),
-        };
-        System.Windows.Automation.AutomationProperties.SetName(b, d.Title + ", " + d.Status);
-        b.Click += (_, _) => SelectDevice(d);
-        return b;
+        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        stack.Children.Add(thumb);
+        var title = Ui.Text(d.Title, PerchTypeScale.Callout.Size, FontWeights.SemiBold, wrap: false);
+        title.TextTrimming = TextTrimming.CharacterEllipsis; title.HorizontalAlignment = HorizontalAlignment.Center; title.Margin = new Thickness(0, 8, 0, 0);
+        stack.Children.Add(title);
+        var dot = new System.Windows.Shapes.Ellipse { Width = 7, Height = 7, Fill = new SolidColorBrush(Ui.ToneColor(d.Tone)), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 5, 0) };
+        var status = Ui.Text(string.IsNullOrEmpty(d.Status) ? "" : d.Status, PerchTypeScale.Caption.Size, null, secondary: true, wrap: false);
+        status.TextTrimming = TextTrimming.CharacterEllipsis; status.VerticalAlignment = VerticalAlignment.Center;
+        var line = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 2, 0, 0) };
+        line.Children.Add(dot); line.Children.Add(status);
+        stack.Children.Add(line);
+        System.Windows.Automation.AutomationProperties.SetName(stack, d.Title + ", " + d.Status);
+        return stack;
     }
 
     private readonly Dictionary<string, Button> items = new();
     private readonly List<string> devicePageIds = new();
-    /// <summary>Pages that belong to a different device than the one picked in the rail (a keyboard's trackball), so they are built for that device.</summary>
+    /// <summary>Pages that belong to a different device than the one picked (a keyboard's trackball), so they are built for that device.</summary>
     private readonly Dictionary<string, DeviceInfo> pageDevice = new();
 
-    private FrameworkElement Item(string id, string title, SymbolRegular icon, double indent = 0)
+    private FrameworkElement Item(string id, string title, SymbolRegular icon)
     {
         var b = new Button
         {
             Content = title, Icon = new SymbolIcon(icon), Appearance = ControlAppearance.Transparent,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(indent, 1, 0, 1), Padding = new Thickness(12, indent > 0 ? 6 : 8, 12, indent > 0 ? 6 : 8),
+            Margin = new Thickness(0, 1, 0, 1), Padding = new Thickness(12, 6, 12, 6),
         };
         b.Click += (_, _) => Navigate(id);
         System.Windows.Automation.AutomationProperties.SetName(b, title);
@@ -449,15 +436,8 @@ internal sealed partial class MainWindow : FluentWindow
 
     private static FrameworkElement SubHeader(string text)
     {
-        var t = Ui.Text(text, 12, FontWeights.SemiBold, secondary: true, wrap: false);
-        t.Margin = new Thickness(34, 8, 0, 2);
-        return t;
-    }
-
-    private static FrameworkElement Header(string text)
-    {
-        var t = Ui.Text(text.ToUpperInvariant(), 12, FontWeights.SemiBold, secondary: true, wrap: false);
-        t.Margin = new Thickness(12, 16, 0, 4);
+        var t = Ui.Text(text, PerchTypeScale.Caption.Size, FontWeights.SemiBold, secondary: true, wrap: false);
+        t.Margin = new Thickness(12, 12, 0, 2);
         System.Windows.Automation.AutomationProperties.SetHeadingLevel(t, System.Windows.Automation.AutomationHeadingLevel.Level2);
         return t;
     }
@@ -467,8 +447,7 @@ internal sealed partial class MainWindow : FluentWindow
         foreach (var (id, b) in items.ToList())
         {
             if (!sidebar.Children.Contains(b)) { items.Remove(id); continue; }
-            var here = id == currentId || (id == "home" && currentId.StartsWith("hub.", StringComparison.Ordinal));
-            b.Appearance = here ? ControlAppearance.Secondary : ControlAppearance.Transparent;
+            b.Appearance = id == currentId ? ControlAppearance.Secondary : ControlAppearance.Transparent;
         }
     }
 

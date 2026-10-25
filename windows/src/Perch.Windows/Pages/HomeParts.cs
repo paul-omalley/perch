@@ -14,7 +14,7 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace Perch.Windows.Pages;
 
 // The small pieces Home is built from: a chip, a quick action tile, a hub row's frame, a card for something that needs a look. Sizes and tones are
-// the Mac's (docs/home-design.md): tile 66 tall with a 14 radius, hub row and attention card 16, symbol square 44 with a 12 radius, chip 12.
+// the Mac's (docs/home-design.md): tile at least 66 tall (it grows with its text, never clips it) with a 14 radius, hub row and attention card 16, symbol square 44 with a 12 radius, chip 12.
 
 internal static class HomeUi
 {
@@ -118,7 +118,7 @@ internal static class HomeUi
         }
         Grid.SetColumn(middle, 1);
 
-        var chevron = new SymbolIcon(SymbolRegular.ChevronRight24) { FontSize = 14, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(8, 15, 0, 0), IsHitTestVisible = false };
+        var chevron = new SymbolIcon(SymbolRegular.ChevronRight24) { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), IsHitTestVisible = false };
         chevron.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Tertiary);
         Grid.SetColumn(chevron, 2);
 
@@ -160,21 +160,24 @@ internal static class HomeUi
     // ---- a quick action tile
 
     /// <summary>
-    /// One quick action: 66 tall, a symbol, a name and what it is doing. On is filled with the accent colour (white text, a tick, and the word On or the
+    /// One quick action: at least 66 tall and as tall as its text needs (the grid sizes it; nothing here has a fixed height), a symbol with the tick or play mark
+    /// at the right, a name and what it is doing under it. On is filled with the accent colour (white text, a tick, and the word On or the
     /// time, so it never relies on colour alone); an action that only does something (Zoom, a workspace) is plain, with a small play mark, and never lit.
     /// A spinner takes the symbol's place from the press until the state has changed.
     /// </summary>
     public sealed class Tile
     {
-        public const double Height = 66;
+        /// <summary>The least a tile is tall. A tile is as tall as its content needs when that is more.</summary>
+        public const double MinHeight = 66;
         public HomeAction Action { get; }
         public PressSurface Surface { get; }
         private readonly ContentControl slot = new() { Width = 22, Height = 22, Focusable = false, HorizontalAlignment = HorizontalAlignment.Left };
         private readonly SymbolIcon icon;
         private readonly SymbolIcon tick = new(SymbolRegular.CheckmarkCircle24) { FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         private readonly SymbolIcon play = new(SymbolRegular.Play24) { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock title = new() { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        private readonly TextBlock line = new() { FontSize = PerchTypeScale.Caption.Size, TextTrimming = TextTrimming.CharacterEllipsis };
+        private readonly TextBlock title = new() { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
+        // The state line gets the tile's whole width and wraps onto a second line before it is ever cut: "Until Sun 17:00" must always be readable.
+        private readonly TextBlock line = new() { FontSize = PerchTypeScale.Caption.Size, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
         private bool? shownOn;
         private bool shownWorking;
         private string shownLine = "\0";
@@ -189,7 +192,7 @@ internal static class HomeUi
             play.Visibility = action.Kind == HomeActionKind.Act ? Visibility.Visible : Visibility.Collapsed;
             play.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Tertiary);
 
-            var top = new Grid { Height = 24 };
+            var top = new Grid { MinHeight = 22 };
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             slot.VerticalAlignment = VerticalAlignment.Center;
@@ -198,8 +201,8 @@ internal static class HomeUi
             var stack = new StackPanel();
             stack.Children.Add(top); stack.Children.Add(title); stack.Children.Add(line);
 
-            Surface = new PressSurface { Radius = 14, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = stack, Padding = new Thickness(12, 8, 12, 8) };
-            Surface.VerticalContentAlignment = VerticalAlignment.Top;
+            Surface = new PressSurface { Radius = 14, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = stack, Padding = new Thickness(12, 9, 12, 10), MinHeight = MinHeight };
+            Surface.VerticalContentAlignment = VerticalAlignment.Center;
             Surface.Click += (_, _) => click(this);
         }
 

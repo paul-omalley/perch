@@ -266,3 +266,70 @@ public class ResponsiveLayoutTests
         Assert.Equal(520, Perch.Core.Design.ResponsiveLayout.MinimumWindowHeight);
     }
 }
+
+public class ShellLayoutTests
+{
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(false, true, false)]      // Home, a hub or a shared page, even with a device picked earlier: full width
+    [InlineData(true, false, false)]      // a device page whose device has gone: nothing to show
+    [InlineData(true, true, true)]        // a device's page: the sidebar
+    public void TheSidebarShowsOnlyOnADevicesPages(bool devicePage, bool hasDevice, bool expected) =>
+        Assert.Equal(expected, Perch.Core.Design.ShellLayout.ShowsSidebar(devicePage, hasDevice));
+
+    [Fact]
+    public void TheBackButtonIsOverThePageUnlessTheSidebarsIsInView()
+    {
+        bool s(bool isHome, bool sidebarShown, bool narrow) => Perch.Core.Design.ShellLayout.ShowsBackBar(isHome, sidebarShown, narrow);
+        Assert.False(s(isHome: true, sidebarShown: false, narrow: false));      // Home has nowhere to go back to
+        Assert.True(s(isHome: false, sidebarShown: false, narrow: false));      // a hub or a shared page
+        Assert.True(s(isHome: false, sidebarShown: false, narrow: true));
+        Assert.False(s(isHome: false, sidebarShown: true, narrow: false));      // a device page: the sidebar has it
+        Assert.True(s(isHome: false, sidebarShown: true, narrow: true));        // the drawer is shut, so it is over the page too
+    }
+
+    [Fact]
+    public void TheSidebarTakesAColumnOnlyWhenShownAndWide()
+    {
+        Assert.Equal(280, Perch.Core.Design.ShellLayout.SidebarColumn(true, false, 280));
+        Assert.Equal(0, Perch.Core.Design.ShellLayout.SidebarColumn(true, true, 280));      // a drawer
+        Assert.Equal(0, Perch.Core.Design.ShellLayout.SidebarColumn(false, false, 280));    // Home
+        Assert.True(Perch.Core.Design.ShellLayout.ShowsMenuButton(true, true));
+        Assert.False(Perch.Core.Design.ShellLayout.ShowsMenuButton(false, true));
+        Assert.False(Perch.Core.Design.ShellLayout.ShowsMenuButton(true, false));
+    }
+
+    [Fact]
+    public void EveryPageHasOneHubAndBackGoesThere()
+    {
+        var all = new[] { Perch.Core.Design.ShellLayout.PresentingPages, Perch.Core.Design.ShellLayout.SharedPages, Perch.Core.Design.ShellLayout.DevicesPages };
+        Assert.Equal(all.Sum(a => a.Count), all.SelectMany(a => a).Distinct().Count());       // no page is in two hubs
+        foreach (var id in Perch.Core.Design.ShellLayout.PresentingPages) Assert.Equal("hub.presenting", Perch.Core.Design.ShellLayout.ParentOf(id));
+        foreach (var id in Perch.Core.Design.ShellLayout.SharedPages) Assert.Equal("hub.shared", Perch.Core.Design.ShellLayout.ParentOf(id));
+        foreach (var id in Perch.Core.Design.ShellLayout.DevicesPages) Assert.Equal("hub.devices", Perch.Core.Design.ShellLayout.ParentOf(id));
+        Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("hub.devices"));
+        Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("home"));
+        Assert.Equal("home", Perch.Core.Design.ShellLayout.ParentOf("buttons"));
+    }
+
+    [Fact]
+    public void PagesThatUsedToBeInTheSidebarsManageGroupAreInTheDevicesHub()
+    {
+        Assert.Contains("devices.mice", Perch.Core.Design.ShellLayout.DevicesPages);
+        Assert.Contains("logitech.overview", Perch.Core.Design.ShellLayout.DevicesPages);
+    }
+
+    [Fact]
+    public void ATileRowIsAsTallAsItsTallestTileAndNeverBelowTheMinimum()
+    {
+        // Seven quick actions, four across: the second tile of the first row needs 74, the last row's tiles only 70.
+        var desired = new double[] { 70, 74, 70, 70, 70, 70, 70 };
+        var rows = Perch.Core.Design.ResponsiveLayout.RowHeights(desired, 4, 66);
+        Assert.Equal(new double[] { 74, 70 }, rows);
+        // A tile that needs less than the minimum is held at the minimum.
+        Assert.Equal(new double[] { 66 }, Perch.Core.Design.ResponsiveLayout.RowHeights(new double[] { 40, 50 }, 4, 66));
+        // Text that wraps to a second line makes its row taller; the others do not change.
+        Assert.Equal(new double[] { 70, 90 }, Perch.Core.Design.ResponsiveLayout.RowHeights(new double[] { 70, 70, 70, 70, 90 }, 4, 66));
+        Assert.Empty(Perch.Core.Design.ResponsiveLayout.RowHeights(Array.Empty<double>(), 4, 66));
+    }
+}

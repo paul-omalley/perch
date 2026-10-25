@@ -17,8 +17,8 @@ Mac app.
 
 ## The window
 
-The window follows the Mac's design (`../docs/design-system.md`, `../docs/home-design.md`; the Windows side is in `docs/FEATURE-GUIDE.md`, "Look and feel"). It opens 1280 by 800 and can be as small as 640 by 520: under 860 wide the sidebar folds into a
-drawer behind a menu button, and rows, the Buttons page and the Macros editor stack what does not fit.
+The window follows the Mac's design (`../docs/design-system.md`, `../docs/home-design.md`; the Windows side is in `docs/FEATURE-GUIDE.md`, "Look and feel"). It opens 1280 by 800 and can be as small as 640 by 520. Like the Mac, Home, the three hubs and every shared page are full width with a back button over the page (named for where it goes; `Alt+Left`);
+there is no permanent sidebar. Open a device (from a Home chip, a device card in Your devices, or Search) and a sidebar comes in with the way back, the device's picture and status, and that device's pages; going back or opening a hub folds it away. Under 860 wide the device sidebar becomes a drawer behind a menu button, and rows, the Buttons page and the Macros editor stack what does not fit. The quick action tiles are as tall as their text needs (never less than 66), so the state line ("On", "Until Sun 17:00", "2 pinned") is never cut off. **Your devices** also has a **Manage** group: Logitech (receivers and what they report) and Other mice (the mice Perch has seen, to hide, show again or forget), which used to live in the sidebar.
 
 * **Home**: one title and one live line ("3 devices connected  ·  Keep Awake until 5:00 pm"), anything that needs a look, the **Quick actions** (a grid of tiles; **Edit** chooses which ones, drags them into order and can reset them to the usual set; the choice
   is the shared `home` setting, synced and backed up like the others) and three full-width rows into **Presenting**, **Shared settings** and **Your devices**, each with a line on what is on and chips that open a tool.

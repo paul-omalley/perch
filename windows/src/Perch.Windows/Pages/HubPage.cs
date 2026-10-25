@@ -111,6 +111,10 @@ internal sealed class HubPage : PerchPage
                 topTimer.Tick += (_, _) => { try { RefreshTop(); } catch (Exception e) { Log.Warn("Devices hub refresh: " + e.Message); } };
                 topTimer.Start();
                 content.AddRange(DeviceSections());
+                // The two pages that are about devices as a whole (they used to be reached only from the old sidebar).
+                content.AddRange(Group(ctx, "Manage",
+                    new TileSpec("Logitech", "Receivers, devices and what they report", SymbolRegular.PlugConnected24, "logitech.overview"),
+                    new TileSpec("Other mice", "Mice Perch has seen on this PC, to hide, show again or forget", SymbolRegular.Cursor24, "devices.mice")));
                 break;
         }
         return Ui.ScrollPage(Ui.HubColumn, Ui.PageHeader(title, detail), content.ToArray());
@@ -155,7 +159,7 @@ internal sealed class HubPage : PerchPage
             AutomationProperties.SetHeadingLevel(h, System.Windows.Automation.AutomationHeadingLevel.Level2);
             yield return h;
         }
-        var grid = new AdaptiveGrid { MinTileWidth = 280, MaxTileWidth = 1000, TileHeight = 84, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 14) };
+        var grid = new AdaptiveGrid { MinTileWidth = 280, MaxTileWidth = 1000, MinTileHeight = 84, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0, 0, 0, 14) };
         foreach (var t in shown) grid.Children.Add(Tile(t, () => { if (t.Anchor != null && ctx.NavigateToAnchor != null) ctx.NavigateToAnchor(t.Page, t.Anchor); else ctx.Navigate(t.Page); }));
         yield return grid;
     }
@@ -168,7 +172,7 @@ internal sealed class HubPage : PerchPage
         var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         text.Children.Add(Ui.Text(spec.Title, PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false));
         var detail = Ui.Text(spec.Detail, PerchTypeScale.Callout.Size, null, secondary: true);
-        detail.Margin = new Thickness(0, 2, 0, 0); detail.TextTrimming = TextTrimming.CharacterEllipsis; detail.MaxHeight = 36;
+        detail.Margin = new Thickness(0, 2, 0, 0);
         text.Children.Add(detail);
         var icon = new SymbolIcon(spec.Symbol) { FontSize = 22, Margin = new Thickness(0, 0, 14, 0), VerticalAlignment = VerticalAlignment.Center };
         icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Accent);

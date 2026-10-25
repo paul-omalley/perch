@@ -1,0 +1,1 @@
+PERCH. A menu-bar app (and Windows tray app) that runs your mice, keyboards and presentation tools in one place: per-mouse buttons and gestures, Zoom and Draw, Keystrokes, Workspaces, Vial keyboards, and a 22-button Stream Deck plugin whose keys light up from live state and launch a whole app layout in one press. Release 2.8.1, macOS and Windows.

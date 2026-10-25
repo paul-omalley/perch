@@ -56,8 +56,8 @@ Before you start: quit ELECOM Mouse Assistant (tray icon too). Know the IST Pro'
 7. **Cable.** Plug the IST Pro in by cable and repeat step 4. The status should name "cable" (and "dongle" too if the dongle is also plugged in: it may say "Not confirmed by the dongle" if the mouse is not paired to it at that moment, which is correct).
 8. **Not reachable.** Unplug the dongle (and the cable), move a slider on the page that is still open: "Saved, but not sent: the mouse is not reachable right now". Plug it back in, press Send to the mouse.
 9. **HUGE.** If you have one: the Settings page shows the photo, connection, and the note that its resolution is a switch on the mouse. Nothing is written.
-10. **Other mice.** Open the Glorious Model D. Check the name, USB ID `258A:0033`, button count, and the notice about keystroke-style buttons. Rename it (type, click elsewhere): Home and the sidebar title change.
-    Unplug it: it stays on Home as "Not connected". "Hide this mouse" removes it from Home; "Other mice" (under Perch in the sidebar) lists it under Hidden with "Show again".
+10. **Other mice.** Open the Glorious Model D. Check the name, USB ID `258A:0033`, button count, and the notice about keystroke-style buttons. Rename it (type, click elsewhere): Home and the device sidebar title change.
+    Unplug it: it stays on Home as "Not connected". "Hide this mouse" removes it from Home; "Other mice" (Your devices, under Manage) lists it under Hidden with "Show again".
 11. **False positives.** Check Home for devices that are not mice (a keyboard or a webcam with a mouse part). Hide them. Tell me which they were so the filter can learn them.
 12. **Config safety.** With the Mac's config file, check that after step 4 nothing else in `config.json` changed (diff it).
 13. **Self test.** `Perch.exe --selftest-ui` should list the Devices pages as built.

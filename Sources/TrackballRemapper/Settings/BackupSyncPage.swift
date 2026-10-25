@@ -415,8 +415,8 @@ private struct ConnectionSheet: View {
         }
         .padding(24).frame(width: 560, height: 560)
         .onAppear {
-            address = sync.settings.folder.isEmpty ? "https://sync.omalley.biz/perch-sync" : sync.settings.folder
-            user = sync.settings.username.isEmpty ? "paul" : sync.settings.username
+            address = sync.settings.folder
+            user = sync.settings.username
             headers = sync.settings.headers
         }
         .onChange(of: address) { report = nil }

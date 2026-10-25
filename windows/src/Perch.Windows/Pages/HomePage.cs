@@ -101,7 +101,7 @@ internal sealed class HomePage : PerchPage
             {
                 var empty = new Border
                 {
-                    Padding = new Thickness(16), MinHeight = HomeUi.Tile.Height, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+                    Padding = new Thickness(16), MinHeight = HomeUi.Tile.MinHeight, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
                     Child = Ui.Text("No quick actions. Choose Edit to add some.", PerchTypeScale.Callout.Size, null, secondary: true),
                 };
                 empty.SetResourceReference(Border.BackgroundProperty, PerchTheme.Card);
@@ -109,7 +109,7 @@ internal sealed class HomePage : PerchPage
                 tilesHost.Children.Add(empty);
                 return;
             }
-            var grid = new AdaptiveGrid { MinTileWidth = 150, MaxTileWidth = 240, TileHeight = HomeUi.Tile.Height, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
+            var grid = new AdaptiveGrid { MinTileWidth = 150, MaxTileWidth = 240, MinTileHeight = HomeUi.Tile.MinHeight, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
             foreach (var action in actions)
             {
                 var tile = new HomeUi.Tile(action, t => RunTile(t, automation));
@@ -269,7 +269,7 @@ internal sealed class HomePage : PerchPage
         keys.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(glass, 0); Grid.SetColumn(hint, 1); Grid.SetColumn(keys, 2);
         row.Children.Add(glass); row.Children.Add(hint); row.Children.Add(keys);
-        var field = new PressSurface { Radius = 12, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = row, Padding = new Thickness(12, 0, 12, 0), Height = 34, ScaleOnPress = false }
+        var field = new PressSurface { Radius = 12, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = row, Padding = new Thickness(12, 0, 12, 0), MinHeight = 34, ScaleOnPress = false }
             .Describe("Search", "Opens search for any page, setting or action. Control K.");
         field.VerticalContentAlignment = VerticalAlignment.Center;
         field.Click += (_, _) => openSearch();

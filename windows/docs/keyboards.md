@@ -113,7 +113,7 @@ Works the same way as the Alice, from the definition built into Perch (`Keyboard
 
 ## The Keyball61's trackball is part of the keyboard (0.5.0)
 
-The ball is a USB mouse with the keyboard's own ids (`usb-5957-0100`), and used to show up as a second device. It is now one device: pick "Keyball61" on Home and the rail lists the keyboard's pages (Keys, Macros, History, Health) and then a small **Trackball** group (Buttons, Pointer, Effects, Settings) for the ball. Bindings and settings are still stored under each kind (`kbd-5957-0100` for keys, `usb-5957-0100` for the ball), so the config file does not change and Mac bindings keep applying. The ball is no longer listed on its own while its keyboard is connected; if only the mouse part is found it appears as before.
+The ball is a USB mouse with the keyboard's own ids (`usb-5957-0100`), and used to show up as a second device. It is now one device: pick "Keyball61" on Home and the device sidebar lists the keyboard's pages (Keys, Macros, History, Health) and then a small **Trackball** group (Buttons, Pointer, Effects, Settings) for the ball. Bindings and settings are still stored under each kind (`kbd-5957-0100` for keys, `usb-5957-0100` for the ball), so the config file does not change and Mac bindings keep applying. The ball is no longer listed on its own while its keyboard is connected; if only the mouse part is found it appears as before.
 
 To check: open the Keyball61, see the Trackball group, bind a mouse button on the Buttons page there (a key on the board sends it), and confirm it runs in the right app. Hold-and-roll features (scroll mode, slow pointer, gestures) work for the ball's mouse buttons the same as for any mouse.
 
