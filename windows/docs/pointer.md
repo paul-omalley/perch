@@ -61,9 +61,13 @@ Profiles are keyed by the program's file name in lower case (`AppProfiles` in `P
 ## Focus Dim: Dim, Blur, Dim and blur
 
 The Focus Dim section of Hide Desktop and Focus Dim has **What it does to the rest** (Dim, Blur, Dim and blur) and, for the two blur styles, **Blur amount** (1 to 30). Blur
-is a frosted layer made with Windows's own blur-behind (`SetWindowCompositionAttribute`, acrylic where Windows has it, the plain blur-behind otherwise) on an ordinary,
-click-through window under the dimming one, cut with a window region so the bright windows and the taskbar are never frosted (`Perch.Pointer/Presenting/DimBlur.cs`;
-the choices are in `Perch.Pointer.Core/FocusDimLook.cs`). Windows has one blur strength, so the amount sets how much of the frosted layer shows (a quarter to all of it)
+is a frosted layer made with Windows's own blur-behind (`SetWindowCompositionAttribute`, acrylic where Windows has it, the plain blur-behind otherwise) on ordinary,
+click-through windows under the dimming one. Windows's blur accent frosts a window's whole rectangle and ignores a window region (the first version cut a region and the
+whole screen came out frosted, the bright window included), so there is no region: for each monitor the area outside the bright windows and the taskbar is worked out as a
+few non-overlapping rectangles (`FocusDimLook.Complement` / `BlurRectsIn`, in `Perch.Pointer.Core/FocusDimLook.cs`, tested without Windows), and one blur window per
+rectangle is placed over it with `SetWindowPos` (`Perch.Pointer/Presenting/DimBlur.cs`). The windows come from a small pool per monitor (unused ones are hidden, a few spares
+kept, the rest closed), sit directly under that monitor's dimming window, and during a glide only the ones whose rectangle changed are moved. No frosted window overlaps a
+bright window, even by a pixel (`FocusDimLook.BlurHoleMargin`, 0, can pull the frost 1 px back if the acrylic edge bleeds). Windows has one blur strength, so the amount sets how much of the frosted layer shows (a quarter to all of it)
 rather than a radius. If Windows refuses the blur Focus Dim dims only, and says so once in the log ("Windows would not blur the screen here"). Never run on a PC: see the checks below.
 
 ## What it stores
@@ -186,8 +190,12 @@ Check on a PC: the previews change as sliders move and never leave a timer runni
 * **Mac bindings.** A Mac config with `command` + C shortcut (key code 8) runs Ctrl+C on a button; the Buttons list says "Shortcut ctrl+c".
 * **Profiles.** Add app lists only programs with a visible window, in name order, without the ones that already have a profile; Remove profile then Undo brings the profile and its buttons back, and the
   In app row goes back to it.
-* **Focus Dim blur.** With Blur or Dim and blur: the screen outside the active window should be frosted (not black, not clear), the bright window and the taskbar sharp, and following focus should move the cut without a
-  flash. This is the least certain code here: a non-layered WPF window with the blur accent and a window region has never been run. If the screen goes black or stays clear, switch the style to Dim and send the log lines
-  that start "Focus Dim". The blur amount works through the window's alpha; if Windows ignores it the blur shows in full at every amount.
+* **Focus Dim blur.** With Blur or Dim and blur: the screen outside the active window should be frosted (not black, not clear), the bright window and the taskbar sharp, and following focus should move
+  the frosted rectangles with the window (a little tearing at the seams during the glide is possible; none once it settles). Check these in order: (1) the focused window is sharp, with no
+  frosted fringe on its border (if the acrylic edge bleeds a pixel or two over it, set `FocusDimLook.BlurHoleMargin` to 1); (2) no thin line of unfrosted screen between neighbouring rectangles
+  (this is where a gap would show, as sharp strips above, below and at the sides of the window); (3) the second monitor and a window dragged across the seam; (4) the blur amount slider (it works through
+  each window's alpha; if Windows ignores that for a blurred window the blur shows in full at every amount). This is the least certain code here: a non-layered WPF window with the blur accent has
+  never been run on a PC. If the screen goes black, stays clear, or is still frosted over the focused window, switch the style to Dim and send the log lines that start "Focus Dim". Fallback if
+  acrylic itself will not behave over the window's edge: change `AccentAcrylicBlurBehind` to be skipped in `DimBlur.TurnOnBlur` so only the plain blur-behind (accent 3) is used.
 * **Lens.** Show the pointer inside the lens: the arrow appears magnified and in the right place, also over a text cursor and a busy cursor (it uses the cursor Windows reports now).
 

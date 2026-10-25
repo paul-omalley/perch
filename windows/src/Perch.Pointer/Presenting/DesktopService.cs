@@ -365,6 +365,8 @@ internal sealed class DesktopService : IDisposable
         var shade = new System.Windows.Shapes.Path { IsHitTestVisible = false };
         window.Surface.Children.Add(shade);
         window.Present();
+        // The frosted windows sit directly under this colour window, however many of them the bright windows need.
+        if (blur != null) blur.Above = window.Hwnd;
         var d = new DimSurface { Window = window, Shade = shade, Blur = blur };
         dims[index] = d;
         return d;
@@ -378,7 +380,7 @@ internal sealed class DesktopService : IDisposable
         try
         {
             blur = new DimBlur(m);
-            if (blur.Works) { blur.Show(); return blur; }
+            if (blur.Works) return blur;
             Log.Info("Focus Dim: Windows would not blur the screen here, so it only dims");
         }
         catch (Exception e) { Log.Warn("Focus Dim: the blur could not be made, so it only dims: " + e.Message); }
@@ -406,7 +408,7 @@ internal sealed class DesktopService : IDisposable
         d.Shade.Fill = new SolidColorBrush(colour);
         var look = FocusDimLook.For(settings.DimStyle, settings.DimStrength, settings.DimBlurRadius, d.Blur != null);
         d.Shade.Opacity = look.TintOpacity;
-        // The frosted layer is cut around the bright windows (and not there at all while nothing is dimmed).
+        // The frosted layer is made of rectangles that leave the bright windows alone (and is not there at all while nothing is dimmed).
         d.Blur?.Cut(show ? holes : null);
         d.Blur?.SetShown(look.BlurOpacity);
     }

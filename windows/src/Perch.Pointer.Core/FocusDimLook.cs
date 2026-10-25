@@ -37,7 +37,7 @@ public static class FocusDimLook
 
     /// <summary>
     /// The bright rectangles as pixel boxes inside one monitor's window (its own top left is 0, 0), clipped to it, with the empty ones left out. The
-    /// frosted layer is cut with these so a bright window is never frosted.
+    /// frosted layer is built around these so a bright window is never frosted (see <see cref="BlurRectsIn"/>).
     /// </summary>
     public static List<(int Left, int Top, int Right, int Bottom)> HolesIn(IEnumerable<(double X, double Y, double W, double H)> holes, int monitorX, int monitorY, int monitorWidth, int monitorHeight)
     {
@@ -51,6 +51,79 @@ public static class FocusDimLook
             if (r - l >= 1 && b - t >= 1) list.Add((l, t, r, b));
         }
         return list;
+    }
+
+    /// <summary>
+    /// How many pixels the frosted rectangles stay back from a bright window, on the hole side only (the hole grows by this much before the rest is worked out).
+    /// Zero: the frosted rectangles end exactly where the bright window starts, with no gap. Raise it to 1 only if the acrylic edge is seen to bleed over the
+    /// window's border on a PC (the frost then stops a pixel short, which shows as a hair of unfrosted dimmed screen around the window instead).
+    /// </summary>
+    public const int BlurHoleMargin = 0;
+
+    /// <summary>
+    /// The frosted layer as rectangles: everything in one monitor except the bright windows, as non-overlapping pixel boxes inside the monitor's window
+    /// (its own top left is 0, 0). Windows's blur accent frosts a window's whole rectangle and ignores a window region, so instead of cutting holes the
+    /// frost is built from several windows that never cover a bright window. Null holes means nothing is dimmed, so nothing is frosted (an empty list).
+    /// </summary>
+    public static List<(int Left, int Top, int Right, int Bottom)> BlurRectsIn(IEnumerable<(double X, double Y, double W, double H)>? holes, int monitorX, int monitorY, int monitorWidth, int monitorHeight, int margin = BlurHoleMargin)
+    {
+        if (holes == null) return new();
+        var boxes = HolesIn(holes, monitorX, monitorY, monitorWidth, monitorHeight);
+        if (margin > 0) boxes = boxes.Select(b => (b.Left - margin, b.Top - margin, b.Right + margin, b.Bottom + margin)).ToList();
+        return Complement(boxes, monitorWidth, monitorHeight);
+    }
+
+    /// <summary>
+    /// The pixel boxes of a <paramref name="width"/> by <paramref name="height"/> area that no hole covers, as the fewest simple pieces a band sweep gives:
+    /// the area is cut into horizontal bands at every hole edge, each band keeps the gaps between the holes that cross it, and a gap that is the same in
+    /// the band above is joined to it. The boxes never overlap, never touch a hole and together fill exactly the rest. Holes are clipped to the area, and
+    /// empty ones (or ones wholly outside) are ignored.
+    /// </summary>
+    public static List<(int Left, int Top, int Right, int Bottom)> Complement(IEnumerable<(int Left, int Top, int Right, int Bottom)> holes, int width, int height)
+    {
+        var result = new List<(int Left, int Top, int Right, int Bottom)>();
+        if (width < 1 || height < 1) return result;
+        var clipped = new List<(int Left, int Top, int Right, int Bottom)>();
+        foreach (var h in holes)
+        {
+            var l = Math.Max(h.Left, 0); var t = Math.Max(h.Top, 0); var r = Math.Min(h.Right, width); var b = Math.Min(h.Bottom, height);
+            if (r > l && b > t) clipped.Add((l, t, r, b));
+        }
+        var edges = new SortedSet<int> { 0, height };
+        foreach (var h in clipped) { edges.Add(h.Top); edges.Add(h.Bottom); }
+        var ys = edges.ToList();
+        var previous = new List<int>();                    // indexes in result of the boxes that end at this band's top
+        for (var i = 0; i + 1 < ys.Count; i++)
+        {
+            int y0 = ys[i], y1 = ys[i + 1];
+            var spans = clipped.Where(h => h.Top <= y0 && h.Bottom >= y1).Select(h => (h.Left, h.Right)).OrderBy(s => s.Left).ToList();
+            var gaps = new List<(int, int)>();
+            var x = 0;
+            foreach (var (l, r) in spans)
+            {
+                if (l > x) gaps.Add((x, l));
+                x = Math.Max(x, r);
+            }
+            if (x < width) gaps.Add((x, width));
+            var current = new List<int>();
+            foreach (var (l, r) in gaps)
+            {
+                var join = previous.FindIndex(j => result[j].Left == l && result[j].Right == r);
+                if (join >= 0)
+                {
+                    var j = previous[join];
+                    result[j] = (l, result[j].Top, r, y1);
+                    current.Add(j);
+                }
+                else
+                {
+                    result.Add((l, y0, r, y1));
+                    current.Add(result.Count - 1);
+                }
+            }
+            previous = current;
+        }
+        return result;
     }
 
     /// <summary>The words under the style row, as the Mac has them for the blur amount.</summary>

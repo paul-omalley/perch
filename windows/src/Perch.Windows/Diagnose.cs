@@ -13,7 +13,7 @@ namespace Perch.Windows;
 /// <summary>A plain-text report of what Perch can see on this PC, for bring-up and bug reports. Reads only; changes nothing.</summary>
 internal static class Diagnose
 {
-    public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "2.8.4";
+    public static string Version => Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "2.8.5";
 
     public static string Build(PerchEngine? engine)
     {
