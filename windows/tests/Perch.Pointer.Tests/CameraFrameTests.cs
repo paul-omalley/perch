@@ -136,4 +136,124 @@ public class CameraFrameTests
         Assert.True(CameraFrameMath.UsesBt709(720));
         Assert.True(CameraFrameMath.UsesBt709(1080));
     }
+
+    private static byte[] Solid(int w, int h, byte b, byte g, byte r)
+    {
+        var a = new byte[w * h * 4];
+        for (var i = 0; i < w * h; i++) { a[i * 4] = b; a[i * 4 + 1] = g; a[i * 4 + 2] = r; a[i * 4 + 3] = 255; }
+        return a;
+    }
+
+    [Fact]
+    public void AnOrdinarySceneLooksPlausible()
+    {
+        var c = CameraFrameMath.CheckColour(Solid(64, 48, 88, 97, 110), 64, 48);
+        Assert.False(c.Suspect);
+        Assert.Equal((88, 97, 110), (c.MeanB, c.MeanG, c.MeanR));
+        Assert.Equal("colour check: mean B 88, G 97, R 110, chroma ok", c.Describe());
+        Assert.False(CameraFrameMath.CheckColour(Solid(64, 48, 90, 110, 160), 64, 48).Suspect);   // warm skin tones are not suspect
+    }
+
+    [Fact]
+    public void GreenAndMagentaPicturesAreSuspect()
+    {
+        Assert.True(CameraFrameMath.CheckColour(Solid(64, 48, 60, 200, 70), 64, 48).Suspect);      // green
+        Assert.True(CameraFrameMath.CheckColour(Solid(64, 48, 200, 60, 200), 64, 48).Suspect);     // pink / magenta
+        Assert.True(CameraFrameMath.CheckColour(Solid(64, 48, 200, 90, 80), 64, 48).Suspect);      // mostly blue
+        Assert.True(CameraFrameMath.CheckColour(Solid(64, 48, 40, 50, 200), 64, 48).Suspect);      // mostly red
+        Assert.Contains("suspect", CameraFrameMath.CheckColour(Solid(64, 48, 60, 200, 70), 64, 48).Describe());
+    }
+
+    [Fact]
+    public void BlackAndWhitePicturesAreSuspectAndGreyIsNot()
+    {
+        Assert.True(CameraFrameMath.CheckColour(Solid(32, 32, 0, 0, 0), 32, 32).Suspect);
+        Assert.True(CameraFrameMath.CheckColour(Solid(32, 32, 255, 255, 255), 32, 32).Suspect);
+        Assert.False(CameraFrameMath.CheckColour(Solid(32, 32, 128, 128, 128), 32, 32).Suspect);
+        Assert.True(CameraFrameMath.CheckColour(Array.Empty<byte>(), 0, 0).Suspect);
+    }
+
+    [Fact]
+    public void YuvReadAsBgraIsCaughtButTheRealConversionIsNot()
+    {
+        // A grey-ish NV12 picture (Y 120, U and V 128) is neutral when converted; its raw bytes read as BGRA are not a plausible picture.
+        const int w = 64, h = 48;
+        var nv12 = new byte[w * h * 3 / 2];
+        Array.Fill(nv12, (byte)120, 0, w * h);
+        Array.Fill(nv12, (byte)128, w * h, w * h / 2);
+        var good = new byte[w * h * 4];
+        CameraFrameMath.Nv12ToBgra(nv12, w, h, w, w * h, w, good, false);
+        Assert.False(CameraFrameMath.CheckColour(good, w, h).Suspect);
+        // The same picture with a green cast (U and V both low) is what the wrong reading looks like.
+        Array.Fill(nv12, (byte)16, w * h, w * h / 2);
+        CameraFrameMath.Nv12ToBgra(nv12, w, h, w, w * h, w, good, false);
+        Assert.True(CameraFrameMath.CheckColour(good, w, h).Suspect);
+    }
+
+    [Fact]
+    public void Nv12SizeWithStridesCountsPaddingOnBothPlanes()
+    {
+        Assert.Equal(1280L * 720 + 1280L * 360, CameraFrameMath.Nv12BytesWithStrides(720, 1280, 1280));
+        Assert.Equal(1344L * 720 + 1344L * 360, CameraFrameMath.Nv12BytesWithStrides(720, 1344, 1344));
+        Assert.Equal(4L * 3 + 4L * 2, CameraFrameMath.Nv12BytesWithStrides(3, 4, 4));
+    }
+
+    /// <summary>A smooth NV12 scene (warm gradient: brightness rises left to right and top to bottom, blue difference falls and red difference rises across) with the colour plane at <paramref name="uvOffset"/>.</summary>
+    private static byte[] Nv12Scene(int w, int h, int yStride, int uvOffset, int uvStride, int total)
+    {
+        var a = new byte[total];
+        for (var y = 0; y < h; y++)
+            for (var x = 0; x < w; x++) a[y * yStride + x] = (byte)(50 + x * 120 / w + y * 60 / h);
+        for (var y = 0; y < h / 2; y++)
+            for (var x = 0; x < w; x += 2)
+            {
+                a[uvOffset + y * uvStride + x] = (byte)(150 - x * 40 / w);
+                a[uvOffset + y * uvStride + x + 1] = (byte)(110 + x * 40 / w + y * 20 / (h / 2));
+            }
+        return a;
+    }
+
+    [Fact]
+    public void AFullFrameDescribedAsASmallerPictureIsReadAsTheFullFrame()
+    {
+        // The camera sends 1920x1080 NV12 (3110400 bytes, row length 1920) but Windows describes 1280x720 with the colour plane where a 720-row frame would put it.
+        var frame = Nv12Scene(1920, 1080, 1920, 1920 * 1080, 1920, 1920 * 1080 * 3 / 2);
+        var scores = CameraFrameMath.ScoreNv12(frame, 1280, 720, 1920, 1920 * 720, 1920);
+        Assert.Equal("C", scores[0].Candidate.Name);
+        Assert.Equal((1920, 1080), (scores[0].Candidate.Width, scores[0].Candidate.Height));
+        Assert.False(scores[0].Colour.Suspect);
+        Assert.InRange(scores[0].MeanU, 100, 160); Assert.InRange(scores[0].MeanV, 100, 160);
+        Assert.Contains(scores, sc => sc.Candidate.Name == "A" && sc.Score > scores[0].Score + 0.5);
+    }
+
+    [Fact]
+    public void ACorrectlyDescribedFrameKeepsItsDescription()
+    {
+        const int w = 1280, h = 720;
+        var frame = Nv12Scene(w, h, w, w * h, w, w * h * 3 / 2);
+        var scores = CameraFrameMath.ScoreNv12(frame, w, h, w, w * h, w);
+        Assert.Equal("A", scores[0].Candidate.Name);
+        Assert.False(scores[0].Colour.Suspect);
+        // A frame with row padding (1344 bytes a row, colour plane after 768 rows) is also read as described.
+        var padded = Nv12Scene(w, h, 1344, 1344 * 768, 1344, 1344 * 768 * 3 / 2);
+        Assert.Equal("A", CameraFrameMath.ScoreNv12(padded, w, h, 1344, 1344 * 768, 1344)[0].Candidate.Name);
+    }
+
+    [Fact]
+    public void ATightlyPackedFrameWithAWrongDescriptionIsReadPacked()
+    {
+        const int w = 1280, h = 720;
+        var frame = Nv12Scene(w, h, w, w * h, w, w * h * 3 / 2);
+        var scores = CameraFrameMath.ScoreNv12(frame, w, h, 2560, 2560 * 720, 2560);
+        Assert.Equal("B", scores[0].Candidate.Name);
+        Assert.False(scores[0].Colour.Suspect);
+    }
+
+    [Fact]
+    public void CandidatesNeverReadPastTheBuffer()
+    {
+        foreach (var c in CameraFrameMath.Nv12Candidates(1280, 720, 1920, 1920 * 720, 1920, 3110400))
+            Assert.True(c.Consumed <= 3110400, c.Name);
+        Assert.Empty(CameraFrameMath.Nv12Candidates(1280, 720, 1920, 1920 * 720, 1920, 1000));
+    }
 }
