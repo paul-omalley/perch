@@ -156,14 +156,14 @@ internal sealed class HomePage : PerchPage
 
             // attention
             var elecom = engine.ElecomStatus;
-            var wanted = new List<(SymbolRegular Symbol, string Text)>();
-            if (elecom.Contains("Mouse Assistant is running")) wanted.Add((SymbolRegular.Warning24, elecom));
+            var wanted = new List<(SymbolRegular Symbol, string Text, string? ActionTitle, Action? Action)>();
+            if (elecom.Contains("Mouse Assistant is running")) wanted.Add((SymbolRegular.Warning24, elecom, "Quit Mouse Assistant", Perch.Windows.Elecom.MouseAssistantControl.Quit));
             var attentionSignature = string.Join("\n", wanted.Select(w => w.Text));
             if (attentionCards.Tag as string != attentionSignature)
             {
                 attentionCards.Tag = attentionSignature;
                 attentionCards.Children.Clear();
-                foreach (var (symbol, text) in wanted) attentionCards.Children.Add(HomeUi.Attention(symbol, text));
+                foreach (var (symbol, text, actionTitle, action) in wanted) attentionCards.Children.Add(HomeUi.Attention(symbol, text, actionTitle, action));
             }
             var anyAttention = wanted.Count > 0 || notices!.Root.Visibility == Visibility.Visible;
             attentionHost.Visibility = anyAttention ? Visibility.Visible : Visibility.Collapsed;

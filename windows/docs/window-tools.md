@@ -59,6 +59,11 @@ loses what the Mac wrote.
   An item's place menu changes its screen and preset, or an exact place in percent, without capturing. Items can be moved up and down, and a workspace
   duplicated (new ids, name "Name copy"). Every edit changes only what it is about: order, title filters, launch and minimise settings stay, and the
   Mac's `mac` entry and any key this version does not know are kept. The tray's Workspaces submenu has "Edit workspaces..." to open the page.
+* **Per-app options on an item.** The "More" button on an item (the three dots) has *Only a window with a title...* (a box appears under the item: only a
+  window whose title has that text in it, in any case, counts as the item's window, so a run and "Update from open windows" pick the right Chrome
+  window; *Any window of the app* clears it, and a blank box is no rule, as on the Mac) and *Minimise it after placing* (a tick; the item's line then
+  ends "then minimised"). Core: `WorkspaceEdit.SetTitleContains` and `SetMinimised`. Check on a PC: with two Chrome windows, a title rule moves only the
+  matching one; a minimise tick leaves the window minimised after the run.
 * **Where.** Presenting hub, tiles Always On Top and Workspaces; tray menu: Workspaces submenu (click one to run it) and the Always On
   Top submenu.
 

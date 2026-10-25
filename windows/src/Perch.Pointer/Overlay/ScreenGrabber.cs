@@ -23,8 +23,39 @@ internal sealed class ScreenGrabber : IDisposable
     public int Width => width;
     public int Height => height;
 
-    /// <summary>Copy the rectangle (virtual desktop pixels). Returns false if Windows would not (and logs it once).</summary>
-    public bool Grab(int x, int y, int w, int h)
+    // The pointer, for a lens that shows it: where it is and what it looks like now.
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct CursorInfo { public int Size, Flags; public IntPtr Cursor; public int X, Y; }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct IconInfo { public bool IsIcon; public int HotspotX, HotspotY; public IntPtr Mask, Colour; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetCursorInfo(ref CursorInfo info);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetIconInfo(IntPtr icon, out IconInfo info);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool DrawIconEx(IntPtr dc, int x, int y, IntPtr icon, int width, int height, uint step, IntPtr brush, uint flags);
+    private const int CursorShowing = 1;
+    private const uint DiNormal = 3;
+
+    /// <summary>
+    /// Draw the pointer into the copy just made, at its place in the rectangle, at its own size. Nothing is drawn while the pointer is hidden (or has been
+    /// swapped for a clear one by Auto Hide Cursor). A failure leaves the copy as it was.
+    /// </summary>
+    private void DrawPointer(int x, int y)
+    {
+        var info = new CursorInfo { Size = System.Runtime.InteropServices.Marshal.SizeOf<CursorInfo>() };
+        if (!GetCursorInfo(ref info) || (info.Flags & CursorShowing) == 0 || info.Cursor == IntPtr.Zero) return;
+        var hotX = 0; var hotY = 0;
+        if (GetIconInfo(info.Cursor, out var icon))
+        {
+            hotX = icon.HotspotX; hotY = icon.HotspotY;
+            if (icon.Mask != IntPtr.Zero) PointerNative.DeleteObject(icon.Mask);
+            if (icon.Colour != IntPtr.Zero) PointerNative.DeleteObject(icon.Colour);
+        }
+        DrawIconEx(memDc, info.X - hotX - x, info.Y - hotY - y, info.Cursor, 0, 0, 0, IntPtr.Zero, DiNormal);
+    }
+
+    /// <summary>Copy the rectangle (virtual desktop pixels). Returns false if Windows would not (and logs it once). The pointer is drawn into the copy only if asked.</summary>
+    public bool Grab(int x, int y, int w, int h, bool withPointer = false)
     {
         if (w <= 0 || h <= 0 || w > 16384 || h > 16384) return false;
         try
@@ -38,6 +69,7 @@ internal sealed class ScreenGrabber : IDisposable
             if (dib == IntPtr.Zero || w != width || h != height) Allocate(w, h);
             if (dib == IntPtr.Zero) return false;
             if (!PointerNative.BitBlt(memDc, 0, 0, w, h, screenDc, x, y, PointerNative.SRCCOPY | PointerNative.CAPTUREBLT)) return false;
+            if (withPointer) { try { DrawPointer(x, y); } catch (Exception e) { Log.Warn("Could not draw the pointer into the lens: " + e.Message); } }
             Bitmap!.WritePixels(new Int32Rect(0, 0, w, h), bits, w * h * 4, w * 4);
             SourceX = x; SourceY = y;
             return true;

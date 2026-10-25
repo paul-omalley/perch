@@ -23,6 +23,49 @@ All the decisions (the activation gate, the toggle click detector, the gesture r
 maths, the smooth scroller, the whole effects flow and the gesture flow) live in `Perch.Pointer.Core`, ported from the Swift code
 with its tests. `Perch.Pointer` is thin glue: the hook filter, overlay windows, timers and pages.
 
+## Assigning the pointer actions (the action picker)
+
+The Buttons page's **Change...** opens the action picker. Under **Pointer & effects** it lists the five choices the Mac has, each with its own options
+(code: `Perch.Windows/Pages/ActionPickerWindow.cs` and `ActionPickerEditors.cs`; the pure part, `Perch.Pointer.Core/PointerActions.cs`, writes and reads
+the Mac's own shapes, so a binding made on either computer loads on the other):
+
+| Choice | Options | Stored as |
+|:--|:--|:--|
+| Highlighter / magnifier | When: Hold or Toggle | `kind: "effects"`, `mode` |
+| Slow pointer (sniper) | When; the shared slow speed, or its own speed (5 to 100 percent) | `kind: "pointerSpeed"`, `mode`, `speedFactor` (a fraction) |
+| Scroll mode (ball scrolls) | When | `kind: "scrollMode"`, `mode` |
+| Gesture button (swipe the ball)... | An action for Press without swiping and for each swipe (up, down, left, right); distance for a swipe (30 to 400 counts); hold the pointer still; show the trail | `kind: "gesture"`, `gesture: { threshold, freezePointer, showFeedback, actions }` |
+| Short press and long press... | A short press action, a long press action, and Hold for (0.2 to 1.5 s) | `kind: "press"`, `press: { longPressSeconds, actions }` |
+
+A new choice starts as a **Toggle**, as on the Mac. Each gesture and press row opens the picker again (nested: no gesture, press or macro inside, "Nothing" in place
+of "swallow the control"); an action inside is always stored as a toggle for the three mode choices, which is how the Mac does it. Directions left on "Nothing" are not
+stored. Fields this version does not know (an older file's `sequences`, for example) are kept. The Buttons list and the inspector word each binding as the Mac does
+("Highlighter / magnifier · Hold", "Gesture · 3 actions") with the Mac's hint line under it.
+
+**Keyboard shortcut.** The picker's Keyboard shortcut choice has a recorder: click it and press the keys (Ctrl, Alt, Shift or Win with a key; a lone key such
+as F5 is fine). It is stored as the text the planner runs (`ctrl+alt+t`, in `Target`), and shown as "Ctrl + Alt + T". Windows keeps some combinations for itself
+(Win+L, Ctrl+Alt+Delete, Alt+Tab) so they never reach the box: type those in the text box under it. A shortcut a person recorded on a Mac (a key code and
+modifier names, no `Target`) now runs here: Command acts as Ctrl (so Command+C is Ctrl+C), Option is Alt, Shift is Shift, and Control is Ctrl unless
+Command is also held (then it is the Windows key). Fn is ignored, and a key Windows has no match for (the `MacKeyMap` table) stays "not on Windows" with the reason. The
+picker opens such a binding with the translated keys filled in; saving it stores the Windows text. Code: `Perch.Core/Actions/ChordText.cs` (`MacShortcuts`, with
+its key table set by `PointerKinds.Register`) and `ActionPlanner.PlanShortcut`.
+
+## Per-app profiles
+
+The Buttons page's **In app** row lists "Any app" and every app that has a profile, by name. **Add app...** opens a list of the running programs that have a window
+(named as the program names itself, from its file description) with **Browse for a program...** (an Open dialog that starts in the Start menu; a shortcut gives its
+program) and a box to type a file name such as `chrome.exe`. The new profile starts empty (the app inherits everything) and stays in the list. **Use the app in front**
+adds the program that was in front. **Remove profile** takes the chosen app's profile away for every mouse, at once, with an Undo toast that brings back every button it had.
+Profiles are keyed by the program's file name in lower case (`AppProfiles` in `Perch.Pointer.Core`), so they do not carry across to a Mac (which keys by bundle id).
+
+## Focus Dim: Dim, Blur, Dim and blur
+
+The Focus Dim section of Hide Desktop and Focus Dim has **What it does to the rest** (Dim, Blur, Dim and blur) and, for the two blur styles, **Blur amount** (1 to 30). Blur
+is a frosted layer made with Windows's own blur-behind (`SetWindowCompositionAttribute`, acrylic where Windows has it, the plain blur-behind otherwise) on an ordinary,
+click-through window under the dimming one, cut with a window region so the bright windows and the taskbar are never frosted (`Perch.Pointer/Presenting/DimBlur.cs`;
+the choices are in `Perch.Pointer.Core/FocusDimLook.cs`). Windows has one blur strength, so the amount sets how much of the frosted layer shows (a quarter to all of it)
+rather than a radius. If Windows refuses the blur Focus Dim dims only, and says so once in the log ("Windows would not blur the screen here"). Never run on a PC: see the checks below.
+
 ## What it stores
 
 Everything is in the shared `config.json`, in the Mac's exact shapes (see `Config.swift`, `DeviceSettings.swift`):
@@ -59,25 +102,34 @@ turns every mode off at once).
    should build with no red notice, in light and dark. Run `Perch.exe --selftest-ui` and check there are no FAIL lines for
    `pointer.pointer` or `pointer.effects`.
 2. **Mac bindings load.** Copy a Mac `config.json` with an `effects`, `scrollMode`, `pointerSpeed` and `gesture` binding. On the
-   Buttons page they should say what they do and not "not on Windows yet".
+   Buttons page they should say what they do ("Highlighter / magnifier · Hold", "Gesture · 3 actions") and not "not on Windows yet". Choose
+   Change... on one: the picker opens on the right choice with the same options (hold or toggle, speed, swipe actions) filled in. Press Cancel and
+   check the binding is unchanged.
 3. **Slow pointer.** On the Pointer page press "Try it for 15 seconds". The pointer should slow to the set percentage, tiny
    movements should still move it (no sticking), and it should stop at screen edges and move across a second monitor. After 15 s
-   (or pressing again) it should be normal. Then bind a button to Slow pointer, hold, and check it slows only while held; try toggle.
-4. **Scroll mode.** Bind a button to Scroll mode (hold). Open a long web page. Hold the button and roll the ball: the page scrolls,
+   (or pressing again) it should be normal. Then on the Buttons page choose a button, Change..., **Pointer & effects > Slow pointer (sniper)**: set
+   When to Hold, leave "Use the shared slow speed" on, Save. Hold the button and check it slows only while held. Change it again, switch the shared
+   speed off, drag "Speed for this control" to 10 percent and Save: it should be slower than before. Try Toggle.
+4. **Scroll mode.** Change a button to **Scroll mode (ball scrolls)** (Hold). Open a long web page. Hold the button and roll the ball: the page scrolls,
    the pointer does not move, and on release the pointer is exactly where it was with no jump. Check up/down and sideways
-   (a wide sheet), the speed slider, the invert toggles, and "lock to one direction". Try toggle mode too. Check slow rolls still
-   scroll (no dead zone). If a program ignores the small steps (some old apps), note which.
+   (a wide sheet), the speed slider, the invert toggles, and "lock to one direction" (those are on the Pointer page). Check slow rolls still
+   scroll (no dead zone). If a program ignores the small steps (some old apps), note which. Try Toggle mode too.
 5. **Spotlight and magnifier.** (The Effects page's Spotlight is the dimming effect of a held button; it is not Find my pointer.) On the Effects page press "Preview spotlight" then "Preview magnifier" (3 seconds each, following
-   the pointer). Check the hole is round and sized by the slider, the dim and colour change, and the rim colour changes. Bind a button
-   to Effects (hold): press and release quickly (nothing shows), press and move (the effect appears and the pointer freezes), release
+   the pointer). Check the hole is round and sized by the slider, the dim and colour change, and the rim colour changes. Change a button to
+   **Highlighter / magnifier** (Hold): press and release quickly (nothing shows), press and move (the effect appears and the pointer freezes), release
    (fades). Double press cycles. Try "The pointer moves, the effect follows", "Keep the effect after releasing" (a click, a key such as
    Esc, or moving the pointer takes it away), "Centre the pointer", "Confine to the screen", and a second monitor with a different
    scale (150 percent next to 100 percent).
 6. **Live magnifier.** With Live on, scroll a page or play a video under the lens: the lens should update at the chosen frame rate
-   and follow the pointer smoothly, and must not show a picture of itself. If it does, turn Live off (snapshot) and tell me.
-7. **Gestures.** Bind a button to a gesture with, say, up = Task View and tap = Back. Hold and roll the ball up: a trail and a label
-   appear, release runs it. A diagonal says Cancelled and does nothing. Turn feedback off and check it runs as soon as the swipe is
-   long enough. Make sure a plain tap runs the tap action and holding without moving does nothing.
+   and follow the pointer smoothly, and must not show a picture of itself. If it does, turn Live off (snapshot) and tell me. Then switch on
+   **Show the pointer inside the lens** (it appears under Live): the arrow should be drawn in the lens, magnified with the picture, and sit where the real
+   pointer is. It is a live-lens option only, as on the Mac. On the cursor ring's magnifier, check the new Small, Medium and Large lens size presets
+   set the Lens size slider to 200, 310 and 440.
+7. **Gestures.** Change a button to **Gesture button (swipe the ball)...**. Set the Up swipe to Task View and Press without swiping to Back (each row has
+   Choose... which opens the picker again; a gesture cannot hold another gesture, a press or a macro). Save. Hold the button and roll the ball up: a
+   trail and a label appear, release runs it. A diagonal says Cancelled and does nothing. Turn "Show the trail" off and check it runs as soon as the swipe is
+   long enough. Make sure a plain tap runs the tap action and holding without moving does nothing. Then try **Short press and long press...**: short
+   press = Back, long press = Slow pointer; check a quick press goes back and holding for the set time (Hold for, 0.2 to 1.5 s) slows the pointer.
 8. **Smooth scrolling.** On a plain wheel mouse switch it on (it should start as Smooth and look clearly eased), scroll a page, and
    try the presets (Off, Subtle, Smooth, Silky) and then Glide, Distance and Acceleration with the "try" list. One notch should
    glide and settle; several quick notches should go further and faster; turning back should stop it at once. If an app scrolls
@@ -126,3 +178,16 @@ The pointer tools were written and unit tested (the settings, the wrap and map m
 
 Each of these pages shows a drawing under it that follows the settings: the cursor ring (the Cursor ring part of Effects: the real ring code and springs, pressing by itself every few seconds), Find my pointer (a sample screen, the circle sized as on a 900 point screen, and the chosen darkness), Keystrokes (the real key caps), Mirror (a sample picture of a person and a lamp through the real brightness, contrast and colour code, in the chosen shape, proportions, border, shadow, opacity and flip) and the Draw pen (a pen stroke at its real width and a highlighter stroke at its strength). Every row Search can find carries an anchor (`.Anchor("ring.size")`); Effects opens the right part for a ring or magnifier setting before scrolling to it.
 Check on a PC: the previews change as sliders move and never leave a timer running after leaving the page; Search from Home to "ring size" opens Effects at the Cursor ring part with the row lit; Pointer tools' dock is not covered by the page's last row when the window is short.
+
+## Things to check on a PC (the pointer actions, profiles, Focus Dim blur)
+
+* **Picker.** Every choice under Pointer & effects opens its options; Save then Change... again shows the same options; the window scrolls when a gesture is chosen on a short screen;
+  the shortcut recorder takes Ctrl+Shift+T (shown "Ctrl + Shift + T"), refuses a lone Shift, and Esc cancels the recording.
+* **Mac bindings.** A Mac config with `command` + C shortcut (key code 8) runs Ctrl+C on a button; the Buttons list says "Shortcut ctrl+c".
+* **Profiles.** Add app lists only programs with a visible window, in name order, without the ones that already have a profile; Remove profile then Undo brings the profile and its buttons back, and the
+  In app row goes back to it.
+* **Focus Dim blur.** With Blur or Dim and blur: the screen outside the active window should be frosted (not black, not clear), the bright window and the taskbar sharp, and following focus should move the cut without a
+  flash. This is the least certain code here: a non-layered WPF window with the blur accent and a window region has never been run. If the screen goes black or stays clear, switch the style to Dim and send the log lines
+  that start "Focus Dim". The blur amount works through the window's alpha; if Windows ignores it the blur shows in full at every amount.
+* **Lens.** Show the pointer inside the lens: the arrow appears magnified and in the right place, also over a text cursor and a busy cursor (it uses the cursor Windows reports now).
+

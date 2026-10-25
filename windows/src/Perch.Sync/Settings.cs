@@ -20,6 +20,8 @@ internal sealed class BackupSettings
     public string? FolderPath { get; set; }
     public bool Automatic { get; set; }
     public int Keep { get; set; } = 14;
+    /// <summary>Whether keyboard macros go into a backup, sealed with a passphrase (the Mac's "include keyboard macros"). Off until chosen: macros can hold passwords.</summary>
+    public bool IncludeMacros { get; set; }
 }
 
 /// <summary>The names the Mac uses for its Keychain items, so the two stay recognisable.</summary>

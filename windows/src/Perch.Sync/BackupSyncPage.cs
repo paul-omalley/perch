@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using Perch.Core.Config;
+using Perch.Keyboards.Core;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
@@ -54,6 +55,8 @@ internal sealed class BackupSyncPage : PerchPage
         private bool editingConnection; private string address = "", user = "", headers = "", password = "";
         private WebDavClient.TestReport? report; private bool testing;
         private readonly Dictionary<string, SyncChoice> picks = new();
+        private readonly HashSet<string> showingChanges = new(), applyingKeyboards = new();
+        private readonly Dictionary<string, RestoreReport> waitingResults = new();
         private bool disposed, renderPending;
 
         public View(SyncServices services)
@@ -94,6 +97,7 @@ internal sealed class BackupSyncPage : PerchPage
             body.Children.Clear();
             body.Children.Add(Ui.PageHeader("Backup & Sync", "Back up to a file, and keep your PCs and Macs matching."));
             body.Children.Add(Section("status", Banner));
+            if (s.Applier.Pending.Items.Count > 0) body.Children.Add(Section("keyboards waiting", WaitingKeyboards));
             body.Children.Add(Section("backup", BackupSection));
             if (inspection != null) body.Children.Add(Section("restore", RestorePanel));
             body.Children.Add(Section("recent backups", RecentBackups));
@@ -120,6 +124,76 @@ internal sealed class BackupSyncPage : PerchPage
             return Ui.Card(Ui.Stack(6, Ui.Text(headline, 20, FontWeights.SemiBold), Ui.Text(subline, 13, null, secondary: true), Ui.Chip(chip, tone))).WithMargin(0, 0, 0, 18);
         }
 
+        // ---- keyboards that arrived
+
+        private UIElement WaitingKeyboards()
+        {
+            var panel = new StackPanel { Margin = new Thickness(0, 0, 0, 18) };
+            panel.Children.Add(Heading("Keyboards waiting for you"));
+            panel.Children.Add(Ui.Caption("Perch never changes a keyboard by itself. These settings arrived from a backup or another machine. Apply them when you are ready (the keyboard must be plugged in by cable and unlocked), or keep what the keyboard has.").WithMargin(2, 0, 0, 8));
+            foreach (var (kind, item) in s.Applier.Pending.Items) panel.Children.Add(WaitingRow(kind, item));
+            return panel;
+        }
+
+        private UIElement WaitingRow(string kind, PendingKeyboard item)
+        {
+            var working = applyingKeyboards.Contains(kind);
+            var connected = s.History.KeyboardConnected(kind);
+            var inner = new StackPanel();
+            var shown = showingChanges.Contains(kind);
+            var title = Ui.Stack(2, Ui.Text(item.Name, 14, FontWeights.SemiBold),
+                Ui.Caption($"From {item.Source} · {Friendly.Ago(item.Date)}" + (item.HasMacros ? " · includes macros" : "")));
+            var see = Button(shown ? "Hide changes" : "See changes", () => { if (shown) showingChanges.Remove(kind); else showingChanges.Add(kind); Render(); });
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            Grid.SetColumn(title, 0); Grid.SetColumn(see, 1); see.VerticalAlignment = VerticalAlignment.Center;
+            head.Children.Add(title); head.Children.Add(see);
+            inner.Children.Add(head);
+            if (shown)
+            {
+                var list = s.Applier.WaitingChanges(kind);
+                if (list.Count == 0) inner.Children.Add(Ui.Caption("Nothing readable to compare (the keyboard has not been read here yet, or the settings match).").WithMargin(0, 6, 0, 0));
+                foreach (var change in list.Take(12)) inner.Children.Add(Ui.Caption($"{change.Area}: {change.Text}").WithMargin(0, 3, 0, 0));
+                if (list.Count > 12) inner.Children.Add(Ui.Caption($"...and {list.Count - 12} more").WithMargin(0, 3, 0, 0));
+            }
+            var apply = Button(working ? "Applying..." : "Apply to keyboard", () => ApplyWaiting(kind, item), SymbolRegular.Keyboard24, accent: true);
+            apply.IsEnabled = !working && connected;
+            var keep = Button("Keep keyboard as it is", () => { s.Applier.KeepKeyboard(kind); waitingResults.Remove(kind); s.Sync.ConfigChanged(); Render(); });
+            keep.IsEnabled = !working;
+            inner.Children.Add(Ui.Horizontal(apply, keep).WithMargin(0, 10, 0, 0));
+            if (!connected) inner.Children.Add(Ui.Caption("This keyboard is not on a cable now. Plug it in to apply these settings.").WithMargin(0, 6, 0, 0));
+            if (waitingResults.TryGetValue(kind, out var result))
+            {
+                inner.Children.Add(Ui.Notice(result.Summary, result.Clean ? StatusTone.Good : StatusTone.Warning).WithMargin(0, 8, 0, 0));
+                foreach (var c in result.Remaining.Take(12)) inner.Children.Add(Ui.Caption($"{c.Area}: {c.Text}"));
+            }
+            return Ui.Card(inner).WithMargin(0, 0, 0, 8);
+        }
+
+        private void ApplyWaiting(string kind, PendingKeyboard item)
+        {
+            var count = s.Applier.WaitingChanges(kind).Count;
+            var what = count > 0 ? $"This changes {count} {(count == 1 ? "setting" : "settings")} on {item.Name}." : $"This puts {item.Name} back the way {item.Source} had it.";
+            if (!Dialogs.Confirm($"Apply these settings to {item.Name}?",
+                    what + "\n\nPerch saves how the keyboard is now first (so you can undo this from its History page), writes only what differs, never anything that restarts or erases the keyboard, reads each change back, then reads the whole keyboard again to check. The keyboard has to be unlocked."
+                    + (item.HasMacros ? " Its macros are replaced too." : "")))
+                return;
+            applyingKeyboards.Add(kind); waitingResults.Remove(kind); Render();
+            _ = RunApply(kind, item);
+        }
+
+        private async Task RunApply(string kind, PendingKeyboard item)
+        {
+            RestoreReport report;
+            try { report = await s.Applier.ApplyWaitingAsync(kind).ConfigureAwait(true); }
+            catch (Exception e) { report = RestoreReport.Failed("That did not work: " + e.Message); }
+            applyingKeyboards.Remove(kind);
+            waitingResults[kind] = report;
+            if (report.Clean) s.Sync.ConfigChanged();                // what the keyboard holds now is what syncs
+            if (!disposed) Render();
+        }
+
         // ---- backup
 
         private UIElement BackupSection()
@@ -132,7 +206,10 @@ internal sealed class BackupSyncPage : PerchPage
             folderButtons.Children.Add(Button("Show", () => Dialogs.Reveal(b.Folder)));
             ((Wpf.Ui.Controls.Button)folderButtons.Children[^1]).IsEnabled = b.FolderExists;
             rows.Add(Ui.Row("Backup folder", b.Folder + (b.FolderExists ? "" : "  (it will be made when you back up)"), folderButtons));
-            rows.Add(PassphraseRow());
+            rows.Add(Ui.ToggleRow("Include keyboard macros in Perch backups, sealed with a passphrase",
+                b.Settings.IncludeMacros ? "Macros from keyboards Perch has read go into the backup inside a passphrase-protected section; everything else stays plain, readable JSON. Keyboards are read when you open one of their pages." : "Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)",
+                b.Settings.IncludeMacros, on => { b.SetIncludeMacros(on); Render(); }));
+            if (b.Settings.IncludeMacros || b.HasSavedPassphrase) rows.Add(PassphraseRow());
             rows.Add(Ui.Row("Back up now", "Writes one .perch file: plain, readable JSON that the Mac app can open too.", Ui.Horizontal(
                 Working.Button("Back up now", () => { PageSupport.Guard(BackUpNow)(); return Task.CompletedTask; }, SymbolRegular.ArrowDownload24, accent: true),
                 Button("Restore from file...", ChooseRestoreFile, SymbolRegular.ArrowUndo24))));
@@ -144,7 +221,7 @@ internal sealed class BackupSyncPage : PerchPage
                 rows.Add(Ui.ComboRow("Keep the latest automatic backups", null, keeps, idx < 0 ? 2 : idx, k => $"{k} backups", k => b.SetKeep(k)));
             }
             var section = new StackPanel();
-            section.Children.Add(Ui.Section("Backup", "Everything that sync carries, in one file you keep. Macros are only ever included when a passphrase seals them.", rows.ToArray()));
+            section.Children.Add(Ui.Section("Backup", "Everything that sync carries, in one file you keep: your settings, and each keyboard's keys, knobs and lighting as Perch last read them. Macros are only ever included when a passphrase seals them.", rows.ToArray()));
             if (b.LastError != null) section.Children.Add(Ui.Notice(b.LastError, StatusTone.Warning));
             return section;
         }
@@ -164,7 +241,7 @@ internal sealed class BackupSyncPage : PerchPage
                 passphraseDraft = ""; changingPassphrase = false; Render();
             }).WithMargin(8, 0, 0, 0));
             if (changingPassphrase) controls.Children.Add(Button("Cancel", () => { passphraseDraft = ""; changingPassphrase = false; Render(); }));
-            return Ui.Row("Passphrase for sealed macros", "Windows Perch does not read keyboard macros, so backups made here carry none. A passphrase lets this PC check the sealed macros in a Mac backup, and seals any a keyboard feature supplies.", controls);
+            return Ui.Row("Passphrase for sealed macros", "Seals the macros of keyboards Perch has read, and opens the sealed macros in a backup from a Mac. Write it down: without it a sealed backup cannot be read.", controls);
         }
 
         private void ChooseFolder()
@@ -225,7 +302,9 @@ internal sealed class BackupSyncPage : PerchPage
                     line.Children.Add(Ui.Text($"{ConfigItems.Title(entry.Key, DeviceKinds.Title)}  ({entry.Kind.ToString().ToLowerInvariant()})", 13));
                     foreach (var d in entry.Details.Take(6)) line.Children.Add(Ui.Caption($"{d.Area}: {d.Text}"));
                     if (entry.Details.Count > 6) line.Children.Add(Ui.Caption($"...and {entry.Details.Count - 6} more"));
-                    if (!ConfigItems.IsNative(entry.Key)) line.Children.Add(Ui.Caption("This PC cannot use this one. It is kept aside untouched, so syncing never loses it."));
+                    if (KeyboardItems.Is(entry.Key)) line.Children.Add(Ui.Caption("A keyboard is never changed by a restore. This is set aside under Keyboards waiting for you, and you apply it to the keyboard yourself."));
+                    else if (RegistryItems.Is(entry.Key)) line.Children.Add(Ui.Caption("A device's name. It is applied to a mouse this PC knows, and kept for the others."));
+                    else if (!ConfigItems.IsNative(entry.Key)) line.Children.Add(Ui.Caption("This PC cannot use this one. It is kept aside untouched, so syncing never loses it."));
                     inner.Children.Add(line);
                 }
                 if (preview.Entries.Count > 60) inner.Children.Add(Ui.Caption($"...and {preview.Entries.Count - 60} more items"));
@@ -237,8 +316,8 @@ internal sealed class BackupSyncPage : PerchPage
                 var pass = new System.Windows.Controls.PasswordBox { Width = 220, Password = restorePassphrase };
                 pass.PasswordChanged += (_, _) => restorePassphrase = pass.Password;
                 panel.Children.Add(Ui.Row("Sealed macros", access == BackupService.MacroAccess.OpenedWithSavedPassphrase
-                    ? "This backup has sealed macros. The passphrase saved on this PC opens them. Windows Perch cannot put macros onto a keyboard, so they are not applied here."
-                    : "This backup has sealed macros. Windows Perch cannot put macros onto a keyboard; type the passphrase only if you want to check it.", pass).WithMargin(0, 10, 0, 0));
+                    ? "This backup has sealed macros. The passphrase saved on this PC opens them. They wait with their keyboard (under Keyboards waiting for you); nothing is put on a keyboard until you apply it."
+                    : "This backup has sealed macros. Type the passphrase to open them: they then wait with their keyboard, encrypted for your Windows account, until you apply it. Leave it blank to restore without them.", pass).WithMargin(0, 10, 0, 0));
             }
             panel.Children.Add(Ui.Caption("Your current settings are saved first (a whole copy, and each device's History), so a restore can be undone.").WithMargin(2, 10, 0, 8));
             if (restoreNote != null)
@@ -262,7 +341,9 @@ internal sealed class BackupSyncPage : PerchPage
                 "Your current settings are saved first, so you can undo it. Nothing is written to any device by this.")) return;
             var (applied, macroSets) = s.Backup.Restore(ins, string.IsNullOrEmpty(restorePassphrase) ? null : restorePassphrase);
             restoreNote = (applied.SettingsChanged ? "Restored." : "Nothing needed changing.") + (applied.ForeignItems > 0 ? $" {applied.ForeignItems} item{(applied.ForeignItems == 1 ? "" : "s")} from a Mac were kept aside." : "") +
-                          (macroSets > 0 ? $" The passphrase opened the macros for {macroSets} keyboard{(macroSets == 1 ? "" : "s")}; they were not applied." : "");
+                          (applied.NamesApplied > 0 ? $" {applied.NamesApplied} device name{(applied.NamesApplied == 1 ? "" : "s")} updated." : "") +
+                          (applied.Waiting.Count > 0 ? $" {applied.Waiting.Count} keyboard{(applied.Waiting.Count == 1 ? " is" : "s are")} waiting for you to apply." : "") +
+                          (macroSets > 0 ? $" The passphrase opened the macros for {macroSets} keyboard{(macroSets == 1 ? "" : "s")}; they wait with {(macroSets == 1 ? "it" : "them")}." : "");
             restoreUndo = applied.SettingsChanged ? applied.SafetyCopy : null;
             Render();
         }
@@ -440,8 +521,9 @@ internal sealed class BackupSyncPage : PerchPage
             var lines = new[]
             {
                 "Travels: your button actions, effects, per-app profiles and each device's settings. They use the same names as the Mac, so the same files work on both.",
-                "Stays on each machine: macros (unless sealed in a backup), photos and pin positions, permissions, start-up choice, window positions, battery and key-use history, History snapshots, and the sync password.",
-                "Keyboards are never written to by sync or restore. A Mac's keyboard and device-name settings are carried along untouched, so syncing from here never deletes them.",
+                "Stays on each machine: keyboard macros (unless sealed in a backup), photos and pin positions, permissions, start-up choice, window positions, battery and key-use history, History snapshots, and the sync password.",
+                "Keyboards: each keyboard's keys, knobs, layout choices, lighting and settings (and a Keychron's extras and a Vial-RMK keyboard's native key actions) travel as Perch last read them. They are never written to a keyboard by sync or restore: what arrives waits under Keyboards waiting for you until you apply it.",
+                "Device names: a mouse another machine has named shows that name here too, and a name you give one that another machine already has goes back to it.",
                 "Use the same version of Perch on every machine. The backup and sync files are plain JSON, so another app could read them one day.",
             };
             var expander = new Expander { Header = "What is backed up and synced", Content = Ui.Stack(8, lines.Select(l => (UIElement)Ui.Text(l, 13, null, secondary: true)).ToArray()).WithMargin(4, 6, 4, 6), Margin = new Thickness(0, 0, 0, 12) };

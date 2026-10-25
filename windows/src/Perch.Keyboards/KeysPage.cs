@@ -140,6 +140,7 @@ internal sealed class KeysPage : BoardPage
         if ((Board.Definition.Labels).Count > 0 && Board.LayoutOptions.Count == Board.Definition.Labels.Count) parts.Add(LayoutOptionsSection());
         parts.Add(BackupSection());
         parts.Add(SavedLayoutsSection());
+        parts.Add(CardPictureSection());
 
         return Ui.ScrollPage(header, parts.ToArray());
     }
@@ -502,6 +503,27 @@ internal sealed class KeysPage : BoardPage
             confirmed = true;
         }
         Board.ApplyLayout(preview, confirmed, (result, ok) => SetMessage(result, ok ? StatusTone.Good : StatusTone.Bad));
+    }
+
+    // ---- the picture on this keyboard's card
+
+    private UIElement CardPictureSection()
+    {
+        var dataDir = Board.DataDir;
+        var has = KeyboardPhotos.Has(dataDir, Board.VendorId, Board.ProductId);
+        var choose = Ui.ButtonFor("Choose photo...", ChoosePhoto, SymbolRegular.Image24);
+        var drawing = Ui.ButtonFor("Use the drawing instead", () => { KeyboardPhotos.Remove(dataDir, Board.VendorId, Board.ProductId); SetMessage("The card shows Perch's drawing of the keys again.", StatusTone.Info); }, SymbolRegular.Keyboard24);
+        drawing.IsEnabled = has;
+        return Ui.Section("Card picture", "A photo of your keyboard for its card on Home (ideally from above, on a plain background). Perch keeps it on this PC only and uses it as it is; the Mac app also cuts the board out of its background. Without a photo the card shows a drawing of the keys.",
+            Stacked("Picture on Home", has ? "A photo is in use." : "Perch's drawing of the keys is in use.", choose, drawing));
+    }
+
+    private void ChoosePhoto()
+    {
+        var dialog = new OpenFileDialog { Filter = "Pictures (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff|All files (*.*)|*.*", Title = "Choose a photo of your keyboard" };
+        if (dialog.ShowDialog() != true) return;
+        var problem = KeyboardPhotos.Choose(Board.DataDir, Board.VendorId, Board.ProductId, dialog.FileName);
+        SetMessage(problem ?? "That photo is on the keyboard's card now.", problem == null ? StatusTone.Good : StatusTone.Bad);
     }
 
     // ---- saved layouts

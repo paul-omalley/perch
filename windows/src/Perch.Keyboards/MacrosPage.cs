@@ -66,7 +66,14 @@ internal sealed class MacrosPage : BoardPage
         if (root != null) { root.PreviewKeyDown -= OnKeyDown; root.PreviewKeyUp -= OnKeyUp; root.IsKeyboardFocusWithinChanged -= OnFocusChanged; root = null; }
     }
 
-    protected override bool NeedsRedraw(BoardChange change) => change is BoardChange.Loaded or BoardChange.Problem or BoardChange.Macros or BoardChange.Keys or BoardChange.Note;
+    private bool lockShown;
+
+    protected override bool NeedsRedraw(BoardChange change)
+    {
+        // A Vial keyboard's lock state is read every few seconds: only a change in it is worth drawing the page again for (never while a step is being typed).
+        if (change == BoardChange.Vial) { RefreshStatus(); return (Board.LockRefusal != null) != lockShown && !recording; }
+        return change is BoardChange.Loaded or BoardChange.Problem or BoardChange.Macros or BoardChange.Keys or BoardChange.Note;
+    }
 
     private bool Dirty => !MacroAction.ListsEqual(drafts.Select(m => (IReadOnlyList<MacroAction>)m).ToList(), Board.Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList());
 
@@ -101,6 +108,10 @@ internal sealed class MacrosPage : BoardPage
             return Ui.ScrollPage(header, parts.ToArray());
         }
         if (state.WriteBlockedReason != null) parts.Add(Ui.Notice(state.WriteBlockedReason + " The macros are shown, but nothing can be changed.", StatusTone.Warning));
+        else if (Board.MacroEditingBlock is { } blocked) parts.Add(Ui.Notice(blocked, StatusTone.Warning));
+        lockShown = Board.LockRefusal != null;
+        if (lockShown && state.WriteBlockedReason == null && Board.MacroEditingBlock == null)
+            parts.Add(Ui.Notice(Board.LockRefusal + " The macros are shown, but nothing can be saved until then.", StatusTone.Info));
         SyncDrafts();
         selected = Math.Clamp(selected, 0, drafts.Count - 1);
 
@@ -380,7 +391,7 @@ internal sealed class MacrosPage : BoardPage
     /// <summary>After an edit that does not redraw the page (typing in a text step): bring the buttons and the memory bar up to date.</summary>
     private void RefreshStatus()
     {
-        if (saveButton != null) saveButton.IsEnabled = Dirty && Fits() && !Board.MacrosSaving;
+        if (saveButton != null) saveButton.IsEnabled = Dirty && Fits() && !Board.MacrosSaving && Board.MacroEditingBlock == null && Board.LockRefusal == null && Board.State?.WriteBlockedReason == null;
         if (revertButton != null) revertButton.IsEnabled = Dirty;
         if (memoryBar != null && memoryText != null)
         {

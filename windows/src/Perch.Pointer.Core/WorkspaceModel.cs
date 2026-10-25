@@ -444,6 +444,17 @@ public static class WorkspaceEdit
         return true;
     }
 
+    /// <summary>
+    /// Only a window whose title has this text in it (any case) counts as the item's window. Blank text is no rule at all, as on the Mac, so the item
+    /// matches any window of its program again.
+    /// </summary>
+    public static bool SetTitleContains(Workspace w, int index, string? text)
+    {
+        if (index < 0 || index >= w.Items.Count) return false;
+        w.Items[index].TitleContains = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        return true;
+    }
+
     public static bool SetMinimised(Workspace w, int index, bool minimised)
     {
         if (index < 0 || index >= w.Items.Count) return false;

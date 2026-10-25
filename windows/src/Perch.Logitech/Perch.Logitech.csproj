@@ -13,5 +13,7 @@
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
     <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
     <ProjectReference Include="..\Perch.Logitech.Core\Perch.Logitech.Core.csproj" />
+    <!-- Only for BatteryStores: a battery reading is noted in the same file Health reads (pure code, no UI). -->
+    <ProjectReference Include="..\Perch.Sync.Core\Perch.Sync.Core.csproj" />
   </ItemGroup>
 </Project>

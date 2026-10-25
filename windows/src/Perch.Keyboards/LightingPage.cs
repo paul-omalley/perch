@@ -304,7 +304,7 @@ internal sealed class LightingPage : BoardPage
         else if (Board.Firmware?.Standard is { } standard) rows.Add(Ui.Row("Firmware", null, Ui.Text("v" + standard, 13, secondary: true)));
         if (Board.Keychron?.Chip is { } chip) rows.Add(Ui.Row("Chip", null, Ui.Text(chip, 13, secondary: true)));
         rows.Add(Ui.Row("Definition", "Where Perch got this keyboard's key layout and menus.", Ui.Text(Board.DefinitionSource, 13, secondary: true)));
-        var note = "Perch for Windows does not flash firmware. Use the maker's own updater for that; it puts the keyboard into update mode itself.";
+        var note = "The Firmware page has the rest: what the keyboard runs and whether a firmware file is newer. Perch for Windows does not write firmware: use the maker's own updater for that.";
         var section = new StackPanel();
         section.Children.Add(Ui.Section("About this keyboard", note, rows.ToArray()));
         if (Board.VendorId == 0x4F57)

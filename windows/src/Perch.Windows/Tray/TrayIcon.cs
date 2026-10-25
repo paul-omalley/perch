@@ -5,6 +5,8 @@ using Perch.Windows.Engine;
 using WF = System.Windows.Forms;
 using GDI = System.Drawing;
 using Perch.Windows.Shell;
+using System.Diagnostics;
+using Perch.Windows.Pages;
 
 namespace Perch.Windows.Tray;
 
@@ -12,6 +14,8 @@ namespace Perch.Windows.Tray;
 internal sealed class TrayIcon : IDisposable
 {
     private readonly PerchEngine engine;
+    private readonly FeatureHost features;
+    private readonly WF.ContextMenuStrip menu;
     private readonly WF.NotifyIcon icon;
     private readonly WF.Timer awakeWatch = new() { Interval = 1000 };
     private bool lastAwake, lastLight; private TrayAwakeStyle lastStyle; private TrayPicture lastPicture; private int lastSize;
@@ -20,6 +24,10 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem elecomItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem appItem = new() { Enabled = false };
     private readonly WF.ToolStripMenuItem pauseItem = new("Pause Perch");
+    private readonly WF.ToolStripMenuItem stopMacrosItem = new("Stop all macros");
+    // The lines for connected devices and what needs attention sit above this separator; they are rebuilt each time the menu opens (the Mac's menuNeedsUpdate).
+    private readonly WF.ToolStripSeparator devicesEnd = new();
+    private readonly List<WF.ToolStripItem> deviceItems = new();
     private readonly WF.ToolStripMenuItem ringItem = new("Cursor ring") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem keystrokesItem = new("Keystrokes") { CheckOnClick = false };
     private readonly WF.ToolStripMenuItem keepAwakeItem = new("Keep Awake");
@@ -33,18 +41,21 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ToolStripMenuItem zoomDrawItem = new("Zoom and Draw");
     private readonly Action<string?> showPage;
 
-    public TrayIcon(PerchEngine engine, Action<string?> show, Action quit)
+    public TrayIcon(PerchEngine engine, FeatureHost features, Action<string?> show, Action quit)
     {
         this.engine = engine;
+        this.features = features;
         showPage = show;
-        var menu = new WF.ContextMenuStrip();
+        menu = new WF.ContextMenuStrip();
         menu.Items.Add(statusItem);
         menu.Items.Add(elecomItem);
         menu.Items.Add(appItem);
-        menu.Items.Add(new WF.ToolStripSeparator());
+        menu.Items.Add(devicesEnd);
         menu.Items.Add("Open Perch", null, (_, _) => show(null));
         pauseItem.Click += (_, _) => engine.IsPaused = !engine.IsPaused;
         menu.Items.Add(pauseItem);
+        stopMacrosItem.Click += (_, _) => { Perch.Macros.MacrosFeature.StopAll(); Perch.Pointer.PointerFeature.Flash("Macros stopped"); };
+        menu.Items.Add(stopMacrosItem);
         ringItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleCursorRing();
         menu.Items.Add(ringItem);
         keystrokesItem.Click += (_, _) => Perch.Pointer.PointerFeature.ToggleKeystrokes();
@@ -69,7 +80,7 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add("Open config folder", null, (_, _) => Open(Paths.DataDir));
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Quit Perch", null, (_, _) => quit());
-        menu.Opening += (_, _) => Refresh();
+        menu.Opening += (_, _) => { RefreshDevices(); Refresh(); };      // the device lines look at running programs, so only when the menu is about to show
 
         icon = new WF.NotifyIcon { Text = "Perch", ContextMenuStrip = menu, Visible = true };
         RefreshIcon();
@@ -94,6 +105,7 @@ internal sealed class TrayIcon : IDisposable
         statusItem.Text = engine.IsPaused ? "Perch is paused" : (engine.HooksInstalled ? "Perch is running" : "Perch: mouse hooks not installed");
         elecomItem.Text = Trim(engine.ElecomStatus, 80);
         appItem.Text = "In front: " + (engine.CurrentApp ?? "unknown");
+        RefreshMacros();
         pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
         ringItem.Checked = Perch.Pointer.PointerFeature.CursorRingOn;
         keystrokesItem.Checked = Perch.Pointer.PointerFeature.KeystrokesOn;
@@ -182,6 +194,17 @@ internal sealed class TrayIcon : IDisposable
         zoomDrawItem.DropDownItems.Add(Item("Zoom", settings.ZoomKeyCode, settings.ZoomModifiers, () => Later(Perch.Pointer.PointerFeature.ShowZoom)));
         zoomDrawItem.DropDownItems.Add(Item("Draw", settings.DrawKeyCode, settings.DrawModifiers, () => Later(Perch.Pointer.PointerFeature.ShowDraw)));
         zoomDrawItem.DropDownItems.Add(Item(breakOn ? "End the break" : $"Start a break ({settings.BreakMinutes} min)", settings.BreakKeyCode, settings.BreakModifiers, () => Later(() => Perch.Pointer.PointerFeature.StartBreak(null, toggle: true))));
+        if (!breakOn)
+        {
+            // "Start a break for" 5, 10, 15, 20 or 30 minutes, as on the Mac (it is not offered while a break is running).
+            var lengths = new WF.ToolStripMenuItem("Start a break for");
+            foreach (var minutes in TrayMenuText.BreakLengths)
+            {
+                var m = minutes;
+                lengths.DropDownItems.Add(TrayMenuText.BreakLengthTitle(m), null, (_, _) => Later(() => Perch.Pointer.PointerFeature.StartBreak(m, toggle: false)));
+            }
+            zoomDrawItem.DropDownItems.Add(lengths);
+        }
         zoomDrawItem.DropDownItems.Add(new WF.ToolStripSeparator());
         zoomDrawItem.DropDownItems.Add("Settings...", null, (_, _) => showPage("pointer.shared.zoomdraw"));
     }
@@ -205,6 +228,55 @@ internal sealed class TrayIcon : IDisposable
     private static void RunWorkspace(string id)
     {
         if (Perch.Pointer.PointerFeature.RunWorkspace(id) is { } error) WF.MessageBox.Show(error, "Workspaces");
+    }
+
+    /// <summary>
+    /// What is connected (with battery where the device reports it), what needs attention (Logi Options+ or ELECOM Mouse Assistant running) and any mouse that
+    /// is plugged in but not set up: the top of the Mac's menu. Rebuilt each time the menu opens; the lines are information, except the two you can act on.
+    /// </summary>
+    private void RefreshDevices()
+    {
+        foreach (var item in deviceItems) { menu.Items.Remove(item); item.Dispose(); }
+        deviceItems.Clear();
+        var at = menu.Items.IndexOf(devicesEnd);
+        void Add(WF.ToolStripItem item) { menu.Items.Insert(at++, item); deviceItems.Add(item); }
+        WF.ToolStripMenuItem Info(string text) => new(Trim(text, 80)) { Enabled = false };
+
+        IReadOnlyList<Perch.Platform.Features.DeviceInfo> devices;
+        try { devices = features.Devices(); }
+        catch (Exception e) { Log.Warn("The tray could not list devices: " + e.Message); devices = Array.Empty<Perch.Platform.Features.DeviceInfo>(); }
+        var connected = devices.Where(HomePage.Connected).ToList();
+        if (connected.Count == 0) Add(Info(TrayMenuText.NoDevices));
+        foreach (var device in connected)
+        {
+            var home = HomePage.HomeDevice(device);
+            Add(Info(TrayMenuText.DeviceLine(home.Name, home.Battery, home.Charging)));
+        }
+
+        // Software that also runs the same devices and so fights with Perch over them.
+        bool optionsPlus = false, assistant = false;
+        try
+        {
+            var names = new List<string>();
+            foreach (var p in Process.GetProcesses()) { using (p) { try { names.Add(p.ProcessName); } catch (Exception) { } } }
+            optionsPlus = Perch.Logitech.Core.Conflicts.Detect(names).OptionsPlus;
+            assistant = names.Any(TrayMenuText.IsMouseAssistantProcess);
+        }
+        catch (Exception e) { Log.Warn("The tray could not list running programs: " + e.Message); }
+        if (optionsPlus && connected.Any(d => d.Feature == Perch.Logitech.Core.LogitechRegistration.OwnerId)) Add(Info(TrayMenuText.OptionsPlusWarning));
+        if (assistant) Add(new WF.ToolStripMenuItem(TrayMenuText.QuitMouseAssistant, null, (_, _) => Perch.Windows.Elecom.MouseAssistantControl.Quit()));
+
+        // A mouse that is plugged in but not set up yet: Home offers Set up, Ignore and Not now.
+        foreach (var device in devices.Where(d => d.Notice != null))
+            Add(new WF.ToolStripMenuItem(Trim(TrayMenuText.NewMouseLine(device.Notice!.Heading), 80), null, (_, _) => showPage(null)));
+    }
+
+    /// <summary>"Stop all macros" is there only when macros exist, and live only while one is playing.</summary>
+    private void RefreshMacros()
+    {
+        var count = Perch.Macros.Core.MacroStore.Read(engine.Config).Count;
+        stopMacrosItem.Visible = TrayMenuText.OffersStopAllMacros(count);
+        stopMacrosItem.Enabled = Perch.Macros.MacrosFeature.RunningCount > 0;
     }
 
     /// <summary>A small box that asks for a time ("5pm", "17:30") and turns Keep Awake on until then.</summary>

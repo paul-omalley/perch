@@ -111,14 +111,24 @@ public static class ActionPlanner
 
     private static ActionPlan PlanShortcut(ActionSpec a)
     {
-        // A shortcut typed on Windows keeps its keys in Target. Mac key codes are not translated.
+        // A shortcut typed or recorded on Windows keeps its keys in Target.
         if (!string.IsNullOrWhiteSpace(a.Target))
         {
             var keys = VirtualKeys.ParseChord(a.Target);
             return keys == null ? new UnavailablePlan($"Cannot read the shortcut '{a.Target}'") : new ChordPlan(keys);
         }
+        // A catalogue shortcut (copy, paste, undo...) has its own Windows version.
+        if (a.Preset != null && a.Preset != Perch.Core.Catalog.ActionCatalog.Shortcut && WindowsTable.Map.ContainsKey(a.Preset)) return PlanTable(a.Preset);
+        // A custom shortcut recorded on a Mac: translate the key and modifiers (Command acts as Ctrl, Option as Alt).
+        if (a.KeyCode != null)
+        {
+            var text = MacShortcuts.ToChordText(a.KeyCode, a.Modifiers);
+            if (text == null) return new UnavailablePlan("A macOS keyboard shortcut cannot be run here: Windows has no match for its key");
+            var keys = VirtualKeys.ParseChord(text);
+            return keys == null ? new UnavailablePlan($"Cannot read the shortcut '{text}'") : new ChordPlan(keys);
+        }
         if (a.Preset != null) return PlanTable(a.Preset);
-        return new UnavailablePlan("A macOS keyboard shortcut cannot be run on Windows");
+        return new UnavailablePlan("A shortcut with no keys does nothing");
     }
 
     private static ActionPlan PlanTable(string? id)

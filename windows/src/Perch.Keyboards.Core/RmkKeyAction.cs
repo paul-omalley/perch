@@ -60,7 +60,12 @@ public sealed record RmkAction(RmkActionKind Kind)
 }
 
 /// <summary>The variants of RMK's <c>KeyAction</c>, in declaration order.</summary>
-public enum RmkKeyActionKind : byte { No = 0, Transparent = 1, Single = 2, Tap = 3, TapHold = 4, Morse = 5 }
+public enum RmkKeyActionKind : byte
+{
+    No = 0, Transparent = 1, Single = 2, Tap = 3, TapHold = 4, Morse = 5,
+    /// <summary>Not a firmware variant: bytes Perch has no name for, typed in hex by the person and sent exactly as they are (the Mac's <c>RMK.KeyAction.raw</c>).</summary>
+    Raw = 250,
+}
 
 /// <summary>
 /// RMK's <c>KeyAction</c>, what sits at one position of the keymap. <see cref="Action"/> is the pressed action (Single and Tap) or the tap action (TapHold);
@@ -73,6 +78,8 @@ public sealed record RmkKeyAction(RmkKeyActionKind Kind)
     public RmkAction? Hold { get; init; }
     public uint Profile { get; init; }
     public byte MorseIndex { get; init; }
+    /// <summary>The firmware's own bytes, for <see cref="RmkKeyActionKind.Raw"/> only.</summary>
+    public byte[]? RawBytes { get; init; }
 
     public static readonly RmkKeyAction None = new(RmkKeyActionKind.No);
     public static readonly RmkKeyAction Transparent = new(RmkKeyActionKind.Transparent);
@@ -80,6 +87,8 @@ public sealed record RmkKeyAction(RmkKeyActionKind Kind)
     public static RmkKeyAction Tap(RmkAction action) => new(RmkKeyActionKind.Tap) { Action = action };
     public static RmkKeyAction TapHold(RmkAction tap, RmkAction hold, uint profile = 0) => new(RmkKeyActionKind.TapHold) { Action = tap, Hold = hold, Profile = profile };
     public static RmkKeyAction Morse(int index) => new(RmkKeyActionKind.Morse) { MorseIndex = (byte)index };
+    /// <summary>Bytes sent as they are. If they are exactly an action Perch knows, use <see cref="RmkCodec.Decode"/> first and get that action instead.</summary>
+    public static RmkKeyAction FromBytes(byte[] bytes) => new(RmkKeyActionKind.Raw) { RawBytes = (byte[])bytes.Clone() };
 
     /// <summary>A Universal Symbols, Russian letter or Universal control action (a <c>Single(User(n))</c> in Entropy's table), or null.</summary>
     public RmkUniversal? Universal => Kind == RmkKeyActionKind.Single && Action is { Kind: RmkActionKind.User } u ? RmkUniversalSymbols.Find(u.Number) : null;
@@ -213,6 +222,7 @@ public static class RmkCodec
     /// <summary>The postcard bytes of <paramref name="action"/>. Throws <see cref="ArgumentException"/> for a key that has no wire number.</summary>
     public static byte[] Encode(RmkKeyAction action)
     {
+        if (action.Kind == RmkKeyActionKind.Raw) return (byte[])(action.RawBytes ?? Array.Empty<byte>()).Clone();
         var o = new List<byte>();
         WriteKeyAction(o, action);
         return o.ToArray();

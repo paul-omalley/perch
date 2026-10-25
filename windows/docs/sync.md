@@ -17,11 +17,13 @@ The Windows port of the Mac app's Backup and Sync, History and Health. Projects:
     the server is checked every 2 minutes (a cheap conditional GET), 2 s after Perch's window comes to the front (not if a round ran in the last 30 s), and again 8 s after the PC wakes or unlocks (the host's SystemResumed event; any back-off is cleared); failures back off from
     1 minute doubling to 30. Marked **Experimental**, as on the Mac. Off until you turn it on.
 * **History** (a page for every device): snapshots of what the shared config holds for the device (settings, pointer and scroll
-  overrides, button profiles). Taken 8 s after Perch starts, 15 s after changes stop, and before every restore, plus ones you save by
-  hand (never thinned out). Retention is the Mac's (all for 3 days, one a day to 60 days, one a week to 400 days). Restore is verified:
-  the config is read back and compared with the snapshot, and anything still different is listed.
+  overrides, button profiles) and, for a keyboard Perch has read, the keyboard's own state (keys, knobs, layout choices, lighting and settings, Keychron extras, native actions; never
+  macros; see `keyboards.md`). Taken 8 s after Perch starts, 15 s after changes stop, and before every restore (a keyboard: 6 s after it is read, just before its first change of a
+  session, 20 s after the last change), plus ones you save by hand (never thinned out). Retention is the Mac's (all for 3 days, one a day to 60 days, one a week to 400 days). Restore is verified:
+  the config (or, for a keyboard, the keyboard itself) is read back and compared with the snapshot, and anything still different is listed.
 * **Health** (a page for every device): checks over the config (nothing mapped, the same control set twice, a Mac-only shortcut, an empty
-  app profile), battery history and estimate, a report-rate test, and (keyboards only) opt-in key use.
+  app profile), battery history and estimate (Logitech mice record a reading as they report it, so the chart and the days-left estimate fill
+  while Perch runs), a report-rate test, and (keyboards only) opt-in key use with the heat map on the board and the "Never pressed" list.
 
 Everything is applied through `host.UpdateConfig` on a copy (`ConfigStore.Decode(ConfigStore.Encode(host.Config))`), never by writing the
 file, so members this code does not know survive.
@@ -35,8 +37,12 @@ file, so members this code does not know survive.
   are refused. Logs hold item counts and error kinds, never URLs, file contents or secrets.
 * A restore or a change from the server always takes a safety copy first (`%APPDATA%\Perch\safety`, newest 10 kept) and a History snapshot
   of each device. Undo is on the page.
-* Items from a Mac that this PC does not model (`keyboard/*`, `registry/*`, anything newer) are kept aside untouched in
-  `sync\foreign-items.json` and sent back as they were, so syncing from Windows never deletes a Mac's keyboards or device names.
+* **A keyboard is never written by a backup, a restore or sync.** What arrives for one (`keyboard/<id>`) is set aside in `sync\pending-keyboards.json` as **Keyboards waiting for you**
+  (Backup & Sync page) until you press **Apply to keyboard** (it has to be on a cable and unlocked; the checked, read-back path History uses; a snapshot first so you can undo it from
+  its History page) or **Keep keyboard as it is** (what the keyboard holds is then what syncs). A copy that says what the keyboard already holds clears any waiting one. Macros that
+  came in a sealed backup wait with their keyboard in the secret store (DPAPI), never in the clear on disk.
+* Other items from a Mac that this PC does not model (anything newer) are kept aside untouched in `sync\foreign-items.json` and sent back as they were, so syncing from Windows
+  never deletes them. The keyboard and name items are in there too, as the other machine last held them, so a keyboard this PC has not read is never deleted for the Mac.
 
 ## Compatibility with the Mac (proved, not assumed)
 
@@ -61,7 +67,9 @@ accepted); AES-256-GCM with a 12-byte nonce; the stored box is nonce + ciphertex
 | `sync\settings.json` | server address, user name, headers, whether it is on, this PC's id. No password. |
 | `sync\base.json` | what this PC and the server last agreed on (items and ETag). |
 | `sync\backup-settings.json` | backup folder, daily on or off, how many to keep. |
-| `sync\foreign-items.json` | Mac-only items carried through untouched. |
+| `sync\foreign-items.json` | Items from another machine this PC does not model, carried through untouched (and the last copy of its `keyboard/*` and `registry/*` items). |
+| `sync\pending-keyboards.json` | Keyboards waiting for you to apply or decline (their macros, if any, are in `secrets.dat`). |
+| `keyboard-photos\` | (the Keyboards feature) a photo for a keyboard's card; never synced. |
 | `sync\item-shadow.json` | remembers the text an item arrived as, so a re-encoded copy is not sent back as a "change". |
 | `safety\config-before-*.json` | whole-config safety copies (newest 10). |
 | `history\<device>\*.json` | History snapshots. |
@@ -92,12 +100,23 @@ accepted); AES-256-GCM with a 12-byte nonce; the stored box is nonce + ciphertex
    "Keys that may type twice" lists it (a down within 30 ms of that key's own release); otherwise it says "healthy switch". Try the 7/30/90
    day picker and **Reset counts** (asks first). Restart Perch: the counts are still there (saved every minute, and on switching off and
    on exit; look at `%APPDATA%\Perch\health\keys-<kind>.json`: only key numbers and daily totals). Switch it off: counting stops and the
-   file stops growing. Sign-in screen and apps run as administrator are not counted.
+   file stops growing. Sign-in screen and apps run as administrator are not counted. With the keyboard's Keys page opened once (plugged in by cable),
+   "Your layout" draws the board with the busier keys more orange (hover a key for its count); after 3 days and 300 presses "Never pressed" lists base-layer keys that
+   were not used, with an Open Keys button.
+5c. Battery (a Logitech mouse awake and connected): open its Health page. Within a couple of minutes a first reading shows (the percentage, and the chart once there are two).
+   `%APPDATA%\Perch\health\battery-<kind>.jsonl` gains a line when the level changes and at most every 30 minutes otherwise. A mouse that is asleep adds nothing.
 6. Daily backup: switch it on; one `perch-auto-...` file appears (within a minute); switching it off and on again does not make a
    second one the same day.
 7. Mac files: copy a `.perch` made by the Mac app into the backup folder; it appears under Recent backups. **Restore...** shows its
-   preview; Mac keyboards and device names show "kept aside". Cancel if you do not want to apply it. If it has sealed macros, type its
-   passphrase in the box: after Restore the page says the passphrase opened them (they are not applied on Windows).
+   preview; a Mac keyboard that differs from yours is listed with its changes in the keys' own names and says it will wait under
+   **Keyboards waiting for you**, and a device name says it is applied to a mouse this PC knows. Cancel if you do not want to apply it. If it has sealed macros, type its
+   passphrase in the box: after Restore the page says the passphrase opened them and that they wait with their keyboard.
+8. Keyboards (needs the Alice or another keyboard on a cable, and a spare layer): open its **Keys** page once (this also reads its lighting). Press **Back up now**, open the `.perch` in
+   Notepad: there is a `keyboard/kbd-4f57-4110` item with `codes`, `menuValues` and so on, and **no macros anywhere**. Change a key on the spare layer, then on the keyboard's **History**
+   page open the "Before a change" snapshot: **Details** lists the key by name, **Restore this...** asks first, writes the key back, reads it back and says "Read back from the keyboard: it matches".
+   Restore the older backup from step 8's file: the keyboard shows under **Keyboards waiting for you** with **See changes**; **Apply to keyboard** asks, then does the same checked write.
+   **Keep keyboard as it is** makes the waiting card go and leaves the keyboard alone. Lock a Vial keyboard first and try **Apply**: it must refuse with the unlock sentence and write nothing.
+9. Include macros: switch on **Include keyboard macros...**, save a passphrase, open the keyboard's **Macros** page (macros are read), **Back up now**: the file has a `sealedMacros` section and no macro text.
 
 ### B. A throw-away server on this PC (still nothing leaves it)
 
@@ -134,13 +153,16 @@ accepted); AES-256-GCM with a 12-byte nonce; the stored box is nonce + ciphertex
 
 ## What needs other features (documented, not done)
 
-* **Battery readings** (Health): this feature only reads `health\battery-<device>.jsonl`. A feature that learns a battery level (Logitech)
-  should append lines like `{"charging":false,"date":1800000000,"percent":80}` (date in Unix seconds), at most one every 30 minutes unless
-  the level changes. `BatteryStore.Record` in `Perch.Sync.Core` does this and applies the same rule; Logitech would need a reference to
-  `Perch.Sync.Core` or to write the line itself.
-* **Keyboard macros** (Backup): `SyncFeature.MacroProvider` is a hook that, if set, makes backups carry macros sealed with the saved
-  passphrase. Nothing sets it today (Windows Perch reads no macros). Sealed macros in a Mac backup are opened to check the passphrase only.
-* **Keyboard hardware state in History** (keys, knobs, lighting): needs the Keyboards feature to expose it. `DeviceSnapshot.Keyboard`
-  carries any JSON it is handed, but nothing supplies it.
-* **Key use heatmap and "never pressed"**: left out. They need the keyboard's base-layer key codes, which only the Keyboards feature reads from the board; the definition shipped for the Alice has the geometry but no default key codes. Counts are named with `QmkKeycode.Label` from `Perch.Keyboards.Core`.
-* **Device names and photos** (`registry/*`): carried through untouched, not applied.
+* **Battery readings** (Health): `Perch.Logitech` notes each awake Logitech mouse's battery through `BatteryStores.Record` (`Perch.Sync.Core`, one store
+  per folder, so Health and Logitech share one writer) every time it reads a status (about every two minutes), and the store keeps a line only when the level or
+  charging state changed or half an hour has passed. The Health page redraws when a reading arrives. **Not done**: Bluetooth batteries (the Mac reads them from
+  the registry; Windows keeps them under the device's PnP properties), an Ergohaven keyboard's two halves (the Keyboards feature reads them but does not record them),
+  and any device Perch does not already read a battery from.
+* **Key use heat map and "Never pressed"** (Health): done. They are drawn from the keys the Keyboards feature last read from the keyboard and the board's definition, so the Health page says how to get one if a keyboard has never been opened. Base layer only. `Perch.Sync/HealthKeyboard.cs` finds the definition (it duplicates the Keyboards search list: change both together).
+* **Keyboard macros** (Backup): `SyncFeature.MacroProvider` is set by this feature. With **Include keyboard macros in Perch backups, sealed with a passphrase** on (off until chosen,
+  as on the Mac) and a passphrase saved or typed, a backup carries the macros of each keyboard that is waiting for a decision, else the macro memory last read from a connected keyboard
+  (in memory only; never written to disk in the clear), sealed as the Mac seals them. Restoring a backup with sealed macros opens them with the typed or saved passphrase and keeps
+  them with their keyboard as above. Not done: the Mac's History keeps the raw macro buffer on disk; this PC's never does.
+* **Keyboard hardware state** (Backup, Sync, History): done, see the items above and `keyboards.md`. A keyboard that has not been read on this PC is not reported (its item from a Mac
+  stays untouched), so open one of its pages, or press **Read the keyboard now** on its History page, before backing up if you want it in the file.
+* **Device names** (`registry/*`): a name that arrives is applied to a mouse this PC knows (`DeviceNames.Source`, implemented by the devices feature), and a name given here goes back only for a mouse another machine has already named. Photos and pin positions never travel. A keyboard's `registry/*` name is not applied (its name comes from its definition).

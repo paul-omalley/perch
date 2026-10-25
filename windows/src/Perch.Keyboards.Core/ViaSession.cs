@@ -30,6 +30,8 @@ public sealed class ViaDeviceState
     public byte[]? MacroBytes { get; set; }
     /// <summary>Why the macros were not read reliably, in a sentence.</summary>
     public string? MacroProblem { get; set; }
+    /// <summary>Why the macros may be shown but not saved (a Vial keyboard of an old protocol), or null. Set by whoever knows the keyboard is Vial.</summary>
+    public string? MacroEditBlock { get; set; }
     public Dictionary<EncoderSlot, ushort> Encoders { get; init; } = new();
     /// <summary>
     /// Why nothing may be written to this keyboard, if so: the definition did not match what the keyboard says about its keys, or an answer needed to be
@@ -293,6 +295,7 @@ public sealed class ViaSession
     public MacroWriteResult WriteMacros(ViaDeviceState state, IReadOnlyList<IReadOnlyList<MacroAction>> macros)
     {
         if (state.WriteRefusal is { } refusal) return new MacroWriteResult(false, refusal, false, null);
+        if (state.MacroEditBlock is { } block) return new MacroWriteResult(false, block, false, null);
         if (state.MacroBufferSize <= 0 || state.MacroBytes == null || state.MacroBytes.Length != state.MacroBufferSize)
             return new MacroWriteResult(false, state.MacroProblem ?? "This keyboard's macros have not been read, so Perch will not write them.", false, null);
         if (macros.Count != state.MacroCount)
@@ -363,7 +366,7 @@ public sealed class ViaSession
     // ---- Keychron and firmware (read only unless the person changes a Keychron setting)
 
     public sealed record KeychronState(string? Firmware, Keychron.Features Features, Keychron.MiscFeatures Misc, Keychron.Debounce? Debounce,
-                                       IReadOnlyList<Keychron.SnapClick> SnapClicks, Keychron.LowPower? LowPower, string? Chip)
+                                       IReadOnlyList<Keychron.SnapClick> SnapClicks, Keychron.LowPower? LowPower, string? Chip, Keychron.Bootloader Bootloader = Keychron.Bootloader.Unknown)
     {
         public bool HasSettings => Debounce != null || SnapClicks.Count > 0 || LowPower != null;
     }
@@ -382,6 +385,7 @@ public sealed class ViaSession
         var snap = new List<Keychron.SnapClick>();
         Keychron.LowPower? power = null;
         string? chip = null;
+        var bootloader = Keychron.Bootloader.Unknown;
         if (Answer(Keychron.RequestMiscVersion(), 500, 0) is { } mv && Keychron.ParseMiscFeatures(mv) is { } m)
         {
             misc = m.Features;
@@ -396,9 +400,11 @@ public sealed class ViaSession
             if (misc.HasFlag(Keychron.MiscFeatures.WirelessLowPower))
                 power = Answer(Keychron.RequestLowPower(), 500, 0) is { } lp ? Keychron.ParseLowPower(lp) : null;
             if (misc.HasFlag(Keychron.MiscFeatures.DfuInfo))
-                chip = Answer(Keychron.RequestDfuInfo(), 500, 0) is { } di && Keychron.ParseDfuInfo(di) is { } info ? info.Chip : null;
+            {
+                if (Answer(Keychron.RequestDfuInfo(), 500, 0) is { } di && Keychron.ParseDfuInfo(di) is { } info) { chip = info.Chip; bootloader = info.Bootloader; }
+            }
         }
-        return new KeychronState(firmware, features.Value, misc, debounce, snap, power, chip);
+        return new KeychronState(firmware, features.Value, misc, debounce, snap, power, chip, bootloader);
     }
 
     /// <summary>Send one Keychron setting. True only if the keyboard accepted it (a status of zero).</summary>

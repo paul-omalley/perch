@@ -38,6 +38,8 @@ public static class PointerKinds
             }
             foreach (var name in RingActions)
                 ActionPlanner.RegisterSystemAction(name, spec => new FeaturePlan(FeatureId, RingKind, spec));
+            // A keyboard shortcut recorded on a Mac runs here through the same key table the hot keys use.
+            MacShortcuts.KeyTable = code => MacKeyMap.WindowsVk(code);
         }
     }
 }

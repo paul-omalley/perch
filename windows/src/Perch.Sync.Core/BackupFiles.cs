@@ -39,8 +39,8 @@ public static class BackupRestore
 
 /// <summary>
 /// A keyboard as sync and backups carry it (<c>keyboard/&lt;id&gt;</c>): its keys, knobs, lighting and settings, never its macros.
-/// Windows Perch cannot write these to a keyboard from here, so it only describes what differs, in numbers: keycode names come from the
-/// Mac's table and are not reproduced.
+/// This PC never writes them to a keyboard from here: it describes what differs (with the keys' own names when it can read both, in numbers when it cannot) and sets
+/// what arrives aside until the person applies it.
 /// </summary>
 public static class KeyboardItemDiff
 {
@@ -48,6 +48,12 @@ public static class KeyboardItemDiff
     {
         var list = new List<SnapshotChange>();
         if (a.ValueKind != JsonValueKind.Object || b.ValueKind != JsonValueKind.Object) return list;
+        // Both are keyboards this PC can read: describe them with the keys' own names, as History does.
+        if (Perch.Keyboards.Core.KeyboardState.FromElement(a) is { } sa && Perch.Keyboards.Core.KeyboardState.FromElement(b) is { } sb)
+        {
+            var named = Perch.Keyboards.Core.KeyboardStateDiff.Between(sa, sb).Select(c => new SnapshotChange(c.Area, c.Text)).ToList();
+            if (named.Count > 0) return named;
+        }
         int Of(JsonElement e, string n) => e.Int(n) ?? 0;
         var (la, ra, ca) = (Of(a, "layers"), Of(a, "rows"), Of(a, "cols"));
         var (lb, rb, cb) = (Of(b, "layers"), Of(b, "rows"), Of(b, "cols"));

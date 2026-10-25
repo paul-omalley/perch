@@ -18,3 +18,5 @@ Goal: the Velvet's keys can hold RMK **native key actions** (things a 16-bit QMK
 
 ## Constraints
 Australian English, no em dashes. Do not commit, push or install. Write files in modest pieces. Mac in Sources/ and Tests/, Windows in windows/ only. Update `docs/vial.md` (a short section) and the README (Vial section) and `windows/docs`. Report what you built, tests and totals, what is confirmed from sources and what is not, and what Paul should try with the real keyboard (a short list of safe steps).
+
+Both platforms accept bytes typed in hex in the Native tab (Mac: the Raw section; Windows: Build an action, Bytes in hex). Bytes that are exactly a known action are decoded and named (and checked for restart or erase keys); any others are sent as they are after a confirmation and read back like any native write.

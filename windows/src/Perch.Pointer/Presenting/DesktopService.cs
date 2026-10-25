@@ -46,8 +46,12 @@ internal sealed class DesktopService : IDisposable
 
     public void Apply(DesktopSettings s)
     {
+        var before = settings;
         settings = s.Clamped();
-        if (DimOn) UpdateDim(true);
+        if (!DimOn) return;
+        // A change between plain dimming and a style with blur needs the dimming windows made again (the frosted layer sits under them).
+        if (FocusDimLook.NeedsBlur(before.DimStyle) != FocusDimLook.NeedsBlur(settings.DimStyle)) DropDims();
+        UpdateDim(true);
     }
 
     // ---- Hide Desktop
@@ -137,7 +141,12 @@ internal sealed class DesktopService : IDisposable
         public required System.Windows.Shapes.Path Shade;
         public string Signature = "";
         public bool Visible;
+        /// <summary>The frosted layer under the colour layer, for the Blur styles; null for plain Dim, or when Windows would not blur.</summary>
+        public DimBlur? Blur;
     }
+
+    /// <summary>Windows refused the blur this time, so Focus Dim only dims until it is switched off and on again.</summary>
+    private bool blurBroken;
 
     private readonly Dictionary<int, DimSurface> dims = new();
     private readonly DispatcherTimer dimTimer;
@@ -156,6 +165,7 @@ internal sealed class DesktopService : IDisposable
     {
         if (DimOn) return;
         DimOn = true;
+        blurBroken = false;
         follower.Reset(); committed = new(); shown = new(); gliding = false;
         dimTimer.Start();
         UpdateDim(true);
@@ -178,7 +188,11 @@ internal sealed class DesktopService : IDisposable
 
     private void DropDims()
     {
-        foreach (var d in dims.Values) { try { d.Window.CloseQuietly(); } catch { } }
+        foreach (var d in dims.Values)
+        {
+            try { d.Window.CloseQuietly(); } catch { }
+            try { d.Blur?.Dispose(); } catch { }
+        }
         dims.Clear();
     }
 
@@ -284,10 +298,10 @@ internal sealed class DesktopService : IDisposable
         for (var i = 0; i < list.Count; i++)
         {
             if (!dims.TryGetValue(i, out var d)) d = MakeDim(i, list[i]);
-            var signature = string.Join('|', holes.Select(h => $"{h.X:0},{h.Y:0},{h.W:0},{h.H:0}")) + $"/{settings.DimStrength:0.00}/{colour}/{show}";
+            var signature = string.Join('|', holes.Select(h => $"{h.X:0},{h.Y:0},{h.W:0},{h.H:0}")) + $"/{settings.DimStrength:0.00}/{colour}/{show}/{settings.DimStyle}/{settings.DimBlurRadius:0}";
             if (!force && d.Signature == signature) continue;
             d.Signature = signature;
-            DrawDim(d, holes, colour);
+            DrawDim(d, holes, colour, show);
             var fade = settings.DimAnimates ? Math.Min(settings.DimFadeSeconds, 0.35) : 0;
             if (show != d.Visible) { d.Visible = show; d.Window.FadeTo(show ? 1 : 0, fade); }
             else if (force) d.Window.FadeTo(show ? 1 : 0, 0);
@@ -345,16 +359,35 @@ internal sealed class DesktopService : IDisposable
 
     private DimSurface MakeDim(int index, MonitorInfo m)
     {
+        // The frosted layer is made first so the colour layer is above it.
+        var blur = MakeBlur(m);
         var window = new OverlayWindow(m, excludeFromCapture: false);
         var shade = new System.Windows.Shapes.Path { IsHitTestVisible = false };
         window.Surface.Children.Add(shade);
         window.Present();
-        var d = new DimSurface { Window = window, Shade = shade };
+        var d = new DimSurface { Window = window, Shade = shade, Blur = blur };
         dims[index] = d;
         return d;
     }
 
-    private void DrawDim(DimSurface d, List<(double X, double Y, double W, double H)> holes, Color colour)
+    /// <summary>The frosted layer for one monitor, or null for plain Dim, or when Windows would not blur (then Focus Dim only dims, and says so once in the log).</summary>
+    private DimBlur? MakeBlur(MonitorInfo m)
+    {
+        if (!FocusDimLook.NeedsBlur(settings.DimStyle) || blurBroken) return null;
+        DimBlur? blur = null;
+        try
+        {
+            blur = new DimBlur(m);
+            if (blur.Works) { blur.Show(); return blur; }
+            Log.Info("Focus Dim: Windows would not blur the screen here, so it only dims");
+        }
+        catch (Exception e) { Log.Warn("Focus Dim: the blur could not be made, so it only dims: " + e.Message); }
+        blurBroken = true;
+        try { blur?.Dispose(); } catch { /* it never showed */ }
+        return null;
+    }
+
+    private void DrawDim(DimSurface d, List<(double X, double Y, double W, double H)> holes, Color colour, bool show)
     {
         var w = d.Window;
         var m = w.Monitor;
@@ -371,7 +404,11 @@ internal sealed class DesktopService : IDisposable
         }
         d.Shade.Data = cut == null ? full : new CombinedGeometry(GeometryCombineMode.Exclude, full, cut);
         d.Shade.Fill = new SolidColorBrush(colour);
-        d.Shade.Opacity = settings.DimStrength;
+        var look = FocusDimLook.For(settings.DimStyle, settings.DimStrength, settings.DimBlurRadius, d.Blur != null);
+        d.Shade.Opacity = look.TintOpacity;
+        // The frosted layer is cut around the bright windows (and not there at all while nothing is dimmed).
+        d.Blur?.Cut(show ? holes : null);
+        d.Blur?.SetShown(look.BlurOpacity);
     }
 
     /// <summary>The screens changed: the icons stay hidden (checked again), and dimming made for the old layout is thrown away and made again.</summary>

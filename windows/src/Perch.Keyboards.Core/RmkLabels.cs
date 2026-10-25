@@ -141,6 +141,7 @@ public static class RmkLabels
             case RmkKeyActionKind.Single: return Cap(a.Action!, naming);
             case RmkKeyActionKind.Tap: { var l = Cap(a.Action!, naming); return new KeyLabel(l.Main, l.Sub ?? "tap", l.Kind); }
             case RmkKeyActionKind.Morse: return new KeyLabel($"TD {a.MorseIndex}", KeyKind.TapDance);
+            case RmkKeyActionKind.Raw: return new KeyLabel("Native", $"{a.RawBytes?.Length ?? 0} B", KeyKind.Custom);
             default:
             {
                 var tap = Cap(a.Action!, naming);
@@ -213,6 +214,7 @@ public static class RmkLabels
         RmkKeyActionKind.Single => Name(a.Action!, naming),
         RmkKeyActionKind.Tap => Name(a.Action!, naming) + " (quick tap)",
         RmkKeyActionKind.TapHold => $"Hold: {Name(a.Hold!, naming)}, tap: {Name(a.Action!, naming)}" + (a.Profile == 0 ? "" : " (own timing)"),
+        RmkKeyActionKind.Raw => $"Native action, {a.RawBytes?.Length ?? 0} bytes",
         _ => $"Tap dance {a.MorseIndex}",
     };
 
@@ -254,6 +256,7 @@ public static class RmkLabels
         RmkKeyActionKind.Single => Describe(a.Action!, naming),
         RmkKeyActionKind.Tap => Describe(a.Action!, naming) + " It is sent as a quick tap: it does not wait for the key to be let go.",
         RmkKeyActionKind.TapHold => $"Tap: {Name(a.Action!, naming)}. Hold: {Name(a.Hold!, naming)}." + (a.Profile == 0 ? "" : " Timing: " + ProfileText(new RmkProfile(a.Profile)) + "."),
+        RmkKeyActionKind.Raw => DescribeFor(a.RawBytes ?? Array.Empty<byte>(), naming),
         _ => $"Tap dance {a.MorseIndex}: the keyboard's morse entry {a.MorseIndex}, which has its own actions for a tap, a hold, a double tap and a tap then hold (see Combos & More).",
     };
 

@@ -57,7 +57,8 @@ public static class ActionCatalog
         {
             ActionKinds.System when a.SystemAction != null && Entry(a.SystemAction) is { } s => s.Title,
             ActionKinds.System => $"System: {a.SystemAction}",
-            ActionKinds.Shortcut => string.IsNullOrWhiteSpace(a.Target) ? "Keyboard shortcut (macOS)" : $"Shortcut {a.Target}",
+            ActionKinds.Shortcut => !string.IsNullOrWhiteSpace(a.Target) ? $"Shortcut {a.Target}"
+                : Perch.Core.Actions.MacShortcuts.ToChordText(a) is { } mac ? $"Shortcut {mac}" : "Keyboard shortcut (macOS)",
             ActionKinds.Launch => $"Open {a.Target}",
             ActionKinds.Shell => $"Run {a.Target}",
             ActionKinds.TypeText => $"Type \"{a.Target}\"",

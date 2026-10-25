@@ -31,6 +31,9 @@ internal sealed class WorkspacesPage : PresentingPageBase
     /// <summary>While a dropped row settles into place the page must not be rebuilt under it: changes in this window are this page's own.</summary>
     private long quietUntil;
 
+    /// <summary>The items whose "only a window whose title contains" box is open for typing (a rule that is set shows its box too).</summary>
+    private readonly HashSet<string> titleEditing = new(StringComparer.Ordinal);
+
     protected override void Watch(Action changed, out Action stop)
     {
         var s = Service;
@@ -174,11 +177,45 @@ internal sealed class WorkspacesPage : PresentingPageBase
             place = SmallButton("Change where it goes", SymbolRegular.WindowLocationTarget20, true, () => ShowMenu(place!, PlacementMenu(service, w, indexOf(), item)));
             controls.Children.Add(place);
         }
+        if (forThisPc)
+        {
+            Wpf.Ui.Controls.Button? more = null;
+            more = SmallButton("More for " + item.DisplayName, SymbolRegular.MoreHorizontal24, true, () => ShowMenu(more!,
+                Entry(string.IsNullOrEmpty(item.TitleContains) ? "Only a window with a title..." : "Change the title it looks for", () => { titleEditing.Add(ItemKey(item, indexOf())); Rebuild(); }),
+                Entry("Any window of the app", () => { titleEditing.Remove(ItemKey(item, indexOf())); service.Edit(id, x => WorkspaceEdit.SetTitleContains(x, indexOf(), null)); Rebuild(); }, enabled: !string.IsNullOrEmpty(item.TitleContains)),
+                Entry("Minimise it after placing", () => { service.Edit(id, x => WorkspaceEdit.SetMinimised(x, indexOf(), !item.Minimised)); Rebuild(); }, isChecked: item.Minimised)));
+            controls.Children.Add(more);
+        }
         controls.Children.Add(SmallButton("Remove from the workspace", SymbolRegular.Dismiss24, true, () => RemoveItem(service, w, item, indexOf())));
+        if (forThisPc && item.Minimised) detail += ", then minimised";
         var row = Ui.Row(WorkspaceLayout.ItemLine(item), detail, controls);
         row.Margin = new Thickness(0, 4, 0, 4);
-        return row;
+        if (!forThisPc) return row;
+        var stack = new StackPanel();
+        stack.Children.Add(row);
+        var key = ItemKey(item, indexOf());
+        if (titleEditing.Contains(key) || !string.IsNullOrEmpty(item.TitleContains))
+        {
+            // The rule: only a window with this text in its title is the item's window. Empty gives it up.
+            var box = new Wpf.Ui.Controls.TextBox { Text = item.TitleContains ?? "", PlaceholderText = "Only a window whose title contains", Margin = new Thickness(0, 0, 0, 6), MaxWidth = 360, HorizontalAlignment = HorizontalAlignment.Left };
+            System.Windows.Automation.AutomationProperties.SetName(box, "Only a window whose title contains, for " + item.DisplayName);
+            void Commit()
+            {
+                var text = box.Text.Trim();
+                titleEditing.Remove(key);
+                if (text == (item.TitleContains ?? "")) { if (text.Length == 0) Rebuild(); return; }
+                service.Edit(id, x => WorkspaceEdit.SetTitleContains(x, indexOf(), text));
+                Rebuild();
+            }
+            box.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Commit(); };
+            box.LostFocus += (_, _) => Commit();
+            stack.Children.Add(box);
+            if (titleEditing.Contains(key)) box.Loaded += (_, _) => box.Focus();
+        }
+        return stack;
     }
+
+    private static string ItemKey(WorkspaceItem item, int index) => item.Id ?? "index:" + index;
 
     /// <summary>Takes an app out of a workspace at once, and offers Undo (the app and its window are never touched).</summary>
     private void RemoveItem(WorkspaceService service, Workspace w, WorkspaceItem item, int index)

@@ -12,6 +12,13 @@ namespace Perch.Macros;
 public sealed class MacrosFeature : IPerchFeature
 {
     private MacroRuntime? runtime;
+    private static MacroRuntime? current;
+
+    /// <summary>How many macros are playing now (the tray menu's "Stop all macros" is only live while this is above zero).</summary>
+    public static int RunningCount => current?.RunningCount ?? 0;
+
+    /// <summary>Stop every macro that is playing and let go of every key and button they hold (the tray menu's "Stop all macros").</summary>
+    public static void StopAll() => current?.StopAll();
 
     // The planner is told about the "macro" kind as soon as the feature exists, which is before any binding is resolved, so a binding
     // made on the Mac (or earlier here) is planned as runnable from the very first lookup.
@@ -23,6 +30,7 @@ public sealed class MacrosFeature : IPerchFeature
     public void Start(IPerchHost host)
     {
         runtime = new MacroRuntime(host);
+        current = runtime;
         runtime.Start();
     }
 
@@ -30,7 +38,7 @@ public sealed class MacrosFeature : IPerchFeature
     {
         try { runtime?.Stop(); }
         catch (Exception e) { Log.Error("Macros did not stop cleanly", e); }
-        finally { runtime = null; }
+        finally { runtime = null; current = null; }
     }
 
     public IReadOnlyList<DeviceInfo> Devices() => Array.Empty<DeviceInfo>();

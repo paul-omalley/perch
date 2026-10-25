@@ -98,8 +98,10 @@ internal sealed class NativeActionPicker : StackPanel
 
     private void UseBuilt()
     {
-        if (current() is not { } action) { preview.Text = "Choose the key first."; return; }
+        if (current() is not { } action) { preview.Text = builderIsRaw ? "Type the bytes first." : "Choose the key first."; return; }
         if (o.Refusal(action) is { } why) { preview.Text = why; return; }
+        if (action.Kind == RmkKeyActionKind.Raw
+            && !Confirm("Send these bytes as they are?", "Perch cannot read these bytes, so it cannot tell what they do. The keyboard is sent exactly what you typed (" + (action.RawBytes?.Length ?? 0) + " bytes), and reads it back. If it turns out to restart the keyboard or erase its settings, that is what the key will do.", "Use these bytes")) return;
         if (RmkLabels.IsHazard(action) && !Confirm("Put this on a key?", RmkLabels.Describe(action, o.Naming) + "\n\nThis restarts the keyboard or erases what it holds.", "Use it")) return;
         o.Chosen(action);
     }
@@ -121,6 +123,8 @@ internal sealed class NativeActionPicker : StackPanel
         var text = initial == 0 ? "Choose a key" : RmkLabels.HidText(initial, o.Naming).Label.Main;
         return Ui.Row(title, null, new KeyPickButton(text, () => HidGroups(o.Naming), code => { set((byte)code); BuildForm(Kinds()[builder]); }));
     }
+
+    private bool builderIsRaw => Kinds().Count > builder && Kinds()[builder] == RmkPicker.RawKind;
 
     private IReadOnlyList<string> Kinds() => RmkPicker.BuilderKinds(RmkPicker.Sections(o.Capabilities, o.AllowMorse, o.MorseCount));
 
@@ -157,6 +161,8 @@ internal sealed class NativeActionPicker : StackPanel
     // The state each builder keeps while its form is open
     private byte kwKey, kwMods, osKey, lmMods;
     private int lmLayer, morseIndex;
+    private string rawText = "";
+    private RmkKeyAction? rawAction;
     private RmkSubAction tap = new(), hold = new();
     private RmkProfile profile;
 
@@ -187,6 +193,27 @@ internal sealed class NativeActionPicker : StackPanel
                 box.SelectionChanged += (_, _) => { if (box.SelectedIndex >= 0) { morseIndex = box.SelectedIndex; Update(Current()); } };
                 formHost.Children.Add(Ui.Row("Tap dance slot", "What a tap, hold, double tap and tap then hold of this slot do is set on the Tap dance page.", box));
                 current = () => RmkKeyAction.Morse(morseIndex);
+                break;
+            }
+            case RmkPicker.RawKind:
+            {
+                formHost.Children.Add(Ui.Caption("The firmware's bytes for a key action, in hex (for example 02 04 01). They are shown decoded below. Only use bytes you know the keyboard accepts.").WithMargin(0, 0, 0, 6));
+                var box = new TextBox { Width = 320, Text = rawText, PlaceholderText = "Bytes in hex", FontFamily = new System.Windows.Media.FontFamily("Consolas"), HorizontalAlignment = HorizontalAlignment.Left };
+                var note = Ui.Caption("");
+                void Parse()
+                {
+                    rawText = box.Text;
+                    var (action, known, problem) = RmkPicker.ParseRaw(rawText);
+                    rawAction = action;
+                    note.Text = problem ?? (action == null ? "" : known ? "This is: " + RmkLabels.Name(action, o.Naming) : "Perch cannot read these bytes; they would be sent as they are.");
+                    Update(Current());
+                    if (problem != null) preview.Text = problem;
+                }
+                box.TextChanged += (_, _) => Parse();
+                formHost.Children.Add(box);
+                formHost.Children.Add(note.WithMargin(0, 4, 0, 0));
+                current = () => rawAction;
+                Parse();
                 break;
             }
             default:

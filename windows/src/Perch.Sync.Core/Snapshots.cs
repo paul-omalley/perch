@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Perch.Core.Catalog;
 using Perch.Core.Config;
+using Perch.Keyboards.Core;
 
 namespace Perch.Sync.Core;
 
@@ -138,6 +139,9 @@ public sealed class DeviceSnapshot
     public bool SameContent(DeviceSnapshot other) =>
         PerchJson.DeepEquals(Keyboard, other.Keyboard) && (Mouse == null ? other.Mouse == null : Mouse.SameAs(other.Mouse));
 
+    /// <summary>The keyboard's state in this snapshot, if it holds one that can be read.</summary>
+    public KeyboardState? KeyboardState => Keyboard.HasValue ? Perch.Keyboards.Core.KeyboardState.FromElement(Keyboard.Value) : null;
+
     public byte[] ToBytes()
     {
         var o = PerchJson.Obj(("deviceID", DeviceID), ("deviceName", DeviceName), ("date", PerchJson.FormatDate(Date)), ("reason", Reason.Raw()));
@@ -271,6 +275,8 @@ public sealed class RestoreReport
     public IReadOnlyList<SnapshotChange> Remaining { get; init; } = Array.Empty<SnapshotChange>();
     public IReadOnlyList<string> Notes { get; init; } = Array.Empty<string>();
     public string? Failure { get; init; }
+    /// <summary>What it was read back from: the config for a mouse's settings, the keyboard itself for a keyboard's.</summary>
+    public string ReadBackFrom { get; init; } = "config";
 
     public bool Clean => Failure == null && Remaining.Count == 0;
 
@@ -280,7 +286,7 @@ public sealed class RestoreReport
         {
             if (Failure != null) return Failure;
             var head = Changed == 0 ? "Nothing needed changing." : $"Restored {Changed} {(Changed == 1 ? "change" : "changes")}.";
-            if (Remaining.Count == 0) return head + " Read back from the config: it matches." + (Notes.Count == 0 ? "" : " " + string.Join(" ", Notes));
+            if (Remaining.Count == 0) return head + $" Read back from the {ReadBackFrom}: it matches." + (Notes.Count == 0 ? "" : " " + string.Join(" ", Notes));
             return head + $" {Remaining.Count} {(Remaining.Count == 1 ? "difference remains" : "differences remain")} after reading it back.";
         }
     }
@@ -299,14 +305,33 @@ public static class SnapshotDiff
         ["reverseHorizontalScroll"] = "Reverse horizontal scroll", ["cpiStages"] = "Resolution stages", ["scrollDirection"] = "Scroll direction",
     };
 
-    /// <summary>What <paramref name="newer"/> changes compared with <paramref name="older"/>. A device key (for naming buttons) is optional.</summary>
-    public static List<SnapshotChange> Between(DeviceSnapshot older, DeviceSnapshot newer, string? device = null)
+    /// <summary>
+    /// What <paramref name="newer"/> changes compared with <paramref name="older"/>. A device key (for naming buttons) is optional, and so is the naming for a keyboard's own
+    /// keys (its custom keycodes and the titles of its lighting controls, so they read as words rather than numbers).
+    /// </summary>
+    public static List<SnapshotChange> Between(DeviceSnapshot older, DeviceSnapshot newer, string? device = null, KeyboardDiffNaming? keyboardNaming = null)
     {
         var list = new List<SnapshotChange>();
-        if (older.Mouse != null && newer.Mouse != null) list.AddRange(Config(older.Mouse, newer.Mouse, device ?? newer.DeviceID));
-        else if (older.Mouse != null || newer.Mouse != null) list.Add(new SnapshotChange("Settings", "One of these snapshots has no settings."));
+        // A keyboard's snapshot holds its own state and, if there is any, what the config has for it: settings that are not set count as none.
+        var keyboardSnapshots = older.Keyboard.HasValue || newer.Keyboard.HasValue;
+        var om = keyboardSnapshots && older.Mouse is { IsEmpty: true } ? null : older.Mouse;
+        var nm = keyboardSnapshots && newer.Mouse is { IsEmpty: true } ? null : newer.Mouse;
+        if (om != null && nm != null) list.AddRange(Config(om, nm, device ?? newer.DeviceID));
+        else if (om != null || nm != null) list.Add(new SnapshotChange("Settings", "One of these snapshots has no settings."));
         if (!PerchJson.DeepEquals(older.Keyboard, newer.Keyboard))
-            list.Add(older.Keyboard.HasValue && newer.Keyboard.HasValue ? new SnapshotChange("Keyboard", "The keyboard's own settings differ.") : new SnapshotChange("Keyboard", "One of these snapshots has no keyboard settings."));
+        {
+            if (older.Keyboard.HasValue && newer.Keyboard.HasValue)
+            {
+                var a = KeyboardState.FromElement(older.Keyboard.Value); var b = KeyboardState.FromElement(newer.Keyboard.Value);
+                if (a != null && b != null)
+                {
+                    var changes = KeyboardStateDiff.Between(a, b, keyboardNaming).Select(c => new SnapshotChange(c.Area, c.Text)).ToList();
+                    list.AddRange(changes.Count > 0 ? changes : new[] { new SnapshotChange("Keyboard", "The keyboard's own settings differ.") });
+                }
+                else list.Add(new SnapshotChange("Keyboard", "The keyboard's own settings differ."));
+            }
+            else list.Add(new SnapshotChange("Keyboard", "One of these snapshots has no keyboard settings."));
+        }
         return list;
     }
 

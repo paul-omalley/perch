@@ -101,7 +101,10 @@ internal sealed class GeneralPage : PerchPage
                     try { host.UpdateConfig(ConfigStore.Decode(File.ReadAllText(host.ConfigPath)), save: false); }
                     catch (Exception e) { System.Windows.MessageBox.Show("Could not read the file: " + e.Message, "Perch"); }
                 }, SymbolRegular.ArrowSync24),
+                Ui.ButtonFor("Open in editor", () => OpenInEditor(host.ConfigPath), SymbolRegular.Edit24),
                 Ui.ButtonFor("Open folder", () => OpenFolder(Paths.DataDir), SymbolRegular.Folder24))).Anchor("settings.config"),
+            Ui.Row("Reset everything to defaults", "Replaces your button bindings and every setting with the defaults. A safety copy of what you have now is saved first, and Undo is offered for ten seconds afterwards.",
+                Ui.ButtonFor("Reset everything to defaults...", () => ResetEverything(host), SymbolRegular.ArrowReset24)),
             Ui.Row("Logs", Paths.LogFile, Ui.ButtonFor("Open folder", () => OpenFolder(Paths.LogDir), SymbolRegular.Folder24)),
         };
         var about = Ui.Text($"Perch for Windows {Diagnose.Version}", 14);
@@ -109,7 +112,48 @@ internal sealed class GeneralPage : PerchPage
         return Ui.ScrollPage(Ui.FormColumn, Ui.PageHeader("Perch Settings", "Settings for Perch itself."),
             Ui.Section("App", null, rows.ToArray()),
             Ui.Section("Files", null, files.ToArray()),
-            Ui.Section("About", null, Ui.Stack(6, about, note)));
+            Ui.Section("About", null,
+                Ui.Row("Welcome", "Where Perch lives, opening it at login, and what an ELECOM mouse needs. It greets a first run once; this shows it again.",
+                    Ui.ButtonFor("Show the welcome window", () => (Application.Current as App)?.ShowWelcome(), SymbolRegular.Info24)),
+                Ui.Stack(6, about, note)));
+    }
+
+    /// <summary>
+    /// The Mac's "Reset everything to defaults", with its safeguards: it asks first, lets go of anything held down, and (as Backup and Sync do before they change
+    /// the config) saves a safety copy first. If the copy cannot be saved nothing is reset. Undo puts that copy back for ten seconds afterwards.
+    /// </summary>
+    internal static void ResetEverything(IPerchHost host)
+    {
+        var ask = System.Windows.MessageBox.Show(
+            "This replaces your button bindings and every setting with the defaults.\n\nA safety copy of what you have now is saved first, and you can undo it for ten seconds afterwards.",
+            "Reset all settings and buttons?", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Warning);
+        if (ask != System.Windows.MessageBoxResult.OK) return;
+        string? copy;
+        try { copy = new Perch.Sync.Core.SafetyCopies(Path.Combine(host.DataDir, "safety")).Save(host.Config, "reset"); }
+        catch (Exception e) { Log.Warn("Could not save a safety copy before resetting: " + e.Message); copy = null; }
+        if (copy == null)
+        {
+            System.Windows.MessageBox.Show("Perch could not save a safety copy of your settings, so nothing was reset. Check that the Perch data folder can be written to.", "Reset", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning);
+            return;
+        }
+        (Application.Current as App)?.Engine.CancelEverything();
+        host.UpdateConfig(AppConfig.Starter());
+        Log.Info("Reset everything to defaults (safety copy " + copy + ")");
+        ToastCenter.OfferUndo("Reset everything to defaults", () =>
+        {
+            var before = Perch.Sync.Core.SafetyCopies.Load(copy);
+            if (before == null) { System.Windows.MessageBox.Show("The safety copy could not be read. It is still here:\n" + copy, "Undo", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Warning); return; }
+            host.UpdateConfig(before);
+        }, SymbolRegular.ArrowReset24);
+    }
+
+    /// <summary>Open the config in the program Windows uses for .json files; if it has none, in Notepad.</summary>
+    private static void OpenInEditor(string path)
+    {
+        try { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); return; }
+        catch (Exception e) { Log.Info("No program opens .json files, trying Notepad: " + e.Message); }
+        try { Process.Start(new ProcessStartInfo("notepad.exe", "\"" + path + "\"") { UseShellExecute = true })?.Dispose(); }
+        catch (Exception e) { Log.Error("Could not open " + path, e); }
     }
 
     private static void OpenFolder(string path)

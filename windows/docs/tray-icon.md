@@ -56,3 +56,14 @@ destroy: the `Icon` owns its data and is disposed when it is replaced. The old i
    within a second; the colour bird should not change.
 3. Turn Keep Awake on from the tray menu, then try the three styles and No change.
 4. Quit and start Perch: the same picture comes back. Edit `trayPicture` in `windows-settings.json` to `nonsense`: the Bird.
+
+## The menu
+
+The menu follows the Mac's menu bar menu. Right-click the icon:
+
+* At the top: Perch's state, the ELECOM line, the app in front, then **what is connected**, one line per connected device with its battery (`MX Master 3S  80% (charging)`), or "No devices connected". Below those, only when they apply: "Warning: Logi Options+ is running" (with a Logitech device), **ELECOM Mouse Assistant is running: quit it** (asks it to close, and ends it after two seconds if it is still there), and **New mouse found: ... Set up...** for a mouse that is plugged in but not set up (opens Perch, where Home has the Set up, Ignore and Not now card). These are rebuilt each time the menu opens, because they look at the running programs.
+* **Stop all macros**: only shown when you have macros, and live only while one is playing.
+* **Zoom and Draw** has **Start a break for** 5, 10, 15, 20 or 30 minutes (hidden while a break runs, then "End the break" is there). Workspaces, Always On Top, Keep Awake and the toggles are as before.
+* The words and rules are in `Perch.Core/Tray/TrayMenuText.cs` (tested); the menu is `Perch.Windows/Tray/TrayIcon.cs`; Quit Mouse Assistant is `Perch.Windows/Elecom/MouseAssistantControl.cs`, also used by the **Quit Mouse Assistant** button on the card Home shows when it is running.
+
+Trying it: connect a Logitech mouse and open the menu (its battery shows); start a macro with a long wait and use Stop all macros; pick a break length and see the timer; start ELECOM Mouse Assistant with an ELECOM mouse and press the quit item; plug in an unknown mouse and look for the New mouse line. Unverified on a real PC: all of these.

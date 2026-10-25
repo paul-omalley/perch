@@ -2,6 +2,8 @@
 
 Audited on 2026-10-25 from the working tree at commit `8c6e912` (Mac 2.8.2 and Windows 2.8.2), which also holds some uncommitted edits under `windows/`. Read-only: nothing was built, run or changed. Every claim below comes from reading code, not only docs. Where I could not settle something from code, it says so.
 
+**Update (keyboards and sync pass, uncommitted work in the `parity-keyboards` worktree):** A2 (keyboard state in Backup, Sync and History, waiting keyboards, sealed macros, device names), A3 (Vial macros), A9 (a read-only Firmware page, with the reasons flashing is not offered on Windows), A11 (Typing Test keyboard) and the keyboard parts of A15 (Shifted symbols, bytes in hex, card picture, `registry/*` names) are built on Windows; none of it has been run on a Windows PC or a real keyboard, and each is described in `windows/docs/keyboards.md` and `windows/docs/sync.md`. The table rows and sections below are as audited, before this pass. One difference stays on purpose: History on Windows never keeps macros on disk (the Mac's keeps the raw macro buffer).
+
 How to read it:
 
 * **Gap size**: none, small (a row, a button, a few hours), medium (a page or a flow, one to three days), large (a subsystem, four days or more).

@@ -27,6 +27,9 @@ internal static class AppearanceSettings
     public static bool LinksRunAny { get; private set; }
     public static event Action? AutomationChanged;
 
+    /// <summary>True once the Welcome window has been dismissed (or Start using Perch pressed): it greets a first run only once. A preference of this PC, never synced.</summary>
+    public static bool WelcomeShown { get; private set; }
+
     /// <summary>What Search was used to open lately (entry ids, newest first). A per-PC preference, never synced.</summary>
     public static Perch.Core.Search.SearchRecents SearchRecents
     {
@@ -50,6 +53,7 @@ internal static class AppearanceSettings
                 if (d != null && d.TryGetValue("automationLinks", out var al) && bool.TryParse(al, out var links)) LinksEnabled = links;
                 if (d != null && d.TryGetValue("automationLinksAny", out var aa) && bool.TryParse(aa, out var any)) LinksRunAny = any;
                 if (d != null && d.TryGetValue("searchRecents", out var sr)) searchRecentsText = sr;
+                if (d != null && d.TryGetValue("welcomeShown", out var ws) && bool.TryParse(ws, out var shown)) WelcomeShown = shown;
             }
         }
         catch (Exception e) { Log.Warn("Could not read windows-settings.json: " + e.Message); }
@@ -60,6 +64,12 @@ internal static class AppearanceSettings
         Mode = mode;
         Save();
         Apply();
+    }
+
+    public static void SetWelcomeShown(bool shown)
+    {
+        WelcomeShown = shown;
+        Save();
     }
 
     public static void SetAwakeStyle(TrayAwakeStyle style)
@@ -91,7 +101,7 @@ internal static class AppearanceSettings
         {
             Directory.CreateDirectory(Paths.DataDir);
             File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string> { ["appearance"] = Mode.ToString(), ["awakeIcon"] = AwakeStyle.ToString(), ["trayPicture"] = TrayPictures.Id(TrayPicture),
-                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString(), ["searchRecents"] = searchRecentsText }));
+                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString(), ["searchRecents"] = searchRecentsText, ["welcomeShown"] = WelcomeShown.ToString() }));
         }
         catch (Exception e) { Log.Warn("Could not save windows-settings.json: " + e.Message); }
     }

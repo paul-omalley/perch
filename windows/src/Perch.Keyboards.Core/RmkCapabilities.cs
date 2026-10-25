@@ -63,6 +63,23 @@ public static class RmkPicker
         return kinds;
     }
 
+    /// <summary>The last "Build an action" choice: the firmware's own bytes in hex, for an action Perch has no builder for.</summary>
+    public const string RawKind = "Bytes in hex";
+
+    /// <summary>
+    /// What typing bytes in hex into the picker means: null (and a reason) if the text is not a whole number of hex pairs, else the action to use. Bytes that are exactly an action
+    /// Perch knows give that action (so it is named, checked against the keyboard's capabilities and caught if it restarts or erases the keyboard); any others are sent as they are.
+    /// </summary>
+    public static (RmkKeyAction? Action, bool Known, string? Problem) ParseRaw(string? text)
+    {
+        var hex = new string((text ?? "").Where(Uri.IsHexDigit).ToArray());
+        if (hex.Length == 0) return (null, false, null);
+        if (hex.Length % 2 != 0) return (null, false, "Whole bytes only: two hex digits each.");
+        if (hex.Length / 2 > VialErgohaven.MaxPayload) return (null, false, "That is too many bytes for the keyboard to take.");
+        var bytes = Convert.FromHexString(hex);
+        return RmkCodec.Decode(bytes) is { } known ? (known, true, null) : (RmkKeyAction.FromBytes(bytes), false, null);
+    }
+
     /// <summary>The "Build an action" choices, in the order they are listed.</summary>
     public static IReadOnlyList<string> BuilderKinds(RmkPickerSection sections)
     {
@@ -72,6 +89,7 @@ public static class RmkPicker
         if (sections.HasFlag(RmkPickerSection.OneShotKey)) kinds.Add("One-shot key");
         if (sections.HasFlag(RmkPickerSection.LayerWithModifiers)) kinds.Add("Layer with modifiers");
         if (sections.HasFlag(RmkPickerSection.MorseReference)) kinds.Add("Tap dance slot");
+        if (sections != RmkPickerSection.None) kinds.Add(RawKind);
         return kinds;
     }
 }

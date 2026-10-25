@@ -29,6 +29,20 @@ internal static class Program
         catch (Exception e) { Log.Warn("Could not use config.seed.json: " + e.Message); }
     }
 
+    /// <summary>
+    /// True when there is no config yet, or it is still the untouched starter file (the same test the seeding uses). Existing installs are not greeted again:
+    /// the Mac shows its welcome window until it has been dismissed once, but there it also has permissions to ask for, which Windows does not.
+    /// </summary>
+    private static bool IsFirstRun(string configPath)
+    {
+        try
+        {
+            if (!File.Exists(configPath)) return true;
+            return File.ReadAllText(configPath).Trim() == Perch.Core.Config.ConfigStore.Encode(Perch.Core.Config.AppConfig.Starter()).Trim();
+        }
+        catch (Exception) { return false; }
+    }
+
     /// <summary>The perch:// link this launch is for: the word after --link, or a bare perch:// argument.</summary>
     private static string? FindLink(string[] args)
     {
@@ -159,6 +173,7 @@ internal static class Program
         App.ShowSignal = showSignal;
         App.PendingLink = link;
 
+        App.FirstRun = IsFirstRun(configPath);              // before the starter file is written: it decides whether the Welcome window greets this run
         SeedConfigIfMissing(configPath);
         var app = new App(configPath);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>

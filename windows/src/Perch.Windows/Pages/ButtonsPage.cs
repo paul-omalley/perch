@@ -9,6 +9,7 @@ using Perch.Core.Config;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
+using Perch.Pointer.Core;
 using Wpf.Ui.Controls;
 using Button = Wpf.Ui.Controls.Button;
 
@@ -49,31 +50,69 @@ internal sealed class ButtonsPage : PerchPage
         layout = DeviceLayout.For(DeviceKind);
         var host = ctx.Host;
 
-        var appBox = new ComboBox { IsEditable = true, Width = 240 };
+        // Which app these buttons are for: "Any app", then every app that has a profile (by its friendly name). The Mac's "Add App" menu is the
+        // Add app button (the running apps, or one from disk), and "Remove profile" takes the chosen app's profile away with Undo.
+        var appBox = new ComboBox { Width = 240 };
+        Wpf.Ui.Controls.Button? removeButton = null;
+        var filling = false;
         void FillApps()
         {
-            var text = appBox.Text;
+            filling = true;
             appBox.Items.Clear();
-            appBox.Items.Add("Any app");
-            foreach (var (a, _) in host.Config.KnownApps()) appBox.Items.Add(a);
-            if (host.CurrentApp != null && !appBox.Items.Contains(host.CurrentApp)) appBox.Items.Add(host.CurrentApp);
-            appBox.Text = string.IsNullOrEmpty(text) ? "Any app" : text;
+            appBox.Items.Add(new ComboBoxItem { Content = "Any app", Tag = null });
+            var profiled = AppProfiles.Profiled(host.Config);
+            foreach (var a in profiled) appBox.Items.Add(new ComboBoxItem { Content = a.Name, Tag = a.Id });
+            if (app != null && profiled.All(a => a.Id != app)) appBox.Items.Add(new ComboBoxItem { Content = AppProfiles.NameOf(host.Config, app), Tag = app });
+            appBox.SelectedIndex = 0;
+            for (var i = 0; i < appBox.Items.Count; i++)
+                if (appBox.Items[i] is ComboBoxItem { Tag: string id } && id == app) { appBox.SelectedIndex = i; break; }
+            if (removeButton != null) removeButton.Visibility = app != null && AppProfiles.Has(host.Config, app) ? Visibility.Visible : Visibility.Collapsed;
+            filling = false;
         }
-        FillApps();
-        void Apply()
+        void Choose(string? next)
         {
-            var t = appBox.Text.Trim().ToLowerInvariant();
-            var next = t.Length == 0 || t == "any app" ? null : t;
-            if (next == app) return;      // a focus change alone must not rebuild the list under the pointer
+            if (next == app) return;
             app = next;
+            FillApps();
             Refresh();
         }
-        appBox.SelectionChanged += (_, _) => { if (appBox.SelectedItem is string s) { appBox.Text = s; Apply(); } };
-        appBox.LostFocus += (_, _) => Apply();
-        appBox.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) Apply(); };
+        appBox.SelectionChanged += (_, _) => { if (!filling && appBox.SelectedItem is ComboBoxItem item) Choose(item.Tag as string); };
 
-        var useCurrent = Ui.ButtonFor("Use the app in front", () => { if (host.CurrentApp != null) { appBox.Text = host.CurrentApp; Apply(); } }, SymbolRegular.Window24);
-        var scopeRow = Ui.Row("In app", "Give this mouse different buttons in one app. \"Any app\" is the default.", Ui.Horizontal(appBox, useCurrent.WithMargin(10, 0, 0, 0)));
+        void AddApp(AppChoice choice)
+        {
+            // The profile is made now, empty, so the app stays in the list (as on the Mac) even before a button is changed for it.
+            var changed = UndoableEdit.Copy(host.Config);
+            if (AppProfiles.Add(changed, choice.Id, choice.Name)) host.UpdateConfig(changed);
+            app = choice.Id;
+            FillApps();
+            Refresh();
+        }
+        var addApp = Ui.ButtonFor("Add app...", () =>
+        {
+            var dialog = new AppPickerWindow(AppProfiles.Profiled(host.Config).Select(a => a.Id).ToList()) { Owner = Window.GetWindow(rightPane) };
+            if (dialog.ShowDialog() == true && dialog.Result != null) AddApp(dialog.Result);
+        }, SymbolRegular.Add24);
+        var useCurrent = Ui.ButtonFor("Use the app in front", () =>
+        {
+            if (AppProfiles.IdFor(host.CurrentApp) is { } id) AddApp(new AppChoice(id, AppProfiles.NameOf(host.Config, id), id));
+        }, SymbolRegular.Window24);
+        removeButton = Ui.ButtonFor("Remove profile", () =>
+        {
+            var id = app;
+            if (id == null) return;
+            var name = AppProfiles.NameOf(host.Config, id);
+            // Acts at once; Undo brings the profile back with every button it had.
+            var done = UndoableEdit.Do(host, $"Removed the profile for {name}", cfg => ConfigEdits.RemoveAppProfiles(id, cfg) is { } undo ? undo.Restore : null,
+                afterUndo: () => { FillApps(); Refresh(); });
+            if (done) { app = null; FillApps(); Refresh(); }
+        }, SymbolRegular.Delete24);
+        removeButton.ToolTip = "Take this app's own buttons away. The app goes back to the buttons everywhere else has. You can undo it.";
+        FillApps();
+
+        var appWrap = new WrapPanel();
+        appWrap.Children.Add(appBox); appBox.Margin = new Thickness(0, 0, 8, 4);
+        foreach (var b in new FrameworkElement[] { addApp, useCurrent, removeButton }) { b.Margin = new Thickness(0, 0, 8, 4); appWrap.Children.Add(b); }
+        var scopeRow = Ui.Row("In app", "Give this mouse different buttons in one app. \"Any app\" is the default.", appWrap);
 
         controls = ComputeControls();
         if (selected == null || controls.All(c => c.Trigger != selected)) selected = controls.FirstOrDefault()?.Trigger;
@@ -317,6 +356,9 @@ internal sealed class ButtonsPage : PerchPage
         var stack = new StackPanel();
         stack.Children.Add(hero);
         stack.Children.Add(Ui.Text(summary, 13, null, secondary: false).WithMargin(0, 14, 0, 0));
+        var effective = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == c.Trigger)?.Action ?? config.EffectiveBinding(c.Trigger, scope)?.Action;
+        if (effective != null && Perch.Pointer.Core.PointerActions.ChoiceOf(effective) is { } pointerChoice)
+            stack.Children.Add(Ui.Caption(Perch.Pointer.Core.PointerActions.Hint(pointerChoice, Perch.Pointer.Core.PointerActions.ModeOf(effective))).WithMargin(0, 6, 0, 0));
 
         var info = new Control(c.Trigger, c.Name);
         var buttons = new List<UIElement> { Ui.ButtonFor("Change…", () => Change(info), SymbolRegular.Edit24, accent: true) };
@@ -353,7 +395,7 @@ internal sealed class ButtonsPage : PerchPage
     {
         if (a.Kind == ActionKinds.Passthrough) return "Leave alone here";
         if (Perch.Macros.MacroCatalog.IsMacro(a)) return Perch.Macros.MacroCatalog.Title(ctx.Host.Config, a);
-        var title = ActionCatalog.Title(a);
+        var title = ActionPickerWindow.Describe(a);
         return ActionPlanner.IsRunnable(a) ? title : title + "  (not on Windows yet)";
     }
 
@@ -362,7 +404,8 @@ internal sealed class ButtonsPage : PerchPage
         var scope = Scope;
         var config = ctx.Host.Config;
         var current = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == c.Trigger)?.Action ?? config.EffectiveBinding(c.Trigger, scope)?.Action;
-        var dlg = new ActionPickerWindow(c.Title, current, Perch.Macros.MacroCatalog.List(ctx.Host)) { Owner = Window.GetWindow(rightPane) };
+        var slowPercent = Math.Round(Perch.Pointer.Core.PointerConfig.PointerSpeed(config, DeviceKind).Factor * 100);
+        var dlg = new ActionPickerWindow(c.Title, current, Perch.Macros.MacroCatalog.List(ctx.Host), globalSlowPercent: slowPercent) { Owner = Window.GetWindow(rightPane) };
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         var result = dlg.Result;
         Edit(c, own => { own.RemoveAll(b => b.Trigger == c.Trigger); own.Add(new ButtonBinding(c.Trigger, result)); return true; });

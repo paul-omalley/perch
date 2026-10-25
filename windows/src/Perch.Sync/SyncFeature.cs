@@ -33,8 +33,8 @@ public sealed class SyncFeature : IPerchFeature
 #pragma warning restore CS0067
 
     /// <summary>
-    /// A feature that can read keyboard macros may set this so backups made here carry them, sealed with the saved passphrase. Windows Perch
-    /// does not read macros from keyboards itself, so backups made here have none.
+    /// What supplies keyboard macros for a backup, sealed with a passphrase (and only when "include keyboard macros" is on). This feature sets it when it starts: the macros of a
+    /// keyboard waiting for a decision, else the macro memory last read from a connected keyboard (in memory only; it is never written to disk in the clear).
     /// </summary>
     public static Func<IReadOnlyDictionary<string, Perch.Sync.Core.MacroBlob>>? MacroProvider
     {
@@ -63,6 +63,7 @@ public sealed class SyncFeature : IPerchFeature
             host.ConfigChanged += OnConfigChanged;
             host.SystemResumed += OnResumed;
             if (System.Windows.Application.Current is { } app) { app.Activated += OnActivated; activatedHooked = true; }
+            MacroProvider = () => KeyboardMacrosForBackup(applier);
             history.Start();
             keyUse.Start();
             backup.Start();
@@ -73,6 +74,18 @@ public sealed class SyncFeature : IPerchFeature
             // Pages show a notice instead; the rest of Perch carries on.
             Log.Error("Backup and Sync could not start", e);
         }
+    }
+
+    /// <summary>Each keyboard's macros as a backup seals them: a waiting keyboard's own, else the memory last read from the connected keyboard.</summary>
+    private static IReadOnlyDictionary<string, Perch.Sync.Core.MacroBlob> KeyboardMacrosForBackup(ConfigApplier applier)
+    {
+        var macros = new Dictionary<string, Perch.Sync.Core.MacroBlob>(StringComparer.Ordinal);
+        foreach (var kind in applier.Pending.Items.Keys)
+            if (applier.Pending.Macros(kind) is { } waiting) macros[kind] = waiting;
+        if (Perch.Keyboards.Core.KeyboardSync.Source is { } source)
+            foreach (var kind in source.Connected())
+                if (!macros.ContainsKey(kind) && source.CurrentMacros(kind) is { } live) macros[kind] = new Perch.Sync.Core.MacroBlob(live.Count, live.Data);
+        return macros;
     }
 
     private void OnConfigChanged()
@@ -109,6 +122,7 @@ public sealed class SyncFeature : IPerchFeature
         try
         {
             if (host != null) { host.ConfigChanged -= OnConfigChanged; host.SystemResumed -= OnResumed; }
+            MacroProvider = null;
             if (activatedHooked && System.Windows.Application.Current is { } app) app.Activated -= OnActivated;
             activatedHooked = false;
             services?.Health.Stop();

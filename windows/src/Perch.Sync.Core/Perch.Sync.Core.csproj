@@ -5,5 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+    <!-- A pure library: a keyboard's state (keys, knobs, lighting) as History and sync carry it, and the words for what differs. -->
+    <ProjectReference Include="..\Perch.Keyboards.Core\Perch.Keyboards.Core.csproj" />
   </ItemGroup>
 </Project>

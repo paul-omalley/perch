@@ -151,6 +151,8 @@ public sealed class RingSettings
     public static readonly (string Name, double Value)[] GlowPresets = { ("None", 0), ("Decent", 8), ("Shiny", 14), ("Cyberpunk", 22) };
     public static readonly (string Name, double Value)[] SizePresets = { ("Tiny", 40), ("Extra small", 52), ("Small", 64), ("Regular", 78), ("Medium", 96), ("Large", 120), ("Extra large", 150) };
     public static readonly (string Name, double Value)[] WeightPresets = { ("Thin", 3), ("Bold", 6), ("Heavy", 10) };
+    /// <summary>The lens size presets, in points, as the Mac has them.</summary>
+    public static readonly (string Name, double Value)[] LensSizePresets = { ("Small", 200), ("Medium", 310), ("Large", 440) };
     public static readonly (string Name, double Value)[] ScalePresets = { ("1.5x", 1.5), ("2x", 2), ("3x", 3), ("4x", 4), ("10x", 8) };
 
     /// <summary>Whether the ring is showing, and how solid: it follows <see cref="Hide"/>. <paramref name="sinceMove"/> is the time since the pointer last moved.</summary>

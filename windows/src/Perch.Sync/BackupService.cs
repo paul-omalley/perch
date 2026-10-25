@@ -86,6 +86,7 @@ internal sealed class BackupService : IDisposable
     public void SetFolder(string? folder) { Update(s => s.FolderPath = folder); Refresh(); }
     public void SetAutomatic(bool on) { Update(s => s.Automatic = on); if (on) RunAutomaticIfDue(); }
     public void SetKeep(int n) => Update(s => s.Keep = Math.Clamp(n, 1, 365));
+    public void SetIncludeMacros(bool on) => Update(s => s.IncludeMacros = on);
 
     private void Update(Action<BackupSettings> change)
     {
@@ -120,18 +121,21 @@ internal sealed class BackupService : IDisposable
 
     // ---- making
 
-    /// <summary>Hook for a feature that can read keyboard macros: they go in only when a passphrase seals them. Windows Perch reads none itself.</summary>
+    /// <summary>
+    /// What supplies each keyboard's macros for a backup: the ones that arrived with a waiting keyboard, else the memory last read from a connected keyboard (in memory only). They
+    /// go in only when "include keyboard macros" is on and a passphrase seals them (set by <see cref="SyncFeature"/>).
+    /// </summary>
     public static Func<IReadOnlyDictionary<string, MacroBlob>>? MacroProvider { get; set; }
 
     /// <summary>Write a backup now. Returns the file. Call on the UI thread.</summary>
     public string BackUp(string? typedPassphrase = null, bool automatic = false)
     {
-        var macros = MacroProvider?.Invoke() ?? new Dictionary<string, MacroBlob>();
+        IReadOnlyDictionary<string, MacroBlob> macros = settings.IncludeMacros ? MacroProvider?.Invoke() ?? new Dictionary<string, MacroBlob>() : new Dictionary<string, MacroBlob>();
         string? phrase = null; string? note = null;
-        if (macros.Count > 0)
+        if (settings.IncludeMacros)
         {
             phrase = new[] { typedPassphrase, SavedPassphrase() }.FirstOrDefault(p => !string.IsNullOrEmpty(p));
-            if (phrase == null) note = "Macros were left out of that backup because no passphrase is saved.";
+            if (phrase == null && macros.Count > 0) { note = "Macros were left out of that backup because no passphrase is saved. Save one in Backup and Sync."; macros = new Dictionary<string, MacroBlob>(); }
         }
         var machine = Environment.MachineName;
         var bundle = PerchBundle.Make(applier.LocalItems(), macros, phrase, AppInfo.Version, machine, DateTimeOffset.UtcNow);
@@ -201,15 +205,22 @@ internal sealed class BackupService : IDisposable
     /// </summary>
     public (ConfigApplier.Applied Applied, int MacroSets) Restore(BackupInspection inspection, string? typedPassphrase)
     {
-        var macroSets = 0;
-        if (inspection.Bundle.HasMacros && !string.IsNullOrEmpty(typedPassphrase))
+        // Sealed macros are opened with the passphrase typed for this restore, then the one saved on this PC. They are only set aside with the keyboard they belong to (in the
+        // secret store, encrypted for this Windows account), never put on a keyboard here and never written in the clear.
+        var macros = new Dictionary<string, MacroBlob>();
+        if (inspection.Bundle.HasMacros)
         {
-            // Opened only to check the passphrase and count them: Windows Perch has nowhere to put a keyboard's macros, and never keeps them in the clear.
-            macroSets = inspection.Bundle.Macros(typedPassphrase).Count;
+            foreach (var phrase in new[] { typedPassphrase, SavedPassphrase() })
+            {
+                if (string.IsNullOrEmpty(phrase)) continue;
+                try { foreach (var (kind, blob) in inspection.Bundle.Macros(phrase)) macros[kind] = blob; break; }
+                catch (BackupException) { /* try the next one */ }
+            }
+            if (macros.Count == 0 && !string.IsNullOrEmpty(typedPassphrase)) throw new BackupException(BackupErrorKind.WrongPassphrase);      // they typed one, and it was wrong
         }
-        var applied = applier.Apply(inspection.Bundle.Items, "restore", fromSync: false);
-        Log.Info($"backup: restored {Path.GetFileName(inspection.File)} (settings changed {applied.SettingsChanged}, {applied.ForeignItems} items kept aside)");
-        return (applied, macroSets);
+        var applied = applier.Apply(inspection.Bundle.Items, "restore", fromSync: false, macros);
+        Log.Info($"backup: restored {Path.GetFileName(inspection.File)} (settings changed {applied.SettingsChanged}, {applied.ForeignItems} items kept aside, {applied.Waiting.Count} keyboards waiting, macros {(macros.Count == 0 ? "not included" : "included")})");
+        return (applied, macros.Count);
     }
 
     public void Dispose() => timer?.Dispose();

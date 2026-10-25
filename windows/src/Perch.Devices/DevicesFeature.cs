@@ -48,14 +48,45 @@ public sealed class DevicesFeature : IPerchFeature, IHiddenDevices
         catch (Exception e) { Log.Warn("Could not read the list of known mice: " + e.Message); registry = new MouseRegistry(); registryPath = ""; }
 
         host.SystemResumed += OnResumed;
+        DeviceNames.Source = new NameSource(this);
         Link.Start();
         HidWatcher.Instance.Changed += OnHidChanged;
         HidWatcher.Instance.Start();
         Task.Run(() => Refresh(HidWatcher.Instance.Snapshot));
     }
 
+    /// <summary>The names of the known mice, for Backup and Sync (the Mac's <c>registry/*</c> items): read and applied on the UI thread.</summary>
+    private sealed class NameSource : IDeviceNameSource
+    {
+        private readonly DevicesFeature owner;
+        public NameSource(DevicesFeature owner) { this.owner = owner; }
+
+        public IReadOnlyList<DeviceNameEntry> Names()
+        {
+            lock (owner.gate)
+                return owner.registry.Order.Select(k => (Kind: k, Traits: owner.registry.Get(k))).Where(x => x.Traits != null)
+                    .Select(x => new DeviceNameEntry(x.Kind, x.Traits!.Name, x.Traits.Maker, x.Traits.ButtonNames.ToList())).ToList();
+        }
+
+        public int Apply(IReadOnlyList<DeviceNameEntry> arrived)
+        {
+            var changed = 0;
+            lock (owner.gate)
+                foreach (var entry in arrived)
+                {
+                    if (owner.registry.Get(entry.Kind) is not { } traits) continue;
+                    if (traits.Name == entry.Name && traits.Maker == entry.Maker && traits.ButtonNames.SequenceEqual(entry.ButtonNames)) continue;
+                    traits.Name = entry.Name; traits.Maker = entry.Maker; traits.ButtonNames = entry.ButtonNames.ToList();
+                    changed++;
+                }
+            if (changed > 0) { owner.RefreshSoon(); Task.Run(owner.SaveRegistry); }
+            return changed;
+        }
+    }
+
     public void Stop()
     {
+        if (DeviceNames.Source is NameSource) DeviceNames.Source = null;
         stopped = true;
         HidWatcher.Instance.Changed -= OnHidChanged;
         if (host != null) host.SystemResumed -= OnResumed;

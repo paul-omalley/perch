@@ -351,6 +351,10 @@ internal sealed class SyncService : IDisposable
             SyncResult.Kinds.Merged => $"sent {N(result.Sent.Count, "change")} and received {N(result.FromRemote.Count, "change")}",
             _ => "",
         };
+        if (applied is { Waiting.Count: > 0 })
+            text += (text.Length == 0 ? "" : ", ") + $"{N(applied.Waiting.Count, "keyboard")} waiting for you to apply";
+        if (applied is { NamesApplied: > 0 })
+            text += (text.Length == 0 ? "" : ", ") + $"{N(applied.NamesApplied, "device name")} updated";
         if (text.Length == 0) return "Done.";
         return char.ToUpperInvariant(text[0]) + text[1..] + ".";
     }

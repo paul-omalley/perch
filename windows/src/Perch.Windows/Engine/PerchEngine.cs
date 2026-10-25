@@ -166,6 +166,16 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         elecom.Reapply();
     }
 
+    /// <summary>
+    /// Let go of everything that is held down (buttons, keys, drags) and tell every feature to do the same: the Mac's <c>engine.cancelEverything()</c>, called before
+    /// "Reset everything to defaults" swaps the whole config, so nothing is left pressed by a binding that is about to disappear.
+    /// </summary>
+    public void CancelEverything()
+    {
+        Enqueue(CancelAllHeld);
+        RunOnUi(() => SystemResumed?.Invoke());
+    }
+
     /// <summary>Replace the config (after an edit in the settings window), optionally saving it.</summary>
     public void UpdateConfig(AppConfig newConfig, bool save = true)
     {

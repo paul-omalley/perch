@@ -29,7 +29,7 @@ internal sealed class HealthPage : PerchPage
     {
         view?.Dispose();
         if (feature.Services == null || ctx.Device == null) return NotReady();
-        view = new View(feature.Services, ctx.Device);
+        view = new View(feature.Services, ctx.Device, ctx.Navigate);
         return view.Root;
     }
 
@@ -39,24 +39,34 @@ internal sealed class HealthPage : PerchPage
     {
         private readonly SyncServices s;
         private readonly DeviceInfo device;
+        private readonly Action<string> navigate;
         private readonly StackPanel body = new() { Margin = new Thickness(Ui.PagePadding, 22, Ui.PagePadding, Ui.PagePadding), MaxWidth = 1280, HorizontalAlignment = HorizontalAlignment.Stretch };
         public ScrollViewer Root { get; }
         private int batteryDays = 7;
         private int keyDays = 30, lastPresses = -1;
         private bool disposed;
         private readonly StackPanel keyHost = new();
+        private StackPanel batteryHost = new();
         private readonly System.Windows.Threading.DispatcherTimer tick = new() { Interval = TimeSpan.FromSeconds(2) };
 
-        public View(SyncServices services, DeviceInfo device)
+        public View(SyncServices services, DeviceInfo device, Action<string> navigate)
         {
-            s = services; this.device = device;
+            s = services; this.device = device; this.navigate = navigate;
             Root = new ScrollViewer { Content = body, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             s.Health.Changed += Render;
+            BatteryStores.Recorded += OnBatteryRecorded;
             if (device.Class == DeviceClass.Keyboard) { tick.Tick += OnTick; tick.Start(); }
             Render();
         }
 
-        public void Dispose() { disposed = true; tick.Stop(); tick.Tick -= OnTick; s.Health.Changed -= Render; }
+        public void Dispose() { disposed = true; tick.Stop(); tick.Tick -= OnTick; s.Health.Changed -= Render; BatteryStores.Recorded -= OnBatteryRecorded; }
+
+        /// <summary>A part of Perch noted a new battery reading (a Logitech mouse, say): redraw the battery card if it is for this device. Arrives on any thread.</summary>
+        private void OnBatteryRecorded(string kind)
+        {
+            if (disposed || kind != device.Kind) return;
+            s.Host.RunOnUi(() => { if (!disposed) RenderBattery(); });
+        }
 
         private void Render()
         {
@@ -65,7 +75,9 @@ internal sealed class HealthPage : PerchPage
             body.Children.Add(Ui.PageHeader("Health", $"How {device.Title} is doing."));
             body.Children.Add(Ui.Caption("Measured and kept on this PC only. Nothing here needs an account or sends anything anywhere.").WithMargin(2, 0, 0, 14));
             body.Children.Add(Section("checks", Checks));
-            body.Children.Add(Section("battery", Battery));
+            batteryHost = new StackPanel();
+            body.Children.Add(batteryHost);
+            RenderBattery();
             if (device.Class == DeviceClass.Keyboard) body.Children.Add(Section("key use", KeyUse));
             else body.Children.Add(Section("report rate", ReportRate));
         }
@@ -82,6 +94,12 @@ internal sealed class HealthPage : PerchPage
 
         // ---- battery
 
+        private void RenderBattery()
+        {
+            batteryHost.Children.Clear();
+            batteryHost.Children.Add(Section("battery", Battery));
+        }
+
         private UIElement Battery()
         {
             var all = s.Health.Batteries.Samples(device.Kind);
@@ -89,7 +107,7 @@ internal sealed class HealthPage : PerchPage
             panel.Children.Add(Heading("Battery"));
             if (all.Count == 0)
             {
-                panel.Children.Add(Ui.Notice($"No readings yet. Perch notes the battery whenever a part of Perch that can read {device.Title}'s battery reports it, and a wired device has none. Readings are kept in health\\battery-{device.Kind}.jsonl in Perch's data folder.", StatusTone.Info));
+                panel.Children.Add(Ui.Notice($"No readings yet. Perch notes the battery whenever {device.Title} reports it: Logitech mice do, every couple of minutes while they are awake. A wired keyboard or mouse has none, and Bluetooth batteries are not read yet. Readings are kept in health\\battery-{device.Kind}.jsonl in Perch's data folder.", StatusTone.Info));
                 return panel;
             }
             var inner = new StackPanel();
@@ -105,7 +123,7 @@ internal sealed class HealthPage : PerchPage
             inner.Children.Add(Ui.Caption($"{all.Count} readings since {all[0].Date.ToLocalTime():d MMM yyyy}").WithMargin(0, 6, 0, 0));
             panel.Children.Add(Ui.Card(inner));
             var days = new[] { 7, 30, 90 };
-            panel.Children.Add(Ui.Section(null, null, Ui.ComboRow("Show", null, days, Array.IndexOf(days, batteryDays), d => $"Last {d} days", d => { batteryDays = d; Render(); }, 160)).WithMargin(0, 10, 0, 0));
+            panel.Children.Add(Ui.Section(null, null, Ui.ComboRow("Show", null, days, Array.IndexOf(days, batteryDays), d => $"Last {d} days", d => { batteryDays = d; RenderBattery(); }, 160)).WithMargin(0, 10, 0, 0));
             return panel;
         }
 
@@ -233,6 +251,33 @@ internal sealed class HealthPage : PerchPage
             return "0x" + usage.ToString("X2");
         }
 
+        private HealthBoard? LoadBoard() => HealthKeyboard.Load(s.Host.DataDir, device.Kind);
+
+        /// <summary>The Mac's heat map: the base layer drawn on the board, busier keys more orange. Needs the keys as last read from the keyboard.</summary>
+        private UIElement Heatmap(IReadOnlyDictionary<int, int> presses)
+        {
+            var board = LoadBoard();
+            if (board == null)
+                return Ui.Caption("The picture needs the keyboard's layout and the keys Perch last read from it. Plug the keyboard in by cable and open its Keys page once, then come back.");
+            var stack = new System.Windows.Controls.StackPanel();
+            stack.Children.Add(HealthKeyboard.HeatCanvas(board, presses));
+            stack.Children.Add(Ui.Caption($"Base layer, as last read from the keyboard on {board.Keys.SavedUtc.ToLocalTime():d MMM yyyy}. Orange is busier. Keys on other layers are counted too, but only the base layer is drawn.").WithMargin(0, 8, 0, 0));
+            return stack;
+        }
+
+        /// <summary>The Mac's "Never pressed": base layer keys that were not pressed, shown only after enough counting to mean something.</summary>
+        private UIElement? NeverPressedSection(IReadOnlyDictionary<int, int> presses, int total, int days)
+        {
+            if (!KeyHeatReport.ShowNeverPressed(days, total) || LoadBoard() is not { } board) return null;
+            var names = HealthKeyboard.NeverPressed(board, presses);
+            if (names.Count == 0) return null;
+            var stack = new System.Windows.Controls.StackPanel();
+            stack.Children.Add(Ui.Text(string.Join("   ", names), 14));
+            stack.Children.Add(Ui.Caption("These keys on the base layer were not pressed in this period. A key that never gets used could become something you do use, such as a macro or a layer.").WithMargin(0, 6, 0, 8));
+            stack.Children.Add(Button("Open Keys", () => navigate("keyboards.keys")));
+            return Ui.Section("Never pressed", null, stack);
+        }
+
         private UIElement KeyResults()
         {
             var log = s.KeyUse.Snapshot(device.Kind);
@@ -248,6 +293,8 @@ internal sealed class HealthPage : PerchPage
             panel.Children.Add(Ui.Section(null, null,
                 Ui.ComboRow($"{total:N0} presses over {log.Days.Count} day{(log.Days.Count == 1 ? "" : "s")}", "Counted on this PC only.", days, Array.IndexOf(days, keyDays),
                             d => $"Last {d} days", d => { keyDays = d; RenderKeys(); }, 160)));
+
+            panel.Children.Add(Ui.Section("Your layout", null, Heatmap(totals.Presses)));
 
             // Most pressed
             var top = totals.Presses.OrderByDescending(p => p.Value).ThenBy(p => p.Key).Take(8).ToList();
@@ -288,6 +335,8 @@ internal sealed class HealthPage : PerchPage
                 twice.Children.Add(Ui.Caption("A key that does this is usually a worn or dirty switch. If this keyboard's switches are hot-swappable, replacing that one is the fix.").WithMargin(0, 8, 0, 0));
             }
             panel.Children.Add(Ui.Section("Keys that may type twice", null, twice));
+
+            if (NeverPressedSection(totals.Presses, total, log.Days.Count) is { } never) panel.Children.Add(never);
 
             panel.Children.Add(Button("Reset counts", () =>
             {

@@ -27,6 +27,7 @@ public static class VirtualKeys
         for (var c = 'a'; c <= 'z'; c++) d[c.ToString()] = (ushort)char.ToUpperInvariant(c);
         for (var n = 0; n <= 9; n++) d[n.ToString()] = (ushort)('0' + n);
         for (var f = 1; f <= 24; f++) d["f" + f] = (ushort)(0x70 + f - 1);
+        for (var n = 0; n <= 9; n++) d["num" + n] = (ushort)(0x60 + n);
         return d;
     }
 
@@ -54,4 +55,29 @@ public static class VirtualKeys
     }
 
     public static string? NameOf(ushort vk) => names.FirstOrDefault(kv => kv.Value == vk && kv.Key.Length > 1).Key;
+
+    // The name written for each key by <see cref="NameFor"/>: the first name in the table that is not an alias.
+    private static readonly Dictionary<ushort, string> preferred = BuildPreferred();
+
+    private static Dictionary<ushort, string> BuildPreferred()
+    {
+        var d = new Dictionary<ushort, string>();
+        foreach (var (name, vk) in names)
+        {
+            // "control", "windows", "return", "escape", "del", "prtsc" are aliases for the shorter or more usual name already in the table.
+            if (name is "control" or "windows" or "return" or "escape" or "del" or "prtsc" or "=" or "-" or "," or "." or "/" or "`") continue;
+            if (!d.ContainsKey(vk)) d[vk] = name;
+        }
+        return d;
+    }
+
+    /// <summary>
+    /// The text <see cref="ParseChord"/> reads back for one key: "t", "f5", "pageup", "ctrl". Null for a key the parser has no name for. The left
+    /// and right modifier keys read the same.
+    /// </summary>
+    public static string? NameFor(ushort vk)
+    {
+        vk = vk switch { 0x11 or 0xA3 => LControl, 0x10 or 0xA1 => LShift, 0x12 or 0xA5 => LMenu, 0x5C => LWin, _ => vk };
+        return preferred.GetValueOrDefault(vk);
+    }
 }

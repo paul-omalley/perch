@@ -177,6 +177,18 @@ public static class Vial
         isVial && !unlocked ? LockedMessage : null;
 
     public const string LockedMessage = "Unlock the keyboard first: press Unlock on this page, then hold the keys it shows.";
+
+    /// <summary>
+    /// The first Vial protocol that reads a macro's 16-bit key form. Vial's macros are the same bytes Perch writes for VIA (a typed character is its own byte, an action
+    /// starts with 1, keys above 0xFF are 16-bit, a delay is two bytes, each macro ends in a zero), checked against Vial's own macro reader. Before this protocol only
+    /// 8-bit keycodes are read, which Perch's macros do not stay within. The Mac app uses the same rule (<c>KeyboardService.macroEditingBlock</c>).
+    /// </summary>
+    public const int MacroSixteenBitProtocol = 4;
+
+    /// <summary>Why macros cannot be saved on a Vial keyboard of this protocol, or null if they can (protocol 4 and later). Reading is always allowed.</summary>
+    public static string? MacroEditingBlock(int vialProtocol) =>
+        vialProtocol >= MacroSixteenBitProtocol ? null
+            : $"This keyboard speaks Vial protocol {vialProtocol}, whose macros cannot hold every key Perch can put in one, so Perch shows its macros but does not change them.";
 }
 
 public enum VialUnlockPhase { Idle, Started, Polling, Unlocked, Failed }

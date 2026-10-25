@@ -21,6 +21,9 @@ internal sealed class App : Application
     /// <summary>Set by a second launch; the first instance opens its window when it fires.</summary>
     public static EventWaitHandle? ShowSignal { get; set; }
 
+    /// <summary>Set by <c>Program</c>: this launch found no config (or only the untouched starter one), so the Welcome window greets it once.</summary>
+    public static bool FirstRun { get; set; }
+
     /// <summary>A perch:// link this Perch was started to run (it runs once everything is up).</summary>
     public static string? PendingLink { get; set; }
 
@@ -95,16 +98,34 @@ internal sealed class App : Application
 
     private void StartNormally()
     {
-        tray = new TrayIcon(engine!, ShowMain, Quit);
+        tray = new TrayIcon(engine!, features!, ShowMain, Quit);
         Automation = new AutomationService(engine!);
         Automation.Apply();
-        if (PendingLink is { } link)
+        var link = PendingLink;
+        if (link != null)
         {
             PendingLink = null;
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => _ = Automation.RunLinkAsync(link)));
         }
         if (Environment.GetCommandLineArgs().Contains("--show")) ShowMain();
+        else if (FirstRun && !AppearanceSettings.WelcomeShown && link == null)
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(ShowWelcome));
         Log.Info("Perch is running");
+    }
+
+    private Pages.WelcomeWindow? welcome;
+
+    /// <summary>The first-run window (also from Perch Settings): where Perch lives, start at login, and what an ELECOM mouse needs. Opens Perch when it is dismissed with "Start using Perch".</summary>
+    public void ShowWelcome()
+    {
+        if (welcome == null)
+        {
+            welcome = new Pages.WelcomeWindow(() => ShowMain());
+            welcome.Closed += (_, _) => welcome = null;
+        }
+        welcome.Show();
+        if (welcome.WindowState == WindowState.Minimized) welcome.WindowState = WindowState.Normal;
+        welcome.Activate();
     }
 
     private void StartShowSignalListener()

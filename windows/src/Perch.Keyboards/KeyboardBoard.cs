@@ -34,7 +34,7 @@ internal sealed class LayoutPreview
 /// its own page wait. Nothing is written until the person changes something. Macro contents are only ever held in memory here, for the Macros
 /// page, and written back to the keyboard: never logged, never saved to disk.
 /// </summary>
-internal sealed class KeyboardBoard : IDisposable
+internal sealed partial class KeyboardBoard : IDisposable
 {
     private readonly IPerchHost host;
     private readonly BlockingCollection<Action> queue = new();
@@ -46,6 +46,8 @@ internal sealed class KeyboardBoard : IDisposable
     private volatile bool backedUp;
 
     public string Kind { get; }
+    /// <summary>Where Perch keeps its files (the app's data folder).</summary>
+    public string DataDir => host.DataDir;
     public int VendorId { get; }
     public int ProductId { get; }
     public string Title { get; }
@@ -89,9 +91,11 @@ internal sealed class KeyboardBoard : IDisposable
     private IReadOnlyList<VialKeyPosition> lockKeys = Array.Empty<VialKeyPosition>();
     private bool lockRefreshInFlight;
 
-    /// <summary>Macros on a Vial keyboard are shown and left alone until Perch's macro format has been checked against a real one (Vial and VIA store them differently).</summary>
-    public const bool VialMacrosEditable = false;
-    public const string VialMacrosNote = "Macros on a Vial keyboard are not changed by Perch yet: Vial stores them in a format of its own, which Perch has not been checked against.";
+    /// <summary>
+    /// Why macros cannot be saved on this keyboard, or null if they can: a Vial keyboard of protocol 4 and later reads the same macro bytes Perch writes for VIA, so they are
+    /// editable (while unlocked, read back, with Undo); an older Vial protocol is shown but never changed. A plain VIA keyboard is always null.
+    /// </summary>
+    public string? MacroEditingBlock => vial == null ? null : Vial.MacroEditingBlock(vial.Identity.Protocol);
 
     public bool IsVial => vial != null;
     public int VialProtocol => vial?.Identity.Protocol ?? 0;
@@ -222,7 +226,7 @@ internal sealed class KeyboardBoard : IDisposable
                 if (vial != null) Log.Info($"Keyboard {Title}: Vial protocol {vial.Identity.Protocol}, {(lockStatus == null ? "lock state not reported" : lockStatus.Unlocked ? "unlocked" : "locked")}");
                 OnUi(() =>
                 {
-                    if (vial != null && !VialMacrosEditable) { state.MacroBytes = null; state.MacroProblem = VialMacrosNote; }
+                    state.MacroEditBlock = MacroEditingBlock;
                     State = state;
                     if (vial != null) ApplyLockStatus(lockStatus);
                     if (native != null) { nativeActions = native.ToDictionary(n => (n.Layer, n.Row, n.Col), n => n.Payload); Log.Info($"Keyboard {Title}: {native.Count} RMK native key actions"); }
@@ -232,6 +236,8 @@ internal sealed class KeyboardBoard : IDisposable
                     Macros = state.MacroBytes == null ? new List<List<MacroAction>>() : ViaMacros.Decode(state.MacroBytes, state.MacroCount);
                     Loading = false; Problem = null; Progress = 1;
                     Raise(BoardChange.Loaded);
+                    // The lighting and settings values and a Keychron's own settings are read too (reads only), so History and backups hold the whole keyboard.
+                    ReadTheRest();
                 });
             }
             catch (ViaProtocolException e)
@@ -255,7 +261,7 @@ internal sealed class KeyboardBoard : IDisposable
         MacrosSaving = false;
         Raise(BoardChange.Resumed);
         if (!Post(CloseDevice)) return;
-        menusRequested = false;
+        menusRequested = false; keychronAsked = false;
         Load();
     }
 
@@ -334,7 +340,7 @@ internal sealed class KeyboardBoard : IDisposable
         // A key that holds a native action is written even when its plain code already reads as the one asked for: the write is what replaces the native action.
         if (old == null || (old == code && oldNative == null)) return;
         if (LockRefusal is { } locked) { Tell(locked); return; }          // a locked Vial keyboard: nothing is sent
-        var snapshot = backedUp ? null : MakeBackup();
+        var snapshot = BeforeFirstChange();
         if (!Post(() =>
         {
             var s = OpenSession(out var why);
@@ -362,6 +368,7 @@ internal sealed class KeyboardBoard : IDisposable
                     Tell(null);
                     RememberKeys();
                     Raise(BoardChange.Keys);
+                    NoteEdited();
                 }
                 else
                 {
@@ -390,7 +397,7 @@ internal sealed class KeyboardBoard : IDisposable
         var st = State;
         if (st == null) return;
         if (LockRefusal is { } locked) { Tell(locked); Raise(BoardChange.Layout); return; }
-        var snapshot = backedUp ? null : MakeBackup();
+        var snapshot = BeforeFirstChange();
         LayoutOptions = choices.ToList();
         KeyboardDefinitions.RememberOptions(host.DataDir, VendorId, ProductId, LayoutOptions);
         Post(() =>
@@ -400,7 +407,7 @@ internal sealed class KeyboardBoard : IDisposable
             var problem = EnsureBackup(snapshot);
             if (problem != null) { OnUi(() => Tell(problem)); return; }
             var result = s.SetLayoutOptions(st, Definition, choices);
-            OnUi(() => { if (!result.Ok) { Tell(result.Message); Load(); } Raise(BoardChange.Layout); });
+            OnUi(() => { if (!result.Ok) { Tell(result.Message); Load(); } else NoteEdited(); Raise(BoardChange.Layout); });
         });
     }
 
@@ -416,8 +423,9 @@ internal sealed class KeyboardBoard : IDisposable
         if (disposed) { OnGone(); done(new MacroWriteResult(false, GoneMessage, false, null)); return; }
         if (st == null || MacrosSaving) { done(new MacroWriteResult(false, "The keyboard has not been read yet.", false, null)); return; }
         if (LockRefusal is { } locked) { done(new MacroWriteResult(false, locked, false, null)); return; }
+        if (MacroEditingBlock is { } block) { done(new MacroWriteResult(false, block, false, null)); return; }
         MacrosSaving = true;
-        var snapshot = backedUp ? null : MakeBackup();
+        var snapshot = BeforeFirstChange();
         var copy = macros.Select(m => m.ToList()).ToList();
         Raise(BoardChange.Macros);
         if (!Post(() =>
@@ -443,6 +451,7 @@ internal sealed class KeyboardBoard : IDisposable
                 MacrosSaving = false;
                 if (st.MacroBytes != null) Macros = ViaMacros.Decode(st.MacroBytes, st.MacroCount);
                 Raise(BoardChange.Macros);
+                if (result.Ok) NoteEdited();
                 done(result);
                 // Macro memory that is not known to be what it was (or what was written) is read again, never trusted.
                 if (!result.Ok && !result.RolledBack && st.MacroBytes == null) Load();
@@ -523,7 +532,7 @@ internal sealed class KeyboardBoard : IDisposable
 
     // Boards with a Windows/macOS switch (the QK Alice Duo's dongle) change one firmware setting when it moves: "swap Alt and GUI". The keymap itself is not
     // touched, so Perch reads that one setting to know which way the switch is, and can undo it when asked.
-    public const string SwapName = "id_cp_magic_alt_gui";
+    public const string SwapName = KeyboardState.SwitchSetting;
     private ViaMenu? swapControl;
     private ViaMenu? SwapControl => swapControl ??= ViaMenuModel.SettingControls(Definition).FirstOrDefault(c => c.Address?.Name == SwapName);
     private DispatcherTimer? swapTimer;
@@ -645,6 +654,7 @@ internal sealed class KeyboardBoard : IDisposable
             {
                 foreach (var (name, v) in now) if (!pendingMenu.ContainsKey(name)) MenuValues[name] = v;
                 if (failed > 0) Tell($"The keyboard did not accept {failed} of those changes.");
+                if (failed < batch.Count) NoteEdited();
             });
         });
     }
@@ -669,7 +679,7 @@ internal sealed class KeyboardBoard : IDisposable
     public void RunFirmwareAction(ViaMenu control, FirmwareAction action)
     {
         if (WritesBlocked()) return;
-        var snapshot = action == FirmwareAction.ClearSettings && !backedUp ? MakeBackup() : null;
+        var snapshot = action == FirmwareAction.ClearSettings ? BeforeFirstChange() : null;
         Post(() =>
         {
             var s = OpenSession(out var why);
@@ -710,7 +720,7 @@ internal sealed class KeyboardBoard : IDisposable
     /// <summary>Forget what was read from the keyboard (it restarted, or its settings were erased), so nothing is compared with or written over stale state.</summary>
     private void ForgetState()
     {
-        State = null; Macros = new List<List<MacroAction>>(); LayoutOptions = new List<int>(); Keychron = null; Firmware = null;
+        State = null; Macros = new List<List<MacroAction>>(); LayoutOptions = new List<int>(); Keychron = null; keychronAsked = false; Firmware = null;
         MenuValues.Clear(); menusRequested = false; undo.Clear(); previousMacros = null;
         Loading = true; Progress = 0; Problem = null; loadStarted = true;
         Raise(BoardChange.Progress);
@@ -820,7 +830,7 @@ internal sealed class KeyboardBoard : IDisposable
             var s = OpenSession(out _);
             var found = s?.ReadKeychron();
             Log.Info($"Keyboard {Title}: Keychron extras " + (found == null ? "not offered" : $"features {(int)found.Features}, misc {(int)found.Misc}, debounce {found.Debounce != null}, snap click pairs {found.SnapClicks.Count}, power saving {found.LowPower != null}"));
-            OnUi(() => { Keychron = found; Raise(BoardChange.Keychron); StartOsLayerWatch(); });
+            OnUi(() => { Keychron = found; keychronAsked = true; Raise(BoardChange.Keychron); StartOsLayerWatch(); });
         });
     }
 
@@ -833,6 +843,7 @@ internal sealed class KeyboardBoard : IDisposable
             var accepted = s.SendKeychron(packet, sub, follow);
             Log.Info($"Keyboard {Title}: set Keychron {what}: {(accepted ? "accepted" : "refused")}");
             if (!accepted) OnUi(() => { KeychronNote = $"The keyboard did not accept that {what} setting. It has been read again."; LoadKeychron(); });
+            else OnUi(NoteEdited);
         });
     }
 
@@ -961,7 +972,7 @@ internal sealed class KeyboardBoard : IDisposable
         var hazards = new List<ushort>();
         if (resolved.Macros != null)
         {
-            if (st.MacroBytes == null) throw ViaLayoutException.MacroUnstorable(0);
+            if (st.MacroBytes == null || st.MacroEditBlock != null) throw ViaLayoutException.MacroUnstorable(0);
             var before = Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList();
             var wanted = resolved.Macros.Select(m => (IReadOnlyList<MacroAction>)m).ToList();
             var bytes = ViaMacros.BufferPreserving(wanted, before, st.MacroBytes, st.MacroBufferSize);
@@ -1011,7 +1022,7 @@ internal sealed class KeyboardBoard : IDisposable
         if (preview.ProtectedChanges.Count > 0 && !protectedConfirmed) { done("That would change a key Perch protects, and it was not confirmed, so nothing was changed.", false); return; }
         if (preview.Change.IsEmpty && !preview.MacrosChange) { done("The keyboard already matches that layout.", true); return; }
         if (preview.NativeSets.Count > 0 && !CanEditNative) { done("This keyboard does not take native key actions, so nothing was changed.", false); return; }
-        var snapshot = backedUp ? null : MakeBackup();
+        var snapshot = BeforeFirstChange();
         var oldKeys = preview.KeyChanges.Select(c => (c.Layer, c.Row, c.Col, Old: st.Keymap.Code(c.Layer, c.Row, c.Col) ?? 0)).ToList();
         var nativeBefore = new Dictionary<(int Layer, int Row, int Col), byte[]>(nativeActions);
         var oldKnobs = preview.KnobChanges.Select(c => (c.Layer, c.Index, c.Clockwise, Old: st.Encoders.GetValueOrDefault(new EncoderSlot(c.Layer, c.Index, c.Clockwise)))).ToList();
@@ -1091,6 +1102,7 @@ internal sealed class KeyboardBoard : IDisposable
             {
                 undo.Clear();
                 Load();
+                if (keysDone + knobsDone + nativeTried.Count > 0 || macroNote.StartsWith("; macros replaced", StringComparison.Ordinal)) NoteEdited();
                 done(failure != null ? failure + rolledBack
                      : $"Loaded: {preview.KeyChanges.Count} key{(preview.KeyChanges.Count == 1 ? "" : "s")}"
                        + (preview.KnobChanges.Count > 0 ? $", {preview.KnobChanges.Count} knob setting{(preview.KnobChanges.Count == 1 ? "" : "s")}" : "")
@@ -1296,7 +1308,7 @@ internal sealed class KeyboardBoard : IDisposable
         var oldNative = NativeAt(layer, row, col);
         if (oldNative != null && oldNative.AsSpan().SequenceEqual(payload)) return;
         if (WritesBlocked()) return;
-        var snapshot = backedUp ? null : MakeBackup();
+        var snapshot = BeforeFirstChange();
         if (!Post(() =>
         {
             var vs = OpenVial(out var why);
@@ -1315,6 +1327,7 @@ internal sealed class KeyboardBoard : IDisposable
                     Tell(null);
                     Raise(BoardChange.Native);
                     Raise(BoardChange.Keys);
+                    NoteEdited();
                 }
                 else
                 {

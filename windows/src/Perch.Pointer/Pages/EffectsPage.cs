@@ -229,7 +229,11 @@ internal sealed class EffectsPage : PointerPageBase, IAnchorAware
         void ShowLive(bool live)
         {
             liveHost.Children.Clear();
-            if (live) liveHost.Children.Add(liveRates);
+            if (live)
+            {
+                liveHost.Children.Add(liveRates);
+                liveHost.Children.Add(Ui.ToggleRow("Show the pointer inside the lens", "The pointer is drawn into the magnified picture, so it grows with it.", Fx().LensShowsCursor, on => Fx(e => e.LensShowsCursor = on)));
+            }
             else liveHost.Children.Add(Ui.Caption("Off gives a single frozen snapshot, taken when the lens appears.").WithMargin(0, 6, 0, 0));
         }
         ShowLive(fx.MagnifierLive);
@@ -357,6 +361,7 @@ internal sealed class EffectsPage : PointerPageBase, IAnchorAware
             var key = Array.IndexOf(keys, r.MagnifierKey);
             magnifier.Add(Ui.ComboRow("Hold", "Any mouse button or key can open it too: on the Buttons page choose \"Cursor ring magnifier\" for it, held or as a toggle.", keys, key < 0 ? keys.Length - 1 : key, k => k.Title(), k => Ring(x => x.MagnifierKey = k), 260));
             magnifier.Add(PageRows.Slider("Lens size", null, RingSettings.SliderMinLensLength, 700, r.MagnifierLength, v => Ring(x => x.MagnifierLength = Math.Round(v / 10) * 10), v => $"{v:0} pt", 10));
+            magnifier.Add(Presets("Lens size presets", RingSettings.LensSizePresets, r.MagnifierLength, (x, v) => x.MagnifierLength = v));
             magnifier.Add(PageRows.Slider("Zoom", null, RingSettings.MinMagnification, RingSettings.MaxMagnification, r.MagnifierScale, v => Ring(x => x.MagnifierScale = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25));
             magnifier.Add(Presets("Zoom presets", RingSettings.ScalePresets, r.MagnifierScale, (x, v) => x.MagnifierScale = v));
             magnifier.Add(Ui.ComboRow("Picture", null, new[] { MagnifierQuality.Crisp, MagnifierQuality.Smooth }, r.MagnifierQuality == MagnifierQuality.Crisp ? 0 : 1,

@@ -280,6 +280,17 @@ public static class QmkKeycode
         return list;
     }
 
+    /// <summary>The characters Shift gives on a US layout, as one key each (Shift with the key under them), as QMK's own table has them: <c>0x02xx</c>, the key's code with left Shift.</summary>
+    public static readonly IReadOnlyList<(ushort Key, string Symbol)> ShiftedSymbolKeys = new (ushort, string)[]
+    {
+        (0x1E, "!"), (0x1F, "@"), (0x20, "#"), (0x21, "$"), (0x22, "%"), (0x23, "^"), (0x24, "&"), (0x25, "*"), (0x26, "("), (0x27, ")"),
+        (0x2D, "_"), (0x2E, "+"), (0x2F, "{"), (0x30, "}"), (0x31, "|"), (0x33, ":"), (0x34, "\""), (0x35, "~"), (0x36, "<"), (0x37, ">"), (0x38, "?"),
+    };
+
+    private static KeycodeGroup ShiftedSymbols(Func<ushort, (string, string)?> basic) =>
+        new("Shifted symbols", ShiftedSymbolKeys.Select(k => new KeycodeItem((ushort)(0x0200 | k.Key), k.Symbol,
+            $"Shift with {(basic(k.Key) is { } b ? b.Item2.ToLowerInvariant() : "the key")}: types {k.Symbol} on a US layout")).ToList());
+
     private static IEnumerable<ushort> Range(int from, int to) => Enumerable.Range(from, to - from + 1).Select(i => (ushort)i);
 
     /// <summary>The codes offered for typing into a key, grouped.</summary>
@@ -301,6 +312,7 @@ public static class QmkKeycode
             }),
             new("Letters", Items(Basic, Range(0x04, 0x1D))),
             new("Numbers and symbols", Items(Basic, Range(0x1E, 0x27).Concat(new ushort[] { 0x2D, 0x2E, 0x2F, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0x38 }))),
+            ShiftedSymbols(Basic),
             new("Editing", Items(Basic, new ushort[] { 0x28, 0x29, 0x2A, 0x2B, 0x2C, 0x39, 0x49, 0x4C, 0x65 })),
             new("Navigation", Items(Basic, new ushort[] { 0x4A, 0x4B, 0x4D, 0x4E, 0x4F, 0x50, 0x51, 0x52, 0x46, 0x47, 0x48 })),
             new("Function keys", Items(Basic, Range(0x3A, 0x45).Concat(Range(0x68, 0x73)))),

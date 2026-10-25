@@ -666,8 +666,31 @@ internal sealed class LogitechService
 
     public int LinkCount { get { lock (gate) return links.Count; } }
 
+    /// <summary>
+    /// Note each connected mouse's battery for the Health page's chart and days-left estimate, as the Mac's HealthService.logBattery does for every
+    /// status it reads. One reading per kind (the first of two of the same model), none from a mouse that is asleep (its last reading is old news), and
+    /// the store itself keeps only readings that add something (a changed level or charging state, or half an hour since the last).
+    /// </summary>
+    private void RecordBatteries()
+    {
+        try
+        {
+            List<(string Kind, int Percent, bool Charging)> readings;
+            lock (gate)
+                readings = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Kind != null).GroupBy(d => d.Dev.S.Kind!)
+                    .Select(g => (Kind: g.Key, Status: Snapshot(g.OrderBy(x => x.Key).First())))
+                    .Where(x => x.Status.BatteryPercent is not null && !x.Status.Asleep)
+                    .Select(x => (x.Kind, x.Status.BatteryPercent!.Value, x.Status.Charging)).ToList();
+            if (readings.Count == 0) return;
+            var folder = Path.Combine(host.DataDir, "health");
+            foreach (var (kind, percent, charging) in readings) Perch.Sync.Core.BatteryStores.Record(folder, kind, percent, charging);
+        }
+        catch (Exception e) { Log.Warn("logitech: could not note the battery: " + e.Message); }
+    }
+
     private void RaiseChangedIfNeeded()
     {
+        RecordBatteries();
         string signature;
         lock (gate) signature = string.Join("|", Devices().Select(d => $"{d.Kind};{d.Subtitle};{d.Status}"));
         if (signature == lastSignature) return;

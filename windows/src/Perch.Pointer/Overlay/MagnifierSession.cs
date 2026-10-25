@@ -41,6 +41,8 @@ internal sealed class MagnifierSession : OverlaySession
     private double magnification;
     private readonly LensShape shape;
     private readonly bool live;
+    /// <summary>Draw the pointer into the magnified picture (live lenses only, as on the Mac).</summary>
+    private readonly bool showsPointer;
     private readonly double frameSeconds;
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly IReadOnlyList<MonitorInfo> monitors;
@@ -80,6 +82,7 @@ internal sealed class MagnifierSession : OverlaySession
             lenses.Add(new Lens { Window = window, Clip = clip, Picture = picture, BlackRing = black, ColourRing = colour, Mask = mask });
         }
         live = settings.MagnifierLive && Windows.All(w => w.ExcludedFromCapture);
+        showsPointer = live && settings.LensShowsCursor;
         frameSeconds = 1.0 / Math.Clamp(settings.LiveFrameRate, 1, 120);
         if (settings.MagnifierLive && !live) Log.Info("Live magnifier needs Windows 10 (version 2004) or newer to keep the lens out of its own picture; showing a snapshot instead");
         if (live) GrabAround(start);
@@ -128,7 +131,7 @@ internal sealed class MagnifierSession : OverlaySession
     private void GrabAround(PointD p)
     {
         var half = (int)Math.Ceiling(Radius() / magnification) + MarginPixels;
-        grabber.Grab((int)Math.Round(p.X) - half, (int)Math.Round(p.Y) - half, half * 2, half * 2);
+        grabber.Grab((int)Math.Round(p.X) - half, (int)Math.Round(p.Y) - half, half * 2, half * 2, showsPointer);
         lastGrab = clock.Elapsed.TotalSeconds;
     }
 

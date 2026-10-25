@@ -37,6 +37,10 @@ Power Automate Desktop: a "Run application" step with `perch.exe` and the argume
 
 Stream Deck: install the Perch plugin (`streamdeck/` in the repository); it reads `automation.json` by itself.
 
+## The Automation page
+
+Settings, Automation lists what the Mac page lists. **Switches** (allow automation, allow links, let links run any command), **Links** (copy-ready `perch://` lines), **The perch tool** (its path, a Copy button, Add to PATH, and copy-ready command lines), **Power Automate** (an **Open Power Automate** button, the tool's path for the "Application path" field, whole command lines, a pass-through batch line, and the PowerShell link form), **Stream Deck**, **Connection** (the address, the **Port** with a Copy button, the token), and **Commands**: every command in `Automation.Commands` with its id, a "guarded" marker for the ones a link may not run unless "Let links run any command" is on, and what it does. Each copy-ready line has a Copy button. The lines come from `Perch.Pointer.Core/AutomationExamples.cs`, and a test runs every one through the same parser the server uses, so a line that does not work fails the build. **Open Power Automate** uses the `ms-powerautomate:` link and says where to get it if that fails; it is unverified on a PC.
+
 ## Not run on a real PC yet
 
 The server, the registry registration, the named pipe, the Settings page and the PATH button have only been built and tested on a Mac (the server, the tool and the link rules are unit-tested there, and the trimmed single-file tool was run against a live server). Try `perch ping`, a `perch://` link from the Run box (Win+R), and the Stream Deck buttons on the PC.

@@ -31,6 +31,7 @@ internal sealed class TypingTestPage : PerchPage
     private ContentControl? holder;
     private TextBlock? text, status;
     private Border? focusBox;
+    private TypingKeyboardView? keyboardView;
 
     public TypingTestPage(Func<string?> dataDir) { this.dataDir = dataDir; }
 
@@ -57,7 +58,7 @@ internal sealed class TypingTestPage : PerchPage
     public override void Closed()
     {
         timer?.Stop(); timer = null;
-        session = null; text = null; status = null; focusBox = null; holder = null;     // the text typed is dropped with the page
+        session = null; text = null; status = null; focusBox = null; keyboardView = null; holder = null;     // the text typed is dropped with the page
     }
 
     private long Now => clock.ElapsedMilliseconds;
@@ -116,12 +117,12 @@ internal sealed class TypingTestPage : PerchPage
         focusBox.MouseLeftButtonDown += (_, _) => focusBox.Focus();
         focusBox.GotKeyboardFocus += (_, _) => UpdateStatus();
         focusBox.LostKeyboardFocus += (_, _) => UpdateStatus();
-        var content = Ui.ScrollPage(header,
-            Options(),
-            status.WithMargin(2, 4, 0, 8),
-            focusBox,
-            Ui.Caption("Click the box and start typing. Esc or Tab starts a new test. Backspace takes a character back.").WithMargin(2, 8, 0, 12),
-            History());
+        keyboardView = store.ShowKeyboard ? new TypingKeyboardView() : null;
+        var parts = new List<UIElement> { Options(), status.WithMargin(2, 4, 0, 8), focusBox };
+        if (keyboardView != null) parts.Add(Ui.Card(keyboardView, 14).WithMargin(0, 10, 0, 0));
+        parts.Add(Ui.Caption("Click the box and start typing. Esc or Tab starts a new test. Backspace takes a character back.").WithMargin(2, 8, 0, 12));
+        parts.Add(History());
+        var content = Ui.ScrollPage(header, parts.ToArray());
         holder.Content = content;
         Update();
         holder.Dispatcher.BeginInvoke(DispatcherPriority.Input, () => focusBox?.Focus());
@@ -151,6 +152,9 @@ internal sealed class TypingTestPage : PerchPage
         Toggle("Punctuation", options.Punctuation, (o, v) => o with { Punctuation = v });
         Toggle("Symbols (for programmers)", options.Symbols, (o, v) => o with { Symbols = v });
         Toggle("Adaptive (more of the keys you miss)", options.Adaptive, (o, v) => o with { Adaptive = v });
+        var show = new CheckBox { Content = "Show keyboard", IsChecked = store.ShowKeyboard, Margin = new Thickness(0, 0, 16, 4) };
+        show.Click += (_, _) => { store.ShowKeyboard = show.IsChecked == true; SaveStore(); ShowTest(); };
+        toggles.Children.Add(show);
         rows.Add(toggles);
         return Ui.Stack(rows.ToArray()).WithMargin(0, 0, 0, 6);
     }
@@ -182,6 +186,7 @@ internal sealed class TypingTestPage : PerchPage
             if (i == session.Caret) { run.TextDecorations = TextDecorations.Underline; run.FontWeight = FontWeights.Bold; run.Background = new SolidColorBrush(Color.FromArgb(0x44, 0x80, 0x80, 0x80)); }
             text.Inlines.Add(run);
         }
+        keyboardView?.Show(session.Caret < session.Target.Length ? session.Target[session.Caret] : null, null);
         UpdateStatus();
     }
 
@@ -207,6 +212,15 @@ internal sealed class TypingTestPage : PerchPage
         parts.Add(Ui.Section("Keys you missed", misses.Count == 0 ? "None: a clean run." : "Wrong presses for each key the text asked for.",
             misses.Count == 0 ? new UIElement[] { Ui.Text("No misses.", 13, secondary: true) }
                 : misses.Select(m => (UIElement)Ui.Row(KeyName(m.Key), null, Ui.Text($"{m.Value} of {r.KeystrokesByKey.GetValueOrDefault(m.Key)} presses", 13, secondary: true, wrap: false))).ToArray()));
+        if (store.ShowKeyboard)
+        {
+            var view = new TypingKeyboardView();
+            view.Show(null, r.ErrorsByKey);
+            var shown = new StackPanel();
+            shown.Children.Add(view);
+            if (misses.Count > 0) shown.Children.Add(Ui.Caption("Keys you missed are shaded red.").WithMargin(0, 6, 0, 0));
+            parts.Add(Ui.Card(shown, 14).WithMargin(0, 0, 0, 12));
+        }
         parts.Add(Ui.ButtonFor("Again", NewTest, SymbolRegular.ArrowReset24, accent: true).WithMargin(0, 4, 0, 14));
         parts.Add(History());
         holder.Content = Ui.ScrollPage(header, parts.ToArray());

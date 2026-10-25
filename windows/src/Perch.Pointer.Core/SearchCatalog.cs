@@ -175,7 +175,7 @@ public static class SearchCatalog
             Setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", general, sharedPerch, W("dark mode", "light mode", "theme", "system")),
             Setting("settings.login", "Open Perch at login", "power", general, sharedPerch, W("startup", "launch at login", "start with windows", "sign in")),
             Setting("settings.menubar", "Tray icon picture", "menubar.rectangle", general, sharedPerch, W("menu bar icon", "status item", "bird", "mouse", "trackball", "keyboard", "keep awake mark", "notification area", "near the clock")),
-            Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "settings file")),
+            Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "reset everything", "defaults", "settings file")),
             // A device's own settings
             Setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages")),
         };

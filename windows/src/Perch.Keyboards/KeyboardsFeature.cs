@@ -33,6 +33,7 @@ public sealed class KeyboardsFeature : IPerchFeature
     private readonly Dictionary<string, Reading> reading = new();
     private IPerchHost? host;
     private bool started;
+    private KeyboardSyncSource? syncSource;
 
     public string Id => "keyboards";
     public event Action? DevicesChanged;
@@ -44,6 +45,9 @@ public sealed class KeyboardsFeature : IPerchFeature
         RegisterTitles();
         HidWatcher.Instance.Changed += OnHidChanged;
         host.SystemResumed += OnResumed;
+        KeyboardPhotos.Changed += OnPhotoChanged;
+        syncSource = new KeyboardSyncSource(() => { lock (gate) return entries.Values.Where(e => e.Board != null).Select(e => e.Board!).ToList(); });
+        KeyboardSync.Source = syncSource;
         HidWatcher.Instance.Start();
         // The watcher polls on its own schedule; look at what it already knows too.
         var snapshot = HidWatcher.Instance.Snapshot;
@@ -54,6 +58,8 @@ public sealed class KeyboardsFeature : IPerchFeature
     {
         started = false;
         HidWatcher.Instance.Changed -= OnHidChanged;
+        KeyboardPhotos.Changed -= OnPhotoChanged;
+        if (ReferenceEquals(KeyboardSync.Source, syncSource)) KeyboardSync.Source = null;
         if (host != null) host.SystemResumed -= OnResumed;
         List<Entry> all;
         lock (gate) { all = entries.Values.ToList(); entries.Clear(); }
@@ -83,6 +89,12 @@ public sealed class KeyboardsFeature : IPerchFeature
         List<Entry> all;
         lock (gate) all = entries.Values.ToList();
         foreach (var e in all) { try { e.Board?.Resume(); } catch (Exception ex) { Log.Warn("Keyboards: could not refresh after waking: " + ex.Message); } }
+    }
+
+    private void OnPhotoChanged()
+    {
+        try { host?.RunOnUi(() => { if (started) DevicesChanged?.Invoke(); }); }
+        catch (Exception e) { Log.Warn("Keyboards: could not redraw a card after its photo changed: " + e.Message); }
     }
 
     private void OnHidChanged(IReadOnlyList<HidInfo> now)
@@ -161,6 +173,7 @@ public sealed class KeyboardsFeature : IPerchFeature
             var board = new KeyboardBoard(host, info, definition, vial.Source == VialProbeResult.FromCache ? "kept from the keyboard" : "read from the keyboard", kind, title,
                 new VialBoardInfo(vial.Identity, vial.Definition.Extras, vial.Counts, vial.Capabilities, vial.SupportedSettings));
             entry = new Entry { Info = info, Kind = kind, Title = title, Source = "Vial", Board = board };
+            Watch(board);
             Log.Info($"Keyboards: found {title} ({info.Id}), a Vial keyboard, with the definition {vial.Source}");
         }
         else
@@ -171,6 +184,7 @@ public sealed class KeyboardsFeature : IPerchFeature
                 var title = ViaDefinitionImport.DisplayName(info.Vid, info.Pid, found.Definition.Name);
                 DeviceKinds.RegisterTitle(kind, title);
                 entry = new Entry { Info = info, Kind = kind, Title = title, Source = found.Source, Board = new KeyboardBoard(host, info, found.Definition, found.Source, kind, title) };
+                if (entry.Board != null) Watch(entry.Board);
                 entry.Board?.StartSwapWatch();
                 Log.Info($"Keyboards: found {title} ({info.Id}) with its {found.Source} definition");
             }
@@ -183,6 +197,19 @@ public sealed class KeyboardsFeature : IPerchFeature
         }
         lock (gate) entries[kind] = entry;
         DevicesChanged?.Invoke();
+    }
+
+    /// <summary>Tell History when a keyboard has been read (so a "when it connected" snapshot can be taken) and when it was changed (so an "after changes" one can).</summary>
+    private void Watch(KeyboardBoard board)
+    {
+        board.Edited += () => { syncSource?.Publish(board); syncSource?.Raise(board.Kind, KeyboardChangeKind.Edited); };
+        board.AboutToChange += () => { syncSource?.Publish(board); syncSource?.Raise(board.Kind, KeyboardChangeKind.AboutToChange); };
+        board.Changed += change =>
+        {
+            if (change is not (BoardChange.Loaded or BoardChange.Menus or BoardChange.Keychron)) return;
+            syncSource?.Publish(board);
+            syncSource?.Raise(board.Kind, KeyboardChangeKind.Read);
+        };
     }
 
     /// <summary>A definition was supplied for a keyboard that was waiting for one: start it now.</summary>
@@ -264,6 +291,9 @@ public sealed class KeyboardsFeature : IPerchFeature
     {
         try
         {
+            // A photo the person chose wins over the drawing.
+            if (host != null && KeyboardPhotos.Load(host.DataDir, board.VendorId, board.ProductId) is { } photo)
+                return new System.Windows.Controls.Image { Source = photo, Height = height, Stretch = System.Windows.Media.Stretch.Uniform, IsHitTestVisible = false };
             var options = board.LayoutOptions.Count > 0 ? board.LayoutOptions
                 : host != null ? KeyboardDefinitions.RememberedOptions(host.DataDir, board.VendorId, board.ProductId) : new List<int>();
             return KeyboardArt.Build(definition, options, height);
@@ -294,6 +324,7 @@ public sealed class KeyboardsFeature : IPerchFeature
         // A board with no lighting or settings menus in its definition (a Keyball61 with no LEDs fitted) gets no empty Lighting page.
         if (entry.Board.Definition.Menus.Count > 0) yield return new LightingPage(entry.Board);
         yield return new MatrixTesterPage(entry.Board);
+        yield return new FirmwarePage(entry.Board);
         // A Vial keyboard also gets its own settings page, and a page for each kind of dynamic entry it has any slots of (none are shown for a count of 0).
         if (entry.Board.IsVial)
         {

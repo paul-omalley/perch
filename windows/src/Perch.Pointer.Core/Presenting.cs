@@ -249,7 +249,7 @@ public static class KeepAwakeRules
 [JsonConverter(typeof(CamelEnum<DimMode>))]
 public enum DimMode { ActiveWindow, AllWindowsOfActiveApp }
 
-/// <summary>How Focus Dim treats everything that is not the active window. Windows only draws <see cref="Dim"/>; the others are kept so a style chosen on the Mac syncs through.</summary>
+/// <summary>How Focus Dim treats everything that is not the active window: dim it, blur it, or both. A blur falls back to dimming if Windows will not blur (see <see cref="FocusDimLook"/>).</summary>
 [JsonConverter(typeof(CamelEnum<DimStyle>))]
 public enum DimStyle { Dim, Blur, DimAndBlur }
 

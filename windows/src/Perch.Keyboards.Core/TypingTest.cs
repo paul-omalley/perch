@@ -194,6 +194,8 @@ public sealed class TypingStore
     public List<TypingHistoryEntry> History { get; set; } = new();
     public Dictionary<string, int> Strokes { get; set; } = new();
     public Dictionary<string, int> Errors { get; set; } = new();
+    /// <summary>Whether the on-screen keyboard (the next key lit) is shown under the text. On by default, as on the Mac.</summary>
+    public bool ShowKeyboard { get; set; } = true;
 
     public void Add(TypingResult result, TypingOptions options, DateTime when)
     {

@@ -109,7 +109,7 @@ public class RmkPickerTests
     {
         var s = RmkPicker.Sections((ErgohavenCapabilities)0x00FF, true, 32);
         foreach (var part in Enum.GetValues<RmkPickerSection>().Where(v => v != RmkPickerSection.None)) Assert.True(s.HasFlag(part), part.ToString());
-        Assert.Equal(new[] { "Key with modifiers", "Tap and hold", "One-shot key", "Layer with modifiers", "Tap dance slot" }, RmkPicker.BuilderKinds(s));
+        Assert.Equal(new[] { "Key with modifiers", "Tap and hold", "One-shot key", "Layer with modifiers", "Tap dance slot", "Bytes in hex" }, RmkPicker.BuilderKinds(s));
     }
 
     [Fact]
