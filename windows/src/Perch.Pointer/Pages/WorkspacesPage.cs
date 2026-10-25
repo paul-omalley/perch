@@ -96,7 +96,7 @@ internal sealed class WorkspacesPage : PresentingPageBase
         }
 
         foreach (var w in all)
-            yield return WorkspaceCard(service, w).Anchor("workspace:" + w.Id);
+            yield return WorkspaceCard(service, w, ReferenceEquals(w, all[0])).Anchor("workspace:" + w.Id);
     }
 
     private static FrameworkElement OrderRow(Workspace w)
@@ -107,7 +107,7 @@ internal sealed class WorkspacesPage : PresentingPageBase
         return text;
     }
 
-    private FrameworkElement WorkspaceCard(WorkspaceService service, Workspace w)
+    private FrameworkElement WorkspaceCard(WorkspaceService service, Workspace w, bool first)
     {
         var id = w.Id;
         var rows = new List<UIElement>();
@@ -148,7 +148,13 @@ internal sealed class WorkspacesPage : PresentingPageBase
         {
             // Drag the handle on an app to put the apps in order (the same on the Mac: its list is the same list).
             ReorderableColumn<WorkspaceItem>? column = null;
-            column = new ReorderableColumn<WorkspaceItem>(w.Items, item => ItemRow(service, w, item, () => column!.Items.ToList().IndexOf(item)), item => item.DisplayName,
+            // The first app that has a More menu here carries the Search anchor for what that menu holds (an anchor can sit on one row only).
+            var anchored = first ? w.Items.FirstOrDefault(i => !string.IsNullOrWhiteSpace(i.Windows?.Exe)) : null;
+            column = new ReorderableColumn<WorkspaceItem>(w.Items, item =>
+                {
+                    var row = ItemRow(service, w, item, () => column!.Items.ToList().IndexOf(item));
+                    return ReferenceEquals(item, anchored) ? row.Anchor("workspace.window-title") : row;
+                }, item => item.DisplayName,
                 (from, to) => { quietUntil = Environment.TickCount64 + 450; service.Edit(id, x => x.Items = ReorderMath.Moved(x.Items, from, to)); }, dividers: true);
             rows.Add(column);
         }

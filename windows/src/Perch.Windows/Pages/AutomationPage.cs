@@ -29,7 +29,7 @@ internal sealed class AutomationPage : PerchPage
             Ui.ToggleRow("Allow perch:// links", "Links such as perch://keep-awake/on?minutes=30 run the safe commands: turning features on and off, pausing, and a few settings.",
                          AppearanceSettings.LinksEnabled, on => AppearanceSettings.SetAutomation(links: on)).Anchor("automation.links"),
             Ui.ToggleRow("Let links run any command", "Also lets a link press a button action or run a macro. Leave this off unless you need it: any web page can open a link.",
-                         AppearanceSettings.LinksRunAny, on => AppearanceSettings.SetAutomation(linksRunAny: on)),
+                         AppearanceSettings.LinksRunAny, on => AppearanceSettings.SetAutomation(linksRunAny: on)).Anchor("automation.links-any"),
         };
 
         var tokenText = Ui.Text(service?.Running == true ? $"Listening on 127.0.0.1:{service.Port}" : "Not running", 13, secondary: true);
@@ -42,7 +42,7 @@ internal sealed class AutomationPage : PerchPage
                 {
                     var ok = System.Windows.MessageBox.Show("Every tool and Stream Deck button will read the new token on its next try. Make a new one?", "Perch", System.Windows.MessageBoxButton.OKCancel, System.Windows.MessageBoxImage.Question);
                     if (ok == System.Windows.MessageBoxResult.OK) service?.NewToken();
-                }, SymbolRegular.ArrowSync24))),
+                }, SymbolRegular.ArrowSync24))).Anchor("automation.token"),
         };
 
         var tool = AutomationService.CliPath;
@@ -64,7 +64,7 @@ internal sealed class AutomationPage : PerchPage
                         System.Windows.MessageBox.Show("Done. Open a new terminal window and type: perch ping", "Perch");
                     }
                     catch (Exception e) { Log.Error("Could not add perch to the PATH", e); System.Windows.MessageBox.Show("That did not work: " + e.Message, "Perch"); }
-                }, SymbolRegular.Add24))),
+                }, SymbolRegular.Add24))).Anchor("automation.tool"),
         };
         toolRows.AddRange(AutomationExamples.ToolArguments.Select(a => Example(AutomationExamples.ToolLine("perch", a))));
         toolRows.Add(Ui.Caption("These work in a terminal once the perch tool is on your PATH (the button above). Exit codes: 0 done, 1 refused or failed, 2 bad usage, 3 Perch is not running, 4 not authorised. Add --launch to start Perch first and --json for the raw reply."));
@@ -72,7 +72,7 @@ internal sealed class AutomationPage : PerchPage
         var automate = new List<UIElement>
         {
             Ui.Row("Power Automate for desktop", "Add a \"Run application\" step with the perch tool's path below and one of the arguments in the lines below, or a \"Run PowerShell script\" step.",
-                Ui.ButtonFor("Open Power Automate", OpenPowerAutomate, SymbolRegular.Open24)),
+                Ui.ButtonFor("Open Power Automate", OpenPowerAutomate, SymbolRegular.Open24)).Anchor("automation.shortcuts"),
             Ui.Caption("Application path (paste into the \"Application path\" field):"),
             Example(tool),
             Ui.Caption("Or paste a whole line into a batch file, a shortcut or the Run box:"),

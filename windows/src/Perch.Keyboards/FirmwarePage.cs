@@ -78,7 +78,7 @@ internal sealed class FirmwarePage : BoardPage
                 if (!(Board.IsVial && name == "Firmware" && value == "The keyboard does not report a version"))
                     rows.Add(Ui.Row(name, null, Ui.Text(value, 13, secondary: true)));
         rows.Add(Ui.Row("Definition", "Where Perch got this keyboard's key layout and menus.", Ui.Text(Board.DefinitionSource, 13, secondary: true)));
-        return Ui.Section("On the keyboard now", "Read from the keyboard when this page opened. Nothing is written.", rows.ToArray());
+        return Ui.Section("On the keyboard now", "Read from the keyboard when this page opened. Nothing is written.", rows.ToArray()).Anchor("device.firmware");
     }
 
     // ---- a firmware file (a Keychron's)

@@ -54,16 +54,20 @@ public enum SearchCatalog {
     public static let settings: [SearchEntry] = [
         // The cursor ring
         setting("ring.always-on", "Cursor ring always on", "circle.dashed", .page("effects"), fx, ["show the ring around the pointer", "circle", "highlight"]),
-        setting("ring.size", "Cursor ring size", "circle.dashed", .page("effects"), fx, ["diameter", "bigger", "smaller", "ring"]),
-        setting("ring.thickness", "Cursor ring border weight", "circle.dashed", .page("effects"), fx, ["line", "thickness", "width", "ring"]),
-        setting("ring.glow", "Cursor ring glow", "circle.dashed", .page("effects"), fx, ["shine", "halo", "ring"]),
+        setting("ring.size", "Cursor ring size", "circle.dashed", .page("effects"), fx, ["diameter", "bigger", "smaller", "ring", "presets", "tiny", "small", "regular", "medium", "large", "extra large"]),
+        setting("ring.thickness", "Cursor ring border weight", "circle.dashed", .page("effects"), fx, ["line", "thickness", "width", "ring", "presets", "thin", "bold", "heavy"]),
+        setting("ring.glow", "Cursor ring glow", "circle.dashed", .page("effects"), fx, ["shine", "halo", "ring", "presets", "none", "decent", "shiny", "cyberpunk"]),
         setting("ring.colour", "Cursor ring colour", "paintpalette", .page("effects"), fx, ["color", "accent", "ring"]),
         setting("ring.clicks", "Cursor ring clicks", "circle.dashed", .page("effects"), fx, ["shrink", "grow", "ripple", "tilt", "press", "ring"]),
         setting("ring.hide", "Hide the cursor ring when idle", "circle.dashed", .page("effects"), fx, ["rests", "attention", "pulse", "ring"]),
-        setting("ring.magnifier", "Cursor ring magnifier", "plus.magnifyingglass", .page("effects"), fx, ["hold a key to magnify", "lens", "zoom"]),
+        setting("ring.magnifier", "Cursor ring magnifier", "plus.magnifyingglass", .page("effects"), fx, ["hold a key to magnify", "lens", "zoom", "zoom presets"]),
+        setting("ring.lens-size", "Cursor ring magnifier lens size", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Cursor ring", "Magnifier"], ["lens size", "diameter", "bigger lens", "smaller lens", "presets", "small", "medium", "large"], anchor: "ring.magnifier"),
         setting("effects.spotlight", "Spotlight effect", "flashlight.on.fill", .page("effects"), [presenting, "Effects"], ["dim around the pointer", "vignette", "button effect"]),
         setting("effects.magnifier", "Magnifier effect", "plus.magnifyingglass", .page("effects"), [presenting, "Effects"], ["lens", "zoom", "magnify", "button effect"]),
         setting("magnifier.magnification", "Magnifier zoom level", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["magnification", "2x", "zoom", "lens"]),
+        setting("magnifier.size", "Magnifier lens size", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["lens size", "diameter", "bigger lens", "smaller lens", "share of the screen height"]),
+        setting("magnifier.live", "Magnifier live view", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["update as the screen changes", "frame rate", "fps", "frozen snapshot", "lens"]),
+        setting("magnifier.cursor", "Show the pointer inside the lens", "plus.magnifyingglass", .page("effects"), [presenting, "Effects", "Magnifier"], ["cursor in the magnifier", "pointer in the lens", "magnified pointer", "lens"], anchor: "magnifier.live"),
         // Keep Awake
         setting("awake.toggle", "Keep the Mac awake", "cup.and.saucer", .page("keepAwake"), [presenting, "Keep Awake"], ["sleep", "caffeinate", "on or off"]),
         setting("awake.schedules", "Keep Awake schedules", "calendar", .page("keepAwake"), [presenting, "Keep Awake"], ["weekdays", "working hours", "timetable"]),
@@ -75,6 +79,11 @@ public enum SearchCatalog {
         setting("dim.toggle", "Focus Dim", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim everything but the active window", "spotlight a window"]),
         setting("dim.strength", "Focus Dim: how dark", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["strength", "dimming", "darkness"]),
         setting("dim.mode", "Focus Dim: what stays bright", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["active window", "all windows"]),
+        setting("dim.style", "Focus Dim: what it does to the rest", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim", "blur", "dim and blur", "frosted", "soften", "blurry", "style"]),
+        setting("dim.blur", "Focus Dim: blur amount", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["blur", "blur radius", "soft shapes", "frosted", "how blurry"], anchor: "dim.style"),
+        // Workspaces: what an app's More menu holds
+        setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", .page("workspaces"), [presenting, "Workspaces", "An app's More menu"], ["any window of the app", "window title", "title contains", "match a window", "which window"], anchor: "workspace.window-title"),
+        setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", .page("workspaces"), [presenting, "Workspaces", "An app's More menu"], ["minimize", "hide after placing", "tuck away", "dock"], anchor: "workspace.window-title"),
         // Mirror
         setting("mirror.toggle", "Show the Mirror", "person.crop.circle", .page("mirror"), [presenting, "Mirror"], ["camera", "webcam", "selfie"]),
         setting("mirror.camera", "Mirror camera", "camera", .page("mirror"), [presenting, "Mirror"], ["webcam", "which camera", "continuity"]),
@@ -116,19 +125,33 @@ public enum SearchCatalog {
         setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["reverse", "vertical", "natural"]),
         setting("automation.allow", "Allow automation", "bolt.horizontal", .page("automation"), [shared, "Automation"], ["control server", "stream deck", "shortcuts", "perch tool"]),
         setting("automation.links", "Allow perch:// links", "link", .page("automation"), [shared, "Automation"], ["url scheme", "links"], anchor: "automation.allow"),
+        setting("automation.links-any", "Let links run any command", "link", .page("automation"), [shared, "Automation", "Links"], ["button actions", "macros", "guarded commands", "perch links", "safe commands"]),
+        setting("automation.tool", "Make perch available in Terminal", "bolt.horizontal", .page("automation"), [shared, "Automation", "The perch tool"], ["command line", "cli", "path", "local bin", "install the perch tool", "shell"]),
+        setting("automation.shortcuts", "Apple Shortcuts", "bolt.horizontal", .page("automation"), [shared, "Automation", "Apple Shortcuts"], ["shortcuts app", "siri", "run shell script", "automate", "workflow"]),
+        setting("automation.token", "Make a new automation token", "key", .page("automation"), [shared, "Automation", "Connection"], ["token", "copy token", "secret", "new token", "port", "stream deck"]),
         setting("backup.auto", "Back up automatically", "externaldrive", .page("backup"), [shared, "Backup & Sync"], ["daily", "keep backups", "copy"]),
+        setting("backup.macros", "Include keyboard macros in Perch backups", "externaldrive", .page("backup"), [shared, "Backup & Sync"], ["keyboard macros", "passphrase", "sealed", "encrypted", "password", "macros in a backup"]),
         setting("sync.toggle", "Sync this Mac", "arrow.triangle.2.circlepath", .page("backup"), [shared, "Backup & Sync"], ["webdav", "other macs", "keep in step"]),
         // Perch Settings
         setting("settings.permissions", "Permissions", "lock.shield", .page("perchSettings"), [shared, "Perch Settings"], ["accessibility", "input monitoring", "screen recording", "privacy"]),
         setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", .page("perchSettings"), [shared, "Perch Settings"], ["dark mode", "light mode", "theme", "system"]),
-        setting("settings.menubar", "Menu bar icon", "menubar.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["status item", "bird"]),
+        setting("settings.menubar", "Menu bar icon", "menubar.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["status item", "bird", "tray icon", "icon picture", "bird on mouse", "colour bird", "mouse", "trackball", "keyboard", "keep awake mark"]),
         setting("settings.dock", "Show Perch in the Dock", "dock.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["dock icon"]),
         setting("settings.font", "Interface font", "textformat", .page("perchSettings"), [shared, "Perch Settings"], ["typeface", "text", "san francisco"]),
         setting("settings.login", "Open Perch at login", "power", .page("perchSettings"), [shared, "Perch Settings"], ["startup", "launch at login", "start with the mac"]),
         setting("settings.haptic", "Haptic feedback", "hand.tap", .page("perchSettings"), [shared, "Perch Settings"], ["vibration", "buzz", "trackpad tap", "snap"]),
-        setting("settings.config", "Configuration file", "doc.text", .page("perchSettings"), [shared, "Perch Settings"], ["json", "open in editor", "reset everything", "defaults"]),
+        setting("settings.config", "Configuration file", "doc.text", .page("perchSettings"), [shared, "Perch Settings"], ["json", "open in editor", "show in finder", "settings file"]),
+        setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", .page("perchSettings"), [shared, "Perch Settings"], ["reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe"]),
+        // Typing Test
+        setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [shared, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),
         // A device's own settings
         setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages"]),
+        setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", .hub("devices"), [devices, "a mouse's Buttons page"], ["per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "all apps"]),
+        setting("device.firmware", "Keyboard firmware", "cpu", .hub("devices"), [devices, "a keyboard's Firmware page"], ["firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial"]),
+        setting("device.heatmap", "Key use heat map", "waveform.path.ecg", .hub("devices"), [devices, "a keyboard's Health page"], ["busiest keys", "most pressed", "key counts", "orange", "typing statistics", "heatmap"]),
+        setting("device.never-pressed", "Keys never pressed", "waveform.path.ecg", .hub("devices"), [devices, "a keyboard's Health page"], ["unused keys", "never used", "not pressed", "dead keys", "health"]),
+        setting("device.card-picture", "Keyboard card picture", "photo", .hub("devices"), [devices, "a keyboard's Keys page"], ["photo of the keyboard", "home card", "choose photo", "use the drawing", "picture"]),
+        setting("device.native-bytes", "Native key action: bytes in hex", "keyboard", .hub("devices"), [devices, "a keyboard's Keys page", "Native actions"], ["raw bytes", "hex", "firmware bytes", "rmk", "ergohaven", "velvet", "custom action", "postcard"]),
     ]
 
     /// The one place a device's own page can be reached from a name: `DevicePage` raw values, for the entries the app builds per device.

@@ -104,7 +104,7 @@ internal sealed class GeneralPage : PerchPage
                 Ui.ButtonFor("Open in editor", () => OpenInEditor(host.ConfigPath), SymbolRegular.Edit24),
                 Ui.ButtonFor("Open folder", () => OpenFolder(Paths.DataDir), SymbolRegular.Folder24))).Anchor("settings.config"),
             Ui.Row("Reset everything to defaults", "Replaces your button bindings and every setting with the defaults. A safety copy of what you have now is saved first, and Undo is offered for ten seconds afterwards.",
-                Ui.ButtonFor("Reset everything to defaults...", () => ResetEverything(host), SymbolRegular.ArrowReset24)),
+                Ui.ButtonFor("Reset everything to defaults...", () => ResetEverything(host), SymbolRegular.ArrowReset24)).Anchor("settings.reset"),
             Ui.Row("Logs", Paths.LogFile, Ui.ButtonFor("Open folder", () => OpenFolder(Paths.LogDir), SymbolRegular.Folder24)),
         };
         var about = Ui.Text($"Perch for Windows {Diagnose.Version}", 14);
@@ -114,7 +114,7 @@ internal sealed class GeneralPage : PerchPage
             Ui.Section("Files", null, files.ToArray()),
             Ui.Section("About", null,
                 Ui.Row("Welcome", "Where Perch lives, opening it at login, and what an ELECOM mouse needs. It greets a first run once; this shows it again.",
-                    Ui.ButtonFor("Show the welcome window", () => (Application.Current as App)?.ShowWelcome(), SymbolRegular.Info24)),
+                    Ui.ButtonFor("Show the welcome window", () => (Application.Current as App)?.ShowWelcome(), SymbolRegular.Info24)).Anchor("settings.welcome"),
                 Ui.Stack(6, about, note)));
     }
 

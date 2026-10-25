@@ -286,6 +286,7 @@ extension NativeActionPicker {
     @ViewBuilder fileprivate var raw: some View {
         Text("The firmware's bytes for a key action, in hex (for example 02 04 01). They are shown decoded below. Only use bytes you know the keyboard accepts.").perchFont(.caption).foregroundStyle(.perchSecondary)
         TextField("Bytes in hex", text: $rawText).textFieldStyle(.roundedBorder).monospaced()
+            .searchAnchor("device.native-bytes")
         let hex = rawText.filter(\.isHexDigit)
         let bytes = NativeActionBackup(layer: 0, row: 0, col: 0, hex: hex.lowercased()).payload
         if let bytes, !bytes.isEmpty {

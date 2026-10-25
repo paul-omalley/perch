@@ -163,7 +163,9 @@ public class SearchTests
         var macPages = System.Text.RegularExpressions.Regex.Matches(swift, "(?m)^\\s+page\\(\"([^\"]+)\"").Select(m => m.Groups[1].Value).ToList();
         Assert.True(macSettings.Count >= 60 && macPages.Count >= 20);
         var ours = SearchCatalog.Settings.Select(s => s.Id["setting:".Length..]).ToList();
-        Assert.Empty(ours.Except(macSettings));                                   // no id of ours is one the Mac does not have
+        // The ids of ours the Mac does not have are exactly the documented Windows-only ones, and each of those is really in the catalogue.
+        Assert.Equal(ours.Except(macSettings).OrderBy(x => x), SearchCatalog.WindowsOnlySettings.Keys.OrderBy(x => x));
+        Assert.All(SearchCatalog.WindowsOnlySettings, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), kv.Key + " has no reason"));
         Assert.Equal(macSettings.Except(ours).OrderBy(x => x), SearchCatalog.MacOnlySettings.Keys.OrderBy(x => x));
         Assert.Equal(macPages.OrderBy(x => x), SearchCatalog.Pages.Select(p => p.Id["page:".Length..]).OrderBy(x => x));
         // Titles are the Mac's too, except where the Mac's says Mac.
@@ -304,6 +306,99 @@ public class SearchTests
         // One letter only matches the start of a word, so it does not match half the list.
         var found = SearchEngine.Search("w", Index, null, 100);
         Assert.True(found.Count < Index.Count / 2);
+    }
+
+    // ---- Settings added with the parity work
+
+    [Fact]
+    public void FocusDimStyleAndBlurAreFound()
+    {
+        var found = Titles("blur", 4);
+        Assert.Equal("Focus Dim: blur amount", found.First());
+        Assert.Contains("Focus Dim: what it does to the rest", found);
+        Assert.Contains("Focus Dim: what it does to the rest", Titles("dim and blur"));
+        // The blur row only shows while the style is not plain dimming, so it sends you to the style row.
+        Assert.Equal("dim.style", SearchCatalog.Settings.First(s => s.Id == "setting:dim.blur").Anchor);
+    }
+
+    [Fact]
+    public void LensSizeFindsBothLenses()
+    {
+        var found = Titles("lens size", 3);
+        Assert.Contains("Cursor ring magnifier lens size", found);
+        Assert.Contains("Magnifier lens size", found);
+        Assert.Equal("Show the pointer inside the lens", Titles("inside the lens").First());
+        Assert.Equal("magnifier.live", SearchCatalog.Settings.First(s => s.Id == "setting:magnifier.cursor").Anchor);
+        Assert.Equal("ring.magnifier", SearchCatalog.Settings.First(s => s.Id == "setting:ring.lens-size").Anchor);
+    }
+
+    [Fact]
+    public void RingPresetsAreFoundByTheirNames()
+    {
+        Assert.Contains("Cursor ring glow", Titles("cyberpunk"));
+        Assert.Contains("Cursor ring border weight", Titles("heavy"));
+        Assert.Contains("Cursor ring size", Titles("extra large"));
+    }
+
+    [Fact]
+    public void WorkspaceItemOptionsAreFound()
+    {
+        Assert.Equal("Workspace app: minimise it after placing", Titles("minimise").First());
+        Assert.Contains("Workspace app: minimise it after placing", Titles("minimize"));
+        Assert.Contains("Workspace app: only a window with a title", Titles("any window of the app"));
+        Assert.Equal("Workspace app: only a window with a title", Titles("only a window with a title").First());
+    }
+
+    [Fact]
+    public void TheTrayIconPictureIsFoundByBothNames()
+    {
+        Assert.Equal("Tray icon picture", Titles("tray icon").First());
+        Assert.Equal("Tray icon picture", Titles("menu bar icon").First());
+    }
+
+    [Fact]
+    public void ResetEverythingAndTheWelcomeWindowAreTheirOwnSettings()
+    {
+        Assert.Equal("Reset everything to defaults", Titles("reset everything").First());
+        Assert.Contains("Reset everything to defaults", Titles("factory reset"));
+        Assert.Equal("Configuration file", Titles("configuration file").First());
+        Assert.Equal("Show the welcome window", Titles("welcome").First());
+        // Only Windows has a row for the welcome window, and the catalogue says so.
+        Assert.Contains("settings.welcome", SearchCatalog.WindowsOnlySettings.Keys);
+    }
+
+    [Fact]
+    public void KeyboardPagesAndOptionsAreFound()
+    {
+        Assert.Equal("Keyboard firmware", Titles("firmware").First());
+        Assert.Equal("Key use heat map", Titles("heat map").First());
+        Assert.Equal("Keys never pressed", Titles("never pressed").First());
+        Assert.Equal("Keyboard card picture", Titles("card picture").First());
+        Assert.Equal("Native key action: bytes in hex", Titles("bytes in hex").First());
+        Assert.Equal("Typing Test: show the on-screen keyboard", Titles("on-screen keyboard").First());
+        Assert.Equal("Include keyboard macros in Perch backups", Titles("keyboard macros in backups").First());
+    }
+
+    [Fact]
+    public void AutomationOptionsAreFound()
+    {
+        Assert.Equal("Let links run any command", Titles("any command").First());
+        Assert.Equal("Make a new automation token", Titles("new token").First());
+        Assert.Equal("Add perch to my PATH", Titles("path").First());
+        Assert.Equal("Power Automate for desktop", Titles("power automate").First());
+        Assert.Equal("Per-app buttons (app profiles)", Titles("remove profile").First());
+    }
+
+    [Fact]
+    public void SettingsThatOnlyLiveOnADevicePageOpenTheDevicesHub()
+    {
+        foreach (var id in new[] { "device.app-profiles", "device.firmware", "device.heatmap", "device.never-pressed", "device.card-picture", "device.native-bytes" })
+        {
+            var e = SearchCatalog.Settings.First(s => s.Id == "setting:" + id);
+            Assert.Equal(SearchDestinationKind.Hub, e.Destination.Kind);
+            Assert.Equal("devices", e.Destination.Name);
+            Assert.Equal(id, e.Anchor);
+        }
     }
 
     // ---- Empty query and recents

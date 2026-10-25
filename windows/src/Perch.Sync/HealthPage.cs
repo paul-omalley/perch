@@ -258,8 +258,9 @@ internal sealed class HealthPage : PerchPage
         {
             var board = LoadBoard();
             if (board == null)
-                return Ui.Caption("The picture needs the keyboard's layout and the keys Perch last read from it. Plug the keyboard in by cable and open its Keys page once, then come back.");
+                return Ui.Caption("The picture needs the keyboard's layout and the keys Perch last read from it. Plug the keyboard in by cable and open its Keys page once, then come back.").Anchor("device.heatmap");
             var stack = new System.Windows.Controls.StackPanel();
+            stack.Anchor("device.heatmap");
             stack.Children.Add(HealthKeyboard.HeatCanvas(board, presses));
             stack.Children.Add(Ui.Caption($"Base layer, as last read from the keyboard on {board.Keys.SavedUtc.ToLocalTime():d MMM yyyy}. Orange is busier. Keys on other layers are counted too, but only the base layer is drawn.").WithMargin(0, 8, 0, 0));
             return stack;
@@ -275,7 +276,7 @@ internal sealed class HealthPage : PerchPage
             stack.Children.Add(Ui.Text(string.Join("   ", names), 14));
             stack.Children.Add(Ui.Caption("These keys on the base layer were not pressed in this period. A key that never gets used could become something you do use, such as a macro or a layer.").WithMargin(0, 6, 0, 8));
             stack.Children.Add(Button("Open Keys", () => navigate("keyboards.keys")));
-            return Ui.Section("Never pressed", null, stack);
+            return Ui.Section("Never pressed", null, stack).Anchor("device.never-pressed");
         }
 
         private UIElement KeyResults()

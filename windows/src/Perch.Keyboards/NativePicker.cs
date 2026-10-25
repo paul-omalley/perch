@@ -199,6 +199,7 @@ internal sealed class NativeActionPicker : StackPanel
             {
                 formHost.Children.Add(Ui.Caption("The firmware's bytes for a key action, in hex (for example 02 04 01). They are shown decoded below. Only use bytes you know the keyboard accepts.").WithMargin(0, 0, 0, 6));
                 var box = new TextBox { Width = 320, Text = rawText, PlaceholderText = "Bytes in hex", FontFamily = new System.Windows.Media.FontFamily("Consolas"), HorizontalAlignment = HorizontalAlignment.Left };
+                box.Anchor("device.native-bytes");
                 var note = Ui.Caption("");
                 void Parse()
                 {

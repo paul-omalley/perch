@@ -208,7 +208,7 @@ internal sealed class BackupSyncPage : PerchPage
             rows.Add(Ui.Row("Backup folder", b.Folder + (b.FolderExists ? "" : "  (it will be made when you back up)"), folderButtons));
             rows.Add(Ui.ToggleRow("Include keyboard macros in Perch backups, sealed with a passphrase",
                 b.Settings.IncludeMacros ? "Macros from keyboards Perch has read go into the backup inside a passphrase-protected section; everything else stays plain, readable JSON. Keyboards are read when you open one of their pages." : "Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)",
-                b.Settings.IncludeMacros, on => { b.SetIncludeMacros(on); Render(); }));
+                b.Settings.IncludeMacros, on => { b.SetIncludeMacros(on); Render(); }).Anchor("backup.macros"));
             if (b.Settings.IncludeMacros || b.HasSavedPassphrase) rows.Add(PassphraseRow());
             rows.Add(Ui.Row("Back up now", "Writes one .perch file: plain, readable JSON that the Mac app can open too.", Ui.Horizontal(
                 Working.Button("Back up now", () => { PageSupport.Guard(BackUpNow)(); return Task.CompletedTask; }, SymbolRegular.ArrowDownload24, accent: true),

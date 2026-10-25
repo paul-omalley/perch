@@ -186,6 +186,76 @@ import Testing
         #expect(found.count < index.count / 2)
     }
 
+    // MARK: Settings added with the Windows parity work
+
+    @Test func focusDimStyleAndBlurAreFound() {
+        let found = titles("blur", limit: 4)
+        #expect(found.first == "Focus Dim: blur amount")
+        #expect(found.contains("Focus Dim: what it does to the rest"))
+        #expect(titles("dim and blur").contains("Focus Dim: what it does to the rest"))
+        // The blur row only shows while the style is not plain dimming, so it sends you to the style row.
+        #expect(SearchCatalog.settings.first { $0.id == "setting:dim.blur" }?.anchor == "dim.style")
+    }
+
+    @Test func lensSizeFindsBothLenses() {
+        let found = titles("lens size", limit: 3)
+        #expect(found.contains("Cursor ring magnifier lens size"))
+        #expect(found.contains("Magnifier lens size"))
+        #expect(titles("inside the lens").first == "Show the pointer inside the lens")
+        #expect(SearchCatalog.settings.first { $0.id == "setting:magnifier.cursor" }?.anchor == "magnifier.live")
+        #expect(SearchCatalog.settings.first { $0.id == "setting:ring.lens-size" }?.anchor == "ring.magnifier")
+    }
+
+    @Test func ringPresetsAreFoundByTheirNames() {
+        #expect(titles("cyberpunk").contains("Cursor ring glow"))
+        #expect(titles("heavy").contains("Cursor ring border weight"))
+        #expect(titles("extra large").contains("Cursor ring size"))
+    }
+
+    @Test func workspaceItemOptionsAreFound() {
+        #expect(titles("minimise").first == "Workspace app: minimise it after placing")
+        #expect(titles("minimize").contains("Workspace app: minimise it after placing"))
+        #expect(titles("any window of the app").contains("Workspace app: only a window with a title"))
+        #expect(titles("only a window with a title").first == "Workspace app: only a window with a title")
+    }
+
+    @Test func theMenuBarIconIsFoundAsTheTrayIcon() {
+        #expect(titles("tray icon").first == "Menu bar icon")
+        #expect(titles("menu bar icon").first == "Menu bar icon")
+    }
+
+    @Test func resetEverythingIsItsOwnSetting() {
+        #expect(titles("reset everything").first == "Reset everything to defaults")
+        #expect(titles("factory reset").contains("Reset everything to defaults"))
+        #expect(titles("configuration file").first == "Configuration file")
+    }
+
+    @Test func keyboardPagesAndOptionsAreFound() {
+        #expect(titles("firmware").first == "Keyboard firmware")
+        #expect(titles("heat map").first == "Key use heat map")
+        #expect(titles("never pressed").first == "Keys never pressed")
+        #expect(titles("card picture").first == "Keyboard card picture")
+        #expect(titles("bytes in hex").first == "Native key action: bytes in hex")
+        #expect(titles("on-screen keyboard").first == "Typing Test: show the on-screen keyboard")
+        #expect(titles("keyboard macros in backups").first == "Include keyboard macros in Perch backups")
+    }
+
+    @Test func automationOptionsAreFound() {
+        #expect(titles("any command").first == "Let links run any command")
+        #expect(titles("new token").first == "Make a new automation token")
+        #expect(titles("terminal").first == "Make perch available in Terminal")
+        #expect(titles("apple shortcuts").first == "Apple Shortcuts")
+        #expect(titles("remove profile").first == "Per-app buttons (app profiles)")
+    }
+
+    @Test func settingsThatOnlyLiveOnADevicePageOpenTheDevicesHub() {
+        for id in ["device.app-profiles", "device.firmware", "device.heatmap", "device.never-pressed", "device.card-picture", "device.native-bytes"] {
+            guard let e = SearchCatalog.settings.first(where: { $0.id == "setting:\(id)" }) else { Issue.record("no \(id)"); continue }
+            if case .hub("devices") = e.destination {} else { Issue.record("\(id) does not open the devices hub") }
+            #expect(e.anchor == id)
+        }
+    }
+
     // MARK: Empty query and recents
 
     @Test func anEmptyQueryShowsRecentsThenPages() {

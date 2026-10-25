@@ -82,6 +82,9 @@ public static class SearchCatalog
         var tools = SearchDestination.Page("pointerTools");
         var pin = SearchDestination.Page("alwaysOnTop");
         var zoom = SearchDestination.Page("zoomDraw");
+        var workspaces = SearchDestination.Page("workspaces");
+        var typing = SearchDestination.Page("typingTest");
+        var devices = SearchDestination.Hub("devices");
         var keys = SearchDestination.Page("keystrokes");
         var pointer = SearchDestination.Page("pointer");
         var wheel = SearchDestination.Page("wheel");
@@ -107,16 +110,20 @@ public static class SearchCatalog
         {
             // The cursor ring
             Setting("ring.always-on", "Cursor ring always on", "circle.dashed", effects, Fx, W("show the ring around the pointer", "circle", "highlight")),
-            Setting("ring.size", "Cursor ring size", "circle.dashed", effects, Fx, W("diameter", "bigger", "smaller", "ring")),
-            Setting("ring.thickness", "Cursor ring border weight", "circle.dashed", effects, Fx, W("line", "thickness", "width", "ring")),
-            Setting("ring.glow", "Cursor ring glow", "circle.dashed", effects, Fx, W("shine", "halo", "ring")),
+            Setting("ring.size", "Cursor ring size", "circle.dashed", effects, Fx, W("diameter", "bigger", "smaller", "ring", "presets", "tiny", "small", "regular", "medium", "large", "extra large")),
+            Setting("ring.thickness", "Cursor ring border weight", "circle.dashed", effects, Fx, W("line", "thickness", "width", "ring", "presets", "thin", "bold", "heavy")),
+            Setting("ring.glow", "Cursor ring glow", "circle.dashed", effects, Fx, W("shine", "halo", "ring", "presets", "none", "decent", "shiny", "cyberpunk")),
             Setting("ring.colour", "Cursor ring colour", "paintpalette", effects, Fx, W("color", "accent", "ring")),
             Setting("ring.clicks", "Cursor ring clicks", "circle.dashed", effects, Fx, W("shrink", "grow", "ripple", "tilt", "press", "ring")),
             Setting("ring.hide", "Hide the cursor ring when idle", "circle.dashed", effects, Fx, W("rests", "attention", "pulse", "ring")),
-            Setting("ring.magnifier", "Cursor ring magnifier", "plus.magnifyingglass", effects, Fx, W("hold a key to magnify", "lens", "zoom")),
+            Setting("ring.magnifier", "Cursor ring magnifier", "plus.magnifyingglass", effects, Fx, W("hold a key to magnify", "lens", "zoom", "zoom presets")),
+            Setting("ring.lens-size", "Cursor ring magnifier lens size", "plus.magnifyingglass", effects, new[] { Presenting, "Effects", "Cursor ring", "Magnifier" }, W("lens size", "diameter", "bigger lens", "smaller lens", "presets", "small", "medium", "large"), "ring.magnifier"),
             Setting("effects.spotlight", "Spotlight effect", "flashlight.on.fill", effects, fxPage, W("dim around the pointer", "vignette", "button effect")),
             Setting("effects.magnifier", "Magnifier effect", "plus.magnifyingglass", effects, fxPage, W("lens", "zoom", "magnify", "button effect")),
             Setting("magnifier.magnification", "Magnifier zoom level", "plus.magnifyingglass", effects, new[] { Presenting, "Effects", "Magnifier" }, W("magnification", "2x", "zoom", "lens")),
+            Setting("magnifier.size", "Magnifier lens size", "plus.magnifyingglass", effects, new[] { Presenting, "Effects", "Magnifier" }, W("lens size", "diameter", "bigger lens", "smaller lens", "share of the screen height")),
+            Setting("magnifier.live", "Magnifier live view", "plus.magnifyingglass", effects, new[] { Presenting, "Effects", "Magnifier" }, W("update as the screen changes", "frame rate", "fps", "frozen snapshot", "lens")),
+            Setting("magnifier.cursor", "Show the pointer inside the lens", "plus.magnifyingglass", effects, new[] { Presenting, "Effects", "Magnifier" }, W("cursor in the magnifier", "pointer in the lens", "magnified pointer", "lens"), "magnifier.live"),
             // Keep Awake
             Setting("awake.toggle", "Keep the PC awake", "cup.and.saucer", keepAwake, awake, W("sleep", "caffeinate", "on or off")),
             Setting("awake.schedules", "Keep Awake schedules", "calendar", keepAwake, awake, W("weekdays", "working hours", "timetable")),
@@ -128,6 +135,11 @@ public static class SearchCatalog
             Setting("dim.toggle", "Focus Dim", "moon", desktop, dim, W("dim everything but the active window", "spotlight a window")),
             Setting("dim.strength", "Focus Dim: how dark", "moon", desktop, dim, W("strength", "dimming", "darkness")),
             Setting("dim.mode", "Focus Dim: what stays bright", "moon", desktop, dim, W("active window", "all windows")),
+            Setting("dim.style", "Focus Dim: what it does to the rest", "moon", desktop, dim, W("dim", "blur", "dim and blur", "frosted", "soften", "blurry", "style")),
+            Setting("dim.blur", "Focus Dim: blur amount", "moon", desktop, dim, W("blur", "blur radius", "soft shapes", "frosted", "how blurry"), "dim.style"),
+            // Workspaces: what an app's More menu holds
+            Setting("workspace.window-title", "Workspace app: only a window with a title", "rectangle.3.group", workspaces, new[] { Presenting, "Workspaces", "An app's More menu" }, W("any window of the app", "window title", "title contains", "match a window", "which window"), "workspace.window-title"),
+            Setting("workspace.minimise", "Workspace app: minimise it after placing", "rectangle.3.group", workspaces, new[] { Presenting, "Workspaces", "An app's More menu" }, W("minimize", "hide after placing", "tuck away", "taskbar"), "workspace.window-title"),
             // Mirror
             Setting("mirror.toggle", "Show the Mirror", "person.crop.circle", mirror, mir, W("camera", "webcam", "selfie")),
             Setting("mirror.camera", "Mirror camera", "camera", mirror, mir, W("webcam", "which camera")),
@@ -169,15 +181,30 @@ public static class SearchCatalog
             Setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Scroll mode" }, W("reverse", "vertical", "natural")),
             Setting("automation.allow", "Allow automation", "bolt.horizontal", automation, new[] { Shared, "Automation" }, W("control server", "stream deck", "shortcuts", "perch tool")),
             Setting("automation.links", "Allow perch:// links", "link", automation, new[] { Shared, "Automation" }, W("url scheme", "links"), "automation.allow"),
+            Setting("automation.links-any", "Let links run any command", "link", automation, new[] { Shared, "Automation", "Switches" }, W("button actions", "macros", "guarded commands", "perch links", "safe commands")),
+            Setting("automation.tool", "Add perch to my PATH", "bolt.horizontal", automation, new[] { Shared, "Automation", "The perch tool" }, W("terminal", "command line", "cli", "path", "powershell", "cmd", "install the perch tool", "environment variable")),
+            Setting("automation.shortcuts", "Power Automate for desktop", "bolt.horizontal", automation, new[] { Shared, "Automation", "Power Automate" }, W("power automate", "run application", "run powershell script", "flow", "automate", "workflow")),
+            Setting("automation.token", "Make a new automation token", "key", automation, new[] { Shared, "Automation", "Connection" }, W("token", "copy token", "secret", "new token", "port", "stream deck")),
             Setting("backup.auto", "Back up automatically", "externaldrive", backup, sharedBackup, W("daily", "keep backups", "copy")),
+            Setting("backup.macros", "Include keyboard macros in Perch backups", "externaldrive", backup, sharedBackup, W("keyboard macros", "passphrase", "sealed", "encrypted", "password", "macros in a backup")),
             Setting("sync.toggle", "Sync this PC", "arrow.triangle.2.circlepath", backup, sharedBackup, W("webdav", "other pcs", "keep in step")),
             // Perch Settings (the Windows General page)
             Setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", general, sharedPerch, W("dark mode", "light mode", "theme", "system")),
             Setting("settings.login", "Open Perch at login", "power", general, sharedPerch, W("startup", "launch at login", "start with windows", "sign in")),
             Setting("settings.menubar", "Tray icon picture", "menubar.rectangle", general, sharedPerch, W("menu bar icon", "status item", "bird", "mouse", "trackball", "keyboard", "keep awake mark", "notification area", "near the clock")),
-            Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "reset everything", "defaults", "settings file")),
+            Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "open folder", "settings file")),
+            Setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", general, sharedPerch, W("reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe", "undo")),
+            Setting("settings.welcome", "Show the welcome window", "house", general, sharedPerch, W("welcome", "first run", "greeting", "where perch lives", "tray", "getting started", "intro")),
+            // Typing Test
+            Setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", typing, new[] { Shared, "Typing Test" }, W("show keyboard", "next key lit", "missed keys", "touch typing", "key guide")),
             // A device's own settings
             Setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages")),
+            Setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", devices, new[] { Devices, "a mouse's Buttons page" }, W("per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "any app", "use the app in front")),
+            Setting("device.firmware", "Keyboard firmware", "cpu", devices, new[] { Devices, "a keyboard's Firmware page" }, W("firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial")),
+            Setting("device.heatmap", "Key use heat map", "waveform.path.ecg", devices, new[] { Devices, "a keyboard's Health page" }, W("busiest keys", "most pressed", "key counts", "orange", "typing statistics", "heatmap")),
+            Setting("device.never-pressed", "Keys never pressed", "waveform.path.ecg", devices, new[] { Devices, "a keyboard's Health page" }, W("unused keys", "never used", "not pressed", "dead keys", "health")),
+            Setting("device.card-picture", "Keyboard card picture", "photo", devices, new[] { Devices, "a keyboard's Keys page" }, W("photo of the keyboard", "home card", "choose photo", "use the drawing", "picture")),
+            Setting("device.native-bytes", "Native key action: bytes in hex", "keyboard", devices, new[] { Devices, "a keyboard's Keys page", "Native actions" }, W("raw bytes", "hex", "firmware bytes", "rmk", "ergohaven", "velvet", "custom action", "postcard")),
         };
     }
 
@@ -188,6 +215,12 @@ public static class SearchCatalog
         ["settings.dock"] = "The Mac's Dock icon",
         ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",
+    };
+
+    /// <summary>The settings entries only Windows has (the Mac has no row for them), with why. A test holds this list to the Mac's ids the other way round.</summary>
+    public static readonly IReadOnlyDictionary<string, string> WindowsOnlySettings = new Dictionary<string, string>
+    {
+        ["settings.welcome"] = "The Mac opens its welcome window from the menu bar's Permissions item and has no row for it in Perch Settings; Windows has a button to show it again",
     };
 
     /// <summary>The one place a device's own page can be reached from a name: the device page names, for the entries the app builds per device.</summary>

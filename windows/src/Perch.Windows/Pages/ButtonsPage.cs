@@ -112,7 +112,7 @@ internal sealed class ButtonsPage : PerchPage
         var appWrap = new WrapPanel();
         appWrap.Children.Add(appBox); appBox.Margin = new Thickness(0, 0, 8, 4);
         foreach (var b in new FrameworkElement[] { addApp, useCurrent, removeButton }) { b.Margin = new Thickness(0, 0, 8, 4); appWrap.Children.Add(b); }
-        var scopeRow = Ui.Row("In app", "Give this mouse different buttons in one app. \"Any app\" is the default.", appWrap);
+        var scopeRow = Ui.Row("In app", "Give this mouse different buttons in one app. \"Any app\" is the default.", appWrap).Anchor("device.app-profiles");
 
         controls = ComputeControls();
         if (selected == null || controls.All(c => c.Trigger != selected)) selected = controls.FirstOrDefault()?.Trigger;

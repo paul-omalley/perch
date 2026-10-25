@@ -296,6 +296,7 @@ struct TypingTestPage: View {
                 Toggle("Adaptive", isOn: bind(\.adaptive)).help("Picks more words with the keys you miss most, from the counts kept in Perch")
                 Spacer()
                 Toggle("Show keyboard", isOn: $model.showKeyboard)
+                    .searchAnchor("typing.keyboard")
             }
             .toggleStyle(.checkbox)
         }

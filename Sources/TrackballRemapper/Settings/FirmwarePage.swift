@@ -25,6 +25,7 @@ struct FirmwarePage: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("Firmware").perchFont(.title2, .bold)
                 installedCard
+                    .searchAnchor("device.firmware")
                 if isKeychron { updateCard } else { otherCard }
             }
             .padding(.horizontal, 28).padding(.vertical, 22)

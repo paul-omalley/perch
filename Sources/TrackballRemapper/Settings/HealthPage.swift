@@ -145,9 +145,11 @@ struct HealthPage: View {
                     .pickerStyle(.segmented).labelsHidden().frame(width: 220)
             }
             heatmap(totals)
+                .searchAnchor("device.heatmap")
             topKeys(totals, total: total)
             chatter(totals)
             unused(totals, total: total, days: log.days.count)
+                .searchAnchor("device.never-pressed")
         }
     }
 

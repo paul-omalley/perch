@@ -915,7 +915,7 @@ struct EffectsTab: View {
                 Text("Whenever the lens is open").tag(ScrollZoomMode.whileOpen)
             }
             SliderRow(title: "Size", value: store.effects(kind, \.magnifierDiameterPercent),
-                      range: 10...100, step: 1, format: "%.0f%% of screen height")
+                      range: 10...100, step: 1, format: "%.0f%% of screen height", anchor: "magnifier.size")
             SliderRow(title: "Magnification", value: store.effects(kind, \.magnification),
                       range: 1.25...8, step: 0.25, format: "%.2fx",
                       help: "Logi Options+ is fixed at 2x.", anchor: "magnifier.magnification", defaultValue: EffectSettings().magnification)
@@ -924,6 +924,7 @@ struct EffectsTab: View {
                 set: { c in store.config.updateEffects(for: kind) { $0.magnifierColor = $0.magnifierColor.withColor(c) } }),
                         supportsOpacity: false)
             Toggle("Live: update as the screen changes", isOn: store.effects(kind, \.magnifierLive))
+                .searchAnchor("magnifier.live")
             if effects.magnifierLive {
                 SliderRow(title: "Frame rate", value: store.effects(kind, \.liveFrameRate),
                           range: 10...60, step: 5, format: "%.0f fps",
@@ -1087,6 +1088,7 @@ private struct GeneralTab: View {
                 }
                 .searchAnchor("settings.config")
                 Button("Reset everything to defaults…", role: .destructive) { confirmReset = true }
+                    .searchAnchor("settings.reset")
                     .confirmationDialog("Reset all settings and buttons?", isPresented: $confirmReset) {
                         Button("Reset", role: .destructive) { actions.resetToDefaults() }
                     } message: {

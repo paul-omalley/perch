@@ -356,6 +356,7 @@ private struct BoardKeys: View {
                     Text(kind.title).perchFont(.title2, .bold)
                     Spacer()
                     CardPictureMenu(kind: kind, store: store)
+                        .searchAnchor("device.card-picture")
                     if board.loading { ProgressView(value: board.progress).frame(width: 120) }
                 }
                 if let problem = board.problem {

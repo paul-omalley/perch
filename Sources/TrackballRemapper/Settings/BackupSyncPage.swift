@@ -132,6 +132,7 @@ struct BackupSyncPage: View {
                 Button("Show") { reveal(backup.folder) }.disabled(!backup.folderExists)
             }
             Toggle("Include keyboard macros in Perch backups, sealed with a passphrase", isOn: Binding(get: { backup.settings.includeMacros }, set: { backup.setIncludeMacros($0) }))
+                .searchAnchor("backup.macros")
             if backup.settings.includeMacros {
                 passphraseControls
             } else {

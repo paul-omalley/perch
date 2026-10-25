@@ -63,6 +63,7 @@ struct ScopeMenus: View {
         .menuStyle(.button)
         .help("Whether these buttons apply everywhere or only in one app")
         .accessibilityLabel("App")
+        .searchAnchor("device.app-profiles")
     }
 
     private var runningApps: [(id: String, name: String)] {

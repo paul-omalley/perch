@@ -274,7 +274,7 @@ internal sealed class DesktopPage : PresentingPageBase
             Ui.ComboRow("Keep bright", null, Modes, Array.IndexOf(Modes, s.DimMode), m => m.Title(), m => D(x => x.DimMode = m), 260).Anchor("dim.mode"),
             PageRows.Slider("How dark", null, 10, 95, Math.Round(s.DimStrength * 100), v => D(x => x.DimStrength = Math.Round(v) / 100), v => $"{v:0}%", 1).Anchor("dim.strength"),
             EffectsPage.ColourRow("Dimming colour", "A hex colour such as #000000.", s.DimColor, hex => D(x => x.DimColor.TrySetHex(hex))),
-            Ui.ComboRow("What it does to the rest", "Dim darkens everything else. Blur frosts it so you can still see where things are. Dim and blur does both. If Windows will not blur, it dims.", Styles, Array.IndexOf(Styles, s.DimStyle), st => st.Title(), st => D(x => x.DimStyle = st, rebuild: true), 200),
+            Ui.ComboRow("What it does to the rest", "Dim darkens everything else. Blur frosts it so you can still see where things are. Dim and blur does both. If Windows will not blur, it dims.", Styles, Array.IndexOf(Styles, s.DimStyle), st => st.Title(), st => D(x => x.DimStyle = st, rebuild: true), 200).Anchor("dim.style"),
         };
         if (s.DimStyle != DimStyle.Dim)
             dimRows.Add(PageRows.Slider("Blur amount", FocusDimLook.BlurHelp, FocusDimLook.MinBlurRadius, FocusDimLook.MaxBlurRadius, s.DimBlurRadius, v => D(x => x.DimBlurRadius = Math.Round(v)), v => $"{v:0}", 1));

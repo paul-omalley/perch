@@ -27,6 +27,7 @@ struct AutomationPage: View {
                     Toggle("Allow perch:// links", isOn: Binding(get: { links }, set: { links = $0; AutomationService.linksAllowed = $0 }))
                     Toggle("Let links run any command", isOn: Binding(get: { linksAny }, set: { linksAny = $0; AutomationService.linksMayRunAnything = $0 }))
                         .disabled(!links)
+                        .searchAnchor("automation.links-any")
                     Text(linksAny ? "A link can run any button action or macro too. Web pages and documents can open links, so leave this off unless you need it."
                                   : "Links can only run the harmless ones: Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, the cursor ring, pause, and a few settings. Button actions and macros need the tool or a Stream Deck.")
                         .perchFont(.caption).foregroundStyle(.perchSecondary)
@@ -39,6 +40,7 @@ struct AutomationPage: View {
                         HStack { Text(toolPath).textSelection(.enabled).lineLimit(1).truncationMode(.middle); Button("Copy") { copy(toolPath) } }
                     }
                     Button("Make perch available in Terminal (~/.local/bin)") { note = installTool() }
+                        .searchAnchor("automation.tool")
                     if let note { Text(note).perchFont(.caption).foregroundStyle(.perchSecondary) }
                     example("perch keep-awake on --minutes 30")
                     example("perch keep-awake on --until 5pm")
@@ -51,6 +53,7 @@ struct AutomationPage: View {
 
                 Section("Apple Shortcuts") {
                     Button("Open Shortcuts") { openShortcuts() }
+                        .searchAnchor("automation.shortcuts")
                     Text("Add a Run Shell Script action (shell zsh, input none) and paste a line below, or an Open URLs action with a link. Both work in any Shortcut, on a schedule, from the menu bar or with Siri.")
                         .perchFont(.caption).foregroundStyle(.perchSecondary)
                     example("\"\(toolPath)\" keep-awake on --minutes 30")
@@ -73,6 +76,7 @@ struct AutomationPage: View {
                         Button("Copy token") { copy(AutomationService.shared.token) }
                         Button("Make a new token") { AutomationService.shared.makeToken(); note = "New token made. The Stream Deck plugin and the tool read it again on their own." }
                     }
+                    .searchAnchor("automation.token")
                     Text("The token and port are in automation.json beside Perch's settings. They are never synced or put in a backup.").perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
 

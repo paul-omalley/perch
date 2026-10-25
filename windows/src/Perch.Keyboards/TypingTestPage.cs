@@ -153,6 +153,7 @@ internal sealed class TypingTestPage : PerchPage
         Toggle("Symbols (for programmers)", options.Symbols, (o, v) => o with { Symbols = v });
         Toggle("Adaptive (more of the keys you miss)", options.Adaptive, (o, v) => o with { Adaptive = v });
         var show = new CheckBox { Content = "Show keyboard", IsChecked = store.ShowKeyboard, Margin = new Thickness(0, 0, 16, 4) };
+        show.Anchor("typing.keyboard");
         show.Click += (_, _) => { store.ShowKeyboard = show.IsChecked == true; SaveStore(); ShowTest(); };
         toggles.Children.Add(show);
         rows.Add(toggles);

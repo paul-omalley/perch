@@ -156,6 +156,7 @@ struct DesktopPage: View {
                 Picker("What it does to the rest", selection: binding(\.dimStyle)) {
                     ForEach(DimStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
+                .searchAnchor("dim.style")
                 if s.dimStyle != .dim {
                     SliderRow(title: "Blur amount", value: binding(\.dimBlurRadius), range: 1...30, step: 1, format: "%.0f",
                               help: "Low keeps other windows readable at a glance; high turns them into soft shapes.")

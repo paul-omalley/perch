@@ -64,7 +64,7 @@ struct WorkspacesPage: View {
                 Section { Text("No workspaces yet. Open the apps you want, put their windows where you like, and choose Capture open windows.").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
             ForEach(store.config.workspaces) { workspace in
-                WorkspaceSection(store: store, workspaceID: workspace.id, service: service, onDelete: { w in store.undoable("Deleted \(w.name)") { ConfigEdits.deleteWorkspace(w.id, in: &$0) } }, onNotice: { notice = $0 },
+                WorkspaceSection(store: store, workspaceID: workspace.id, isFirst: workspace.id == store.config.workspaces.first?.id, service: service, onDelete: { w in store.undoable("Deleted \(w.name)") { ConfigEdits.deleteWorkspace(w.id, in: &$0) } }, onNotice: { notice = $0 },
                                  onEdit: { editRequest = WorkspaceEditRequest(workspaceID: workspace.id, kind: $0) })
                     .perchInsertRemove()
             }
@@ -96,6 +96,8 @@ struct WorkspacesPage: View {
 private struct WorkspaceSection: View {
     @ObservedObject var store: SettingsStore
     let workspaceID: String
+    /// The first workspace carries the search anchor for the options in an app's More menu (an anchor can only sit on one row).
+    let isFirst: Bool
     @ObservedObject var service: WorkspaceService
     let onDelete: (Workspace) -> Void
     let onNotice: (String?) -> Void
@@ -141,7 +143,11 @@ private struct WorkspaceSection: View {
                                       guard let i = index else { return }
                                       store.config.workspaces[i].items = ReorderMath.moved(store.config.workspaces[i].items, from: from, to: to)
                                   }) { item in
-                    ItemRow(store: store, workspaceID: workspaceID, itemID: item.id)
+                    if isFirst && item.id == workspace.items.first?.id {
+                        ItemRow(store: store, workspaceID: workspaceID, itemID: item.id).searchAnchor("workspace.window-title")
+                    } else {
+                        ItemRow(store: store, workspaceID: workspaceID, itemID: item.id)
+                    }
                 }
                 if workspace.items.isEmpty { Text("This workspace has no apps. Use its menu to add some, or delete it.").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }

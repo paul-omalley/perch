@@ -515,7 +515,7 @@ internal sealed class KeysPage : BoardPage
         var drawing = Ui.ButtonFor("Use the drawing instead", () => { KeyboardPhotos.Remove(dataDir, Board.VendorId, Board.ProductId); SetMessage("The card shows Perch's drawing of the keys again.", StatusTone.Info); }, SymbolRegular.Keyboard24);
         drawing.IsEnabled = has;
         return Ui.Section("Card picture", "A photo of your keyboard for its card on Home (ideally from above, on a plain background). Perch keeps it on this PC only and uses it as it is; the Mac app also cuts the board out of its background. Without a photo the card shows a drawing of the keys.",
-            Stacked("Picture on Home", has ? "A photo is in use." : "Perch's drawing of the keys is in use.", choose, drawing));
+            Stacked("Picture on Home", has ? "A photo is in use." : "Perch's drawing of the keys is in use.", choose, drawing)).Anchor("device.card-picture");
     }
 
     private void ChoosePhoto()
