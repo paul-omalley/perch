@@ -1,0 +1,244 @@
+{
+  "id": "macros-duplicate-delete",
+  "kind": "router",
+  "area": "macros",
+  "description": "Duplicate names a copy and puts it after the original; delete is destructive, says what it does, stops the macro and offers Undo",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11/duplicate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Sign off copy",
+            "source": {
+              "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+              "name": "Sign off"
+            },
+            "bindingCount": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "again, the next free name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11/duplicate",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Sign off copy 2"
+          }
+        }
+      }
+    },
+    {
+      "name": "with a name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11/duplicate",
+        "body": {
+          "name": "Sign off, short"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Sign off, short"
+          }
+        }
+      }
+    },
+    {
+      "name": "a name that is taken",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11/duplicate",
+        "body": {
+          "name": "SIGN OFF"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "name",
+                  "code": "duplicate-name"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the copies come right after the original",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros?limit=3"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "name": "Morning loop"
+              },
+              {
+                "name": "Morning setup"
+              },
+              {
+                "name": "Mornings, quiet"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "delete needs confirmation and says what it does",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Deletes the macro \"Morning loop\" and its 1 steps.",
+                "2 bindings that run it stay and show \"Macro not found\" until another macro is chosen."
+              ],
+              "plan": {
+                "deleted": {
+                  "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+                  "name": "Morning loop"
+                },
+                "bindingCount": 2,
+                "stopsRunning": false,
+                "dryRun": true,
+                "undo": "$string"
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run says the same without asking",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "deleted": {
+              "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+              "name": "Morning loop"
+            },
+            "bindingCount": 2,
+            "stopsRunning": false,
+            "dryRun": true,
+            "undo": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can never delete",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03?confirm=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "delete with confirm",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03?confirm=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "deleted": {
+              "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+              "name": "Morning loop"
+            },
+            "bindingCount": 2,
+            "stopsRunning": false,
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "delete",
+              "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+              "name": "Morning loop",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "it is gone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

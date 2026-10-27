@@ -1,0 +1,240 @@
+{
+  "id": "import-invalid",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Import refuses what is not a workspaces export, a bad policy and unknown members",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "not an export",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.format"
+                },
+                {
+                  "path": "file.version"
+                },
+                {
+                  "path": "file.kind"
+                },
+                {
+                  "path": "file.items"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "another kind",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.kind",
+                  "code": "wrong-kind"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "onConflict": "skip"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "missing-member",
+              "member": "file"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "body-required"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a policy",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": []
+          },
+          "onConflict": "overwrite"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "onConflict",
+                  "code": "not-allowed",
+                  "allowed": [
+                    "skip",
+                    "replace",
+                    "rename"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": []
+          },
+          "conflict": "skip"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "unknown-member",
+              "member": "conflict",
+              "suggestion": "onConflict"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an item for the other platform is flagged",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Elsewhere",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000002",
+                    "appName": "Other",
+                    "windows": {
+                      "exe": "C:\\x\\y.exe"
+                    },
+                    "mac": {
+                      "bundleID": ""
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "plan": [
+              {
+                "action": "create",
+                "noTargetHere": "$bool"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

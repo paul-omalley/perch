@@ -1,0 +1,32 @@
+perch setting describe: Show a setting and what it is now
+
+Usage:
+  perch setting describe [options] <key>
+
+Shows the type, allowed values or range, default, scope, tier and words for a
+setting, and its current value (a secret shows only whether it is set).
+
+Arguments:
+  <key>  The setting, for example ring.diameter (perch setting list shows them
+         all)
+
+Options:
+      --device <ref>  The device, for a setting that is per device or that a
+                      device can override
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting describe ring.diameter
+      The range and value of the ring size
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

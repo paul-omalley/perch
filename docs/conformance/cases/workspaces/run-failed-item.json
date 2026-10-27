@@ -1,0 +1,67 @@
+{
+  "id": "run-failed-item",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "A failed item (the app would not open) makes the run partial and says why",
+  "host": "workspaces",
+  "hostPatch": {
+    "workspaces": {
+      "run": {
+        "failApps": [
+          "Mail"
+        ]
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "a launch that fails is a failed item and a partial run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run?wait=5"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "status": "partial",
+              "counts": {
+                "failed": 1,
+                "launched": 1,
+                "moved": 1,
+                "unchanged": 1,
+                "skipped": 1
+              },
+              "items": [
+                {
+                  "outcome": "moved"
+                },
+                {
+                  "item": {
+                    "name": "Mail"
+                  },
+                  "outcome": "failed",
+                  "errorCode": "internal",
+                  "reason": "launch-failed",
+                  "note": "$string"
+                },
+                {
+                  "outcome": "launched"
+                },
+                {
+                  "outcome": "unchanged"
+                },
+                {
+                  "outcome": "skipped"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

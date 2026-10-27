@@ -1,0 +1,127 @@
+{
+  "id": "windows-action-check-no-accessibility",
+  "kind": "router",
+  "area": "windows",
+  "description": "Without Accessibility permission a window action cannot run and says which permission",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "check",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": false,
+            "reasons": [
+              {
+                "code": "permission-denied",
+                "permission": "accessibility"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "permission-denied",
+            "details": {
+              "permission": "accessibility",
+              "pane": "macos:Privacy_Accessibility"
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "place",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "permission-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "focus",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/focus",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "permission-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "reading still works",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "w101"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an action with no window still runs",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/copy/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": true
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "permissions": {
+      "accessibility": "denied"
+    }
+  }
+}

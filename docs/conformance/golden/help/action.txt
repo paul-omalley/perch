@@ -8,6 +8,12 @@ been pressed.
 
 [guarded]
 
+Commands:
+  list      List the actions Perch can run
+  describe  Show what an action does and needs
+  check     Say whether an action can run now
+  run       Run an action, on a chosen window if it takes one [guarded]
+
 Arguments:
   <id>  An action id from the catalogue
 

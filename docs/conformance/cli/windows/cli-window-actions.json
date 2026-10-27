@@ -1,0 +1,701 @@
+{
+  "id": "cli-window-actions",
+  "kind": "cli",
+  "area": "windows",
+  "description": "The readable window commands send the right call: the generic action route with the target as query parameters",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "snap left on an app",
+      "argv": [
+        "window",
+        "snap",
+        "left",
+        "--app",
+        "Safari"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/snapLeft/run?app=Safari",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Snap window to the left half: Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Snap window to the left half: Safari (w101)\n",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "a window and a display",
+      "argv": [
+        "window",
+        "snap",
+        "top-right",
+        "--window",
+        "w103",
+        "--display",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/topRight/run?display=2&window=w103",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Put the window in the top right quarter: Terminal (w103)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Put the window in the top right quarter: Terminal (w103)\n"
+      }
+    },
+    {
+      "name": "every target flag, sorted",
+      "argv": [
+        "window",
+        "maximise",
+        "--title",
+        "Docs",
+        "--app",
+        "Safari",
+        "--display",
+        "main",
+        "--window",
+        "w1"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/maximise/run?app=Safari&display=main&title=Docs&window=w1",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Maximise window (fill the screen): Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a nudge",
+      "argv": [
+        "window",
+        "move",
+        "left",
+        "--app",
+        "Notes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/moveLeft/run?app=Notes",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Move window left: Notes (w104)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "resize smaller",
+      "argv": [
+        "window",
+        "resize",
+        "smaller"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/makeSmaller/run",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Make window smaller: Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the front window, a dry run",
+      "argv": [
+        "window",
+        "centre",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/centreWindow/run?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "centreWindow",
+                  "wouldRun": true,
+                  "dryRun": true,
+                  "message": "Would run Centre window on Safari (w101)"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Would run Centre window on Safari (w101)\n"
+      }
+    },
+    {
+      "name": "next display",
+      "argv": [
+        "window",
+        "next-display",
+        "--app",
+        "Terminal"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/nextDisplay/run?app=Terminal",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Move window to the next display: Terminal (w103)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "minimise",
+      "argv": [
+        "window",
+        "minimise",
+        "--window",
+        "w102"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/minimise/run?window=w102",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Minimise window: Safari (w102)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "quiet prints nothing for an action",
+      "argv": [
+        "window",
+        "restore",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/restoreWindow/run",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Restore window size and position: Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": ""
+      }
+    },
+    {
+      "name": "an unknown word below snap",
+      "argv": [
+        "window",
+        "snap",
+        "sideways"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": [],
+        "stdout": "",
+        "stderr": "$contains:unknown command \"window snap sideways\""
+      }
+    },
+    {
+      "name": "a group on its own",
+      "argv": [
+        "window",
+        "snap"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": [],
+        "stdout": "",
+        "stderr": "$contains:window snap needs a command."
+      }
+    }
+  ]
+}

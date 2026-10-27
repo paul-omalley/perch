@@ -1,0 +1,764 @@
+{
+  "id": "settings-batch",
+  "kind": "router",
+  "area": "settings",
+  "description": "validate and apply: per-key results, atomic apply, hardware keys, duplicates, If-Match and dry run",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "validate says what would change",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            },
+            {
+              "key": "ring.shape",
+              "value": "hexagon"
+            },
+            {
+              "key": "nope.key",
+              "value": 1
+            },
+            {
+              "key": "ring.opacity",
+              "value": 0.95
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": false,
+            "tier": "safe",
+            "results": [
+              {
+                "key": "ring.diameter",
+                "ok": true,
+                "previous": 52,
+                "value": 80,
+                "changed": true
+              },
+              {
+                "key": "ring.shape",
+                "ok": false,
+                "error": {
+                  "code": "validation-failed"
+                }
+              },
+              {
+                "key": "nope.key",
+                "ok": false,
+                "error": {
+                  "code": "not-found"
+                }
+              },
+              {
+                "key": "ring.opacity",
+                "ok": true,
+                "changed": false
+              }
+            ],
+            "wouldChange": [
+              {
+                "key": "ring.diameter",
+                "scope": {
+                  "kind": "global"
+                },
+                "from": 52,
+                "to": 80
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "validate changed nothing",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 52
+          },
+          "meta": {
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "the highest tier is reported",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            },
+            {
+              "key": "keepAwake.toggleKeyCode",
+              "value": 40
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": true,
+            "tier": "guarded"
+          }
+        }
+      }
+    },
+    {
+      "name": "the slash spelling works too",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings/validate",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a hardware key is flagged",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "device.hapticLevel",
+              "value": 50,
+              "scope": {
+                "kind": "device",
+                "device": "istPro"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": false,
+            "results": [
+              {
+                "ok": false,
+                "error": {
+                  "code": "invalid-argument",
+                  "details": {
+                    "reason": "hardware-write"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret is flagged",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "computer.sync.password",
+              "value": "x"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": false,
+            "results": [
+              {
+                "ok": false,
+                "error": {
+                  "code": "tier-denied"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an item with a stray member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80,
+              "extra": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": false,
+            "results": [
+              {
+                "ok": false,
+                "error": {
+                  "code": "invalid-argument"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "no changes",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "empty"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no changes member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "missing-member"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a stray top-level member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            }
+          ],
+          "extra": 1
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "unknown-member"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "apply is all or nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            },
+            {
+              "key": "ring.shape",
+              "value": "hexagon"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "changes[1].value",
+                  "code": "not-allowed"
+                }
+              ],
+              "results": [
+                {
+                  "key": "ring.diameter",
+                  "ok": true
+                },
+                {
+                  "key": "ring.shape",
+                  "ok": false
+                }
+              ]
+            }
+          },
+          "meta": {
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing was applied",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 52
+          }
+        }
+      }
+    },
+    {
+      "name": "apply",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            },
+            {
+              "key": "ring.opacity",
+              "value": 0.5
+            },
+            {
+              "key": "effects.freeze",
+              "value": true,
+              "scope": {
+                "kind": "device",
+                "device": "trackpad"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 3,
+            "applied": [
+              {
+                "key": "ring.diameter",
+                "previous": 52,
+                "value": 80,
+                "changed": true
+              },
+              {
+                "key": "ring.opacity",
+                "previous": 0.95,
+                "value": 0.5
+              },
+              {
+                "key": "effects.freeze",
+                "scope": {
+                  "kind": "device",
+                  "device": "trackpad"
+                },
+                "value": true
+              }
+            ]
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "effects.freeze",
+                "ring.diameter",
+                "ring.opacity"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a batch of nothing new changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 0
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        }
+      }
+    },
+    {
+      "name": "a hardware key is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "device.dpi",
+              "value": 800,
+              "scope": {
+                "kind": "device",
+                "device": "istPro"
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "hardware-write"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a repeat is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 80
+            },
+            {
+              "key": "ring.diameter",
+              "value": 81
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "duplicate"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 70
+            },
+            {
+              "key": "computer.sync.password",
+              "value": "x"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "secret"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a guarded key needs a token",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "keepAwake.toggleKeyCode",
+              "value": 40
+            }
+          ]
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a stale revision in the header",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 70
+            }
+          ]
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "details": {
+              "expected": "c41e9a02-41",
+              "current": "c41e9a02-42"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a stale revision in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 70
+            }
+          ],
+          "ifMatch": "c41e9a02-41"
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict"
+          }
+        }
+      }
+    },
+    {
+      "name": "the current revision in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 70
+            }
+          ],
+          "ifMatch": "c41e9a02-42"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1
+          },
+          "meta": {
+            "revision": "c41e9a02-43"
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply?dryRun=true",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 99
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "valid": true,
+            "wouldChange": [
+              {
+                "key": "ring.diameter",
+                "from": 70,
+                "to": 99
+              }
+            ]
+          },
+          "meta": {
+            "revision": "c41e9a02-43"
+          }
+        }
+      }
+    },
+    {
+      "name": "text values are read by type with coerce",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply?coerce=true",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.alwaysOn",
+              "value": "on"
+            },
+            {
+              "key": "ring.diameter",
+              "value": "45"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 2
+          }
+        }
+      }
+    }
+  ]
+}

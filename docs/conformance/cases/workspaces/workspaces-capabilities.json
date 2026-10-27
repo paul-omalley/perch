@@ -1,0 +1,34 @@
+{
+  "id": "workspaces-capabilities",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "The area is available and says that a run can be cancelled",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "workspaces": {
+                "available": true
+              }
+            },
+            "features": {
+              "workspaceCancel": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

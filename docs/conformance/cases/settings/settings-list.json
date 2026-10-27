@@ -1,0 +1,363 @@
+{
+  "id": "settings-list",
+  "kind": "router",
+  "area": "settings",
+  "description": "GET /v2/settings: descriptors, filters, values and paging",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "a section",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?section=gate"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "gate.doublePressWindow",
+                "type": "number",
+                "min": 0.3,
+                "max": 2,
+                "default": 1,
+                "tier": "safe",
+                "scope": {
+                  "kind": "device",
+                  "inheritsGlobal": true
+                }
+              },
+              {
+                "key": "gate.holdThreshold"
+              },
+              {
+                "key": "gate.startDistance"
+              },
+              {
+                "key": "gate.toggleClickWindow"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=ring.t"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "ring.thickness"
+              },
+              {
+                "key": "ring.toggleKeyCode",
+                "tier": "guarded",
+                "default": null
+              },
+              {
+                "key": "ring.toggleModifiers",
+                "type": "list",
+                "itemType": "enum"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "with values",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=ring.dia&values=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 52,
+                "isDefault": false,
+                "default": 40
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "include=values spelling",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=ring.dia&include=values"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 52
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret shows only whether it is set",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=computer.sync.p&values=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "computer.sync.password",
+                "secret": true,
+                "isSet": true,
+                "value": "$absent",
+                "default": "$absent"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by tier",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=computer.backup&tier=safe"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "by scope",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=device.trackpad.tapT&scope=device"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "device.trackpad.tapTime"
+              },
+              {
+                "key": "device.trackpad.tapTravel"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a search",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?q=typewriter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "keystrokes.returnBell"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the other platform is hidden",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=computer.appearance.tray"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "but can be asked for",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?prefix=computer.appearance.tray&platform=windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "computer.appearance.trayAwakeStyle",
+                "platforms": [
+                  "windows"
+                ]
+              },
+              {
+                "key": "computer.appearance.trayPicture"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "paging",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?limit=3"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "computer.appearance.hapticFeedback"
+              },
+              {
+                "key": "computer.appearance.interfaceFont"
+              },
+              {
+                "key": "computer.appearance.menuBarAwakeStyle"
+              }
+            ],
+            "next": "3"
+          }
+        }
+      }
+    },
+    {
+      "name": "the next page",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?limit=2&cursor=3"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "computer.appearance.menuBarIcon"
+              },
+              {
+                "key": "computer.appearance.mode"
+              }
+            ],
+            "next": "5"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad scope",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?scope=app"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad tier",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?tier=wild"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?platform=linux"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "the ETag is the revision",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?limit=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-41"
+          }
+        },
+        "headers": {
+          "ETag": "\"c41e9a02-41\""
+        }
+      }
+    }
+  ]
+}

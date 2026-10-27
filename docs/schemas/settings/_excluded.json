@@ -1,0 +1,17 @@
+[
+  { "path": "version", "reason": "The config file format version. Not a setting." },
+  { "path": "bindings", "reason": "Button bindings have their own commands (perch binding ...)." },
+  { "path": "profiles", "reason": "Per-device and per-app binding scopes have their own commands (perch profile ...)." },
+  { "path": "macros", "reason": "Perch macros have their own commands (perch macro ...). Macro text steps are sensitive and never go through the settings API." },
+  { "path": "workspaces", "reason": "Workspaces have their own commands (perch workspace ...)." },
+  { "path": "deviceSettings", "reason": "The container of the device.* keys: reach a value with ?device=<id>." },
+  { "path": "deviceOverrides", "reason": "A mouse's own copy of gate, effects, pointerSpeed and scroll: reach a value with ?device=<id> on those keys." },
+  { "path": "keepAwake.schedules", "reason": "Keep Awake schedules are a list of objects with their own commands (perch keep-awake schedule ...)." },
+  { "path": "home.quickActions", "reason": "Home quick actions are an ordered list of ids with their own commands (perch home ...)." },
+  { "path": "computer.welcomeShown", "reason": "Whether the Welcome window has been dismissed. State, not a preference." },
+  { "path": "computer.searchRecents", "reason": "What Search was used to open lately. State, not a preference." },
+  { "path": "computer.typingTest", "reason": "Typing test options (Mac). Page state; typing tests are never in the API." },
+  { "path": "computer.keyActivity", "reason": "Per-device key activity logging. Privacy: key activity is never exposed through the API." },
+  { "path": "computer.sync.hostID", "reason": "Names this computer in the synced copy. Made once; an identifier, not a setting." },
+  { "path": "computer.launchAtLogin", "reason": "A login item is a system setting. Change it in the Perch app." }
+]

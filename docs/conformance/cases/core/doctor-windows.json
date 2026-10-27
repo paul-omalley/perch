@@ -29,10 +29,10 @@
           "data": {
             "healthy": true,
             "summary": {
-              "pass": 7,
+              "pass": 8,
               "warn": 1,
               "fail": 0,
-              "skip": 4
+              "skip": 3
             },
             "checks": [
               {
@@ -92,8 +92,8 @@
               },
               {
                 "id": "settings.registry",
-                "status": "skip",
-                "message": "The settings area is not built yet."
+                "status": "pass",
+                "message": "$regex:^[0-9]+ settings described\\.$"
               },
               {
                 "id": "config.staleAutomationFile",

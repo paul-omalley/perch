@@ -1,0 +1,63 @@
+{
+  "id": "macros-capabilities",
+  "kind": "router",
+  "area": "macros",
+  "description": "The area is available and says honestly that keyboard macros are read-only",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "macros": {
+                "available": true
+              }
+            },
+            "features": {
+              "vialMacroWrite": {
+                "available": false,
+                "reason": "$contains:read-only"
+              },
+              "keyboardMacroWrite": {
+                "available": false,
+                "reason": "$contains:Keyboards, Macros"
+              },
+              "macroRecord": {
+                "available": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the shapes are served as a schema",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/macros"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "$id": "macros.schema.json",
+            "$defs": {
+              "step": {
+                "oneOf": "$any"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

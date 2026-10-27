@@ -10,6 +10,9 @@ public enum MacroCommandKind
     Release,
 }
 
+/// <summary>What a press of a control did, for the one that wants to say so (the API's macro.run, which used to say "Started" whatever happened).</summary>
+public enum MacroDownOutcome { Started, Restarted, Stopped, Ignored, Busy }
+
 /// <param name="RunId">The run this is about (new for a start).</param>
 /// <param name="Macro">The macro to play, for a start.</param>
 /// <param name="ControlHeld">For a start: whether the control can be held (false for a wheel notch or gesture).</param>
@@ -41,34 +44,59 @@ public sealed class MacroDispatcher
 
     public IReadOnlyList<int> RunIds => runs.Select(r => r.Id).ToList();
 
+    /// <summary>What the last <see cref="Down"/> did (read under the same lock that made the call).</summary>
+    public MacroDownOutcome LastOutcome { get; private set; } = MacroDownOutcome.Started;
+
+    /// <summary>The ids (lower case) of the macros playing now: runs that are being stopped do not count.</summary>
+    public IReadOnlyCollection<string> RunningMacroIds => runs.Where(r => !r.Cancelling).Select(r => r.MacroId.ToLowerInvariant()).Distinct().ToList();
+
     /// <summary>A control bound to <paramref name="macro"/> went down. <paramref name="owner"/> names the control (device and trigger).</summary>
     public IReadOnlyList<MacroCommand> Down(Macro macro, string owner, bool instant)
     {
         var commands = new List<MacroCommand>();
+        LastOutcome = MacroDownOutcome.Started;
         var existing = runs.FirstOrDefault(r => Same(r.MacroId, macro.Id) && !r.Cancelling);
         if (existing != null)
         {
             if (macro.EffectiveMode == MacroModes.Toggle)
             {
+                LastOutcome = MacroDownOutcome.Stopped;
                 Cancel(existing, commands);
                 return commands;
             }
             switch (macro.EffectiveIfRunning)
             {
-                case MacroIfRunning.Stop: Cancel(existing, commands); return commands;
-                case MacroIfRunning.Restart: Cancel(existing, commands); break;
-                default: return commands;                       // ignore
+                case MacroIfRunning.Stop: LastOutcome = MacroDownOutcome.Stopped; Cancel(existing, commands); return commands;
+                case MacroIfRunning.Restart: LastOutcome = MacroDownOutcome.Restarted; Cancel(existing, commands); break;
+                default: LastOutcome = MacroDownOutcome.Ignored; return commands;                       // ignore
             }
         }
 
         // Runs of this macro still finishing (after a stop or restart) hold their keys until they are done: start after the last of them.
         var previous = runs.LastOrDefault(r => Same(r.MacroId, macro.Id));
         // Runs of other macros each use a slot; this macro takes one slot however many of its own runs are still finishing.
-        if (runs.Count(r => !Same(r.MacroId, macro.Id)) >= MacroLimits.MaxConcurrentRuns) return commands;
+        if (runs.Count(r => !Same(r.MacroId, macro.Id)) >= MacroLimits.MaxConcurrentRuns) { LastOutcome = MacroDownOutcome.Busy; return commands; }
 
         var run = new Run { Id = nextId++, MacroId = macro.Id, Owner = owner, ControlHeld = !instant };
         runs.Add(run);
         commands.Add(new MacroCommand(MacroCommandKind.Start, run.Id, macro, !instant, previous?.Id));
+        return commands;
+    }
+
+    /// <summary>
+    /// The API starts a macro as a job: it plays once, as a wheel notch would, whatever its mode says the next press does. Unlike a press it never stops or restarts a macro that is playing already:
+    /// it refuses (<see cref="LastOutcome"/> is Ignored) and refuses when eight other macros are playing (Busy).
+    /// </summary>
+    public IReadOnlyList<MacroCommand> StartOnce(Macro macro, string owner)
+    {
+        var commands = new List<MacroCommand>();
+        if (runs.Any(r => Same(r.MacroId, macro.Id) && !r.Cancelling)) { LastOutcome = MacroDownOutcome.Ignored; return commands; }
+        if (runs.Count(r => !Same(r.MacroId, macro.Id)) >= MacroLimits.MaxConcurrentRuns) { LastOutcome = MacroDownOutcome.Busy; return commands; }
+        var previous = runs.LastOrDefault(r => Same(r.MacroId, macro.Id));
+        var run = new Run { Id = nextId++, MacroId = macro.Id, Owner = owner, ControlHeld = false };
+        runs.Add(run);
+        commands.Add(new MacroCommand(MacroCommandKind.Start, run.Id, macro, false, previous?.Id));
+        LastOutcome = MacroDownOutcome.Started;
         return commands;
     }
 

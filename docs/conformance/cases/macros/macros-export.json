@@ -1,0 +1,205 @@
+{
+  "id": "macros-export",
+  "kind": "router",
+  "area": "macros",
+  "description": "Export is redacted by default (text, launch targets), --include-sensitive is guarded and says so, ids pick macros",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "redacted by default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export?ids=3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "exportedAt": "$iso8601",
+            "redacted": true,
+            "containsSensitive": false,
+            "source": {
+              "app": "Perch",
+              "version": "2.8.8",
+              "platform": "mac",
+              "apiVersion": "2.0"
+            },
+            "items": [
+              {
+                "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+                "name": "Morning setup",
+                "mode": "repeatCount",
+                "repeatCount": 3,
+                "gapMs": 100,
+                "ifRunning": "restart",
+                "steps": [
+                  "$prefix",
+                  {
+                    "type": "key"
+                  },
+                  {
+                    "type": "key"
+                  },
+                  {
+                    "type": "key"
+                  },
+                  {
+                    "type": "wait"
+                  },
+                  {
+                    "type": "action",
+                    "action": {
+                      "kind": "launch",
+                      "target": null
+                    },
+                    "_redacted": [
+                      "action.target"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "text is null and named",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export?ids=5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "steps": [
+                  {
+                    "type": "text",
+                    "text": null,
+                    "_redacted": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "type": "key",
+                    "usage": 40,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "with sensitive content",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export?ids=5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11&includeSensitive=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "redacted": false,
+            "containsSensitive": true,
+            "items": [
+              {
+                "steps": [
+                  {
+                    "type": "text",
+                    "text": "Cheers, Paul"
+                  },
+                  {
+                    "type": "key",
+                    "usage": 40,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot ask for sensitive content",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export?includeSensitive=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "names work in ids, and the file lists them once",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export?ids=Sign%20off,Spacer"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "ref": "Spacer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "everything, in name order",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:export"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "name": "Morning loop"
+              },
+              {
+                "name": "Morning setup"
+              },
+              {
+                "name": "Mornings, quiet"
+              },
+              {
+                "name": "Odd one"
+              },
+              {
+                "name": "Sign off"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

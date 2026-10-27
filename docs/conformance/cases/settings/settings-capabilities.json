@@ -1,0 +1,37 @@
+{
+  "id": "settings-capabilities",
+  "kind": "router",
+  "area": "settings",
+  "description": "capabilities lists the settings area, whole-config reset and the registry",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "settings": {
+                "available": true
+              }
+            },
+            "features": {
+              "wholeConfigReset": {
+                "available": true
+              },
+              "settingsRegistry": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

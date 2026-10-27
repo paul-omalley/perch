@@ -1,0 +1,59 @@
+{
+  "id": "macros-run-refused",
+  "kind": "router",
+  "area": "macros",
+  "description": "A full player is busy (409, the busy code), a paused Perch and a missing permission are refused, and none leaves a macro playing",
+  "host": "macros",
+  "hostPatch": {
+    "macros": {
+      "runMode": "busy"
+    }
+  },
+  "steps": [
+    {
+      "name": "busy",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "message": "Too many macros are running.",
+            "details": {
+              "limit": 8
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the job it made failed with busy",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "kind": "macro.run",
+                "state": "failed",
+                "error": {
+                  "code": "busy"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

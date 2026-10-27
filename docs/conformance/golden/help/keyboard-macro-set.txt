@@ -1,0 +1,32 @@
+perch keyboard macro set: Write a keyboard macro (not available yet)
+
+Usage:
+  perch keyboard macro set [options] <board> <slot>
+
+Not available in this release: it always says so and exits 7. Keyboard macros
+are read only through the API because writing a keyboard's memory from a script
+is slow and can stop half way. Edit them in the Perch app.
+
+[guarded]
+
+Arguments:
+  <board>  The keyboard's id (perch keyboard list) or its name
+  <slot>   The macro slot, numbered from 0
+
+Options:
+      --from-file <file>  A JSON file of actions
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  7  not available on this platform or build
+  8  not found
+  12  ambiguous: more than one item matches

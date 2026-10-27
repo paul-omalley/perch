@@ -1,0 +1,79 @@
+{
+  "description": "The fake host for the settings cases: the default host plus a fake settings store. values holds what is set (key, or key@device); everything else is at its default. devices are the devices a per-device value may be given for; secrets are the keys that have a value (never returned); resetAll says whether the platform can put everything back.",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "denied"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 1,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "refs": {
+    "workspace": [
+      {
+        "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+        "name": "Mornings, quiet"
+      },
+      {
+        "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "name": "Morning setup"
+      },
+      {
+        "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+        "name": "Evening"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000001",
+        "name": "Twin"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000002",
+        "name": "twin"
+      },
+      {
+        "id": "7A7A7A7A-0000-4000-8000-000000000003",
+        "name": "Deep focus"
+      }
+    ]
+  },
+  "settings": {
+    "devices": [
+      "istPro",
+      "trackpad",
+      "mxMaster3S"
+    ],
+    "values": {
+      "ring.diameter": 52,
+      "keepAwake.lowBatteryPercent": 30,
+      "computer.sync.folder": "https://sync.example.com/perch",
+      "device.dpi@istPro": 1600,
+      "effects.freeze@istPro": true
+    },
+    "secrets": [
+      "computer.sync.password",
+      "computer.automation.token"
+    ],
+    "resetAll": true
+  }
+}

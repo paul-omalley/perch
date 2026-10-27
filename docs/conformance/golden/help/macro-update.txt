@@ -1,0 +1,53 @@
+perch macro update: Change a macro or its steps
+
+Usage:
+  perch macro update [options] <ref>
+
+Changes the fields you name and leaves the rest. --steps-file replaces every
+step. --ops-file edits the steps in place: a JSON list of edits, each an object
+with an "op": add (step, at), remove (at), move (from, to) or edit (at, set, the
+members to change). Steps are numbered from 0. Send one of the two files, not
+both.
+
+[guarded]
+
+Arguments:
+  <ref>  The macro's id or name
+
+Options:
+      --name <text>               A new name (it must be unused)
+      --mode <once|repeatWhileHeld|toggle|repeatCount>
+                                  When used: once, repeatWhileHeld, toggle or
+                                  repeatCount
+      --repeat-count <n>          Passes for repeatCount (1 to 1000) (1 to 1000)
+      --gap-ms <n>                Pause between repeats in milliseconds (0 to
+                                  60000) (0 to 60000)
+      --if-running <ignore|restart|stop>
+                                  What pressing it again does while it plays
+      --steps-file <file>         A JSON file with the whole new list of steps,
+                                  or - for standard input
+      --ops-file <file>           A JSON file of step edits: add, remove, move,
+                                  edit
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro update "Sign off" --mode toggle
+      Make it start and stop with the button
+  perch macro update "Sign off" --ops-file edits.json --dry-run
+      See what a list of step edits would do
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

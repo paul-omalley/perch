@@ -1,0 +1,85 @@
+{
+  "id": "macros-tiers",
+  "kind": "router",
+  "area": "macros",
+  "description": "Reads are safe, every write is guarded or destructive, and the channel decides",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "a link can read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "name": "Morning loop"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot create",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut cannot delete",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04?confirm=true",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a token create works",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "Tier check"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Tier check"
+          }
+        }
+      }
+    }
+  ]
+}

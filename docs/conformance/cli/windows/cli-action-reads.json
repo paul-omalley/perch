@@ -1,0 +1,678 @@
+{
+  "id": "cli-action-reads",
+  "kind": "cli",
+  "area": "windows",
+  "description": "action list, describe, check and run, and the old perch action <id> form still works next to them",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "list with filters",
+      "argv": [
+        "action",
+        "list",
+        "--category",
+        "windows",
+        "--targetable",
+        "--platform",
+        "windows"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/actions?category=windows&platform=windows&targetable=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "minimise",
+                      "category": "windows",
+                      "targetable": true,
+                      "title": "Minimise window"
+                    },
+                    {
+                      "id": "snapLeft",
+                      "category": "windows",
+                      "targetable": true,
+                      "title": "Snap window to the left half"
+                    },
+                    {
+                      "id": "copy",
+                      "category": "editing",
+                      "targetable": false,
+                      "title": "Copy"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "ID                       CATEGORY  TARGET TITLE\nminimise                 windows   true   Minimise window\nsnapLeft                 windows   true   Snap window to the left half\ncopy                     editing   false  Copy\n"
+      }
+    },
+    {
+      "name": "list, quiet",
+      "argv": [
+        "action",
+        "list",
+        "-q",
+        "--search",
+        "snap",
+        "--runnable"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/actions?q=snap&runnable=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "minimise",
+                      "category": "windows",
+                      "targetable": true,
+                      "title": "Minimise window"
+                    },
+                    {
+                      "id": "snapLeft",
+                      "category": "windows",
+                      "targetable": true,
+                      "title": "Snap window to the left half"
+                    },
+                    {
+                      "id": "copy",
+                      "category": "editing",
+                      "targetable": false,
+                      "title": "Copy"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "minimise\nsnapLeft\ncopy\n"
+      }
+    },
+    {
+      "name": "describe",
+      "argv": [
+        "action",
+        "describe",
+        "snapLeft"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/actions/snapLeft",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "category": "windows",
+                  "runnable": true,
+                  "targetable": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$contains:\"targetable\" : true"
+      }
+    },
+    {
+      "name": "check, with a target",
+      "argv": [
+        "action",
+        "check",
+        "snapLeft",
+        "--app",
+        "Safari"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/snapLeft/check?app=Safari",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "snapLeft",
+                  "canRun": true,
+                  "reasons": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$contains:\"canRun\" : true"
+      }
+    },
+    {
+      "name": "run, with a target",
+      "argv": [
+        "action",
+        "run",
+        "snapLeft",
+        "--app",
+        "Safari"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/snapLeft/run?app=Safari",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "snapLeft",
+                  "title": "Snap window to the left half",
+                  "ran": true,
+                  "matched": "app-front",
+                  "message": "Snap window to the left half: Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Snap window to the left half: Safari (w101)\n"
+      }
+    },
+    {
+      "name": "run a plain action",
+      "argv": [
+        "action",
+        "run",
+        "copy"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/copy/run",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "copy",
+                  "ran": true,
+                  "message": "Ran Copy"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Ran Copy\n"
+      }
+    },
+    {
+      "name": "run, dry",
+      "argv": [
+        "action",
+        "run",
+        "copy",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/copy/run?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "action": "copy",
+                  "wouldRun": true,
+                  "dryRun": true,
+                  "message": "Would run Copy"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Would run Copy\n"
+      }
+    },
+    {
+      "name": "an action that needs a held button is exit 2",
+      "argv": [
+        "action",
+        "run",
+        "highlighter"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/highlighter/run",
+            "reply": {
+              "status": 400,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "invalid-argument",
+                  "message": "Highlighter / magnifier needs a button to hold or toggle it, so it cannot run on its own.",
+                  "details": {
+                    "reason": "not-runnable"
+                  },
+                  "hint": "Bind it to a button in Perch."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$contains:needs a button to hold"
+      }
+    },
+    {
+      "name": "an action Windows lacks is exit 7",
+      "argv": [
+        "action",
+        "run",
+        "appExpose"
+      ],
+      "expect": {
+        "exit": 7,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/appExpose/run",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "Windows has no App Expos\u00e9 equivalent",
+                  "details": {
+                    "feature": "action:appExpose",
+                    "platform": "windows",
+                    "reason": "Windows has no App Expos\u00e9 equivalent"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$contains:Windows has no App"
+      }
+    },
+    {
+      "name": "the old form runs the old command",
+      "argv": [
+        "action",
+        "snapLeft"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran Snap window to the left half"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "action.run",
+              "args": {
+                "id": "snapLeft"
+              }
+            }
+          }
+        ],
+        "stdout": "Ran Snap window to the left half\n"
+      }
+    },
+    {
+      "name": "the old form with a word that is also a subcommand name is the subcommand",
+      "argv": [
+        "action",
+        "list",
+        "--category",
+        "nope"
+      ],
+      "expect": {
+        "exit": 5,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/actions?category=nope",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "Unknown category \"nope\".",
+                  "details": {
+                    "problems": [
+                      {
+                        "path": "category",
+                        "code": "not-allowed",
+                        "message": "Not a category."
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$contains:Unknown category"
+      }
+    },
+    {
+      "name": "help for a window group",
+      "argv": [
+        "window",
+        "snap",
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [],
+        "stdout": "$contains:perch window snap: Snap a window to a half, third or quarter"
+      }
+    }
+  ]
+}

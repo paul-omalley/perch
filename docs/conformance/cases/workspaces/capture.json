@@ -1,0 +1,361 @@
+{
+  "id": "capture",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Capture: list the open windows with their displays and places, then save a choice by window, app or all",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "the windows capture may save",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:capture"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "w4182",
+                "app": {
+                  "name": "Safari"
+                },
+                "title": "Perch",
+                "display": {
+                  "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "index": 1,
+                  "name": "Built-in Retina Display"
+                },
+                "frame": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 0.5,
+                  "h": 1
+                },
+                "place": "Left half of Built-in Retina Display"
+              },
+              {
+                "id": "w4190",
+                "app": {
+                  "name": "Terminal"
+                },
+                "title": "zsh",
+                "display": {
+                  "id": "b0d0e0f0-1111-4222-8333-444455556666",
+                  "index": 2,
+                  "name": "Studio Display"
+                },
+                "frame": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 0.5,
+                  "h": 1
+                },
+                "place": "Left half of Studio Display"
+              },
+              {
+                "id": "w4201",
+                "app": {
+                  "name": "Terminal"
+                },
+                "title": "build",
+                "display": {
+                  "id": "b0d0e0f0-1111-4222-8333-444455556666",
+                  "index": 2
+                },
+                "frame": {
+                  "x": 0.5,
+                  "y": 0,
+                  "w": 0.5,
+                  "h": 1
+                },
+                "place": "Right half of Studio Display"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "choose by app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "name": "Review",
+          "apps": [
+            "Terminal"
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "$uuid",
+              "name": "Review",
+              "createdAt": "$iso8601",
+              "items": [
+                {
+                  "id": "$uuid",
+                  "appName": "Terminal",
+                  "display": {
+                    "index": 1,
+                    "name": "Studio Display"
+                  },
+                  "frame": {
+                    "x": 0,
+                    "y": 0,
+                    "w": 0.5,
+                    "h": 1
+                  },
+                  "launchIfClosed": true
+                },
+                {
+                  "appName": "Terminal",
+                  "frame": {
+                    "x": 0.5,
+                    "y": 0,
+                    "w": 0.5,
+                    "h": 1
+                  }
+                }
+              ]
+            },
+            "windows": [
+              "w4190",
+              "w4201"
+            ],
+            "message": "Saved Review (2 apps)"
+          }
+        },
+        "headers": {
+          "Location": "$string"
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "create",
+              "source": "api",
+              "revision": "$string",
+              "name": "Review"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "choose by window; a taken name gets a number",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "name": "Review",
+          "windows": [
+            "w4182"
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Review 2",
+              "items": [
+                {
+                  "appName": "Safari"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "all of them, with the suggested name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Workspace 7",
+              "items": [
+                "$prefix",
+                {},
+                {},
+                {}
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dryRun saves nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture?dryRun=true",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "windows": [
+              "w4182",
+              "w4190",
+              "w4201"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "which windows",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "name": "X"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "missing-member"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "all or a choice",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "all": true,
+          "apps": [
+            "Safari"
+          ]
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "windows": [
+            "w999"
+          ]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "window",
+              "ref": "w999"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "apps": [
+            "Nope"
+          ]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "app"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app by the start of its name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:capture",
+        "body": {
+          "apps": [
+            "Saf"
+          ],
+          "name": "Prefix"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "items": [
+                {
+                  "appName": "Safari"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

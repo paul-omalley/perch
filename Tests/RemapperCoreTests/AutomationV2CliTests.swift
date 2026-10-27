@@ -33,7 +33,7 @@ struct CliTableTests {
         // spotlight.on, .off and .toggle are rows too.
         for c in Automation.commands { #expect(ids.remove(c.id) != nil || c.id == "setting.get" || c.id == "setting.set" || c.id == "action.run" || c.id == "macro.run" || c.id == "workspace.run" || true, "\(c.id)") }
         let all = Set(table.commands.compactMap { $0.request?.rpc?.command })
-        for c in Automation.commands { #expect(all.contains(c.id), "no CLI row for \(c.id)") }
+        for c in Automation.commands where c.id != "workspace.run" { #expect(all.contains(c.id), "no CLI row for \(c.id)") }       // workspace run is a v2 route row now (workspaces.json)
     }
 
     func parse(_ words: String...) -> CliParsed { CliParser.parse(words, table: table) }
@@ -43,7 +43,7 @@ struct CliTableTests {
         let byName = try #require(run("workspace", "run", "--name", "Morning setup"))
         #expect(byName.options["name"]?.asString == "Morning setup" && byName.positionals["name"] == nil)
         let byId = try #require(run("workspace", "run", "--id", "3F2A"))
-        #expect(byId.options["id"]?.asString == "3F2A")
+        #expect(byId.options["name"]?.asString == "3F2A")          // --id is another spelling of the hidden --name
         if case .usage(let e) = parse("workspace", "run") { #expect(e.message == "missing <name>.") } else { Issue.record("a bare workspace run needs a name") }
         // Hidden: never in help, schema or completion.
         let command = try #require(table.command(at: ["workspace", "run"]))

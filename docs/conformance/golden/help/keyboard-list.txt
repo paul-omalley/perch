@@ -1,0 +1,21 @@
+perch keyboard list: List connected keyboards
+
+Usage:
+  perch keyboard list [options]
+
+Lists the VIA and Vial keyboards Perch can talk to, with how many macro slots
+each has. Perch reads a keyboard when its pages are opened, so one that has not
+been read shows no macros yet.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

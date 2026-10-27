@@ -1,0 +1,69 @@
+{
+  "id": "windows-capabilities",
+  "kind": "router",
+  "area": "windows",
+  "description": "The windows area reports itself, Always On Top (and how it is done) and the display event",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "areas": {
+              "windows": {
+                "available": true
+              }
+            },
+            "features": {
+              "windowTargeting": {
+                "available": true
+              },
+              "alwaysOnTop": {
+                "available": true,
+                "mode": "liveCopy"
+              },
+              "events.displayChanged": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the window, display and action shapes are in the shared resources schema",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/resources"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "$id": "resources.schema.json",
+            "$defs": {
+              "display": {
+                "type": "object"
+              },
+              "window": {
+                "type": "object"
+              },
+              "actionDescriptor": {
+                "type": "object"
+              },
+              "windowPlaceRequest": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -11,6 +11,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Perch.Core\Perch.Core.csproj" />
     <ProjectReference Include="..\..\src\Perch.Pointer.Core\Perch.Pointer.Core.csproj" />
+    <ProjectReference Include="..\..\src\Perch.Logitech.Core\Perch.Logitech.Core.csproj" />
+    <ProjectReference Include="..\..\src\Perch.Touchpad.Core\Perch.Touchpad.Core.csproj" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\fixtures\**\*" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />

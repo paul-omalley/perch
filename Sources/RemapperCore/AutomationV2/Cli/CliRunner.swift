@@ -276,6 +276,12 @@ public final class CliRunner {
             else { out(JSONValue.object(body).prettyText) }
             return 0
         }
+        // --out <file> (an export): the data as pretty JSON into the file, the way --json would print it.
+        if let path = inv.options["out"]?.asString {
+            guard env.writeFile(path, Data((data.prettyText + "\n").utf8)) else { return failExit("Could not write \(path).", 1) }
+            if !globals.quiet { out("Wrote \(path)") }
+            return 0
+        }
         if globals.json { out(data.prettyText); return 0 }
         render(data, command: c)
         return 0
@@ -290,7 +296,7 @@ public final class CliRunner {
         case "value": out(CliRender.scalar(data["value"]))
         case "raw": out(data.prettyText)
         case "record": out(CliRender.record(data))
-        case "job": out(CliRender.jobResult(data))
+        case "job": out(data["jobId"] != nil ? CliRender.jobResult(data) : CliRender.record(data))     // a dry run answers with a plan, not a job
         case "table":
             let rows = CliRender.lookup(data, c.output?.itemsPath ?? "items")?.asArray ?? []
             if globals.quiet { for r in rows { out(CliRender.scalar(CliRender.lookup(r, c.output?.quietPath ?? "id"))) }; return }

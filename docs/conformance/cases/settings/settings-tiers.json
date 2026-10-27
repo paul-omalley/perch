@@ -1,0 +1,309 @@
+{
+  "id": "settings-tiers",
+  "kind": "router",
+  "area": "settings",
+  "description": "Per-key tiers, secrets and read-only keys, and the destructive reset",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "a safe key may be set by a link",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 60
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "a guarded key may not",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.toggleKeyCode",
+        "body": {
+          "value": 40
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a guarded key may be set with the token",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.toggleKeyCode",
+        "body": {
+          "value": 40
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 40
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-computer key is guarded",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.sync.folder",
+        "body": {
+          "value": "https://evil.example.com"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "sync set with the token",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.sync.folder",
+        "body": {
+          "value": "https://sync.example.com/other"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "https://sync.example.com/perch",
+            "value": "https://sync.example.com/other"
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret is never written",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.sync.password",
+        "body": {
+          "value": "hunter2"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "secret"
+            },
+            "hint": "Change this in the Perch app."
+          }
+        }
+      }
+    },
+    {
+      "name": "the reply does not echo it",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.sync.password",
+        "body": {
+          "value": "hunter2"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "headers are secret too",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.sync.headers",
+        "body": {
+          "value": "Authorization: x"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "secret"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the token is secret and read-only",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.automation.token",
+        "body": {
+          "value": "x"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "secret"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the automation switches can be read only",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.automation.enabled",
+        "body": {
+          "value": false
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "read-only"
+            },
+            "hint": "Change this in the Perch app."
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret cannot be reset by the API either",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/computer.sync.password"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "reason": "secret"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "whole-config reset needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "$contains:Replaces every setting"
+              ],
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can never reset everything",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "all": true,
+          "confirm": true
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "tier": "destructive"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the dry run needs no confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset?dryRun=true",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "all": true,
+            "dryRun": true
+          }
+        }
+      }
+    }
+  ]
+}

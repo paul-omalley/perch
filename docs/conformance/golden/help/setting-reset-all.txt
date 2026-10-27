@@ -1,0 +1,32 @@
+perch setting reset-all: Put every setting back to its default
+
+Usage:
+  perch setting reset-all [options]
+
+Replaces every setting, button binding, workspace and macro with the defaults,
+as Reset everything in Perch Settings does, after saving a safety copy. Mac only
+for now.
+
+[destructive]
+
+Also: --dry-run shows what would change; --yes confirms (asked on a terminal
+otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting reset-all --yes
+      Start again from the defaults
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  7  not available on this platform or build
+  8  not found
+  13  needs confirmation: run again with --yes

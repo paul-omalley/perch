@@ -466,7 +466,11 @@ final class Engine {
         let needle = name.lowercased()
         guard let macro = config.macroList.first(where: { $0.id == needle || $0.name.lowercased() == needle }) else { return "There is no macro called \"\(name)\"." }
         guard isActive else { return "Perch is paused." }
-        fire(ActionSpec(.macro, target: macro.id), allowMacro: true)
+        // The same start a bound control makes (an instant press, no owner), but its answer is kept so a full player is reported, not "Started".
+        if MacroPlayer.shared.start(macro, owner: nil, instant: true) == .busy {
+            onFlash?("Too many macros running")
+            return "Too many macros are running."
+        }
         return nil
     }
 

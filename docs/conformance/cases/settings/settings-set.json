@@ -1,0 +1,960 @@
+{
+  "id": "settings-set",
+  "kind": "router",
+  "area": "settings",
+  "description": "PUT /v2/settings/{key}: strict types, ranges, enums, colours, lists, null, revision, If-Match and dry run",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "set a number",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 64
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "ring.diameter",
+            "previous": 52,
+            "value": 64,
+            "changed": true,
+            "scope": {
+              "kind": "global"
+            },
+            "message": "ring.diameter is now 64"
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "ring.diameter"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ],
+        "headers": {
+          "ETag": "\"c41e9a02-42\""
+        }
+      }
+    },
+    {
+      "name": "the same value changes nothing",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 64
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": false,
+            "previous": 64,
+            "value": 64,
+            "message": "ring.diameter is already 64"
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        }
+      }
+    },
+    {
+      "name": "a string is not a number",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": "64"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "wrong-type",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "too big",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 500
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "out-of-range",
+                  "path": "value",
+                  "min": 16,
+                  "max": 400
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "too small",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 10
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "out-of-range",
+                  "path": "value",
+                  "min": 16,
+                  "max": 400
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not clamped: the value stayed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 64
+          }
+        }
+      }
+    },
+    {
+      "name": "a whole number is needed",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.lowBatteryPercent",
+        "body": {
+          "value": 20.5
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "wrong-type",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a whole number",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.lowBatteryPercent",
+        "body": {
+          "value": 25
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 30,
+            "value": 25,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "the step is not enforced for a slider",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.opacity",
+        "body": {
+          "value": 0.93
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 0.93,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "an enum member",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.shape",
+        "body": {
+          "value": "squircle"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "circle",
+            "value": "squircle"
+          }
+        }
+      }
+    },
+    {
+      "name": "not an enum member",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.shape",
+        "body": {
+          "value": "hexagon"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-allowed",
+                  "path": "value",
+                  "allowed": [
+                    "square",
+                    "squircle",
+                    "rhombus",
+                    "circle"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a bool is a bool",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.alwaysOn",
+        "body": {
+          "value": "on"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "wrong-type",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a bool",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.alwaysOn",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": false,
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "name": "text from a terminal is read by type",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.alwaysOn?coerce=true",
+        "body": {
+          "value": "off"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": true,
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a number from text",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter?coerce=true",
+        "body": {
+          "value": "72"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 72
+          }
+        }
+      }
+    },
+    {
+      "name": "an enum member from text in any case",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.shape?coerce=true",
+        "body": {
+          "value": "RHOMBUS"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "rhombus"
+          }
+        }
+      }
+    },
+    {
+      "name": "text that is not a number is still refused",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter?coerce=true",
+        "body": {
+          "value": "big"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "wrong-type",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a colour",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.color",
+        "body": {
+          "value": "#00ff80"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "#FFC71A",
+            "value": "#00FF80"
+          }
+        }
+      }
+    },
+    {
+      "name": "a colour with opacity",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.vignetteColor",
+        "body": {
+          "value": "#000000b3"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "#000000B3"
+          }
+        }
+      }
+    },
+    {
+      "name": "not a colour",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.color",
+        "body": {
+          "value": "green"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-a-colour",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a list",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.selected",
+        "body": {
+          "value": [
+            "magnifier",
+            "vignette"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": [
+              "vignette",
+              "magnifier"
+            ],
+            "value": [
+              "magnifier",
+              "vignette"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a list with a repeat",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.selected",
+        "body": {
+          "value": [
+            "ring",
+            "ring"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "repeated",
+                  "path": "value[1]"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a list with a stranger",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.selected",
+        "body": {
+          "value": [
+            "spotlight"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-allowed",
+                  "path": "value[0]"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a list from text",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.selected?coerce=true",
+        "body": {
+          "value": "ring, magnifier"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": [
+              "ring",
+              "magnifier"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a hotkey is guarded but a token may set it",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.toggleKeyCode",
+        "body": {
+          "value": 40
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": null,
+            "value": 40
+          }
+        }
+      }
+    },
+    {
+      "name": "modifiers",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.toggleModifiers",
+        "body": {
+          "value": [
+            "control",
+            "option"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": [
+              "control",
+              "option"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a key can be unset",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.toggleKeyCode",
+        "body": {
+          "value": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 40,
+            "value": null,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a key that cannot be unset",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": null
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-null",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a minutes setting",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keepAwake.defaultMinutes",
+        "body": {
+          "value": 90
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": null,
+            "value": 90
+          }
+        }
+      }
+    },
+    {
+      "name": "a string key",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.soundPack",
+        "body": {
+          "value": "Topre"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "Cream",
+            "value": "Topre"
+          }
+        }
+      }
+    },
+    {
+      "name": "a string that is too long",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.soundPack",
+        "body": {
+          "value": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "too-long",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a frame rate must be one the camera list has",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/mirror.frameRate",
+        "body": {
+          "value": 45
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-allowed",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a frame rate",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/mirror.frameRate",
+        "body": {
+          "value": 60
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "the other platform key",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.appearance.trayPicture",
+        "body": {
+          "value": "bird"
+        }
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown key",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.nope",
+        "body": {
+          "value": 1
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "setting"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown body member",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 30,
+          "extra": 1
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "unknown-member",
+              "member": "extra"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no value",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "missing-member",
+              "member": "value"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no body",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "body-required"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run changes nothing",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter?dryRun=true",
+        "body": {
+          "value": 90
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 72,
+            "value": 90,
+            "changed": true,
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "and it did not",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 72
+          }
+        }
+      }
+    }
+  ]
+}

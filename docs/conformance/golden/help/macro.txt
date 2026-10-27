@@ -8,6 +8,22 @@ optional.
 
 [guarded]
 
+Commands:
+  list       List Perch macros
+  show       Show a macro and every step
+  create     Make a new macro [guarded]
+  update     Change a macro or its steps [guarded]
+  rename     Rename a macro [guarded]
+  duplicate  Copy a macro [guarded]
+  delete     Delete a macro [destructive]
+  validate   Check a macro file without saving it
+  export     Export macros to a file
+  import     Import macros from an export file [guarded]
+  run        Run a macro as a job [guarded]
+  status     Show which macros are playing
+  stop       Stop a macro [guarded]
+  stop-all   Stop every macro [guarded]
+
 Arguments:
   <name>...  The macro's id or name
 

@@ -1,0 +1,33 @@
+perch window list: List the open windows
+
+Usage:
+  perch window list [options]
+
+Lists ordinary windows front to back with an id, the app, the title, the frame,
+the display, and whether each is minimised, in full screen, pinned or movable.
+--all adds helper, panel and other-layer windows. On the Mac, titles are empty
+without Screen Recording permission. Window titles go only to the caller that
+holds the token and are never in events.
+
+Options:
+      --app <text>      Only this app (bundle id, exe name or name)
+      --display <text>  Only windows on this display
+      --title <text>    Only titles containing this text
+      --all             Include helper, panel and other-layer windows
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch window list --app Safari
+      Safari's windows
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

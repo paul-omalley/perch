@@ -99,7 +99,7 @@ final class HostBridge: AutomationHost {
         return result
     }
 
-    private func swapSource(_ new: String) -> (String, Void) { lock.lock(); defer { lock.unlock() }; let old = _source; _source = new; return (old, ()) }
+    func swapSource(_ new: String) -> (String, Void) { lock.lock(); defer { lock.unlock() }; let old = _source; _source = new; return (old, ()) }
     var currentSource: String { lock.lock(); defer { lock.unlock() }; return _source }
 
     // MARK: Events from what happens in the app
@@ -142,8 +142,9 @@ final class HostBridge: AutomationHost {
 
     private func configChanged(old: AppConfig, new: AppConfig) {
         services.revision.bump()
+        MacroEventTracker.shared.configChanged(old: old, new: new, services: services, source: currentSource)
         var keys = Set<String>()
-        MainActor.assumeIsolated { for s in Automation.settings where self.executor.value(of: s.key, in: old) != self.executor.value(of: s.key, in: new) { keys.insert(s.key) } }
+        keys.formUnion(ConfigSettings.changedKeys(old: old, new: new))       // the settings registry says which keys moved (docs/cli-api-v2.md section 8)
         lock.lock(); pendingKeys.formUnion(keys); pendingSource = _source; lock.unlock()
         // One event for a burst of edits (a slider drag): publish a quarter of a second after the last one.
         DispatchQueue.main.async { [weak self] in

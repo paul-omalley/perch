@@ -560,7 +560,7 @@
       ],
       "expect": {
         "exit": 0,
-        "stdout": "Running Morning setup\n",
+        "stdout": "Accepted job j_00000000000000000000000000000001 (workspace.run: Morning setup)\n",
         "calls": [
           {
             "method": "GET",
@@ -581,25 +581,28 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Morning%20setup/run",
             "reply": {
-              "status": 200,
+              "status": 202,
               "body": {
                 "ok": true,
                 "data": {
-                  "message": "Running Morning setup"
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "accepted",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 1
                 },
                 "meta": {
                   "apiVersion": "2.0",
                   "platform": "mac",
                   "requestId": "r_1"
                 }
-              }
-            },
-            "body": {
-              "command": "workspace.run",
-              "args": {
-                "name": "Morning setup"
               }
             }
           }

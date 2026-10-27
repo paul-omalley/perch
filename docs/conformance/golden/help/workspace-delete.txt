@@ -1,0 +1,29 @@
+perch workspace delete: Delete a workspace
+
+Usage:
+  perch workspace delete [options] <ref>...
+
+Deletes the workspace (its apps and windows are not touched). Perch offers Undo
+for ten seconds, as in the app.
+
+[destructive]
+
+Arguments:
+  <ref>...  The workspace's id or name
+
+Also: --yes confirms (asked on a terminal otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches
+  13  needs confirmation: run again with --yes

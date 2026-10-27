@@ -1,0 +1,32 @@
+perch macro export: Export macros to a file
+
+Usage:
+  perch macro export [options]
+
+Prints the macros as a Perch export file (docs/cli-api-v2.md section 10): or
+give --out <file>. Typed text, launch targets and typed-text actions are removed
+(set to null and named in _redacted) unless you add --include-sensitive, which
+can put private text in the file. Raw key steps are not removed.
+
+Options:
+      --only <text>  Only these macros: ids or names, separated by commas
+      --out <file>   Write the export file here instead of printing it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro export --out macros.json
+      Every macro, without private text
+  perch macro export --only "Sign off" --include-sensitive --out one.json
+      One macro with its text
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

@@ -1,0 +1,477 @@
+{
+  "id": "windows-action-run",
+  "kind": "router",
+  "area": "windows",
+  "description": "Running window actions on the front window or a chosen one: tiers, results, errors",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "a link may not run it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the front window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "action": "snapLeft",
+            "title": "Snap window to the left half",
+            "ran": true,
+            "matched": "front",
+            "message": "Snap window to the left half: Safari (w101)",
+            "window": {
+              "id": "w101",
+              "frame": {
+                "x": 0,
+                "y": 25,
+                "w": 756,
+                "h": 957
+              },
+              "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+            }
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "the window is where it was put",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w101"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 756,
+              "h": 957
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/restoreWindow/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w101",
+              "frame": {
+                "x": 0,
+                "y": 25,
+                "w": 900,
+                "h": 700
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a chosen window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/topRight/run",
+        "body": {
+          "target": {
+            "app": "Terminal"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "app-front",
+            "window": {
+              "id": "w103",
+              "frame": {
+                "x": 2792,
+                "y": 0,
+                "w": 1280,
+                "h": 707.5
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "to the next display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/nextDisplay/run",
+        "body": {
+          "target": {
+            "window": "w103"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103",
+              "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "minimise",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/minimise/run",
+        "body": {
+          "target": {
+            "window": "w102"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w102",
+              "minimised": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pin",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/toggleAlwaysOnTop/run",
+        "body": {
+          "target": {
+            "window": "w102"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": true,
+            "changed": true,
+            "mode": "liveCopy",
+            "message": "Pinned Safari (w102)",
+            "window": {
+              "id": "w102",
+              "pinned": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unpin",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/toggleAlwaysOnTop/run",
+        "body": {
+          "target": {
+            "window": "w102"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": false,
+            "message": "Unpinned Safari (w102)",
+            "window": {
+              "pinned": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a window Perch cannot move",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {
+          "target": {
+            "window": "w107"
+          }
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "permission-denied",
+            "details": {
+              "permission": "accessibility"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {
+          "target": {
+            "window": "w999"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "an action with no window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/copy/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "action": "copy",
+            "ran": true,
+            "message": "Ran action.run"
+          }
+        }
+      }
+    },
+    {
+      "name": "a target on an action with no window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/copy/run",
+        "body": {
+          "target": {
+            "app": "Safari"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "not-targetable",
+              "member": "target"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an action that needs a held button",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/highlighter/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "not-runnable",
+              "notRunnableReason": "needs-held-button"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the macro action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/macro/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "hint": "perch macro run <name>"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/nope/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run of a plain action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/copy/run?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "wouldRun": true,
+            "dryRun": true,
+            "ran": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapRight/run",
+        "body": {
+          "dryRun": true,
+          "target": {
+            "window": "w104"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "wouldRun": true,
+            "dryRun": true,
+            "frame": {
+              "x": 2792,
+              "y": 0,
+              "w": 1280,
+              "h": 1415
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the dry run changed nothing",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w104"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "frame": {
+              "x": 1600,
+              "y": 200,
+              "w": 600,
+              "h": 500
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dryRun of the wrong type",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {
+          "dryRun": "yes"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "member": "dryRun"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown body member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run",
+        "body": {
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "layout"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -4,7 +4,22 @@ Usage:
   perch workspace <command> [options]
 
 Commands:
-  run       Run a workspace [guarded]
+  list        List the workspaces
+  show        Show one workspace
+  create      Make a workspace [guarded]
+  rename      Rename a workspace [guarded]
+  duplicate   Copy a workspace [guarded]
+  delete      Delete a workspace [destructive]
+  update      Change a workspace [guarded]
+  capture     Save open windows as a workspace [guarded]
+  candidates  List open windows that capture can save
+  run         Run a workspace [guarded]
+  plan        Show what running a workspace would do
+  status      Show the running workspace and the last result
+  cancel      Stop the running workspace after its current app
+  export      Export workspaces as JSON
+  import      Import workspaces from a JSON file [guarded]
+  item        Change one app in a workspace
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

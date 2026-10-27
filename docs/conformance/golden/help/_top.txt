@@ -39,6 +39,10 @@ Commands:
   action            Run a button action [guarded]
   macro             Run a Perch macro [guarded]
   workspace         Workspaces: sets of apps and window positions
+  setting           Look at and change Perch's settings
+  keyboard          VIA and Vial keyboards
+  display           List and show the displays
+  window            List, place, focus and pin windows
 
 Global options:
       --json                Machine output: JSON instead of text

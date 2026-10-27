@@ -8,6 +8,5 @@ public sealed class ExtrasModule : IAutomationModule
     public void Register(ModuleBuilder b)
     {
         b.Area(() => new Capability(false, "The extras area is not built yet."));
-        b.Feature("vialMacroWrite", () => new Capability(false, "The Windows Vial byte writer is not verified."));
     }
 }

@@ -36,3 +36,28 @@ Where it appears: Home, Presenting hub, tiles 'Workspaces' and 'Always On Top' w
 
 ## Tests
 Pure: settings round trip with missing and odd keys, workspace JSON round trip and tolerance, layout resolve (two displays, a missing display, clamping), launch plan, capture filter rules (a window list fixture), naming, automation commands and the guarded tier, sync item round trip. Services are tested by hand by the lead.
+
+## Command line and API (API v2, phase 4)
+Workspaces are fully scriptable on both platforms with the same ids, JSON and behaviour (contract: `docs/cli-api-v2.md` sections 9 and 10; commands: `docs/schemas/cli/workspaces.json`; cases: `docs/conformance/cases/workspaces/`, `docs/conformance/cli/workspaces/`). Everything goes through the services the pages use (`WorkspaceService`, the settings store on the Mac; `WorkspaceService` and `PerchEngine.UpdateConfig` on Windows), so validation, persistence, the `global/workspaces` sync item, Undo and `workspace.changed` events behave as for an edit in the app.
+
+```
+perch workspace list | show <ref> | plan <ref>
+perch workspace create [name] [--from-file f.json]      rename <ref> <new name>      duplicate <ref> [--name N]
+perch workspace update <ref> [--name N] [--from-file f.json] [--from-open]
+perch workspace delete <ref> --yes                        (destructive; Undo is offered for ten seconds, as in the app)
+perch workspace candidates                                 (open windows that capture can save)
+perch workspace capture --name N (--window w123 ... | --app Safari ... | --all)
+perch workspace item add <ref> (--app A | --window w123) [--display main|2|id|name] [--layout left-half | --frame x,y,w,h] ...
+perch workspace item set|move|remove <ref> <item> ...
+perch workspace export [--only ref[,ref]] [--include-sensitive] > f.json
+perch workspace import --from-file f.json [--on-conflict skip|replace|rename] [--allow-redacted] [--dry-run]
+perch workspace run <ref> [--wait] [--timeout 60s] [--dry-run]      status      cancel
+```
+
+* **Names.** `<ref>` is an id, an exact name or the start of a name that only one workspace has; a name that only contains the text needs `--fuzzy` (the old Mac "contains" is no longer the default, and Windows now takes a unique start too). More than one match is `ambiguous` with candidates.
+* **Plan and dry run.** `plan` (and `run --dry-run`) changes nothing. Per app: `launch`, `move`, `unchanged` (open, nothing saved to place) or `skip`, with a reason code (`no-target-for-this-platform`, `app-not-running-and-launch-off`, `not-installed`, `no-displays`, `no-place-saved`), the display it would get (`requested`, `fallback`, `missing`), the exact rectangle in points (Mac) or pixels (Windows), whether the saved fractions had to be clamped, the display names the workspace uses that are not here now, and what a run needs (`accessibility` on the Mac).
+* **Run** is a job (`workspace.run`, one at a time) built on the same code as the Run button: per item `{item, outcome: launched|moved|unchanged|skipped|failed|stopped, note, reason, errorCode, display, frame}`, `counts`, `summary` and `status` (`partial` when an app failed or was skipped for a problem such as not being installed; an item with no target on this platform is not a problem). `workspace status` shows the running job and the last one.
+* **Cancel** (`workspace cancel` or `job cancel`) is cooperative: the run stops before its next app and while waiting for a window, the remaining apps are reported `stopped`, and the job ends `cancelled`. Limits: an app that is already launching is not stopped (it stays open, unplaced), a window that is mid-move finishes its move, and nothing is ever closed or undone. It also stops a run started from the app.
+* **Export and import** use the shared `perch.export` file. Window title rules are left out (set to null and named in `_redacted`) unless `--include-sensitive`; such a file needs `--allow-redacted` to import and never overwrites a title rule on replace. Conflict means the same workspace id: `skip` leaves it, `replace` overwrites it (destructive, needs `--yes`, Undo offered), `rename` adds a copy with a new id and name. Bad items are reported and the rest import. `--dry-run` shows the plan (create, skip, replace, rename, what was repaired, and workspaces with no target on this computer).
+* **Layouts** for `--layout`: whole-display, left-half, right-half, top-half, bottom-half, centre-half (a full-height centred half), first-third, centre-third, last-third, first-two-thirds, last-two-thirds, top-left, top-right, bottom-left, bottom-right, just-open (open the app, do not place it). Frames are strict fractions; files are cleaned by the tolerant decoder and the reply lists what was repaired.
+* **Permissions.** Reads and `plan` are safe. Writes and `run` are guarded (a link needs "Let links run any command"; a Shortcut asks first); delete and a replacing import are destructive (token only, `--yes`). On the Mac, `run`, `capture`, `candidates` and `update --from-open` need Accessibility and say so with the pane to open.

@@ -81,8 +81,9 @@ struct TestRig {
     let router: V2Router
     let v1: V1Handler
     let testModule: ConformanceTestModule
+    var workspacesHost: FakeWorkspacesHost? = nil
 
-    init(host: FakeHost = FakeHost(), withTestModule: Bool = true, refs: [String: [RefCandidate]] = [:], revisionStart: Int = 41, epoch: String = "c41e9a02", ringSize: Int = AutomationAPI.eventsRetained) {
+    init(host: FakeHost = FakeHost(), withTestModule: Bool = true, refs: [String: [RefCandidate]] = [:], revisionStart: Int = 41, epoch: String = "c41e9a02", ringSize: Int = AutomationAPI.eventsRetained, windowsHost: WindowsAreaHost? = nil, macros: FakeMacrosHost? = nil, settings: JSONValue? = nil, workspaces: JSONValue? = nil) {
         self.host = host
         var requestCounter = 0, jobCounter = 0
         let revision = RevisionCounter(epoch: epoch, start: revisionStart)
@@ -91,8 +92,17 @@ struct TestRig {
         let services = AutomationServices(host: host, events: bus, jobs: jobs, revision: revision, requestId: { requestCounter += 1; return "r_" + String(format: "%012x", requestCounter) })
         self.services = services
         testModule = ConformanceTestModule(services: services, refs: refs)
-        var modules: [ModuleDescriptor] = [CoreModule.descriptor(), SettingsModule.descriptor(), WorkspacesModule.descriptor(), MacrosModule.descriptor(), DevicesModule.descriptor(),
-                                           WindowsModule.descriptor(), DiagnosticsModule.descriptor(), ExtrasModule.descriptor()]
+        let macros = macros ?? FakeMacrosHost(fixture: [:])        // the area is always built: with no fixture it simply has no macros
+        macros.onChange = { revision.bump() }
+        var modules: [ModuleDescriptor] = [CoreModule.descriptor(), SettingsModule.descriptor(host: settings.map { FakeSettingsHost(fixture: $0) }), WorkspacesModule.descriptor(), MacrosModule.make(host: macros), DevicesModule.descriptor(),
+                                           WindowsModule.descriptor(host: windowsHost), DiagnosticsModule.descriptor(), ExtrasModule.descriptor()]
+        // The workspaces area: with a `workspaces` section in the fixture it is built over a fake host (docs/conformance/hosts/workspaces.json).
+        if let fixture = workspaces, let at = modules.firstIndex(where: { $0.id == "workspaces" }) {
+            let fake = FakeWorkspacesHost(fixture: fixture, permissions: host.permissionMap)
+            fake.changed = { _ = revision.bump() }
+            workspacesHost = fake
+            modules[at] = WorkspacesModule.descriptor(host: fake)
+        }
         if withTestModule { modules.append(testModule.descriptor()) }
         router = V2Router(services: services, modules: modules)
         v1 = V1Handler(services: services)

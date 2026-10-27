@@ -1,0 +1,538 @@
+{
+  "id": "macros-import",
+  "kind": "router",
+  "area": "macros",
+  "description": "Import plans every item (create, skip, replace, rename), repairs what it can, reports what it cannot, and replace is destructive",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "dry run shows the plan and changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "11111111-2222-4333-8444-555555555555",
+                "name": "From a friend",
+                "mode": "once",
+                "steps": [
+                  {
+                    "type": "wait",
+                    "ms": 20
+                  }
+                ]
+              },
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              },
+              {
+                "id": "22222222-3333-4444-8555-666666666666",
+                "name": "Clampy",
+                "mode": "once",
+                "gapMs": 99999,
+                "steps": [
+                  {
+                    "type": "wait",
+                    "ms": 1
+                  },
+                  {
+                    "type": "mouse",
+                    "button": "left",
+                    "count": 9
+                  },
+                  {
+                    "type": "hologram"
+                  }
+                ]
+              },
+              "nonsense",
+              {
+                "name": "No steps"
+              }
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "summary": {
+              "create": 2,
+              "skip": 0,
+              "replace": 1,
+              "rename": 0,
+              "invalid": 2
+            },
+            "plan": [
+              {
+                "item": {
+                  "id": "11111111-2222-4333-8444-555555555555",
+                  "name": "From a friend"
+                },
+                "action": "create",
+                "repaired": [],
+                "problems": []
+              },
+              {
+                "item": {
+                  "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "name": "Sign off"
+                },
+                "action": "replace",
+                "repaired": [],
+                "problems": []
+              },
+              {
+                "item": {
+                  "id": "22222222-3333-4444-8555-666666666666",
+                  "name": "Clampy"
+                },
+                "action": "create",
+                "repaired": [
+                  "gapMs was clamped to 0 to 60000",
+                  "step 1: the wait was clamped to 10 to 60000 ms",
+                  "step 2: the click count was clamped to 1 to 3"
+                ],
+                "problems": [
+                  "1 step is not understood by this version of Perch. It is kept, and skipped when the macro plays."
+                ]
+              },
+              {
+                "item": {},
+                "action": "invalid",
+                "problems": [
+                  "This item is not a macro."
+                ]
+              },
+              {
+                "item": {
+                  "name": "No steps"
+                },
+                "action": "invalid",
+                "problems": [
+                  "The macro has no list of steps."
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "skip is the default and only creates",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "11111111-2222-4333-8444-555555555555",
+                "name": "From a friend",
+                "mode": "once",
+                "steps": [
+                  {
+                    "type": "wait",
+                    "ms": 20
+                  }
+                ]
+              },
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0,
+              "rename": 0,
+              "invalid": 0
+            },
+            "plan": [
+              {
+                "action": "create"
+              },
+              {
+                "action": "skip"
+              }
+            ]
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "import",
+              "id": "11111111-2222-4333-8444-555555555555",
+              "name": "From a friend",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the new one is there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/From%20a"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "11111111-2222-4333-8444-555555555555"
+          }
+        }
+      }
+    },
+    {
+      "name": "replace needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Replaces 1 existing macro: \"Sign off\"."
+              ],
+              "undo": "$string",
+              "plan": {
+                "dryRun": true,
+                "summary": {
+                  "replace": 1
+                },
+                "plan": [
+                  {
+                    "action": "replace"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot replace",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import?confirm=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "replace"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "replace with confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import?confirm=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 1
+            },
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "update",
+              "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+              "name": "Sign off",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the replacement took",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "mode": "toggle",
+            "gapMs": 5,
+            "steps": [
+              {
+                "type": "key",
+                "usage": 5,
+                "action": "tap"
+              }
+            ],
+            "bindingCount": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "rename adds it under a new id and name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "toggle",
+                "gapMs": 5,
+                "steps": [
+                  {
+                    "type": "key",
+                    "usage": 5,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "rename"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "rename": 1
+            },
+            "plan": [
+              {
+                "action": "rename",
+                "newName": "Sign off 2",
+                "newId": "00000000-0000-4000-8000-000000000001"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad conflict policy",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": false,
+            "containsSensitive": false,
+            "items": []
+          },
+          "onConflict": "merge"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "onConflict",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a Perch file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "other",
+            "version": 2,
+            "kind": "workspaces",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.format"
+                },
+                {
+                  "path": "file.version"
+                },
+                {
+                  "path": "file.kind",
+                  "code": "wrong-kind"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

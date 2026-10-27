@@ -1,0 +1,29 @@
+perch keyboard macro export: Export a keyboard's macros
+
+Usage:
+  perch keyboard macro export [options] <board>
+
+Prints a Perch export file of the keyboard's macros (or give --out <file>).
+Typed text is removed unless you add --include-sensitive.
+
+Arguments:
+  <board>  The keyboard's id (perch keyboard list) or its name
+
+Options:
+      --slots <text>  Only these slots, separated by commas (all that are not
+                      empty when left out)
+      --out <file>    Write the export file here instead of printing it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

@@ -24,7 +24,12 @@ internal sealed class MacroRuntime
         public readonly ManualResetEventSlim Done = new(false);
         public RunHandle? WaitFor;
         public Thread? Thread;
+        public Macro? Macro;
+        /// <summary>Told which step is playing and how the run ended (the API's macro jobs). Null for a run a control started.</summary>
+        public RunObserver? Observer;
     }
+
+    private sealed record RunObserver(Action<int, int, string> OnStep, Action<MacroRunSummary> OnEnd);
 
     private sealed class Handler : IFeatureActionHandler
     {
@@ -39,6 +44,7 @@ internal sealed class MacroRuntime
     private readonly object gate = new();
     private readonly MacroDispatcher dispatcher = new();
     private readonly Dictionary<int, RunHandle> runs = new();
+    private readonly Dictionary<int, RunObserver> pendingObservers = new();
     private Dictionary<string, Macro>? cache;
     private bool started;
 
@@ -93,6 +99,72 @@ internal sealed class MacroRuntime
     public void StopAll() { lock (gate) Execute(dispatcher.StopAll()); }
 
     public void Stop(string macroId) { lock (gate) Execute(dispatcher.Stop(macroId)); }
+
+    /// <summary>The ids (lower case) of the macros playing now, from any cause.</summary>
+    public IReadOnlyCollection<string> RunningIds() { lock (gate) return dispatcher.RunningMacroIds; }
+
+    /// <summary>
+    /// Stop one macro and wait (at most a second and a half) until it has let go of every key and button it held, so a caller can say "stopped" and mean it. Returns whether it was playing.
+    /// </summary>
+    public bool StopAndWait(string macroId)
+    {
+        List<RunHandle> mine; bool was;
+        lock (gate)
+        {
+            was = dispatcher.IsRunning(macroId);
+            Execute(dispatcher.Stop(macroId));
+            mine = runs.Values.Where(r => string.Equals(r.MacroId, macroId, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        var deadline = Stopwatch.StartNew();
+        foreach (var r in mine) r.Done.Wait(Math.Max(0, 1500 - (int)deadline.ElapsedMilliseconds));
+        return was;
+    }
+
+    /// <summary>Stop everything and wait for every run to have let go (at most a second and a half). Returns how many were playing.</summary>
+    public int StopAllAndWait()
+    {
+        RunHandle[] all; int count;
+        lock (gate)
+        {
+            count = dispatcher.RunningMacroIds.Count;
+            Execute(dispatcher.StopAll());
+            all = runs.Values.ToArray();
+        }
+        var deadline = Stopwatch.StartNew();
+        foreach (var r in all) r.Done.Wait(Math.Max(0, 1500 - (int)deadline.ElapsedMilliseconds));
+        return count;
+    }
+
+    /// <summary>
+    /// The API starts a macro as a job: it plays once as a wheel notch would. It never stops or restarts a macro that is playing, and says so when nothing started. <paramref name="onStep"/> hears the
+    /// step (1-based), how many there are and its type word; <paramref name="onEnd"/> is told once, after everything the run held is let go.
+    /// </summary>
+    public MacroApiStartKind StartApi(Macro macro, Action<int, int, string> onStep, Action<MacroRunSummary> onEnd)
+    {
+        if (macro.IsUnreadable || MacroPlanner.PassOps(macro).Count == 0) return MacroApiStartKind.Empty;
+        if (host.IsPaused) return MacroApiStartKind.Paused;
+        lock (gate)
+        {
+            var commands = dispatcher.StartOnce(macro, "api:run");
+            if (commands.Count == 0) return MacroApiStartKind.Busy;
+            pendingObservers[commands.First(c => c.Kind == MacroCommandKind.Start).RunId] = new RunObserver(onStep, onEnd);
+            Execute(commands);
+        }
+        return MacroApiStartKind.Started;
+    }
+
+    /// <summary>What the old <c>macro.run</c> command does: the press of a control that is never held, with its answer kept so a full player is reported and not "Started".</summary>
+    public MacroDownOutcome RunLegacy(Macro macro)
+    {
+        lock (gate)
+        {
+            Execute(dispatcher.Down(macro, "api:legacy", instant: true));
+            return dispatcher.LastOutcome;
+        }
+    }
+
+    /// <summary>Whether Perch is paused (nothing starts while it is).</summary>
+    public bool Paused => host.IsPaused;
 
     /// <summary>Play the macro once from the editor, whatever its mode says. Does nothing if it is already running.</summary>
     public void Test(Macro macro)
@@ -162,7 +234,8 @@ internal sealed class MacroRuntime
             {
                 case MacroCommandKind.Start:
                 {
-                    var h = new RunHandle { Id = c.RunId, MacroId = c.Macro!.Id, Cursor = new MacroCursor(c.Macro, c.ControlHeld) };
+                    var h = new RunHandle { Id = c.RunId, MacroId = c.Macro!.Id, Macro = c.Macro, Cursor = new MacroCursor(c.Macro, c.ControlHeld) };
+                    if (pendingObservers.Remove(c.RunId, out var observer)) h.Observer = observer;
                     if (c.WaitForRunId is { } w) runs.TryGetValue(w, out h.WaitFor);
                     runs[h.Id] = h;
                     h.Thread = new Thread(() => Play(h)) { IsBackground = true, Name = "Perch macro " + Short(h.MacroId) };
@@ -190,14 +263,26 @@ internal sealed class MacroRuntime
     private void Play(RunHandle h)
     {
         var stopped = false;
+        var ending = "stopped";
+        var clock = Stopwatch.StartNew();
         try
         {
             // A run that replaces another waits for it to finish letting go, so the old release cannot undo the new press.
             h.WaitFor?.Done.Wait(5000);
             Log.Info("Macro started: " + Short(h.MacroId));
-            var clock = Stopwatch.StartNew();
-            while (h.Cursor.TryNext(clock.ElapsedMilliseconds, out var op)) Do(h, op);
+            clock.Restart();
+            var announced = -1;
+            while (h.Cursor.TryNext(clock.ElapsedMilliseconds, out var op))
+            {
+                if (h.Observer != null && h.Cursor.CurrentStep != announced)
+                {
+                    announced = h.Cursor.CurrentStep;
+                    if (announced >= 0) Announce(h, announced);
+                }
+                Do(h, op);
+            }
             stopped = h.Cursor.StopRequested || h.Cursor.EndedByCap;
+            ending = h.Cursor.EndedByCap ? "time-limit" : h.Cursor.StopRequested ? "stopped" : "completed";
             if (h.Cursor.EndedByCap) Log.Warn("Macro stopped at the 10 minute limit: " + Short(h.MacroId));
         }
         catch (Exception e)
@@ -205,6 +290,7 @@ internal sealed class MacroRuntime
             // The message is about the system call, never about the steps.
             Log.Error("Macro failed: " + Short(h.MacroId), e);
             stopped = true;
+            ending = "stopped";
         }
         finally
         {
@@ -224,7 +310,22 @@ internal sealed class MacroRuntime
                 runs.Remove(h.Id);
             }
             RaiseRunsChanged();
+            // Told last, so whoever listens knows every key and button is up.
+            try { h.Observer?.OnEnd(new MacroRunSummary(ending, h.Cursor.PassesCompleted, (int)Math.Min(clock.ElapsedMilliseconds, int.MaxValue))); }
+            catch (Exception e) { Log.Error("A macro run's listener failed", e); }
         }
+    }
+
+    /// <summary>Tell the run's listener which step is playing: its number, how many there are, and its type word (never what it types or presses).</summary>
+    private static void Announce(RunHandle h, int step)
+    {
+        try
+        {
+            var steps = h.Macro?.Steps;
+            var type = steps != null && step < steps.Count ? steps[step].Type ?? "unknown" : "unknown";
+            h.Observer?.OnStep(step + 1, Math.Min(steps?.Count ?? 0, MacroLimits.MaxSteps), type);
+        }
+        catch (Exception e) { Log.Error("A macro run's listener failed", e); }
     }
 
     private static void Do(RunHandle h, MacroOp op)

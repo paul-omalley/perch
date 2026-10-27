@@ -1,0 +1,179 @@
+{
+  "id": "cli-macro-delete",
+  "kind": "cli",
+  "area": "macros",
+  "description": "delete is destructive: without --yes it prints what it would do and exits 13; with --yes it sends confirm",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "no --yes",
+      "argv": [
+        "macro",
+        "delete",
+        "Sign off"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/macros/Sign%20off",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Deletes the macro \"Sign off\" and its 2 steps.",
+                  "details": {
+                    "effects": [
+                      "Deletes the macro \"Sign off\" and its 2 steps.",
+                      "1 binding that run it stay and show \"Macro not found\" until another macro is chosen."
+                    ],
+                    "plan": {},
+                    "undo": "Click Undo in the Perch window within 10 seconds (it is offered while the Perch window is open)."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)^perch: Deletes the macro.*--yes"
+      }
+    },
+    {
+      "name": "with --yes",
+      "argv": [
+        "macro",
+        "delete",
+        "Sign off",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/macros/Sign%20off?confirm=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "deleted": {
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "bindingCount": 1,
+                  "stopsRunning": false,
+                  "undo": "Click Undo"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:bindingCount: +1"
+      }
+    },
+    {
+      "name": "--dry-run",
+      "argv": [
+        "macro",
+        "delete",
+        "Sign off",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/macros/Sign%20off?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "deleted": {
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "bindingCount": 1,
+                  "dryRun": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:dryRun: +true"
+      }
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+perch window move: Move a window to x,y or nudge it
+
+Usage:
+  perch window move [options]
+
+With --x and --y, moves the window so its top left corner is there (desktop
+coordinates; a missing one is left as it is). With a direction word (left,
+right, up, down) nudges it by 5% of its display. With no --app, --window or
+--display it acts on the front window, which in a terminal is the terminal
+itself.
+
+[guarded]
+
+Commands:
+  left      Nudge the window left [guarded]
+  right     Nudge the window right [guarded]
+  up        Nudge the window up [guarded]
+  down      Nudge the window down [guarded]
+
+Options:
+      --x <number>      Left edge
+      --y <number>      Top edge
+      --app <text>      The app (bundle id, exe name or name): its front window
+      --window <text>   A window id such as w4182 (perch window list), or part
+                        of a title
+      --title <text>    Narrow to windows whose title contains this
+      --display <text>  Use the front window on this display (main, a number, an
+                        id or a name)
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch window move --x 100 --y 80 --app Notes
+      Move Notes' front window
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

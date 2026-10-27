@@ -1,0 +1,343 @@
+{
+  "description": "The fake host the workspaces cases run against: default.json plus a workspaces section (displays, apps, open windows, stored workspaces, run script). Both platforms build their fake WorkspacesHost from it.",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "denied"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 1,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "workspaces": {
+    "displays": [
+      {
+        "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+        "index": 0,
+        "name": "Built-in Retina Display",
+        "main": true,
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 900
+        },
+        "usable": {
+          "x": 0,
+          "y": 25,
+          "w": 1440,
+          "h": 800
+        }
+      },
+      {
+        "id": "b0d0e0f0-1111-4222-8333-444455556666",
+        "index": 1,
+        "name": "Studio Display",
+        "main": false,
+        "frame": {
+          "x": 1440,
+          "y": 0,
+          "w": 2560,
+          "h": 1440
+        },
+        "usable": {
+          "x": 1440,
+          "y": 25,
+          "w": 2560,
+          "h": 1415
+        }
+      }
+    ],
+    "apps": [
+      {
+        "name": "Safari",
+        "bundleId": "com.apple.Safari",
+        "exe": "C:\\Program Files\\Edge\\msedge.exe",
+        "running": true,
+        "installed": true
+      },
+      {
+        "name": "Mail",
+        "bundleId": "com.apple.mail",
+        "exe": "C:\\Program Files\\Mail\\mail.exe",
+        "running": false,
+        "installed": true
+      },
+      {
+        "name": "Figma",
+        "bundleId": "com.figma.Desktop",
+        "exe": "C:\\Program Files\\Figma\\Figma.exe",
+        "running": false,
+        "installed": true
+      },
+      {
+        "name": "Slack",
+        "bundleId": "com.tinyspeck.slackmacgap",
+        "exe": "C:\\Program Files\\Slack\\slack.exe",
+        "running": false,
+        "installed": false
+      },
+      {
+        "name": "Terminal",
+        "bundleId": "com.apple.Terminal",
+        "exe": "C:\\Windows\\System32\\wt.exe",
+        "running": true,
+        "installed": true
+      }
+    ],
+    "windows": [
+      {
+        "id": 4182,
+        "app": "Safari",
+        "title": "Perch",
+        "frame": {
+          "x": 0,
+          "y": 25,
+          "w": 720,
+          "h": 800
+        }
+      },
+      {
+        "id": 4190,
+        "app": "Terminal",
+        "title": "zsh",
+        "frame": {
+          "x": 1440,
+          "y": 25,
+          "w": 1280,
+          "h": 1415
+        }
+      },
+      {
+        "id": 4201,
+        "app": "Terminal",
+        "title": "build",
+        "frame": {
+          "x": 2720,
+          "y": 25,
+          "w": 1280,
+          "h": 1415
+        }
+      }
+    ],
+    "run": {},
+    "workspaces": [
+      {
+        "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "name": "Morning setup",
+        "createdAt": "2026-10-24T09:00:00Z",
+        "items": [
+          {
+            "id": "A1000000-0000-4000-8000-000000000001",
+            "appName": "Safari",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Safari"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Edge\\msedge.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000002",
+            "appName": "Mail",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.mail"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Mail\\mail.exe"
+            },
+            "titleContains": "Inbox",
+            "display": {
+              "index": 1,
+              "name": "Studio Display"
+            },
+            "frame": {
+              "x": 0.5,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000003",
+            "appName": "Figma",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.figma.Desktop"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Figma\\Figma.exe"
+            },
+            "display": {
+              "index": 2,
+              "name": "Old Monitor"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000004",
+            "appName": "Terminal",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Terminal"
+            },
+            "windows": {
+              "exe": "C:\\Windows\\System32\\wt.exe"
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000005",
+            "appName": "Slack",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.tinyspeck.slackmacgap"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Slack\\slack.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 0.5
+            }
+          }
+        ]
+      },
+      {
+        "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+        "name": "Mornings, quiet",
+        "createdAt": "2026-10-25T09:00:00Z",
+        "items": [
+          {
+            "id": "B2000000-0000-4000-8000-000000000001",
+            "appName": "Terminal",
+            "launchIfClosed": false,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Terminal"
+            },
+            "windows": {
+              "exe": "C:\\Windows\\System32\\wt.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0.25,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+        "name": "Evening",
+        "createdAt": "2026-10-26T18:00:00Z",
+        "items": []
+      },
+      {
+        "id": "7A7A7A7A-0000-4000-8000-000000000003",
+        "name": "Other platform",
+        "createdAt": "2026-10-26T19:00:00Z",
+        "items": [
+          {
+            "id": "C3000000-0000-4000-8000-000000000001",
+            "appName": "Pages",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.iWork.Pages"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "C3000000-0000-4000-8000-000000000002",
+            "appName": "Notepad",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "windows": {
+              "exe": "C:\\Windows\\notepad.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0.5,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

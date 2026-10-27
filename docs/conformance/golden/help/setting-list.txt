@@ -1,0 +1,42 @@
+perch setting list: List the settings
+
+Usage:
+  perch setting list [options]
+
+Lists the settings of this platform with their type and tier. Add --values to
+show what each is now. --device shows a device's values for the settings it can
+have.
+
+Options:
+      --prefix <text>             Only keys that start with this
+      --section <text>            Only this section, for example ring
+      --scope <global|computer|device>
+                                  Only settings of this scope
+      --tier <safe|guarded|destructive>
+                                  Only settings of this tier
+      --platform <mac|windows|all>
+                                  Settings of this platform (default: this one)
+      --search <text>             Only settings whose key, label or words
+                                  contain this
+      --device <ref>              The device, for a setting that is per device
+                                  or that a device can override
+      --values                    Also show each current value
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting list --section ring --values
+      The cursor ring settings and their values
+  perch setting list --search sound
+      Find a setting by a word
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

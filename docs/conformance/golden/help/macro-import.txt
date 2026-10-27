@@ -1,0 +1,44 @@
+perch macro import: Import macros from an export file
+
+Usage:
+  perch macro import [options] --from-file <file>
+
+Reads a macro export file. With --dry-run it prints what would happen to each
+macro and changes nothing. Replacing a macro that exists needs --yes (Perch
+offers Undo for ten seconds). A file exported without its private text is
+refused unless you add --allow-redacted.
+
+[guarded]
+
+Options:
+      --from-file <file>          The export file, or - for standard input
+      --on-conflict <skip|replace|rename>
+                                  When a macro with the same id exists: skip it,
+                                  replace it, or add it under a new id and name
+                                  (default skip)
+      --allow-redacted            Accept a file exported without its private
+                                  text (those fields come in empty)
+
+Also: --dry-run shows what would change; --yes confirms (asked on a terminal
+otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro import --from-file macros.json --dry-run
+      See what an import would do
+  perch macro import --from-file macros.json --on-conflict replace --yes
+      Replace macros that already exist
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  13  needs confirmation: run again with --yes

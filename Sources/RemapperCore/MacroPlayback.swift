@@ -113,6 +113,11 @@ public enum MacroPlanner {
         }
     }
 
+    /// The same operations as `pass`, each with the (zero-based) number of the step it came from, so a caller can say which step is playing.
+    public static func passSteps(_ macro: PerchMacro) -> [(step: Int, op: MacroOp)] {
+        macro.steps.prefix(MacroLimits.maxSteps).enumerated().flatMap { index, step in ops(for: step).map { (step: index, op: $0) } }
+    }
+
     /// One pass through the steps, exactly as written. Anything a pass leaves held stays held through the next passes of the same
     /// run; it is let go, last pressed first, only when the whole run ends or is cancelled (see `MacroHeld` and `MacroRun`).
     public static func pass(_ macro: PerchMacro) -> [MacroOp] {
@@ -235,12 +240,41 @@ public enum MacroStart: Equatable, Sendable {
     case busy
 }
 
+/// How a run ended.
+public enum MacroEnding: String, Equatable, Sendable {
+    /// It played to the end (its mode said it was done).
+    case completed
+    /// Something stopped it: the Stop button, a second press, Pause, sleep, a restart, or an API cancel.
+    case stopped
+    /// It reached the 10 minute cap.
+    case timeLimit
+}
+
+/// What a finished run says about itself. Never anything about its steps.
+public struct MacroRunSummary: Equatable, Sendable {
+    public var ending: MacroEnding
+    /// Whole passes through the steps.
+    public var passes: Int
+    public var durationMs: Int
+    public init(ending: MacroEnding, passes: Int, durationMs: Int) { self.ending = ending; self.passes = passes; self.durationMs = durationMs }
+}
+
+/// Listens to one run: which step is playing, and how it ended. The API's macro jobs use it. `onEnd` is called once, after the run has let go of
+/// everything it held, on the run's own task (never on the thread that reads input), so it may be slow but must not block for long.
+public final class MacroRunObserver: @unchecked Sendable {
+    /// `step` is 1-based, `of` the number of steps, `type` the step's type word (`key`, `wait`...): never its contents.
+    public let onStep: (_ step: Int, _ of: Int, _ type: String) -> Void
+    public let onEnd: (MacroRunSummary) -> Void
+    public init(onStep: @escaping (Int, Int, String) -> Void = { _, _, _ in }, onEnd: @escaping (MacroRunSummary) -> Void) { self.onStep = onStep; self.onEnd = onEnd }
+}
+
 /// One macro playing. Holds what it has pressed, so cancelling it can let go of that straight away, from any thread.
 final class MacroRun: @unchecked Sendable {
     let token = UUID()
     let macro: PerchMacro
     let owner: String?
     let runner: MacroRunner
+    let observer: MacroRunObserver?
 
     private let lock = NSLock()
     private var running: Task<Void, Never>?
@@ -248,8 +282,8 @@ final class MacroRun: @unchecked Sendable {
     private var cancelled = false
     private var controlDown: Bool
 
-    init(macro: PerchMacro, owner: String?, controlHeld: Bool, runner: MacroRunner) {
-        self.macro = macro; self.owner = owner; self.controlDown = controlHeld; self.runner = runner
+    init(macro: PerchMacro, owner: String?, controlHeld: Bool, runner: MacroRunner, observer: MacroRunObserver? = nil) {
+        self.macro = macro; self.owner = owner; self.controlDown = controlHeld; self.runner = runner; self.observer = observer
     }
 
     var task: Task<Void, Never>? {
@@ -311,12 +345,12 @@ public final class MacroScheduler: @unchecked Sendable {
     /// The control bound to `macro` went down (or, for a wheel notch or gesture, fired). `owner` names the control, so letting go of
     /// it can end a repeat-while-held loop; `instant` is for controls that are never held.
     @discardableResult
-    public func press(_ macro: PerchMacro, owner: String?, instant: Bool) -> MacroStart {
+    public func press(_ macro: PerchMacro, owner: String?, instant: Bool, observer: MacroRunObserver? = nil) -> MacroStart {
         guard !MacroPlanner.pass(macro).isEmpty else { return .empty }
         let id = key(macro.id)
         var outcome = MacroStart.started
         var previous: MacroRun?
-        let run = MacroRun(macro: macro, owner: owner, controlHeld: owner != nil && !instant, runner: makeRunner())
+        let run = MacroRun(macro: macro, owner: owner, controlHeld: owner != nil && !instant, runner: makeRunner(), observer: observer)
 
         lock.lock()
         if let existing = runs[id] {
@@ -397,17 +431,24 @@ public final class MacroScheduler: @unchecked Sendable {
     private func execute(_ run: MacroRun, id: String, after previous: Task<Void, Never>?) async {
         if let previous { await previous.value }     // a restart waits for the old run to have let go of everything
         let cap = MacroLimits.maxRunMilliseconds
-        let ops = MacroPlanner.pass(run.macro)
+        let planned = MacroPlanner.passSteps(run.macro)
+        let stepCount = min(run.macro.steps.count, MacroLimits.maxSteps)
         var loop = MacroLoop(run.macro)
         var timedOut = false
         let start = clock.nowMs
         func elapsed() -> Int { clock.nowMs - start }
         if !run.isCancelled { log("macro started \(run.macro.shortID)") }
+        var announced = -1                              // the step last reported to the observer
 
         play: while !run.isCancelled {
-            for op in ops {
+            announced = -1
+            for (stepIndex, op) in planned {
                 if run.isCancelled { break play }
                 if elapsed() >= cap { timedOut = true; break play }
+                if stepIndex != announced, let observer = run.observer {
+                    announced = stepIndex
+                    observer.onStep(stepIndex + 1, stepCount, MacroScheduler.typeWord(run.macro.steps[stepIndex]))
+                }
                 if case .wait(let ms) = op {
                     do { try await clock.sleep(milliseconds: min(ms, cap - elapsed())) } catch { break play }
                 } else if case .text(let text) = op, text.count > MacroLimits.textChunk {
@@ -435,5 +476,20 @@ public final class MacroScheduler: @unchecked Sendable {
         let removed = remove(run, id: id)
         if !stopped { log(timedOut ? "macro stopped \(run.macro.shortID) (time limit)" : "macro finished \(run.macro.shortID)") }
         if removed { onChange() }
+        // Told last, so a listener knows every key and button is up.
+        run.observer?.onEnd(MacroRunSummary(ending: timedOut ? .timeLimit : (stopped ? .stopped : .completed), passes: loop.passes, durationMs: elapsed()))
+    }
+
+    /// The type word of a step for progress (`key`, `wait`...): never its contents.
+    static func typeWord(_ step: MacroStep) -> String {
+        switch step.content {
+        case .key: return "key"
+        case .text: return "text"
+        case .wait: return "wait"
+        case .mouse: return "mouse"
+        case .scroll: return "scroll"
+        case .action: return "action"
+        case .unknown: return "unknown"
+        }
     }
 }

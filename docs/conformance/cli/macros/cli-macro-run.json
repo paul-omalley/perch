@@ -1,0 +1,478 @@
+{
+  "id": "cli-macro-run",
+  "kind": "cli",
+  "area": "macros",
+  "description": "run is a job: --wait follows it and exits by its outcome; busy is exit 10; cancel and stop go through the API",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "run, no wait",
+      "argv": [
+        "macro",
+        "run",
+        "Sign off"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/run",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "macro.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "macro",
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:^Accepted job j_0+1"
+      }
+    },
+    {
+      "name": "run --wait",
+      "argv": [
+        "macro",
+        "run",
+        "Sign",
+        "off",
+        "--wait"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/run",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "macro.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "macro",
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=25&since=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "macro.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "macro",
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 5,
+                  "startedAt": "2026-10-27T09:00:00+11:00",
+                  "finishedAt": "2026-10-27T09:00:01+11:00",
+                  "result": {
+                    "status": "ok",
+                    "macro": {
+                      "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                      "name": "Sign off"
+                    },
+                    "state": "finished",
+                    "runs": 1,
+                    "steps": 2,
+                    "durationMs": 20
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)Job j_0+1: succeeded"
+      }
+    },
+    {
+      "name": "run --dry-run",
+      "argv": [
+        "macro",
+        "run",
+        "Sign off",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/run?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "macro": {
+                    "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                    "name": "Sign off"
+                  },
+                  "canRun": true,
+                  "reasons": [],
+                  "dryRun": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:canRun: +true"
+      }
+    },
+    {
+      "name": "busy",
+      "argv": [
+        "macro",
+        "run",
+        "Sign off"
+      ],
+      "expect": {
+        "exit": 10,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/run",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "busy",
+                  "message": "Too many macros are running.",
+                  "details": {
+                    "limit": 8
+                  },
+                  "hint": "Wait for one to finish, or stop them: perch macro stop-all."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: Too many macros are running.\nhint: Wait for one to finish, or stop them: perch macro stop-all.\n"
+      }
+    },
+    {
+      "name": "stop",
+      "argv": [
+        "macro",
+        "stop",
+        "Sign off"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/stop",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "name": "Sign off",
+                  "stopped": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:stopped: +true"
+      }
+    },
+    {
+      "name": "cancel is the same as stop",
+      "argv": [
+        "macro",
+        "cancel",
+        "Sign off"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros/Sign%20off/stop",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "name": "Sign off",
+                  "stopped": false
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:stopped: +false"
+      }
+    },
+    {
+      "name": "stop-all",
+      "argv": [
+        "macro",
+        "stop-all"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros:stop-all",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "stopped": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:stopped: +2"
+      }
+    },
+    {
+      "name": "status",
+      "argv": [
+        "macro",
+        "status"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros:status",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "count": 0,
+                  "limit": 8,
+                  "running": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:count: +0"
+      }
+    }
+  ]
+}

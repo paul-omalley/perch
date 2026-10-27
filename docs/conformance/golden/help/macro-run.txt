@@ -1,0 +1,43 @@
+perch macro run: Run a macro as a job
+
+Usage:
+  perch macro run [options] <ref>...
+
+Plays the macro as a wheel notch would (once; a repeat-while-held macro plays
+one pass; a toggle macro loops until you stop it, at most ten minutes). It runs
+in the background: with --wait the command follows it and exits when it finishes
+(0), is stopped (11) or runs out of time (9, the macro keeps playing). Refused
+with exit 10 when it is playing already or eight macros are playing. Cancel with
+perch job cancel, or perch macro stop, and every key and button it holds is let
+go at once.
+
+[guarded]
+
+Arguments:
+  <ref>...  The macro's id or name
+
+Also: --wait follows the job to the end; --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro run Sign off --wait
+      Play it and wait
+  perch macro run Sign off --dry-run
+      Check it could run, play nothing
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled
+  12  ambiguous: more than one item matches

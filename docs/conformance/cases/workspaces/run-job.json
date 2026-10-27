@@ -1,0 +1,188 @@
+{
+  "id": "run-job",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Run as a job: per-item results (launched, moved, unchanged, skipped with reasons), counts, summary, partial status, job events and status",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "run and wait",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run?wait=5"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "$jobid",
+            "kind": "workspace.run",
+            "state": "succeeded",
+            "target": {
+              "kind": "workspace",
+              "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+              "name": "Morning setup"
+            },
+            "result": {
+              "status": "partial",
+              "counts": {
+                "launched": 2,
+                "moved": 1,
+                "unchanged": 1,
+                "skipped": 1
+              },
+              "items": [
+                {
+                  "item": {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "name": "Safari"
+                  },
+                  "outcome": "moved",
+                  "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "frame": {
+                    "x": 0,
+                    "y": 25,
+                    "w": 720,
+                    "h": 800
+                  }
+                },
+                {
+                  "item": {
+                    "id": "A1000000-0000-4000-8000-000000000002",
+                    "name": "Mail"
+                  },
+                  "outcome": "launched",
+                  "display": "b0d0e0f0-1111-4222-8333-444455556666",
+                  "frame": {
+                    "x": 2720,
+                    "y": 25,
+                    "w": 1280,
+                    "h": 1415
+                  }
+                },
+                {
+                  "item": {
+                    "id": "A1000000-0000-4000-8000-000000000003",
+                    "name": "Figma"
+                  },
+                  "outcome": "launched",
+                  "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "frame": {
+                    "x": 0,
+                    "y": 25,
+                    "w": 1440,
+                    "h": 800
+                  }
+                },
+                {
+                  "item": {
+                    "id": "A1000000-0000-4000-8000-000000000004",
+                    "name": "Terminal"
+                  },
+                  "outcome": "unchanged",
+                  "reason": "no-place-saved",
+                  "note": "$string"
+                },
+                {
+                  "item": {
+                    "id": "A1000000-0000-4000-8000-000000000005",
+                    "name": "Slack"
+                  },
+                  "outcome": "skipped",
+                  "reason": "not-installed",
+                  "note": "Slack is not installed"
+                }
+              ],
+              "summary": "Launched 2, moved 1, unchanged 1, skipped 1: Slack is not installed"
+            }
+          },
+          "meta": {
+            "matched": "name"
+          }
+        },
+        "events": [
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "kind": "workspace.run",
+                "state": "accepted"
+              }
+            }
+          },
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "state": "succeeded"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the job is in the registry",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs?kind=workspace.run"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "jobId": "j_00000000000000000000000000000001",
+                "state": "succeeded"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "status shows the last run",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:status"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "running": false,
+            "last": {
+              "jobId": "j_00000000000000000000000000000001",
+              "state": "succeeded"
+            },
+            "job": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "without wait it is accepted",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/run"
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "$jobid",
+            "kind": "workspace.run"
+          }
+        },
+        "headers": {
+          "Location": "$regex:^/v2/jobs/j_[0-9a-f]{32}$"
+        }
+      }
+    }
+  ]
+}

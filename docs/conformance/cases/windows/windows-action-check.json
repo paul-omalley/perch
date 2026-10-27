@@ -1,0 +1,175 @@
+{
+  "id": "windows-action-check",
+  "kind": "router",
+  "area": "windows",
+  "description": "Whether an action could run now, without running it",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "a window action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "snapLeft",
+            "canRun": true,
+            "reasons": []
+          }
+        }
+      }
+    },
+    {
+      "name": "with a target",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {
+          "target": {
+            "app": "Terminal"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a target that does not exist",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {
+          "target": {
+            "app": "Nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": false,
+            "reasons": [
+              {
+                "code": "not-found"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a window Perch cannot move",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {
+          "target": {
+            "window": "w107"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": false,
+            "reasons": [
+              {
+                "code": "permission-denied"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an action that needs a held button",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/highlighter/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": false,
+            "reasons": [
+              {
+                "code": "not-runnable",
+                "reason": "needs-held-button"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a target on an action with no window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/copy/check",
+        "body": {
+          "target": {
+            "app": "Safari"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "not-targetable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/nope/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may ask",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/check",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": true
+          }
+        }
+      }
+    }
+  ]
+}

@@ -192,7 +192,7 @@ public static class WorkspaceMatch
 public enum StepKind { Move, Launch, Skip }
 
 /// <summary>What a run will do for one item. <see cref="Window"/> is the running window to move; <see cref="Target"/> is where it goes in physical pixels.</summary>
-public sealed record WorkspaceStep(int ItemIndex, WorkspaceItem Item, StepKind Kind, WindowFacts? Window = null, string? Reason = null, ResolvedPlacement? Placement = null);
+public sealed record WorkspaceStep(int ItemIndex, WorkspaceItem Item, StepKind Kind, WindowFacts? Window = null, string? Reason = null, ResolvedPlacement? Placement = null, string? Code = null);
 
 public static class WorkspacePlan
 {
@@ -210,16 +210,16 @@ public static class WorkspacePlan
         {
             var item = workspace.Items[n];
             var name = item.DisplayName;
-            if (string.IsNullOrWhiteSpace(item.Windows?.Exe)) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} has no Windows app")); continue; }
-            if (displays.Count == 0) { steps.Add(new(n, item, StepKind.Skip, Reason: "Windows listed no displays")); continue; }
+            if (string.IsNullOrWhiteSpace(item.Windows?.Exe)) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} has no Windows app", Code: V2.WorkspaceReason.NoTarget)); continue; }
+            if (displays.Count == 0) { steps.Add(new(n, item, StepKind.Skip, Reason: "Windows listed no displays", Code: V2.WorkspaceReason.NoDisplays)); continue; }
             var placement = WorkspaceLayout.Resolve(item, displays);          // null for an item with no place saved: it is only started
             if (assigned[n] is { } window)
             {
-                steps.Add(placement == null ? new(n, item, StepKind.Skip, window, $"{name} has no place saved") : new(n, item, StepKind.Move, window, null, placement));
+                steps.Add(placement == null ? new(n, item, StepKind.Skip, window, $"{name} has no place saved", null, V2.WorkspaceReason.NoPlaceSaved) : new(n, item, StepKind.Move, window, null, placement));
                 continue;
             }
-            if (!item.LaunchIfClosed) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} is not open")); continue; }
-            if (exists != null && !exists(item.Windows!.Exe!)) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} is not installed here")); continue; }
+            if (!item.LaunchIfClosed) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} is not open", Code: V2.WorkspaceReason.NotRunningLaunchOff)); continue; }
+            if (exists != null && !exists(item.Windows!.Exe!)) { steps.Add(new(n, item, StepKind.Skip, Reason: $"{name} is not installed here", Code: V2.WorkspaceReason.NotInstalled)); continue; }
             steps.Add(new(n, item, StepKind.Launch, null, null, placement));
         }
         return steps;
@@ -239,7 +239,12 @@ public static class WorkspacePlan
 
 public enum StepOutcome { Launched, Moved, Skipped }
 
-public sealed record StepResult(string Name, StepOutcome Outcome, string? Note = null);
+/// <summary>
+/// What happened to one step. <see cref="Outcome"/> and <see cref="Note"/> are what the app's own summary reads. The rest is what the automation API adds to a run's per-item result:
+/// a code for why it was skipped or failed, an error code when it failed (<see cref="Outcome"/> is still Skipped then, so the summary text is as it always was), the window that was placed,
+/// where it went and on which display (0-based).
+/// </summary>
+public sealed record StepResult(string Name, StepOutcome Outcome, string? Note = null, string? Reason = null, string? ErrorCode = null, long? Handle = null, RectD? Frame = null, int? DisplayIndex = null);
 
 /// <summary>What a run did, and how to say so.</summary>
 public sealed class WorkspaceResult

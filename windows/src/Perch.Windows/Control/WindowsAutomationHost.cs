@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using System.Windows;
 using Perch.Core.Catalog;
 using Perch.Core.Config;
+using Perch.Macros;
 using Perch.Macros.Core;
 using Perch.Platform;
 using Perch.Pointer;
@@ -226,8 +227,15 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         var macros = MacroStore.Read(engine.Config);
         var macro = MacroStore.Find(macros, idOrName) ?? macros.FirstOrDefault(m => string.Equals(m.Name, idOrName, StringComparison.OrdinalIgnoreCase));
         if (macro == null) return AutomationResult.Bad($"There is no macro called \"{idOrName}\".", "not-found");
-        if (engine.RunOnce(MacroKinds.SpecFor(macro.Id)) is { } why) return AutomationResult.Bad($"The macro cannot run here: {why}");
-        return AutomationResult.Done($"Ran the macro {macro.Name}");
+        if (macro.IsUnreadable) return AutomationResult.Bad("The macro cannot run here: it could not be read.");
+        if (MacrosFeature.Paused) return AutomationResult.Busy("Perch is paused.");
+        // The same press a bound control makes, but its answer is kept: a full player is reported, not "Ran".
+        return MacrosFeature.RunLegacy(macro) switch
+        {
+            MacroDownOutcome.Busy => AutomationResult.Busy("Too many macros are running."),
+            null => AutomationResult.Bad("The macro cannot run here: the Macros feature is not running."),
+            _ => AutomationResult.Done($"Ran the macro {macro.Name}"),
+        };
     }
 
     // ---- settings

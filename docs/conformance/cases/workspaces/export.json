@@ -1,0 +1,295 @@
+{
+  "id": "export",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Export: redacted by default (title rules null and named in _redacted), includeSensitive is guarded, one or many, names with commas",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "export is redacted by default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Morning%20setup"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "exportedAt": "$iso8601",
+            "source": {
+              "app": "Perch",
+              "version": "$string",
+              "platform": "$string",
+              "apiVersion": "2.0"
+            },
+            "redacted": true,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "appName": "Safari"
+                  },
+                  {
+                    "appName": "Mail",
+                    "titleContains": null,
+                    "_redacted": [
+                      "titleContains"
+                    ]
+                  },
+                  {
+                    "appName": "Figma"
+                  },
+                  {
+                    "appName": "Terminal"
+                  },
+                  {
+                    "appName": "Slack"
+                  }
+                ]
+              }
+            ]
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "with includeSensitive the title rule is kept",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Morning%20setup&includeSensitive=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "exportedAt": "$iso8601",
+            "source": {
+              "app": "Perch",
+              "version": "$string",
+              "platform": "$string",
+              "apiVersion": "2.0"
+            },
+            "redacted": false,
+            "containsSensitive": true,
+            "items": [
+              {
+                "name": "Morning setup",
+                "items": [
+                  {
+                    "appName": "Safari"
+                  },
+                  {
+                    "appName": "Mail",
+                    "titleContains": "Inbox",
+                    "_redacted": "$absent"
+                  },
+                  {
+                    "appName": "Figma"
+                  },
+                  {
+                    "appName": "Terminal"
+                  },
+                  {
+                    "appName": "Slack"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a workspace with no title rule says it holds nothing sensitive",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Evening&includeSensitive=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "exportedAt": "$iso8601",
+            "source": {
+              "app": "Perch",
+              "version": "$string",
+              "platform": "$string",
+              "apiVersion": "2.0"
+            },
+            "redacted": false,
+            "containsSensitive": false,
+            "items": [
+              {
+                "name": "Evening",
+                "items": []
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "includeSensitive is guarded: a link may not",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?includeSensitive=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "guarded"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may export the redacted file",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Evening",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "workspaces"
+          }
+        }
+      }
+    },
+    {
+      "name": "a name with a comma",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Mornings%2C%20quiet"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a list, in the order given",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Other%20platform,Evening"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "name": "Other platform"
+              },
+              {
+                "name": "Evening"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "no ids means all, in the app's order",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "name": "Morning setup"
+              },
+              {
+                "name": "Mornings, quiet"
+              },
+              {
+                "name": "Evening"
+              },
+              {
+                "name": "Other platform"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown workspace",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "an ambiguous one",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:export?ids=Morning"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "message": "$string"
+          }
+        }
+      }
+    }
+  ]
+}

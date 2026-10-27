@@ -44,6 +44,9 @@ public sealed class SyncFeature : IPerchFeature
 
     internal SyncServices? Services => services;
 
+    /// <summary>The running feature, for the automation API's settings area (SyncPreferences). Null until it has started.</summary>
+    internal static SyncFeature? Current { get; private set; }
+
     public void Start(IPerchHost host)
     {
         this.host = host;
@@ -59,6 +62,7 @@ public sealed class SyncFeature : IPerchFeature
             var healthFolder = Path.Combine(root, "health");
             var health = new HealthService(host, healthFolder);
             var keyUse = new KeyUseService(host, healthFolder);
+            Current = this;
             services = new SyncServices { Host = host, History = history, Applier = applier, Backup = backup, Sync = sync, Health = health, KeyUse = keyUse };
             host.ConfigChanged += OnConfigChanged;
             host.SystemResumed += OnResumed;

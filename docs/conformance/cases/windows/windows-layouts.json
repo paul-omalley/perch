@@ -1,0 +1,286 @@
+{
+  "id": "windows-layouts",
+  "kind": "router",
+  "area": "windows",
+  "description": "The named layouts and the rectangle each gives on a display",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "on the second display",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts?display=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "display": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+            "items": [
+              "$prefix",
+              {
+                "id": "leftHalf",
+                "name": "left-half",
+                "action": "snapLeft",
+                "title": "Snap window to the left half",
+                "relative": false,
+                "rect": {
+                  "x": 1512,
+                  "y": 0,
+                  "w": 1280,
+                  "h": 1415
+                }
+              },
+              {
+                "id": "rightHalf",
+                "rect": {
+                  "x": 2792,
+                  "y": 0,
+                  "w": 1280,
+                  "h": 1415
+                }
+              },
+              {
+                "id": "centreHalf",
+                "rect": {
+                  "x": 2152,
+                  "y": 0,
+                  "w": 1280,
+                  "h": 1415
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a layout that depends on the window has no rectangle",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts?display=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "leftHalf"
+              },
+              {
+                "id": "rightHalf"
+              },
+              {
+                "id": "centreHalf"
+              },
+              {
+                "id": "topHalf"
+              },
+              {
+                "id": "bottomHalf"
+              },
+              {
+                "id": "topLeft"
+              },
+              {
+                "id": "topRight"
+              },
+              {
+                "id": "bottomLeft"
+              },
+              {
+                "id": "bottomRight"
+              },
+              {
+                "id": "firstThird"
+              },
+              {
+                "id": "centreThird"
+              },
+              {
+                "id": "lastThird"
+              },
+              {
+                "id": "firstTwoThirds"
+              },
+              {
+                "id": "centreTwoThirds"
+              },
+              {
+                "id": "lastTwoThirds"
+              },
+              {
+                "id": "maximise",
+                "rect": {
+                  "x": 1512,
+                  "y": 0,
+                  "w": 2560,
+                  "h": 1415
+                }
+              },
+              {
+                "id": "almostMaximise"
+              },
+              {
+                "id": "maximiseHeight",
+                "relative": true,
+                "rect": null
+              },
+              {
+                "id": "centre",
+                "action": "centreWindow",
+                "relative": true,
+                "rect": null
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "with a window to start from",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts?display=2&window=w108"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "leftHalf"
+              },
+              {
+                "id": "rightHalf"
+              },
+              {
+                "id": "centreHalf"
+              },
+              {
+                "id": "topHalf"
+              },
+              {
+                "id": "bottomHalf"
+              },
+              {
+                "id": "topLeft"
+              },
+              {
+                "id": "topRight"
+              },
+              {
+                "id": "bottomLeft"
+              },
+              {
+                "id": "bottomRight"
+              },
+              {
+                "id": "firstThird"
+              },
+              {
+                "id": "centreThird"
+              },
+              {
+                "id": "lastThird"
+              },
+              {
+                "id": "firstTwoThirds"
+              },
+              {
+                "id": "centreTwoThirds"
+              },
+              {
+                "id": "lastTwoThirds"
+              },
+              {
+                "id": "maximise"
+              },
+              {
+                "id": "almostMaximise"
+              },
+              {
+                "id": "maximiseHeight",
+                "rect": {
+                  "x": 2400,
+                  "y": 0,
+                  "w": 640,
+                  "h": 1415
+                }
+              },
+              {
+                "id": "centre",
+                "rect": {
+                  "x": 2472,
+                  "y": 467.5,
+                  "w": 640,
+                  "h": 480
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the main display by default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+            "items": [
+              "$prefix",
+              {
+                "id": "leftHalf",
+                "rect": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 756,
+                  "h": 957
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "no such display",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts?display=9"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "GET",
+        "path": "/v2/layouts?window=w999"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

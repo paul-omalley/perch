@@ -1,0 +1,164 @@
+{
+  "id": "macros-validate",
+  "kind": "router",
+  "area": "macros",
+  "description": "Validate checks a macro like create does and saves nothing",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "fine",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:validate",
+        "body": {
+          "macro": {
+            "name": "Check",
+            "steps": [
+              {
+                "type": "wait",
+                "ms": 50
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": true,
+            "problems": [],
+            "warnings": [],
+            "macro": {
+              "name": "Check",
+              "mode": "once",
+              "steps": [
+                {
+                  "type": "wait",
+                  "ms": 50
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a shown macro can be sent back",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:validate",
+        "body": {
+          "macro": {
+            "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+            "name": "Sign off",
+            "mode": "once",
+            "gapMs": 0,
+            "ifRunning": "ignore",
+            "steps": [
+              {
+                "type": "key",
+                "usage": 4,
+                "action": "tap"
+              }
+            ],
+            "bindingCount": 1,
+            "problems": [],
+            "running": false,
+            "containsSensitive": false
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": true
+          }
+        }
+      }
+    },
+    {
+      "name": "problems come back as data, status 200",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:validate",
+        "body": {
+          "macro": {
+            "name": "",
+            "mode": "never",
+            "colour": 1,
+            "steps": [
+              {
+                "type": "wait",
+                "ms": 1
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": false,
+            "problems": [
+              {
+                "path": "macro.colour",
+                "code": "unknown-member"
+              },
+              {
+                "path": "macro.name",
+                "code": "empty"
+              },
+              {
+                "path": "macro.mode",
+                "code": "not-allowed"
+              },
+              {
+                "path": "macro.steps[0].ms",
+                "code": "out-of-range"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing was saved",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Check"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "the macro member is required",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:validate",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

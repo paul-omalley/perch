@@ -1,0 +1,430 @@
+{
+  "id": "windows-list",
+  "kind": "router",
+  "area": "windows",
+  "description": "Windows list front to back, ordinary ones by default, filtered by app, display and title",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "w101",
+                "app": {
+                  "name": "Safari",
+                  "bundleId": "com.apple.Safari",
+                  "pid": 911
+                },
+                "title": "Perch",
+                "frame": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 900,
+                  "h": 700
+                },
+                "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                "minimised": false,
+                "fullscreen": false,
+                "frontmost": true,
+                "pinned": false,
+                "canMove": true,
+                "canResize": true
+              },
+              {
+                "id": "w102",
+                "title": "Docs - Reference",
+                "frontmost": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the count and who is left out",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w101"
+              },
+              {
+                "id": "w102"
+              },
+              {
+                "id": "w103"
+              },
+              {
+                "id": "w104",
+                "pinned": true
+              },
+              {
+                "id": "w105",
+                "minimised": true
+              },
+              {
+                "id": "w107",
+                "canMove": false
+              },
+              {
+                "id": "w108"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "all",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?all=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w101"
+              },
+              {
+                "id": "w102"
+              },
+              {
+                "id": "w103"
+              },
+              {
+                "id": "w104"
+              },
+              {
+                "id": "w105"
+              },
+              {
+                "id": "w106",
+                "layer": 3,
+                "standard": false
+              },
+              {
+                "id": "w107"
+              },
+              {
+                "id": "w108"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by app",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?app=Safari"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w101"
+              },
+              {
+                "id": "w102"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by bundle id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?app=com.apple.terminal"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w103"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by app prefix, unique",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?app=Not"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w104"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by app prefix, ambiguous",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?app=Te"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "app",
+              "candidates": [
+                {
+                  "name": "Terminal"
+                },
+                {
+                  "name": "TextEdit"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "by app, none",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?app=Nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "app"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "by display",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?display=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w103"
+              },
+              {
+                "id": "w104"
+              },
+              {
+                "id": "w107"
+              },
+              {
+                "id": "w108"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by title",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?title=DOCS"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w102"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a page",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?limit=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w101"
+              },
+              {
+                "id": "w102"
+              }
+            ],
+            "next": "2"
+          }
+        }
+      }
+    },
+    {
+      "name": "the next page",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows?limit=2&cursor=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w103"
+              },
+              {
+                "id": "w104"
+              }
+            ],
+            "next": "4"
+          }
+        }
+      }
+    },
+    {
+      "name": "show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w103"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "w103",
+            "app": {
+              "name": "Terminal",
+              "pid": 412
+            },
+            "display": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+            "layer": 0,
+            "standard": true
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by number",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/103"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "w103"
+          }
+        }
+      }
+    },
+    {
+      "name": "show, no such window",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w999"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "window",
+              "ref": "w999"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "show, not an id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/Safari"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "bad-window-id"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pinned",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows:pinned"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w104",
+                "pinned": true
+              }
+            ],
+            "mode": "liveCopy"
+          }
+        }
+      }
+    }
+  ]
+}

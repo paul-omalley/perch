@@ -72,7 +72,8 @@
               },
               {
                 "id": "settings.registry",
-                "status": "skip"
+                "status": "pass",
+                "message": "$regex:^[0-9]+ settings described\\.$"
               },
               {
                 "id": "config.staleAutomationFile",

@@ -1,0 +1,28 @@
+perch setting validate: Check a batch of changes without making them
+
+Usage:
+  perch setting validate [options] --from-file <file>
+
+Reads a JSON file {"changes": [{"key": ..., "value": ..., "scope": ...}]} and
+says, for each change, whether it would be accepted and what it would change.
+Nothing is written.
+
+Options:
+      --from-file <file>  The JSON file (- for standard input)
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting validate --from-file changes.json
+      A dry run of a batch
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

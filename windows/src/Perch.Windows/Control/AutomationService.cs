@@ -34,10 +34,15 @@ internal sealed class AutomationService : IDisposable
     {
         host = new WindowsAutomationHost(engine);
         var bridge = new HostBridge(engine, host);
-        Runtime = V2Runtime.Create(bridge, log: LogRequest);
+        var modules = AutomationModules.All().ToList();
+        foreach (var m in modules.OfType<WorkspacesModule>()) m.Enabled = true;                         // the workspaces area is built: its host part is attached in HostBridge.Workspaces.cs
+        Runtime = V2Runtime.Create(bridge, modules, log: LogRequest);
+        bridge.Runtime = Runtime;
         watcher = new FeatureWatcher(bridge, Runtime.Events);
+        bridge.StartWindowEvents(Runtime.Events);                       // display.changed (windows area)
         Runtime.Services.AfterCommand = () => _ = watcher.PollAsync();
-        engine.ConfigChanged += () => Runtime.ConfigChanged();         // one revision for every config change, whatever caused it (contract section 8.5)
+        engine.ConfigChanged += () => { if (!SettingsHostPart.Writing) Runtime.ConfigChanged(); };    // one revision for every config change, whatever caused it (contract section 8.5); a settings write raises its own event, with the keys
+        (bridge.Service<IMacrosHost>() as MacrosHostPart)?.Start(Runtime.Services);        // macro.changed for what the Macros page does
         AppearanceSettings.AutomationChanged += Apply;
     }
 

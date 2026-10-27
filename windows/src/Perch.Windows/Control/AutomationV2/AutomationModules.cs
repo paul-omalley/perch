@@ -1,3 +1,4 @@
+using Perch.Pointer.Core.V2;
 using Perch.Windows.Engine;
 
 namespace Perch.Windows.Control.AutomationV2;
@@ -11,11 +12,13 @@ internal static class AutomationHostParts
 {
     public static void Attach(HostBridge host, PerchEngine engine)
     {
-        // Phase 3  settings:    host.Add<ISettingsHost>(new SettingsHostPart(engine));
-        // Phase 4  workspaces:  host.Add<IWorkspacesHost>(new WorkspacesHostPart(engine));
-        // Phase 5  macros:      host.Add<IMacrosHost>(new MacrosHostPart(engine));
+        var settings = new SettingsHostPart(engine);              // Phase 3  settings
+        host.Add<ISettingsHost>(settings);
+        SettingsModule.Ambient = settings;
+        host.Add<IWorkspacesHost>(host.MakeWorkspacesHost(engine));                                       // Phase 4  workspaces
+        host.Add<IMacrosHost>(new MacrosHostPart(engine));              // Phase 5, macros: Control/AutomationV2/HostBridge.Macros.cs
         // Phase 6  devices:     host.Add<IDevicesHost>(new DevicesHostPart(engine));
-        // Phase 7  windows:     host.Add<IWindowsHost>(new WindowsHostPart(engine));
+        host.AttachWindowsArea();        // Phase 7  windows: displays, windows, window targeting (HostBridge.Windows.cs)
         // Phase 9  extras:      host.Add<IExtrasHost>(new ExtrasHostPart(engine));
     }
 }

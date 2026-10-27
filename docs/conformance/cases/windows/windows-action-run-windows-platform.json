@@ -1,0 +1,69 @@
+{
+  "id": "windows-action-run-windows-platform",
+  "kind": "router",
+  "area": "windows",
+  "description": "An action the platform lacks is unsupported-on-platform, with the reason",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "app expose",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/appExpose/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "action:appExpose",
+              "platform": "windows",
+              "reason": "Windows has no App Expos\u00e9 equivalent"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "check",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/appExpose/check",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "canRun": false,
+            "reasons": [
+              {
+                "code": "not-on-this-platform"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the list on this platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?q=expos&platform=windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": []
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "platform": "windows"
+  }
+}

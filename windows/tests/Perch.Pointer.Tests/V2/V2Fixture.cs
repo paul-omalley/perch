@@ -63,6 +63,8 @@ internal sealed class TestModule : IAutomationModule
     public string Id => "test";
     public readonly List<(string Id, string Name)> Things = new() { ("t1", "Morning setup"), ("t2", "Mornings, quiet"), ("t3", "Evening"), ("t4", "evening")};
     public TaskCompletionSource Gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    /// <summary>Set once the job's work has begun (the registry has moved it from accepted to running). A job runs on the thread pool, so a test that lists <c>state=running</c> right after the 202 must wait for this: under load it can still be accepted.</summary>
+    public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public int DeleteCount;
 
     public void Register(ModuleBuilder b)
@@ -90,6 +92,7 @@ internal sealed class TestModule : IAutomationModule
             var job = ctx.Jobs.Launch("thing.run", new JobTarget("thing", t.Id, t.Name), async h =>
             {
                 h.Progress(1, 2, "first");
+                Started.TrySetResult();
                 await Task.WhenAny(Gate.Task, Task.Delay(Timeout.Infinite, h.CancelToken)).ConfigureAwait(false);
                 if (h.CancelRequested) { h.MarkCancelled(); return; }
                 h.Item(new JsonObject { ["item"] = new JsonObject { ["id"] = "i1", ["name"] = "Safari" }, ["outcome"] = "moved" });

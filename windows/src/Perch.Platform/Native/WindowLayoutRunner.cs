@@ -37,6 +37,75 @@ public static class WindowLayoutRunner
         return true;
     }
 
+    /// <summary>
+    /// The layout actions for a window the API named, not the foreground one. Every action <c>WindowLayouts.ByActionId</c> does, plus the ones Windows does
+    /// with keys for the front window (snap, maximise, centre, next display), so a named window gets the same places.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, WindowLayout> TargetedByActionId = WindowLayouts.ByActionId
+        .Concat(new Dictionary<string, WindowLayout>
+        {
+            ["snapLeft"] = WindowLayout.LeftHalf, ["snapRight"] = WindowLayout.RightHalf, ["snapTop"] = WindowLayout.TopHalf, ["snapBottom"] = WindowLayout.BottomHalf,
+            ["maximise"] = WindowLayout.Maximise, ["centreWindow"] = WindowLayout.Centre, ["nextDisplay"] = WindowLayout.NextDisplay,
+        }).ToDictionary(kv => kv.Key, kv => kv.Value);
+
+    /// <summary>
+    /// Do a layout on this window (not the foreground one), with the same retry and restore history as the keyboard actions: the result is read back and, when
+    /// Windows has not put the window where it was told (a window sent to another display is resized for that display's scale), it is said once more.
+    /// Returns the window's visible frame in physical pixels afterwards, or null when nothing was done (a shell window, nothing to restore, one display).
+    /// </summary>
+    public static LayoutRect? Apply(WindowLayout layout, IntPtr hwnd)
+    {
+        var previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try
+        {
+            lock (gate)
+            {
+                var target = ApplyTo(layout, hwnd, true);
+                if (target is not { } t) return null;
+                return Settle(hwnd, t, layout is WindowLayout.MoveLeft or WindowLayout.MoveRight or WindowLayout.MoveUp or WindowLayout.MoveDown);
+            }
+        }
+        finally { if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
+    }
+
+    /// <summary>Put the window's visible frame at an exact place (physical pixels), with the same retry. Returns the frame it ended at, or null when it could not be read.</summary>
+    public static LayoutRect? PlaceFrame(IntPtr hwnd, LayoutRect frame)
+    {
+        var previous = SetThreadDpiAwarenessContext(new IntPtr(-4));
+        try
+        {
+            lock (gate)
+            {
+                if (hwnd == IntPtr.Zero || IsShell(hwnd)) return null;
+                if (IsIconic(hwnd)) { ShowWindow(hwnd, SW_RESTORE); for (var i = 0; i < 30 && IsIconic(hwnd); i++) Thread.Sleep(20); }
+                if (Win32.IsZoomed(hwnd)) { ShowWindow(hwnd, SW_RESTORE); for (var i = 0; i < 20 && Win32.IsZoomed(hwnd); i++) Thread.Sleep(10); }
+                if (!Frames(hwnd, out var outer, out var visible)) return null;
+                saved.RemoveAll(s => !IsWindow(s.Window));
+                var entry = saved.FirstOrDefault(s => s.Window == hwnd);
+                if (entry != null && WindowLayouts.ApproximatelyEqual(visible, entry.Last)) entry.Last = frame;
+                else
+                {
+                    if (entry != null) saved.Remove(entry);
+                    saved.Add(new Saved { Window = hwnd, Original = visible, Last = frame });
+                    if (saved.Count > 50) saved.RemoveAt(0);
+                }
+                Place(hwnd, frame, outer, visible, false);
+                return Settle(hwnd, frame, false);
+            }
+        }
+        finally { if (previous != IntPtr.Zero) SetThreadDpiAwarenessContext(previous); }
+    }
+
+    /// <summary>Read the frame back; when it is not where it was told (more than two pixels out), place it once more. Returns the visible frame at the end.</summary>
+    private static LayoutRect? Settle(IntPtr hwnd, LayoutRect target, bool moveOnly)
+    {
+        if (!Frames(hwnd, out var outer, out var visible)) return null;
+        if (WindowLayouts.ApproximatelyEqual(visible, target)) return visible;
+        Thread.Sleep(60);
+        if (Frames(hwnd, out outer, out visible) && !WindowLayouts.ApproximatelyEqual(visible, target)) Place(hwnd, target, outer, visible, moveOnly);
+        return Frames(hwnd, out _, out var final) ? final : visible;
+    }
+
     private static LayoutRect ToRect(RECT r) => new(r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top);
 
     private static bool IsShell(IntPtr hwnd)
@@ -69,10 +138,18 @@ public static class WindowLayoutRunner
         return list.OrderBy(d => d.Item2.MinX).ThenBy(d => d.Item2.MinY).ToList();
     }
 
-    private static void Apply(WindowLayout layout)
+    private static void Apply(WindowLayout layout) => ApplyTo(layout, Win32.GetForegroundWindow(), false);
+
+    /// <summary>Do the layout on this window. Returns where it was meant to end up (null when nothing was done).</summary>
+    private static LayoutRect? ApplyTo(WindowLayout layout, IntPtr hwnd, bool targeted)
     {
-        var hwnd = Win32.GetForegroundWindow();
-        if (hwnd == IntPtr.Zero || IsShell(hwnd) || IsIconic(hwnd)) return;
+        if (hwnd == IntPtr.Zero || IsShell(hwnd)) return null;
+        if (IsIconic(hwnd))
+        {
+            if (!targeted) return null;
+            ShowWindow(hwnd, SW_RESTORE);                                    // a window named by the API is brought back first
+            for (var i = 0; i < 30 && IsIconic(hwnd); i++) Thread.Sleep(20);
+        }
         saved.RemoveAll(s => !IsWindow(s.Window));
 
         // A maximised window is put back to its normal size first (that size is what the layout works from and what Restore goes back to).
@@ -80,26 +157,26 @@ public static class WindowLayoutRunner
         {
             ShowWindow(hwnd, SW_RESTORE);
             for (var i = 0; i < 20 && Win32.IsZoomed(hwnd); i++) Thread.Sleep(10);
-            if (layout == WindowLayout.RestoreWindow && !saved.Any(s => s.Window == hwnd)) return;       // restoring a maximised window is just this
+            if (layout == WindowLayout.RestoreWindow && !saved.Any(s => s.Window == hwnd)) return null;       // restoring a maximised window is just this
         }
-        if (!Frames(hwnd, out var outer, out var visible)) return;
+        if (!Frames(hwnd, out var outer, out var visible)) return null;
 
         var displays = Displays();
         var monitor = Win32.MonitorFromWindow(hwnd, 2);                    // MONITOR_DEFAULTTONEAREST: the display most of the window is on
         var index = displays.FindIndex(d => d.Handle == monitor);
-        if (index < 0) return;
+        if (index < 0) return null;
         var area = displays[index].Work;
 
         var entry = saved.FirstOrDefault(s => s.Window == hwnd);
         LayoutRect target;
         if (layout == WindowLayout.RestoreWindow)
         {
-            if (entry == null) { Log.Info("Window layout: no earlier size to restore"); return; }
+            if (entry == null) { Log.Info("Window layout: no earlier size to restore"); return null; }
             target = entry.Original;
         }
         else if (layout is WindowLayout.NextDisplay or WindowLayout.PreviousDisplay)
         {
-            if (displays.Count < 2) return;
+            if (displays.Count < 2) return null;
             var next = displays[WindowLayouts.NextDisplayIndex(index, displays.Count, layout == WindowLayout.NextDisplay)].Work;
             target = WindowLayouts.MoveToArea(visible, area, next);
             var w = Math.Min(target.Width, next.Width); var h = Math.Min(target.Height, next.Height);
@@ -107,7 +184,7 @@ public static class WindowLayoutRunner
         }
         else
         {
-            if (WindowLayouts.Target(layout, area, visible) is not { } calculated) return;
+            if (WindowLayouts.Target(layout, area, visible) is not { } calculated) return null;
             target = calculated;
         }
 
@@ -137,6 +214,7 @@ public static class WindowLayoutRunner
             if (layout == WindowLayout.RestoreWindow) saved.Remove(entry);
             else if (Frames(hwnd, out _, out var after)) entry.Last = after;
         }
+        return target;
     }
 
     private static void Place(IntPtr hwnd, LayoutRect target, LayoutRect outer, LayoutRect visible, bool moveOnly)

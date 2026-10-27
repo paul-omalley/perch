@@ -1,0 +1,55 @@
+{
+  "id": "tiers-links",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Writes are guarded: a link or a shortcut is refused unless Let links run any command is on; deletes and replacing imports are never allowed from a link",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "a link may not create",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "name": "X"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut must be confirmed to edit an item",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Evening/items/x",
+        "body": {
+          "minimised": true
+        },
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string"
+          }
+        }
+      }
+    }
+  ]
+}

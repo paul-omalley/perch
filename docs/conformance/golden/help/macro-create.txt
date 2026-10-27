@@ -1,0 +1,46 @@
+perch macro create: Make a new macro
+
+Usage:
+  perch macro create [options] [<name>...]
+
+Makes a macro. With no --steps-file it starts empty, as New does in the Macros
+page. Steps are a JSON list such as
+[{"type":"key","usage":4},{"type":"wait","ms":100}]
+(docs/perch-macros-format.md). Out of range numbers are refused, not clamped.
+
+[guarded]
+
+Arguments:
+  <name>...  The macro's name (New macro when left out) Optional.
+
+Options:
+      --mode <once|repeatWhileHeld|toggle|repeatCount>
+                                  When used: once, repeatWhileHeld, toggle or
+                                  repeatCount
+      --repeat-count <n>          Passes for repeatCount (1 to 1000) (1 to 1000)
+      --gap-ms <n>                Pause between repeats in milliseconds (0 to
+                                  60000) (0 to 60000)
+      --if-running <ignore|restart|stop>
+                                  What pressing it again does while it plays
+      --steps-file <file>         A JSON file holding the steps (a list), or -
+                                  for standard input
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro create "Sign off" --steps-file steps.json
+      A macro from a file of steps
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

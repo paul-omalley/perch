@@ -1,0 +1,35 @@
+perch action list: List the actions Perch can run
+
+Usage:
+  perch action list [options]
+
+Lists the action catalogue (the 140-odd things a button can do) with its
+category, whether it can run on its own, whether it takes a window target, and
+whether this platform has it. Filter by category, platform or --targetable.
+
+Options:
+      --category <text>         Only this category (pointer, mouse, scroll,
+                                windows, editing, browser, capture, tools,
+                                media, system, launch, other)
+      --platform <mac|windows>  Only actions that exist on mac or windows
+      --targetable              true: only actions that take --app, --window or
+                                --display
+      --runnable                true: only actions that can run without a button
+      --search <text>           Only ids and titles containing this text
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch action list --category windows --targetable
+      The window actions that take a target
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

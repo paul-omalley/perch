@@ -150,7 +150,7 @@ public class CoreRouteTests
         Assert.Equal("warn", checks["win.logiOptions"]["status"]!.GetValue<string>());
         Assert.NotNull(checks["win.logiOptions"]["remediation"]!["hint"]);
         Assert.Equal("pass", checks["win.mouseAssistant"]["status"]!.GetValue<string>());
-        Assert.Equal("skip", checks["settings.registry"]["status"]!.GetValue<string>());
+        Assert.Equal("pass", checks["settings.registry"]["status"]!.GetValue<string>());
         Assert.True(d["healthy"]!.GetValue<bool>());
         Assert.All(d["checks"]!.AsArray(), c => Assert.Equal("server", c!["origin"]!.GetValue<string>()));
         var s = d["summary"]!;

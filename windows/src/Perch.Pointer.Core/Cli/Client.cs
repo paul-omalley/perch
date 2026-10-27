@@ -89,7 +89,7 @@ public sealed class CliClient
     private async Task<HttpResult> SendRaw(ServerLink link, HttpMethod method, string path, string? token, string? body, bool authed, TimeSpan timeout, CancellationToken ct, IDictionary<string, string>? headers = null)
     {
         using var request = new HttpRequestMessage(method, link.BaseUri + path);
-        if (authed) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", link.Token);
+        if (authed) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", link.Token); request.Headers.TryAddWithoutValidation("X-Perch-Client", "cli"); }      // events say who made a change: cli
         if (body != null) request.Content = new StringContent(body, Encoding.UTF8, "application/json");
         if (headers != null) foreach (var kv in headers) request.Headers.TryAddWithoutValidation(kv.Key, kv.Value);
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -123,6 +123,7 @@ public sealed class CliClient
         {
             var request = new HttpRequestMessage(HttpMethod.Get, link.BaseUri + path);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", link.Token);
+            request.Headers.TryAddWithoutValidation("X-Perch-Client", "cli");
             var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false);
             if ((int)response.StatusCode != 401 || attempt == 1) return response;
             var fresh = Read();

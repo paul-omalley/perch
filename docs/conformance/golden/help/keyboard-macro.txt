@@ -1,0 +1,26 @@
+perch keyboard macro: Keyboard macros (read only)
+
+Usage:
+  perch keyboard macro <command> [options]
+
+The macros stored in a VIA or Vial keyboard's own memory. In this release they
+can be listed, shown and exported but not changed: edit them in the Perch app,
+under Keyboards, Macros. The keyboard runs them itself, so there is no run
+command.
+
+Commands:
+  list      List a keyboard's macro slots
+  show      Show one keyboard macro
+  export    Export a keyboard's macros
+  set       Write a keyboard macro (not available yet) [guarded]
+  import    Import keyboard macros (not available yet) [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

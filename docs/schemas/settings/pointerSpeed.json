@@ -1,0 +1,3 @@
+[
+  {"aliases": ["pointer.slowFactor"], "default": 0.3, "description": "The pointer speed while slow mode is on, as a fraction of normal. 0.3 is 30 percent; lower is finer.", "key": "pointerSpeed.factor", "max": 1, "min": 0.05, "platforms": ["mac", "windows"], "scope": {"inheritsGlobal": true, "kind": "device"}, "section": "pointerSpeed", "step": 0.01, "tier": "safe", "title": "Speed while slow", "type": "number"}
+]

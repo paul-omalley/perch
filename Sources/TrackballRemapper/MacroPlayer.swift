@@ -45,11 +45,24 @@ final class MacroPlayer: ObservableObject {
 
     func isRunning(_ id: String) -> Bool { running.contains(id.lowercased()) }
 
+    /// What is playing right now (lower-case ids), straight from the scheduler. `running` follows it a moment later, on the main thread.
+    var runningNow: Set<String> { scheduler.runningIDs }
+
     /// A control bound to `macro` went down or fired. `owner` names the control so letting go of it ends a held loop.
     @discardableResult
     func start(_ macro: PerchMacro, owner: String?, instant: Bool) -> MacroStart {
         guard isAllowed() else { return .ignored }
         return scheduler.press(macro, owner: owner, instant: instant)
+    }
+
+    /// Whether Perch will start a macro now (it is not paused). The API checks this before it makes a job.
+    var canStart: Bool { isAllowed() }
+
+    /// The API runs a macro as a job: no control owns it, so it plays once as a wheel notch would, and `observer` hears which step is playing and how it ended.
+    @discardableResult
+    func start(_ macro: PerchMacro, observer: MacroRunObserver) -> MacroStart {
+        guard isAllowed() else { return .ignored }
+        return scheduler.press(macro, owner: nil, instant: true, observer: observer)
     }
 
     /// The control `owner` was let go.

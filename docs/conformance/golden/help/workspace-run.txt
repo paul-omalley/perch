@@ -4,13 +4,16 @@ Usage:
   perch workspace run [options] <name>...
 
 Opens a workspace's apps and puts their windows in place. It runs in the
-background, so the reply only says it has started. The name is an id, a name, or
-a name that only one workspace contains.
+background: add --wait to follow it and see what happened to each app, --dry-run
+to see the plan without doing anything. The name is an id, a name, or the start
+of a name that only one workspace has (--fuzzy: any part).
 
 [guarded]
 
 Arguments:
   <name>...  The workspace's id or name
+
+Also: --wait follows the job to the end; --dry-run shows what would change.
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
@@ -19,6 +22,10 @@ Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 Examples:
   perch workspace run Morning setup
       Run the Morning setup workspace
+  perch workspace run Morning --wait
+      Run it and wait until it has finished
+  perch workspace run Morning --dry-run
+      Show what it would do, without doing it
 
 Exit codes:
   0  done
@@ -26,6 +33,9 @@ Exit codes:
   2  usage: bad flags or missing arguments
   3  Perch is not running
   4  not authorised (the token was refused)
-  5  validation failed (a value out of range or not allowed)
   6  permission denied (an OS permission or a tier forbids it)
   8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled
+  12  ambiguous: more than one item matches

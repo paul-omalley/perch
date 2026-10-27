@@ -74,7 +74,7 @@ final class AutomationExecutor {
     /// What kind of mistake an engine's reason in words is, so /v1 can say 400 and /v2 can say which code.
     private static func kind(ofProblem text: String) -> AutomationError.Kind {
         if text.hasPrefix("Unknown action") || text.hasPrefix("There is no macro") { return .notFound }
-        if text.contains("is paused") { return .busy }
+        if text.contains("is paused") || text.hasPrefix("Too many macros") { return .busy }
         return .invalid
     }
 

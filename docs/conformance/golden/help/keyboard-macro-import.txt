@@ -1,0 +1,30 @@
+perch keyboard macro import: Import keyboard macros (not available yet)
+
+Usage:
+  perch keyboard macro import [options] <board>
+
+Not available in this release: it always says so and exits 7. See perch keyboard
+macro set.
+
+[guarded]
+
+Arguments:
+  <board>  The keyboard's id (perch keyboard list) or its name
+
+Options:
+      --from-file <file>  An export file of keyboard macros
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  7  not available on this platform or build
+  8  not found
+  12  ambiguous: more than one item matches

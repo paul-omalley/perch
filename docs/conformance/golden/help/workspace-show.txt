@@ -1,0 +1,24 @@
+perch workspace show: Show one workspace
+
+Usage:
+  perch workspace show [options] <ref>...
+
+Shows a workspace's apps with the display each goes to now, where on it, and
+whether the app has a target on this computer. Use --json for everything.
+
+Arguments:
+  <ref>...  The workspace's id or name
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

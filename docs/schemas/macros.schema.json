@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "macros.schema.json",
+  "title": "Perch macros API shapes",
+  "description": "What the macros area (docs/cli-api-v2.md section 9, docs/perch-macros-format.md) takes and returns. The macro file format itself is resources.schema.json#/$defs/macro; these are the request bodies, the extra members of a reply and the keyboard macro shapes. Reference them as macros.schema.json#/$defs/<name>.",
+  "$defs": {
+    "step": {
+      "description": "A step as a client sends it (create, update, ops, validate). Checked strictly: unknown members and out-of-range numbers are refused (validation-failed with the path), never clamped. A step that is read back (show, export) may also be of a type this version does not know: it is kept and skipped when the macro plays.",
+      "oneOf": [
+        { "type": "object", "required": ["type", "usage"], "additionalProperties": false, "properties": { "type": { "const": "key" }, "usage": { "type": "integer", "minimum": 4, "maximum": 231 }, "action": { "enum": ["tap", "down", "up"], "default": "tap" } } },
+        { "type": "object", "required": ["type", "text"], "additionalProperties": false, "properties": { "type": { "const": "text" }, "text": { "type": "string", "minLength": 1 } } },
+        { "type": "object", "required": ["type", "ms"], "additionalProperties": false, "properties": { "type": { "const": "wait" }, "ms": { "type": "integer", "minimum": 10, "maximum": 60000 } } },
+        { "type": "object", "required": ["type", "button"], "additionalProperties": false, "properties": { "type": { "const": "mouse" }, "button": { "enum": ["left", "right", "middle", "back", "forward"] }, "action": { "enum": ["click", "down", "up"], "default": "click" }, "count": { "type": "integer", "minimum": 1, "maximum": 3, "description": "Only for a click." } } },
+        { "type": "object", "required": ["type"], "additionalProperties": false, "properties": { "type": { "const": "scroll" }, "x": { "type": "integer", "minimum": -100, "maximum": 100, "default": 0 }, "y": { "type": "integer", "minimum": -100, "maximum": 100, "default": 0 } }, "description": "x and y may not both be 0." },
+        { "type": "object", "required": ["type", "action"], "additionalProperties": false, "properties": { "type": { "const": "action" }, "action": { "type": "object", "required": ["kind"], "properties": { "kind": { "enum": ["shortcut", "system", "media", "launch", "typeText", "mouseClick", "scrollStep"], "description": "Never shell, never macro." } }, "additionalProperties": true } } }
+      ]
+    },
+    "definition": {
+      "description": "The body of POST /v2/macros and PATCH /v2/macros/{ref}. On create every member is optional (an empty macro called New macro). A shown macro can be sent back: id, bindingCount, problems, running and containsSensitive are accepted and left out (a different id is refused).",
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Unused by any other macro (case-insensitive)." },
+        "mode": { "enum": ["once", "repeatWhileHeld", "toggle", "repeatCount"] },
+        "repeatCount": { "type": "integer", "minimum": 1, "maximum": 1000 },
+        "gapMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
+        "ifRunning": { "enum": ["ignore", "restart", "stop"] },
+        "steps": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/step" }, "description": "Replaces every step. Not together with ops." },
+        "ops": { "type": "array", "items": { "$ref": "#/$defs/stepOp" }, "description": "PATCH only. Edits applied in order; none is applied unless all are valid." },
+        "id": { "type": "string" }, "bindingCount": { "type": "integer" }, "problems": { "type": "array" }, "running": { "type": "boolean" }, "containsSensitive": { "type": "boolean" }
+      }
+    },
+    "stepOp": {
+      "description": "One edit of a macro's steps. Steps are numbered from 0.",
+      "oneOf": [
+        { "type": "object", "required": ["op", "step"], "additionalProperties": false, "properties": { "op": { "const": "add" }, "step": { "$ref": "#/$defs/step" }, "at": { "type": "integer", "minimum": 0, "description": "Where to put it (up to the number of steps); the end when left out." } } },
+        { "type": "object", "required": ["op", "at"], "additionalProperties": false, "properties": { "op": { "const": "remove" }, "at": { "type": "integer", "minimum": 0 } } },
+        { "type": "object", "required": ["op", "from", "to"], "additionalProperties": false, "properties": { "op": { "const": "move" }, "from": { "type": "integer", "minimum": 0 }, "to": { "type": "integer", "minimum": 0, "description": "The step's number after the move." } } },
+        { "type": "object", "required": ["op", "at", "set"], "additionalProperties": false, "properties": { "op": { "const": "edit" }, "at": { "type": "integer", "minimum": 0 }, "set": { "type": "object", "description": "Members to change. A step cannot change its type." } } }
+      ]
+    },
+    "view": {
+      "description": "A macro as GET /v2/macros/{ref} shows it, and what a write returns (a write adds changed, previousName or source). repeatCount is only present for the repeatCount mode.",
+      "allOf": [ { "$ref": "resources.schema.json#/$defs/macro" } ],
+      "required": ["bindingCount", "running", "containsSensitive", "problems"],
+      "properties": {
+        "bindingCount": { "type": "integer", "description": "Bindings that run this macro, in every scope." },
+        "running": { "type": "boolean" },
+        "containsSensitive": { "type": "boolean", "description": "Some step types text, or launches or types something that a person may not want shared." },
+        "problems": { "type": "array", "items": { "type": "string" }, "description": "Warnings in plain words (no steps, a step this version does not understand). Never what a step types or presses." },
+        "changed": { "type": "array", "items": { "type": "string" }, "description": "Update and rename: the members that changed (empty: nothing was saved)." },
+        "previousName": { "type": "string" },
+        "source": { "type": "object", "description": "Duplicate: the macro that was copied.", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+        "dryRun": { "const": true }
+      }
+    },
+    "deleteResult": {
+      "type": "object", "required": ["deleted", "bindingCount", "stopsRunning", "undo"],
+      "properties": {
+        "deleted": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+        "bindingCount": { "type": "integer", "description": "Bindings that ran it. They stay, and show Macro not found until another macro is chosen." },
+        "stopsRunning": { "type": "boolean" },
+        "undo": { "type": "string", "description": "How to take it back: Perch offers Undo for ten seconds while its window is open." },
+        "dryRun": { "const": true }
+      }
+    },
+    "runResult": {
+      "description": "result of a macro.run job.",
+      "type": "object", "required": ["status", "macro", "state", "runs", "steps", "durationMs"],
+      "properties": {
+        "status": { "const": "ok" },
+        "macro": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+        "state": { "enum": ["finished", "stopped", "time-limit"], "description": "stopped goes with the job state cancelled (a cancel, macro stop, Pause or sleep); time-limit is the ten minute cap." },
+        "runs": { "type": "integer", "description": "Whole passes through the steps." },
+        "steps": { "type": "integer" },
+        "durationMs": { "type": "integer" }
+      }
+    },
+    "runPlan": {
+      "description": "macro run --dry-run: whether it could run now. Nothing plays.",
+      "type": "object", "required": ["macro", "canRun", "reasons", "dryRun"],
+      "properties": { "macro": { "type": "object" }, "canRun": { "type": "boolean" }, "reasons": { "type": "array", "items": { "enum": ["none-of-the-steps-can-play", "already-playing", "too-many-running"] } }, "stepCount": { "type": "integer" }, "mode": { "type": "string" }, "running": { "type": "integer" }, "limit": { "type": "integer" }, "dryRun": { "const": true } }
+    },
+    "status": {
+      "type": "object", "required": ["count", "limit", "running"],
+      "properties": { "count": { "type": "integer" }, "limit": { "const": 8 }, "running": { "type": "array", "items": { "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "jobId": { "type": "string", "description": "The API job playing it, if the API started it." } } } } }
+    },
+    "validateResult": {
+      "type": "object", "required": ["valid", "problems", "warnings"],
+      "properties": { "valid": { "type": "boolean" }, "problems": { "type": "array", "items": { "type": "object", "required": ["path", "code", "message"] }, "description": "Why it would be refused, each with its path (macro.steps[2].ms)." }, "warnings": { "type": "array", "items": { "type": "string" } }, "macro": { "type": "object", "description": "The macro as it would be saved (without an id). Only when valid." } }
+    },
+    "importRequest": {
+      "type": "object", "required": ["file"], "additionalProperties": false,
+      "properties": { "file": { "$ref": "export-file.schema.json" }, "onConflict": { "enum": ["skip", "replace", "rename"], "default": "skip", "description": "A conflict is the same id. replace overwrites (destructive); rename adds the macro under a new id and a unique name." }, "allowRedacted": { "type": "boolean", "description": "Accept a file exported without its private text: those fields come in empty, and a replace keeps what the macro held." }, "dryRun": { "type": "boolean" }, "confirm": { "type": "boolean" } }
+    },
+    "importPlan": {
+      "type": "object", "required": ["plan", "summary"],
+      "properties": {
+        "plan": { "type": "array", "items": { "type": "object", "required": ["item", "action"], "properties": { "item": { "type": "object", "properties": { "id": { "type": ["string", "null"] }, "name": { "type": ["string", "null"] } } }, "action": { "enum": ["create", "skip", "replace", "rename", "invalid"] }, "newName": { "type": "string" }, "newId": { "type": "string" }, "repaired": { "type": "array", "items": { "type": "string" }, "description": "What the tolerant reader fixed (a number clamped, a new id made)." }, "problems": { "type": "array", "items": { "type": "string" } } } } },
+        "summary": { "type": "object", "properties": { "create": { "type": "integer" }, "skip": { "type": "integer" }, "replace": { "type": "integer" }, "rename": { "type": "integer" }, "invalid": { "type": "integer" } } },
+        "undo": { "type": "string" }, "dryRun": { "const": true }
+      }
+    },
+    "keyboardBoard": {
+      "description": "A connected VIA or Vial keyboard (GET /v2/keyboards). Writes are not available: macrosWritable is always false in API 2.0.",
+      "type": "object", "required": ["id", "name", "connected", "macrosRead", "macrosWritable"],
+      "properties": { "id": { "type": "string", "description": "The device id, kbd-<vid>-<pid>." }, "name": { "type": "string" }, "vendorId": { "type": "integer" }, "productId": { "type": "integer" }, "connected": { "const": true }, "macrosRead": { "type": "boolean", "description": "Perch reads a keyboard when its pages are opened; until then it has no macros to show." }, "macroCount": { "type": ["integer", "null"] }, "macroBufferSize": { "type": ["integer", "null"] }, "macrosWritable": { "const": false } }
+    },
+    "keyboardMacroAction": {
+      "oneOf": [
+        { "type": "object", "required": ["type", "text"], "properties": { "type": { "const": "text" }, "text": { "type": ["string", "null"], "description": "null with _redacted in an export made without --include-sensitive." } } },
+        { "type": "object", "required": ["type", "keycode"], "properties": { "type": { "enum": ["tap", "down", "up"] }, "keycode": { "type": "integer" }, "key": { "type": "string", "description": "Its name in VIA, such as Enter." } } },
+        { "type": "object", "required": ["type", "ms"], "properties": { "type": { "const": "delay" }, "ms": { "type": "integer" } } },
+        { "type": "object", "required": ["type", "bytes"], "properties": { "type": { "const": "raw" }, "bytes": { "type": "array", "items": { "type": "integer" } }, "description": "Bytes this version does not understand, kept exactly." } }
+      ]
+    },
+    "keyboardMacroSlots": {
+      "type": "object", "required": ["board", "macrosRead", "writable", "items"],
+      "properties": { "board": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } } }, "macrosRead": { "type": "boolean" }, "macroCount": { "type": ["integer", "null"] }, "macroBufferSize": { "type": ["integer", "null"] }, "writable": { "const": false }, "items": { "type": "array", "items": { "type": "object", "required": ["slot", "empty", "actionCount", "containsSensitive"], "properties": { "slot": { "type": "integer", "description": "Numbered from 0." }, "empty": { "type": "boolean" }, "actionCount": { "type": "integer" }, "containsSensitive": { "type": "boolean" } } } } }
+    },
+    "keyboardMacro": {
+      "type": "object", "required": ["board", "slot", "empty", "containsSensitive", "actions"],
+      "properties": { "board": { "type": "object" }, "slot": { "type": "integer" }, "empty": { "type": "boolean" }, "containsSensitive": { "type": "boolean" }, "actions": { "type": "array", "items": { "$ref": "#/$defs/keyboardMacroAction" } } }
+    }
+  }
+}

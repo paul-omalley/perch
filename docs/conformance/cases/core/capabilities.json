@@ -2,7 +2,7 @@
   "id": "capabilities",
   "kind": "router",
   "area": "core",
-  "description": "Every module is listed with whether it is available; permissions and limits are reported",
+  "description": "Every module is listed with whether it is available; permissions and limits are reported. The default host builds the core, diagnostics and macros areas (macros over an empty fake); settings, workspaces and windows are built only when a host fixture has their section, and each has its own <area>-capabilities case",
   "host": "default",
   "steps": [
     {
@@ -37,7 +37,7 @@
                 "available": false
               },
               "macros": {
-                "available": false
+                "available": true
               },
               "devices": {
                 "available": false

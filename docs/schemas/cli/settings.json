@@ -1,0 +1,762 @@
+[
+  {
+    "path": [
+      "setting"
+    ],
+    "summary": "Look at and change Perch's settings",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings"
+      ]
+    ],
+    "description": "Every setting Perch has, by one key that is the same on the Mac and Windows (ring.diameter, keepAwake.lowBatteryPercent, device.dpi). Settings are shared by everything, or per device (device.* and the sections a mouse can keep its own copy of), or per computer (computer.*). Each setting has a tier: safe ones are plain looks and behaviour, guarded ones can move data off this computer, change what runs or write a device. Passwords, sync headers and the automation token are secrets: they are never shown or set here. The original ten names (scroll.direction, pointer.slowFactor and so on) still work as aliases."
+  },
+  {
+    "path": [
+      "setting",
+      "list"
+    ],
+    "summary": "List the settings",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "list"
+      ]
+    ],
+    "description": "Lists the settings of this platform with their type and tier. Add --values to show what each is now. --device shows a device's values for the settings it can have.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/settings",
+      "query": {
+        "prefix": "prefix",
+        "section": "section",
+        "scope": "scope",
+        "tier": "tier",
+        "platform": "platform",
+        "q": "search",
+        "device": "device",
+        "values": "values"
+      }
+    },
+    "options": [
+      {
+        "name": "prefix",
+        "type": "string",
+        "description": "Only keys that start with this"
+      },
+      {
+        "name": "section",
+        "type": "string",
+        "description": "Only this section, for example ring"
+      },
+      {
+        "name": "scope",
+        "type": "enum",
+        "enum": [
+          "global",
+          "computer",
+          "device"
+        ],
+        "description": "Only settings of this scope"
+      },
+      {
+        "name": "tier",
+        "type": "enum",
+        "enum": [
+          "safe",
+          "guarded",
+          "destructive"
+        ],
+        "description": "Only settings of this tier"
+      },
+      {
+        "name": "platform",
+        "type": "enum",
+        "enum": [
+          "mac",
+          "windows",
+          "all"
+        ],
+        "description": "Settings of this platform (default: this one)"
+      },
+      {
+        "name": "search",
+        "type": "string",
+        "description": "Only settings whose key, label or words contain this"
+      },
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      },
+      {
+        "name": "values",
+        "type": "bool",
+        "description": "Also show each current value"
+      }
+    ],
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "columns": [
+        {
+          "header": "KEY",
+          "path": "key",
+          "width": 40
+        },
+        {
+          "header": "TYPE",
+          "path": "type",
+          "width": 8
+        },
+        {
+          "header": "TIER",
+          "path": "tier",
+          "width": 9
+        },
+        {
+          "header": "VALUE",
+          "path": "value"
+        }
+      ],
+      "quietPath": "key"
+    },
+    "examples": [
+      {
+        "command": "perch setting list --section ring --values",
+        "description": "The cursor ring settings and their values"
+      },
+      {
+        "command": "perch setting list --search sound",
+        "description": "Find a setting by a word"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "describe"
+    ],
+    "summary": "Show a setting and what it is now",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "describe"
+      ]
+    ],
+    "description": "Shows the type, allowed values or range, default, scope, tier and words for a setting, and its current value (a secret shows only whether it is set).",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "ref",
+        "ref": "setting",
+        "description": "The setting, for example ring.diameter (perch setting list shows them all)"
+      }
+    ],
+    "options": [
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/settings/{key}",
+      "query": {
+        "device": "device"
+      }
+    },
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      8
+    ],
+    "examples": [
+      {
+        "command": "perch setting describe ring.diameter",
+        "description": "The range and value of the ring size"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "get"
+    ],
+    "summary": "Print the value of a setting",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "get"
+      ]
+    ],
+    "description": "Prints the value alone (true or false, a number, a word or #RRGGBB for a colour). A secret prints nothing: use describe to see whether it is set.",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "ref",
+        "ref": "setting",
+        "description": "The setting, for example ring.diameter (perch setting list shows them all)"
+      }
+    ],
+    "options": [
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/settings/{key}",
+      "query": {
+        "device": "device"
+      }
+    },
+    "output": {
+      "kind": "value"
+    },
+    "exitCodes": [
+      8
+    ],
+    "examples": [
+      {
+        "command": "perch setting get ring.diameter",
+        "description": "Prints 40"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "set"
+    ],
+    "summary": "Change a setting",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "set"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Changes one setting. The value is read by the setting's type: on, off, yes, no, 1 and 0 for an on/off setting, a number, one of the allowed words in any case, #RRGGBB (or #RRGGBBAA) for a colour, a comma separated list, and unset for a setting that can be unset. A value outside the range is refused, never trimmed. Each setting has its own tier; perch setting describe shows it. A setting that writes a device (device.dpi and others) runs in the background and prints a job.",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "ref",
+        "ref": "setting",
+        "description": "The setting, for example ring.diameter (perch setting list shows them all)"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "description": "The new value"
+      }
+    ],
+    "options": [
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      },
+      {
+        "name": "text",
+        "type": "bool",
+        "default": true,
+        "hidden": true,
+        "description": "Read the value as text by the setting's type"
+      }
+    ],
+    "request": {
+      "method": "PUT",
+      "route": "/v2/settings/{key}",
+      "query": {
+        "device": "device",
+        "coerce": "text"
+      },
+      "body": {
+        "value": "value"
+      }
+    },
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      5,
+      6,
+      8,
+      10
+    ],
+    "examples": [
+      {
+        "command": "perch setting set ring.diameter 64",
+        "description": "A bigger cursor ring"
+      },
+      {
+        "command": "perch setting set effects.freeze on --device istPro",
+        "description": "Give one mouse its own choice"
+      },
+      {
+        "command": "perch setting set keepAwake.defaultMinutes unset",
+        "description": "Back to until turned off"
+      }
+    ],
+    "async": true
+  },
+  {
+    "path": [
+      "setting",
+      "reset"
+    ],
+    "summary": "Put a setting back to its default",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "reset"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Puts one setting back to its default. For a setting a mouse can keep its own copy of, --device gives the mouse back the shared value.",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "ref",
+        "ref": "setting",
+        "description": "The setting, for example ring.diameter (perch setting list shows them all)"
+      }
+    ],
+    "options": [
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      }
+    ],
+    "request": {
+      "method": "DELETE",
+      "route": "/v2/settings/{key}",
+      "query": {
+        "device": "device"
+      }
+    },
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      6,
+      8
+    ],
+    "examples": [
+      {
+        "command": "perch setting reset ring.diameter",
+        "description": "The ring size as it came"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "reset-section"
+    ],
+    "summary": "Put a whole section back to its defaults",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "reset-section"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Puts every setting of a section (ring, keystrokes, gate...) back to its default. Secrets and the automation switches are left alone. For a mouse's own copy of a section, --device gives the mouse back the shared values.",
+    "positionals": [
+      {
+        "name": "section",
+        "type": "string",
+        "description": "The section, for example ring"
+      }
+    ],
+    "options": [
+      {
+        "name": "device",
+        "type": "ref",
+        "ref": "device",
+        "description": "The device, for a setting that is per device or that a device can override"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/settings:reset",
+      "body": {
+        "section": "section",
+        "device": "device"
+      }
+    },
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      6,
+      8
+    ],
+    "examples": [
+      {
+        "command": "perch setting reset-section ring --dry-run",
+        "description": "See what would change"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "reset-all"
+    ],
+    "summary": "Put every setting back to its default",
+    "tier": "destructive",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "reset-all"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Replaces every setting, button binding, workspace and macro with the defaults, as Reset everything in Perch Settings does, after saving a safety copy. Mac only for now.",
+    "options": [
+      {
+        "name": "all",
+        "type": "bool",
+        "default": true,
+        "hidden": true,
+        "description": "Everything"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/settings:reset",
+      "body": {
+        "all": "all"
+      }
+    },
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      7,
+      13
+    ],
+    "examples": [
+      {
+        "command": "perch setting reset-all --yes",
+        "description": "Start again from the defaults"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "validate"
+    ],
+    "summary": "Check a batch of changes without making them",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "validate"
+      ]
+    ],
+    "description": "Reads a JSON file {\"changes\": [{\"key\": ..., \"value\": ..., \"scope\": ...}]} and says, for each change, whether it would be accepted and what it would change. Nothing is written.",
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "The JSON file (- for standard input)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/settings:validate",
+      "bodyFromFile": "from-file"
+    },
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      2
+    ],
+    "examples": [
+      {
+        "command": "perch setting validate --from-file changes.json",
+        "description": "A dry run of a batch"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "apply"
+    ],
+    "summary": "Change several settings at once",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "apply"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Reads a JSON file {\"changes\": [...]} and applies every change or none: if one is not allowed nothing is changed. The whole batch is one undo step. Settings that write a device cannot be in a batch.",
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "The JSON file (- for standard input)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/settings:apply",
+      "bodyFromFile": "from-file"
+    },
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      2,
+      5,
+      6,
+      10
+    ],
+    "examples": [
+      {
+        "command": "perch setting apply --from-file changes.json --dry-run",
+        "description": "See what it would do"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "diff"
+    ],
+    "summary": "Show the settings that are not at their defaults",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "diff"
+      ]
+    ],
+    "description": "Lists every setting that differs from its default, with what each is and what the default is, including a mouse's own values.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/settings:diff"
+    },
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "columns": [
+        {
+          "header": "KEY",
+          "path": "key",
+          "width": 38
+        },
+        {
+          "header": "SCOPE",
+          "path": "scope.kind",
+          "width": 9
+        },
+        {
+          "header": "VALUE",
+          "path": "value",
+          "width": 20
+        },
+        {
+          "header": "DEFAULT",
+          "path": "default"
+        }
+      ],
+      "quietPath": "key"
+    }
+  },
+  {
+    "path": [
+      "setting",
+      "export"
+    ],
+    "summary": "Write the settings as a file",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "export"
+      ]
+    ],
+    "description": "Prints the settings as a Perch export file (JSON). Secrets are never included. Per-computer settings are left out unless you ask for the computer section. Redirect to save it.",
+    "options": [
+      {
+        "name": "section",
+        "type": "string",
+        "description": "Only these sections (a comma separated list)"
+      },
+      {
+        "name": "out",
+        "type": "path",
+        "description": "Write the export file here instead of printing it"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/settings:export",
+      "query": {
+        "section": "section"
+      }
+    },
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      8
+    ],
+    "examples": [
+      {
+        "command": "perch setting export --section ring > ring.json",
+        "description": "Save the ring settings"
+      }
+    ]
+  },
+  {
+    "path": [
+      "setting",
+      "import"
+    ],
+    "summary": "Read settings from a file",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "settings",
+    "aliases": [
+      [
+        "settings",
+        "import"
+      ]
+    ],
+    "dryRun": true,
+    "description": "Reads a Perch settings export. By default it only fills in settings that are still at their defaults and leaves the rest. With --on-conflict replace it also overwrites settings you have changed, which needs --yes. A bad item is reported and the others still import.",
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "The export file (- for standard input)"
+      },
+      {
+        "name": "on-conflict",
+        "type": "enum",
+        "enum": [
+          "skip",
+          "replace"
+        ],
+        "default": "skip",
+        "description": "What to do with a setting that is not at its default"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/settings:import",
+      "body": {
+        "file": "@from-file",
+        "onConflict": "on-conflict"
+      }
+    },
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      2,
+      5,
+      13
+    ],
+    "examples": [
+      {
+        "command": "perch setting import --from-file ring.json --dry-run",
+        "description": "See what it would do"
+      }
+    ]
+  }
+]

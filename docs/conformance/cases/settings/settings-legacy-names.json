@@ -1,0 +1,313 @@
+{
+  "id": "settings-legacy-names",
+  "kind": "router",
+  "area": "settings",
+  "description": "The ten original keys are aliases of canonical keys, with their old value spellings",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "scroll.direction",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/scroll.direction",
+        "body": {
+          "value": "natural"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "sharedWheel.scrollDirection",
+            "previous": null,
+            "value": "natural"
+          }
+        }
+      }
+    },
+    {
+      "name": "system means follow the system",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/scroll.direction",
+        "body": {
+          "value": "system"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "followSystem"
+          }
+        }
+      }
+    },
+    {
+      "name": "scroll.smooth",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/scroll.smooth",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "sharedWheel.smoothScroll.enabled",
+            "previous": false,
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "name": "pointer.slowFactor",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/pointer.slowFactor",
+        "body": {
+          "value": 0.5
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "pointerSpeed.factor",
+            "previous": 0.3,
+            "value": 0.5
+          }
+        }
+      }
+    },
+    {
+      "name": "keep-awake.allowScreenSaver",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keep-awake.allowScreenSaver",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keepAwake.allowScreenSaver",
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "name": "focus-dim.mode",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/focus-dim.mode",
+        "body": {
+          "value": "allWindows"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "desktop.dimMode",
+            "value": "allWindowsOfActiveApp"
+          }
+        }
+      }
+    },
+    {
+      "name": "focus-dim.strength",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/focus-dim.strength",
+        "body": {
+          "value": 0.7
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "desktop.dimStrength",
+            "previous": 0.55,
+            "value": 0.7
+          }
+        }
+      }
+    },
+    {
+      "name": "keystrokes.showKeys is its own name",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.showKeys",
+        "body": {
+          "value": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keystrokes.showKeys",
+            "previous": true,
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "name": "keystrokes.sound",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.sound",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keystrokes.soundEnabled",
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "name": "keystrokes.volume",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.volume",
+        "body": {
+          "value": 0.8
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keystrokes.soundVolume",
+            "previous": 0.6,
+            "value": 0.8
+          }
+        }
+      }
+    },
+    {
+      "name": "keystrokes.returnBell",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/keystrokes.returnBell",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keystrokes.returnBell",
+            "value": true
+          }
+        }
+      }
+    },
+    {
+      "name": "the old range is inside the new one",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/focus-dim.strength",
+        "body": {
+          "value": 1
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "out-of-range",
+                  "path": "value",
+                  "min": 0.1,
+                  "max": 0.95
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a legacy name in a batch",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:validate",
+        "body": {
+          "changes": [
+            {
+              "key": "pointer.slowFactor",
+              "value": 0.2
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "valid": true,
+            "results": [
+              {
+                "key": "pointerSpeed.factor",
+                "ok": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "and in the list filter",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings?q=pointer.slowFactor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "key": "pointerSpeed.factor"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+{
+  "id": "import-redacted",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Items with redacted fields are refused unless allowRedacted; replace never overwrites a field with a redacted one",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "redacted fields are refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000002",
+                    "appName": "Mail",
+                    "mac": {
+                      "bundleID": "com.apple.mail"
+                    },
+                    "titleContains": null,
+                    "_redacted": [
+                      "titleContains"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.items[1]",
+                  "code": "redacted"
+                }
+              ]
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "also in a dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000002",
+                    "appName": "Mail",
+                    "mac": {
+                      "bundleID": "com.apple.mail"
+                    },
+                    "titleContains": null,
+                    "_redacted": [
+                      "titleContains"
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "allowRedacted with replace never overwrites a field with a redacted one",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000002",
+                    "appName": "Mail",
+                    "mac": {
+                      "bundleID": "com.apple.mail"
+                    },
+                    "titleContains": null,
+                    "_redacted": [
+                      "titleContains"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "replace",
+          "allowRedacted": true,
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the title rule is still there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "itemCount": 1,
+            "items": [
+              {
+                "appName": "Mail",
+                "titleContains": "Inbox",
+                "_redacted": "$absent"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "allowRedacted for a new workspace imports it empty",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Fresh",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000002",
+                    "appName": "Mail",
+                    "mac": {
+                      "bundleID": "com.apple.mail"
+                    },
+                    "titleContains": null,
+                    "_redacted": [
+                      "titleContains"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          "allowRedacted": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the field came in empty",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Fresh"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "titleContains": "$absent",
+                "_redacted": "$absent"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -114,7 +114,7 @@ public class AutomationV2CliConformanceTests
             var input = new StringReader(stdin ?? "");
             var options = new AutomationCliOptions(dir, ProcessAlive: _ => state != "stale", Interactive: () => tty?["stdin"]?.GetValue<bool>() == true && tty["stderr"]?.GetValue<bool>() == true,
                 StderrIsTty: () => tty?["stderr"]?.GetValue<bool>() == true, ReadLine: input.ReadLine, Env: n => env.TryGetValue(n, out var v) ? v : null,
-                ToolVersion: fixture["toolVersion"]?.GetValue<string>() ?? "9.9.9", ReadStdin: input.ReadToEnd);
+                ToolVersion: fixture["toolVersion"]?.GetValue<string>() ?? "9.9.9", ReadStdin: input.ReadToEnd, WriteFile: (_, _) => { });
             var handler = new Scripted(expect["calls"] as JsonArray ?? new JsonArray());
             var o = new StringWriter(); var e = new StringWriter();
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));

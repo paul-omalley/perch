@@ -1,0 +1,35 @@
+{
+  "id": "macros-run-permission",
+  "kind": "router",
+  "area": "macros",
+  "description": "A missing OS permission is permission-denied with the pane to open",
+  "host": "macros",
+  "hostPatch": {
+    "macros": {
+      "runMode": "permission"
+    }
+  },
+  "steps": [
+    {
+      "name": "no accessibility",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "details": {
+              "permission": "accessibility",
+              "pane": "macos:Privacy_Accessibility"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,807 @@
+{
+  "id": "settings-diff-export-import",
+  "kind": "router",
+  "area": "settings",
+  "description": "diff, export and import of settings: secrets never leave, conflicts follow onConflict, replace is destructive",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "diff",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings:diff"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "count": 5,
+            "items": [
+              {
+                "key": "computer.sync.folder",
+                "scope": {
+                  "kind": "computer"
+                },
+                "value": "https://sync.example.com/perch",
+                "default": ""
+              },
+              {
+                "key": "device.dpi",
+                "scope": {
+                  "kind": "device",
+                  "device": "istPro"
+                },
+                "value": 1600,
+                "default": null
+              },
+              {
+                "key": "effects.freeze",
+                "scope": {
+                  "kind": "device",
+                  "device": "istPro"
+                },
+                "value": true,
+                "default": false
+              },
+              {
+                "key": "keepAwake.lowBatteryPercent",
+                "value": 30,
+                "default": 20
+              },
+              {
+                "key": "ring.diameter",
+                "value": 52,
+                "default": 40
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the slash spelling",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/diff"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "count": 5
+          }
+        }
+      }
+    },
+    {
+      "name": "export a section",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings:export?section=ring"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "exportedAt": "$iso8601",
+            "redacted": true,
+            "containsSensitive": false,
+            "source": {
+              "app": "Perch",
+              "version": "2.8.8",
+              "platform": "mac",
+              "apiVersion": "2.0"
+            },
+            "items": [
+              "$prefix",
+              {
+                "key": "ring.alwaysOn",
+                "value": false,
+                "scope": {
+                  "kind": "global"
+                }
+              },
+              {
+                "key": "ring.attention",
+                "value": "never"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown section",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings:export?section=nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "section"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "per-computer settings are only exported when asked for",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings:export?section=computer"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "key": "computer.appearance.hapticFeedback",
+                "scope": {
+                  "kind": "computer"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "export has no secrets",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings:export?section=computer"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "redacted": true
+          }
+        }
+      }
+    },
+    {
+      "name": "import a dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 70
+              },
+              {
+                "key": "ring.opacity",
+                "value": 0.5
+              },
+              {
+                "key": "nope.key",
+                "value": 1
+              },
+              {
+                "key": "computer.sync.password",
+                "value": "x"
+              },
+              {
+                "key": "computer.appearance.trayPicture",
+                "value": "bird"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "summary": {
+              "create": 1,
+              "skip": 2,
+              "replace": 0,
+              "rename": 0,
+              "invalid": 2
+            },
+            "plan": [
+              {
+                "item": {
+                  "id": "ring.diameter"
+                },
+                "action": "skip",
+                "from": 52,
+                "to": 70
+              },
+              {
+                "item": {
+                  "id": "ring.opacity"
+                },
+                "action": "create",
+                "from": 0.95,
+                "to": 0.5
+              },
+              {
+                "item": {
+                  "id": "nope.key"
+                },
+                "action": "skip",
+                "problems": [
+                  "$string"
+                ]
+              },
+              {
+                "item": {
+                  "id": "computer.sync.password"
+                },
+                "action": "skip",
+                "problems": [
+                  "$string"
+                ]
+              },
+              {
+                "item": {
+                  "id": "computer.appearance.trayPicture"
+                },
+                "action": "skip",
+                "noTargetHere": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run changed nothing",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.opacity"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 0.95
+          }
+        }
+      }
+    },
+    {
+      "name": "import with skip creates only",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 70
+              },
+              {
+                "key": "ring.opacity",
+                "value": 0.5
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1,
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0
+            }
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "ring.opacity"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the conflict was left alone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 52
+          }
+        }
+      }
+    },
+    {
+      "name": "an item at the value it has is skipped as unchanged",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 52
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "plan": [
+              {
+                "action": "skip",
+                "unchanged": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "replace overwrites, so it needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 70
+              }
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Replaces 1 setting that is not at its default."
+              ],
+              "plan": {
+                "replace": 1,
+                "create": 0
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "replace with confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.diameter",
+                "value": 70
+              }
+            ]
+          },
+          "onConflict": "replace",
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1,
+            "undo": "/test/safety/config-before-import.json",
+            "summary": {
+              "replace": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "replace of nothing that exists is only guarded",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.glow",
+                "value": 5
+              }
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1,
+            "summary": {
+              "create": 1,
+              "replace": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may not import",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.glow",
+                "value": 6
+              }
+            ]
+          }
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "items are tolerant: a bad one is reported and the rest import",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "ring.shape",
+                "value": "hexagon"
+              },
+              {
+                "key": "ring.thickness",
+                "value": 6
+              },
+              {
+                "nonsense": true
+              },
+              {
+                "key": "ring.style",
+                "value": "dashed",
+                "extra": "kept"
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 2,
+            "summary": {
+              "create": 2,
+              "invalid": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-device value in the file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "device.dpi",
+                "value": 800,
+                "scope": {
+                  "kind": "device",
+                  "device": "trackpad"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "invalid": 1
+            },
+            "plan": [
+              {
+                "problems": [
+                  "$contains:writes the device"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a device that does not exist here is an invalid item",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": [
+              {
+                "key": "effects.freeze",
+                "value": true,
+                "scope": {
+                  "kind": "device",
+                  "device": "ghost"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "invalid": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not an export file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "something"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed"
+          }
+        }
+      }
+    },
+    {
+      "name": "another kind of export",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed"
+          }
+        }
+      }
+    },
+    {
+      "name": "no file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "onConflict": "skip"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "missing-member"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a setting has one name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": []
+          },
+          "onConflict": "rename"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "onConflict"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad onConflict",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": []
+          },
+          "onConflict": "merge"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "onConflict"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty file imports nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "settings",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 0,
+            "summary": {
+              "create": 0
+            }
+          }
+        }
+      }
+    }
+  ]
+}

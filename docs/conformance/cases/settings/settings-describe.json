@@ -1,0 +1,477 @@
+{
+  "id": "settings-describe",
+  "kind": "router",
+  "area": "settings",
+  "description": "GET /v2/settings/{key}: descriptor and current value, aliases, secrets, scopes and platforms",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "a global key",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "ring.diameter",
+            "value": 52,
+            "default": 40,
+            "isDefault": false,
+            "scope": {
+              "kind": "global"
+            },
+            "descriptor": {
+              "key": "ring.diameter",
+              "section": "ring",
+              "type": "number",
+              "min": 16,
+              "max": 400,
+              "step": 1,
+              "unit": "pt",
+              "tier": "safe",
+              "title": "Ring size",
+              "description": "$string",
+              "platforms": [
+                "mac",
+                "windows"
+              ]
+            }
+          },
+          "meta": {
+            "matched": "id",
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "a key at its default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.opacity"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 0.95,
+            "isDefault": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a colour is a hex string",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.color"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "#FFC71A",
+            "default": "#FFC71A"
+          }
+        }
+      }
+    },
+    {
+      "name": "a legacy name",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/pointer.slowFactor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "pointerSpeed.factor",
+            "value": 0.3,
+            "descriptor": {
+              "aliases": [
+                "pointer.slowFactor"
+              ]
+            }
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "the key can be in any case",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/RING.Diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "ring.diameter"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown key",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameterr"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "setting",
+              "ref": "ring.diameterr"
+            },
+            "hint": "$contains:ring.diameter"
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret says only whether it is set",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.sync.password"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "computer.sync.password",
+            "isSet": true,
+            "value": "$absent",
+            "default": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret that is not set",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.backup.passphrase"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "isSet": false,
+            "value": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "a read-only key can be read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.automation.links"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": true,
+            "descriptor": {
+              "readOnly": true,
+              "tier": "guarded"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-computer key",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.sync.folder"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "https://sync.example.com/perch",
+            "scope": {
+              "kind": "computer"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a key of the other platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.appearance.trayPicture"
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "computer.appearance.trayPicture"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-device key asks for a device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/device.dpi"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "device.dpi",
+            "default": null,
+            "value": "$absent",
+            "scope": {
+              "kind": "device"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "with a device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/device.dpi?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 1600,
+            "isDefault": false,
+            "scope": {
+              "kind": "device",
+              "device": "istPro"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device with no value",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/device.dpi?device=trackpad"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": null,
+            "isDefault": true
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/device.dpi?device=nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "device",
+              "ref": "nope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device that has its own copy",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.freeze?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": true,
+            "scope": {
+              "kind": "device",
+              "device": "istPro",
+              "inherited": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device that follows the shared value",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.freeze?device=trackpad"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": false,
+            "scope": {
+              "kind": "device",
+              "device": "trackpad",
+              "inherited": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the shared value of a key a device can override",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.freeze"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": false,
+            "scope": {
+              "kind": "global"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device for a shared-only key",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter?device=istPro"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "there is no per-app scope",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter?app=com.apple.Safari"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope",
+              "member": "app"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a nullable key that is unset",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/keepAwake.defaultMinutes"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": null,
+            "default": null,
+            "isDefault": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.selected"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": [
+              "vignette",
+              "magnifier"
+            ],
+            "isDefault": true
+          }
+        }
+      }
+    },
+    {
+      "name": "the other platform key is described with a mac fixture only for this platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.appearance.menuBarIcon"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "bird",
+            "scope": {
+              "kind": "computer"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

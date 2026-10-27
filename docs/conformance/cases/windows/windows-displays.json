@@ -1,0 +1,256 @@
+{
+  "id": "windows-displays",
+  "kind": "router",
+  "area": "windows",
+  "description": "Displays have a stable id, a number for people, frames in points, the usable area, pixels, scale and the windows on them",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                "index": 1,
+                "name": "Built-in Retina Display",
+                "main": true,
+                "scale": 2,
+                "frame": {
+                  "x": 0,
+                  "y": 0,
+                  "w": 1512,
+                  "h": 982
+                },
+                "usable": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 1512,
+                  "h": 957
+                },
+                "pixels": {
+                  "w": 3024,
+                  "h": 1964
+                },
+                "windows": [
+                  "w101",
+                  "w102"
+                ]
+              },
+              {
+                "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+                "index": 2,
+                "name": "DELL U2720Q",
+                "main": false,
+                "scale": 1,
+                "frame": {
+                  "x": 1512,
+                  "y": 0,
+                  "w": 2560,
+                  "h": 1440
+                },
+                "usable": {
+                  "x": 1512,
+                  "y": 0,
+                  "w": 2560,
+                  "h": 1415
+                },
+                "pixels": {
+                  "w": 2560,
+                  "h": 1440
+                },
+                "windows": [
+                  "w103",
+                  "w104",
+                  "w107",
+                  "w108"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by number",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+            "index": 2
+          },
+          "meta": {
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "main",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/main"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+          }
+        }
+      }
+    },
+    {
+      "name": "primary",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/Primary"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+          }
+        }
+      }
+    },
+    {
+      "name": "by id, upper case",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/5A1F0C9E-7B3D-4E21-8C64-2F9D1B0A7E55"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "index": 2
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "by exact name",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/dell%20u2720q"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "by name prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/Built"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+          },
+          "meta": {
+            "matched": "prefix"
+          }
+        }
+      }
+    },
+    {
+      "name": "a name that only contains the text",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/Retina"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "hint": "$contains:--fuzzy"
+          }
+        }
+      }
+    },
+    {
+      "name": "with fuzzy",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/Retina?fuzzy=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+          },
+          "meta": {
+            "matched": "contains"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such number",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays/3"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "message": "$contains:There are 2"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/displays",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "index": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

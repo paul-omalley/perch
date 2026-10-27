@@ -375,8 +375,9 @@ public class RouterRevisionAndJobTests
         Assert.Equal("busy", V2Fixture.Code(busyBody));
         Assert.Equal(id, busyBody!["error"]!["details"]!["jobId"]!.GetValue<string>());
 
+        await f.Module.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));      // the job runs on the thread pool: it is "accepted" until its work begins, and the list below filters on "running"
         var (_, show) = await f.Call("GET", "/v2/jobs/" + id);
-        Assert.Contains(show!["data"]!["state"]!.GetValue<string>(), new[] { "running", "accepted" });
+        Assert.Equal("running", show!["data"]!["state"]!.GetValue<string>());
         var (_, list) = await f.Call("GET", "/v2/jobs?state=running");
         Assert.Contains(list!["data"]!["items"]!.AsArray(), j => j!["jobId"]!.GetValue<string>() == id);
 

@@ -1,0 +1,175 @@
+{
+  "id": "macros-run-job",
+  "kind": "router",
+  "area": "macros",
+  "description": "Run is a job: it finishes with a result, can be waited on, and shows in the job list",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "a short macro finishes inside the wait",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "$jobid",
+            "kind": "macro.run",
+            "state": "succeeded",
+            "target": {
+              "kind": "macro",
+              "id": "9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04",
+              "name": "Mornings, quiet"
+            },
+            "result": {
+              "status": "ok",
+              "macro": {
+                "id": "9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04",
+                "name": "Mornings, quiet"
+              },
+              "state": "finished",
+              "runs": 1,
+              "steps": 1,
+              "durationMs": 20
+            }
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "without a wait the reply is the job (202), even if it is over already",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/Sign%20off/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "j_00000000000000000000000000000002",
+            "kind": "macro.run",
+            "state": "succeeded"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "the job is listed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs?kind=macro.run"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "jobId": "j_00000000000000000000000000000002"
+              },
+              {
+                "jobId": "j_00000000000000000000000000000001"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run says whether it could run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02/run?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "canRun": true,
+            "reasons": [],
+            "stepCount": 7,
+            "mode": "repeatCount",
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing to play is refused before a job starts",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/c1c1c1c1-0000-4000-8000-000000000005/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "steps",
+                  "code": "nothing-to-play"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "only guarded for a link without the switch",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a body member is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {
+          "loud": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

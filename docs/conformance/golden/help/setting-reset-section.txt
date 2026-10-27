@@ -1,0 +1,36 @@
+perch setting reset-section: Put a whole section back to its defaults
+
+Usage:
+  perch setting reset-section [options] <section>
+
+Puts every setting of a section (ring, keystrokes, gate...) back to its default.
+Secrets and the automation switches are left alone. For a mouse's own copy of a
+section, --device gives the mouse back the shared values.
+
+[guarded]
+
+Arguments:
+  <section>  The section, for example ring
+
+Options:
+      --device <ref>  The device, for a setting that is per device or that a
+                      device can override
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting reset-section ring --dry-run
+      See what would change
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

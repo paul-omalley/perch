@@ -10,7 +10,7 @@ public enum DiagnosticsChecks {
          macOnly("win.elevation", "Elevation"), macOnly("win.logiOptions", "Logi Options+"), macOnly("win.mouseAssistant", "ELECOM Mouse Assistant"),
          config, count("display.count", "Displays", one: "display", many: "displays", none: "No display found.") { $0.displayCount() },
          count("device.connected", "Devices", one: "device connected", many: "devices connected", none: "No device Perch knows is connected.") { $0.connectedDeviceCount() },
-         DoctorCheck("settings.registry") { _ in DoctorResult("settings.registry", .skip, "Settings registry", message: "The settings area is not built yet.") },
+         DoctorCheck("settings.registry") { _ in SettingsModule.registryCheck() },
          staleFile]
     }
 

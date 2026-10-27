@@ -89,16 +89,29 @@ public class AutomationV2ConformanceTests
         private readonly string token;
         private readonly int port;
         private int requests, jobs;
+        private readonly FakeWorkspacesHost? workspaces;
 
         public Run(JsonObject? f)
         {
             var fx = new Fixture(f);
             token = fx.Token; port = fx.Port;
             Clock = new FixedClock(fx.Start);
-            Runtime = V2Runtime.Create(fx.Host, fx.TestModule ? AutomationModules.All().Append(new ConformanceModule(fx)).ToList() : null, Clock, TimeSpan.Zero, null,
+            var modules = Modules(fx);
+            workspaces = WorkspacesConformance.Attach(f, modules, fx.Host);                           // the workspaces area: a fake host built from the fixture's "workspaces" section (V2/FakeWorkspacesHost.cs)
+            Runtime = V2Runtime.Create(fx.Host, modules, Clock, TimeSpan.Zero, null,
                 () => "r_" + Interlocked.Increment(ref requests).ToString("x12"), () => Interlocked.Increment(ref jobs).ToString("x32"),
                 fx.Epoch, fx.Epoch, null, fx.RevisionStart, fx.EventsRetained, fx.BodyLimit, fx.V1BodyLimit);
             Runtime.Bind(() => token, () => port);
+            workspaces?.Bind(Runtime);
+            if (fx.Host.Service<IMacrosHost>() is FakeMacrosHost fakeMacros) fakeMacros.OnChange = () => Runtime.Revision.Bump();      // a write the app makes bumps the config revision
+        }
+
+        private static List<IAutomationModule> Modules(Fixture fx)
+        {
+            var settings = fx.Raw["settings"] as JsonObject;
+            var all = FakeWindowsHost.Bind(AutomationModules.All(), fx.Raw).Select(m => m is SettingsModule && settings != null ? new SettingsModule(new FakeSettingsHost(settings)) : m).ToList();
+            if (fx.TestModule) all.Add(new ConformanceModule(fx));
+            return all;
         }
 
         public async Task Step(JsonObject req, JsonObject expect, string where, ITestOutputHelper? log = null)
@@ -203,12 +216,15 @@ public class AutomationV2ConformanceTests
             f = fixture;
             var sw = f["switches"] as JsonObject;
             Switches = new AutomationSwitches(sw?["enabled"]?.GetValue<bool>() ?? true, sw?["links"]?.GetValue<bool>() ?? true, sw?["linksAny"]?.GetValue<bool>() ?? false);
+            MacrosConformance.Attach(Services, f);
         }
 
         public string Platform => f["platform"]?.GetValue<string>() ?? "windows";
         public string AppVersion => f["version"]?.GetValue<string>() ?? "9.9.9";
         public AutomationSwitches Switches { get; }
-        public T? Service<T>() where T : class => null;
+        /// <summary>The area services the fixture gives the modules (one line per area: the fake host of its <c>macros</c> or <c>workspaces</c> member, and so on).</summary>
+        public readonly Dictionary<Type, object> Services = new();
+        public T? Service<T>() where T : class => Services.TryGetValue(typeof(T), out var s) ? (T)s : null;
 
         public PlatformFacts Facts()
         {

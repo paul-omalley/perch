@@ -1,0 +1,50 @@
+perch window tile: Put a window at any named layout
+
+Usage:
+  perch window tile [options] <layout>
+
+Puts a window at one of the named layouts (perch window layouts lists them),
+optionally on another display. Same as the snap, move and resize words, with
+every layout in one place. With no --app, --window or --display it acts on the
+front window, which in a terminal is the terminal itself.
+
+[guarded]
+
+Arguments:
+  <layout>  A layout name One of: left-half, right-half, centre-half, top-half,
+            bottom-half, top-left, top-right, bottom-left, bottom-right,
+            first-third, centre-third, last-third, first-two-thirds,
+            centre-two-thirds, last-two-thirds, maximise, almost-maximise,
+            maximise-height, centre, make-smaller, make-larger, move-left,
+            move-right, move-up, move-down, next-display, previous-display,
+            restore-window.
+
+Options:
+      --app <text>         The app (bundle id, exe name or name): its front
+                           window
+      --window <text>      A window id such as w4182 (perch window list), or
+                           part of a title
+      --title <text>       Narrow to windows whose title contains this
+      --display <text>     Use the front window on this display (main, a number,
+                           an id or a name)
+      --to-display <text>  Work the layout out on this display (the window moves
+                           there)
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch window tile top-right --app Mail
+      Mail's front window, top right quarter
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

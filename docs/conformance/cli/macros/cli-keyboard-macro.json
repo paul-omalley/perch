@@ -1,0 +1,235 @@
+{
+  "id": "cli-keyboard-macro",
+  "kind": "cli",
+  "area": "macros",
+  "description": "keyboard macros can be read and exported; set and import say they are not available and exit 7",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "show",
+      "argv": [
+        "keyboard",
+        "macro",
+        "show",
+        "Alice",
+        "0"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards/Alice/macros/0",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "slot": 0,
+                  "empty": false,
+                  "actions": [
+                    {
+                      "type": "text",
+                      "text": "hunter2"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:slot: +0"
+      }
+    },
+    {
+      "name": "export",
+      "argv": [
+        "keyboard",
+        "macro",
+        "export",
+        "Alice",
+        "--slots",
+        "0,1",
+        "--out",
+        "kb.json"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards/Alice/macros:export?slots=0,1",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "format": "perch.export",
+                  "kind": "keyboard-macros",
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Wrote kb.json\n"
+      }
+    },
+    {
+      "name": "set is not available",
+      "argv": [
+        "keyboard",
+        "macro",
+        "set",
+        "Alice",
+        "2"
+      ],
+      "expect": {
+        "exit": 7,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/keyboards/Alice/macros/2",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "Keyboard macros are read-only through the API in this release. Edit them in the Perch app, under Keyboards, Macros.",
+                  "details": {
+                    "feature": "keyboardMacroWrite"
+                  },
+                  "hint": "Open Perch, then Keyboards, Macros."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: Keyboard macros are read-only through the API in this release. Edit them in the Perch app, under Keyboards, Macros.\nhint: Open Perch, then Keyboards, Macros.\n"
+      }
+    },
+    {
+      "name": "import is not available",
+      "argv": [
+        "keyboard",
+        "macro",
+        "import",
+        "Alice",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 7,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/keyboards/Alice/macros:import",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "Keyboard macros are read-only through the API in this release. Edit them in the Perch app, under Keyboards, Macros."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:^perch: Keyboard macros are read-only"
+      },
+      "stdin": "{\"format\":\"perch.export\",\"kind\":\"keyboard-macros\",\"items\":[]}"
+    }
+  ]
+}

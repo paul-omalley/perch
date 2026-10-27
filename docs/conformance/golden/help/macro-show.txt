@@ -1,0 +1,29 @@
+perch macro show: Show a macro and every step
+
+Usage:
+  perch macro show [options] <ref>...
+
+Prints one macro with its mode, timing, every step (type and parameters) and
+anything worth a warning. Use --json for the steps as a readable document. Text
+steps are shown in full: they can hold private text.
+
+Arguments:
+  <ref>...  The macro's id or name
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro show "Sign off" --json
+      The macro and its steps as JSON
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

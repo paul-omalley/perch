@@ -1,0 +1,271 @@
+{
+  "id": "macros-list-show",
+  "kind": "router",
+  "area": "macros",
+  "description": "Macros list sorted by name, show by id, name and prefix, with every step and the lookup rule",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+                "name": "Morning loop",
+                "mode": "toggle",
+                "stepCount": 1,
+                "bindingCount": 2,
+                "running": false,
+                "containsSensitive": false
+              },
+              {
+                "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+                "name": "Morning setup",
+                "mode": "repeatCount",
+                "stepCount": 7,
+                "bindingCount": 0,
+                "running": false,
+                "containsSensitive": true
+              },
+              {
+                "id": "9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04",
+                "name": "Mornings, quiet",
+                "mode": "once",
+                "stepCount": 1,
+                "bindingCount": 0,
+                "running": false,
+                "containsSensitive": false
+              },
+              {
+                "id": "c1c1c1c1-0000-4000-8000-000000000005",
+                "name": "Odd one",
+                "mode": "once",
+                "stepCount": 1,
+                "bindingCount": 0,
+                "running": false,
+                "containsSensitive": false
+              },
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "once",
+                "stepCount": 2,
+                "bindingCount": 1,
+                "running": false,
+                "containsSensitive": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "list one page",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros?limit=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "name": "Morning loop"
+              },
+              {
+                "name": "Morning setup"
+              }
+            ],
+            "next": "2"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by name with every step",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Sign%20off"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+            "name": "Sign off",
+            "mode": "once",
+            "gapMs": 0,
+            "ifRunning": "ignore",
+            "steps": [
+              {
+                "type": "text",
+                "text": "Cheers, Paul"
+              },
+              {
+                "type": "key",
+                "usage": 40,
+                "action": "tap"
+              }
+            ],
+            "bindingCount": 1,
+            "running": false,
+            "containsSensitive": true,
+            "problems": []
+          },
+          "meta": {
+            "matched": "name",
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by id (any case)",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/5B0B0D4E-0C1A-4D7E-9A77-6B4F0F9A2C11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Sign off"
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Morning%20s"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+            "repeatCount": 3,
+            "steps": [
+              "$prefix",
+              {
+                "type": "key",
+                "usage": 224,
+                "action": "down"
+              }
+            ]
+          },
+          "meta": {
+            "matched": "prefix"
+          }
+        }
+      }
+    },
+    {
+      "name": "an ambiguous prefix lists the candidates",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Mor"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "macro",
+              "ref": "Mor",
+              "candidates": [
+                {
+                  "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+                  "name": "Morning loop"
+                },
+                {
+                  "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+                  "name": "Morning setup"
+                },
+                {
+                  "id": "9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04",
+                  "name": "Mornings, quiet"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not found",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "macro",
+              "ref": "Nothing"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a macro this version does not understand says so",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/c1c1c1c1-0000-4000-8000-000000000005"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "problems": [
+              "1 step is not understood by this version of Perch. It is kept, and skipped when the macro plays.",
+              "None of the steps can play, so this macro does nothing."
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong method",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/macros"
+      },
+      "expect": {
+        "status": 405,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

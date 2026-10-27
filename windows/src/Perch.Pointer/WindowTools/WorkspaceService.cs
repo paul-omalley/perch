@@ -139,15 +139,44 @@ internal sealed class WorkspaceService
 
     // ---- running
 
+    /// <summary>What a caller outside the app (the automation API's run job) can watch and steer while a run goes. The app's own Run buttons pass none.</summary>
+    internal sealed class RunObserver
+    {
+        /// <summary>Asked before each item and while waiting for a window. A cancel never undoes what was done: apps already opened stay open.</summary>
+        public Func<bool> ShouldCancel { get; init; } = () => false;
+        public Action<int> Begin { get; init; } = _ => { };
+        public Action<int, string> Step { get; init; } = (_, _) => { };
+        public Action<int, StepResult> Item { get; init; } = (_, _) => { };
+        public Action End { get; init; } = () => { };
+        public Action<string> Fail { get; init; } = _ => { };
+    }
+
+    private volatile bool cancelRequested;
+    private volatile int stepAt, stepOf;
+    private volatile string? stepLabel;
+
+    /// <summary>Asks the run in progress to stop before its next item (the Run buttons and the API's job both honour it).</summary>
+    public void RequestCancel() => cancelRequested = true;
+
+    /// <summary>The step the run in progress has reached, for the automation API's status.</summary>
+    public (int Step, int Of, string? Label)? StepNow => IsRunning && stepOf > 0 ? (stepAt, stepOf, stepLabel) : null;
+
+    /// <summary>The id of the workspace being run, or null.</summary>
+    public string? RunningId { get; private set; }
+
     /// <summary>Start a workspace in the background. Returns an error to show, or null when it has started.</summary>
-    public string? Start(Workspace workspace)
+    public string? Start(Workspace workspace) => Start(workspace, null);
+
+    internal string? Start(Workspace workspace, RunObserver? observer)
     {
         if (Interlocked.CompareExchange(ref running, 1, 0) != 0) return $"The workspace {RunningName} is still running.";
         var copy = workspace.Clone();
         RunningName = copy.Name;
+        RunningId = copy.Id;
+        cancelRequested = false; stepAt = 0; stepOf = 0; stepLabel = null;
         Log.Info("Workspace run started");
         Changed?.Invoke();
-        Task.Run(() => RunCore(copy));
+        Task.Run(() => RunCore(copy, observer));
         return null;
     }
 
@@ -155,56 +184,66 @@ internal sealed class WorkspaceService
 
     private static bool Usable(OpenWindow w) => WorkspaceCapture.Matchable(w.Facts, w.Frame);
 
-    private void RunCore(Workspace workspace)
+    private void RunCore(Workspace workspace, RunObserver? observer)
     {
         var result = new WorkspaceResult();
+        var stop = new Func<bool>(() => cancelRequested || (observer?.ShouldCancel() ?? false));
+        var planned = 0;
         try
         {
-            if (workspace.Items.Count == 0) { Hud($"{workspace.Name} has no apps yet.", 3); return; }
+            if (workspace.Items.Count == 0) { Hud($"{workspace.Name} has no apps yet.", 3); observer?.Begin(0); observer?.End(); return; }
             Hud("Workspace: " + workspace.Name);
             var displays = WindowNative.Displays();
             var windows = WindowNative.OpenWindows().Where(Usable).Select(w => w.Facts).ToList();
             var steps = WorkspacePlan.Build(workspace, windows, displays, File.Exists);
+            planned = steps.Count;
+            stepOf = steps.Count;
             var claimed = new HashSet<long>(steps.Where(s => s.Kind == StepKind.Move).Select(s => s.Window!.Handle));
-            foreach (var step in steps)
+            observer?.Begin(steps.Count);
+            for (var n = 0; n < steps.Count; n++)
             {
+                var step = steps[n];
+                if (stop()) break;
                 var name = step.Item.DisplayName;
+                stepAt = n + 1; stepLabel = name;
+                observer?.Step(n, name);
+                StepResult r;
                 try
                 {
-                    switch (step.Kind)
+                    r = step.Kind switch
                     {
-                        case StepKind.Skip:
-                            result.Add(new StepResult(name, StepOutcome.Skipped, step.Reason));
-                            break;
-                        case StepKind.Move:
-                            result.Add(Move(step, step.Window!.Handle, launched: false));
-                            break;
-                        default:
-                            result.Add(LaunchAndMove(step, claimed));
-                            break;
-                    }
+                        StepKind.Skip => new StepResult(name, StepOutcome.Skipped, step.Reason, step.Code, Handle: step.Window?.Handle),
+                        StepKind.Move => Move(step, step.Window!.Handle, launched: false),
+                        _ => LaunchAndMove(step, claimed, stop),
+                    };
                 }
                 catch (Exception e)
                 {
                     Log.Error($"Workspace step failed for {name}", e);
-                    result.Add(new StepResult(name, StepOutcome.Skipped, $"{name} could not be placed"));
+                    r = new StepResult(name, StepOutcome.Skipped, $"{name} could not be placed", null, "internal");
                 }
+                result.Add(r);
+                observer?.Item(n, r);
             }
         }
         catch (Exception e)
         {
             Log.Error("A workspace run failed", e);
             Hud("That workspace did not run: " + e.Message, 4);
+            observer?.Fail(e.Message);
             return;
         }
         finally
         {
             Volatile.Write(ref running, 0);
-            RunningName = null;
+            RunningName = null; RunningId = null; stepOf = 0;
             Changed?.Invoke();
         }
-        Log.Info("Workspace run finished: " + result.Summary());
-        Hud($"{workspace.Name}: {result.Summary()}", 4.5);
+        var summary = result.Summary();
+        if (result.Results.Count < planned) summary += ". Stopped before the rest.";
+        Log.Info("Workspace run finished: " + summary);
+        Hud($"{workspace.Name}: {summary}", 4.5);
+        observer?.End();
     }
 
     private StepResult Move(WorkspaceStep step, long handle, bool launched)
@@ -221,15 +260,15 @@ internal sealed class WorkspaceService
         }
         return outcome switch
         {
-            WindowNative.PlaceResult.Placed => new StepResult(name, launched ? StepOutcome.Launched : StepOutcome.Moved),
-            WindowNative.PlaceResult.NeedsAdministrator => new StepResult(name, StepOutcome.Skipped, $"{name} runs as an administrator, so Perch cannot move it"),
-            _ => new StepResult(name, StepOutcome.Skipped, $"Windows would not move {name}"),
+            WindowNative.PlaceResult.Placed => new StepResult(name, launched ? StepOutcome.Launched : StepOutcome.Moved, null, null, null, handle, step.Placement.Frame, step.Placement.Display.Index),
+            WindowNative.PlaceResult.NeedsAdministrator => new StepResult(name, StepOutcome.Skipped, $"{name} runs as an administrator, so Perch cannot move it", V2Reasons.ElevatedWindow, null, handle),
+            _ => new StepResult(name, StepOutcome.Skipped, $"Windows would not move {name}", null, "internal", handle),
         };
     }
 
     private static bool Near(RectD a, RectD b) => Math.Abs(a.X - b.X) <= 4 && Math.Abs(a.Y - b.Y) <= 4 && Math.Abs(a.Width - b.Width) <= 4 && Math.Abs(a.Height - b.Height) <= 4;
 
-    private StepResult LaunchAndMove(WorkspaceStep step, HashSet<long> claimed)
+    private StepResult LaunchAndMove(WorkspaceStep step, HashSet<long> claimed, Func<bool> stop)
     {
         var item = step.Item;
         var name = item.DisplayName;
@@ -242,7 +281,7 @@ internal sealed class WorkspaceService
         catch (Exception e)
         {
             Log.Warn($"Could not start {name}: {e.Message}");
-            return new StepResult(name, StepOutcome.Skipped, $"{name} could not be started");
+            return new StepResult(name, StepOutcome.Skipped, $"{name} could not be started", V2Reasons.LaunchFailed, "internal");
         }
 
         var timeout = TimeSpan.FromSeconds(item.TimeoutSeconds);
@@ -252,15 +291,17 @@ internal sealed class WorkspaceService
         {
             hit = Find(item, claimed);
             if (hit != null) break;
+            // A cancel stops the wait, not the app that is already starting: it stays open, unplaced.
+            if (stop()) return new StepResult(name, StepOutcome.Launched, $"{name} was opened, then the run was stopped before its window was placed");
             Thread.Sleep(250);
         }
-        if (hit == null) return new StepResult(name, StepOutcome.Skipped, $"{name} showed no window in {item.TimeoutSeconds:0} seconds");
+        if (hit == null) return new StepResult(name, StepOutcome.Skipped, $"{name} showed no window in {item.TimeoutSeconds:0} seconds", V2Reasons.TimedOut, "timeout");
 
         // The first window of an app is often a splash screen that is replaced by the real one: wait a moment and take what is there then.
         Thread.Sleep(700);
         if (Find(item, claimed) is { } settled) hit = settled;
         claimed.Add(hit.Handle);
-        if (step.Placement == null) return new StepResult(name, StepOutcome.Launched);          // an item with no place saved is only started
+        if (step.Placement == null) return new StepResult(name, StepOutcome.Launched, null, null, null, hit.Handle);          // an item with no place saved is only started
         return Move(step, hit.Handle, launched: true);
     }
 
@@ -269,4 +310,12 @@ internal sealed class WorkspaceService
         var list = WindowNative.OpenWindows().Where(Usable).Select(w => w.Facts).ToList();
         return WorkspaceMatch.Assign(new[] { item }, list, claimed)[0];
     }
+}
+
+/// <summary>The reason codes the automation API uses (Perch.Pointer.Core.V2.WorkspaceReason), under short names for this file.</summary>
+internal static class V2Reasons
+{
+    public const string ElevatedWindow = Perch.Pointer.Core.V2.WorkspaceReason.ElevatedWindow;
+    public const string LaunchFailed = Perch.Pointer.Core.V2.WorkspaceReason.LaunchFailed;
+    public const string TimedOut = Perch.Pointer.Core.V2.WorkspaceReason.TimedOut;
 }

@@ -36,7 +36,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Missing/run",
             "reply": {
               "status": 404,
               "body": {
@@ -92,7 +92,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Mor/run",
             "reply": {
               "status": 409,
               "body": {
@@ -159,7 +159,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Mor/run",
             "reply": {
               "status": 409,
               "body": {
@@ -225,7 +225,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Bad/run",
             "reply": {
               "status": 422,
               "body": {
@@ -293,7 +293,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Busy/run",
             "reply": {
               "status": 409,
               "body": {
@@ -347,7 +347,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Perm/run",
             "reply": {
               "status": 403,
               "body": {
@@ -403,7 +403,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Conf/run",
             "reply": {
               "status": 428,
               "body": {
@@ -467,7 +467,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Inv/run",
             "reply": {
               "status": 400,
               "body": {
@@ -523,7 +523,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Boom/run",
             "reply": {
               "status": 500,
               "body": {
@@ -574,7 +574,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Unsup/run",
             "reply": {
               "status": 501,
               "body": {
@@ -631,7 +631,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Slow/run",
             "reply": {
               "status": 504,
               "body": {
@@ -685,7 +685,7 @@
           },
           {
             "method": "POST",
-            "path": "/v2/command",
+            "path": "/v2/workspaces/Conflict/run",
             "reply": {
               "status": 412,
               "body": {

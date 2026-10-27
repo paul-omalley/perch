@@ -1,0 +1,872 @@
+{
+  "id": "cli-window-place",
+  "kind": "cli",
+  "area": "windows",
+  "description": "Place by exact frame, by layout, by position or size, on a chosen display; focus, pin and unpin",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "move to x and y",
+      "argv": [
+        "window",
+        "move",
+        "--x",
+        "100",
+        "--y",
+        "80",
+        "--app",
+        "Notes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:place?app=Notes",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "layout": "x",
+                  "message": "Placed Notes (w104)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "x": 100,
+              "y": 80
+            }
+          }
+        ],
+        "stdout": "Placed Notes (w104)\n"
+      }
+    },
+    {
+      "name": "resize to w and h",
+      "argv": [
+        "window",
+        "resize",
+        "--w",
+        "1200",
+        "--h",
+        "800"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:place",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Placed Safari (w101)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "w": 1200,
+              "h": 800
+            }
+          }
+        ],
+        "stdout": "Placed Safari (w101)\n"
+      }
+    },
+    {
+      "name": "tile with any layout, on another display",
+      "argv": [
+        "window",
+        "tile",
+        "top-right",
+        "--to-display",
+        "2",
+        "--app",
+        "Mail"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:place?app=Mail",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Placed Mail (w105)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "layout": "top-right",
+              "toDisplay": "2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "place by id and layout",
+      "argv": [
+        "window",
+        "place",
+        "w4182",
+        "--layout",
+        "left-half"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows/w4182/place",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Placed Safari (w4182)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "layout": "left-half"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "place by id and frame, on a display",
+      "argv": [
+        "window",
+        "place",
+        "w4182",
+        "--frame",
+        "0,25,960,1055",
+        "--display",
+        "DELL"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows/w4182/place",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Placed Safari (w4182)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "frame": "0,25,960,1055",
+              "toDisplay": "DELL"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a dry run of tile",
+      "argv": [
+        "window",
+        "tile",
+        "centre",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:place?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "wouldRun": true,
+                  "dryRun": true,
+                  "message": "Would place Safari (w101)"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "layout": "centre"
+            }
+          }
+        ],
+        "stdout": "Would place Safari (w101)\n"
+      }
+    },
+    {
+      "name": "tile needs a known layout word",
+      "argv": [
+        "window",
+        "tile",
+        "upside-down"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": [],
+        "stdout": "",
+        "stderr": "$contains:upside-down"
+      }
+    },
+    {
+      "name": "focus",
+      "argv": [
+        "window",
+        "focus",
+        "--app",
+        "Mail"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:focus?app=Mail",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Focused Mail (w105)",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Focused Mail (w105)\n"
+      }
+    },
+    {
+      "name": "pin",
+      "argv": [
+        "window",
+        "pin",
+        "--window",
+        "w9"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:pin?window=w9",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Pinned Safari (w9)",
+                  "pinned": true,
+                  "changed": true,
+                  "mode": "liveCopy",
+                  "window": {
+                    "id": "w101",
+                    "app": {
+                      "name": "Safari",
+                      "bundleId": "com.apple.Safari",
+                      "pid": 911
+                    },
+                    "title": "Perch",
+                    "frame": {
+                      "x": 0,
+                      "y": 25,
+                      "w": 900,
+                      "h": 700
+                    },
+                    "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": true,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Pinned Safari (w9)\n"
+      }
+    },
+    {
+      "name": "unpin",
+      "argv": [
+        "window",
+        "unpin",
+        "--app",
+        "Terminal"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:unpin?app=Terminal",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Unpinned Terminal (w103)",
+                  "pinned": false,
+                  "changed": true,
+                  "mode": "liveCopy",
+                  "window": {
+                    "id": "w103",
+                    "app": {
+                      "name": "Terminal",
+                      "bundleId": "com.apple.Terminal",
+                      "pid": 412
+                    },
+                    "title": "zsh",
+                    "frame": {
+                      "x": 1612,
+                      "y": 100,
+                      "w": 1000,
+                      "h": 700
+                    },
+                    "display": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+                    "minimised": false,
+                    "fullscreen": false,
+                    "frontmost": false,
+                    "pinned": false,
+                    "canMove": true,
+                    "canResize": true
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Unpinned Terminal (w103)\n"
+      }
+    },
+    {
+      "name": "a window that cannot be moved is exit 6",
+      "argv": [
+        "window",
+        "snap",
+        "left",
+        "--window",
+        "w107"
+      ],
+      "expect": {
+        "exit": 6,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/snapLeft/run?window=w107",
+            "reply": {
+              "status": 403,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "permission-denied",
+                  "message": "Perch cannot move that window.",
+                  "details": {
+                    "permission": "accessibility"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: Perch cannot move that window.\n"
+      }
+    },
+    {
+      "name": "an ambiguous target is exit 12 with the candidates",
+      "argv": [
+        "window",
+        "snap",
+        "left",
+        "--app",
+        "Safari",
+        "--title",
+        "e"
+      ],
+      "expect": {
+        "exit": 12,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/actions/snapLeft/run?app=Safari&title=e",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one window has a title containing \"e\".",
+                  "details": {
+                    "kind": "window",
+                    "ref": "e",
+                    "candidates": [
+                      {
+                        "id": "w101",
+                        "name": "Safari: Perch"
+                      },
+                      {
+                        "id": "w102",
+                        "name": "Safari: Docs - Reference"
+                      }
+                    ]
+                  },
+                  "hint": "Use the window id (perch window list), or more of the title."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: More than one window has a title containing \"e\".\nhint: Use the window id (perch window list), or more of the title.\n  w101  Safari: Perch\n  w102  Safari: Docs - Reference\n"
+      }
+    },
+    {
+      "name": "no such window is exit 8",
+      "argv": [
+        "window",
+        "pin",
+        "--window",
+        "w999"
+      ],
+      "expect": {
+        "exit": 8,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/windows:pin?window=w999",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "There is no window w999.",
+                  "details": {
+                    "kind": "window",
+                    "ref": "w999"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$contains:There is no window w999."
+      }
+    }
+  ]
+}

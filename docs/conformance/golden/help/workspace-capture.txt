@@ -1,0 +1,36 @@
+perch workspace capture: Save open windows as a workspace
+
+Usage:
+  perch workspace capture [options]
+
+Saves the windows you choose, with the display each is on and where, as a new
+workspace. On the Mac it needs Accessibility. Give --window, --app or --all.
+
+[guarded]
+
+Options:
+      --name <text>    The workspace's name (default: Workspace 1, 2, ...)
+      --window <text>  A window id from perch workspace candidates (repeat for
+                       more) Can be repeated.
+      --app <text>     Every open window of this app (name, bundle id or
+                       program; repeat for more) Can be repeated.
+      --all            Every window workspace candidates lists
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch workspace capture --name Review --app Safari --app Mail
+      Save every Safari and Mail window
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

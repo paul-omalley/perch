@@ -1,0 +1,40 @@
+perch window place: Place a window by layout or exact frame
+
+Usage:
+  perch window place [options] <window>
+
+Puts a window by id at a named layout (perch window layouts) or an exact frame
+x,y,w,h in desktop coordinates, optionally on another display. The result is
+read back, so a window the system clamped shows its real size.
+
+[guarded]
+
+Arguments:
+  <window>  A window id such as w4182
+
+Options:
+      --layout <text>   A layout name such as left-half or leftHalf
+      --frame <text>    x,y,w,h
+      --display <text>  Move it to this display (with --layout the layout is
+                        worked out there)
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch window place w4182 --layout left-half
+      Left half of its display
+  perch window place w4182 --frame 0,25,960,1055
+      An exact frame
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

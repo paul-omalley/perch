@@ -1,0 +1,37 @@
+perch setting: Look at and change Perch's settings
+
+Usage:
+  perch setting <command> [options]
+
+Every setting Perch has, by one key that is the same on the Mac and Windows
+(ring.diameter, keepAwake.lowBatteryPercent, device.dpi). Settings are shared by
+everything, or per device (device.* and the sections a mouse can keep its own
+copy of), or per computer (computer.*). Each setting has a tier: safe ones are
+plain looks and behaviour, guarded ones can move data off this computer, change
+what runs or write a device. Passwords, sync headers and the automation token
+are secrets: they are never shown or set here. The original ten names
+(scroll.direction, pointer.slowFactor and so on) still work as aliases.
+
+Commands:
+  list           List the settings
+  describe       Show a setting and what it is now
+  get            Print the value of a setting
+  set            Change a setting [guarded]
+  reset          Put a setting back to its default [guarded]
+  reset-section  Put a whole section back to its defaults [guarded]
+  reset-all      Put every setting back to its default [destructive]
+  validate       Check a batch of changes without making them
+  apply          Change several settings at once [guarded]
+  diff           Show the settings that are not at their defaults
+  export         Write the settings as a file
+  import         Read settings from a file [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

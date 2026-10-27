@@ -1,0 +1,730 @@
+{
+  "id": "crud",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Create (empty, from items, from a workspace), patch (rename, items, fromOpen), If-Match, duplicate, delete with confirmation, and the events each raises",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "a name that is taken becomes Name 2",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "name": "Evening"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "$uuid",
+              "name": "Evening 2",
+              "items": [],
+              "createdAt": "$iso8601"
+            },
+            "repaired": [],
+            "problems": [],
+            "message": "Created Evening 2 (0 apps)"
+          },
+          "meta": {
+            "warnings": [
+              "$string"
+            ]
+          }
+        },
+        "headers": {
+          "Location": "$regex:^/v2/workspaces/[0-9A-Fa-f-]{36}$"
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "create",
+              "source": "api",
+              "revision": "$string",
+              "name": "Evening 2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "items are cleaned the way the app's decoder cleans a file, and the reply says what was repaired",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "name": "Reading",
+          "items": [
+            {
+              "appName": "Books",
+              "mac": {
+                "bundleID": "com.apple.iBooksX"
+              },
+              "windows": {
+                "exe": "C:\\Reading\\books.exe"
+              },
+              "frame": {
+                "x": 0.9,
+                "y": 0,
+                "w": 0.5,
+                "h": 2
+              },
+              "launchTimeoutSeconds": 500
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Reading",
+              "items": [
+                {
+                  "id": "$uuid",
+                  "appName": "Books",
+                  "frame": {
+                    "x": 0.5,
+                    "y": 0,
+                    "w": 0.5,
+                    "h": 1
+                  },
+                  "launchTimeoutSeconds": 120,
+                  "launchIfClosed": true,
+                  "minimised": false
+                }
+              ]
+            },
+            "repaired": [
+              "item 1: id assigned",
+              "item 1: frame clamped",
+              "item 1: launch timeout clamped"
+            ]
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "create",
+              "source": "api",
+              "revision": "$string",
+              "name": "Reading"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "dryRun changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces?dryRun=true",
+        "body": {
+          "name": "Dry"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "workspace": {
+              "name": "Dry"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "so the list still has six",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {},
+              {},
+              {},
+              {},
+              {},
+              {}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown member is refused with a suggestion",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "nmae": "x"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "unknown-member",
+              "member": "nmae",
+              "suggestion": "name"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "items and from are one or the other",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "items": [],
+          "from": {}
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "create from a workspace gets new ids",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces",
+        "body": {
+          "from": {
+            "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+            "name": "Morning setup",
+            "items": [
+              {
+                "id": "A1000000-0000-4000-8000-000000000001",
+                "appName": "Zed",
+                "launchIfClosed": false
+              }
+            ]
+          },
+          "name": "Imported copy"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "$uuid",
+              "name": "Imported copy",
+              "items": [
+                {
+                  "id": "$uuid",
+                  "appName": "Zed",
+                  "launchIfClosed": false
+                }
+              ]
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "create",
+              "source": "api",
+              "revision": "$string",
+              "name": "Imported copy"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "rename",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading",
+        "body": {
+          "name": "Reading list"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Reading list"
+            },
+            "changed": true,
+            "message": "Renamed Reading to Reading list"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "rename",
+              "source": "api",
+              "revision": "$string",
+              "name": "Reading list"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "rename to a taken name",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Imported%20copy",
+        "body": {
+          "name": "Evening"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Evening 3"
+            }
+          },
+          "meta": {
+            "warnings": [
+              "$string"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a wrong If-Match is a conflict",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading%20list",
+        "body": {
+          "name": "Reading"
+        },
+        "headers": {
+          "If-Match": "\"nope\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "If-Match star passes",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading%20list",
+        "body": {
+          "name": "Reading"
+        },
+        "headers": {
+          "If-Match": "*"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Reading"
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "rename",
+              "source": "api",
+              "revision": "$string",
+              "name": "Reading"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "replace the items: a non-object is reported, the rest kept",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading",
+        "body": {
+          "items": [
+            5,
+            {
+              "appName": "X"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "items": [
+                {
+                  "id": "$uuid",
+                  "appName": "X"
+                }
+              ]
+            },
+            "problems": [
+              "item 1 is not an object"
+            ],
+            "changed": true
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "update",
+              "source": "api",
+              "revision": "$string",
+              "name": "Reading"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an empty patch",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "empty-patch"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a blank name",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading",
+        "body": {
+          "name": "  "
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "name"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "items and fromOpen are one or the other",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Reading",
+        "body": {
+          "items": [],
+          "fromOpen": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "update from the open windows",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Morning%20setup",
+        "body": {
+          "fromOpen": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "updated": 2,
+            "missing": [
+              "Mail",
+              "Figma",
+              "Slack"
+            ],
+            "changed": true
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "update",
+              "source": "api",
+              "revision": "$string",
+              "name": "Morning setup"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/duplicate"
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "$uuid",
+              "name": "Morning setup copy",
+              "items": [
+                "$prefix",
+                {
+                  "id": "$uuid",
+                  "appName": "Safari"
+                }
+              ]
+            },
+            "message": "Duplicated Morning setup as Morning setup copy"
+          }
+        },
+        "headers": {
+          "Location": "$regex:^/v2/workspaces/[0-9A-Fa-f-]{36}$"
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "create",
+              "source": "api",
+              "revision": "$string",
+              "name": "Morning setup copy"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "duplicate with a name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/duplicate",
+        "body": {
+          "name": "Fresh"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "name": "Fresh"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "delete asks first",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Fresh"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string",
+            "details": {
+              "effects": [
+                "$contains:Deletes the workspace Fresh and its 5 apps"
+              ],
+              "plan": {
+                "removes": {
+                  "workspaces": 1,
+                  "apps": 5
+                }
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run says the same without asking",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Fresh?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "plan": {
+              "removes": {
+                "workspaces": 1,
+                "apps": 5
+              }
+            },
+            "workspace": {
+              "name": "Fresh"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can never delete",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Fresh?confirm=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "destructive",
+              "channel": "link"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "confirmed",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Fresh?confirm=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "deleted": {
+              "name": "Fresh",
+              "itemCount": 5
+            },
+            "undo": "$string",
+            "message": "Deleted Fresh"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "delete",
+              "source": "api",
+              "revision": "$string",
+              "name": "Fresh"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "and it is gone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Fresh"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,941 @@
+{
+  "id": "cli-workspaces",
+  "kind": "cli",
+  "area": "workspaces",
+  "description": "The workspace commands: run (job, --wait, --dry-run, the old --id), plan, delete confirmation, ambiguity, export, import from stdin, item edits, capture, cancel",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "run starts a job",
+      "argv": [
+        "workspace",
+        "run",
+        "Morning",
+        "setup"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces/Morning%20setup/run",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "accepted",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Accepted job j_00000000000000000000000000000001 (workspace.run: Morning setup)\n"
+      }
+    },
+    {
+      "name": "the old --id spelling still works",
+      "argv": [
+        "workspace",
+        "run",
+        "--id",
+        "3F2A"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces/3F2A/run",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "accepted",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Accepted job j_00000000000000000000000000000001 (workspace.run: Morning setup)\n"
+      }
+    },
+    {
+      "name": "--wait follows it and exits 1 for partial",
+      "argv": [
+        "workspace",
+        "run",
+        "Morning",
+        "setup",
+        "--wait"
+      ],
+      "expect": {
+        "exit": 1,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces/Morning%20setup/run",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "accepted",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=25&since=1",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 4,
+                  "startedAt": "2026-10-27T09:00:00+11:00",
+                  "finishedAt": "2026-10-27T09:00:05+11:00",
+                  "result": {
+                    "status": "partial",
+                    "counts": {
+                      "moved": 1,
+                      "skipped": 1
+                    },
+                    "items": [
+                      {
+                        "item": {
+                          "id": "i1",
+                          "name": "Safari"
+                        },
+                        "outcome": "moved"
+                      },
+                      {
+                        "item": {
+                          "id": "i2",
+                          "name": "Slack"
+                        },
+                        "outcome": "skipped",
+                        "note": "Slack is not installed"
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)Accepted job.*Job j_0+1: succeeded \\(partial\\).*Safari +moved.*Slack +skipped: Slack is not installed"
+      }
+    },
+    {
+      "name": "--dry-run shows the plan",
+      "argv": [
+        "workspace",
+        "run",
+        "Morning",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces/Morning/run?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "workspace": {
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "counts": {
+                    "launch": 0,
+                    "move": 1,
+                    "unchanged": 0,
+                    "skip": 1
+                  },
+                  "missingDisplays": [],
+                  "needs": [],
+                  "items": [
+                    {
+                      "item": {
+                        "id": "i1",
+                        "name": "Safari"
+                      },
+                      "action": "move",
+                      "running": true,
+                      "where": "0,25 720x800 on Built-in"
+                    },
+                    {
+                      "item": {
+                        "id": "i2",
+                        "name": "Slack"
+                      },
+                      "action": "skip",
+                      "reason": "not-installed",
+                      "note": "Slack is not installed",
+                      "running": false
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)APP +ACTION +WHY +WHERE.*Safari +move.*Slack +skip +not-installed"
+      }
+    },
+    {
+      "name": "plan is a read",
+      "argv": [
+        "workspace",
+        "plan",
+        "Morning"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/workspaces/Morning/plan",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "workspace": {
+                    "id": "w1",
+                    "name": "Morning setup"
+                  },
+                  "counts": {
+                    "launch": 0,
+                    "move": 1,
+                    "unchanged": 0,
+                    "skip": 1
+                  },
+                  "missingDisplays": [],
+                  "needs": [],
+                  "items": [
+                    {
+                      "item": {
+                        "id": "i1",
+                        "name": "Safari"
+                      },
+                      "action": "move",
+                      "running": true,
+                      "where": "0,25 720x800 on Built-in"
+                    },
+                    {
+                      "item": {
+                        "id": "i2",
+                        "name": "Slack"
+                      },
+                      "action": "skip",
+                      "reason": "not-installed",
+                      "note": "Slack is not installed",
+                      "running": false
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)Safari +move"
+      }
+    },
+    {
+      "name": "fuzzy is passed on",
+      "argv": [
+        "workspace",
+        "show",
+        "setup",
+        "--fuzzy"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/workspaces/setup?fuzzy=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "w1",
+                  "name": "Morning setup",
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "(none)\n"
+      }
+    },
+    {
+      "name": "delete with --yes",
+      "argv": [
+        "workspace",
+        "delete",
+        "Morning",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/workspaces/Morning?confirm=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Deleted Morning setup"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Deleted Morning setup\n"
+      }
+    },
+    {
+      "name": "delete without --yes and no terminal",
+      "argv": [
+        "workspace",
+        "delete",
+        "Morning"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/workspaces/Morning",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Deletes the workspace Morning setup.",
+                  "details": {
+                    "effects": [
+                      "Deletes the workspace Morning setup and its 5 apps."
+                    ],
+                    "plan": {},
+                    "undo": "Perch shows an Undo button for ten seconds."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)Deletes the workspace.*Undo:.*--yes"
+      }
+    },
+    {
+      "name": "an ambiguous name lists the candidates",
+      "argv": [
+        "workspace",
+        "show",
+        "Mor"
+      ],
+      "expect": {
+        "exit": 12,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/workspaces/Mor",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one workspace starts with \"Mor\".",
+                  "details": {
+                    "kind": "workspace",
+                    "ref": "Mor",
+                    "candidates": [
+                      {
+                        "id": "1",
+                        "name": "Morning setup"
+                      },
+                      {
+                        "id": "2",
+                        "name": "Mornings"
+                      }
+                    ]
+                  },
+                  "hint": "Use the id, or more of the name."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: More than one workspace starts with \"Mor\".\nhint: Use the id, or more of the name.\n  1  Morning setup\n  2  Mornings\n"
+      }
+    },
+    {
+      "name": "export one, with the sensitive parts",
+      "argv": [
+        "workspace",
+        "export",
+        "--only",
+        "Morning",
+        "--include-sensitive"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/workspaces:export?ids=Morning&includeSensitive=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "format": "perch.export",
+                  "version": 1,
+                  "kind": "workspaces",
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:\"kind\" : \"workspaces\""
+      }
+    },
+    {
+      "name": "import reads the file from standard input",
+      "argv": [
+        "workspace",
+        "import",
+        "--from-file",
+        "-",
+        "--on-conflict",
+        "rename"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces:import",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "plan": [
+                    {
+                      "item": {
+                        "id": "1",
+                        "name": "Morning setup"
+                      },
+                      "action": "rename",
+                      "newName": "Morning setup 2"
+                    }
+                  ],
+                  "summary": {
+                    "rename": 1
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "workspaces",
+                "items": []
+              },
+              "onConflict": "rename"
+            }
+          }
+        ],
+        "stdout": "$regex:WORKSPACE +ACTION +AS\\nMorning setup +rename +Morning setup 2"
+      },
+      "stdin": "{\"format\":\"perch.export\",\"version\":1,\"kind\":\"workspaces\",\"items\":[]}"
+    },
+    {
+      "name": "item set sends only what was given",
+      "argv": [
+        "workspace",
+        "item",
+        "set",
+        "Morning",
+        "Safari",
+        "--layout",
+        "left-half",
+        "--minimised"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PATCH",
+            "path": "/v2/workspaces/Morning/items/Safari",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Changed Safari in Morning setup"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "layout": "left-half",
+              "minimised": true
+            }
+          }
+        ],
+        "stdout": "Changed Safari in Morning setup\n"
+      }
+    },
+    {
+      "name": "item move needs --to",
+      "argv": [
+        "workspace",
+        "item",
+        "move",
+        "Morning",
+        "Safari"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": [],
+        "stdout": "",
+        "stderr": "$regex:--to"
+      }
+    },
+    {
+      "name": "capture sends the choice",
+      "argv": [
+        "workspace",
+        "capture",
+        "--name",
+        "Review",
+        "--app",
+        "Safari",
+        "--app",
+        "Mail"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces:capture",
+            "reply": {
+              "status": 201,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Saved Review (2 apps)"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "name": "Review",
+              "apps": [
+                "Safari",
+                "Mail"
+              ]
+            }
+          }
+        ],
+        "stdout": "Saved Review (2 apps)\n"
+      }
+    },
+    {
+      "name": "cancel",
+      "argv": [
+        "workspace",
+        "cancel"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/workspaces:cancel",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "cancelled": false,
+                  "message": "No workspace is running."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "No workspace is running.\n"
+      }
+    }
+  ]
+}

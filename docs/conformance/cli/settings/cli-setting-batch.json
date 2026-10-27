@@ -1,0 +1,786 @@
+{
+  "id": "cli-setting-batch",
+  "kind": "cli",
+  "area": "settings",
+  "description": "perch setting validate, apply, diff, export, import and reset-all",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "validate from standard input",
+      "argv": [
+        "setting",
+        "validate",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"results\" : [\n    {\n      \"key\" : \"ring.diameter\",\n      \"ok\" : true\n    }\n  ],\n  \"tier\" : \"safe\",\n  \"valid\" : true,\n  \"wouldChange\" : [\n\n  ]\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:validate",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "valid": true,
+                  "results": [
+                    {
+                      "key": "ring.diameter",
+                      "ok": true
+                    }
+                  ],
+                  "wouldChange": [],
+                  "tier": "safe"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "changes": [
+                {
+                  "key": "ring.diameter",
+                  "value": 80
+                },
+                {
+                  "key": "ring.opacity",
+                  "value": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stdin": "{\"changes\": [{\"key\": \"ring.diameter\", \"value\": 80}, {\"key\": \"ring.opacity\", \"value\": 0.5}]}"
+    },
+    {
+      "name": "apply",
+      "argv": [
+        "setting",
+        "apply",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"applied\" : [\n\n  ],\n  \"changed\" : 2,\n  \"message\" : \"Changed 2 settings.\"\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:apply",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "applied": [],
+                  "changed": 2,
+                  "message": "Changed 2 settings."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "changes": [
+                {
+                  "key": "ring.diameter",
+                  "value": 80
+                },
+                {
+                  "key": "ring.opacity",
+                  "value": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stdin": "{\"changes\": [{\"key\": \"ring.diameter\", \"value\": 80}, {\"key\": \"ring.opacity\", \"value\": 0.5}]}"
+    },
+    {
+      "name": "apply as a dry run",
+      "argv": [
+        "setting",
+        "apply",
+        "--from-file",
+        "-",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"dryRun\" : true,\n  \"results\" : [\n\n  ],\n  \"tier\" : \"safe\",\n  \"valid\" : true,\n  \"wouldChange\" : [\n\n  ]\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:apply?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "dryRun": true,
+                  "valid": true,
+                  "results": [],
+                  "wouldChange": [],
+                  "tier": "safe"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "changes": [
+                {
+                  "key": "ring.diameter",
+                  "value": 80
+                },
+                {
+                  "key": "ring.opacity",
+                  "value": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stdin": "{\"changes\": [{\"key\": \"ring.diameter\", \"value\": 80}, {\"key\": \"ring.opacity\", \"value\": 0.5}]}"
+    },
+    {
+      "name": "apply that is refused is exit 5 and nothing changes",
+      "argv": [
+        "setting",
+        "apply",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 5,
+        "stdout": "",
+        "stderr": "perch: 1 of 2 changes cannot be applied, so none were.\nhint: Nothing was changed.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:apply",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "1 of 2 changes cannot be applied, so none were.",
+                  "details": {
+                    "problems": [
+                      {
+                        "path": "changes[1].value",
+                        "code": "not-allowed",
+                        "message": "ring.shape must be one of square, squircle, rhombus, circle."
+                      }
+                    ]
+                  },
+                  "hint": "Nothing was changed."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "changes": [
+                {
+                  "key": "ring.diameter",
+                  "value": 80
+                },
+                {
+                  "key": "ring.opacity",
+                  "value": 0.5
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "stdin": "{\"changes\": [{\"key\": \"ring.diameter\", \"value\": 80}, {\"key\": \"ring.opacity\", \"value\": 0.5}]}"
+    },
+    {
+      "name": "a file that is not JSON is a usage error",
+      "argv": [
+        "setting",
+        "apply",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: Could not read JSON from -.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "stdin": "not json"
+    },
+    {
+      "name": "diff",
+      "argv": [
+        "setting",
+        "diff"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "KEY                                    SCOPE     VALUE                DEFAULT\nring.diameter                          global    52                   40\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings:diff",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "count": 1,
+                  "items": [
+                    {
+                      "key": "ring.diameter",
+                      "scope": {
+                        "kind": "global"
+                      },
+                      "value": 52,
+                      "default": 40
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "export",
+      "argv": [
+        "setting",
+        "export",
+        "--section",
+        "ring"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"format\" : \"perch.export\",\n  \"items\" : [\n    {\n      \"key\" : \"ring.glow\",\n      \"value\" : 5\n    }\n  ],\n  \"kind\" : \"settings\",\n  \"version\" : 1\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings:export?section=ring",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "format": "perch.export",
+                  "version": 1,
+                  "kind": "settings",
+                  "items": [
+                    {
+                      "key": "ring.glow",
+                      "value": 5
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "import skips what you changed",
+      "argv": [
+        "setting",
+        "import",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"changed\" : 1,\n  \"plan\" : [\n\n  ],\n  \"summary\" : {\n    \"create\" : 1,\n    \"invalid\" : 0,\n    \"rename\" : 0,\n    \"replace\" : 0,\n    \"skip\" : 0\n  }\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:import",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "plan": [],
+                  "summary": {
+                    "create": 1,
+                    "skip": 0,
+                    "replace": 0,
+                    "rename": 0,
+                    "invalid": 0
+                  },
+                  "changed": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "settings",
+                "items": [
+                  {
+                    "key": "ring.glow",
+                    "value": 5
+                  }
+                ]
+              },
+              "onConflict": "skip"
+            }
+          }
+        ]
+      },
+      "stdin": "{\"format\": \"perch.export\", \"version\": 1, \"kind\": \"settings\", \"items\": [{\"key\": \"ring.glow\", \"value\": 5}]}"
+    },
+    {
+      "name": "import replace needs --yes",
+      "argv": [
+        "setting",
+        "import",
+        "--from-file",
+        "-",
+        "--on-conflict",
+        "replace"
+      ],
+      "expect": {
+        "exit": 13,
+        "stdout": "",
+        "stderr": "perch: This needs confirmation.\nhint: Send confirm: true (the perch tool: --yes).\n  - Replaces 1 setting that is not at its default.\n  Undo: A safety copy of the config is saved first.\nRun again with --yes to do it.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:import",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "This needs confirmation.",
+                  "details": {
+                    "effects": [
+                      "Replaces 1 setting that is not at its default."
+                    ],
+                    "plan": {
+                      "replace": 1
+                    },
+                    "undo": "A safety copy of the config is saved first."
+                  },
+                  "hint": "Send confirm: true (the perch tool: --yes)."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "settings",
+                "items": [
+                  {
+                    "key": "ring.glow",
+                    "value": 5
+                  }
+                ]
+              },
+              "onConflict": "replace"
+            }
+          }
+        ]
+      },
+      "stdin": "{\"format\": \"perch.export\", \"version\": 1, \"kind\": \"settings\", \"items\": [{\"key\": \"ring.glow\", \"value\": 5}]}"
+    },
+    {
+      "name": "reset everything needs --yes",
+      "argv": [
+        "setting",
+        "reset-all"
+      ],
+      "expect": {
+        "exit": 13,
+        "stdout": "",
+        "stderr": "perch: This needs confirmation.\nhint: Send confirm: true (the perch tool: --yes).\n  - Replaces every setting, button binding, workspace and macro with the defaults.\n  Undo: A safety copy of the config is saved first (the path is in data.undo).\nRun again with --yes to do it.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:reset",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "This needs confirmation.",
+                  "details": {
+                    "effects": [
+                      "Replaces every setting, button binding, workspace and macro with the defaults."
+                    ],
+                    "plan": {
+                      "resets": "everything"
+                    },
+                    "undo": "A safety copy of the config is saved first (the path is in data.undo)."
+                  },
+                  "hint": "Send confirm: true (the perch tool: --yes)."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "all": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reset everything with --yes",
+      "argv": [
+        "setting",
+        "reset-all",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Everything is back to the defaults.\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:reset",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "all": true,
+                  "undo": "/x/safety.json",
+                  "message": "Everything is back to the defaults."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "all": true,
+              "confirm": true
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reset everything where it is not built",
+      "argv": [
+        "setting",
+        "reset-all",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 7,
+        "stdout": "",
+        "stderr": "perch: Resetting the whole config is not built on this platform yet.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:reset",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "Resetting the whole config is not built on this platform yet.",
+                  "details": {
+                    "feature": "wholeConfigReset",
+                    "platform": "windows",
+                    "reason": "Resetting the whole config is not built on this platform yet."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "all": true,
+              "confirm": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

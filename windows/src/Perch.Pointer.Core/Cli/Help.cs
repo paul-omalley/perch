@@ -12,7 +12,7 @@ public static class Help
     /// <summary>The placeholder after an option in help: <c>&lt;n&gt;</c>, <c>&lt;text&gt;</c>, <c>&lt;a|b&gt;</c>; a bool flag has none.</summary>
     public static string TypeName(CliOption o) => o.Type switch
     {
-        "bool" => "", "int" => "<n>", "number" => "<number>", "duration" => "<duration>", "path" => "<path>", "ref" => "<name>", "list" => "<list>",
+        "bool" => "", "int" => "<n>", "number" => "<number>", "duration" => "<duration>", "path" => "<file>", "ref" => "<ref>", "list" => "<a,b>",
         "enum" => "<" + string.Join("|", o.Enum ?? Array.Empty<string>()) + ">", _ => "<text>",
     };
 
@@ -54,7 +54,7 @@ public static class Help
     public static string UsageLine(CliCommand c)
     {
         var sb = new StringBuilder("perch ").Append(string.Join(" ", c.Path)).Append(" [options]");
-        foreach (var o in c.Options.Where(o => o.Required)) sb.Append($" --{o.Name} {TypeName(o)}".TrimEnd());
+        foreach (var o in c.Options.Where(o => o.Required && !o.Hidden)) { sb.Append(" --").Append(o.Name); var t = TypeName(o); if (t.Length > 0) sb.Append(' ').Append(t); }      // a required option is part of the usage, as on the Mac
         foreach (var p in c.Positionals)
         {
             var n = $"<{p.Name}>" + (p.Variadic ? "..." : "");
@@ -113,16 +113,29 @@ public static class Help
         sb.Append("\nUsage:\n  ").Append(UsageLine(c)).Append('\n');
         if (c.Description != null) sb.Append('\n').Append(Wrap(c.Description, Width));
         if (Tags(c).Length > 0) sb.Append('\n').Append(Tags(c)).Append('\n');
+        if (table.HasChildren(c.Path))          // a command that also has commands below it (perch action <id> and perch action list, perch macro <name> and perch macro list)
+        {
+            sb.Append("\nCommands:\n");
+            Columns(sb, table.Children(c.Path).Select(k => (k.Path[^1], k.Summary + (Tags(k).Length > 0 ? " " + Tags(k) : ""))).ToList(), 2, 99, 8);
+        }
         if (c.Positionals.Count > 0)
         {
             sb.Append("\nArguments:\n");
             Columns(sb, c.Positionals.Select(p => ($"<{p.Name}>" + (p.Variadic ? "..." : ""), Describe(p))).ToList(), 2, 26);
         }
-        var rows = c.ShownOptions.Select(o => ((o.Short != null ? $"-{o.Short}, " : "    ") + $"--{o.Name} {TypeName(o)}".TrimEnd(), Describe(o))).ToList();
+        var rows = c.ShownOptions.Select(o => ((o.Short != null ? $"-{o.Short}, " : "    ") + $"--{o.Name} {TypeName(o)}".TrimEnd(), Describe(o, c.LegacyJson))).ToList();
         if (rows.Count > 0)
         {
             sb.Append("\nOptions:\n");
             Columns(sb, rows.Select(r => ("  " + r.Item1, r.Item2)).ToList(), 0, 32, 0);
+        }
+        if (c.Async || c.DryRun || c.Tier == Tier.Destructive || c.Confirm)
+        {
+            var extras = new List<string>();
+            if (c.Async) extras.Add("--wait follows the job to the end");
+            if (c.DryRun) extras.Add("--dry-run shows what would change");
+            if (c.Tier == Tier.Destructive || c.Confirm) extras.Add("--yes confirms (asked on a terminal otherwise)");
+            sb.Append('\n').Append(Wrap("Also: " + string.Join("; ", extras) + ".", Width));
         }
         sb.Append('\n').Append(Wrap(GlobalLine, Width));
         if (c.Examples.Count > 0)
@@ -132,6 +145,7 @@ public static class Help
         }
         var codes = new List<int> { 0, 2, 3, 4 };
         if (c.Request != null) { codes.AddRange(new[] { 1, 6, 8 }); if (c.Request.RpcCommand != null) codes.Add(5); }
+        if (c.Async) codes.AddRange(new[] { 1, 9, 11 });
         if (c.Tier == Tier.Destructive || c.Confirm) codes.Add(13);
         codes.AddRange(c.ExitCodes);
         ExitCodes(sb, codes);
@@ -146,17 +160,22 @@ public static class Help
         return text;
     }
 
-    private static string Describe(CliOption o)
+    private static string Describe(CliOption o, bool legacy)
     {
         var d = o.Description ?? "";
-        var extra = new List<string>();
-        string N(double v) => v.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
-        if (o.Min != null && o.Max != null) extra.Add($"{N(o.Min.Value)} to {N(o.Max.Value)}");
-        else if (o.Min != null) extra.Add($"at least {N(o.Min.Value)}");
-        else if (o.Max != null) extra.Add($"at most {N(o.Max.Value)}");
-        if (o.Default != null) extra.Add("default " + o.Default.ToJsonString().Trim('"'));
-        if (o.Repeatable) extra.Add("repeatable");
-        return d + (extra.Count > 0 ? (d.Length > 0 ? " " : "") + "(" + string.Join(", ", extra) + ")" : "");
+        static string N(double v) => v == Math.Round(v) ? ((long)v).ToString(System.Globalization.CultureInfo.InvariantCulture) : v.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+        if (!legacy && o.Min != null && o.Max != null) d += $" ({N(o.Min.Value)} to {N(o.Max.Value)})";
+        else if (!legacy && o.Min != null) d += $" (at least {N(o.Min.Value)})";
+        if (o.Default != null)
+        {
+            var v = o.Default;
+            var t = v is System.Text.Json.Nodes.JsonValue jv && jv.TryGetValue<string>(out var str) ? str
+                : v is System.Text.Json.Nodes.JsonValue jb && jb.TryGetValue<bool>(out var b) ? (b ? "true" : "false")
+                : v is System.Text.Json.Nodes.JsonValue jn && jn.TryGetValue<double>(out var dd) ? N(dd) : null;
+            if (t != null) d += $" (default {t})";
+        }
+        if (o.Repeatable) d += " Can be repeated.";
+        return d;
     }
 
     // ---- a group
@@ -221,8 +240,7 @@ public static class Help
                 return Wrap("How perch reaches Perch\n\nPerch writes automation.json (port, token, process id) in its data folder while it runs (Mac: ~/Library/Application Support/TrackballRemapper, Windows: %APPDATA%\\Perch). The tool reads it, checks the process is alive, pings, and sends the token. If the token is refused it reads the file once more (Perch may have restarted). " +
                     "Exit 3 means Perch is not running (--launch starts it); exit 4 means the token was refused. PERCH_AUTOMATION_DIR or --host-file points at another folder; --port overrides the port.\n\nperch doctor checks every step and says what to fix.", Width);
             case "settings":
-                return Wrap("Settings\n\nperch set <key> <value> and perch get <key> work with the ten settings automation has always had (scroll.direction, scroll.smooth, pointer.slowFactor, keep-awake.allowScreenSaver, focus-dim.mode, focus-dim.strength, keystrokes.showKeys, keystrokes.sound, keystrokes.volume, keystrokes.returnBell). " +
-                    "The wider settings commands (perch setting list, describe, set, apply, diff, export, import) arrive with the settings area; perch capabilities says whether this build has them. The automation switches (Allow automation, links, links run any command) can be read but not changed over the API.", Width);
+                return Wrap("Settings\n\nperch setting list shows every setting with its type and tier, and with --values what it is now. Keys are the same on the Mac and Windows: ring.diameter, keepAwake.lowBatteryPercent, device.dpi, computer.sync.folder. perch setting describe <key> shows the allowed values and the default; get prints the value; set <key> <value> changes it (a value outside the range is refused, not trimmed); reset, reset-section and reset-all put defaults back; validate and apply take a JSON file of changes (apply is all or nothing); diff lists what is not at its default; export and import move settings as a file. A mouse can keep its own copy of the gate, effects, pointerSpeed and scroll settings: add --device <id>. Settings that write a device (device.dpi and others) run in the background and print a job. Secrets (the sync password and headers, the backup passphrase, the automation token) are never shown or set here, and the automation switches (Allow automation, links, links run any command) can be read but not changed. perch set <key> <value> and perch get <key> still work with the ten settings automation has always had (scroll.direction, scroll.smooth, pointer.slowFactor, keep-awake.allowScreenSaver, focus-dim.mode, focus-dim.strength, keystrokes.showKeys, keystrokes.sound, keystrokes.volume, keystrokes.returnBell), which are also aliases of the canonical keys.", Width);
             case "profile":
                 return Wrap("Profiles\n\nPerch has no profile switching. Which bindings apply is decided automatically by the device and the front app, and the only global switch is Pause (perch perch pause, resume or toggle). So there is no perch profile use command. " +
                     "perch capabilities lists profileSwitching as not available, with this reason.", Width);

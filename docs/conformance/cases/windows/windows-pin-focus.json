@@ -1,0 +1,285 @@
+{
+  "id": "windows-pin-focus",
+  "kind": "router",
+  "area": "windows",
+  "description": "Pin and unpin are safe, focus is guarded; both take an id or a target",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "pin a window (a link may)",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/pin",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": true,
+            "changed": true,
+            "mode": "liveCopy",
+            "message": "Pinned Safari (w102)",
+            "window": {
+              "id": "w102",
+              "pinned": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "pin it again",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/pin",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": true,
+            "changed": false,
+            "message": "Safari (w102) is already pinned"
+          }
+        }
+      }
+    },
+    {
+      "name": "the pinned list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows:pinned"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "w104"
+              },
+              {
+                "id": "w102"
+              }
+            ],
+            "mode": "liveCopy"
+          }
+        }
+      }
+    },
+    {
+      "name": "pin by app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows:pin",
+        "body": {
+          "target": {
+            "app": "Terminal"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103",
+              "pinned": true
+            },
+            "matched": "app-front"
+          }
+        }
+      }
+    },
+    {
+      "name": "unpin",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/unpin",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": false,
+            "changed": true,
+            "message": "Unpinned Safari (w102)"
+          }
+        }
+      }
+    },
+    {
+      "name": "unpin what is not pinned",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/unpin",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "pinned": false,
+            "changed": false,
+            "message": "Safari (w102) is not pinned"
+          }
+        }
+      }
+    },
+    {
+      "name": "unpin by target",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows:unpin",
+        "body": {
+          "target": {
+            "window": "w103"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w999/pin",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "focus",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w103/focus",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Focused Terminal (w103)",
+            "window": {
+              "id": "w103",
+              "frontmost": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the old front window is not front now",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w101"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "frontmost": false
+          }
+        }
+      }
+    },
+    {
+      "name": "an action with no target now acts on the focused window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103"
+            },
+            "matched": "front"
+          }
+        }
+      }
+    },
+    {
+      "name": "focus restores a minimised window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows:focus",
+        "body": {
+          "target": {
+            "app": "Mail"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w105",
+              "minimised": false,
+              "frontmost": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may not focus",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/focus",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "focus needs an id or a target that exists",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows:focus",
+        "body": {
+          "target": {
+            "app": "Nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

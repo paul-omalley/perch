@@ -136,7 +136,15 @@ public struct WorkspaceOutcome: Equatable, Sendable {
     public var itemName: String
     public var kind: Kind
     public var note: String
-    public init(itemName: String, kind: Kind, note: String = "") { self.itemName = itemName; self.kind = kind; self.note = note }
+    /// What the automation API adds to the per-item result of a run (docs/cli-api-v2.md section 6.2). The app's own summary ignores these.
+    /// A code for why it was skipped or failed (`WorkspaceReason`), an error code for a failure, where the window went and on which display (0-based).
+    public var reason: String?
+    public var errorCode: String?
+    public var frame: CGRect?
+    public var displayIndex: Int?
+    public init(itemName: String, kind: Kind, note: String = "", reason: String? = nil, errorCode: String? = nil, frame: CGRect? = nil, displayIndex: Int? = nil) {
+        self.itemName = itemName; self.kind = kind; self.note = note; self.reason = reason; self.errorCode = errorCode; self.frame = frame; self.displayIndex = displayIndex
+    }
 }
 
 public enum WorkspaceSummary {

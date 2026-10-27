@@ -1,11 +1,20 @@
 Settings
 
-perch set <key> <value> and perch get <key> work with the ten settings
-automation has always had (scroll.direction, scroll.smooth, pointer.slowFactor,
-keep-awake.allowScreenSaver, focus-dim.mode, focus-dim.strength,
-keystrokes.showKeys, keystrokes.sound, keystrokes.volume,
-keystrokes.returnBell). The wider settings commands (perch setting list,
-describe, set, apply, diff, export, import) arrive with the settings area; perch
-capabilities says whether this build has them. The automation switches (Allow
-automation, links, links run any command) can be read but not changed over the
-API.
+perch setting list shows every setting with its type and tier, and with --values
+what it is now. Keys are the same on the Mac and Windows: ring.diameter,
+keepAwake.lowBatteryPercent, device.dpi, computer.sync.folder. perch setting
+describe <key> shows the allowed values and the default; get prints the value;
+set <key> <value> changes it (a value outside the range is refused, not
+trimmed); reset, reset-section and reset-all put defaults back; validate and
+apply take a JSON file of changes (apply is all or nothing); diff lists what is
+not at its default; export and import move settings as a file. A mouse can keep
+its own copy of the gate, effects, pointerSpeed and scroll settings: add
+--device <id>. Settings that write a device (device.dpi and others) run in the
+background and print a job. Secrets (the sync password and headers, the backup
+passphrase, the automation token) are never shown or set here, and the
+automation switches (Allow automation, links, links run any command) can be read
+but not changed. perch set <key> <value> and perch get <key> still work with the
+ten settings automation has always had (scroll.direction, scroll.smooth,
+pointer.slowFactor, keep-awake.allowScreenSaver, focus-dim.mode,
+focus-dim.strength, keystrokes.showKeys, keystrokes.sound, keystrokes.volume,
+keystrokes.returnBell), which are also aliases of the canonical keys.

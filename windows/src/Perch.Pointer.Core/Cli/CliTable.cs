@@ -81,7 +81,8 @@ public sealed class CliTable
     public CliTable(IEnumerable<CliCommand> commands) { this.commands = commands.ToList(); }
     public IReadOnlyList<CliCommand> Commands => commands;
 
-    public CliCommand? Find(IReadOnlyList<string> path) => commands.FirstOrDefault(c => c.Path.SequenceEqual(path, StringComparer.Ordinal));
+    public CliCommand? Find(IReadOnlyList<string> path) =>
+        commands.FirstOrDefault(c => c.Path.SequenceEqual(path, StringComparer.Ordinal)) ?? commands.FirstOrDefault(c => c.Aliases.Any(a => a.SequenceEqual(path, StringComparer.Ordinal)));      // an alias is another path for the same command (macro cancel for macro stop)
 
     public IEnumerable<CliCommand> Children(IReadOnlyList<string> prefix) =>
         commands.Where(c => c.Path.Count == prefix.Count + 1 && c.Path.Take(prefix.Count).SequenceEqual(prefix, StringComparer.Ordinal));
@@ -89,7 +90,8 @@ public sealed class CliTable
     /// <summary>An entry that only has subcommands (<c>job</c>, <c>keep-awake</c>).</summary>
     public bool IsGroup(CliCommand c) => c.IsGroup || (c.Request == null && HasChildren(c.Path));
 
-    public bool HasChildren(IReadOnlyList<string> path) => commands.Any(c => c.Path.Count > path.Count && c.Path.Take(path.Count).SequenceEqual(path, StringComparer.Ordinal));
+    public bool HasChildren(IReadOnlyList<string> path) => commands.Any(c => c.Path.Count > path.Count && c.Path.Take(path.Count).SequenceEqual(path, StringComparer.Ordinal))
+        || commands.Any(c => c.Aliases.Any(a => a.Count > path.Count && a.Take(path.Count).SequenceEqual(path, StringComparer.Ordinal)));
 
     public IEnumerable<string> TopWords => commands.Select(c => c.Path[0]).Distinct(StringComparer.Ordinal);
 
@@ -97,8 +99,11 @@ public sealed class CliTable
 
     private static CliTable? cached;
 
+    /// <summary>The order the fragments merge in (tools/gen_automation_tables.py AREAS): the order the Mac table and so the help, the completion scripts and the goldens list commands in.</summary>
+    private static readonly string[] AreaOrder = { "core", "settings", "workspaces", "macros", "devices", "windows", "diagnostics", "extras" };
+
     /// <summary>
-    /// The table the tool runs on: every embedded fragment of docs/schemas/cli (core.json first, then the areas in name order). A path that two fragments define keeps the
+    /// The table the tool runs on: every embedded fragment of docs/schemas/cli (core.json first, then the areas in the order of AreaOrder, then any other by name). A path that two fragments define keeps the
     /// first. Groups are made for any prefix that has no entry of its own.
     /// </summary>
     public static CliTable Default()
@@ -108,7 +113,7 @@ public sealed class CliTable
         var all = new List<CliCommand>();
         void Add(CliCommand c) { if (all.All(x => !x.Path.SequenceEqual(c.Path, StringComparer.Ordinal))) all.Add(c); }
         foreach (var name in asm.GetManifestResourceNames().Where(n => n.StartsWith("cli/", StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal))
-                     .OrderBy(n => n == "cli/core.json" ? "" : n, StringComparer.Ordinal))
+                     .OrderBy(n => { var i = Array.IndexOf(AreaOrder, Path.GetFileNameWithoutExtension(n)); return i >= 0 ? i : AreaOrder.Length; }).ThenBy(n => n, StringComparer.Ordinal))
         {
             using var s = asm.GetManifestResourceStream(name)!; using var r = new StreamReader(s);
             foreach (var c in FromJson(r.ReadToEnd())) Add(c);

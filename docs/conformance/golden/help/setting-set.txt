@@ -1,0 +1,49 @@
+perch setting set: Change a setting
+
+Usage:
+  perch setting set [options] <key> <value>
+
+Changes one setting. The value is read by the setting's type: on, off, yes, no,
+1 and 0 for an on/off setting, a number, one of the allowed words in any case,
+#RRGGBB (or #RRGGBBAA) for a colour, a comma separated list, and unset for a
+setting that can be unset. A value outside the range is refused, never trimmed.
+Each setting has its own tier; perch setting describe shows it. A setting that
+writes a device (device.dpi and others) runs in the background and prints a job.
+
+[guarded]
+
+Arguments:
+  <key>    The setting, for example ring.diameter (perch setting list shows them
+           all)
+  <value>  The new value
+
+Options:
+      --device <ref>  The device, for a setting that is per device or that a
+                      device can override
+
+Also: --wait follows the job to the end; --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting set ring.diameter 64
+      A bigger cursor ring
+  perch setting set effects.freeze on --device istPro
+      Give one mouse its own choice
+  perch setting set keepAwake.defaultMinutes unset
+      Back to until turned off
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled

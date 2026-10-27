@@ -1,0 +1,203 @@
+{
+  "id": "macros-import-redacted",
+  "kind": "router",
+  "area": "macros",
+  "description": "A file exported without its private text is refused unless allowRedacted; replace never overwrites a field with a redacted one",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": true,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "33333333-4444-4555-8666-777777777777",
+                "name": "Secret hello",
+                "mode": "once",
+                "steps": [
+                  {
+                    "type": "text",
+                    "text": null,
+                    "_redacted": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "type": "wait",
+                    "ms": 10
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.items[0].steps[0].text",
+                  "code": "redacted"
+                }
+              ]
+            },
+            "hint": "$contains:allowRedacted"
+          }
+        }
+      }
+    },
+    {
+      "name": "allowed, the field comes in empty",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": true,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "33333333-4444-4555-8666-777777777777",
+                "name": "Secret hello",
+                "mode": "once",
+                "steps": [
+                  {
+                    "type": "text",
+                    "text": null,
+                    "_redacted": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "type": "wait",
+                    "ms": 10
+                  }
+                ]
+              }
+            ]
+          },
+          "allowRedacted": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1
+            },
+            "plan": [
+              {
+                "action": "create",
+                "repaired": [
+                  "redacted fields were left empty"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "replace keeps what the macro held",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:import?confirm=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "redacted": true,
+            "containsSensitive": false,
+            "items": [
+              {
+                "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                "name": "Sign off",
+                "mode": "once",
+                "steps": [
+                  {
+                    "type": "text",
+                    "text": null,
+                    "_redacted": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "type": "key",
+                    "usage": 41,
+                    "action": "tap"
+                  }
+                ]
+              }
+            ]
+          },
+          "allowRedacted": true,
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 1
+            },
+            "plan": [
+              {
+                "action": "replace",
+                "repaired": [
+                  "redacted fields kept what the macro held"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the text is still there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "steps": [
+              {
+                "type": "text",
+                "text": "Cheers, Paul"
+              },
+              {
+                "type": "key",
+                "usage": 41,
+                "action": "tap"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

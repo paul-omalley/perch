@@ -2056,33 +2056,1284 @@ public enum CliTableData {
   "tier": "safe"
  },
  {
-  "area": "core",
-  "description": "Opens a workspace's apps and puts their windows in place. It runs in the background, so the reply only says it has started. The name is an id, a name, or a name that only one workspace contains.",
+  "aliases": [
+   [
+    "settings"
+   ]
+  ],
+  "area": "settings",
+  "description": "Every setting Perch has, by one key that is the same on the Mac and Windows (ring.diameter, keepAwake.lowBatteryPercent, device.dpi). Settings are shared by everything, or per device (device.* and the sections a mouse can keep its own copy of), or per computer (computer.*). Each setting has a tier: safe ones are plain looks and behaviour, guarded ones can move data off this computer, change what runs or write a device. Passwords, sync headers and the automation token are secrets: they are never shown or set here. The original ten names (scroll.direction, pointer.slowFactor and so on) still work as aliases.",
+  "path": [
+   "setting"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Look at and change Perch's settings",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "list"
+   ]
+  ],
+  "area": "settings",
+  "description": "Lists the settings of this platform with their type and tier. Add --values to show what each is now. --device shows a device's values for the settings it can have.",
   "examples": [
    {
-    "command": "perch workspace run Morning setup",
-    "description": "Run the Morning setup workspace"
+    "command": "perch setting list --section ring --values",
+    "description": "The cursor ring settings and their values"
+   },
+   {
+    "command": "perch setting list --search sound",
+    "description": "Find a setting by a word"
    }
   ],
-  "legacyJson": true,
   "options": [
    {
-    "description": "The old spelling of the words: the workspace's name",
-    "hidden": true,
-    "name": "name",
-    "standsFor": "name",
+    "description": "Only keys that start with this",
+    "name": "prefix",
     "type": "string"
    },
    {
-    "description": "The old spelling of the words: the workspace's id",
+    "description": "Only this section, for example ring",
+    "name": "section",
+    "type": "string"
+   },
+   {
+    "description": "Only settings of this scope",
+    "enum": [
+     "global",
+     "computer",
+     "device"
+    ],
+    "name": "scope",
+    "type": "enum"
+   },
+   {
+    "description": "Only settings of this tier",
+    "enum": [
+     "safe",
+     "guarded",
+     "destructive"
+    ],
+    "name": "tier",
+    "type": "enum"
+   },
+   {
+    "description": "Settings of this platform (default: this one)",
+    "enum": [
+     "mac",
+     "windows",
+     "all"
+    ],
+    "name": "platform",
+    "type": "enum"
+   },
+   {
+    "description": "Only settings whose key, label or words contain this",
+    "name": "search",
+    "type": "string"
+   },
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Also show each current value",
+    "name": "values",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "KEY",
+     "path": "key",
+     "width": 40
+    },
+    {
+     "header": "TYPE",
+     "path": "type",
+     "width": 8
+    },
+    {
+     "header": "TIER",
+     "path": "tier",
+     "width": 9
+    },
+    {
+     "header": "VALUE",
+     "path": "value"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "key"
+  },
+  "path": [
+   "setting",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "device": "device",
+    "platform": "platform",
+    "prefix": "prefix",
+    "q": "search",
+    "scope": "scope",
+    "section": "section",
+    "tier": "tier",
+    "values": "values"
+   },
+   "route": "/v2/settings"
+  },
+  "summary": "List the settings",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "describe"
+   ]
+  ],
+  "area": "settings",
+  "description": "Shows the type, allowed values or range, default, scope, tier and words for a setting, and its current value (a secret shows only whether it is set).",
+  "examples": [
+   {
+    "command": "perch setting describe ring.diameter",
+    "description": "The range and value of the ring size"
+   }
+  ],
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "setting",
+   "describe"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The setting, for example ring.diameter (perch setting list shows them all)",
+    "name": "key",
+    "ref": "setting",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "device": "device"
+   },
+   "route": "/v2/settings/{key}"
+  },
+  "summary": "Show a setting and what it is now",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "get"
+   ]
+  ],
+  "area": "settings",
+  "description": "Prints the value alone (true or false, a number, a word or #RRGGBB for a colour). A secret prints nothing: use describe to see whether it is set.",
+  "examples": [
+   {
+    "command": "perch setting get ring.diameter",
+    "description": "Prints 40"
+   }
+  ],
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "kind": "value"
+  },
+  "path": [
+   "setting",
+   "get"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The setting, for example ring.diameter (perch setting list shows them all)",
+    "name": "key",
+    "ref": "setting",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "device": "device"
+   },
+   "route": "/v2/settings/{key}"
+  },
+  "summary": "Print the value of a setting",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "set"
+   ]
+  ],
+  "area": "settings",
+  "async": true,
+  "description": "Changes one setting. The value is read by the setting's type: on, off, yes, no, 1 and 0 for an on/off setting, a number, one of the allowed words in any case, #RRGGBB (or #RRGGBBAA) for a colour, a comma separated list, and unset for a setting that can be unset. A value outside the range is refused, never trimmed. Each setting has its own tier; perch setting describe shows it. A setting that writes a device (device.dpi and others) runs in the background and prints a job.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting set ring.diameter 64",
+    "description": "A bigger cursor ring"
+   },
+   {
+    "command": "perch setting set effects.freeze on --device istPro",
+    "description": "Give one mouse its own choice"
+   },
+   {
+    "command": "perch setting set keepAwake.defaultMinutes unset",
+    "description": "Back to until turned off"
+   }
+  ],
+  "exitCodes": [
+   5,
+   6,
+   8,
+   10
+  ],
+  "options": [
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "default": true,
+    "description": "Read the value as text by the setting's type",
     "hidden": true,
-    "name": "id",
-    "standsFor": "name",
+    "name": "text",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "setting",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The setting, for example ring.diameter (perch setting list shows them all)",
+    "name": "key",
+    "ref": "setting",
+    "type": "ref"
+   },
+   {
+    "description": "The new value",
+    "name": "value",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "value": "value"
+   },
+   "method": "PUT",
+   "query": {
+    "coerce": "text",
+    "device": "device"
+   },
+   "route": "/v2/settings/{key}"
+  },
+  "summary": "Change a setting",
+  "tier": "guarded"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "reset"
+   ]
+  ],
+  "area": "settings",
+  "description": "Puts one setting back to its default. For a setting a mouse can keep its own copy of, --device gives the mouse back the shared value.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting reset ring.diameter",
+    "description": "The ring size as it came"
+   }
+  ],
+  "exitCodes": [
+   6,
+   8
+  ],
+  "options": [
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "setting",
+   "reset"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The setting, for example ring.diameter (perch setting list shows them all)",
+    "name": "key",
+    "ref": "setting",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "query": {
+    "device": "device"
+   },
+   "route": "/v2/settings/{key}"
+  },
+  "summary": "Put a setting back to its default",
+  "tier": "guarded"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "reset-section"
+   ]
+  ],
+  "area": "settings",
+  "description": "Puts every setting of a section (ring, keystrokes, gate...) back to its default. Secrets and the automation switches are left alone. For a mouse's own copy of a section, --device gives the mouse back the shared values.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting reset-section ring --dry-run",
+    "description": "See what would change"
+   }
+  ],
+  "exitCodes": [
+   6,
+   8
+  ],
+  "options": [
+   {
+    "description": "The device, for a setting that is per device or that a device can override",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "setting",
+   "reset-section"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The section, for example ring",
+    "name": "section",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "device": "device",
+    "section": "section"
+   },
+   "method": "POST",
+   "route": "/v2/settings:reset"
+  },
+  "summary": "Put a whole section back to its defaults",
+  "tier": "guarded"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "reset-all"
+   ]
+  ],
+  "area": "settings",
+  "confirm": true,
+  "description": "Replaces every setting, button binding, workspace and macro with the defaults, as Reset everything in Perch Settings does, after saving a safety copy. Mac only for now.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting reset-all --yes",
+    "description": "Start again from the defaults"
+   }
+  ],
+  "exitCodes": [
+   7,
+   13
+  ],
+  "options": [
+   {
+    "default": true,
+    "description": "Everything",
+    "hidden": true,
+    "name": "all",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "setting",
+   "reset-all"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "all": "all"
+   },
+   "method": "POST",
+   "route": "/v2/settings:reset"
+  },
+  "summary": "Put every setting back to its default",
+  "tier": "destructive"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "validate"
+   ]
+  ],
+  "area": "settings",
+  "description": "Reads a JSON file {\"changes\": [{\"key\": ..., \"value\": ..., \"scope\": ...}]} and says, for each change, whether it would be accepted and what it would change. Nothing is written.",
+  "examples": [
+   {
+    "command": "perch setting validate --from-file changes.json",
+    "description": "A dry run of a batch"
+   }
+  ],
+  "exitCodes": [
+   2
+  ],
+  "options": [
+   {
+    "description": "The JSON file (- for standard input)",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "setting",
+   "validate"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "bodyFromFile": "from-file",
+   "method": "POST",
+   "route": "/v2/settings:validate"
+  },
+  "summary": "Check a batch of changes without making them",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "apply"
+   ]
+  ],
+  "area": "settings",
+  "description": "Reads a JSON file {\"changes\": [...]} and applies every change or none: if one is not allowed nothing is changed. The whole batch is one undo step. Settings that write a device cannot be in a batch.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting apply --from-file changes.json --dry-run",
+    "description": "See what it would do"
+   }
+  ],
+  "exitCodes": [
+   2,
+   5,
+   6,
+   10
+  ],
+  "options": [
+   {
+    "description": "The JSON file (- for standard input)",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "setting",
+   "apply"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "bodyFromFile": "from-file",
+   "method": "POST",
+   "route": "/v2/settings:apply"
+  },
+  "summary": "Change several settings at once",
+  "tier": "guarded"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "diff"
+   ]
+  ],
+  "area": "settings",
+  "description": "Lists every setting that differs from its default, with what each is and what the default is, including a mouse's own values.",
+  "output": {
+   "columns": [
+    {
+     "header": "KEY",
+     "path": "key",
+     "width": 38
+    },
+    {
+     "header": "SCOPE",
+     "path": "scope.kind",
+     "width": 9
+    },
+    {
+     "header": "VALUE",
+     "path": "value",
+     "width": 20
+    },
+    {
+     "header": "DEFAULT",
+     "path": "default"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "key"
+  },
+  "path": [
+   "setting",
+   "diff"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/settings:diff"
+  },
+  "summary": "Show the settings that are not at their defaults",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "export"
+   ]
+  ],
+  "area": "settings",
+  "description": "Prints the settings as a Perch export file (JSON). Secrets are never included. Per-computer settings are left out unless you ask for the computer section. Redirect to save it.",
+  "examples": [
+   {
+    "command": "perch setting export --section ring > ring.json",
+    "description": "Save the ring settings"
+   }
+  ],
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "description": "Only these sections (a comma separated list)",
+    "name": "section",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "setting",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "section": "section"
+   },
+   "route": "/v2/settings:export"
+  },
+  "summary": "Write the settings as a file",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "settings",
+    "import"
+   ]
+  ],
+  "area": "settings",
+  "description": "Reads a Perch settings export. By default it only fills in settings that are still at their defaults and leaves the rest. With --on-conflict replace it also overwrites settings you have changed, which needs --yes. A bad item is reported and the others still import.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch setting import --from-file ring.json --dry-run",
+    "description": "See what it would do"
+   }
+  ],
+  "exitCodes": [
+   2,
+   5,
+   13
+  ],
+  "options": [
+   {
+    "description": "The export file (- for standard input)",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   },
+   {
+    "default": "skip",
+    "description": "What to do with a setting that is not at its default",
+    "enum": [
+     "skip",
+     "replace"
+    ],
+    "name": "on-conflict",
+    "type": "enum"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "setting",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "file": "@from-file",
+    "onConflict": "on-conflict"
+   },
+   "method": "POST",
+   "route": "/v2/settings:import"
+  },
+  "summary": "Read settings from a file",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "description": "Lists every workspace with how many apps it has and whether any of them can run on this computer.",
+  "examples": [
+   {
+    "command": "perch workspace list",
+    "description": "See what there is"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 28
+    },
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 36
+    },
+    {
+     "header": "APPS",
+     "path": "itemCount",
+     "width": 5
+    },
+    {
+     "header": "DISPLAYS",
+     "path": "displayCount",
+     "width": 9
+    },
+    {
+     "header": "RUNS HERE",
+     "path": "runnableHere"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "workspace",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/workspaces"
+  },
+  "summary": "List the workspaces",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "description": "Shows a workspace's apps with the display each goes to now, where on it, and whether the app has a target on this computer. Use --json for everything.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "APP",
+     "path": "appName",
+     "width": 24
+    },
+    {
+     "header": "TARGET HERE",
+     "path": "hereTarget",
+     "width": 36
+    },
+    {
+     "header": "PLACE",
+     "path": "placeWords",
+     "width": 22
+    },
+    {
+     "header": "DISPLAY",
+     "path": "resolved.display.name"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "workspace",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/workspaces/{ref}"
+  },
+  "summary": "Show one workspace",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "description": "Makes an empty workspace, or one from a JSON file. A name that is taken becomes 'Name 2'. Capture open windows instead with: perch workspace capture.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch workspace create Morning",
+    "description": "An empty workspace called Morning"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "A workspace as JSON (one workspace object); - reads standard input",
+    "name": "from-file",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "create"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The new workspace's name",
+    "name": "name",
+    "required": false,
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "from": "@from-file",
+    "name": "name"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces"
+  },
+  "summary": "Make a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "rename"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name (quote a name with spaces)",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref"
+   },
+   {
+    "description": "The new name",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "name": "name"
+   },
+   "method": "PATCH",
+   "route": "/v2/workspaces/{ref}"
+  },
+  "summary": "Rename a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A name for the copy (default: the name with 'copy')",
+    "name": "name",
     "type": "string"
    }
   ],
   "output": {
    "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "duplicate"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "name": "name"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces/{ref}/duplicate"
+  },
+  "summary": "Copy a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "confirm": true,
+  "description": "Deletes the workspace (its apps and windows are not touched). Perch offers Undo for ten seconds, as in the app.",
+  "exitCodes": [
+   8,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "delete"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/workspaces/{ref}"
+  },
+  "summary": "Delete a workspace",
+  "tier": "destructive"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   6,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A new name",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "JSON with name and/or items to replace (the whole items list is replaced); - reads standard input",
+    "name": "from-file",
+    "type": "path"
+   },
+   {
+    "description": "Take each open app's display and place from where its window is now",
+    "name": "from-open",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "update"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "fromOpen": "from-open",
+    "name": "name"
+   },
+   "bodyFromFile": "from-file",
+   "method": "PATCH",
+   "route": "/v2/workspaces/{ref}"
+  },
+  "summary": "Change a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "description": "Saves the windows you choose, with the display each is on and where, as a new workspace. On the Mac it needs Accessibility. Give --window, --app or --all.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch workspace capture --name Review --app Safari --app Mail",
+    "description": "Save every Safari and Mail window"
+   }
+  ],
+  "exitCodes": [
+   2,
+   6,
+   8
+  ],
+  "options": [
+   {
+    "description": "The workspace's name (default: Workspace 1, 2, ...)",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "A window id from perch workspace candidates (repeat for more)",
+    "name": "window",
+    "repeatable": true,
+    "type": "string"
+   },
+   {
+    "description": "Every open window of this app (name, bundle id or program; repeat for more)",
+    "name": "app",
+    "repeatable": true,
+    "type": "string"
+   },
+   {
+    "description": "Every window workspace candidates lists",
+    "name": "all",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "capture"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "all": "all",
+    "apps": "app",
+    "name": "name",
+    "windows": "window"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces:capture"
+  },
+  "summary": "Save open windows as a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "exitCodes": [
+   6
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "WINDOW",
+     "path": "id",
+     "width": 12
+    },
+    {
+     "header": "APP",
+     "path": "app.name",
+     "width": 22
+    },
+    {
+     "header": "TITLE",
+     "path": "title",
+     "width": 32
+    },
+    {
+     "header": "WHERE",
+     "path": "place"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "workspace",
+   "candidates"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/workspaces:capture"
+  },
+  "summary": "List open windows that capture can save",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "async": true,
+  "description": "Opens a workspace's apps and puts their windows in place. It runs in the background: add --wait to follow it and see what happened to each app, --dry-run to see the plan without doing anything. The name is an id, a name, or the start of a name that only one workspace has (--fuzzy: any part).",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch workspace run Morning setup",
+    "description": "Run the Morning setup workspace"
+   },
+   {
+    "command": "perch workspace run Morning --wait",
+    "description": "Run it and wait until it has finished"
+   },
+   {
+    "command": "perch workspace run Morning --dry-run",
+    "description": "Show what it would do, without doing it"
+   }
+  ],
+  "exitCodes": [
+   1,
+   6,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "The old spelling of the words: the workspace's name or id",
+    "hidden": true,
+    "legacyNames": [
+     "id"
+    ],
+    "name": "name",
+    "standsFor": "name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "APP",
+     "path": "item.name",
+     "width": 24
+    },
+    {
+     "header": "ACTION",
+     "path": "action",
+     "width": 10
+    },
+    {
+     "header": "WHY",
+     "path": "reason",
+     "width": 30
+    },
+    {
+     "header": "WHERE",
+     "path": "where"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "item.id"
   },
   "path": [
    "workspace",
@@ -2102,17 +3353,4204 @@ public enum CliTableData {
    }
   ],
   "request": {
+   "method": "POST",
+   "route": "/v2/workspaces/{name}/run"
+  },
+  "summary": "Run a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "description": "For each app: whether it would be launched, moved or skipped (and why), the display and the exact rectangle it would get, and any display the workspace names that is not here now. Nothing is changed.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "APP",
+     "path": "item.name",
+     "width": 24
+    },
+    {
+     "header": "ACTION",
+     "path": "action",
+     "width": 10
+    },
+    {
+     "header": "WHY",
+     "path": "reason",
+     "width": 30
+    },
+    {
+     "header": "WHERE",
+     "path": "where"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "item.id"
+  },
+  "path": [
+   "workspace",
+   "plan"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/workspaces/{ref}/plan"
+  },
+  "summary": "Show what running a workspace would do",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "workspace",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/workspaces:status"
+  },
+  "summary": "Show the running workspace and the last result",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "description": "Cancelling is cooperative: the run stops before the next app. An app already launching is not stopped, and nothing is ever closed.",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "cancel"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/workspaces:cancel"
+  },
+  "summary": "Stop the running workspace after its current app",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "description": "Prints a perch.export file on standard output (redirect it with > file.json, or name a file with --out). Window title rules are left out unless you add --include-sensitive.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "One workspace's id or name, or several separated by commas (none: all of them)",
+    "name": "only",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "workspace",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "ids": "only"
+   },
+   "route": "/v2/workspaces:export"
+  },
+  "summary": "Export workspaces as JSON",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "confirm": false,
+  "description": "Imports workspaces from an export file. Use --dry-run to see what would be created, skipped, replaced or renamed. Replacing an existing workspace needs --yes.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   13
+  ],
+  "options": [
+   {
+    "description": "A perch.export file (from workspace export); - reads standard input",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   },
+   {
+    "default": "skip",
+    "description": "When a workspace with the same id exists: leave it, replace it (asks for --yes), or add the new one under a new name",
+    "enum": [
+     "skip",
+     "replace",
+     "rename"
+    ],
+    "name": "on-conflict",
+    "type": "enum"
+   },
+   {
+    "description": "Import items whose fields were left out when the file was exported (they come in empty)",
+    "name": "allow-redacted",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "WORKSPACE",
+     "path": "item.name",
+     "width": 30
+    },
+    {
+     "header": "ACTION",
+     "path": "action",
+     "width": 8
+    },
+    {
+     "header": "AS",
+     "path": "newName"
+    }
+   ],
+   "itemsPath": "plan",
+   "kind": "table",
+   "quietPath": "item.id"
+  },
+  "path": [
+   "workspace",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
    "body": {
-    "id": "id",
+    "allowRedacted": "allow-redacted",
+    "file": "@from-file",
+    "onConflict": "on-conflict"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces:import"
+  },
+  "summary": "Import workspaces from a JSON file",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "description": "Add, change, move or remove one app of a workspace.",
+  "path": [
+   "workspace",
+   "item"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Change one app in a workspace",
+  "tier": "safe"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "The app: a bundle id (Mac), a program path (Windows) or the name of an app that is open",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Instead of --app: an open window's id from perch workspace candidates (takes its display and place)",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Which display: main, a number (1 is the first), a display id or a name",
+    "name": "display",
+    "type": "string"
+   },
+   {
+    "description": "Where the window goes on that display: whole-display, left-half, right-half, top-half, bottom-half, centre-half, first-third, centre-third, last-third, first-two-thirds, last-two-thirds, top-left, top-right, bottom-left, bottom-right, or just-open (do not place it)",
+    "name": "layout",
+    "type": "string"
+   },
+   {
+    "description": "Exact place as fractions of the display: x,y,w,h (for example 0,0,0.5,1)",
+    "name": "frame",
+    "type": "string"
+   },
+   {
+    "description": "Only a window whose title has this in it (empty clears the rule)",
+    "name": "title-contains",
+    "type": "string"
+   },
+   {
+    "description": "Open the app if it is closed (yes or no)",
+    "name": "launch-if-closed",
+    "type": "bool"
+   },
+   {
+    "description": "Seconds to wait for its first window",
+    "max": 120,
+    "min": 1,
+    "name": "launch-timeout",
+    "type": "number"
+   },
+   {
+    "description": "Minimise the window after placing it",
+    "name": "minimised",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "item",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name (quote a name with spaces)",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "body": {
+    "app": "app",
+    "display": "display",
+    "frame": "frame",
+    "launchIfClosed": "launch-if-closed",
+    "launchTimeoutSeconds": "launch-timeout",
+    "layout": "layout",
+    "minimised": "minimised",
+    "titleContains": "title-contains",
+    "window": "window"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces/{ref}/items"
+  },
+  "summary": "Add an app to a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A new label for the app",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "Which display: main, a number (1 is the first), a display id or a name",
+    "name": "display",
+    "type": "string"
+   },
+   {
+    "description": "Where the window goes on that display: whole-display, left-half, right-half, top-half, bottom-half, centre-half, first-third, centre-third, last-third, first-two-thirds, last-two-thirds, top-left, top-right, bottom-left, bottom-right, or just-open (do not place it)",
+    "name": "layout",
+    "type": "string"
+   },
+   {
+    "description": "Exact place as fractions of the display: x,y,w,h (for example 0,0,0.5,1)",
+    "name": "frame",
+    "type": "string"
+   },
+   {
+    "description": "Only a window whose title has this in it (empty clears the rule)",
+    "name": "title-contains",
+    "type": "string"
+   },
+   {
+    "description": "Open the app if it is closed (yes or no)",
+    "name": "launch-if-closed",
+    "type": "bool"
+   },
+   {
+    "description": "Seconds to wait for its first window",
+    "max": 120,
+    "min": 1,
+    "name": "launch-timeout",
+    "type": "number"
+   },
+   {
+    "description": "Minimise the window after placing it",
+    "name": "minimised",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "item",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name (quote a name with spaces)",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref"
+   },
+   {
+    "description": "The app in the workspace: its id or name",
+    "name": "item",
+    "ref": "workspace-item",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "appName": "name",
+    "display": "display",
+    "frame": "frame",
+    "launchIfClosed": "launch-if-closed",
+    "launchTimeoutSeconds": "launch-timeout",
+    "layout": "layout",
+    "minimised": "minimised",
+    "titleContains": "title-contains"
+   },
+   "method": "PATCH",
+   "route": "/v2/workspaces/{ref}/items/{item}"
+  },
+  "summary": "Change an app in a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "The new position (1 is first)",
+    "min": 1,
+    "name": "to",
+    "required": true,
+    "type": "int"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "item",
+   "move"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name (quote a name with spaces)",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref"
+   },
+   {
+    "description": "The app in the workspace: its id or name",
+    "name": "item",
+    "ref": "workspace-item",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "to": "to"
+   },
+   "method": "POST",
+   "route": "/v2/workspaces/{ref}/items/{item}/move"
+  },
+  "summary": "Move an app within a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "workspaces",
+  "description": "Removes the app from the workspace. The app itself is not touched. Perch offers Undo for ten seconds, as in the app.",
+  "dryRun": true,
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "workspace",
+   "item",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The workspace's id or name (quote a name with spaces)",
+    "name": "ref",
+    "ref": "workspace",
+    "type": "ref"
+   },
+   {
+    "description": "The app in the workspace: its id or name",
+    "name": "item",
+    "ref": "workspace-item",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/workspaces/{ref}/items/{item}"
+  },
+  "summary": "Take an app out of a workspace",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Lists the macros you made in Perch (the ones a button, wheel notch or gesture can play), with how many steps each has and how many bindings use it. Keyboard macros are separate: perch keyboard macro list.",
+  "examples": [
+   {
+    "command": "perch macro list",
+    "description": "Every macro"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 38
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 26
+    },
+    {
+     "header": "MODE",
+     "path": "mode",
+     "width": 17
+    },
+    {
+     "header": "STEPS",
+     "path": "stepCount",
+     "width": 6
+    },
+    {
+     "header": "USED",
+     "path": "bindingCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "macro",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/macros"
+  },
+  "summary": "List Perch macros",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Prints one macro with its mode, timing, every step (type and parameters) and anything worth a warning. Use --json for the steps as a readable document. Text steps are shown in full: they can hold private text.",
+  "examples": [
+   {
+    "command": "perch macro show \"Sign off\" --json",
+    "description": "The macro and its steps as JSON"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/macros/{ref}"
+  },
+  "summary": "Show a macro and every step",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Makes a macro. With no --steps-file it starts empty, as New does in the Macros page. Steps are a JSON list such as [{\"type\":\"key\",\"usage\":4},{\"type\":\"wait\",\"ms\":100}] (docs/perch-macros-format.md). Out of range numbers are refused, not clamped.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro create \"Sign off\" --steps-file steps.json",
+    "description": "A macro from a file of steps"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "When used: once, repeatWhileHeld, toggle or repeatCount",
+    "enum": [
+     "once",
+     "repeatWhileHeld",
+     "toggle",
+     "repeatCount"
+    ],
+    "name": "mode",
+    "type": "enum"
+   },
+   {
+    "description": "Passes for repeatCount (1 to 1000)",
+    "max": 1000,
+    "min": 1,
+    "name": "repeat-count",
+    "type": "int"
+   },
+   {
+    "description": "Pause between repeats in milliseconds (0 to 60000)",
+    "max": 60000,
+    "min": 0,
+    "name": "gap-ms",
+    "type": "int"
+   },
+   {
+    "description": "What pressing it again does while it plays",
+    "enum": [
+     "ignore",
+     "restart",
+     "stop"
+    ],
+    "name": "if-running",
+    "type": "enum"
+   },
+   {
+    "description": "A JSON file holding the steps (a list), or - for standard input",
+    "name": "steps-file",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "create"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's name (New macro when left out)",
+    "name": "name",
+    "required": false,
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "gapMs": "gap-ms",
+    "ifRunning": "if-running",
+    "mode": "mode",
+    "name": "name",
+    "repeatCount": "repeat-count",
+    "steps": "@steps-file"
+   },
+   "method": "POST",
+   "route": "/v2/macros"
+  },
+  "summary": "Make a new macro",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Changes the fields you name and leaves the rest. --steps-file replaces every step. --ops-file edits the steps in place: a JSON list of edits, each an object with an \"op\": add (step, at), remove (at), move (from, to) or edit (at, set, the members to change). Steps are numbered from 0. Send one of the two files, not both.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro update \"Sign off\" --mode toggle",
+    "description": "Make it start and stop with the button"
+   },
+   {
+    "command": "perch macro update \"Sign off\" --ops-file edits.json --dry-run",
+    "description": "See what a list of step edits would do"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A new name (it must be unused)",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "When used: once, repeatWhileHeld, toggle or repeatCount",
+    "enum": [
+     "once",
+     "repeatWhileHeld",
+     "toggle",
+     "repeatCount"
+    ],
+    "name": "mode",
+    "type": "enum"
+   },
+   {
+    "description": "Passes for repeatCount (1 to 1000)",
+    "max": 1000,
+    "min": 1,
+    "name": "repeat-count",
+    "type": "int"
+   },
+   {
+    "description": "Pause between repeats in milliseconds (0 to 60000)",
+    "max": 60000,
+    "min": 0,
+    "name": "gap-ms",
+    "type": "int"
+   },
+   {
+    "description": "What pressing it again does while it plays",
+    "enum": [
+     "ignore",
+     "restart",
+     "stop"
+    ],
+    "name": "if-running",
+    "type": "enum"
+   },
+   {
+    "description": "A JSON file with the whole new list of steps, or - for standard input",
+    "name": "steps-file",
+    "type": "path"
+   },
+   {
+    "description": "A JSON file of step edits: add, remove, move, edit",
+    "name": "ops-file",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "update"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": false
+   }
+  ],
+  "request": {
+   "body": {
+    "gapMs": "gap-ms",
+    "ifRunning": "if-running",
+    "mode": "mode",
+    "name": "name",
+    "ops": "@ops-file",
+    "repeatCount": "repeat-count",
+    "steps": "@steps-file"
+   },
+   "method": "PATCH",
+   "route": "/v2/macros/{ref}"
+  },
+  "summary": "Change a macro or its steps",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Gives the macro a new name. Bindings keep working: they use the id.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro rename \"Sign off\" Sign off, formal",
+    "description": "Rename it"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "rename"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": false
+   },
+   {
+    "description": "The new name",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "name": "name"
+   },
+   "method": "PATCH",
+   "route": "/v2/macros/{ref}"
+  },
+  "summary": "Rename a macro",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Makes a copy with a new id, right after the original. Bindings are not copied.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "The copy's name (the original's name and \"copy\" when left out)",
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "duplicate"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
     "name": "name"
    },
    "method": "POST",
-   "route": "/v2/command",
-   "rpc": {
-    "command": "workspace.run"
-   }
+   "route": "/v2/macros/{ref}/duplicate"
   },
-  "summary": "Run a workspace",
+  "summary": "Copy a macro",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "confirm": true,
+  "description": "Deletes the macro and stops it if it is playing. Bindings that run it stay and show \"Macro not found\" until another macro is chosen: the answer says how many. Perch offers Undo for ten seconds, as the Macros page does.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro delete \"Sign off\" --dry-run",
+    "description": "See what it would remove"
+   },
+   {
+    "command": "perch macro delete \"Sign off\" --yes",
+    "description": "Delete it"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "delete"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/macros/{ref}"
+  },
+  "summary": "Delete a macro",
+  "tier": "destructive"
+ },
+ {
+  "area": "macros",
+  "description": "Checks a macro the way create would and prints what is wrong, and anything worth a warning. Saves nothing. Always exits 0 when the check ran: read \"valid\" (use --json).",
+  "examples": [
+   {
+    "command": "perch macro validate --from-file macro.json",
+    "description": "Check a macro file"
+   }
+  ],
+  "options": [
+   {
+    "description": "A JSON file holding one macro, or - for standard input",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "validate"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "macro": "@from-file"
+   },
+   "method": "POST",
+   "route": "/v2/macros:validate"
+  },
+  "summary": "Check a macro file without saving it",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Prints the macros as a Perch export file (docs/cli-api-v2.md section 10): or give --out <file>. Typed text, launch targets and typed-text actions are removed (set to null and named in _redacted) unless you add --include-sensitive, which can put private text in the file. Raw key steps are not removed.",
+  "examples": [
+   {
+    "command": "perch macro export --out macros.json",
+    "description": "Every macro, without private text"
+   },
+   {
+    "command": "perch macro export --only \"Sign off\" --include-sensitive --out one.json",
+    "description": "One macro with its text"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only these macros: ids or names, separated by commas",
+    "name": "only",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "macro",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "ids": "only"
+   },
+   "route": "/v2/macros:export"
+  },
+  "summary": "Export macros to a file",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "confirm": true,
+  "description": "Reads a macro export file. With --dry-run it prints what would happen to each macro and changes nothing. Replacing a macro that exists needs --yes (Perch offers Undo for ten seconds). A file exported without its private text is refused unless you add --allow-redacted.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro import --from-file macros.json --dry-run",
+    "description": "See what an import would do"
+   },
+   {
+    "command": "perch macro import --from-file macros.json --on-conflict replace --yes",
+    "description": "Replace macros that already exist"
+   }
+  ],
+  "exitCodes": [
+   5,
+   13
+  ],
+  "options": [
+   {
+    "description": "The export file, or - for standard input",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   },
+   {
+    "default": "skip",
+    "description": "When a macro with the same id exists: skip it, replace it, or add it under a new id and name",
+    "enum": [
+     "skip",
+     "replace",
+     "rename"
+    ],
+    "name": "on-conflict",
+    "type": "enum"
+   },
+   {
+    "description": "Accept a file exported without its private text (those fields come in empty)",
+    "name": "allow-redacted",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "macro",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "allowRedacted": "allow-redacted",
+    "file": "@from-file",
+    "onConflict": "on-conflict"
+   },
+   "method": "POST",
+   "route": "/v2/macros:import"
+  },
+  "summary": "Import macros from an export file",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "async": true,
+  "description": "Plays the macro as a wheel notch would (once; a repeat-while-held macro plays one pass; a toggle macro loops until you stop it, at most ten minutes). It runs in the background: with --wait the command follows it and exits when it finishes (0), is stopped (11) or runs out of time (9, the macro keeps playing). Refused with exit 10 when it is playing already or eight macros are playing. Cancel with perch job cancel, or perch macro stop, and every key and button it holds is let go at once.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch macro run Sign off --wait",
+    "description": "Play it and wait"
+   },
+   {
+    "command": "perch macro run Sign off --dry-run",
+    "description": "Check it could run, play nothing"
+   }
+  ],
+  "exitCodes": [
+   1,
+   5,
+   6,
+   8,
+   9,
+   10,
+   11,
+   12
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "macro",
+   "run"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/macros/{ref}/run"
+  },
+  "summary": "Run a macro as a job",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Lists the macros playing now (from a button, the API or the Macros page), and the job each API run has.",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/macros:status"
+  },
+  "summary": "Show which macros are playing",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "macro",
+    "cancel"
+   ]
+  ],
+  "area": "macros",
+  "description": "Stops the macro now and lets go of every key and mouse button it holds, before this returns. Works on a run that a button started too. Its job (if the API started it) ends cancelled. Stopping a macro that is not playing does nothing.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "stop"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The macro's id or name",
+    "name": "ref",
+    "ref": "macro",
+    "type": "ref",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/macros/{ref}/stop"
+  },
+  "summary": "Stop a macro",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Stops every macro that is playing and lets go of every key and button, as Stop All Macros does in Perch.",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "macro",
+   "stop-all"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/macros:stop-all"
+  },
+  "summary": "Stop every macro",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "path": [
+   "keyboard"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "VIA and Vial keyboards",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Lists the VIA and Vial keyboards Perch can talk to, with how many macro slots each has. Perch reads a keyboard when its pages are opened, so one that has not been read shows no macros yet.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 16
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 30
+    },
+    {
+     "header": "MACROS",
+     "path": "macroCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "keyboard",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keyboards"
+  },
+  "summary": "List connected keyboards",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "The macros stored in a VIA or Vial keyboard's own memory. In this release they can be listed, shown and exported but not changed: edit them in the Perch app, under Keyboards, Macros. The keyboard runs them itself, so there is no run command.",
+  "path": [
+   "keyboard",
+   "macro"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Keyboard macros (read only)",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Lists the macro slots of one keyboard and whether each is empty.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "SLOT",
+     "path": "slot",
+     "width": 6
+    },
+    {
+     "header": "EMPTY",
+     "path": "empty",
+     "width": 7
+    },
+    {
+     "header": "ACTIONS",
+     "path": "actionCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "slot"
+  },
+  "path": [
+   "keyboard",
+   "macro",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch keyboard list) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keyboards/{board}/macros"
+  },
+  "summary": "List a keyboard's macro slots",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Prints the actions of one macro slot: typed text, key taps, holds and releases, and waits. Typed text is shown in full.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keyboard",
+   "macro",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch keyboard list) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   },
+   {
+    "description": "The macro slot, numbered from 0",
+    "name": "slot",
+    "type": "int"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keyboards/{board}/macros/{slot}"
+  },
+  "summary": "Show one keyboard macro",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Prints a Perch export file of the keyboard's macros (or give --out <file>). Typed text is removed unless you add --include-sensitive.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "Only these slots, separated by commas (all that are not empty when left out)",
+    "name": "slots",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "keyboard",
+   "macro",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch keyboard list) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "slots": "slots"
+   },
+   "route": "/v2/keyboards/{board}/macros:export"
+  },
+  "summary": "Export a keyboard's macros",
+  "tier": "safe"
+ },
+ {
+  "area": "macros",
+  "description": "Not available in this release: it always says so and exits 7. Keyboard macros are read only through the API because writing a keyboard's memory from a script is slow and can stop half way. Edit them in the Perch app.",
+  "exitCodes": [
+   7,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A JSON file of actions",
+    "name": "from-file",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keyboard",
+   "macro",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch keyboard list) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   },
+   {
+    "description": "The macro slot, numbered from 0",
+    "name": "slot",
+    "type": "int"
+   }
+  ],
+  "request": {
+   "body": {
+    "actions": "@from-file"
+   },
+   "method": "PUT",
+   "route": "/v2/keyboards/{board}/macros/{slot}"
+  },
+  "summary": "Write a keyboard macro (not available yet)",
+  "tier": "guarded"
+ },
+ {
+  "area": "macros",
+  "description": "Not available in this release: it always says so and exits 7. See perch keyboard macro set.",
+  "exitCodes": [
+   7,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "An export file of keyboard macros",
+    "name": "from-file",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keyboard",
+   "macro",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch keyboard list) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "body": {
+    "file": "@from-file"
+   },
+   "method": "POST",
+   "route": "/v2/keyboards/{board}/macros:import"
+  },
+  "summary": "Import keyboard macros (not available yet)",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Lists the action catalogue (the 140-odd things a button can do) with its category, whether it can run on its own, whether it takes a window target, and whether this platform has it. Filter by category, platform or --targetable.",
+  "examples": [
+   {
+    "command": "perch action list --category windows --targetable",
+    "description": "The window actions that take a target"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this category (pointer, mouse, scroll, windows, editing, browser, capture, tools, media, system, launch, other)",
+    "name": "category",
+    "type": "string"
+   },
+   {
+    "description": "Only actions that exist on mac or windows",
+    "enum": [
+     "mac",
+     "windows"
+    ],
+    "name": "platform",
+    "type": "enum"
+   },
+   {
+    "description": "true: only actions that take --app, --window or --display",
+    "name": "targetable",
+    "type": "bool"
+   },
+   {
+    "description": "true: only actions that can run without a button",
+    "name": "runnable",
+    "type": "bool"
+   },
+   {
+    "description": "Only ids and titles containing this text",
+    "name": "search",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 24
+    },
+    {
+     "header": "CATEGORY",
+     "path": "category",
+     "width": 9
+    },
+    {
+     "header": "TARGET",
+     "path": "targetable",
+     "width": 6
+    },
+    {
+     "header": "TITLE",
+     "path": "title"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "action",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "category": "category",
+    "platform": "platform",
+    "q": "search",
+    "runnable": "runnable",
+    "targetable": "targetable"
+   },
+   "route": "/v2/actions"
+  },
+  "summary": "List the actions Perch can run",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Shows an action: its title, category, parameters, whether it can run on its own (and why not), whether it takes a window target, which platforms have it, and the permissions it needs.",
+  "examples": [
+   {
+    "command": "perch action describe snapLeft",
+    "description": "Describe the snap-left action"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "action",
+   "describe"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "An action id (perch action list)",
+    "name": "id",
+    "ref": "action",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/actions/{id}"
+  },
+  "summary": "Show what an action does and needs",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Asks whether an action could run now (Perch paused, a missing permission, no window to act on) without running it. Exits 0 when it can, 1 when it cannot.",
+  "examples": [
+   {
+    "command": "perch action check snapLeft --app Safari",
+    "description": "Could Safari's front window be snapped?"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "action",
+   "check"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "An action id",
+    "name": "id",
+    "ref": "action",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/{id}/check"
+  },
+  "summary": "Say whether an action can run now",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Runs any catalogue action as if a button had been pressed. Window actions take --app, --window or --display to act on that window instead of the front one. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch action run snapLeft --app Safari",
+    "description": "Snap Safari's front window to the left half"
+   },
+   {
+    "command": "perch action run copy",
+    "description": "Press Copy"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "action",
+   "run"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "An action id (perch action list)",
+    "name": "id",
+    "ref": "action",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/{id}/run"
+  },
+  "summary": "Run an action, on a chosen window if it takes one",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "path": [
+   "display"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "List and show the displays",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Lists the displays with a stable id, a number for people (left to right), the name, the frame in points, the usable area and which windows are on each. The id survives restarts and re-plugging; the number does not.",
+  "output": {
+   "columns": [
+    {
+     "header": "INDEX",
+     "path": "index",
+     "width": 5
+    },
+    {
+     "header": "MAIN",
+     "path": "main",
+     "width": 5
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 26
+    },
+    {
+     "header": "ID",
+     "path": "id"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "display",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/displays"
+  },
+  "summary": "List the displays",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Shows a display: its id, name, frame and usable area (points), scale, pixels and the windows on it.",
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "display",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "main, primary, a number, an id or a name",
+    "name": "ref",
+    "ref": "display",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/displays/{ref}"
+  },
+  "summary": "Show one display",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "path": [
+   "window"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "List, place, focus and pin windows",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Lists ordinary windows front to back with an id, the app, the title, the frame, the display, and whether each is minimised, in full screen, pinned or movable. --all adds helper, panel and other-layer windows. On the Mac, titles are empty without Screen Recording permission. Window titles go only to the caller that holds the token and are never in events.",
+  "examples": [
+   {
+    "command": "perch window list --app Safari",
+    "description": "Safari's windows"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this app (bundle id, exe name or name)",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Only windows on this display",
+    "name": "display",
+    "type": "string"
+   },
+   {
+    "description": "Only titles containing this text",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Include helper, panel and other-layer windows",
+    "name": "all",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 8
+    },
+    {
+     "header": "APP",
+     "path": "app.name",
+     "width": 18
+    },
+    {
+     "header": "MIN",
+     "path": "minimised",
+     "width": 5
+    },
+    {
+     "header": "TITLE",
+     "path": "title"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "window",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "all": "all",
+    "app": "app",
+    "display": "display",
+    "title": "title"
+   },
+   "route": "/v2/windows"
+  },
+  "summary": "List the open windows",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Shows a window by id: app, title, frame, display and state.",
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "window",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "A window id such as w4182",
+    "name": "id",
+    "ref": "window",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/windows/{id}"
+  },
+  "summary": "Show one window",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Lists the named window layouts (left half, thirds, quarters and the rest) with the rectangle each gives on a display. Layouts that depend on where the window is now have no rectangle unless you name a window.",
+  "options": [
+   {
+    "description": "The display to work out the rectangles on (default main)",
+    "name": "display",
+    "type": "string"
+   },
+   {
+    "description": "A window id, for the layouts that start from where it is",
+    "name": "window",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "LAYOUT",
+     "path": "name",
+     "width": 20
+    },
+    {
+     "header": "ACTION",
+     "path": "action",
+     "width": 18
+    },
+    {
+     "header": "RECT",
+     "path": "rect"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "name"
+  },
+  "path": [
+   "window",
+   "layouts"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "display": "display",
+    "window": "window"
+   },
+   "route": "/v2/layouts"
+  },
+  "summary": "List the named layouts and where each puts a window",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Lists the windows pinned by Always On Top. On the Mac a pin is a floating live copy; on Windows it is a real topmost window.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 8
+    },
+    {
+     "header": "APP",
+     "path": "app.name",
+     "width": 18
+    },
+    {
+     "header": "TITLE",
+     "path": "title"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "window",
+   "pinned"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/windows:pinned"
+  },
+  "summary": "List the pinned windows",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Puts a window by id at a named layout (perch window layouts) or an exact frame x,y,w,h in desktop coordinates, optionally on another display. The result is read back, so a window the system clamped shows its real size.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window place w4182 --layout left-half",
+    "description": "Left half of its display"
+   },
+   {
+    "command": "perch window place w4182 --frame 0,25,960,1055",
+    "description": "An exact frame"
+   }
+  ],
+  "options": [
+   {
+    "description": "A layout name such as left-half or leftHalf",
+    "name": "layout",
+    "type": "string"
+   },
+   {
+    "description": "x,y,w,h",
+    "name": "frame",
+    "type": "string"
+   },
+   {
+    "description": "Move it to this display (with --layout the layout is worked out there)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "place"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "A window id such as w4182",
+    "name": "window",
+    "ref": "window",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "body": {
+    "frame": "frame",
+    "layout": "layout",
+    "toDisplay": "display"
+   },
+   "method": "POST",
+   "route": "/v2/windows/{window}/place"
+  },
+  "summary": "Place a window by layout or exact frame",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Raises a window and makes its app the front app, restoring it first when it is minimised. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "focus"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:focus"
+  },
+  "summary": "Raise a window and make its app the front app",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Pins a window with Always On Top. On the Mac that opens a floating live copy and needs Screen Recording permission; on Windows the window itself becomes topmost. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "pin"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:pin"
+  },
+  "summary": "Pin a window (Always On Top)",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Unpins a window. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "unpin"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:unpin"
+  },
+  "summary": "Unpin a window",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "path": [
+   "window",
+   "snap"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Snap a window to a half, third or quarter",
+  "tier": "safe"
+ },
+ {
+  "area": "windows",
+  "description": "Snap the window to the left half. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap left --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "left"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/snapLeft/run"
+  },
+  "summary": "Snap the window to the left half",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Snap the window to the right half. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap right --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "right"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/snapRight/run"
+  },
+  "summary": "Snap the window to the right half",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Snap the window to the top half. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap top --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "top"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/snapTop/run"
+  },
+  "summary": "Snap the window to the top half",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Snap the window to the bottom half. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap bottom --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "bottom"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/snapBottom/run"
+  },
+  "summary": "Snap the window to the bottom half",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the first third. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap first-third --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "first-third"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/firstThird/run"
+  },
+  "summary": "Put the window in the first third",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the centre third. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap centre-third --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "centre-third"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/centreThird/run"
+  },
+  "summary": "Put the window in the centre third",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the last third. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap last-third --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "last-third"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/lastThird/run"
+  },
+  "summary": "Put the window in the last third",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the first two thirds. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap first-two-thirds --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "first-two-thirds"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/firstTwoThirds/run"
+  },
+  "summary": "Put the window in the first two thirds",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the centre two thirds. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap centre-two-thirds --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "centre-two-thirds"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/centreTwoThirds/run"
+  },
+  "summary": "Put the window in the centre two thirds",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the last two thirds. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap last-two-thirds --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "last-two-thirds"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/lastTwoThirds/run"
+  },
+  "summary": "Put the window in the last two thirds",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the top left quarter. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap top-left --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "top-left"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/topLeft/run"
+  },
+  "summary": "Put the window in the top left quarter",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the top right quarter. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap top-right --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "top-right"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/topRight/run"
+  },
+  "summary": "Put the window in the top right quarter",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the bottom left quarter. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap bottom-left --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "bottom-left"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/bottomLeft/run"
+  },
+  "summary": "Put the window in the bottom left quarter",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in the bottom right quarter. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap bottom-right --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "bottom-right"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/bottomRight/run"
+  },
+  "summary": "Put the window in the bottom right quarter",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window in a centred half. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window snap centre-half --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "snap",
+   "centre-half"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/centreHalf/run"
+  },
+  "summary": "Put the window in a centred half",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "With --x and --y, moves the window so its top left corner is there (desktop coordinates; a missing one is left as it is). With a direction word (left, right, up, down) nudges it by 5% of its display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window move --x 100 --y 80 --app Notes",
+    "description": "Move Notes' front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "Left edge",
+    "name": "x",
+    "type": "number"
+   },
+   {
+    "description": "Top edge",
+    "name": "y",
+    "type": "number"
+   },
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "move"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "x": "x",
+    "y": "y"
+   },
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:place"
+  },
+  "summary": "Move a window to x,y or nudge it",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Nudge the window left. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window move left --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "move",
+   "left"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/moveLeft/run"
+  },
+  "summary": "Nudge the window left",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Nudge the window right. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window move right --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "move",
+   "right"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/moveRight/run"
+  },
+  "summary": "Nudge the window right",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Nudge the window up. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window move up --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "move",
+   "up"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/moveUp/run"
+  },
+  "summary": "Nudge the window up",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Nudge the window down. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window move down --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "move",
+   "down"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/moveDown/run"
+  },
+  "summary": "Nudge the window down",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "With --w and --h, gives the window that size (a missing one is left as it is). With smaller or larger, changes it by 5% of its display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window resize --w 1200 --h 800",
+    "description": "Give the front window that size"
+   }
+  ],
+  "options": [
+   {
+    "description": "Width",
+    "name": "w",
+    "type": "number"
+   },
+   {
+    "description": "Height",
+    "name": "h",
+    "type": "number"
+   },
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "resize"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "h": "h",
+    "w": "w"
+   },
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:place"
+  },
+  "summary": "Resize a window to w by h or make it smaller or larger",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Make the window smaller. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window resize smaller --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "resize",
+   "smaller"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/makeSmaller/run"
+  },
+  "summary": "Make the window smaller",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Make the window larger. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window resize larger --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "resize",
+   "larger"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/makeLarger/run"
+  },
+  "summary": "Make the window larger",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Fill the display with the window. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window maximise --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "maximise"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/maximise/run"
+  },
+  "summary": "Fill the display with the window",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Fill 95% of the display with the window. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window almost-maximise --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "almost-maximise"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/almostMaximise/run"
+  },
+  "summary": "Fill 95% of the display with the window",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Make the window as tall as the display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window maximise-height --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "maximise-height"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/maximiseHeight/run"
+  },
+  "summary": "Make the window as tall as the display",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Centre the window on its display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window centre --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "centre"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/centreWindow/run"
+  },
+  "summary": "Centre the window on its display",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Put the window back where it was before the layout actions. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window restore --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "restore"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/restoreWindow/run"
+  },
+  "summary": "Put the window back where it was before the layout actions",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Move the window to the next display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window next-display --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "next-display"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/nextDisplay/run"
+  },
+  "summary": "Move the window to the next display",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Move the window to the previous display. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window previous-display --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "previous-display"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/previousDisplay/run"
+  },
+  "summary": "Move the window to the previous display",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Minimise the window. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window minimise --app Safari",
+    "description": "On Safari's front window"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "minimise"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/actions/minimise/run"
+  },
+  "summary": "Minimise the window",
+  "tier": "guarded"
+ },
+ {
+  "area": "windows",
+  "description": "Puts a window at one of the named layouts (perch window layouts lists them), optionally on another display. Same as the snap, move and resize words, with every layout in one place. With no --app, --window or --display it acts on the front window, which in a terminal is the terminal itself.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch window tile top-right --app Mail",
+    "description": "Mail's front window, top right quarter"
+   }
+  ],
+  "options": [
+   {
+    "description": "The app (bundle id, exe name or name): its front window",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "A window id such as w4182 (perch window list), or part of a title",
+    "name": "window",
+    "type": "string"
+   },
+   {
+    "description": "Narrow to windows whose title contains this",
+    "name": "title",
+    "type": "string"
+   },
+   {
+    "description": "Use the front window on this display (main, a number, an id or a name)",
+    "name": "display",
+    "type": "string"
+   },
+   {
+    "description": "Work the layout out on this display (the window moves there)",
+    "name": "to-display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "window",
+   "tile"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "A layout name",
+    "enum": [
+     "left-half",
+     "right-half",
+     "centre-half",
+     "top-half",
+     "bottom-half",
+     "top-left",
+     "top-right",
+     "bottom-left",
+     "bottom-right",
+     "first-third",
+     "centre-third",
+     "last-third",
+     "first-two-thirds",
+     "centre-two-thirds",
+     "last-two-thirds",
+     "maximise",
+     "almost-maximise",
+     "maximise-height",
+     "centre",
+     "make-smaller",
+     "make-larger",
+     "move-left",
+     "move-right",
+     "move-up",
+     "move-down",
+     "next-display",
+     "previous-display",
+     "restore-window"
+    ],
+    "name": "layout",
+    "type": "enum"
+   }
+  ],
+  "request": {
+   "body": {
+    "layout": "layout",
+    "toDisplay": "to-display"
+   },
+   "method": "POST",
+   "query": {
+    "app": "app",
+    "display": "display",
+    "title": "title",
+    "window": "window"
+   },
+   "route": "/v2/windows:place"
+  },
+  "summary": "Put a window at any named layout",
   "tier": "guarded"
  }
 ]

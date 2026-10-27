@@ -1,0 +1,55 @@
+{
+  "id": "windows-titles-hidden",
+  "kind": "router",
+  "area": "windows",
+  "description": "With no permission to read titles the list says so: titles are empty and a warning is sent",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "w101",
+                "title": ""
+              }
+            ]
+          },
+          "meta": {
+            "warnings": [
+              "$contains:Screen Recording"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/windows/w101"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "title": ""
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "windows": {
+      "titlesAvailable": false
+    }
+  }
+}

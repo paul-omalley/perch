@@ -1,0 +1,422 @@
+{
+  "id": "plan-dry-run",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "The plan and run with dryRun: launch, move, unchanged and skip with the resolved display and rectangle, missing displays, and no side effects",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "the plan says what a run would do",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup/plan"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+              "name": "Morning setup"
+            },
+            "items": [
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000001",
+                  "name": "Safari"
+                },
+                "action": "move",
+                "running": true,
+                "display": {
+                  "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "index": 1,
+                  "name": "Built-in Retina Display",
+                  "requested": "Built-in Retina Display",
+                  "fallback": false
+                },
+                "rect": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 720,
+                  "h": 800
+                },
+                "unit": "$regex:^(points|pixels)$",
+                "clamped": false,
+                "where": "0,25 720x800 on Built-in Retina Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000002",
+                  "name": "Mail"
+                },
+                "action": "launch",
+                "running": false,
+                "display": {
+                  "id": "b0d0e0f0-1111-4222-8333-444455556666",
+                  "index": 2,
+                  "name": "Studio Display",
+                  "fallback": false
+                },
+                "rect": {
+                  "x": 2720,
+                  "y": 25,
+                  "w": 1280,
+                  "h": 1415
+                },
+                "where": "2720,25 1280x1415 on Studio Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000003",
+                  "name": "Figma"
+                },
+                "action": "launch",
+                "running": false,
+                "display": {
+                  "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "requested": "Old Monitor",
+                  "fallback": true,
+                  "missing": true
+                },
+                "rect": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 1440,
+                  "h": 800
+                },
+                "where": "0,25 1440x800 on Built-in Retina Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000004",
+                  "name": "Terminal"
+                },
+                "action": "unchanged",
+                "reason": "no-place-saved",
+                "note": "$string",
+                "running": true,
+                "rect": "$absent",
+                "display": "$absent"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000005",
+                  "name": "Slack"
+                },
+                "action": "skip",
+                "reason": "not-installed",
+                "note": "Slack is not installed",
+                "running": false,
+                "rect": "$absent"
+              }
+            ],
+            "counts": {
+              "launch": 2,
+              "move": 1,
+              "unchanged": 1,
+              "skip": 1
+            },
+            "missingDisplays": [
+              "Old Monitor"
+            ],
+            "needs": []
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty workspace has an empty plan",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Evening/plan"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [],
+            "counts": {
+              "launch": 0,
+              "move": 0,
+              "unchanged": 0,
+              "skip": 0
+            },
+            "missingDisplays": [],
+            "needs": []
+          }
+        }
+      }
+    },
+    {
+      "name": "an item for the other platform is skipped, not an error",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Other/plan"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "counts": {
+              "launch": 1,
+              "move": 0,
+              "unchanged": 0,
+              "skip": 1
+            },
+            "needs": []
+          }
+        }
+      }
+    },
+    {
+      "name": "run with dryRun is the same plan",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+              "name": "Morning setup"
+            },
+            "items": [
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000001",
+                  "name": "Safari"
+                },
+                "action": "move",
+                "running": true,
+                "display": {
+                  "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "index": 1,
+                  "name": "Built-in Retina Display",
+                  "requested": "Built-in Retina Display",
+                  "fallback": false
+                },
+                "rect": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 720,
+                  "h": 800
+                },
+                "unit": "$regex:^(points|pixels)$",
+                "clamped": false,
+                "where": "0,25 720x800 on Built-in Retina Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000002",
+                  "name": "Mail"
+                },
+                "action": "launch",
+                "running": false,
+                "display": {
+                  "id": "b0d0e0f0-1111-4222-8333-444455556666",
+                  "index": 2,
+                  "name": "Studio Display",
+                  "fallback": false
+                },
+                "rect": {
+                  "x": 2720,
+                  "y": 25,
+                  "w": 1280,
+                  "h": 1415
+                },
+                "where": "2720,25 1280x1415 on Studio Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000003",
+                  "name": "Figma"
+                },
+                "action": "launch",
+                "running": false,
+                "display": {
+                  "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "requested": "Old Monitor",
+                  "fallback": true,
+                  "missing": true
+                },
+                "rect": {
+                  "x": 0,
+                  "y": 25,
+                  "w": 1440,
+                  "h": 800
+                },
+                "where": "0,25 1440x800 on Built-in Retina Display"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000004",
+                  "name": "Terminal"
+                },
+                "action": "unchanged",
+                "reason": "no-place-saved",
+                "note": "$string",
+                "running": true,
+                "rect": "$absent",
+                "display": "$absent"
+              },
+              {
+                "item": {
+                  "id": "A1000000-0000-4000-8000-000000000005",
+                  "name": "Slack"
+                },
+                "action": "skip",
+                "reason": "not-installed",
+                "note": "Slack is not installed",
+                "running": false,
+                "rect": "$absent"
+              }
+            ],
+            "counts": {
+              "launch": 2,
+              "move": 1,
+              "unchanged": 1,
+              "skip": 1
+            },
+            "missingDisplays": [
+              "Old Monitor"
+            ],
+            "needs": [],
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run makes no job",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may read the plan",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup/plan",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "counts": {
+              "launch": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may not run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "run takes no body members",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run",
+        "body": {
+          "wait": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "unknown-member",
+              "member": "wait"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown workspace",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Nope/run"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty workspace cannot run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Evening/run"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "items",
+                  "code": "empty"
+                }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

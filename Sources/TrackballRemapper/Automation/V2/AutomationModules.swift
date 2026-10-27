@@ -14,11 +14,11 @@ enum AutomationModules {
     static func all(_ bridge: HostBridge) -> [ModuleDescriptor] {
         let list: [ModuleDescriptor] = [
             CoreModule.descriptor(),
-            SettingsModule.descriptor(),
-            WorkspacesModule.descriptor(),
-            MacrosModule.descriptor(),
+            SettingsHostModule.make(bridge),
+            WorkspacesHostModule.make(bridge),
+            MacrosHostModule.make(bridge),
             DevicesModule.descriptor(),
-            WindowsModule.descriptor(),
+            WindowsModule.descriptor(host: bridge.makeWindowsHost()),
             DiagnosticsModule.descriptor(),
             ExtrasModule.descriptor(),
         ]

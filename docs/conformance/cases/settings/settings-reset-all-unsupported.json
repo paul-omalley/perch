@@ -1,0 +1,76 @@
+{
+  "id": "settings-reset-all-unsupported",
+  "kind": "router",
+  "area": "settings",
+  "description": "A platform that cannot reset everything says so (capability wholeConfigReset)",
+  "host": "settings",
+  "hostPatch": {
+    "settings": {
+      "resetAll": false
+    }
+  },
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "features": {
+              "wholeConfigReset": {
+                "available": false
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "reset everything",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "all": true,
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "wholeConfigReset"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "reset a section still works",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "ring"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1
+          }
+        }
+      }
+    }
+  ]
+}

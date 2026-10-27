@@ -1,0 +1,27 @@
+perch workspace export: Export workspaces as JSON
+
+Usage:
+  perch workspace export [options]
+
+Prints a perch.export file on standard output (redirect it with > file.json, or
+name a file with --out). Window title rules are left out unless you add
+--include-sensitive.
+
+Options:
+      --only <text>  One workspace's id or name, or several separated by commas
+                     (none: all of them)
+      --out <file>   Write the export file here instead of printing it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

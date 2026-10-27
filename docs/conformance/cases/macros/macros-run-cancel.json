@@ -1,0 +1,300 @@
+{
+  "id": "macros-run-cancel",
+  "kind": "router",
+  "area": "macros",
+  "description": "A running macro shows in the status, cancel stops it at once and the job ends cancelled; a second run is busy",
+  "host": "macros",
+  "hostPatch": {
+    "macros": {
+      "runMode": "hold"
+    }
+  },
+  "steps": [
+    {
+      "name": "start",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "j_00000000000000000000000000000001",
+            "state": "running",
+            "kind": "macro.run",
+            "progress": {
+              "step": 1,
+              "of": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "status lists it with its job",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:status"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "count": 1,
+            "limit": 8,
+            "running": [
+              {
+                "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+                "name": "Morning loop",
+                "jobId": "j_00000000000000000000000000000001"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the list says running",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "running": true
+          }
+        }
+      }
+    },
+    {
+      "name": "running again is busy and names the job",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "details": {
+              "jobId": "j_00000000000000000000000000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel asks",
+      "request": {
+        "method": "POST",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/cancel"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "cancelRequested": true
+          }
+        }
+      }
+    },
+    {
+      "name": "it stopped and let go",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "cancelled",
+            "cancelRequested": true,
+            "result": {
+              "state": "stopped",
+              "macro": {
+                "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing is running",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros:status"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "count": 0,
+            "running": []
+          }
+        }
+      }
+    },
+    {
+      "name": "start again",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "j_00000000000000000000000000000002",
+            "state": "running"
+          }
+        }
+      }
+    },
+    {
+      "name": "stop the macro itself",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/stop"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+            "stopped": true,
+            "jobId": "j_00000000000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "its job ended cancelled",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000002"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "cancelled"
+          }
+        }
+      }
+    },
+    {
+      "name": "stopping a macro that is not playing is fine",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/stop"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "stopped": false
+          }
+        }
+      }
+    },
+    {
+      "name": "start two",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "running"
+          }
+        }
+      }
+    },
+    {
+      "name": "and another",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "running"
+          }
+        }
+      }
+    },
+    {
+      "name": "stop all",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros:stop-all"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "stopped": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "all four jobs are cancelled",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs?state=cancelled"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "kind": "macro.run"
+              },
+              {
+                "kind": "macro.run"
+              },
+              {
+                "kind": "macro.run"
+              },
+              {
+                "kind": "macro.run"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,389 @@
+{
+  "id": "cli-macro-exchange",
+  "kind": "cli",
+  "area": "macros",
+  "description": "export prints or writes the file, import sends it with the policy, a dry run asks the server, replace needs --yes",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "export to a file",
+      "argv": [
+        "macro",
+        "export",
+        "--out",
+        "macros.json"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros:export",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "format": "perch.export",
+                  "version": 1,
+                  "kind": "macros",
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "Wrote macros.json\n"
+      }
+    },
+    {
+      "name": "export with sensitive content and a selection",
+      "argv": [
+        "macro",
+        "export",
+        "--only",
+        "Sign off,Morning",
+        "--include-sensitive",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros:export?ids=Sign%20off,Morning&includeSensitive=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "format": "perch.export",
+                  "version": 1,
+                  "kind": "macros",
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:\"kind\" : \"macros\""
+      }
+    },
+    {
+      "name": "import dry run",
+      "argv": [
+        "macro",
+        "import",
+        "--from-file",
+        "-",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros:import?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "dryRun": true,
+                  "plan": [],
+                  "summary": {
+                    "create": 0,
+                    "skip": 0,
+                    "replace": 0,
+                    "rename": 0,
+                    "invalid": 0
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "macros",
+                "items": []
+              },
+              "onConflict": "skip"
+            }
+          }
+        ],
+        "stdout": "$regex:\"dryRun\" : true"
+      },
+      "stdin": "{\"format\": \"perch.export\", \"version\": 1, \"kind\": \"macros\", \"items\": []}"
+    },
+    {
+      "name": "replace without --yes",
+      "argv": [
+        "macro",
+        "import",
+        "--from-file",
+        "-",
+        "--on-conflict",
+        "replace"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros:import",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Replaces 1 existing macro: \"Sign off\".",
+                  "details": {
+                    "effects": [
+                      "Replaces 1 existing macro: \"Sign off\"."
+                    ],
+                    "plan": {},
+                    "undo": null
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "macros",
+                "items": []
+              },
+              "onConflict": "replace"
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)Replaces 1 existing macro.*--yes"
+      },
+      "stdin": "{\"format\": \"perch.export\", \"version\": 1, \"kind\": \"macros\", \"items\": []}"
+    },
+    {
+      "name": "replace with --yes",
+      "argv": [
+        "macro",
+        "import",
+        "--from-file",
+        "-",
+        "--on-conflict",
+        "replace",
+        "--allow-redacted",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros:import",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "plan": [],
+                  "summary": {
+                    "create": 0,
+                    "skip": 0,
+                    "replace": 1,
+                    "rename": 0,
+                    "invalid": 0
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "file": {
+                "format": "perch.export",
+                "version": 1,
+                "kind": "macros",
+                "items": []
+              },
+              "onConflict": "replace",
+              "allowRedacted": true,
+              "confirm": true
+            }
+          }
+        ],
+        "stdout": "$regex:\"replace\" : 1"
+      },
+      "stdin": "{\"format\": \"perch.export\", \"version\": 1, \"kind\": \"macros\", \"items\": []}"
+    },
+    {
+      "name": "validate",
+      "argv": [
+        "macro",
+        "validate",
+        "--from-file",
+        "-"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/macros:validate",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "valid": true,
+                  "problems": [],
+                  "warnings": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "macro": {
+                "name": "X",
+                "steps": []
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:valid: +true"
+      },
+      "stdin": "{\"name\":\"X\",\"steps\":[]}"
+    }
+  ]
+}

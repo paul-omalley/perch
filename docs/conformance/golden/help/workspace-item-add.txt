@@ -1,0 +1,49 @@
+perch workspace item add: Add an app to a workspace
+
+Usage:
+  perch workspace item add [options] <ref>
+
+[guarded]
+
+Arguments:
+  <ref>  The workspace's id or name (quote a name with spaces)
+
+Options:
+      --app <text>               The app: a bundle id (Mac), a program path
+                                 (Windows) or the name of an app that is open
+      --window <text>            Instead of --app: an open window's id from
+                                 perch workspace candidates (takes its display
+                                 and place)
+      --display <text>           Which display: main, a number (1 is the first),
+                                 a display id or a name
+      --layout <text>            Where the window goes on that display:
+                                 whole-display, left-half, right-half, top-half,
+                                 bottom-half, centre-half, first-third,
+                                 centre-third, last-third, first-two-thirds,
+                                 last-two-thirds, top-left, top-right,
+                                 bottom-left, bottom-right, or just-open (do not
+                                 place it)
+      --frame <text>             Exact place as fractions of the display:
+                                 x,y,w,h (for example 0,0,0.5,1)
+      --title-contains <text>    Only a window whose title has this in it (empty
+                                 clears the rule)
+      --launch-if-closed         Open the app if it is closed (yes or no)
+      --launch-timeout <number>  Seconds to wait for its first window (1 to 120)
+      --minimised                Minimise the window after placing it
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

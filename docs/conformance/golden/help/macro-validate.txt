@@ -1,0 +1,28 @@
+perch macro validate: Check a macro file without saving it
+
+Usage:
+  perch macro validate [options] --from-file <file>
+
+Checks a macro the way create would and prints what is wrong, and anything worth
+a warning. Saves nothing. Always exits 0 when the check ran: read "valid" (use
+--json).
+
+Options:
+      --from-file <file>  A JSON file holding one macro, or - for standard input
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch macro validate --from-file macro.json
+      Check a macro file
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

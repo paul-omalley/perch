@@ -1,0 +1,244 @@
+{
+  "id": "settings-revision",
+  "kind": "router",
+  "area": "settings",
+  "description": "Settings writes bump the one config revision, raise setting.changed once, and honour If-Match",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-41"
+          }
+        },
+        "headers": {
+          "ETag": "\"c41e9a02-41\""
+        }
+      }
+    },
+    {
+      "name": "write with the current revision",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 60
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 60
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "ring.diameter"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a stale revision is refused",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 61
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "details": {
+              "expected": "c41e9a02-41",
+              "current": "c41e9a02-42"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing changed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "a star always matches",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 61
+        },
+        "headers": {
+          "If-Match": "*"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-43"
+          }
+        }
+      }
+    },
+    {
+      "name": "without If-Match the last writer wins",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 62
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-44"
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-computer change is not a config revision",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.appearance.mode",
+        "body": {
+          "value": "dark"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "system",
+            "value": "dark",
+            "scope": {
+              "kind": "computer"
+            }
+          },
+          "meta": {
+            "revision": "c41e9a02-44"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "computer.appearance.mode"
+              ],
+              "scope": {
+                "kind": "computer"
+              },
+              "revision": "c41e9a02-44",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the CLI is the source of its own writes",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 63
+        },
+        "headers": {
+          "X-Perch-Client": "cli"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-45"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "ring.diameter"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-45",
+              "source": "cli"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "DELETE honours If-Match",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/ring.diameter",
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict"
+          }
+        }
+      }
+    }
+  ]
+}

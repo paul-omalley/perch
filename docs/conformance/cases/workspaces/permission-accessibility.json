@@ -1,0 +1,155 @@
+{
+  "id": "permission-accessibility",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Mac without Accessibility: the plan says what is needed, a real run and capture are refused with the pane to open",
+  "platforms": [
+    "mac"
+  ],
+  "host": "workspaces",
+  "hostPatch": {
+    "permissions": {
+      "accessibility": "denied"
+    }
+  },
+  "steps": [
+    {
+      "name": "the plan names the permission a run needs",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup/plan"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "needs": [
+              "accessibility"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run still works",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "needs": [
+              "accessibility"
+            ],
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a real run is refused before it starts",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string",
+            "details": {
+              "permission": "accessibility",
+              "pane": "macos:Privacy_Accessibility"
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "no job was made",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "capture lists need it too",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:capture"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string",
+            "details": {
+              "permission": "accessibility"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "and update from open",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Morning%20setup",
+        "body": {
+          "fromOpen": true
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "capabilities say capture is not available",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "features": {
+              "workspaceCapture": {
+                "available": false
+              },
+              "workspaceCancel": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

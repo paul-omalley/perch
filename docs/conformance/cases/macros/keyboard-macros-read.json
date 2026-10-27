@@ -1,0 +1,311 @@
+{
+  "id": "keyboard-macros-read",
+  "kind": "router",
+  "area": "macros",
+  "description": "Keyboard macros can be listed, shown and exported but never written",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "boards",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "kbd-4f57-4110",
+                "name": "Alice",
+                "vendorId": 20311,
+                "productId": 16656,
+                "connected": true,
+                "macrosRead": true,
+                "macroCount": 4,
+                "macroBufferSize": 1024,
+                "macrosWritable": false
+              },
+              {
+                "id": "kbd-3434-0800",
+                "name": "Keychron Q0 Max",
+                "macrosRead": false,
+                "macroCount": null,
+                "macrosWritable": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "slots of one board (by name)",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Alice/macros"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "board": {
+              "id": "kbd-4f57-4110",
+              "name": "Alice"
+            },
+            "writable": false,
+            "macroCount": 4,
+            "items": [
+              {
+                "slot": 0,
+                "empty": false,
+                "actionCount": 3,
+                "containsSensitive": true
+              },
+              {
+                "slot": 1,
+                "empty": false,
+                "actionCount": 3,
+                "containsSensitive": false
+              },
+              {
+                "slot": 2,
+                "empty": true,
+                "actionCount": 0,
+                "containsSensitive": false
+              },
+              {
+                "slot": 3,
+                "empty": true
+              }
+            ]
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "one slot with its actions",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/kbd-4f57-4110/macros/0"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "slot": 0,
+            "containsSensitive": true,
+            "actions": [
+              {
+                "type": "text",
+                "text": "hunter2"
+              },
+              {
+                "type": "tap",
+                "keycode": 40,
+                "key": "Enter"
+              },
+              {
+                "type": "delay",
+                "ms": 50
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a slot that is not there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Alice/macros/9"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "ref": "9"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a board that is not there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Nope/macros"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "a board that was not read has no slots",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/kbd-3434-0800/macros/0"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "hint": "$contains:not been read"
+          }
+        }
+      }
+    },
+    {
+      "name": "export redacts typed text",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Alice/macros:export"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "keyboard-macros",
+            "redacted": true,
+            "containsSensitive": false,
+            "items": [
+              {
+                "board": {
+                  "id": "kbd-4f57-4110",
+                  "vendorId": 20311
+                },
+                "slot": 0,
+                "actions": [
+                  {
+                    "type": "text",
+                    "text": null,
+                    "_redacted": [
+                      "text"
+                    ]
+                  },
+                  {
+                    "type": "tap",
+                    "keycode": 40
+                  },
+                  {
+                    "type": "delay",
+                    "ms": 50
+                  }
+                ]
+              },
+              {
+                "slot": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "export with text, one slot",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Alice/macros:export?slots=0&includeSensitive=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "redacted": false,
+            "containsSensitive": true,
+            "items": [
+              {
+                "slot": 0,
+                "actions": [
+                  "$prefix",
+                  {
+                    "type": "text",
+                    "text": "hunter2"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "writing is not available",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/keyboards/Alice/macros/2",
+        "body": {
+          "actions": []
+        }
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "keyboardMacroWrite"
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "importing is not available",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keyboards/Alice/macros:import",
+        "body": {
+          "file": {}
+        }
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform"
+          }
+        }
+      }
+    },
+    {
+      "name": "write to a board that is not there",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/keyboards/Nope/macros/0",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+perch window snap first-two-thirds: Put the window in the first two thirds
+
+Usage:
+  perch window snap first-two-thirds [options]
+
+Put the window in the first two thirds. With no --app, --window or --display it
+acts on the front window, which in a terminal is the terminal itself.
+
+[guarded]
+
+Options:
+      --app <text>      The app (bundle id, exe name or name): its front window
+      --window <text>   A window id such as w4182 (perch window list), or part
+                        of a title
+      --title <text>    Narrow to windows whose title contains this
+      --display <text>  Use the front window on this display (main, a number, an
+                        id or a name)
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch window snap first-two-thirds --app Safari
+      On Safari's front window
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

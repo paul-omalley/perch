@@ -1,0 +1,1057 @@
+[
+  {
+    "path": [
+      "workspace",
+      "list"
+    ],
+    "summary": "List the workspaces",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces"
+    },
+    "description": "Lists every workspace with how many apps it has and whether any of them can run on this computer.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "id",
+      "columns": [
+        {
+          "header": "NAME",
+          "path": "name",
+          "width": 28
+        },
+        {
+          "header": "ID",
+          "path": "id",
+          "width": 36
+        },
+        {
+          "header": "APPS",
+          "path": "itemCount",
+          "width": 5
+        },
+        {
+          "header": "DISPLAYS",
+          "path": "displayCount",
+          "width": 9
+        },
+        {
+          "header": "RUNS HERE",
+          "path": "runnableHere"
+        }
+      ]
+    },
+    "examples": [
+      {
+        "command": "perch workspace list",
+        "description": "See what there is"
+      }
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "show"
+    ],
+    "summary": "Show one workspace",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces/{ref}"
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "description": "Shows a workspace's apps with the display each goes to now, where on it, and whether the app has a target on this computer. Use --json for everything.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "id",
+      "columns": [
+        {
+          "header": "APP",
+          "path": "appName",
+          "width": 24
+        },
+        {
+          "header": "TARGET HERE",
+          "path": "hereTarget",
+          "width": 36
+        },
+        {
+          "header": "PLACE",
+          "path": "placeWords",
+          "width": 22
+        },
+        {
+          "header": "DISPLAY",
+          "path": "resolved.display.name"
+        }
+      ]
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "create"
+    ],
+    "summary": "Make a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces",
+      "body": {
+        "name": "name",
+        "from": "@from-file"
+      }
+    },
+    "positionals": [
+      {
+        "name": "name",
+        "type": "string",
+        "variadic": true,
+        "required": false,
+        "description": "The new workspace's name"
+      }
+    ],
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "description": "A workspace as JSON (one workspace object); - reads standard input"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "description": "Makes an empty workspace, or one from a JSON file. A name that is taken becomes 'Name 2'. Capture open windows instead with: perch workspace capture.",
+    "examples": [
+      {
+        "command": "perch workspace create Morning",
+        "description": "An empty workspace called Morning"
+      }
+    ],
+    "exitCodes": [
+      5
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "rename"
+    ],
+    "summary": "Rename a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "PATCH",
+      "route": "/v2/workspaces/{ref}",
+      "body": {
+        "name": "name"
+      }
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "description": "The workspace's id or name (quote a name with spaces)"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "variadic": true,
+        "description": "The new name"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "duplicate"
+    ],
+    "summary": "Copy a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces/{ref}/duplicate",
+      "body": {
+        "name": "name"
+      }
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "A name for the copy (default: the name with 'copy')"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "delete"
+    ],
+    "summary": "Delete a workspace",
+    "tier": "destructive",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "DELETE",
+      "route": "/v2/workspaces/{ref}"
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "output": {
+      "kind": "message"
+    },
+    "description": "Deletes the workspace (its apps and windows are not touched). Perch offers Undo for ten seconds, as in the app.",
+    "exitCodes": [
+      8,
+      12,
+      13
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "update"
+    ],
+    "summary": "Change a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "PATCH",
+      "route": "/v2/workspaces/{ref}",
+      "body": {
+        "name": "name",
+        "fromOpen": "from-open"
+      },
+      "bodyFromFile": "from-file"
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "A new name"
+      },
+      {
+        "name": "from-file",
+        "type": "path",
+        "description": "JSON with name and/or items to replace (the whole items list is replaced); - reads standard input"
+      },
+      {
+        "name": "from-open",
+        "type": "bool",
+        "description": "Take each open app's display and place from where its window is now"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      5,
+      6,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "capture"
+    ],
+    "summary": "Save open windows as a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces:capture",
+      "body": {
+        "name": "name",
+        "windows": "window",
+        "apps": "app",
+        "all": "all"
+      }
+    },
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "The workspace's name (default: Workspace 1, 2, ...)"
+      },
+      {
+        "name": "window",
+        "type": "string",
+        "repeatable": true,
+        "description": "A window id from perch workspace candidates (repeat for more)"
+      },
+      {
+        "name": "app",
+        "type": "string",
+        "repeatable": true,
+        "description": "Every open window of this app (name, bundle id or program; repeat for more)"
+      },
+      {
+        "name": "all",
+        "type": "bool",
+        "description": "Every window workspace candidates lists"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      2,
+      6,
+      8
+    ],
+    "description": "Saves the windows you choose, with the display each is on and where, as a new workspace. On the Mac it needs Accessibility. Give --window, --app or --all.",
+    "examples": [
+      {
+        "command": "perch workspace capture --name Review --app Safari --app Mail",
+        "description": "Save every Safari and Mail window"
+      }
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "candidates"
+    ],
+    "summary": "List open windows that capture can save",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces:capture"
+    },
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "id",
+      "columns": [
+        {
+          "header": "WINDOW",
+          "path": "id",
+          "width": 12
+        },
+        {
+          "header": "APP",
+          "path": "app.name",
+          "width": 22
+        },
+        {
+          "header": "TITLE",
+          "path": "title",
+          "width": 32
+        },
+        {
+          "header": "WHERE",
+          "path": "place"
+        }
+      ]
+    },
+    "exitCodes": [
+      6
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "run"
+    ],
+    "summary": "Run a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces/{name}/run"
+    },
+    "positionals": [
+      {
+        "name": "name",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "hidden": true,
+        "standsFor": "name",
+        "legacyNames": [
+          "id"
+        ],
+        "description": "The old spelling of the words: the workspace's name or id"
+      }
+    ],
+    "legacyJson": true,
+    "async": true,
+    "dryRun": true,
+    "description": "Opens a workspace's apps and puts their windows in place. It runs in the background: add --wait to follow it and see what happened to each app, --dry-run to see the plan without doing anything. The name is an id, a name, or the start of a name that only one workspace has (--fuzzy: any part).",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "item.id",
+      "columns": [
+        {
+          "header": "APP",
+          "path": "item.name",
+          "width": 24
+        },
+        {
+          "header": "ACTION",
+          "path": "action",
+          "width": 10
+        },
+        {
+          "header": "WHY",
+          "path": "reason",
+          "width": 30
+        },
+        {
+          "header": "WHERE",
+          "path": "where"
+        }
+      ]
+    },
+    "examples": [
+      {
+        "command": "perch workspace run Morning setup",
+        "description": "Run the Morning setup workspace"
+      },
+      {
+        "command": "perch workspace run Morning --wait",
+        "description": "Run it and wait until it has finished"
+      },
+      {
+        "command": "perch workspace run Morning --dry-run",
+        "description": "Show what it would do, without doing it"
+      }
+    ],
+    "exitCodes": [
+      1,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "plan"
+    ],
+    "summary": "Show what running a workspace would do",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces/{ref}/plan"
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "description": "For each app: whether it would be launched, moved or skipped (and why), the display and the exact rectangle it would get, and any display the workspace names that is not here now. Nothing is changed.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "item.id",
+      "columns": [
+        {
+          "header": "APP",
+          "path": "item.name",
+          "width": 24
+        },
+        {
+          "header": "ACTION",
+          "path": "action",
+          "width": 10
+        },
+        {
+          "header": "WHY",
+          "path": "reason",
+          "width": 30
+        },
+        {
+          "header": "WHERE",
+          "path": "where"
+        }
+      ]
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "status"
+    ],
+    "summary": "Show the running workspace and the last result",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces:status"
+    },
+    "output": {
+      "kind": "record"
+    }
+  },
+  {
+    "path": [
+      "workspace",
+      "cancel"
+    ],
+    "summary": "Stop the running workspace after its current app",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces:cancel"
+    },
+    "output": {
+      "kind": "message"
+    },
+    "description": "Cancelling is cooperative: the run stops before the next app. An app already launching is not stopped, and nothing is ever closed."
+  },
+  {
+    "path": [
+      "workspace",
+      "export"
+    ],
+    "summary": "Export workspaces as JSON",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "GET",
+      "route": "/v2/workspaces:export",
+      "query": {
+        "ids": "only"
+      }
+    },
+    "options": [
+      {
+        "name": "only",
+        "type": "string",
+        "description": "One workspace's id or name, or several separated by commas (none: all of them)"
+      },
+      {
+        "name": "out",
+        "type": "path",
+        "description": "Write the export file here instead of printing it"
+      }
+    ],
+    "description": "Prints a perch.export file on standard output (redirect it with > file.json, or name a file with --out). Window title rules are left out unless you add --include-sensitive.",
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "import"
+    ],
+    "summary": "Import workspaces from a JSON file",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces:import",
+      "body": {
+        "file": "@from-file",
+        "onConflict": "on-conflict",
+        "allowRedacted": "allow-redacted"
+      }
+    },
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "A perch.export file (from workspace export); - reads standard input"
+      },
+      {
+        "name": "on-conflict",
+        "type": "enum",
+        "enum": [
+          "skip",
+          "replace",
+          "rename"
+        ],
+        "default": "skip",
+        "description": "When a workspace with the same id exists: leave it, replace it (asks for --yes), or add the new one under a new name"
+      },
+      {
+        "name": "allow-redacted",
+        "type": "bool",
+        "description": "Import items whose fields were left out when the file was exported (they come in empty)"
+      }
+    ],
+    "dryRun": true,
+    "confirm": false,
+    "description": "Imports workspaces from an export file. Use --dry-run to see what would be created, skipped, replaced or renamed. Replacing an existing workspace needs --yes.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "plan",
+      "quietPath": "item.id",
+      "columns": [
+        {
+          "header": "WORKSPACE",
+          "path": "item.name",
+          "width": 30
+        },
+        {
+          "header": "ACTION",
+          "path": "action",
+          "width": 8
+        },
+        {
+          "header": "AS",
+          "path": "newName"
+        }
+      ]
+    },
+    "exitCodes": [
+      5,
+      13
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "item"
+    ],
+    "summary": "Change one app in a workspace",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "description": "Add, change, move or remove one app of a workspace."
+  },
+  {
+    "path": [
+      "workspace",
+      "item",
+      "add"
+    ],
+    "summary": "Add an app to a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces/{ref}/items",
+      "body": {
+        "display": "display",
+        "layout": "layout",
+        "frame": "frame",
+        "titleContains": "title-contains",
+        "launchIfClosed": "launch-if-closed",
+        "launchTimeoutSeconds": "launch-timeout",
+        "minimised": "minimised",
+        "app": "app",
+        "window": "window"
+      }
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "description": "The workspace's id or name (quote a name with spaces)"
+      }
+    ],
+    "options": [
+      {
+        "name": "app",
+        "type": "string",
+        "description": "The app: a bundle id (Mac), a program path (Windows) or the name of an app that is open"
+      },
+      {
+        "name": "window",
+        "type": "string",
+        "description": "Instead of --app: an open window's id from perch workspace candidates (takes its display and place)"
+      },
+      {
+        "name": "display",
+        "type": "string",
+        "description": "Which display: main, a number (1 is the first), a display id or a name"
+      },
+      {
+        "name": "layout",
+        "type": "string",
+        "description": "Where the window goes on that display: whole-display, left-half, right-half, top-half, bottom-half, centre-half, first-third, centre-third, last-third, first-two-thirds, last-two-thirds, top-left, top-right, bottom-left, bottom-right, or just-open (do not place it)"
+      },
+      {
+        "name": "frame",
+        "type": "string",
+        "description": "Exact place as fractions of the display: x,y,w,h (for example 0,0,0.5,1)"
+      },
+      {
+        "name": "title-contains",
+        "type": "string",
+        "description": "Only a window whose title has this in it (empty clears the rule)"
+      },
+      {
+        "name": "launch-if-closed",
+        "type": "bool",
+        "description": "Open the app if it is closed (yes or no)"
+      },
+      {
+        "name": "launch-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 120,
+        "description": "Seconds to wait for its first window"
+      },
+      {
+        "name": "minimised",
+        "type": "bool",
+        "description": "Minimise the window after placing it"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "item",
+      "set"
+    ],
+    "summary": "Change an app in a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "PATCH",
+      "route": "/v2/workspaces/{ref}/items/{item}",
+      "body": {
+        "display": "display",
+        "layout": "layout",
+        "frame": "frame",
+        "titleContains": "title-contains",
+        "launchIfClosed": "launch-if-closed",
+        "launchTimeoutSeconds": "launch-timeout",
+        "minimised": "minimised",
+        "appName": "name"
+      }
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "description": "The workspace's id or name (quote a name with spaces)"
+      },
+      {
+        "name": "item",
+        "type": "ref",
+        "ref": "workspace-item",
+        "variadic": true,
+        "description": "The app in the workspace: its id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "A new label for the app"
+      },
+      {
+        "name": "display",
+        "type": "string",
+        "description": "Which display: main, a number (1 is the first), a display id or a name"
+      },
+      {
+        "name": "layout",
+        "type": "string",
+        "description": "Where the window goes on that display: whole-display, left-half, right-half, top-half, bottom-half, centre-half, first-third, centre-third, last-third, first-two-thirds, last-two-thirds, top-left, top-right, bottom-left, bottom-right, or just-open (do not place it)"
+      },
+      {
+        "name": "frame",
+        "type": "string",
+        "description": "Exact place as fractions of the display: x,y,w,h (for example 0,0,0.5,1)"
+      },
+      {
+        "name": "title-contains",
+        "type": "string",
+        "description": "Only a window whose title has this in it (empty clears the rule)"
+      },
+      {
+        "name": "launch-if-closed",
+        "type": "bool",
+        "description": "Open the app if it is closed (yes or no)"
+      },
+      {
+        "name": "launch-timeout",
+        "type": "number",
+        "min": 1,
+        "max": 120,
+        "description": "Seconds to wait for its first window"
+      },
+      {
+        "name": "minimised",
+        "type": "bool",
+        "description": "Minimise the window after placing it"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "item",
+      "move"
+    ],
+    "summary": "Move an app within a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "POST",
+      "route": "/v2/workspaces/{ref}/items/{item}/move",
+      "body": {
+        "to": "to"
+      }
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "description": "The workspace's id or name (quote a name with spaces)"
+      },
+      {
+        "name": "item",
+        "type": "ref",
+        "ref": "workspace-item",
+        "variadic": true,
+        "description": "The app in the workspace: its id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "to",
+        "type": "int",
+        "required": true,
+        "min": 1,
+        "description": "The new position (1 is first)"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "workspace",
+      "item",
+      "remove"
+    ],
+    "summary": "Take an app out of a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "workspaces",
+    "request": {
+      "method": "DELETE",
+      "route": "/v2/workspaces/{ref}/items/{item}"
+    },
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "workspace",
+        "description": "The workspace's id or name (quote a name with spaces)"
+      },
+      {
+        "name": "item",
+        "type": "ref",
+        "ref": "workspace-item",
+        "variadic": true,
+        "description": "The app in the workspace: its id or name"
+      }
+    ],
+    "dryRun": true,
+    "output": {
+      "kind": "message"
+    },
+    "description": "Removes the app from the workspace. The app itself is not touched. Perch offers Undo for ten seconds, as in the app.",
+    "exitCodes": [
+      8,
+      12
+    ]
+  }
+]

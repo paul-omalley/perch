@@ -1,0 +1,2433 @@
+{
+  "id": "macros-create",
+  "kind": "router",
+  "area": "macros",
+  "description": "Create validates steps strictly, names must be unused, a dry run changes nothing, and macro.changed follows a write",
+  "host": "macros",
+  "hostPatch": {
+    "bodyLimit": 65536
+  },
+  "steps": [
+    {
+      "name": "an empty macro gets a name and an id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "New macro",
+            "mode": "once",
+            "gapMs": 0,
+            "ifRunning": "ignore",
+            "steps": [],
+            "bindingCount": 0,
+            "problems": [
+              "This macro has no steps yet."
+            ]
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "create",
+              "id": "00000000-0000-4000-8000-000000000001",
+              "name": "New macro",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a second one gets the next free name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "New macro 2"
+          }
+        }
+      }
+    },
+    {
+      "name": "a full macro",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "Copy line",
+          "mode": "repeatCount",
+          "repeatCount": 2,
+          "gapMs": 20,
+          "ifRunning": "stop",
+          "steps": [
+            {
+              "type": "key",
+              "usage": 224,
+              "action": "down"
+            },
+            {
+              "type": "key",
+              "usage": 6
+            },
+            {
+              "type": "key",
+              "usage": 224,
+              "action": "up"
+            },
+            {
+              "type": "wait",
+              "ms": 50
+            },
+            {
+              "type": "mouse",
+              "button": "right"
+            },
+            {
+              "type": "scroll",
+              "y": 5
+            },
+            {
+              "type": "text",
+              "text": "done"
+            },
+            {
+              "type": "action",
+              "action": {
+                "kind": "shortcut",
+                "keyCode": 8,
+                "modifiers": 256
+              }
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Copy line",
+            "mode": "repeatCount",
+            "repeatCount": 2,
+            "gapMs": 20,
+            "ifRunning": "stop",
+            "containsSensitive": true,
+            "steps": [
+              {
+                "type": "key",
+                "usage": 224,
+                "action": "down"
+              },
+              {
+                "type": "key",
+                "usage": 6,
+                "action": "tap"
+              },
+              {
+                "type": "key",
+                "usage": 224,
+                "action": "up"
+              },
+              {
+                "type": "wait",
+                "ms": 50
+              },
+              {
+                "type": "mouse",
+                "button": "right",
+                "action": "click",
+                "count": 1
+              },
+              {
+                "type": "scroll",
+                "x": 0,
+                "y": 5
+              },
+              {
+                "type": "text",
+                "text": "done"
+              },
+              {
+                "type": "action",
+                "action": {
+                  "kind": "shortcut",
+                  "keyCode": 8,
+                  "modifiers": 256
+                }
+              }
+            ],
+            "problems": []
+          }
+        }
+      }
+    },
+    {
+      "name": "it is in the list now",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Copy%20line"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "00000000-0000-4000-8000-000000000003"
+          }
+        }
+      }
+    },
+    {
+      "name": "a name that is taken is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "  sign OFF "
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "name",
+                  "code": "duplicate-name"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "out of range and unknown things are refused, each with its path",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "Bad",
+          "mode": "sideways",
+          "gapMs": 70000,
+          "steps": [
+            {
+              "type": "wait",
+              "ms": 5
+            },
+            {
+              "type": "key",
+              "usage": 3
+            },
+            {
+              "type": "mouse",
+              "button": "side"
+            },
+            {
+              "type": "scroll"
+            },
+            {
+              "type": "hologram"
+            },
+            {
+              "type": "action",
+              "action": {
+                "kind": "shell",
+                "target": "rm -rf /"
+              }
+            },
+            {
+              "type": "action",
+              "action": {
+                "kind": "macro",
+                "target": "x"
+              }
+            },
+            {
+              "type": "wait",
+              "ms": 100,
+              "bogus": 1
+            },
+            "wait"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "mode",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "gapMs",
+                  "code": "out-of-range",
+                  "min": 0,
+                  "max": 60000
+                },
+                {
+                  "path": "steps[0].ms",
+                  "code": "out-of-range",
+                  "min": 10,
+                  "max": 60000
+                },
+                {
+                  "path": "steps[1].usage",
+                  "code": "out-of-range",
+                  "min": 4,
+                  "max": 231
+                },
+                {
+                  "path": "steps[2].button",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "steps[3]",
+                  "code": "empty"
+                },
+                {
+                  "path": "steps[4].type",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "steps[5].action.kind",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "steps[6].action.kind",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "steps[7].bogus",
+                  "code": "unknown-member"
+                },
+                {
+                  "path": "steps[8]",
+                  "code": "wrong-type"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "more than 500 steps is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "Long",
+          "steps": [
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            },
+            {
+              "type": "wait",
+              "ms": 10
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "steps",
+                  "code": "too-many",
+                  "max": 500
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown top-level member is invalid-argument",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros",
+        "body": {
+          "name": "x",
+          "colour": "red"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "colour"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros?dryRun=true",
+        "body": {
+          "name": "Just looking"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Just looking",
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "and the list does not have it",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/Just"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

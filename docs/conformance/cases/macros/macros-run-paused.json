@@ -1,0 +1,33 @@
+{
+  "id": "macros-run-paused",
+  "kind": "router",
+  "area": "macros",
+  "description": "Perch paused is refused as busy with a hint",
+  "host": "macros",
+  "hostPatch": {
+    "macros": {
+      "runMode": "paused"
+    }
+  },
+  "steps": [
+    {
+      "name": "paused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/macros/9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04/run",
+        "body": {}
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "message": "Perch is paused.",
+            "hint": "$contains:Resume"
+          }
+        }
+      }
+    }
+  ]
+}

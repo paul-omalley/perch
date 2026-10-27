@@ -26,6 +26,13 @@ Matchers are those of the schema (`$any`, `$string`, `$number`, `$bool`, `$uuid`
 
 A response from `GET /v2/events` has no JSON body: the harness opens the stream, takes what is queued without waiting (`stream.hello` and any replay) and exposes it as `{"stream": [event, ...]}`, then closes the stream.
 
+## The settings fixture (hosts/settings.json)
+
+The default host plus a `settings` member that builds the fake settings store the settings cases use: `devices` (the ids a per-device value may be given for), `values` (what is set: `key` or `key@device`; everything else is at its default, and a device that has no value of its own follows the shared one for the keys that allow it), `secrets` (the keys that have a value; it is never returned) and `resetAll` (whether the platform can reset everything). Writes go straight into that store, so the cases test the module's own rules; each platform tests its real config plumbing separately. Both platforms' fakes (`Tests/RemapperCoreTests/SettingsTestSupport.swift`, `windows/tests/Perch.Pointer.Tests/V2/FakeSettingsHost.cs`) must behave the same. A safety copy is saved at `/test/safety/config-before-<label>.json`.
+## Workspaces fixture
+
+`hosts/workspaces.json` is `default.json` plus a `workspaces` section the fake workspaces host is built from: `displays` (id, index, name, main, frame, usable), `apps` (name, bundleId, exe, running, installed), `windows` (open windows capture may save), `workspaces` (stored JSON) and `run` (`failApps`: apps whose launch fails; `holdAfter`: run that many items inline, then wait up to 5 seconds for a cancel). The fake derives each run outcome from the plan; an app not listed counts as installed. Cases under `cases/workspaces/` use `"host": "workspaces"` and `hostPatch` for variations. Numbers in rectangles are points on the Mac and pixels on Windows (the fixture uses the same numbers).
+
 ## Reference test routes (testModule: true)
 
 Both platforms implement these in test code only. They exist so the core can be exercised without any area.
@@ -50,3 +57,7 @@ Both platforms implement these in test code only. They exist so the core can be 
 ## Help goldens
 
 `golden/help/_top.txt` is `perch --help`; every command has `<path words joined by ->.txt`. Each platform renders help from its own copy of the table and compares byte for byte, so the two tools print the same text. Regenerate with `tools/gen_automation_tables.py --golden` (it runs `perch help <path>`, `perch help <topic>` and `perch completion <shell>`), review the diff, commit. Neither platform keeps a list of cases it is excused from: every case passes on every platform it is not tagged away from.
+
+## Macros fixture and cases (phase 5)
+
+`hosts/macros.json` is the default host plus a `macros` member: the macro list (`list`, in file order), `bindings` (the count of bindings that run each macro), `runMode` (`instant`: a run finishes at once; `hold`: it plays until stopped, so a case can cancel it; `busy`, `paused`, `permission`: the player refuses), `idStart` (new macro ids are `00000000-0000-4000-8000-` plus a 12-digit hex counter from here) and `keyboards` (VIA boards with their macro slots, decoded). Both platforms build a fake of the app's macros host from it (`MacrosTestSupport.swift`, `V2/MacrosTestSupport.cs`); with no `macros` member the area has an empty list, so `capabilities` always shows it. A write the fake applies bumps the config revision (so `If-Match` and `meta.revision` can be checked). `cases/macros/*.json` are router cases, `cli/macros/*.json` CLI cases (`--out` writes a file: the harness does not keep it).

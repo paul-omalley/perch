@@ -1,0 +1,593 @@
+{
+  "id": "import-conflicts",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Import: dry run, the skip default, replace needs confirmation and keeps the original id and date, rename adds a copy, invalid items are reported",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "a dry run says what would happen",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              },
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Brand new",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000001",
+                    "appName": "Notes",
+                    "mac": {
+                      "bundleID": "com.apple.Notes"
+                    },
+                    "windows": {
+                      "exe": "C:\\Notes\\notes.exe"
+                    },
+                    "frame": {
+                      "x": 0.8,
+                      "y": 0,
+                      "w": 0.6,
+                      "h": 1
+                    }
+                  }
+                ]
+              },
+              5
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "plan": [
+              {
+                "item": {
+                  "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                  "name": "Morning setup"
+                },
+                "action": "skip",
+                "repaired": [],
+                "problems": [],
+                "noTargetHere": false
+              },
+              {
+                "item": {
+                  "id": "E0000000-0000-4000-8000-000000000001",
+                  "name": "Brand new"
+                },
+                "action": "create",
+                "repaired": [
+                  "item 1: frame clamped"
+                ],
+                "problems": [],
+                "noTargetHere": false
+              },
+              {
+                "item": {
+                  "id": "",
+                  "name": ""
+                },
+                "action": "skip",
+                "repaired": [],
+                "problems": [
+                  "workspace 3 is not an object"
+                ],
+                "noTargetHere": false
+              }
+            ],
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0,
+              "rename": 0,
+              "invalid": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing changed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {},
+              {},
+              {},
+              {}
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "skip is the default: the new one is created, the clash is left",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              },
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Brand new",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000001",
+                    "appName": "Notes",
+                    "mac": {
+                      "bundleID": "com.apple.Notes"
+                    },
+                    "windows": {
+                      "exe": "C:\\Notes\\notes.exe"
+                    },
+                    "frame": {
+                      "x": 0.8,
+                      "y": 0,
+                      "w": 0.6,
+                      "h": 1
+                    }
+                  }
+                ]
+              },
+              5
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "invalid": 1
+            },
+            "message": "Imported 1 workspace"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "import",
+              "source": "api",
+              "revision": "$string",
+              "name": "Brand new",
+              "id": "E0000000-0000-4000-8000-000000000001"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the clash was left alone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "itemCount": 5
+          }
+        }
+      }
+    },
+    {
+      "name": "the repaired frame is stored",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Brand%20new"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "frame": {
+                  "x": 0.4,
+                  "y": 0,
+                  "w": 0.6,
+                  "h": 1
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "replace asks first",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              },
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Brand new",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000001",
+                    "appName": "Notes",
+                    "mac": {
+                      "bundleID": "com.apple.Notes"
+                    },
+                    "windows": {
+                      "exe": "C:\\Notes\\notes.exe"
+                    },
+                    "frame": {
+                      "x": 0.8,
+                      "y": 0,
+                      "w": 0.6,
+                      "h": 1
+                    }
+                  }
+                ]
+              },
+              5
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string",
+            "details": {
+              "effects": [
+                "Replaces 2 existing workspaces: Morning setup, Brand new."
+              ],
+              "plan": {
+                "summary": {
+                  "replace": 2
+                }
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run of replace needs no confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import?dryRun=true",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              },
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Brand new",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000001",
+                    "appName": "Notes",
+                    "mac": {
+                      "bundleID": "com.apple.Notes"
+                    },
+                    "windows": {
+                      "exe": "C:\\Notes\\notes.exe"
+                    },
+                    "frame": {
+                      "x": 0.8,
+                      "y": 0,
+                      "w": 0.6,
+                      "h": 1
+                    }
+                  }
+                ]
+              },
+              5
+            ]
+          },
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 2,
+              "create": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "replace, confirmed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              },
+              {
+                "id": "E0000000-0000-4000-8000-000000000001",
+                "name": "Brand new",
+                "items": [
+                  {
+                    "id": "E1000000-0000-4000-8000-000000000001",
+                    "appName": "Notes",
+                    "mac": {
+                      "bundleID": "com.apple.Notes"
+                    },
+                    "windows": {
+                      "exe": "C:\\Notes\\notes.exe"
+                    },
+                    "frame": {
+                      "x": 0.8,
+                      "y": 0,
+                      "w": 0.6,
+                      "h": 1
+                    }
+                  }
+                ]
+              },
+              5
+            ]
+          },
+          "onConflict": "replace",
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 2,
+              "invalid": 1
+            },
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "import",
+              "source": "api",
+              "revision": "$string",
+              "name": "Morning setup",
+              "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33"
+            }
+          },
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "import",
+              "source": "api",
+              "revision": "$string",
+              "name": "Brand new",
+              "id": "E0000000-0000-4000-8000-000000000001"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "it was replaced",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "itemCount": 1,
+            "createdAt": "2026-10-24T09:00:00Z"
+          }
+        }
+      }
+    },
+    {
+      "name": "rename keeps both",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "workspaces",
+            "items": [
+              {
+                "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "name": "Morning setup",
+                "createdAt": "2026-10-24T09:00:00Z",
+                "items": [
+                  {
+                    "id": "A1000000-0000-4000-8000-000000000001",
+                    "appName": "Safari",
+                    "mac": {
+                      "bundleID": "com.apple.Safari"
+                    },
+                    "windows": {
+                      "exe": "C:\\Program Files\\Edge\\msedge.exe"
+                    },
+                    "launchIfClosed": true
+                  }
+                ]
+              }
+            ]
+          },
+          "onConflict": "rename"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "plan": [
+              {
+                "action": "rename",
+                "newName": "Morning setup 2"
+              }
+            ],
+            "summary": {
+              "rename": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the copy has a new id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces/Morning%20setup%202"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "$uuid",
+            "itemCount": 1
+          }
+        }
+      }
+    }
+  ]
+}

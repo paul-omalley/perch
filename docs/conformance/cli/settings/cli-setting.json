@@ -1,0 +1,912 @@
+{
+  "id": "cli-setting",
+  "kind": "cli",
+  "area": "settings",
+  "description": "perch setting list, describe, get, set, reset and the settings alias",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "list",
+      "argv": [
+        "setting",
+        "list",
+        "--section",
+        "ring",
+        "--values"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "KEY                                      TYPE     TIER      VALUE\nring.diameter                            number   safe      52\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings?section=ring&values=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "key": "ring.diameter",
+                      "type": "number",
+                      "tier": "safe",
+                      "value": 52,
+                      "section": "ring"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "list keys only",
+      "argv": [
+        "setting",
+        "list",
+        "--prefix",
+        "ring.d",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "ring.diameter\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings?prefix=ring.d",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "key": "ring.diameter",
+                      "type": "number",
+                      "tier": "safe",
+                      "value": 52,
+                      "section": "ring"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the plural spelling",
+      "argv": [
+        "settings",
+        "list",
+        "--search",
+        "ring"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "KEY                                      TYPE     TIER      VALUE\nring.diameter                            number   safe      52\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings?q=ring",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "key": "ring.diameter",
+                      "type": "number",
+                      "tier": "safe",
+                      "value": 52,
+                      "section": "ring"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "describe",
+      "argv": [
+        "setting",
+        "describe",
+        "ring.diameter"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"default\" : 40,\n  \"descriptor\" : {\n    \"key\" : \"ring.diameter\",\n    \"max\" : 400,\n    \"min\" : 16,\n    \"tier\" : \"safe\",\n    \"type\" : \"number\"\n  },\n  \"isDefault\" : false,\n  \"key\" : \"ring.diameter\",\n  \"scope\" : {\n    \"kind\" : \"global\"\n  },\n  \"value\" : 52\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings/ring.diameter",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "ring.diameter",
+                  "descriptor": {
+                    "key": "ring.diameter",
+                    "type": "number",
+                    "min": 16,
+                    "max": 400,
+                    "tier": "safe"
+                  },
+                  "value": 52,
+                  "default": 40,
+                  "isDefault": false,
+                  "scope": {
+                    "kind": "global"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "get prints the value alone",
+      "argv": [
+        "setting",
+        "get",
+        "ring.diameter"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "52\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings/ring.diameter",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "ring.diameter",
+                  "descriptor": {
+                    "key": "ring.diameter",
+                    "type": "number",
+                    "min": 16,
+                    "max": 400,
+                    "tier": "safe"
+                  },
+                  "value": 52,
+                  "default": 40,
+                  "isDefault": false,
+                  "scope": {
+                    "kind": "global"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "get with a device",
+      "argv": [
+        "setting",
+        "get",
+        "effects.freeze",
+        "--device",
+        "istPro"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "true\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings/effects.freeze?device=istPro",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "effects.freeze",
+                  "value": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "set reads the value by type on the server",
+      "argv": [
+        "setting",
+        "set",
+        "ring.diameter",
+        "64"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "ring.diameter is now 64\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/ring.diameter?coerce=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "ring.diameter",
+                  "previous": 52,
+                  "value": 64,
+                  "changed": true,
+                  "message": "ring.diameter is now 64"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "set on a device",
+      "argv": [
+        "setting",
+        "set",
+        "effects.freeze",
+        "on",
+        "--device",
+        "istPro"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "effects.freeze is now on\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/effects.freeze?coerce=true&device=istPro",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "effects.freeze",
+                  "value": true,
+                  "message": "effects.freeze is now on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "on"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a dry run",
+      "argv": [
+        "setting",
+        "set",
+        "ring.diameter",
+        "64",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "ring.diameter would be 64\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/ring.diameter?coerce=true&dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "ring.diameter",
+                  "value": 64,
+                  "dryRun": true,
+                  "message": "ring.diameter would be 64"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "64"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a value out of range is exit 5",
+      "argv": [
+        "setting",
+        "set",
+        "ring.diameter",
+        "900"
+      ],
+      "expect": {
+        "exit": 5,
+        "stdout": "",
+        "stderr": "perch: ring.diameter must be between 16 and 400.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/ring.diameter?coerce=true",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "ring.diameter must be between 16 and 400.",
+                  "details": {
+                    "problems": [
+                      {
+                        "path": "value",
+                        "code": "out-of-range",
+                        "min": 16,
+                        "max": 400
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "900"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown key is exit 8 with a suggestion",
+      "argv": [
+        "setting",
+        "get",
+        "ring.diametr"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "",
+        "stderr": "perch: There is no setting called \"ring.diametr\".\nhint: Did you mean ring.diameter? perch setting list shows them all.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/settings/ring.diametr",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "There is no setting called \"ring.diametr\".",
+                  "details": {
+                    "kind": "setting",
+                    "ref": "ring.diametr"
+                  },
+                  "hint": "Did you mean ring.diameter? perch setting list shows them all."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a secret cannot be set",
+      "argv": [
+        "setting",
+        "set",
+        "computer.sync.password",
+        "x"
+      ],
+      "expect": {
+        "exit": 6,
+        "stdout": "",
+        "stderr": "perch: computer.sync.password is a secret: it can never be set through the API.\nhint: Change this in the Perch app.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/computer.sync.password?coerce=true",
+            "reply": {
+              "status": 403,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "tier-denied",
+                  "message": "computer.sync.password is a secret: it can never be set through the API.",
+                  "details": {
+                    "tier": "guarded",
+                    "channel": "token",
+                    "reason": "secret"
+                  },
+                  "hint": "Change this in the Perch app."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "x"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reset one",
+      "argv": [
+        "setting",
+        "reset",
+        "ring.diameter"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "ring.diameter went back to 40\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/settings/ring.diameter",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "key": "ring.diameter",
+                  "previous": 52,
+                  "value": 40,
+                  "changed": true,
+                  "message": "ring.diameter went back to 40"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "reset a section",
+      "argv": [
+        "setting",
+        "reset-section",
+        "ring"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Put 2 settings back to their defaults.\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/settings:reset",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "reset": [],
+                  "changed": 2,
+                  "message": "Put 2 settings back to their defaults."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "section": "ring"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a hardware key is a job",
+      "argv": [
+        "setting",
+        "set",
+        "device.dpi",
+        "1600",
+        "--device",
+        "istPro"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^Accepted job j_0+1 \\(setting.set: Pointer resolution\\)\n$",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/settings/device.dpi?coerce=true&device=istPro",
+            "reply": {
+              "status": 202,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "setting.set",
+                  "state": "running",
+                  "target": {
+                    "kind": "setting",
+                    "id": "device.dpi",
+                    "name": "Pointer resolution"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1",
+                  "revision": "c41e9a02-41"
+                }
+              }
+            },
+            "body": {
+              "value": "1600"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

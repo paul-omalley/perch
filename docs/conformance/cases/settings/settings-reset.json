@@ -1,0 +1,628 @@
+{
+  "id": "settings-reset",
+  "kind": "router",
+  "area": "settings",
+  "description": "DELETE a key, reset keys or a section, a device's own copy, and reset everything",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "reset one key",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "ring.diameter",
+            "previous": 52,
+            "value": 40,
+            "changed": true,
+            "message": "ring.diameter went back to 40"
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "ring.diameter"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "already there",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/ring.diameter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": false,
+            "message": "ring.diameter was already 40"
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        }
+      }
+    },
+    {
+      "name": "a legacy name",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/keep-awake.allowScreenSaver"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "key": "keepAwake.allowScreenSaver",
+            "changed": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a value goes back to its default",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/keepAwake.lowBatteryPercent"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 30,
+            "value": 20,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-device value goes back to unset",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/device.dpi?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 1600,
+            "value": null,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-device key needs its device",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/device.dpi"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a mouse's own copy follows the shared value again",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/effects.freeze?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": true,
+            "value": false,
+            "changed": true,
+            "scope": {
+              "kind": "device",
+              "device": "istPro"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "and the mouse is back to inheriting",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.freeze?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": false,
+            "scope": {
+              "kind": "device",
+              "device": "istPro",
+              "inherited": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/settings/computer.sync.folder?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": "https://sync.example.com/perch",
+            "value": "",
+            "changed": true,
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "still set",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/computer.sync.folder"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": "https://sync.example.com/perch"
+          }
+        }
+      }
+    },
+    {
+      "name": "reset a list of keys",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "keys": [
+            "ring.diameter",
+            "computer.sync.folder"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 1,
+            "reset": [
+              {
+                "key": "ring.diameter",
+                "changed": false
+              },
+              {
+                "key": "computer.sync.folder",
+                "previous": "https://sync.example.com/perch",
+                "value": "",
+                "changed": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "one key",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "key": "ring.opacity"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown key stops the whole reset",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "keys": [
+            "ring.diameter",
+            "ring.nope"
+          ]
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "a secret stops it too",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "keys": [
+            "computer.sync.password"
+          ]
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "set a few things",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:apply",
+        "body": {
+          "changes": [
+            {
+              "key": "ring.diameter",
+              "value": 60
+            },
+            {
+              "key": "ring.glow",
+              "value": 5
+            },
+            {
+              "key": "gate.startDistance",
+              "value": 30
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "reset a section",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "ring"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 2,
+            "message": "Put 2 settings back to their defaults."
+          }
+        }
+      }
+    },
+    {
+      "name": "the other sections are left alone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/gate.startDistance"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 30
+          }
+        }
+      }
+    },
+    {
+      "name": "a section dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset?dryRun=true",
+        "body": {
+          "section": "gate"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "changed": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown section",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "nope"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "section"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a section reset of one device",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "device",
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "a device section needs a device",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "device"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device for a shared section",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "ring",
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "give exactly one thing to reset",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "section": "ring",
+          "key": "ring.glow"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "keys"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing to reset",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "everything: needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "plan": {
+                "resets": "everything"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "everything, confirmed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset",
+        "body": {
+          "all": true,
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "all": true,
+            "undo": "/test/safety/config-before-reset.json",
+            "message": "Everything is back to the defaults."
+          },
+          "meta": {
+            "revision": "c41e9a02-48"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "*"
+              ],
+              "scope": {
+                "kind": "global"
+              },
+              "revision": "c41e9a02-48",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the defaults are back",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/gate.startDistance"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 20,
+            "isDefault": true
+          }
+        }
+      }
+    },
+    {
+      "name": "it also goes by ?confirm=true",
+      "request": {
+        "method": "POST",
+        "path": "/v2/settings:reset?confirm=true",
+        "body": {
+          "all": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "all": true
+          }
+        }
+      }
+    }
+  ]
+}

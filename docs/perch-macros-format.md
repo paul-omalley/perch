@@ -52,3 +52,30 @@ Unknown step types and unknown members survive a save and are skipped when playi
 ## Recording
 
 A **Record** button in the macro editor listens to key presses (and optionally mouse clicks) and turns them into `key` steps with `wait` steps for the gaps (rounded to 10 ms; an option to drop the timing and use a fixed gap). It shows that it is recording, stops after 2 minutes or on Stop, pauses itself while a password field has the focus, and keeps nothing once stopped except the steps the person then sees and can edit.
+
+## Command line and automation API (both apps)
+
+Everything a person does in the Macros page can be done from `perch macro ...` (API v2, `docs/cli-api-v2.md` section 9). Both apps give the same ids, JSON and errors; the commands go through the same store the page binds to, so a change shows in the page at once, is saved and synced like any other, and raises `macro.changed`.
+
+| Command | What it does | Tier |
+|:--|:--|:--|
+| `perch macro list`, `show <ref>` | Every macro with its mode, step count and how many bindings use it; one macro with every step (type, parameters, delays) and any warning | safe |
+| `perch macro create [name] [--mode] [--repeat-count] [--gap-ms] [--if-running] [--steps-file f]` | Make a macro. With no steps it starts empty, as New does. Steps are a JSON list (the shapes above) | guarded |
+| `perch macro update <ref> [--name ...] [--steps-file f] [--ops-file f]` | Change fields, replace every step, or edit steps in place (`add`, `remove`, `move`, `edit`; steps are numbered from 0) | guarded |
+| `perch macro rename <ref> <name>`, `duplicate <ref> [--name]` | Rename (the name must be unused); copy right after the original ("Sign off copy") | guarded |
+| `perch macro delete <ref>` | Delete and stop it. Bindings that run it stay and show "Macro not found" (the answer says how many). Perch offers Undo for ten seconds, as the page does | destructive (`--yes`) |
+| `perch macro validate --from-file f` | Check a macro without saving it | safe |
+| `perch macro export [--only a,b] [--out f] [--include-sensitive]`, `import --from-file f [--on-conflict skip\|replace\|rename] [--allow-redacted] [--dry-run]` | One file format for every export (`docs/cli-api-v2.md` section 10) | export safe (`--include-sensitive` guarded); import guarded, destructive when it replaces |
+| `perch macro run <ref> [--wait]`, `status`, `stop <ref>` (also `cancel`), `stop-all` | Run as a background job; see what is playing; stop | guarded |
+| `perch keyboard list`, `keyboard macro list\|show\|export` | The macros inside a VIA or Vial keyboard, read only | safe |
+
+A name that is also a command word (a macro called `list` or `show`) is run with `perch macro run list`; `perch macro <name>` (the old form, which links, the Stream Deck and Shortcuts keep using) still runs any other name.
+
+**Strictness.** A write is checked strictly: an unknown member or step type, a number out of range (a wait outside 10 to 60000 ms, a key outside usages 4 to 231, a click count outside 1 to 3, a scroll over 100 lines, more than 500 steps), a name another macro has, an action that is `shell` or `macro`: all are refused with `validation-failed` and the path of each problem (`steps[3].ms`). Nothing is clamped. (An import is tolerant instead: it repairs what it can, says what it repaired in the plan, and reports a malformed macro as invalid while the others still import.) Names are compared ignoring case and spaces.
+
+**Running.** `run` starts the macro the way a wheel notch would: once, whatever its mode (a repeat-while-held macro plays one pass; a toggle macro loops until you stop it, at most ten minutes). It never stops or restarts a macro that is playing: that is `busy` (exit 10), as is a ninth macro while eight play, and Perch paused. With `--wait` the command follows the job: progress is the step playing (its type word, never what it types), and the result is `{status, macro, state: finished|stopped|time-limit, runs, steps, durationMs}`. A job's cancel, `perch macro stop` and `stop-all` let go of every key and mouse button the macro holds before they return, exactly as Stop All Macros does; the job ends `cancelled`. A macro with only waits needs no permission; one that presses keys or clicks needs Accessibility on the Mac.
+
+**Private text.** Typed text, the target of a launch action and typed-text actions are what an export removes by default: the field is `null` and the step says `_redacted: ["text"]`. `--include-sensitive` keeps them (and the file says `containsSensitive: true`). Raw key steps are not removed, so a macro that spells a password with keys carries it. Importing a file that was exported without them is refused unless `--allow-redacted` is given; the fields then come in empty, and a replace keeps what the macro already held. Steps are never written to a log, and `perch macro show` prints typed text in full (the token is the key to it).
+
+**Keyboard macros** are the macros stored in a VIA or Vial keyboard's own memory. They can be listed, shown (typed text, key taps, holds, releases, waits) and exported; writing them over the API is not available in this release (the routes answer `unsupported-on-platform`, exit 7), and `capabilities` says so (`keyboardMacroWrite`, `vialMacroWrite`). The firmware runs them, so there is no run command. Perch reads a keyboard when its pages are opened; one that has not been read shows no macros yet.
+

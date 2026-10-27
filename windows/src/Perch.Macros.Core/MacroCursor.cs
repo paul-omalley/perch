@@ -12,6 +12,7 @@ public sealed class MacroCursor
     private enum Phase { Playing, Gap, Epilogue, Done }
 
     private readonly IReadOnlyList<MacroOp> pass;
+    private readonly int[] stepOf;
     private readonly string mode;
     private readonly int repeatCount;
     private readonly int gapMs;
@@ -29,7 +30,9 @@ public sealed class MacroCursor
     /// </param>
     public MacroCursor(Macro macro, bool controlHeld)
     {
-        pass = MacroPlanner.PassOps(macro);
+        var planned = MacroPlanner.PassSteps(macro);
+        pass = planned.Select(p => p.Op).ToList();
+        stepOf = planned.Select(p => p.Step).ToArray();
         mode = macro.EffectiveMode;
         repeatCount = macro.EffectiveRepeatCount;
         gapMs = macro.EffectiveGapMs;
@@ -47,6 +50,8 @@ public sealed class MacroCursor
     /// <summary>How many complete passes have been played.</summary>
     public int PassesCompleted { get; private set; }
     public bool EndedByCap { get; private set; }
+    /// <summary>The (zero-based) step the operation last returned by <see cref="TryNext"/> came from, or -1 when it was not one of a step's (a pause between passes, the letting go at the end).</summary>
+    public int CurrentStep { get; private set; } = -1;
 
     /// <summary>The keys and buttons that are down right now (usages for keys, <see cref="MacroMouseButton"/> values for buttons).</summary>
     public IReadOnlyList<(bool Mouse, int Id)> Held => held.ToList();
@@ -68,6 +73,7 @@ public sealed class MacroCursor
 
             if (queue.Count > 0)
             {
+                CurrentStep = -1;
                 op = Track(Clamp(queue.Dequeue(), nowMs));
                 return true;
             }
@@ -89,6 +95,7 @@ public sealed class MacroCursor
                     if (pass.Count == 0) { BeginEpilogue(); continue; }        // nothing in it can play: never spin on an empty pass
                     if (opIndex < pass.Count)
                     {
+                        CurrentStep = stepOf[opIndex];
                         op = Track(Clamp(pass[opIndex++], nowMs));
                         return true;
                     }

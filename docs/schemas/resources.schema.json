@@ -2,207 +2,1229 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "resources.schema.json",
   "title": "Perch API v2 resource shapes",
-  "description": "Shapes returned as `data` or inside `data.items`. Reference them with resources.schema.json#/$defs/<name>. Workspace and macro are the existing shared file formats (docs/workspaces.md, docs/perch-macros-format.md) with the same tolerance: unknown members are kept, never rejected.",
+  "description": "Shapes returned as `data` or inside `data.items`. Reference them with resources.schema.json#/$defs/<name>. Workspace and macro are the existing shared file formats (docs/workspaces.md, docs/perch-macros-format.md) with the same tolerance: unknown members are kept, never rejected. The display, window, actionDescriptor, target and layout shapes are those the windows area returns (GET /v2/actions, /v2/displays, /v2/windows, /v2/layouts); a client must ignore members it does not know.",
   "$defs": {
     "rect": {
-      "type": "object", "required": ["x", "y", "w", "h"], "additionalProperties": false,
-      "properties": { "x": { "type": "number" }, "y": { "type": "number" }, "w": { "type": "number" }, "h": { "type": "number" } },
-      "description": "Points (Mac) or pixels (Windows) in the shared desktop space, top-left origin, unless the field says fractions."
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "description": "Global desktop coordinates, y down from the top left of the main display. Points on the Mac, physical pixels on Windows. Two decimals at most.",
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        }
+      }
     },
     "fractionRect": {
-      "allOf": [ { "$ref": "#/$defs/rect" } ],
+      "allOf": [
+        {
+          "$ref": "#/$defs/rect"
+        }
+      ],
       "description": "Fractions 0 to 1 of the display's usable area (workspace item frames). Clamped to at least 0.05 a side."
     },
     "display": {
-      "type": "object", "required": ["id", "index", "name", "frame", "usable", "main"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "index",
+        "name",
+        "main",
+        "scale",
+        "frame",
+        "usable",
+        "pixels"
+      ],
       "properties": {
-        "id": { "type": "string", "description": "Stable across restarts and re-plugging. Mac: lower-case CGDisplay UUID. Windows: d- plus 12 hex of SHA-256 of the monitor device path." },
-        "index": { "type": "integer", "minimum": 1, "description": "1-based, left to right then top to bottom. Not stable; for people." },
-        "name": { "type": "string" },
-        "frame": { "$ref": "#/$defs/rect" },
-        "usable": { "$ref": "#/$defs/rect", "description": "Without menu bar, Dock or taskbar." },
-        "scale": { "type": "number" },
-        "main": { "type": "boolean" }
+        "id": {
+          "type": "string",
+          "description": "Stable. Mac: lower-case CGDisplay UUID (m- plus vendor, model and serial when it has none). Windows: d- plus 12 hex of SHA-256 of the monitor device path."
+        },
+        "index": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Left to right, then top to bottom. For people; not stable."
+        },
+        "name": {
+          "type": "string"
+        },
+        "main": {
+          "type": "boolean"
+        },
+        "scale": {
+          "type": "number",
+          "description": "Device pixels per unit of frame."
+        },
+        "frame": {
+          "$ref": "#/$defs/rect"
+        },
+        "usable": {
+          "$ref": "#/$defs/rect",
+          "description": "Without the menu bar, Dock or taskbar."
+        },
+        "pixels": {
+          "type": "object",
+          "required": [
+            "w",
+            "h"
+          ],
+          "properties": {
+            "w": {
+              "type": "integer"
+            },
+            "h": {
+              "type": "integer"
+            }
+          }
+        },
+        "windows": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^w[0-9]+$"
+          },
+          "description": "Ordinary windows showing on it, front to back. Absent in the display.changed event."
+        }
       }
     },
     "window": {
-      "type": "object", "required": ["id", "app", "title", "frame", "display"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "app",
+        "title",
+        "frame",
+        "display",
+        "minimised",
+        "fullscreen",
+        "frontmost",
+        "pinned",
+        "canMove",
+        "canResize"
+      ],
       "properties": {
-        "id": { "type": "string", "pattern": "^w[0-9]+$", "description": "w plus CGWindowID (Mac) or HWND as a decimal (Windows). Valid only while the window exists." },
-        "app": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "bundleId": { "type": "string" }, "exe": { "type": "string" }, "pid": { "type": "integer" } } },
-        "title": { "type": "string", "description": "Empty when the platform will not say (Mac without Screen Recording)." },
-        "frame": { "$ref": "#/$defs/rect" },
-        "display": { "type": "string", "description": "Display id." },
-        "minimised": { "type": "boolean" },
-        "frontmost": { "type": "boolean" },
-        "pinned": { "type": "boolean" },
-        "elevated": { "type": "boolean", "description": "Windows only: Perch cannot move it." }
+        "id": {
+          "type": "string",
+          "pattern": "^w[0-9]+$",
+          "description": "w plus the CGWindowID (Mac) or the HWND as a decimal (Windows). Valid while the window exists."
+        },
+        "app": {
+          "type": "object",
+          "required": [
+            "name",
+            "pid"
+          ],
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "bundleId": {
+              "type": "string"
+            },
+            "exe": {
+              "type": "string"
+            },
+            "pid": {
+              "type": "integer"
+            }
+          }
+        },
+        "title": {
+          "type": "string",
+          "description": "Sensitive: returned to the token holder only, never in events. Empty when the platform cannot read it."
+        },
+        "frame": {
+          "$ref": "#/$defs/rect"
+        },
+        "display": {
+          "type": "string",
+          "description": "The display holding most of the window."
+        },
+        "minimised": {
+          "type": "boolean"
+        },
+        "fullscreen": {
+          "type": "boolean"
+        },
+        "frontmost": {
+          "type": "boolean",
+          "description": "The window an action with no target would act on."
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "canMove": {
+          "type": "boolean",
+          "description": "Perch can move it (Mac: Accessibility is allowed and the window lets its position be set; Windows: it is not an elevated window)."
+        },
+        "canResize": {
+          "type": "boolean"
+        },
+        "elevated": {
+          "type": "boolean",
+          "description": "Windows only."
+        },
+        "layer": {
+          "type": "integer",
+          "description": "Only with all=true, and on GET /v2/windows/{id}."
+        },
+        "standard": {
+          "type": "boolean",
+          "description": "Only with all=true, and on GET /v2/windows/{id}: an ordinary window."
+        }
       }
     },
     "deviceSummary": {
-      "type": "object", "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "family": { "type": "string" } }
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "family": {
+          "type": "string"
+        }
+      }
     },
     "device": {
-      "type": "object", "required": ["id", "name", "family", "connected", "registered"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "family",
+        "connected",
+        "registered"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "description": "The existing DeviceKind raw string (istPro, mxMaster3S, trackpad, kbd-<vid>-<pid>, custom-<vid>-<pid>); usb-<vid>-<pid> (4 lower-case hex digits each) for a detected device nobody has registered." },
-        "name": { "type": "string" },
-        "family": { "enum": ["elecom", "logitech", "trackpad", "keyboard", "pointing", "other"] },
-        "connected": { "type": "boolean" },
-        "registered": { "type": "boolean" },
-        "ignored": { "type": "boolean" },
-        "vendorId": { "type": "string" },
-        "productId": { "type": "string" },
-        "route": { "enum": ["direct", "mouse-assistant", "hid++", "precision-touchpad", "builtin"] },
-        "hasOwnSettings": { "type": "boolean" },
-        "hasOwnBindings": { "type": "boolean" },
-        "battery": { "type": ["object", "null"], "properties": { "percent": { "type": "integer" }, "charging": { "type": "boolean" } } },
-        "firmware": { "type": "string" }
+        "id": {
+          "type": "string",
+          "description": "The existing DeviceKind raw string (istPro, mxMaster3S, trackpad, kbd-<vid>-<pid>, custom-<vid>-<pid>); usb-<vid>-<pid> (4 lower-case hex digits each) for a detected device nobody has registered."
+        },
+        "name": {
+          "type": "string"
+        },
+        "family": {
+          "enum": [
+            "elecom",
+            "logitech",
+            "trackpad",
+            "keyboard",
+            "pointing",
+            "other"
+          ]
+        },
+        "connected": {
+          "type": "boolean"
+        },
+        "registered": {
+          "type": "boolean"
+        },
+        "ignored": {
+          "type": "boolean"
+        },
+        "vendorId": {
+          "type": "string"
+        },
+        "productId": {
+          "type": "string"
+        },
+        "route": {
+          "enum": [
+            "direct",
+            "mouse-assistant",
+            "hid++",
+            "precision-touchpad",
+            "builtin"
+          ]
+        },
+        "hasOwnSettings": {
+          "type": "boolean"
+        },
+        "hasOwnBindings": {
+          "type": "boolean"
+        },
+        "battery": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "properties": {
+            "percent": {
+              "type": "integer"
+            },
+            "charging": {
+              "type": "boolean"
+            }
+          }
+        },
+        "firmware": {
+          "type": "string"
+        }
       }
     },
     "actionDescriptor": {
-      "type": "object", "required": ["id", "title", "category", "runnable", "targetable", "platforms"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "category",
+        "runnable",
+        "targetable",
+        "tier",
+        "platforms",
+        "parameters"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "title": { "type": "string" },
-        "category": { "enum": ["pointer", "mouse", "scroll", "windows", "editing", "browser", "capture", "tools", "media", "system", "launch", "other"] },
-        "summary": { "type": "string" },
-        "runnable": { "type": "boolean", "description": "False for entries that need a parameter or a held button (highlighter, slowPointer, scrollMode, gesture, press, haptic, shortcut, launch, shell, text, macro)." },
-        "notRunnableReason": { "enum": ["needs-parameter", "needs-held-button", "use-macro-run"] },
-        "targetable": { "type": "boolean", "description": "Accepts a target {app, window, display} (window actions)." },
-        "platforms": { "type": "object", "required": ["mac", "windows"], "properties": { "mac": { "type": "boolean" }, "windows": { "type": "boolean" } } },
-        "needs": { "type": "array", "items": { "enum": ["accessibility", "input-monitoring", "screen-recording", "unelevated-window"] } },
-        "parameters": { "type": "array", "items": { "type": "object", "required": ["name", "type"], "properties": { "name": { "type": "string" }, "type": { "type": "string" }, "required": { "type": "boolean" }, "enum": { "type": "array", "items": { "type": "string" } } } } }
+        "id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "category": {
+          "enum": [
+            "pointer",
+            "mouse",
+            "scroll",
+            "windows",
+            "editing",
+            "browser",
+            "capture",
+            "tools",
+            "media",
+            "system",
+            "launch",
+            "other"
+          ]
+        },
+        "runnable": {
+          "type": "boolean"
+        },
+        "notRunnableReason": {
+          "enum": [
+            "needs-parameter",
+            "needs-held-button",
+            "use-macro-run"
+          ]
+        },
+        "targetable": {
+          "type": "boolean"
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "members": {
+              "type": "array",
+              "items": {
+                "enum": [
+                  "window",
+                  "app",
+                  "title",
+                  "display"
+                ]
+              }
+            }
+          },
+          "description": "Present when targetable."
+        },
+        "tier": {
+          "const": "guarded",
+          "description": "The tier of running it."
+        },
+        "platforms": {
+          "type": "object",
+          "required": [
+            "mac",
+            "windows"
+          ],
+          "properties": {
+            "mac": {
+              "type": "boolean"
+            },
+            "windows": {
+              "type": "boolean"
+            }
+          }
+        },
+        "windowsReason": {
+          "type": "string",
+          "description": "Why Windows cannot do it; present when platforms.windows is false."
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "accessibility",
+              "input-monitoring",
+              "screen-recording",
+              "unelevated-window"
+            ]
+          }
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "type"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "enum": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "description": "What a binding stores for an action that cannot run on its own. Empty for one that can."
+        },
+        "cli": {
+          "type": "string",
+          "description": "The readable perch command that runs it, when there is one."
+        }
       }
     },
     "target": {
-      "type": "object", "additionalProperties": false,
+      "type": "object",
+      "additionalProperties": false,
       "properties": {
-        "window": { "type": "string", "description": "A window id (w123)." },
-        "app": { "type": "string", "description": "Bundle id, exe name or app name (lookup rule, section 5). The app's frontmost standard window." },
-        "title": { "type": "string", "description": "Narrows app to windows whose title contains this (case-insensitive)." },
-        "display": { "type": "string", "description": "A display ref. With no window or app: the front window on that display." }
+        "window": {
+          "type": "string",
+          "description": "A window id (w123 or 123). Text that is not an id is read as a title."
+        },
+        "app": {
+          "type": "string",
+          "description": "Bundle id, exe name or app name (the lookup rule): its front ordinary window."
+        },
+        "title": {
+          "type": "string",
+          "description": "Narrows app: a window whose title contains this. More than one is ambiguous."
+        },
+        "display": {
+          "type": "string",
+          "description": "main, primary, a 1-based number, an id or a name. Alone: the front window on it. With app: narrows its windows to that display."
+        }
       },
-      "description": "window beats app. No target at all means the front window."
+      "description": "window beats app, app beats display, no target is the front window. The same four members are accepted as query parameters."
+    },
+    "layout": {
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "relative",
+        "rect"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The layout name: leftHalf, firstTwoThirds, centre, nextDisplay..."
+        },
+        "name": {
+          "type": "string",
+          "description": "The same in kebab case, as the perch tool takes it."
+        },
+        "action": {
+          "type": "string",
+          "description": "The catalogue action that does it."
+        },
+        "title": {
+          "type": "string"
+        },
+        "relative": {
+          "type": "boolean",
+          "description": "The rectangle depends on where the window is now (or which display it is on)."
+        },
+        "rect": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null for a relative layout unless a window was named."
+        }
+      }
+    },
+    "actionRunResult": {
+      "type": "object",
+      "required": [
+        "action",
+        "title"
+      ],
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "ran": {
+          "type": "boolean"
+        },
+        "wouldRun": {
+          "type": "boolean"
+        },
+        "dryRun": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        },
+        "window": {
+          "$ref": "#/$defs/window",
+          "description": "The window as it is afterwards (or before, for a dry run). Only for window actions."
+        },
+        "matched": {
+          "enum": [
+            "front",
+            "window",
+            "title",
+            "app-front",
+            "app-title",
+            "display-front"
+          ]
+        },
+        "frame": {
+          "$ref": "#/$defs/rect",
+          "description": "Dry run only: where a layout would put it."
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "changed": {
+          "type": "boolean"
+        },
+        "mode": {
+          "enum": [
+            "liveCopy",
+            "topmost"
+          ]
+        }
+      }
+    },
+    "actionCheckResult": {
+      "type": "object",
+      "required": [
+        "id",
+        "canRun",
+        "reasons"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "canRun": {
+          "type": "boolean"
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "description": "not-on-this-platform, not-runnable, paused, permission-denied, or the error code of a target that cannot be found."
+              },
+              "message": {
+                "type": "string"
+              },
+              "permission": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "windowPlaceRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Body of POST /v2/windows/{id}/place and /v2/windows:place. Exactly one of layout, frame, or any of x, y, w and h (the missing ones keep the window's own); toDisplay alone moves the window keeping its relative place. dryRun may be the query ?dryRun=true instead.",
+      "properties": {
+        "target": {
+          "$ref": "#/$defs/target"
+        },
+        "layout": {
+          "type": "string",
+          "description": "A layout name, a catalogue action id or the kebab-case words."
+        },
+        "frame": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/rect"
+            },
+            {
+              "type": "string",
+              "pattern": "^\\s*-?[0-9.]+(\\s*,\\s*-?[0-9.]+){3}\\s*$"
+            }
+          ]
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "minimum": 1
+        },
+        "h": {
+          "type": "number",
+          "minimum": 1
+        },
+        "toDisplay": {
+          "type": "string"
+        },
+        "dryRun": {
+          "type": "boolean"
+        }
+      }
+    },
+    "displayChanged": {
+      "type": "object",
+      "required": [
+        "count",
+        "displays"
+      ],
+      "description": "The data of the display.changed event: displays only, never windows or titles.",
+      "properties": {
+        "count": {
+          "type": "integer"
+        },
+        "displays": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/display"
+          }
+        }
+      }
     },
     "binding": {
-      "type": "object", "required": ["scope", "trigger", "action"], "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "scope",
+        "trigger",
+        "action"
+      ],
+      "additionalProperties": false,
       "properties": {
-        "scope": { "type": "object", "properties": { "device": { "type": "string" }, "app": { "type": "string", "description": "Bundle id (Mac) or lower-case process name such as chrome.exe (Windows)." } }, "additionalProperties": false },
-        "trigger": { "type": "string", "description": "A trigger id from GET /v2/devices/{id}/controls." },
-        "action": { "type": "object", "required": ["kind"], "properties": { "kind": { "type": "string" } }, "additionalProperties": true, "description": "The existing ActionSpec JSON (kinds: catalogue, shortcut, launch, macro, passthrough, ...)." },
-        "source": { "enum": ["own", "inherited-device", "inherited-global", "default"], "description": "Only with effective=true." },
-        "valid": { "type": "boolean" },
-        "problems": { "type": "array", "items": { "type": "string" } }
+        "scope": {
+          "type": "object",
+          "properties": {
+            "device": {
+              "type": "string"
+            },
+            "app": {
+              "type": "string",
+              "description": "Bundle id (Mac) or lower-case process name such as chrome.exe (Windows)."
+            }
+          },
+          "additionalProperties": false
+        },
+        "trigger": {
+          "type": "string",
+          "description": "A trigger id from GET /v2/devices/{id}/controls."
+        },
+        "action": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true,
+          "description": "The existing ActionSpec JSON (kinds: catalogue, shortcut, launch, macro, passthrough, ...)."
+        },
+        "source": {
+          "enum": [
+            "own",
+            "inherited-device",
+            "inherited-global",
+            "default"
+          ],
+          "description": "Only with effective=true."
+        },
+        "valid": {
+          "type": "boolean"
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "workspaceItem": {
-      "type": "object", "required": ["id", "appName"],
+      "type": "object",
+      "required": [
+        "id",
+        "appName"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "appName": { "type": "string" },
-        "mac": { "type": "object", "properties": { "bundleID": { "type": "string" } } },
-        "windows": { "type": "object", "properties": { "exe": { "type": "string" } }, "additionalProperties": true },
-        "titleContains": { "type": "string" },
-        "display": { "type": "object", "properties": { "index": { "type": "integer" }, "name": { "type": "string" } } },
-        "frame": { "$ref": "#/$defs/fractionRect" },
-        "launchIfClosed": { "type": "boolean", "default": true },
-        "launchTimeoutSeconds": { "type": "number", "minimum": 1, "maximum": 120, "default": 15 },
-        "minimised": { "type": "boolean", "default": false }
+        "id": {
+          "type": "string"
+        },
+        "appName": {
+          "type": "string"
+        },
+        "mac": {
+          "type": "object",
+          "properties": {
+            "bundleID": {
+              "type": "string"
+            }
+          }
+        },
+        "windows": {
+          "type": "object",
+          "properties": {
+            "exe": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        },
+        "titleContains": {
+          "type": "string"
+        },
+        "display": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string"
+            }
+          }
+        },
+        "frame": {
+          "$ref": "#/$defs/fractionRect"
+        },
+        "launchIfClosed": {
+          "type": "boolean",
+          "default": true
+        },
+        "launchTimeoutSeconds": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 120,
+          "default": 15
+        },
+        "minimised": {
+          "type": "boolean",
+          "default": false
+        }
       },
       "additionalProperties": true
     },
     "workspace": {
-      "type": "object", "required": ["id", "name", "items"],
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "items"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string", "minLength": 1 },
-        "items": { "type": "array", "items": { "$ref": "#/$defs/workspaceItem" } },
-        "createdAt": { "type": "string" }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/workspaceItem"
+          }
+        },
+        "createdAt": {
+          "type": "string"
+        }
       },
       "additionalProperties": true
     },
     "workspaceListEntry": {
-      "type": "object", "required": ["id", "name", "itemCount", "runnableHere"],
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "itemCount",
+        "runnableHere"
+      ],
       "properties": {
-        "id": { "type": "string" }, "name": { "type": "string" }, "itemCount": { "type": "integer" }, "displayCount": { "type": "integer" },
-        "createdAt": { "type": "string" }, "runnableHere": { "type": "boolean", "description": "At least one item has a target for this platform." },
-        "itemsWithoutTarget": { "type": "integer" }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "itemCount": {
+          "type": "integer"
+        },
+        "displayCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "runnableHere": {
+          "type": "boolean",
+          "description": "At least one item has a target for this platform."
+        },
+        "itemsWithoutTarget": {
+          "type": "integer"
+        }
       }
     },
     "workspacePlan": {
-      "type": "object", "required": ["workspace", "items", "counts"],
+      "type": "object",
+      "required": [
+        "workspace",
+        "items",
+        "counts"
+      ],
       "properties": {
-        "workspace": { "$ref": "#/$defs/deviceSummary" },
-        "items": { "type": "array", "items": { "type": "object", "required": ["item", "action"], "properties": {
-          "item": { "$ref": "#/$defs/deviceSummary" },
-          "action": { "enum": ["launch", "move", "unchanged", "skip"] },
-          "reason": { "type": "string", "description": "Why it is skipped, for example no-target-for-this-platform, app-not-running-and-launch-off." },
-          "display": { "type": "object", "properties": { "id": { "type": "string" }, "requested": { "type": "string" }, "fallback": { "type": "boolean", "description": "The named display is missing and another was used." }, "missing": { "type": "boolean" } } },
-          "rect": { "$ref": "#/$defs/rect" }
-        } } },
-        "counts": { "type": "object", "additionalProperties": { "type": "integer" } },
-        "missingDisplays": { "type": "array", "items": { "type": "string" } },
-        "needs": { "type": "array", "items": { "type": "string" } }
+        "workspace": {
+          "$ref": "#/$defs/deviceSummary"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "item",
+              "action"
+            ],
+            "properties": {
+              "item": {
+                "$ref": "#/$defs/deviceSummary"
+              },
+              "action": {
+                "enum": [
+                  "launch",
+                  "move",
+                  "unchanged",
+                  "skip"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "description": "Why it is skipped, for example no-target-for-this-platform, app-not-running-and-launch-off."
+              },
+              "display": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "requested": {
+                    "type": "string"
+                  },
+                  "fallback": {
+                    "type": "boolean",
+                    "description": "The named display is missing and another was used."
+                  },
+                  "missing": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "rect": {
+                "$ref": "#/$defs/rect"
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "missingDisplays": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "needs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
       }
     },
     "macroStep": {
-      "type": "object", "required": ["type"],
-      "properties": { "type": { "type": "string", "examples": ["key", "text", "wait", "mouse", "scroll", "action"] } },
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "examples": [
+            "key",
+            "text",
+            "wait",
+            "mouse",
+            "scroll",
+            "action"
+          ]
+        }
+      },
       "additionalProperties": true
     },
     "macro": {
-      "type": "object", "required": ["id", "name", "mode", "steps"],
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "mode",
+        "steps"
+      ],
       "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string", "minLength": 1 },
-        "mode": { "enum": ["once", "repeatWhileHeld", "toggle", "repeatCount"] },
-        "repeatCount": { "type": "integer", "minimum": 1, "maximum": 1000 },
-        "gapMs": { "type": "integer", "minimum": 0, "maximum": 60000 },
-        "ifRunning": { "enum": ["ignore", "restart", "stop"] },
-        "steps": { "type": "array", "minItems": 1, "maxItems": 500, "items": { "$ref": "#/$defs/macroStep" } }
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "once",
+            "repeatWhileHeld",
+            "toggle",
+            "repeatCount"
+          ]
+        },
+        "repeatCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000
+        },
+        "gapMs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60000
+        },
+        "ifRunning": {
+          "enum": [
+            "ignore",
+            "restart",
+            "stop"
+          ]
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/macroStep"
+          }
+        }
       },
       "additionalProperties": true
     },
     "macroListEntry": {
-      "type": "object", "required": ["id", "name", "mode", "stepCount", "bindingCount"],
-      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "mode": { "type": "string" }, "stepCount": { "type": "integer" }, "bindingCount": { "type": "integer" }, "running": { "type": "boolean" }, "containsSensitive": { "type": "boolean" } }
+      "type": "object",
+      "required": [
+        "id",
+        "name",
+        "mode",
+        "stepCount",
+        "bindingCount"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "stepCount": {
+          "type": "integer"
+        },
+        "bindingCount": {
+          "type": "integer"
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "containsSensitive": {
+          "type": "boolean"
+        }
+      }
     },
     "doctorCheck": {
-      "type": "object", "required": ["id", "status", "title"],
+      "type": "object",
+      "required": [
+        "id",
+        "status",
+        "title"
+      ],
       "properties": {
-        "id": { "type": "string", "examples": ["connect.discovery", "connect.process", "connect.ping", "connect.token", "version.api", "automation.switches", "perm.accessibility", "perm.inputMonitoring", "perm.screenRecording", "win.elevation", "win.logiOptions", "win.mouseAssistant", "config.valid", "config.staleAutomationFile", "settings.registry"] },
-        "status": { "enum": ["pass", "warn", "fail", "skip"] },
-        "title": { "type": "string" },
-        "message": { "type": "string" },
-        "details": { "type": "object" },
-        "remediation": { "type": "object", "properties": { "hint": { "type": "string" }, "command": { "type": "string" }, "openPane": { "type": "string", "description": "A settings pane the person can open, for example macos:Privacy_Accessibility or perch:Automation." } } },
-        "origin": { "enum": ["cli", "server"] }
+        "id": {
+          "type": "string",
+          "examples": [
+            "connect.discovery",
+            "connect.process",
+            "connect.ping",
+            "connect.token",
+            "version.api",
+            "automation.switches",
+            "perm.accessibility",
+            "perm.inputMonitoring",
+            "perm.screenRecording",
+            "win.elevation",
+            "win.logiOptions",
+            "win.mouseAssistant",
+            "config.valid",
+            "config.staleAutomationFile",
+            "settings.registry"
+          ]
+        },
+        "status": {
+          "enum": [
+            "pass",
+            "warn",
+            "fail",
+            "skip"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        },
+        "details": {
+          "type": "object"
+        },
+        "remediation": {
+          "type": "object",
+          "properties": {
+            "hint": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "openPane": {
+              "type": "string",
+              "description": "A settings pane the person can open, for example macos:Privacy_Accessibility or perch:Automation."
+            }
+          }
+        },
+        "origin": {
+          "enum": [
+            "cli",
+            "server"
+          ]
+        }
       }
     },
     "doctor": {
-      "type": "object", "required": ["healthy", "summary", "checks"],
+      "type": "object",
+      "required": [
+        "healthy",
+        "summary",
+        "checks"
+      ],
       "properties": {
-        "healthy": { "type": "boolean", "description": "No check has status fail." },
-        "summary": { "type": "object", "properties": { "pass": { "type": "integer" }, "warn": { "type": "integer" }, "fail": { "type": "integer" }, "skip": { "type": "integer" } } },
-        "checks": { "type": "array", "items": { "$ref": "#/$defs/doctorCheck" } }
+        "healthy": {
+          "type": "boolean",
+          "description": "No check has status fail."
+        },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "pass": {
+              "type": "integer"
+            },
+            "warn": {
+              "type": "integer"
+            },
+            "fail": {
+              "type": "integer"
+            },
+            "skip": {
+              "type": "integer"
+            }
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/doctorCheck"
+          }
+        }
       }
     },
     "capabilities": {
-      "type": "object", "required": ["apiVersion", "build", "areas", "features", "limits"],
+      "type": "object",
+      "required": [
+        "apiVersion",
+        "build",
+        "areas",
+        "features",
+        "limits"
+      ],
       "properties": {
-        "apiVersion": { "type": "string" },
-        "apis": { "type": "array", "items": { "type": "string" } },
-        "build": { "type": "object", "required": ["app", "version", "platform"], "properties": { "app": { "type": "string" }, "version": { "type": "string" }, "platform": { "type": "string" }, "os": { "type": "string" }, "commit": { "type": "string" }, "signed": { "type": "boolean" } } },
-        "areas": { "type": "object", "additionalProperties": { "$ref": "#/$defs/capability" }, "description": "Keys are module ids: core, settings, workspaces, macros, devices, windows, diagnostics, extras." },
-        "features": { "type": "object", "additionalProperties": { "$ref": "#/$defs/capability" }, "description": "Keys such as alwaysOnTop, workspaceCancel, vialMacroWrite, profileSwitching, wholeConfigReset, events.displayChanged." },
-        "permissions": { "type": "object", "additionalProperties": { "enum": ["granted", "denied", "unknown", "not-applicable"] } },
-        "limits": { "type": "object", "properties": { "bodyBytes": { "type": "integer" }, "jobsRetained": { "type": "integer" }, "eventsRetained": { "type": "integer" }, "maxSseClients": { "type": "integer" } } }
+        "apiVersion": {
+          "type": "string"
+        },
+        "apis": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "build": {
+          "type": "object",
+          "required": [
+            "app",
+            "version",
+            "platform"
+          ],
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "version": {
+              "type": "string"
+            },
+            "platform": {
+              "type": "string"
+            },
+            "os": {
+              "type": "string"
+            },
+            "commit": {
+              "type": "string"
+            },
+            "signed": {
+              "type": "boolean"
+            }
+          }
+        },
+        "areas": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/capability"
+          },
+          "description": "Keys are module ids: core, settings, workspaces, macros, devices, windows, diagnostics, extras."
+        },
+        "features": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/capability"
+          },
+          "description": "Keys such as alwaysOnTop, workspaceCancel, vialMacroWrite, profileSwitching, wholeConfigReset, events.displayChanged."
+        },
+        "permissions": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "granted",
+              "denied",
+              "unknown",
+              "not-applicable"
+            ]
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "bodyBytes": {
+              "type": "integer"
+            },
+            "jobsRetained": {
+              "type": "integer"
+            },
+            "eventsRetained": {
+              "type": "integer"
+            },
+            "maxSseClients": {
+              "type": "integer"
+            }
+          }
+        }
       }
     },
     "capability": {
-      "type": "object", "required": ["available"],
-      "properties": { "available": { "type": "boolean" }, "reason": { "type": "string" }, "mode": { "type": "string", "description": "For example liveCopy or topmost for alwaysOnTop." }, "details": { "type": "object" } }
+      "type": "object",
+      "required": [
+        "available"
+      ],
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "mode": {
+          "type": "string",
+          "description": "For example liveCopy or topmost for alwaysOnTop."
+        },
+        "details": {
+          "type": "object"
+        }
+      }
     }
   }
 }

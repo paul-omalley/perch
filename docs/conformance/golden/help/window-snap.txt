@@ -1,0 +1,31 @@
+perch window snap: Snap a window to a half, third or quarter
+
+Usage:
+  perch window snap <command> [options]
+
+Commands:
+  left               Snap the window to the left half [guarded]
+  right              Snap the window to the right half [guarded]
+  top                Snap the window to the top half [guarded]
+  bottom             Snap the window to the bottom half [guarded]
+  first-third        Put the window in the first third [guarded]
+  centre-third       Put the window in the centre third [guarded]
+  last-third         Put the window in the last third [guarded]
+  first-two-thirds   Put the window in the first two thirds [guarded]
+  centre-two-thirds  Put the window in the centre two thirds [guarded]
+  last-two-thirds    Put the window in the last two thirds [guarded]
+  top-left           Put the window in the top left quarter [guarded]
+  top-right          Put the window in the top right quarter [guarded]
+  bottom-left        Put the window in the bottom left quarter [guarded]
+  bottom-right       Put the window in the bottom right quarter [guarded]
+  centre-half        Put the window in a centred half [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

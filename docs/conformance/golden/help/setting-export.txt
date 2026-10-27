@@ -1,0 +1,29 @@
+perch setting export: Write the settings as a file
+
+Usage:
+  perch setting export [options]
+
+Prints the settings as a Perch export file (JSON). Secrets are never included.
+Per-computer settings are left out unless you ask for the computer section.
+Redirect to save it.
+
+Options:
+      --section <text>  Only these sections (a comma separated list)
+      --out <file>      Write the export file here instead of printing it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch setting export --section ring > ring.json
+      Save the ring settings
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

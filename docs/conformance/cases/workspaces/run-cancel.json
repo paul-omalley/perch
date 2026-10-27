@@ -1,0 +1,221 @@
+{
+  "id": "run-cancel",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Cancel stops before the next app: job cancelled, finished apps kept, the rest stopped; a second run is busy while one runs",
+  "host": "workspaces",
+  "hostPatch": {
+    "workspaces": {
+      "run": {
+        "holdAfter": 1
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "the run starts and holds after its first app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Morning%20setup/run"
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "j_00000000000000000000000000000001",
+            "state": "running",
+            "progress": {
+              "step": 1,
+              "of": 5,
+              "label": "Safari"
+            },
+            "cancelRequested": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "status shows it running",
+      "request": {
+        "method": "GET",
+        "path": "/v2/workspaces:status"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "running": true,
+            "workspace": {
+              "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+              "name": "Morning setup"
+            },
+            "step": 1,
+            "of": 5,
+            "label": "Safari",
+            "job": {
+              "jobId": "j_00000000000000000000000000000001",
+              "state": "running"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a second run is busy",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/run"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "message": "$string",
+            "details": {
+              "jobId": "j_00000000000000000000000000000001"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "capabilities say cancel exists",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "features": {
+              "workspaceCancel": {
+                "available": true
+              }
+            },
+            "areas": {
+              "workspaces": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel is cooperative",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:cancel"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "cancelled": true,
+            "running": true,
+            "job": {
+              "cancelRequested": true
+            },
+            "message": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "the job ends cancelled; apps already placed stay done, the rest are stopped",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=5"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "cancelled",
+            "cancelRequested": true,
+            "result": {
+              "status": "partial",
+              "items": [
+                {
+                  "item": {
+                    "name": "Safari"
+                  },
+                  "outcome": "moved"
+                },
+                {
+                  "item": {
+                    "name": "Mail"
+                  },
+                  "outcome": "stopped",
+                  "reason": "cancelled",
+                  "note": "$string"
+                },
+                {
+                  "item": {
+                    "name": "Figma"
+                  },
+                  "outcome": "stopped"
+                },
+                {
+                  "item": {
+                    "name": "Terminal"
+                  },
+                  "outcome": "stopped"
+                },
+                {
+                  "item": {
+                    "name": "Slack"
+                  },
+                  "outcome": "stopped"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel with nothing running",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces:cancel"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "cancelled": false,
+            "running": false,
+            "message": "No workspace is running."
+          }
+        }
+      }
+    },
+    {
+      "name": "a new run may start",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Evening/run"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          }
+        }
+      }
+    }
+  ]
+}

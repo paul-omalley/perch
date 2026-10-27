@@ -1,0 +1,36 @@
+perch workspace create: Make a workspace
+
+Usage:
+  perch workspace create [options] [<name>...]
+
+Makes an empty workspace, or one from a JSON file. A name that is taken becomes
+'Name 2'. Capture open windows instead with: perch workspace capture.
+
+[guarded]
+
+Arguments:
+  <name>...  The new workspace's name Optional.
+
+Options:
+      --from-file <file>  A workspace as JSON (one workspace object); - reads
+                          standard input
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch workspace create Morning
+      An empty workspace called Morning
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

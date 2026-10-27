@@ -1,0 +1,604 @@
+{
+  "id": "settings-scope",
+  "kind": "router",
+  "area": "settings",
+  "description": "Per-device values, a mouse's own copy of the shared settings, and keys that write the hardware",
+  "host": "settings",
+  "steps": [
+    {
+      "name": "a per-device key needs a device",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseVerticalScroll",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope",
+              "member": "device"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "with a device in the query",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseVerticalScroll?device=trackpad",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": null,
+            "value": true,
+            "scope": {
+              "kind": "device",
+              "device": "trackpad"
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "device.reverseVerticalScroll"
+              ],
+              "scope": {
+                "kind": "device",
+                "device": "trackpad"
+              },
+              "revision": "c41e9a02-42",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "with a device in the body",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseHorizontalScroll",
+        "body": {
+          "value": true,
+          "scope": {
+            "kind": "device",
+            "device": "istPro"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": true,
+            "scope": {
+              "kind": "device",
+              "device": "istPro"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the two disagree",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseHorizontalScroll?device=trackpad",
+        "body": {
+          "value": true,
+          "scope": {
+            "kind": "device",
+            "device": "istPro"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown device",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseVerticalScroll?device=nope",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "device",
+              "ref": "nope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device id must look like one",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.reverseVerticalScroll?device=a%20b",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "a shared key refuses a device",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter?device=istPro",
+        "body": {
+          "value": 60
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a per-computer key refuses a device",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/computer.appearance.mode?device=istPro",
+        "body": {
+          "value": "dark"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "a scope of the wrong kind",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/ring.diameter",
+        "body": {
+          "value": 60,
+          "scope": {
+            "kind": "computer"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "scope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a mouse gets its own copy",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/effects.centerOnStart?device=trackpad",
+        "body": {
+          "value": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": false,
+            "value": true,
+            "scope": {
+              "kind": "device",
+              "device": "trackpad"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the shared value is untouched",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.centerOnStart"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": false
+          }
+        }
+      }
+    },
+    {
+      "name": "the mouse shows its own",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.centerOnStart?device=trackpad"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": true,
+            "scope": {
+              "kind": "device",
+              "device": "trackpad",
+              "inherited": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "another mouse follows the shared one",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/effects.centerOnStart?device=mxMaster3S"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": false,
+            "scope": {
+              "kind": "device",
+              "device": "mxMaster3S",
+              "inherited": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a key that writes the hardware is a job",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.hapticLevel?device=istPro",
+        "body": {
+          "value": 50
+        }
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "$jobid",
+            "kind": "setting.set",
+            "state": "succeeded",
+            "target": {
+              "kind": "setting",
+              "id": "device.hapticLevel"
+            },
+            "result": {
+              "status": "ok",
+              "key": "device.hapticLevel",
+              "previous": null,
+              "value": 50,
+              "changed": true,
+              "scope": {
+                "kind": "device",
+                "device": "istPro"
+              }
+            }
+          }
+        },
+        "headers": {
+          "Location": "/v2/jobs/j_00000000000000000000000000000001"
+        }
+      }
+    },
+    {
+      "name": "and wait returns the finished job at once",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.hapticLevel?device=istPro&wait=5",
+        "body": {
+          "value": 60
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "previous": 50,
+              "value": 60
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the value is there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/settings/device.hapticLevel?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "value": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "a hardware key still checks its range",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.hapticLevel?device=istPro",
+        "body": {
+          "value": 200
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "out-of-range",
+                  "path": "value",
+                  "min": 0,
+                  "max": 100
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a resolution goes in steps of 50",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.dpi?device=istPro",
+        "body": {
+          "value": 1625
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "not-a-step",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a resolution",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.dpi?device=istPro&wait=5",
+        "body": {
+          "value": 3200
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "previous": 1600,
+              "value": 3200
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a list of three stages",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.cpiStages?device=istPro&wait=5",
+        "body": {
+          "value": [
+            400,
+            800,
+            1600
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "value": [
+                400,
+                800,
+                1600
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the wrong number of stages",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.cpiStages?device=istPro",
+        "body": {
+          "value": [
+            400,
+            800
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "too-few",
+                  "path": "value"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a stage out of range",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.cpiStages?device=istPro",
+        "body": {
+          "value": [
+            400,
+            800,
+            99999
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "code": "out-of-range",
+                  "path": "value[2]"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unsetting a hardware key is not a hardware write",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.hapticLevel?device=istPro",
+        "body": {
+          "value": null
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 60,
+            "value": null,
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a trackpad setting",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/settings/device.trackpad.tapTime?device=trackpad",
+        "body": {
+          "value": 0.3
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "previous": 0.25,
+            "value": 0.3
+          }
+        }
+      }
+    }
+  ]
+}

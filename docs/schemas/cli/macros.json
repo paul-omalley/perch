@@ -1,0 +1,1021 @@
+[
+  {
+    "path": [
+      "macro",
+      "list"
+    ],
+    "summary": "List Perch macros",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "request": {
+      "method": "GET",
+      "route": "/v2/macros"
+    },
+    "description": "Lists the macros you made in Perch (the ones a button, wheel notch or gesture can play), with how many steps each has and how many bindings use it. Keyboard macros are separate: perch keyboard macro list.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "id",
+      "columns": [
+        {
+          "header": "ID",
+          "path": "id",
+          "width": 38
+        },
+        {
+          "header": "NAME",
+          "path": "name",
+          "width": 26
+        },
+        {
+          "header": "MODE",
+          "path": "mode",
+          "width": 17
+        },
+        {
+          "header": "STEPS",
+          "path": "stepCount",
+          "width": 6
+        },
+        {
+          "header": "USED",
+          "path": "bindingCount"
+        }
+      ]
+    },
+    "examples": [
+      {
+        "command": "perch macro list",
+        "description": "Every macro"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "show"
+    ],
+    "summary": "Show a macro and every step",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/macros/{ref}"
+    },
+    "description": "Prints one macro with its mode, timing, every step (type and parameters) and anything worth a warning. Use --json for the steps as a readable document. Text steps are shown in full: they can hold private text.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      8,
+      12
+    ],
+    "examples": [
+      {
+        "command": "perch macro show \"Sign off\" --json",
+        "description": "The macro and its steps as JSON"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "create"
+    ],
+    "summary": "Make a new macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "name",
+        "type": "string",
+        "required": false,
+        "variadic": true,
+        "description": "The macro's name (New macro when left out)"
+      }
+    ],
+    "options": [
+      {
+        "name": "mode",
+        "type": "enum",
+        "enum": [
+          "once",
+          "repeatWhileHeld",
+          "toggle",
+          "repeatCount"
+        ],
+        "description": "When used: once, repeatWhileHeld, toggle or repeatCount"
+      },
+      {
+        "name": "repeat-count",
+        "type": "int",
+        "min": 1,
+        "max": 1000,
+        "description": "Passes for repeatCount (1 to 1000)"
+      },
+      {
+        "name": "gap-ms",
+        "type": "int",
+        "min": 0,
+        "max": 60000,
+        "description": "Pause between repeats in milliseconds (0 to 60000)"
+      },
+      {
+        "name": "if-running",
+        "type": "enum",
+        "enum": [
+          "ignore",
+          "restart",
+          "stop"
+        ],
+        "description": "What pressing it again does while it plays"
+      },
+      {
+        "name": "steps-file",
+        "type": "path",
+        "description": "A JSON file holding the steps (a list), or - for standard input"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros",
+      "body": {
+        "name": "name",
+        "steps": "@steps-file",
+        "mode": "mode",
+        "repeatCount": "repeat-count",
+        "gapMs": "gap-ms",
+        "ifRunning": "if-running"
+      }
+    },
+    "dryRun": true,
+    "description": "Makes a macro. With no --steps-file it starts empty, as New does in the Macros page. Steps are a JSON list such as [{\"type\":\"key\",\"usage\":4},{\"type\":\"wait\",\"ms\":100}] (docs/perch-macros-format.md). Out of range numbers are refused, not clamped.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      5
+    ],
+    "examples": [
+      {
+        "command": "perch macro create \"Sign off\" --steps-file steps.json",
+        "description": "A macro from a file of steps"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "update"
+    ],
+    "summary": "Change a macro or its steps",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": false,
+        "description": "The macro's id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "A new name (it must be unused)"
+      },
+      {
+        "name": "mode",
+        "type": "enum",
+        "enum": [
+          "once",
+          "repeatWhileHeld",
+          "toggle",
+          "repeatCount"
+        ],
+        "description": "When used: once, repeatWhileHeld, toggle or repeatCount"
+      },
+      {
+        "name": "repeat-count",
+        "type": "int",
+        "min": 1,
+        "max": 1000,
+        "description": "Passes for repeatCount (1 to 1000)"
+      },
+      {
+        "name": "gap-ms",
+        "type": "int",
+        "min": 0,
+        "max": 60000,
+        "description": "Pause between repeats in milliseconds (0 to 60000)"
+      },
+      {
+        "name": "if-running",
+        "type": "enum",
+        "enum": [
+          "ignore",
+          "restart",
+          "stop"
+        ],
+        "description": "What pressing it again does while it plays"
+      },
+      {
+        "name": "steps-file",
+        "type": "path",
+        "description": "A JSON file with the whole new list of steps, or - for standard input"
+      },
+      {
+        "name": "ops-file",
+        "type": "path",
+        "description": "A JSON file of step edits: add, remove, move, edit"
+      }
+    ],
+    "request": {
+      "method": "PATCH",
+      "route": "/v2/macros/{ref}",
+      "body": {
+        "name": "name",
+        "steps": "@steps-file",
+        "ops": "@ops-file",
+        "mode": "mode",
+        "repeatCount": "repeat-count",
+        "gapMs": "gap-ms",
+        "ifRunning": "if-running"
+      }
+    },
+    "dryRun": true,
+    "description": "Changes the fields you name and leaves the rest. --steps-file replaces every step. --ops-file edits the steps in place: a JSON list of edits, each an object with an \"op\": add (step, at), remove (at), move (from, to) or edit (at, set, the members to change). Steps are numbered from 0. Send one of the two files, not both.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ],
+    "examples": [
+      {
+        "command": "perch macro update \"Sign off\" --mode toggle",
+        "description": "Make it start and stop with the button"
+      },
+      {
+        "command": "perch macro update \"Sign off\" --ops-file edits.json --dry-run",
+        "description": "See what a list of step edits would do"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "rename"
+    ],
+    "summary": "Rename a macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": false,
+        "description": "The macro's id or name"
+      },
+      {
+        "name": "name",
+        "type": "string",
+        "variadic": true,
+        "description": "The new name"
+      }
+    ],
+    "request": {
+      "method": "PATCH",
+      "route": "/v2/macros/{ref}",
+      "body": {
+        "name": "name"
+      }
+    },
+    "dryRun": true,
+    "description": "Gives the macro a new name. Bindings keep working: they use the id.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ],
+    "examples": [
+      {
+        "command": "perch macro rename \"Sign off\" Sign off, formal",
+        "description": "Rename it"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "duplicate"
+    ],
+    "summary": "Copy a macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "The copy's name (the original's name and \"copy\" when left out)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros/{ref}/duplicate",
+      "body": {
+        "name": "name"
+      }
+    },
+    "dryRun": true,
+    "description": "Makes a copy with a new id, right after the original. Bindings are not copied.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      5,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "delete"
+    ],
+    "summary": "Delete a macro",
+    "tier": "destructive",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "request": {
+      "method": "DELETE",
+      "route": "/v2/macros/{ref}"
+    },
+    "dryRun": true,
+    "description": "Deletes the macro and stops it if it is playing. Bindings that run it stay and show \"Macro not found\" until another macro is chosen: the answer says how many. Perch offers Undo for ten seconds, as the Macros page does.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      8,
+      12,
+      13
+    ],
+    "examples": [
+      {
+        "command": "perch macro delete \"Sign off\" --dry-run",
+        "description": "See what it would remove"
+      },
+      {
+        "command": "perch macro delete \"Sign off\" --yes",
+        "description": "Delete it"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "validate"
+    ],
+    "summary": "Check a macro file without saving it",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "A JSON file holding one macro, or - for standard input"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros:validate",
+      "body": {
+        "macro": "@from-file"
+      }
+    },
+    "description": "Checks a macro the way create would and prints what is wrong, and anything worth a warning. Saves nothing. Always exits 0 when the check ran: read \"valid\" (use --json).",
+    "output": {
+      "kind": "record"
+    },
+    "examples": [
+      {
+        "command": "perch macro validate --from-file macro.json",
+        "description": "Check a macro file"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "export"
+    ],
+    "summary": "Export macros to a file",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "options": [
+      {
+        "name": "only",
+        "type": "string",
+        "description": "Only these macros: ids or names, separated by commas"
+      },
+      {
+        "name": "out",
+        "type": "path",
+        "description": "Write the export file here instead of printing it"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/macros:export",
+      "query": {
+        "ids": "only"
+      }
+    },
+    "description": "Prints the macros as a Perch export file (docs/cli-api-v2.md section 10): or give --out <file>. Typed text, launch targets and typed-text actions are removed (set to null and named in _redacted) unless you add --include-sensitive, which can put private text in the file. Raw key steps are not removed.",
+    "output": {
+      "kind": "raw"
+    },
+    "examples": [
+      {
+        "command": "perch macro export --out macros.json",
+        "description": "Every macro, without private text"
+      },
+      {
+        "command": "perch macro export --only \"Sign off\" --include-sensitive --out one.json",
+        "description": "One macro with its text"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "import"
+    ],
+    "summary": "Import macros from an export file",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "required": true,
+        "description": "The export file, or - for standard input"
+      },
+      {
+        "name": "on-conflict",
+        "type": "enum",
+        "enum": [
+          "skip",
+          "replace",
+          "rename"
+        ],
+        "default": "skip",
+        "description": "When a macro with the same id exists: skip it, replace it, or add it under a new id and name"
+      },
+      {
+        "name": "allow-redacted",
+        "type": "bool",
+        "description": "Accept a file exported without its private text (those fields come in empty)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros:import",
+      "body": {
+        "file": "@from-file",
+        "onConflict": "on-conflict",
+        "allowRedacted": "allow-redacted"
+      }
+    },
+    "dryRun": true,
+    "description": "Reads a macro export file. With --dry-run it prints what would happen to each macro and changes nothing. Replacing a macro that exists needs --yes (Perch offers Undo for ten seconds). A file exported without its private text is refused unless you add --allow-redacted.",
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      5,
+      13
+    ],
+    "examples": [
+      {
+        "command": "perch macro import --from-file macros.json --dry-run",
+        "description": "See what an import would do"
+      },
+      {
+        "command": "perch macro import --from-file macros.json --on-conflict replace --yes",
+        "description": "Replace macros that already exist"
+      }
+    ],
+    "confirm": true
+  },
+  {
+    "path": [
+      "macro",
+      "run"
+    ],
+    "summary": "Run a macro as a job",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros/{ref}/run"
+    },
+    "dryRun": true,
+    "description": "Plays the macro as a wheel notch would (once; a repeat-while-held macro plays one pass; a toggle macro loops until you stop it, at most ten minutes). It runs in the background: with --wait the command follows it and exits when it finishes (0), is stopped (11) or runs out of time (9, the macro keeps playing). Refused with exit 10 when it is playing already or eight macros are playing. Cancel with perch job cancel, or perch macro stop, and every key and button it holds is let go at once.",
+    "output": {
+      "kind": "job"
+    },
+    "exitCodes": [
+      1,
+      5,
+      6,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "examples": [
+      {
+        "command": "perch macro run Sign off --wait",
+        "description": "Play it and wait"
+      },
+      {
+        "command": "perch macro run Sign off --dry-run",
+        "description": "Check it could run, play nothing"
+      }
+    ],
+    "async": true
+  },
+  {
+    "path": [
+      "macro",
+      "status"
+    ],
+    "summary": "Show which macros are playing",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "request": {
+      "method": "GET",
+      "route": "/v2/macros:status"
+    },
+    "description": "Lists the macros playing now (from a button, the API or the Macros page), and the job each API run has.",
+    "output": {
+      "kind": "record"
+    }
+  },
+  {
+    "path": [
+      "macro",
+      "stop"
+    ],
+    "summary": "Stop a macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "ref",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "aliases": [
+      [
+        "macro",
+        "cancel"
+      ]
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros/{ref}/stop"
+    },
+    "description": "Stops the macro now and lets go of every key and mouse button it holds, before this returns. Works on a run that a button started too. Its job (if the API started it) ends cancelled. Stopping a macro that is not playing does nothing.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "macro",
+      "stop-all"
+    ],
+    "summary": "Stop every macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "request": {
+      "method": "POST",
+      "route": "/v2/macros:stop-all"
+    },
+    "description": "Stops every macro that is playing and lets go of every key and button, as Stop All Macros does in Perch.",
+    "output": {
+      "kind": "record"
+    }
+  },
+  {
+    "path": [
+      "keyboard"
+    ],
+    "summary": "VIA and Vial keyboards",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros"
+  },
+  {
+    "path": [
+      "keyboard",
+      "list"
+    ],
+    "summary": "List connected keyboards",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "request": {
+      "method": "GET",
+      "route": "/v2/keyboards"
+    },
+    "description": "Lists the VIA and Vial keyboards Perch can talk to, with how many macro slots each has. Perch reads a keyboard when its pages are opened, so one that has not been read shows no macros yet.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "id",
+      "columns": [
+        {
+          "header": "ID",
+          "path": "id",
+          "width": 16
+        },
+        {
+          "header": "NAME",
+          "path": "name",
+          "width": 30
+        },
+        {
+          "header": "MACROS",
+          "path": "macroCount"
+        }
+      ]
+    }
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro"
+    ],
+    "summary": "Keyboard macros (read only)",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "description": "The macros stored in a VIA or Vial keyboard's own memory. In this release they can be listed, shown and exported but not changed: edit them in the Perch app, under Keyboards, Macros. The keyboard runs them itself, so there is no run command."
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro",
+      "list"
+    ],
+    "summary": "List a keyboard's macro slots",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "board",
+        "type": "ref",
+        "ref": "board",
+        "description": "The keyboard's id (perch keyboard list) or its name"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/keyboards/{board}/macros"
+    },
+    "description": "Lists the macro slots of one keyboard and whether each is empty.",
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "quietPath": "slot",
+      "columns": [
+        {
+          "header": "SLOT",
+          "path": "slot",
+          "width": 6
+        },
+        {
+          "header": "EMPTY",
+          "path": "empty",
+          "width": 7
+        },
+        {
+          "header": "ACTIONS",
+          "path": "actionCount"
+        }
+      ]
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro",
+      "show"
+    ],
+    "summary": "Show one keyboard macro",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "board",
+        "type": "ref",
+        "ref": "board",
+        "description": "The keyboard's id (perch keyboard list) or its name"
+      },
+      {
+        "name": "slot",
+        "type": "int",
+        "description": "The macro slot, numbered from 0"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/keyboards/{board}/macros/{slot}"
+    },
+    "description": "Prints the actions of one macro slot: typed text, key taps, holds and releases, and waits. Typed text is shown in full.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro",
+      "export"
+    ],
+    "summary": "Export a keyboard's macros",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "board",
+        "type": "ref",
+        "ref": "board",
+        "description": "The keyboard's id (perch keyboard list) or its name"
+      }
+    ],
+    "options": [
+      {
+        "name": "slots",
+        "type": "string",
+        "description": "Only these slots, separated by commas (all that are not empty when left out)"
+      },
+      {
+        "name": "out",
+        "type": "path",
+        "description": "Write the export file here instead of printing it"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/keyboards/{board}/macros:export",
+      "query": {
+        "slots": "slots"
+      }
+    },
+    "description": "Prints a Perch export file of the keyboard's macros (or give --out <file>). Typed text is removed unless you add --include-sensitive.",
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro",
+      "set"
+    ],
+    "summary": "Write a keyboard macro (not available yet)",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "board",
+        "type": "ref",
+        "ref": "board",
+        "description": "The keyboard's id (perch keyboard list) or its name"
+      },
+      {
+        "name": "slot",
+        "type": "int",
+        "description": "The macro slot, numbered from 0"
+      }
+    ],
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "description": "A JSON file of actions"
+      }
+    ],
+    "request": {
+      "method": "PUT",
+      "route": "/v2/keyboards/{board}/macros/{slot}",
+      "body": {
+        "actions": "@from-file"
+      }
+    },
+    "description": "Not available in this release: it always says so and exits 7. Keyboard macros are read only through the API because writing a keyboard's memory from a script is slow and can stop half way. Edit them in the Perch app.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      7,
+      8,
+      12
+    ]
+  },
+  {
+    "path": [
+      "keyboard",
+      "macro",
+      "import"
+    ],
+    "summary": "Import keyboard macros (not available yet)",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "macros",
+    "positionals": [
+      {
+        "name": "board",
+        "type": "ref",
+        "ref": "board",
+        "description": "The keyboard's id (perch keyboard list) or its name"
+      }
+    ],
+    "options": [
+      {
+        "name": "from-file",
+        "type": "path",
+        "description": "An export file of keyboard macros"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/keyboards/{board}/macros:import",
+      "body": {
+        "file": "@from-file"
+      }
+    },
+    "description": "Not available in this release: it always says so and exits 7. See perch keyboard macro set.",
+    "output": {
+      "kind": "record"
+    },
+    "exitCodes": [
+      7,
+      8,
+      12
+    ]
+  }
+]

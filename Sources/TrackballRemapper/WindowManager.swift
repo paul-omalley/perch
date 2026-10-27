@@ -18,6 +18,12 @@ enum WindowManager {
     @discardableResult
     static func apply(_ layout: Layout) -> String? {
         guard let window = frontWindow() else { return "No window to move" }
+        return apply(layout, to: window)
+    }
+
+    /// The same, for a window the caller chose (automation's `target`): the placement retry and the restore history are the same as for the front window.
+    @discardableResult
+    static func apply(_ layout: Layout, to window: AXUIElement) -> String? {
         guard let current = frame(of: window) else { return "Could not read that window" }
 
         let screens = NSScreen.screens
@@ -58,6 +64,23 @@ enum WindowManager {
             if layout == .restoreWindow { savedFrames.remove(at: index) }
             else { savedFrames[index].last = frame(of: window) ?? target }
         }
+        return nil
+    }
+
+    /// Put a window at an exact frame (automation's `window place --frame`). It joins the same history, so `restoreWindow` goes back to where it was.
+    @discardableResult
+    static func place(_ target: CGRect, on window: AXUIElement) -> String? {
+        guard let current = frame(of: window) else { return "Could not read that window" }
+        let saved = savedFrames.firstIndex { CFEqual($0.window, window) }
+        if let saved, approximatelyEqual(current, savedFrames[saved].last) {
+            savedFrames[saved].last = target
+        } else {
+            if let saved { savedFrames.remove(at: saved) }
+            savedFrames.append(SavedFrame(window: window, original: current, last: target))
+            if savedFrames.count > 50 { savedFrames.removeFirst() }
+        }
+        set(window, to: target)
+        if let index = savedFrames.firstIndex(where: { CFEqual($0.window, window) }) { savedFrames[index].last = frame(of: window) ?? target }
         return nil
     }
 

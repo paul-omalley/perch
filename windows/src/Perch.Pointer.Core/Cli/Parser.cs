@@ -104,6 +104,7 @@ public static class Parser
 
         // Phase B: find the command. It starts at the first plain word that begins a known command.
         var tops = new HashSet<string>(table.TopWords, StringComparer.Ordinal);
+        foreach (var c in table.Commands) foreach (var a in c.Aliases) if (a.Count > 0) tops.Add(a[0]);      // an alias such as "settings list" starts a command too
         var start = -1;
         for (var i = 0; i < rest.Count; i++)
             if (!rest[i].Text.StartsWith('-') && tops.Contains(rest[i].Text)) { start = i; break; }
@@ -148,11 +149,12 @@ public static class Parser
         // A group name alone ("perch job") has no command of its own.
         if (best == null)
         {
-            var groupPath = new List<string> { firstWord };
+            var groupPath = path.Count > 0 ? new List<string>(path) : new List<string> { firstWord };         // a group can sit below a group (keyboard macro)
             result.Words.AddRange(groupPath);
             if (table.Find(groupPath) is { } g && (IsGroup(g) || table.HasChildren(groupPath)))
             {
-                var next = start + 1 < rest.Count && !rest[start + 1].Text.StartsWith('-') ? rest[start + 1].Text : null;
+                var nextAt = start + groupPath.Count;
+                var next = nextAt < rest.Count && !rest[nextAt].Text.StartsWith('-') ? rest[nextAt].Text : null;
                 if (next != null)
                 {
                     var sug = Router.Closest(next, table.Children(groupPath).Select(c => c.Path[^1]));
@@ -217,7 +219,7 @@ public static class Parser
                 }
                 else
                 {
-                    if (i + 1 < rest.Count && (!rest[i + 1].Text.StartsWith('-') || rest[i + 1].Literal || (type is "int" or "number" && double.TryParse(rest[i + 1].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))) raw = rest[++i].Text;
+                    if (i + 1 < rest.Count && (!rest[i + 1].Text.StartsWith('-') || rest[i + 1].Literal || rest[i + 1].Text == "-" || (type is "int" or "number" && double.TryParse(rest[i + 1].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))) raw = rest[++i].Text;
                     else { result.Error = new ParseError($"--{opt.Name} needs a value.", null, best); return result; }
                 }
             }
@@ -271,8 +273,12 @@ public static class Parser
             else if (p.Required && !f.Help && !best.StandIns.Any(result.Options.ContainsKey)) { result.Error = new ParseError($"missing <{p.Name}>.", null, best); return result; }
         }
         foreach (var o in options)
+            if (!result.Options.ContainsKey(o.Name) && o.Default != null) result.Options[o.Name] = o.Default.DeepClone();       // an option the table gives a default (--on-conflict skip)
+        foreach (var o in options)
             if (o.Required && !result.Options.ContainsKey(o.Name) && !f.Help) { result.Error = new ParseError($"missing required option --{o.Name}.", null, best); return result; }
         if (f.DryRun && !best.DryRun && !f.Help) { result.Error = new ParseError("--dry-run is not supported by this command (nothing would be previewed).", null, best); return result; }
+        foreach (var o in options)
+            if (!result.Options.ContainsKey(o.Name) && o.Default != null) result.Options[o.Name] = o.Default.DeepClone();
         return result;
     }
 

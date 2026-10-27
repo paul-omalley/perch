@@ -118,6 +118,15 @@ public static class MacroPlanner
         return ops;
     }
 
+    /// <summary>The same operations as <see cref="PassOps"/>, each with the (zero-based) number of the step it came from, so a caller can say which step is playing.</summary>
+    public static List<(int Step, MacroOp Op)> PassSteps(Macro macro)
+    {
+        var ops = new List<(int, MacroOp)>();
+        var i = 0;
+        foreach (var step in macro.Steps.Take(MacroLimits.MaxSteps)) { foreach (var op in StepOps(step)) ops.Add((i, op)); i++; }
+        return ops;
+    }
+
     private static double ClampLines(double v) =>
         double.IsNaN(v) ? 0 : Math.Clamp(v, -MacroLimits.MaxScrollLines, MacroLimits.MaxScrollLines);
 }

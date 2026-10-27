@@ -67,7 +67,7 @@ public static class Render
     }
 
     /// <summary>A value as one line: text as it is, true and false, numbers without a trailing .0, anything else as compact JSON.</summary>
-    public static string Value(JsonNode? n) => n == null ? "" : AutomationCli.ValueText(n);
+    public static string Value(JsonNode? n) => n == null ? "" : n is JsonObject or JsonArray ? Compact(n) : AutomationCli.ValueText(n);
 
     public static JsonNode? At(JsonNode? n, string path)
     {

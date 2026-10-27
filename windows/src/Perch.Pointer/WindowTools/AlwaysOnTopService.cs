@@ -157,6 +157,15 @@ internal sealed class AlwaysOnTopService : IDisposable
         }
     }
 
+    /// <summary>Pin a window by handle (the API): the same rules as the shortcut. Must be called on the UI thread.</summary>
+    internal PinResult PinWindow(WindowFacts facts)
+    {
+        if (disposed) return new(false, "Perch is closing.");
+        if (tracker.IsPinned(facts.Handle)) return new(true, "Already pinned: " + PinRules.Label(facts));
+        var decision = PinRules.Check(facts);
+        return decision.Ok ? Pin(facts) : new(false, decision.Reason ?? "That window cannot be pinned.");
+    }
+
     private PinResult Pin(WindowFacts facts)
     {
         var hwnd = new IntPtr(facts.Handle);

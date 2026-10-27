@@ -1,0 +1,487 @@
+{
+  "id": "windows-targeting",
+  "kind": "router",
+  "area": "windows",
+  "description": "A window action takes a target: window beats app, app (with title) beats display, no target is the front window",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "front window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "action": "snapLeft",
+            "wouldRun": true,
+            "dryRun": true,
+            "matched": "front",
+            "window": {
+              "id": "w101"
+            },
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 756,
+              "h": 957
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "app and title",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Safari",
+            "title": "docs"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "app-title",
+            "window": {
+              "id": "w102"
+            },
+            "frame": {
+              "x": 0,
+              "y": 25,
+              "w": 756,
+              "h": 957
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app: its front window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Safari"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "app-front",
+            "window": {
+              "id": "w101"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a window id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "window": "w103"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "window",
+            "window": {
+              "id": "w103"
+            },
+            "frame": {
+              "x": 1512,
+              "y": 0,
+              "w": 1280,
+              "h": 1415
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a window id without the w",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "window": "103"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "window text that is not an id is a title",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "window": "zsh"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "title",
+            "window": {
+              "id": "w103"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a display: its front window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "display": "2"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "display-front",
+            "window": {
+              "id": "w103"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app on a display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Terminal",
+            "display": "DELL"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app with a window only on another display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Safari",
+            "display": "2"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "message": "$contains:Safari"
+          }
+        }
+      }
+    },
+    {
+      "name": "an app with only a minimised window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Mail"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w105",
+              "minimised": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a title that matches two windows",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Safari",
+            "title": "e"
+          }
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "window",
+              "candidates": [
+                {
+                  "id": "w101"
+                },
+                {
+                  "id": "w102"
+                }
+              ]
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "an app that is ambiguous",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": "Te"
+          }
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "app"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "window": "w999"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "window",
+              "ref": "w999"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such title",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "window": "Nothing like it"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "hint": "$contains:read as part of a title"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "display": "7"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "display"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown target member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "colour": "red"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "unknown-member",
+              "member": "target.colour"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an empty target member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": {
+            "app": " "
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "empty-ref"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a target that is not an object",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?dryRun=true",
+        "body": {
+          "target": "Safari"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "target"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the query form, as the perch tool sends it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?app=Terminal&dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w103"
+            },
+            "matched": "app-front"
+          }
+        }
+      }
+    },
+    {
+      "name": "a body member wins over the query",
+      "request": {
+        "method": "POST",
+        "path": "/v2/actions/snapLeft/run?app=Terminal&dryRun=true",
+        "body": {
+          "target": {
+            "app": "Notes"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w104"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

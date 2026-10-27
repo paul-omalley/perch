@@ -1,0 +1,440 @@
+{
+  "id": "windows-actions",
+  "kind": "router",
+  "area": "windows",
+  "description": "The action catalogue: list with filters, describe with parameters, platform availability, targetable and the readable command",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "window actions that take a target",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?category=windows&targetable=true&limit=3"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "minimise",
+                "targetable": true,
+                "cli": "window minimise"
+              },
+              {
+                "id": "snapLeft",
+                "category": "windows",
+                "targetable": true
+              },
+              {
+                "id": "firstTwoThirds"
+              }
+            ],
+            "next": "3"
+          }
+        }
+      }
+    },
+    {
+      "name": "filter by text",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?q=expos"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "appExpose",
+                "platforms": {
+                  "mac": true,
+                  "windows": false
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "filter by platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?q=expos&platform=windows"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "the ones that cannot run on their own",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?runnable=false"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "id": "highlighter"
+              },
+              {
+                "id": "slowPointer"
+              },
+              {
+                "id": "scrollMode"
+              },
+              {
+                "id": "gesture"
+              },
+              {
+                "id": "press"
+              },
+              {
+                "id": "haptic"
+              },
+              {
+                "id": "shortcut"
+              },
+              {
+                "id": "launch"
+              },
+              {
+                "id": "shell"
+              },
+              {
+                "id": "text"
+              },
+              {
+                "id": "macro"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "everything the Mac catalogue lists",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?limit=1000"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "highlighter"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a category that does not exist",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?category=nope"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "category",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a platform that does not exist",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions?platform=linux"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "validation-failed"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe a window action",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/snapLeft"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "snapLeft",
+            "title": "Snap window to the left half",
+            "category": "windows",
+            "runnable": true,
+            "targetable": true,
+            "tier": "guarded",
+            "platforms": {
+              "mac": true,
+              "windows": true
+            },
+            "needs": [
+              "accessibility",
+              "unelevated-window"
+            ],
+            "parameters": [],
+            "cli": "window snap left",
+            "target": {
+              "members": [
+                "window",
+                "app",
+                "title",
+                "display"
+              ]
+            }
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe by id in another case",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/SNAPLEFT"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "snapLeft"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe a plain action",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/copy"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "copy",
+            "category": "editing",
+            "runnable": true,
+            "targetable": false,
+            "parameters": [],
+            "target": "$absent",
+            "cli": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe an action that needs a held button",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/highlighter"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "runnable": false,
+            "notRunnableReason": "needs-held-button",
+            "parameters": [
+              {
+                "name": "mode",
+                "type": "string",
+                "enum": [
+                  "hold",
+                  "toggle"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "describe an action that needs a parameter",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/shortcut"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "runnable": false,
+            "notRunnableReason": "needs-parameter",
+            "parameters": [
+              {
+                "name": "keyCode",
+                "required": true
+              },
+              {
+                "name": "modifiers",
+                "enum": [
+                  "control",
+                  "option",
+                  "command",
+                  "shift"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "describe the macro action",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/macro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "notRunnableReason": "use-macro-run"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe an action Windows lacks",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/appExpose"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "platforms": {
+              "mac": true,
+              "windows": false
+            },
+            "windowsReason": "Windows has no App Expos\u00e9 equivalent"
+          }
+        }
+      }
+    },
+    {
+      "name": "describe the pin action",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/toggleAlwaysOnTop"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "targetable": true,
+            "needs": [
+              "screen-recording"
+            ],
+            "cli": "window pin"
+          }
+        }
+      }
+    },
+    {
+      "name": "by exact title",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/Paste%20without%20formatting"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "id": "pastePlain"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "by a title prefix that fits many",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/Snap"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "action",
+              "candidates": [
+                {
+                  "id": "snapBottom"
+                },
+                {
+                  "id": "snapLeft"
+                },
+                {
+                  "id": "snapRight"
+                },
+                {
+                  "id": "snapTop"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such action",
+      "request": {
+        "method": "GET",
+        "path": "/v2/actions/nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "action",
+              "ref": "nope"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,394 @@
+{
+  "id": "macros-update",
+  "kind": "router",
+  "area": "macros",
+  "description": "Update patches fields, rename is an update of the name, ops edit steps in place, and If-Match guards the write",
+  "host": "macros",
+  "steps": [
+    {
+      "name": "rename",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/Sign%20off",
+        "body": {
+          "name": "Sign off, formal"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "name": "Sign off, formal",
+            "changed": [
+              "name"
+            ],
+            "previousName": "Sign off"
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "rename",
+              "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+              "name": "Sign off, formal",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a taken name is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "name": "morning loop"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "name",
+                  "code": "duplicate-name"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the same name again changes nothing",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "name": "Sign off, formal"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": []
+          }
+        }
+      }
+    },
+    {
+      "name": "mode and timing",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "mode": "repeatCount",
+          "gapMs": 25
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "mode": "repeatCount",
+            "repeatCount": 3,
+            "gapMs": 25,
+            "changed": [
+              "gapMs",
+              "mode",
+              "repeatCount"
+            ]
+          }
+        },
+        "events": [
+          {
+            "type": "macro.changed",
+            "data": {
+              "action": "update",
+              "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ops: add, edit, move, remove in order",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "ops": [
+            {
+              "op": "add",
+              "step": {
+                "type": "wait",
+                "ms": 200
+              },
+              "at": 1
+            },
+            {
+              "op": "edit",
+              "at": 1,
+              "set": {
+                "ms": 500
+              }
+            },
+            {
+              "op": "move",
+              "from": 2,
+              "to": 0
+            },
+            {
+              "op": "remove",
+              "at": 1
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "steps": [
+              {
+                "type": "key",
+                "usage": 40,
+                "action": "tap"
+              },
+              {
+                "type": "wait",
+                "ms": 500
+              }
+            ],
+            "changed": [
+              "steps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad op names its place",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "ops": [
+            {
+              "op": "remove",
+              "at": 9
+            },
+            {
+              "op": "edit",
+              "at": 0,
+              "set": {
+                "type": "wait"
+              }
+            },
+            {
+              "op": "jump"
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "ops[0].at",
+                  "code": "out-of-range"
+                },
+                {
+                  "path": "ops[1].set.type",
+                  "code": "not-allowed"
+                },
+                {
+                  "path": "ops[2].op",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "steps and ops together are refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "steps": [],
+          "ops": []
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "steps replace the whole list",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "steps": [
+            {
+              "type": "wait",
+              "ms": 10
+            }
+          ]
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "steps": [
+              {
+                "type": "wait",
+                "ms": 10
+              }
+            ],
+            "changed": [
+              "steps"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the id in a body must be the macro's",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "id",
+                  "code": "id-mismatch"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "show carries an ETag and the revision",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+          },
+          "meta": {
+            "revision": "c41e9a02-45"
+          }
+        }
+      }
+    },
+    {
+      "name": "a stale If-Match is refused",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "body": {
+          "gapMs": 1
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-1\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "details": {
+              "current": "c41e9a02-45"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11?dryRun=true",
+        "body": {
+          "gapMs": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "gapMs": 1,
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "still 25 afterwards",
+      "request": {
+        "method": "GET",
+        "path": "/v2/macros/5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "gapMs": 25
+          }
+        }
+      }
+    }
+  ]
+}

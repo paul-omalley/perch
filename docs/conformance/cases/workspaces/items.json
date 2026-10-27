@@ -1,0 +1,756 @@
+{
+  "id": "items",
+  "kind": "router",
+  "area": "workspaces",
+  "description": "Add, change, move and remove one app: layouts, displays, frames, windows, strict validation, the item lookup rule and its events",
+  "host": "workspaces",
+  "steps": [
+    {
+      "name": "add an app with a layout on a display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "layout": "left-half",
+          "display": "Studio Display"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "workspace": {
+              "itemCount": 2
+            },
+            "item": {
+              "id": "$uuid",
+              "appName": "Safari",
+              "display": {
+                "index": 1,
+                "name": "Studio Display"
+              },
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 0.5,
+                "h": 1
+              },
+              "launchIfClosed": true,
+              "launchTimeoutSeconds": 15,
+              "minimised": false
+            },
+            "position": 2
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "update",
+              "source": "api",
+              "revision": "$string",
+              "name": "Mornings, quiet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an app with no place is only opened",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Mail"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "appName": "Mail",
+              "frame": "$absent",
+              "display": "$absent"
+            },
+            "position": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "a display alone fills it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Figma",
+          "display": "2"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "display": {
+                "index": 1
+              },
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 1,
+                "h": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "from an open window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "window": "w4201"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "appName": "Terminal",
+              "display": {
+                "index": 1,
+                "name": "Studio Display"
+              },
+              "frame": {
+                "x": 0.5,
+                "y": 0,
+                "w": 0.5,
+                "h": 1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dryRun",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items?dryRun=true",
+        "body": {
+          "app": "Mail"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "workspace": {
+              "itemCount": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Nope"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "app",
+              "ref": "Nope"
+            },
+            "hint": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "window": "w1"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "window"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "display": "7"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "display"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a layout",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "layout": "lefty"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "layout",
+                  "code": "not-allowed",
+                  "allowed": "$any"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "timeout out of range",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "launchTimeoutSeconds": 0
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "launchTimeoutSeconds",
+                  "code": "out-of-range",
+                  "min": 1,
+                  "max": 120
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a frame must fit",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "frame": "0,0,2,1"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "frame",
+                  "code": "bad-frame"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a layout or a frame",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "layout": "left-half",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app or a window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {
+          "app": "Safari",
+          "window": "w4182"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "which app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "missing-member",
+              "member": "app"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "two items are called Terminal",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Terminal",
+        "body": {
+          "minimised": true
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "message": "$string",
+            "details": {
+              "kind": "workspace item",
+              "ref": "Terminal",
+              "candidates": "$any"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "change an item by name",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "layout": "top-right",
+          "minimised": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": true,
+            "item": {
+              "appName": "Safari",
+              "minimised": true,
+              "frame": {
+                "x": 0.5,
+                "y": 0,
+                "w": 0.5,
+                "h": 0.5
+              },
+              "display": {
+                "index": 1,
+                "name": "Studio Display"
+              }
+            }
+          },
+          "meta": {
+            "matched": "name"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "update",
+              "source": "api",
+              "revision": "$string",
+              "name": "Mornings, quiet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the same change again changes nothing",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "layout": "top-right",
+          "minimised": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": false
+          }
+        }
+      }
+    },
+    {
+      "name": "a title rule, then clear it",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "titleContains": "Perch"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "titleContains": "Perch"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "clear it",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "titleContains": ""
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "titleContains": "$absent"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a frame on the main display",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "display": "main",
+          "frame": {
+            "x": 0,
+            "y": 0,
+            "w": 0.25,
+            "h": 0.25
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "display": {
+                "index": 0,
+                "name": "Built-in Retina Display"
+              },
+              "frame": {
+                "x": 0,
+                "y": 0,
+                "w": 0.25,
+                "h": 0.25
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "just-open removes the place",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {
+          "layout": "just-open"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "item": {
+              "frame": "$absent"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing to change",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "empty-patch"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "move to the front",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari/move",
+        "body": {
+          "to": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "position": 1,
+            "changed": true
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "reorder",
+              "source": "api",
+              "revision": "$string",
+              "name": "Mornings, quiet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "move out of range",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari/move",
+        "body": {
+          "to": 99
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "to",
+                  "min": 1,
+                  "max": 5
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "move needs a number",
+      "request": {
+        "method": "POST",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari/move",
+        "body": {
+          "to": "x"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "member": "to"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "remove an item",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "removed": {
+              "name": "Safari"
+            },
+            "workspace": {
+              "itemCount": 4
+            },
+            "message": "Removed Safari from Mornings, quiet",
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "workspace.changed",
+            "data": {
+              "action": "update",
+              "source": "api",
+              "revision": "$string",
+              "name": "Mornings, quiet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "it is gone",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/workspaces/Mornings%2C%20quiet/items/Safari"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "workspace item"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

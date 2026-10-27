@@ -65,7 +65,8 @@ enum Conformance {
         var refs: [String: [RefCandidate]] = [:]
         for (kind, list) in fx["refs"]?.asObject ?? [:] { refs[kind] = (list.asArray ?? []).map { RefCandidate(id: $0["id"]?.asString ?? "", name: $0["name"]?.asString ?? "") } }
         let rig = TestRig(host: host, withTestModule: fx["testModule"]?.asBool ?? true, refs: refs, revisionStart: fx["revisionStart"]?.asInt ?? 41,
-                          epoch: fx["revisionEpoch"]?.asString ?? "c41e9a02", ringSize: fx["eventsRetained"]?.asInt ?? 500)
+                          epoch: fx["revisionEpoch"]?.asString ?? "c41e9a02", ringSize: fx["eventsRetained"]?.asInt ?? 500,
+                          windowsHost: fx["windows"].map { FakeWindowsHost(fixture: $0) }, macros: fx["macros"].map { FakeMacrosHost(fixture: $0) }, settings: fx["settings"], workspaces: fx["workspaces"])
         if let limit = fx["bodyLimit"]?.asInt { rig.router.bodyLimit = limit }
         if let limit = fx["v1BodyLimit"]?.asInt { rig.v1.bodyLimit = limit }
 

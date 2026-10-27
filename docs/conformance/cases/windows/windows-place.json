@@ -1,0 +1,608 @@
+{
+  "id": "windows-place",
+  "kind": "router",
+  "area": "windows",
+  "description": "Placing a window by layout or exact frame, on a display, with a dry run and every refusal",
+  "host": "windows",
+  "steps": [
+    {
+      "name": "a layout word",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "top-left"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "layout": "topLeft",
+            "message": "Placed Safari (w101)",
+            "window": {
+              "id": "w101",
+              "frame": {
+                "x": 0,
+                "y": 25,
+                "w": 756,
+                "h": 478.5
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a layout by action id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "snapRight"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "layout": "rightHalf",
+            "window": {
+              "frame": {
+                "x": 756,
+                "y": 25,
+                "w": 756,
+                "h": 957
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "restoreWindow"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "frame": {
+                "x": 0,
+                "y": 25,
+                "w": 900,
+                "h": 700
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an exact frame as text",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/place",
+        "body": {
+          "frame": "10,20,800,600"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w102",
+              "frame": {
+                "x": 10,
+                "y": 20,
+                "w": 800,
+                "h": 600
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an exact frame as an object",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/place",
+        "body": {
+          "frame": {
+            "x": 30,
+            "y": 40,
+            "w": 500,
+            "h": 400
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "frame": {
+                "x": 30,
+                "y": 40,
+                "w": 500,
+                "h": 400
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a position only",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/place",
+        "body": {
+          "x": 50,
+          "y": 60
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "frame": {
+                "x": 50,
+                "y": 60,
+                "w": 500,
+                "h": 400
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a size only",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w102/place",
+        "body": {
+          "w": 640,
+          "h": 480
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "frame": {
+                "x": 50,
+                "y": 60,
+                "w": 640,
+                "h": 480
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a layout on another display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "left-half",
+          "toDisplay": "2"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "frame": {
+                "x": 1512,
+                "y": 0,
+                "w": 1280,
+                "h": 1415
+              },
+              "display": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "to a display, keeping its place",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w108/place",
+        "body": {
+          "toDisplay": "main"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "window": {
+              "id": "w108",
+              "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a target instead of an id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows:place",
+        "body": {
+          "target": {
+            "app": "Mail"
+          },
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "matched": "app-front",
+            "window": {
+              "id": "w105",
+              "frame": {
+                "x": 0,
+                "y": 25,
+                "w": 756,
+                "h": 957
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w103/place?dryRun=true",
+        "body": {
+          "layout": "centre"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "wouldRun": true,
+            "dryRun": true,
+            "layout": "centre",
+            "frame": {
+              "x": 2292,
+              "y": 357.5,
+              "w": 1000,
+              "h": 700
+            },
+            "window": {
+              "id": "w103",
+              "frame": {
+                "x": 1612,
+                "y": 100,
+                "w": 1000,
+                "h": 700
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may not move windows",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "leftHalf"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing to do",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "missing-member"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "layout and frame",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "leftHalf",
+          "frame": "1,2,3,4"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "frame and parts",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "frame": "1,2,3,4",
+          "x": 5
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a frame that is not four numbers",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "frame": "1,2,3"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "frame"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a part that is not a number",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "x": "left"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "member": "x"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a size of nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "w": 0,
+          "h": 400
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "frame",
+                  "code": "out-of-range",
+                  "min": 1
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown layout",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "upside-down"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "layout",
+                  "code": "not-allowed"
+                }
+              ]
+            },
+            "hint": "$contains:window layouts"
+          }
+        }
+      }
+    },
+    {
+      "name": "a display move with a layout that already moves",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "next-display",
+          "toDisplay": "2"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "reason": "conflicting-members"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such display",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "leftHalf",
+          "toDisplay": "9"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "display"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a window Perch cannot move",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w107/place",
+        "body": {
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "permission-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such window",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w999/place",
+        "body": {
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "window"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an id that is not an id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/Safari/place",
+        "body": {
+          "layout": "leftHalf"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "reason": "bad-window-id"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/windows/w101/place",
+        "body": {
+          "layout": "leftHalf",
+          "speed": 3
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "error": {
+            "details": {
+              "member": "speed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

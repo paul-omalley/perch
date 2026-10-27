@@ -115,7 +115,7 @@ A command that is already in the asked state is not an error: `focus-dim.on` whe
 | `keystrokes.sound` | bool | keyboard sounds on or off |
 | `keystrokes.volume` | number 0 to 1 | keyboard sound volume |
 
-Anything not listed is refused with `ok:false` and `"error": "Unknown setting"`. Bindings, macros, passwords, sync and backup settings are never reachable.
+Anything not listed is refused with `ok:false` and `"error": "Unknown setting"`. Bindings, macros, passwords, sync and backup settings are never reachable through `setting.get` and `setting.set`. The wider registry (`perch setting ...`, `/v2/settings`) is described under API v2 below.
 
 ## `perch://` links
 
@@ -256,6 +256,107 @@ The tool reads `/ping` first. An older Perch (no `apiVersion`) is spoken to over
 | 12 | `ambiguous` |
 | 13 | `needs-confirmation` (run again with `--yes`) |
 
+### Settings (API v2, phase 3)
+
+Every setting the Perch windows have is in one registry (`docs/schemas/settings/<section>.json`, merged into `SettingsTable.g.swift` and `SettingsTable.g.cs` by `tools/gen_settings_tables.py`, 232 entries: 146 shared, 63 per device (38 of them in the sections a mouse can keep its own copy of) and 23 per computer; 180 safe and 52 guarded; 223 on both platforms, 5 Mac only and 4 Windows only), with the same key on the Mac and Windows. The ten original keys (`scroll.direction` and the rest above) are aliases of canonical keys (`sharedWheel.scrollDirection`, `sharedWheel.smoothScroll.enabled`, `pointerSpeed.factor`, `keepAwake.allowScreenSaver`, `desktop.dimMode`, `desktop.dimStrength`, `keystrokes.soundEnabled`, `keystrokes.soundVolume`; `keystrokes.showKeys` and `keystrokes.returnBell` are their own names) and stay safe. `/v1` and `perch set` and `perch get` are unchanged and still reach only those ten.
+
+**Keys.** `<config.json section>.<field>` (`ring.diameter`, `keepAwake.lowBatteryPercent`, `effects.magnifierColor`), `device.<field>` for a value kept per device (`device.dpi`, `device.trackpad.tapTime`, `device.smoothScroll.enabled`), `computer.<group>.<field>` for this computer only and never synced (`computer.appearance.mode`, `computer.sync.folder`, `computer.backup.keep`). The gate, effects, pointerSpeed and scroll sections can be read and written for one mouse with `?device=<id>`: the first write gives the mouse its own copy, a reset gives it the shared value back.
+
+**Values.** Typed strictly: `bool`, `int`, `number`, `string`, `enum` (one of the listed members), `color` (a hex string, `#RRGGBB` or `#RRGGBBAA`), `list` (of enum members or numbers, with a length). `null` unsets a setting that can be unset (a Keep Awake time, a shortcut key, a device value). A value outside `min` and `max` is `validation-failed`, never trimmed. `step` is only enforced where a device quantises (`device.dpi`, `device.cpiStages`); elsewhere it is the slider's step. The range is the model's own limit (what its `clamped` leaves alone) where there is one, otherwise the slider's range.
+
+**Tiers.** Presentation and behaviour values are `safe`. Always `guarded`: every shortcut key and modifier list (they run commands), everything that writes a device (`effects: hardware-write`), and every `computer.sync.*`, `computer.backup.*` and `computer.automation.*`. Only the reset of everything is `destructive`. The automation switches and token can be read but not set. Secrets (`computer.sync.password`, `computer.sync.headers`, `computer.backup.passphrase`, `computer.automation.token`) answer `isSet` only; a write is `tier-denied` with `details.reason: "secret"` and the hint "Change this in the Perch app.". They are never in a reply, an event, an export or a log.
+
+| Route | Does |
+|:--|:--|
+| `GET /v2/settings?prefix=&section=&scope=&tier=&platform=&q=&values=true&device=` | descriptors (this platform's by default), with current values on request |
+| `GET /v2/settings/{key}?device=` | `{descriptor, value, default, isDefault, scope}` (a secret: `isSet`) |
+| `PUT /v2/settings/{key}` `{value, scope?}` | set; `?coerce=true` reads text by type (the CLI uses it); `If-Match`; `?dryRun=true`. A key that writes a device returns a job |
+| `DELETE /v2/settings/{key}?device=` | back to the default |
+| `POST /v2/settings:validate` | per-change results and what would change; nothing is written |
+| `POST /v2/settings:apply` `{changes, ifMatch?}` | all or nothing, one undo step; no device-writing keys; `?dryRun=true` |
+| `POST /v2/settings:reset` `{keys\|key\|section\|all, device?}` | `all` is destructive (Mac only, with a safety copy) |
+| `GET /v2/settings:diff`, `:export?section=` | what is not at its default; the settings as a Perch export file (secrets and, unless asked for, per-computer values left out) |
+| `POST /v2/settings:import` `{file, onConflict}` | creates what is at its default; `replace` overwrites what you changed and is destructive |
+
+The slash spelling (`/v2/settings/validate`, `/apply`, `/reset`, `/diff`, `/export`, `/import`) also works. Writes go through the same store the settings window edits (`SettingsStore.config` on the Mac, `PerchEngine.UpdateConfig` on Windows), so the engine, the config file, undo, sync, the revision and `setting.changed` (with the keys that moved and the source `cli` or `api`) happen as for a click.
+
+CLI: `perch setting list|describe|get|set|reset|reset-section|reset-all|validate|apply|diff|export|import` (`perch settings ...` works too).
+
+```
+perch setting list --section ring --values
+perch setting set ring.diameter 64
+perch setting set effects.freeze on --device istPro
+perch setting apply --from-file changes.json --dry-run
+perch setting export --section ring > ring.json
+```
+
+Keeping the registry honest: `SettingsRegistryTests` (Swift) and `SettingsRegistryTests` (C#) fail when a field of the config model has no descriptor and no reason in `docs/schemas/settings/_excluded.json`, when a table default is not the model's default, when a range is wider than the model's `clamped`, when a tier rule is broken, or when the embedded table is not the merge of the fragments (run `tools/gen_settings_tables.py`).
+
 ### Tests
 
 `swift test` runs the pure tests (parser, help goldens, error mapping, tiers, job state machine, event buffer, revision logic, router) and `AutomationV2ConformanceTests`, which loads every case in `docs/conformance/cases` (against the router) and `docs/conformance/cli` (against the CLI with a scripted transport). The same cases are run by the Windows tests. Regenerate the table with `tools/gen_automation_tables.py` and the help goldens with `tools/gen_automation_tables.py --golden` after building `perch`.
+
+## API v2: actions, displays and windows (phase 7)
+
+What the `windows` area adds (contract `docs/cli-api-v2.md` section 9; shapes in `docs/schemas/resources.schema.json` (display, window, actionDescriptor, target, layout, windowPlaceRequest, actionRunResult, actionCheckResult, displayChanged); cases in `docs/conformance/cases/windows/` and `docs/conformance/cli/windows/`). The pure part (selection, ids, descriptors, layout geometry, every route) is in `Sources/RemapperCore/AutomationV2/Modules/Windows/` and is shared in spirit with Windows (`windows/src/Perch.Pointer.Core/AutomationV2/Modules/Windows/`); the Mac binding is `Sources/TrackballRemapper/Automation/V2/HostBridge+Windows.swift`.
+
+### Routes
+
+| Route | Tier | What |
+|:--|:--|:--|
+| `GET /v2/actions[?category=&platform=&targetable=&runnable=&q=]`, `GET /v2/actions/{id}` | safe | the catalogue (143 ids) with category, `runnable` (and `notRunnableReason`), `targetable`, `platforms {mac, windows}`, `needs`, `parameters`, the readable `cli` command; `{id}` takes the lookup rule |
+| `POST /v2/actions/{id}/check` | safe | `{canRun, reasons[]}`: paused, missing permission, no such target, not runnable here; runs nothing |
+| `POST /v2/actions/{id}/run` | guarded | `{target?, dryRun?}`; window actions act on the target, others run as `action.run` does |
+| `GET /v2/displays[/{ref}]` | safe | id, index, name, `main`, `scale`, `frame` and `usable` (points), `pixels`, `windows` (ids) |
+| `GET /v2/windows[?app=&display=&title=&all=true]`, `GET /v2/windows/{id}`, `GET /v2/windows:pinned` | safe | ordinary windows front to back; `all` adds panels and other layers |
+| `GET /v2/layouts[?display=&window=]` | safe | the 28 named layouts and the rectangle each gives |
+| `POST /v2/windows/{id}/place`, `POST /v2/windows:place` | guarded | `{layout \| frame \| x,y,w,h, toDisplay?, target?}` |
+| `POST /v2/windows/{id}/focus`, `POST /v2/windows:focus` | guarded | raise the window and its app (restores a minimised one) |
+| `POST /v2/windows/{id}/pin`, `/unpin`, `POST /v2/windows:pin`, `:unpin` | safe | Always On Top by window (on the Mac a floating live copy, `mode: "liveCopy"`) |
+
+The `windows:` routes take the same `target` as actions (as body `target` or as the query `app`, `window`, `title`, `display`, which is how the `perch` tool sends it).
+
+### Ids and units
+
+A display id is the lower-case CGDisplay UUID (it survives restarts and re-plugging; a display with none gets `m-` plus vendor, model and serial). `index` is 1-based, left to right then top to bottom, for people only. A window id is `w` plus the CGWindowID; it lasts while the window exists. Frames are points in global desktop coordinates, y down from the top left of the main display (the accessibility API's coordinates), rounded to two decimals in JSON. A window belongs to the display holding most of it.
+
+### Targeting
+
+`target` is `{window?, app?, title?, display?}`: `window` (an id such as `w4182`, or `4182`; text that is not an id is read as a title) beats everything; else `app` (bundle id, or the lookup rule over running app names) gives its front ordinary window, narrowed by `title` (a window whose title contains the text; more than one is `ambiguous`, never silently the first); else `display` gives the front window on it (with `app` it narrows the app's windows to that display); no target is the front window as before (the front app's front window, never one of Perch's own). A minimised window is found only when it is all the app has. The result says how it matched: `front`, `window`, `title`, `app-front`, `app-title` or `display-front`.
+
+Actions that take a target: the layout actions (`snapLeft` ... `restoreWindow`, `nextDisplay`, `previousDisplay`), `minimise` and `toggleAlwaysOnTop`. A target on any other action is `invalid-argument` (`reason: not-targetable`); actions that cannot run on their own (`highlighter`, `shortcut`, `macro` and the rest) are `invalid-argument` with `notRunnableReason`.
+
+### The Mac specifics
+
+- **Accessibility** is needed to move, minimise or focus a window (`permission-denied`, `details.permission: accessibility`, pane `macos:Privacy_Accessibility`; `perch doctor` and `perch action check` say so first). Reading windows and displays works without it, but without it `canMove` is false, a window's minimised state is not known and titles come from the window server only.
+- **Titles** come from the window server (Screen Recording) or, failing that, from the accessibility API. Window titles can be sensitive: the list returns them to the token holder only, they never appear in events (`display.changed` carries displays, not windows), and the reply carries a warning when the platform cannot read them.
+- **Placement** is `WindowManager`: position, size, position again, then a read-back and up to three more tries, because macOS clamps a window to the display it was on. The reply is the window as read back, so a window the system made smaller shows its real frame. Layout actions and exact frames share the restore history (`restoreWindow` after `window place`). A window on another Space cannot be reached through the accessibility API and is not in the default list.
+- **Pin** needs Screen Recording (`details.permission: screenRecording`).
+- **`display.changed`** is raised from `NSApplication.didChangeScreenParametersNotification`, once for a burst: `{count, displays[]}`.
+
+### The `perch` tool
+
+`perch action list|describe|check|run`, `perch display list|show`, `perch window list|show|layouts|pinned|place|focus|pin|unpin` and the readable commands that run a catalogue action: `perch window snap left|right|top|bottom|first-third|centre-third|last-third|first-two-thirds|centre-two-thirds|last-two-thirds|top-left|top-right|bottom-left|bottom-right|centre-half`, `window move left|right|up|down`, `window resize smaller|larger`, `window maximise|almost-maximise|maximise-height|centre|restore|next-display|previous-display|minimise`; `window move --x --y` and `window resize --w --h` set an exact position or size; `window tile <layout> [--to-display D]` takes any layout. Every one of them takes `--app`, `--window`, `--title` and `--display` (and `--dry-run`); with none it acts on the front window, which in a terminal is the terminal itself. `perch zoom show`, `perch draw show`, `perch mouse-jump show`, `perch break start|stop` already exist. The old `perch action <id>` still works (a subcommand name such as `list` is the subcommand).
+
+```
+perch window snap left --app Safari
+perch window place w4182 --frame 0,25,960,1055 --display 2
+perch action run toggleAlwaysOnTop --window w4182
+perch display list
+```
+
+Not done: `perch pointer jump --display` and `perch break status` (section 9 lists them; they need small service changes outside this area), a display argument on `zoom show`, `draw show` and `break start`.
+### Macros (phase 5)
+
+The macros area (`Sources/RemapperCore/AutomationV2/Modules/Macros/`, bound to the app in `Sources/TrackballRemapper/Automation/V2/Modules/MacrosHostModule.swift`) adds `perch macro list|show|create|update|rename|duplicate|delete|validate|export|import|run|status|stop|stop-all` and `perch keyboard list` and `perch keyboard macro list|show|export` (the user-facing description is in `docs/perch-macros-format.md`; the shapes are `docs/schemas/macros.schema.json`, served at `GET /v2/schema/macros`). Routes: `GET, POST /v2/macros`; `GET, PATCH, DELETE /v2/macros/{ref}`; `POST /v2/macros/{ref}/duplicate`, `/run` (a job, kind `macro.run`), `/stop`; `POST /v2/macros:validate`, `:import`, `:stop-all`; `GET /v2/macros:status`, `:export`; `GET /v2/keyboards`, `/v2/keyboards/{board}/macros[/{slot}]`, `/macros:export`; `PUT .../macros/{slot}` and `POST .../macros:import` answer 501.
+
+How it is built. The module is pure and works on the macro file format's JSON (`MacroApi`, `KeyboardMacroApi`, `MacrosModule`), through `MacrosHost`; the app's `MacrosHostAdapter` reads and writes `config.macros` on the main thread through `SettingsStore.config` (so the revision, `setting.changed`, sync and Undo are the UI's own: a delete or a replacing import offers the same Undo toast as the page, `ConfigUndo.capture([.macros])`), plays through `MacroPlayer`, and reads keyboards from `KeyboardService`. `MacroScheduler.press` takes an optional `MacroRunObserver` (the step playing, and how the run ended: `completed`, `stopped`, `timeLimit`, told after everything is let go); the API's job uses it. `macro.changed {action: create|update|rename|delete|import, id, name, revision, source}` is published by the module for what the API does (source `api` or `cli`) and by `MacroEventTracker` for what anything else does (source `ui`), debounced for a burst of edits.
+
+The bug fixed here: `macro.run` (the old command, `perch macro <name>`, links, Stream Deck, Shortcuts) said "Started the macro X" even when eight macros were already playing. It now answers `ok:false, error:"Too many macros are running."` with HTTP 409 on `/v1` and `busy` on `/v2` (and "Perch is paused." as before, also `busy`); nothing else about it changed.
+
+`GET /v2/macros/{ref}` returns `bindingCount`, `running`, `containsSensitive` and `problems` next to the macro; a delete asks for confirmation (`428`) and says what it would do (`effects`, `plan`, `undo`); `If-Match` guards every write against the config revision. A macro whose steps the app cannot read is shown with `problems` and is never rewritten by a write to another macro.
+
+**What does not exist yet.** Recording from the CLI (it needs a person and an OS permission), and writing keyboard macros.
+
+## Workspaces over the API (v2)
+The workspace commands (`perch workspace list|show|create|capture|candidates|update|rename|duplicate|delete|export|import|run|plan|status|cancel` and `perch workspace item add|set|move|remove`) and the `/v2/workspaces...` routes are described in `docs/workspaces.md` ("Command line and API"). Notes for scripts: `perch workspace run <name>` now starts a `workspace.run` job and prints `Accepted job ...` (add `--wait` for the per-app results; exit 1 means some apps failed); `--name` and `--id` still work as hidden spellings; the `workspace.run` command, `perch://workspace/run` links and the Shortcuts action are unchanged and still reply "Running X". Name lookup is now id, exact name, unique start of a name (`--fuzzy` for "contains"). Mac only: capture and run need Accessibility.

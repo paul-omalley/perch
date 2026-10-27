@@ -1,0 +1,25 @@
+perch window layouts: List the named layouts and where each puts a window
+
+Usage:
+  perch window layouts [options]
+
+Lists the named window layouts (left half, thirds, quarters and the rest) with
+the rectangle each gives on a display. Layouts that depend on where the window
+is now have no rectangle unless you name a window.
+
+Options:
+      --display <text>  The display to work out the rectangles on (default main)
+      --window <text>   A window id, for the layouts that start from where it is
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

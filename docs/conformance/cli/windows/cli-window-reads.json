@@ -1,0 +1,615 @@
+{
+  "id": "cli-window-reads",
+  "kind": "cli",
+  "area": "windows",
+  "description": "The text of the display, window, layout and action reads",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "window list",
+      "argv": [
+        "window",
+        "list",
+        "--app",
+        "Safari",
+        "--all"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows?all=true&app=Safari",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "w101",
+                      "app": {
+                        "name": "Safari"
+                      },
+                      "title": "Perch",
+                      "minimised": false
+                    },
+                    {
+                      "id": "w105",
+                      "app": {
+                        "name": "Mail"
+                      },
+                      "title": "Inbox",
+                      "minimised": true
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "ID       APP                MIN   TITLE\nw101     Safari             false Perch\nw105     Mail               true  Inbox\n"
+      }
+    },
+    {
+      "name": "window list, quiet gives ids",
+      "argv": [
+        "window",
+        "list",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "w101",
+                      "app": {
+                        "name": "Safari"
+                      },
+                      "title": "Perch",
+                      "minimised": false
+                    },
+                    {
+                      "id": "w105",
+                      "app": {
+                        "name": "Mail"
+                      },
+                      "title": "Inbox",
+                      "minimised": true
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "w101\nw105\n"
+      }
+    },
+    {
+      "name": "window list, nothing",
+      "argv": [
+        "window",
+        "list",
+        "--title",
+        "zzz"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows?title=zzz",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "(none)\n"
+      }
+    },
+    {
+      "name": "window list --json",
+      "argv": [
+        "window",
+        "list",
+        "--json",
+        "--display",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows?display=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "{\n  \"items\" : [\n\n  ]\n}\n"
+      }
+    },
+    {
+      "name": "window show",
+      "argv": [
+        "window",
+        "show",
+        "w101"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows/w101",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "w101",
+                  "app": {
+                    "name": "Safari",
+                    "bundleId": "com.apple.Safari",
+                    "pid": 911
+                  },
+                  "title": "Perch",
+                  "frame": {
+                    "x": 0,
+                    "y": 25,
+                    "w": 900,
+                    "h": 700
+                  },
+                  "display": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                  "minimised": false,
+                  "fullscreen": false,
+                  "frontmost": true,
+                  "pinned": false,
+                  "canMove": true,
+                  "canResize": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "{\n  \"app\" : {\n    \"bundleId\" : \"com.apple.Safari\",\n    \"name\" : \"Safari\",\n    \"pid\" : 911\n  },\n  \"canMove\" : true,\n  \"canResize\" : true,\n  \"display\" : \"37d8832a-2d66-02ca-b9f7-8f30a301b230\",\n  \"frame\" : {\n    \"h\" : 700,\n    \"w\" : 900,\n    \"x\" : 0,\n    \"y\" : 25\n  },\n  \"frontmost\" : true,\n  \"fullscreen\" : false,\n  \"id\" : \"w101\",\n  \"minimised\" : false,\n  \"pinned\" : false,\n  \"title\" : \"Perch\"\n}\n"
+      }
+    },
+    {
+      "name": "window pinned",
+      "argv": [
+        "window",
+        "pinned"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/windows:pinned",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "w104",
+                      "app": {
+                        "name": "Notes"
+                      },
+                      "title": "Shopping"
+                    }
+                  ],
+                  "mode": "liveCopy"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "ID       APP                TITLE\nw104     Notes              Shopping\n"
+      }
+    },
+    {
+      "name": "layouts on a display",
+      "argv": [
+        "window",
+        "layouts",
+        "--display",
+        "2",
+        "--window",
+        "w108"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/layouts?display=2&window=w108",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "display": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+                  "items": [
+                    {
+                      "id": "leftHalf",
+                      "name": "left-half",
+                      "action": "snapLeft",
+                      "title": "Snap window to the left half",
+                      "relative": false,
+                      "rect": {
+                        "x": 1512,
+                        "y": 0,
+                        "w": 1280,
+                        "h": 1415
+                      }
+                    },
+                    {
+                      "id": "centre",
+                      "name": "centre",
+                      "action": "centreWindow",
+                      "relative": true,
+                      "rect": null
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "LAYOUT               ACTION             RECT\nleft-half            snapLeft           {\"h\":1415,\"w\":1280,\"x\":1512,\"y\":0}\ncentre               centreWindow       \n"
+      }
+    },
+    {
+      "name": "display list",
+      "argv": [
+        "display",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/displays",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+                      "index": 1,
+                      "name": "Built-in Retina Display",
+                      "main": true,
+                      "windows": [
+                        "w101"
+                      ]
+                    },
+                    {
+                      "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+                      "index": 2,
+                      "name": "DELL U2720Q",
+                      "main": false,
+                      "windows": []
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "INDEX MAIN  NAME                       ID\n1     true  Built-in Retina Display    37d8832a-2d66-02ca-b9f7-8f30a301b230\n2     false DELL U2720Q                5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55\n"
+      }
+    },
+    {
+      "name": "display show",
+      "argv": [
+        "display",
+        "show",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/displays/2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+                  "index": 2,
+                  "name": "DELL U2720Q",
+                  "main": false
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$contains:\"name\" : \"DELL U2720Q\""
+      }
+    },
+    {
+      "name": "display show, no such display is exit 8",
+      "argv": [
+        "display",
+        "show",
+        "9"
+      ],
+      "expect": {
+        "exit": 8,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/displays/9",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "There is no display 9. There are 2.",
+                  "details": {
+                    "kind": "display",
+                    "ref": "9"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$contains:There are 2"
+      }
+    }
+  ]
+}

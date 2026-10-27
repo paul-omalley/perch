@@ -1,0 +1,233 @@
+{
+  "description": "The fake host for the windows area: the default fixture plus a fake desktop (two displays, eight windows, one pinned). Both platforms build their fake desktop from the windows member.",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "granted"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 1,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "refs": {
+    "workspace": [
+      {
+        "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+        "name": "Mornings, quiet"
+      },
+      {
+        "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "name": "Morning setup"
+      },
+      {
+        "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+        "name": "Evening"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000001",
+        "name": "Twin"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000002",
+        "name": "twin"
+      },
+      {
+        "id": "7A7A7A7A-0000-4000-8000-000000000003",
+        "name": "Deep focus"
+      }
+    ]
+  },
+  "windows": {
+    "pinMode": "liveCopy",
+    "titlesAvailable": true,
+    "front": "w101",
+    "pinned": [
+      "w104"
+    ],
+    "displays": [
+      {
+        "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+        "name": "Built-in Retina Display",
+        "main": true,
+        "scale": 2,
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1512,
+          "h": 982
+        },
+        "usable": {
+          "x": 0,
+          "y": 25,
+          "w": 1512,
+          "h": 957
+        }
+      },
+      {
+        "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+        "name": "DELL U2720Q",
+        "main": false,
+        "scale": 1,
+        "frame": {
+          "x": 1512,
+          "y": 0,
+          "w": 2560,
+          "h": 1440
+        },
+        "usable": {
+          "x": 1512,
+          "y": 0,
+          "w": 2560,
+          "h": 1415
+        }
+      }
+    ],
+    "windows": [
+      {
+        "id": "w101",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Perch",
+        "frame": {
+          "x": 0,
+          "y": 25,
+          "w": 900,
+          "h": 700
+        }
+      },
+      {
+        "id": "w102",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Docs - Reference",
+        "frame": {
+          "x": 100,
+          "y": 100,
+          "w": 800,
+          "h": 600
+        }
+      },
+      {
+        "id": "w103",
+        "app": {
+          "name": "Terminal",
+          "bundleId": "com.apple.Terminal",
+          "pid": 412
+        },
+        "title": "zsh",
+        "frame": {
+          "x": 1612,
+          "y": 100,
+          "w": 1000,
+          "h": 700
+        }
+      },
+      {
+        "id": "w104",
+        "app": {
+          "name": "Notes",
+          "bundleId": "com.apple.Notes",
+          "pid": 530
+        },
+        "title": "Shopping",
+        "frame": {
+          "x": 1600,
+          "y": 200,
+          "w": 600,
+          "h": 500
+        }
+      },
+      {
+        "id": "w105",
+        "app": {
+          "name": "Mail",
+          "bundleId": "com.apple.mail",
+          "pid": 640
+        },
+        "title": "Inbox",
+        "frame": {
+          "x": 50,
+          "y": 50,
+          "w": 700,
+          "h": 500
+        },
+        "minimised": true
+      },
+      {
+        "id": "w106",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Palette",
+        "frame": {
+          "x": 300,
+          "y": 300,
+          "w": 200,
+          "h": 150
+        },
+        "ordinary": false,
+        "layer": 3
+      },
+      {
+        "id": "w107",
+        "app": {
+          "name": "Installer",
+          "bundleId": "com.example.Installer",
+          "pid": 777
+        },
+        "title": "Install Perch",
+        "frame": {
+          "x": 1700,
+          "y": 900,
+          "w": 500,
+          "h": 400
+        },
+        "canMove": false,
+        "canResize": false
+      },
+      {
+        "id": "w108",
+        "app": {
+          "name": "TextEdit",
+          "bundleId": "com.apple.TextEdit",
+          "pid": 901
+        },
+        "title": "Untitled",
+        "frame": {
+          "x": 2400,
+          "y": 300,
+          "w": 640,
+          "h": 480
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+perch window: List, place, focus and pin windows
+
+Usage:
+  perch window <command> [options]
+
+Commands:
+  list              List the open windows
+  show              Show one window
+  layouts           List the named layouts and where each puts a window
+  pinned            List the pinned windows
+  place             Place a window by layout or exact frame [guarded]
+  focus             Raise a window and make its app the front app [guarded]
+  pin               Pin a window (Always On Top)
+  unpin             Unpin a window
+  snap              Snap a window to a half, third or quarter
+  move              Move a window to x,y or nudge it [guarded]
+  resize            Resize a window to w by h or make it smaller or larger
+                    [guarded]
+  maximise          Fill the display with the window [guarded]
+  almost-maximise   Fill 95% of the display with the window [guarded]
+  maximise-height   Make the window as tall as the display [guarded]
+  centre            Centre the window on its display [guarded]
+  restore           Put the window back where it was before the layout actions
+                    [guarded]
+  next-display      Move the window to the next display [guarded]
+  previous-display  Move the window to the previous display [guarded]
+  minimise          Minimise the window [guarded]
+  tile              Put a window at any named layout [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

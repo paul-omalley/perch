@@ -1,0 +1,436 @@
+{
+  "id": "cli-macro-read",
+  "kind": "cli",
+  "area": "macros",
+  "description": "macro list prints a table, macro show prints every member, keyboard list and keyboard macro list are tables",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "macro list",
+      "argv": [
+        "macro",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                      "name": "Sign off",
+                      "mode": "once",
+                      "stepCount": 2,
+                      "bindingCount": 1,
+                      "running": false,
+                      "containsSensitive": true
+                    },
+                    {
+                      "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+                      "name": "Morning setup",
+                      "mode": "repeatCount",
+                      "stepCount": 7,
+                      "bindingCount": 0,
+                      "running": false,
+                      "containsSensitive": false
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "ID                                     NAME                       MODE              STEPS  USED\n5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11   Sign off                   once              2      1\n3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02   Morning setup              repeatCount       7      0\n",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "macro list -q",
+      "argv": [
+        "macro",
+        "list",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                      "name": "Sign off",
+                      "mode": "once",
+                      "stepCount": 2,
+                      "bindingCount": 1
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11\n",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "macro show joins the words",
+      "argv": [
+        "macro",
+        "show",
+        "Sign",
+        "off"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros/Sign%20off",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "name": "Sign off",
+                  "mode": "once",
+                  "gapMs": 0,
+                  "ifRunning": "ignore",
+                  "steps": [
+                    {
+                      "type": "key",
+                      "usage": 40,
+                      "action": "tap"
+                    }
+                  ],
+                  "bindingCount": 1,
+                  "running": false,
+                  "containsSensitive": false,
+                  "problems": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)bindingCount: +1\n.*id: +5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11\n.*name: +Sign off\n.*steps: +\\[\\{.*\"usage\" ?: ?40"
+      }
+    },
+    {
+      "name": "macro show --json",
+      "argv": [
+        "macro",
+        "show",
+        "Sign off",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros/Sign%20off",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "name": "Sign off",
+                  "steps": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)\"id\" : \"5b0b0d4e"
+      }
+    },
+    {
+      "name": "an ambiguous name",
+      "argv": [
+        "macro",
+        "show",
+        "Mor"
+      ],
+      "expect": {
+        "exit": 12,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/macros/Mor",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one macro starts with \"Mor\".",
+                  "details": {
+                    "kind": "macro",
+                    "ref": "Mor",
+                    "candidates": [
+                      {
+                        "id": "a1",
+                        "name": "Morning loop"
+                      },
+                      {
+                        "id": "b2",
+                        "name": "Morning setup"
+                      }
+                    ]
+                  },
+                  "hint": "Use the id, or more of the name."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: More than one macro starts with \"Mor\".\nhint: Use the id, or more of the name.\n  a1  Morning loop\n  b2  Morning setup\n"
+      }
+    },
+    {
+      "name": "keyboard list",
+      "argv": [
+        "keyboard",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "kbd-4f57-4110",
+                      "name": "Alice",
+                      "macroCount": 4,
+                      "macrosRead": true
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:^ID +NAME +MACROS\nkbd-4f57-4110 +Alice +4\n",
+        "stderr": ""
+      }
+    },
+    {
+      "name": "keyboard macro list",
+      "argv": [
+        "keyboard",
+        "macro",
+        "list",
+        "Alice"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards/Alice/macros",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "slot": 0,
+                      "empty": false,
+                      "actionCount": 3
+                    },
+                    {
+                      "slot": 1,
+                      "empty": true,
+                      "actionCount": 0
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:^SLOT +EMPTY +ACTIONS\n0 +false +3\n1 +true +0\n",
+        "stderr": ""
+      }
+    }
+  ]
+}

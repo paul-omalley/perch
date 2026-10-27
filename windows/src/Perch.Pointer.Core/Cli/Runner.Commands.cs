@@ -19,9 +19,16 @@ public sealed partial class CliRun
     {
         // @file or @- (stdin): the JSON in it becomes the member.
         var where = source[1..];
-        var text = where == "-" ? (options.ReadStdin ?? Console.In.ReadToEnd)() : (options.ReadFile ?? File.ReadAllText)(where);
-        return JsonNode.Parse(text);
+        try
+        {
+            var text = where == "-" ? (options.ReadStdin ?? Console.In.ReadToEnd)() : (options.ReadFile ?? File.ReadAllText)(where);
+            return JsonNode.Parse(text);
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or IOException or UnauthorizedAccessException or ArgumentException) { throw new CliFileException(where); }
     }
+
+    /// <summary>A file (or standard input) given with --from-file could not be read as JSON.</summary>
+    private sealed class CliFileException : Exception { public CliFileException(string where) : base($"Could not read JSON from {where}.") { } }
 
     private async Task<int> RunGeneric(CliCommand cmd)
     {
@@ -34,7 +41,9 @@ public sealed partial class CliRun
         var confirm = flags.Yes;
         while (true)
         {
-            var (method, path, body) = Build(cmd, req, confirm);
+            string method, path; string? body;
+            try { (method, path, body) = Build(cmd, req, confirm); }
+            catch (CliFileException e) { error.WriteLine($"perch: {e.Message}"); return CliExit.Usage; }
             var r = await client.SendAsync(new HttpMethod(method), path, body, ct, null, IdempotencyHeaders(cmd)).ConfigureAwait(false);
             if (IsOk(r, out var env))
             {
@@ -42,7 +51,11 @@ public sealed partial class CliRun
                 if (flags.Envelope) { output.WriteLine(Render.Pretty(env)); return JobOutcomeExit(data); }
                 if (data["jobId"] != null && data["kind"] != null && data["state"] != null && (cmd.Async || r.Status == 202))
                 {
-                    if (flags.Wait) return await Follow(data).ConfigureAwait(false);
+                    if (flags.Wait)
+                    {
+                        if (!Render.JobFinished(data) && !flags.Quiet && !flags.Json) output.WriteLine(Render.JobAccepted(data));
+                        return await Follow(data).ConfigureAwait(false);
+                    }
                     if (flags.Json) output.WriteLine(Render.Pretty(data));
                     else if (flags.Quiet) output.WriteLine(Render.Value(data["jobId"]));
                     else output.WriteLine(Render.JobAccepted(data));
@@ -63,10 +76,21 @@ public sealed partial class CliRun
                     error.WriteLine("Nothing was changed.");
                     return CliExit.NeedsConfirmation;
                 }
-                return Report(r);
+                return ReportFor(cmd, r);
             }
-            return Report(r);
+            return ReportFor(cmd, r);
         }
+    }
+
+    /// <summary>An error reply. The older commands (legacyJson rows) keep the v1 error shape for --json, unless another v2-only flag asks for more (contract section 12.5).</summary>
+    private int ReportFor(CliCommand cmd, HttpResult r)
+    {
+        if (cmd.LegacyJson && flags.Json && !flags.Envelope && !flags.Wait && !flags.DryRun && r.Json?["error"] is JsonObject le && le["code"]?.GetValue<string>() != "unauthorized")
+        {
+            output.WriteLine(Render.Pretty(Render.V1Error(le)));
+            return ErrorsExit(le["code"]?.GetValue<string>());
+        }
+        return Report(r);
     }
 
     private static int JobOutcomeExit(JsonObject data) => data["jobId"] != null && Render.JobFinished(data) ? Render.JobExit(data) : CliExit.Ok;
@@ -78,7 +102,7 @@ public sealed partial class CliRun
         var route = Regex.Replace(req.Route, @"\{(\w+)\}", m => Uri.EscapeDataString(Val(m.Groups[1].Value) ?? ""));
         var query = new List<string>();
         foreach (var (param, name) in req.Query)
-            if (Val(name) is { } v) query.Add($"{Uri.EscapeDataString(param)}={Uri.EscapeDataString(v)}");
+            if (Val(name) is { } v) query.Add($"{Uri.EscapeDataString(param)}={Uri.EscapeDataString(v).Replace("%2C", ",").Replace("%2A", "*")}");     // commas and stars stay as they are, as on the Mac
         if (flags.DryRun) query.Add("dryRun=true");
         if (flags.Fuzzy) query.Add("fuzzy=true");
         if (flags.Exact) query.Add("exact=true");
@@ -94,6 +118,8 @@ public sealed partial class CliRun
                 o = new JsonObject();
                 foreach (var (member, name) in req.Body)
                 {
+                    // "@from-file": the member is the JSON in the file named by that option (or standard input for "-").
+                    if (name.StartsWith('@')) { if (Val(name[1..]) is { } fromFile && ReadMember("@" + fromFile) is { } member2) o[member] = member2; continue; }
                     JsonNode? v = parsed.Options.TryGetValue(name, out var typed) && typed != null ? typed.DeepClone() : parsed.Positionals.TryGetValue(name, out var s) ? JsonValue.Create(s) : null;
                     if (v == null) continue;
                     if (v is JsonValue jv && jv.TryGetValue<string>(out var text) && text.StartsWith('@') && text.Length > 1) v = ReadMember(text);
@@ -110,6 +136,14 @@ public sealed partial class CliRun
     private int Print(CliCommand cmd, JsonObject data)
     {
         var o = cmd.Output;
+        // --out <file> (an export): the data as pretty JSON into the file, the way --json would print it.
+        if (parsed.Options.TryGetValue("out", out var outNode) && outNode is JsonValue outValue && outValue.TryGetValue<string>(out var outPath))
+        {
+            try { (options.WriteFile ?? File.WriteAllText)(outPath, Render.Pretty(data) + "\n"); }
+            catch (Exception) { error.WriteLine($"perch: Could not write {outPath}."); return CliExit.Failed; }
+            if (!flags.Quiet) output.WriteLine($"Wrote {outPath}");
+            return CliExit.Ok;
+        }
         if (flags.Json) { output.WriteLine(Render.Pretty(data)); return o.Kind == "job" ? JobOutcomeExit(data) : CliExit.Ok; }
         switch (o.Kind)
         {
@@ -123,7 +157,7 @@ public sealed partial class CliRun
             }
             case "record": output.Write(Render.Record(data)); return CliExit.Ok;
             case "value": output.WriteLine(Render.Value(data["value"])); return CliExit.Ok;
-            case "job": output.Write(Render.Job(data)); return JobOutcomeExit(data);
+            case "job": output.Write(data["jobId"] != null ? Render.Job(data) : Render.Record(data)); return JobOutcomeExit(data);     // a dry run answers with a plan, not a job
             case "raw": output.WriteLine(Render.Pretty(data)); return CliExit.Ok;
             default:
                 if (!flags.Quiet) output.WriteLine(data["message"]?.GetValue<string>() ?? "Done.");

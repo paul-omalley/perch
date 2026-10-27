@@ -1,0 +1,22 @@
+perch workspace item: Change one app in a workspace
+
+Usage:
+  perch workspace item <command> [options]
+
+Add, change, move or remove one app of a workspace.
+
+Commands:
+  add       Add an app to a workspace [guarded]
+  set       Change an app in a workspace [guarded]
+  move      Move an app within a workspace [guarded]
+  remove    Take an app out of a workspace [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
