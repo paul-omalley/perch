@@ -1,0 +1,293 @@
+{
+  "id": "devices-list-show",
+  "kind": "router",
+  "area": "devices",
+  "description": "Devices list (sorted by name), filters, show by id, name and prefix, controls",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "usb-258a-0033",
+                "name": "Glorious Model D",
+                "family": "mouse",
+                "connected": false,
+                "state": "not-connected",
+                "registered": true,
+                "builtIn": false,
+                "vendorId": "258a",
+                "productId": "0033",
+                "bindingCount": 1,
+                "appProfileCount": 0,
+                "canRename": true,
+                "canForget": true,
+                "battery": null,
+                "transport": null
+              },
+              {
+                "id": "istPro",
+                "name": "IST Pro",
+                "maker": "ELECOM",
+                "family": "trackball",
+                "connected": true,
+                "state": "connected",
+                "transport": "usb",
+                "firmware": "1.04",
+                "bindingCount": 5,
+                "appProfileCount": 2,
+                "hasOwnSettings": true,
+                "hasOwnBindings": true,
+                "canRename": false,
+                "canForget": false,
+                "pages": [
+                  "buttons",
+                  "pointer",
+                  "effects",
+                  "device"
+                ]
+              },
+              {
+                "id": "mxMaster3S",
+                "name": "MX Master 3S",
+                "family": "mouse",
+                "battery": {
+                  "percent": 82,
+                  "charging": false
+                },
+                "transport": "bluetooth",
+                "bindingCount": 0,
+                "hasOwnBindings": false
+              },
+              {
+                "id": "kbd-feed-0001",
+                "name": "Orbit",
+                "family": "keyboard"
+              },
+              {
+                "id": "trackpad",
+                "name": "Trackpad",
+                "family": "trackpad",
+                "transport": "built-in"
+              },
+              {
+                "id": "kbd-4f57-4110",
+                "name": "Velvet",
+                "family": "keyboard"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "connected only",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices?connected=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "istPro"
+              },
+              {
+                "id": "mxMaster3S"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "keyboards",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices?family=keyboard"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "kbd-feed-0001"
+              },
+              {
+                "id": "kbd-4f57-4110"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "bad family",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices?family=toaster"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro",
+            "name": "IST Pro",
+            "controls": [
+              "$prefix",
+              {
+                "trigger": {
+                  "id": "hidBit-0",
+                  "kind": "hidBit",
+                  "value": 0,
+                  "name": "Main button"
+                },
+                "hardwareId": "HID bit 0 (button 1)"
+              }
+            ],
+            "settings": {
+              "scope": "device",
+              "device": "istPro",
+              "command": "perch setting list --device istPro",
+              "hasOwn": true
+            },
+            "apps": [
+              {
+                "id": "istPro~com.apple.Safari",
+                "app": "com.apple.Safari",
+                "appName": "Safari",
+                "bindingCount": 1
+              },
+              {
+                "id": "istPro~com.google.Chrome",
+                "app": "com.google.Chrome",
+                "bindingCount": 0
+              }
+            ]
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by name",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/MX%20Master%203S"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "mxMaster3S"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "show by prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/glor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033"
+          },
+          "meta": {
+            "matched": "prefix"
+          }
+        }
+      }
+    },
+    {
+      "name": "controls",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/mxMaster3S/controls"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "device": "mxMaster3S",
+            "items": [
+              "$prefix",
+              {
+                "trigger": {
+                  "id": "control-0x52",
+                  "kind": "control",
+                  "value": 82,
+                  "name": "Middle button (wheel click)"
+                },
+                "hardwareId": "Logitech CID 0x52"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "device",
+              "ref": "nothing"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,64 @@
+{
+  "id": "extras-sync-now",
+  "kind": "router",
+  "area": "extras",
+  "description": "Sync now is a guarded job; each state change is an event",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "now",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "sync.now",
+            "state": "succeeded",
+            "result": {
+              "status": "ok",
+              "state": "idle",
+              "lastSynced": "2026-10-27T09:00:00+11:00"
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "sync.changed",
+            "data": {
+              "state": "syncing"
+            }
+          },
+          {
+            "type": "sync.changed",
+            "data": {
+              "state": "idle"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a link cannot",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

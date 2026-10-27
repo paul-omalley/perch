@@ -1,0 +1,167 @@
+{
+  "id": "extras-backups-list",
+  "kind": "router",
+  "area": "extras",
+  "description": "Backups: the folder, the settings the settings area owns, and the files newest first; no passphrase ever shows",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "folder": {
+              "path": "/test/backups",
+              "isDefault": false,
+              "exists": true
+            },
+            "automatic": true,
+            "keep": 14,
+            "includeMacros": false,
+            "hasSavedPassphrase": false,
+            "lastBackup": "2026-10-26T03:00:00+11:00",
+            "items": [
+              {
+                "id": "Perch 2026-10-26 Pauls Mac (auto).perch",
+                "name": "Perch 2026-10-26 Pauls Mac (auto).perch",
+                "date": "2026-10-26T03:00:00+11:00",
+                "size": 2048,
+                "automatic": true
+              },
+              {
+                "id": "Perch 2026-10-25 Pauls Mac.perch",
+                "size": 1990,
+                "automatic": false
+              },
+              {
+                "id": "Perch 2026-10-20 Pauls Mac.perch",
+                "size": 1800
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "show by prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups/Perch%202026-10-25"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "Perch 2026-10-25 Pauls Mac.perch",
+            "createdAt": "2026-10-25T18:30:00+11:00",
+            "host": "Pauls Mac",
+            "appVersion": "2.8.7",
+            "itemCount": 8,
+            "macros": "sealed-needs-passphrase",
+            "changes": [],
+            "wouldChange": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "what restoring would change",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups/Perch%202026-10-26%20Pauls%20Mac%20(auto).perch"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "macros": "none",
+            "wouldChange": 2,
+            "changes": [
+              {
+                "item": "Shared settings",
+                "kind": "changed",
+                "details": [
+                  "Effects: ring size 48 to 64"
+                ]
+              },
+              {
+                "item": "ELECOM ISTPRO",
+                "kind": "added",
+                "details": []
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "ambiguous prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups/Perch%202026"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "details": {
+              "kind": "backup",
+              "candidates": [
+                "$prefix",
+                {
+                  "id": "Perch 2026-10-20 Pauls Mac.perch"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing like that",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups/Nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "backup",
+              "ref": "Nope"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a path is just a name that is not there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups/..%2F..%2Fetc%2Fpasswd"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

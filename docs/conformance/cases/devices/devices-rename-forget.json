@@ -1,0 +1,281 @@
+{
+  "id": "devices-rename-forget",
+  "kind": "router",
+  "area": "devices",
+  "description": "Rename a registered mouse, refuse a built-in one, forget with confirmation and the events",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "rename built in",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/devices/istPro",
+        "body": {
+          "name": "My trackball"
+        }
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform"
+          }
+        }
+      }
+    },
+    {
+      "name": "rename duplicate",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/devices/usb-258a-0033",
+        "body": {
+          "name": "mx master 3s"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "name",
+                  "code": "duplicate"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "rename empty",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/devices/usb-258a-0033",
+        "body": {
+          "name": "  "
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "name",
+                  "code": "empty"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "rename dry run",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/devices/usb-258a-0033?dryRun=true",
+        "body": {
+          "name": "Desk mouse"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033",
+            "name": "Desk mouse",
+            "previousName": "Glorious Model D",
+            "changed": true,
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "rename",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/devices/usb-258a-0033",
+        "body": {
+          "name": "Desk mouse"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033",
+            "name": "Desk mouse",
+            "previousName": "Glorious Model D",
+            "changed": true
+          }
+        },
+        "events": [
+          {
+            "type": "device.changed",
+            "data": {
+              "action": "rename",
+              "device": {
+                "id": "usb-258a-0033",
+                "name": "Desk mouse",
+                "family": "mouse"
+              },
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the new name finds it",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/Desk%20mouse"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "forget built in",
+      "request": {
+        "method": "POST",
+        "path": "/v2/devices/istPro/forget?confirm=true"
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform"
+          }
+        }
+      }
+    },
+    {
+      "name": "forget needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/devices/usb-258a-0033/forget"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Forgets Desk mouse and removes it from Perch's list of devices.",
+                "Removes 1 binding."
+              ],
+              "plan": {
+                "id": "usb-258a-0033",
+                "removed": {
+                  "bindings": 1,
+                  "appProfiles": 0,
+                  "settings": false
+                },
+                "dryRun": true
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "forget dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/devices/usb-258a-0033/forget?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033",
+            "removed": {
+              "bindings": 1,
+              "appProfiles": 0,
+              "settings": false
+            },
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "forget",
+      "request": {
+        "method": "POST",
+        "path": "/v2/devices/usb-258a-0033/forget?confirm=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "usb-258a-0033",
+            "name": "Desk mouse",
+            "removed": {
+              "bindings": 1,
+              "appProfiles": 0,
+              "settings": false
+            },
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "device.changed",
+            "data": {
+              "action": "forget",
+              "device": {
+                "id": "usb-258a-0033"
+              },
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "gone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices/usb-258a-0033"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

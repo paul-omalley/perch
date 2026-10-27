@@ -10,6 +10,7 @@ connection drops it reconnects up to 5 times from the last event it saw.
 
 Options:
       --filter <text>  Only these event types, for example job.updated,device.*
+                       (also --types)
       --since <n>      Replay events after this id (at least 0)
       --count <n>      Stop after this many events (at least 1)
 

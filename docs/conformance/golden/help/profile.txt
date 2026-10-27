@@ -1,0 +1,25 @@
+perch profile: Per-app binding profiles
+
+Usage:
+  perch profile <command> [options]
+
+Each app can have bindings of its own on a device. Perch picks them by itself
+from the device that was used and the app in front: there is nothing to switch.
+Run perch help profile for why.
+
+Commands:
+  list      List app profiles
+  show      Show a profile and its bindings
+  add       Give an app its own profile [guarded]
+  remove    Remove an app's profile [destructive]
+  active    What applies now, and why
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

@@ -1,0 +1,76 @@
+{
+  "id": "doctor-facts-token-mismatch",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "A token file that does not hold the running token is a failure; sync off is skip",
+  "host": "extras",
+  "hostPatch": {
+    "diagnostics": {
+      "tokenFile": {
+        "path": "/test/automation.token",
+        "exists": true,
+        "ownerOnly": true,
+        "matchesRunning": false
+      },
+      "syncReachability": {
+        "state": "off"
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": false,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "fail",
+                "message": "/test/automation.token does not hold the token this Perch is using (another Perch may have replaced it).",
+                "remediation": {
+                  "hint": "Quit the other Perch, then restart this one."
+                }
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "pass"
+              },
+              {
+                "id": "device.access",
+                "status": "pass"
+              },
+              {
+                "id": "display.layout",
+                "status": "pass"
+              },
+              {
+                "id": "sync.reachable",
+                "status": "skip",
+                "message": "Sync is off."
+              },
+              {
+                "id": "backup.folder",
+                "status": "pass"
+              },
+              {
+                "id": "disk.logs",
+                "status": "pass"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

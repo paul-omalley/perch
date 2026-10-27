@@ -1,0 +1,37 @@
+perch binding list: List bindings
+
+Usage:
+  perch binding list [options]
+
+Lists bindings in the order the config holds them: all-apps bindings first, then
+each app profile. With --effective --device D [--app A] it lists what would
+happen for that device in that app, and SOURCE says where each came from: own,
+inherited-app, inherited-device or inherited-global. A control with no binding
+does what the hardware does.
+
+Options:
+      --device <ref>    Only this device
+      --app <text>      Only this app (a bundle id on the Mac, a program name
+                        such as chrome.exe on Windows)
+      --trigger <text>  Only this control, for example hidBit-6 or wheel-up
+      --effective       What is in force for --device (and --app): the winning
+                        binding for each control, with where it comes from
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch binding list --device istPro
+      Everything bound on the IST Pro
+  perch binding list --device istPro --app com.apple.Safari --effective
+      What the IST Pro does in Safari
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

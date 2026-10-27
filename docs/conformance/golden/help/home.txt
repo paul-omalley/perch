@@ -1,0 +1,19 @@
+perch home: The Home page's quick actions
+
+Usage:
+  perch home <command> [options]
+
+Commands:
+  list      List the Home quick actions
+  set       Set the Home quick actions [guarded]
+  reset     Put the Home quick actions back to the usual set [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

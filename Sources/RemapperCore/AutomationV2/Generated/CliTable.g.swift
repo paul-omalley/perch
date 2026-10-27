@@ -144,7 +144,7 @@ public enum CliTableData {
  },
  {
   "area": "core",
-  "description": "Runs checks on this side (the discovery file, the process, the token, the versions) and on Perch's side (automation switches, macOS permissions, the config file), and says what to do about anything wrong. It never asks for a permission and never changes anything.",
+  "description": "Runs checks on this side (the discovery file, the process, the token, the versions) and on Perch's side (automation switches, macOS or Windows permissions, the config file, devices, displays, sync, backups, disk and the log), and says what to do about anything wrong. It never asks for a permission and never changes anything, except that --fix removes an automation.json left behind by a Perch that has quit. With --check it prints and exits by only the checks you name.",
   "examples": [
    {
     "command": "perch doctor",
@@ -153,16 +153,35 @@ public enum CliTableData {
    {
     "command": "perch doctor --json",
     "description": "The checks as JSON"
+   },
+   {
+    "command": "perch doctor --check perm",
+    "description": "Only the permission checks"
+   },
+   {
+    "command": "perch doctor --fix",
+    "description": "Clear a left-over automation.json, then check"
    }
   ],
   "exitCodes": [
    1,
+   2,
    3
   ],
   "options": [
    {
     "description": "Count warnings as failures",
     "name": "strict",
+    "type": "bool"
+   },
+   {
+    "description": "Only the checks with this id, or that start with it and a dot (perm, perm.accessibility, sync.reachable); separate several with commas",
+    "name": "check",
+    "type": "string"
+   },
+   {
+    "description": "Take the safe, reversible fixes: remove an automation.json whose Perch has gone",
+    "name": "fix",
     "type": "bool"
    }
   ],
@@ -273,7 +292,10 @@ public enum CliTableData {
   ],
   "options": [
    {
-    "description": "Only these event types, for example job.updated,device.*",
+    "description": "Only these event types, for example job.updated,device.* (also --types)",
+    "legacyNames": [
+     "types"
+    ],
     "name": "filter",
     "type": "string"
    },
@@ -4893,6 +4915,1100 @@ public enum CliTableData {
   "tier": "guarded"
  },
  {
+  "area": "devices",
+  "description": "The devices Perch has seen on this computer, with their ids, state, settings and bindings. Device ids are the strings the config file uses (istPro, mxMaster3S, trackpad, kbd-<vendor>-<product>, usb-<vendor>-<product>).",
+  "path": [
+   "device"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Devices Perch knows: mice, trackballs, keyboards, the trackpad",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Lists every device Perch knows: connected ones, ones you have set up that are unplugged, and the built-in trackpad. USED is how many bindings the device has (all apps included). Battery is shown where the device says it. Per-device settings are ordinary settings: perch setting list --device <id>.",
+  "examples": [
+   {
+    "command": "perch device list --connected",
+    "description": "What is plugged in now"
+   },
+   {
+    "command": "perch device list --family keyboard --json",
+    "description": "Keyboards as JSON"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only devices that are connected now",
+    "name": "connected",
+    "type": "bool"
+   },
+   {
+    "description": "Only this kind of device",
+    "enum": [
+     "mouse",
+     "trackball",
+     "keyboard",
+     "trackpad",
+     "other"
+    ],
+    "name": "family",
+    "type": "enum"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 20
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 24
+    },
+    {
+     "header": "FAMILY",
+     "path": "family",
+     "width": 10
+    },
+    {
+     "header": "STATE",
+     "path": "state",
+     "width": 14
+    },
+    {
+     "header": "VIA",
+     "path": "transport",
+     "width": 10
+    },
+    {
+     "header": "BATT",
+     "path": "battery.percent",
+     "width": 5
+    },
+    {
+     "header": "USED",
+     "path": "bindingCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "device",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "connected": "connected",
+    "family": "family"
+   },
+   "route": "/v2/devices"
+  },
+  "summary": "List devices",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints everything Perch knows about one device: maker, family, connection, battery and firmware where the device says them, the pages that apply, its controls (each with its trigger id, name and hardware id, and the binding on it for all apps), its app profiles, and where its settings are.",
+  "examples": [
+   {
+    "command": "perch device show istPro",
+    "description": "The IST Pro and its buttons"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/devices/{ref}"
+  },
+  "summary": "Show a device and its controls",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "The buttons, wheel notches, Logitech controls and gestures a binding on this device can use, by the trigger id binding add takes.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "TRIGGER",
+     "path": "trigger.id",
+     "width": 18
+    },
+    {
+     "header": "NAME",
+     "path": "trigger.name",
+     "width": 36
+    },
+    {
+     "header": "HARDWARE",
+     "path": "hardwareId"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "trigger.id"
+  },
+  "path": [
+   "device",
+   "controls"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/devices/{ref}/controls"
+  },
+  "summary": "List a device's controls",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Changes the name Perch shows for a mouse it learned from USB (the Devices page's Edit Details). Built-in devices and keyboards keep their names: the answer is unsupported-on-platform.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch device rename usb-258a-0033 Desk mouse",
+    "description": "Rename a registered mouse"
+   }
+  ],
+  "exitCodes": [
+   5,
+   7,
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "rename"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The new name",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "name": "name"
+   },
+   "method": "PATCH",
+   "route": "/v2/devices/{ref}"
+  },
+  "summary": "Rename a device you set up",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Forgets a mouse Perch learned from USB: its entry in Perch's list, its own settings and its app profiles with their bindings. Perch offers Undo for ten seconds, as the Devices page does. Built-in devices cannot be forgotten.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch device forget usb-258a-0033 --dry-run",
+    "description": "See what would go"
+   }
+  ],
+  "exitCodes": [
+   7,
+   8,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "forget"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/devices/{ref}/forget"
+  },
+  "summary": "Forget a device you set up",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Each app can have bindings of its own on a device. Perch picks them by itself from the device that was used and the app in front: there is nothing to switch. Run perch help profile for why.",
+  "path": [
+   "profile"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Per-app binding profiles",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "What each control of a device does, for all apps or one app. A binding's id is <device>~<app>~<trigger>, for example istPro~~hidBit-6 or istPro~com.apple.Safari~hidBit-6. Run perch help binding add for the action forms.",
+  "path": [
+   "binding"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Button, wheel and gesture bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Lists bindings in the order the config holds them: all-apps bindings first, then each app profile. With --effective --device D [--app A] it lists what would happen for that device in that app, and SOURCE says where each came from: own, inherited-app, inherited-device or inherited-global. A control with no binding does what the hardware does.",
+  "examples": [
+   {
+    "command": "perch binding list --device istPro",
+    "description": "Everything bound on the IST Pro"
+   },
+   {
+    "command": "perch binding list --device istPro --app com.apple.Safari --effective",
+    "description": "What the IST Pro does in Safari"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Only this app (a bundle id on the Mac, a program name such as chrome.exe on Windows)",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Only this control, for example hidBit-6 or wheel-up",
+    "name": "trigger",
+    "type": "string"
+   },
+   {
+    "description": "What is in force for --device (and --app): the winning binding for each control, with where it comes from",
+    "name": "effective",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 38
+    },
+    {
+     "header": "CONTROL",
+     "path": "trigger.name",
+     "width": 26
+    },
+    {
+     "header": "ACTION",
+     "path": "action.title",
+     "width": 34
+    },
+    {
+     "header": "SOURCE",
+     "path": "source"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "binding",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device",
+    "effective": "effective",
+    "trigger": "trigger"
+   },
+   "route": "/v2/bindings"
+  },
+  "summary": "List bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints one binding: its scope, control, action (as the API writes it), note, position and whether it can run here. Typed text and launch targets are shown in full.",
+  "exitCodes": [
+   2,
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Show one binding",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Adds a binding, as the Buttons page does when you choose an action for a control. A control that already has a binding here is refused: use binding set. Actions that run commands or type text (launch, shell, text) and shortcuts are guarded because they run things. Hardware is never written.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding add --device istPro --trigger hidBit-6 --action missionControl",
+    "description": "A catalogue action"
+   },
+   {
+    "command": "perch binding add --device istPro --app com.apple.Safari \\\n    --trigger hidBit-5 --action shortcut:cmd+t",
+    "description": "A shortcut, only in Safari"
+   },
+   {
+    "command": "perch binding add --device mxMaster3S --trigger control-0x53 \\\n    --action \"macro:Sign off\"",
+    "description": "Play a macro"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "The device",
+    "name": "device",
+    "ref": "device",
+    "required": true,
+    "type": "ref"
+   },
+   {
+    "description": "Only in this app (a profile is made for it if there is none)",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "The control: hidBit-6, wheel-up, control-0x53 (see perch device controls)",
+    "name": "trigger",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "An action: a catalogue id (snapLeft), shortcut:ctrl+alt+t, macro:<name or id>, launch:<target>, shell:<command>, text:<text>, effects:hold, none, passthrough, or a JSON action such as {\"kind\":\"gesture\",\"actions\":{...}}",
+    "name": "action",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "A note to keep with it (the action's name when left out)",
+    "name": "note",
+    "type": "string"
+   },
+   {
+    "description": "A name to show for the app",
+    "name": "app-name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "action": "action",
+    "app": "app",
+    "appName": "app-name",
+    "device": "device",
+    "note": "note",
+    "trigger": "trigger"
+   },
+   "method": "POST",
+   "route": "/v2/bindings"
+  },
+  "summary": "Bind a control to an action",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Changes the action, the control or the note of a binding. Changing the control changes the id: the answer says previousId. Its place in the list is kept.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "Move it to another control",
+    "name": "trigger",
+    "type": "string"
+   },
+   {
+    "description": "An action: a catalogue id (snapLeft), shortcut:ctrl+alt+t, macro:<name or id>, launch:<target>, shell:<command>, text:<text>, effects:hold, none, passthrough, or a JSON action such as {\"kind\":\"gesture\",\"actions\":{...}}",
+    "name": "action",
+    "type": "string"
+   },
+   {
+    "description": "A new note",
+    "name": "note",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "action": "action",
+    "note": "note",
+    "trigger": "trigger"
+   },
+   "method": "PATCH",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Change a binding",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Removes one binding, so the control goes back to what a more general profile or the hardware does. Perch offers Undo for ten seconds, as the Buttons page does.",
+  "dryRun": true,
+  "exitCodes": [
+   2,
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Remove a binding",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Moves a binding within its own profile. The place shows in lists and exports; it does not change which binding runs, because each control has at most one binding in a profile.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "The new place, 1 for first",
+    "min": 1,
+    "name": "to",
+    "required": true,
+    "type": "int"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "move"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "to": "to"
+   },
+   "method": "POST",
+   "route": "/v2/bindings/{id}/move"
+  },
+  "summary": "Change a binding's place in the list",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Removes every binding the device has for all apps, or with --app only those in that app. App profiles themselves stay. Perch offers Undo for ten seconds.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding clear --device istPro --dry-run",
+    "description": "See how many would go"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12,
+   13
+  ],
+  "options": [
+   {
+    "description": "The device",
+    "name": "device",
+    "ref": "device",
+    "required": true,
+    "type": "ref"
+   },
+   {
+    "description": "Only its bindings in this app",
+    "name": "app",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "clear"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "app": "app",
+    "device": "device"
+   },
+   "method": "POST",
+   "route": "/v2/bindings:clear"
+  },
+  "summary": "Remove all of a device's bindings",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Prints bindings as a Perch export file (docs/cli-api-v2.md section 10), or give --out <file>. Launch targets, shell commands and typed text are removed (set to null and named in _redacted) unless you add --include-sensitive, which can put private text in the file.",
+  "examples": [
+   {
+    "command": "perch binding export --device istPro --out istpro.json",
+    "description": "One device, without private text"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Only this app",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "binding",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/bindings:export"
+  },
+  "summary": "Export bindings to a file",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Reads a bindings export file. With --dry-run it prints what would happen to each binding and changes nothing. Replacing a binding that exists needs --yes (Perch offers Undo for ten seconds). An item that is not valid here (an app of the other platform, an action this computer cannot run) is reported and the rest still import.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding import --from-file istpro.json --dry-run",
+    "description": "See what an import would do"
+   }
+  ],
+  "exitCodes": [
+   5,
+   13
+  ],
+  "options": [
+   {
+    "description": "The export file, or - for standard input",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   },
+   {
+    "default": "skip",
+    "description": "When the control already has a binding: skip it or replace it",
+    "enum": [
+     "skip",
+     "replace"
+    ],
+    "name": "on-conflict",
+    "type": "enum"
+   },
+   {
+    "description": "Accept a file exported without its private text (those fields come in empty, and never replace anything)",
+    "name": "allow-redacted",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "binding",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "allowRedacted": "allow-redacted",
+    "file": "@from-file",
+    "onConflict": "on-conflict"
+   },
+   "method": "POST",
+   "route": "/v2/bindings:import"
+  },
+  "summary": "Import bindings from an export file",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Lists each device's all-apps profile and its app profiles, with how many bindings each holds. An app's profile starts empty: it inherits everything until a control is bound in it.",
+  "options": [
+   {
+    "description": "Only this app",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 38
+    },
+    {
+     "header": "DEVICE",
+     "path": "deviceName",
+     "width": 22
+    },
+    {
+     "header": "APP",
+     "path": "app",
+     "width": 30
+    },
+    {
+     "header": "NAME",
+     "path": "appName",
+     "width": 18
+    },
+    {
+     "header": "BINDINGS",
+     "path": "bindingCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "profile",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/profiles"
+  },
+  "summary": "List app profiles",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "exitCodes": [
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The profile's id (perch profile list) or an app id for that app's profile on every device",
+    "name": "ref",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/profiles/{ref}"
+  },
+  "summary": "Show a profile and its bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Makes an empty profile for an app, as Add App does on the Buttons page. An app that has one already is left alone. An app named as the other platform names it is refused.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch profile add --app com.apple.Safari --device istPro --name Safari",
+    "description": "A profile for Safari"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "The app: a bundle id on the Mac (com.apple.Safari), a program name on Windows (chrome.exe)",
+    "name": "app",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "The device the profile is for",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "A name to show for the app",
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "app": "app",
+    "appName": "name",
+    "device": "device"
+   },
+   "method": "POST",
+   "route": "/v2/profiles"
+  },
+  "summary": "Give an app its own profile",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Removes the app's profile and its bindings, as Remove Profile does (Perch offers Undo for ten seconds). A device's all-apps bindings are not an app profile: use binding clear.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   13
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "An app id (every device's profile for it) or a profile id such as istPro~com.apple.Safari",
+    "name": "ref",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/profiles/{ref}"
+  },
+  "summary": "Remove an app's profile",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Says which device and app Perch is choosing bindings for, which profiles exist for them from most to least specific, and which of them have bindings. It only reads: there are no named profiles to switch between.",
+  "options": [
+   {
+    "description": "Look at this device instead of the one last used",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Look at this app instead of the one in front",
+    "name": "app",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "active"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/profiles:active"
+  },
+  "summary": "What applies now, and why",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "path": [
+   "keyboard",
+   "keymap"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "A keyboard's keys, read only",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints the keys of each layer as the keyboard (VIA or Vial) holds them, when Perch has read them. The answer is unsupported-on-platform when this computer has not read the keymap. Changing keys is not part of the API: use the Keys page.",
+  "exitCodes": [
+   7,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "Only this layer, numbered from 0",
+    "min": 0,
+    "name": "layer",
+    "type": "int"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keyboard",
+   "keymap",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch device list --family keyboard) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "layer": "layer"
+   },
+   "route": "/v2/keyboards/{board}/keymap"
+  },
+  "summary": "Show the keymap Perch has read from a keyboard",
+  "tier": "safe"
+ },
+ {
   "area": "windows",
   "description": "Lists the action catalogue (the 140-odd things a button can do) with its category, whether it can run on its own, whether it takes a window target, and whether this platform has it. Filter by category, platform or --targetable.",
   "examples": [
@@ -7552,6 +8668,1116 @@ public enum CliTableData {
   },
   "summary": "Put a window at any named layout",
   "tier": "guarded"
+ },
+ {
+  "area": "diagnostics",
+  "path": [
+   "log"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Perch's own log",
+  "tier": "safe"
+ },
+ {
+  "area": "diagnostics",
+  "description": "Prints the end of the log Perch writes as it runs. Tokens, passwords, passphrases, headers and the user and password in a URL are replaced by *** before the lines leave Perch. It needs Perch to be running; the doctor says where the file is when it is not.",
+  "examples": [
+   {
+    "command": "perch log tail --lines 50",
+    "description": "The last fifty lines"
+   },
+   {
+    "command": "perch log tail --grep hid",
+    "description": "Only the lines about devices"
+   }
+  ],
+  "exitCodes": [
+   3,
+   8
+  ],
+  "options": [
+   {
+    "default": 100,
+    "description": "How many lines (1 to 1000)",
+    "max": 1000,
+    "min": 1,
+    "name": "lines",
+    "type": "int"
+   },
+   {
+    "description": "Only lines that contain this text, ignoring case",
+    "name": "grep",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "log",
+   "tail"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "grep": "grep",
+    "lines": "lines"
+   },
+   "route": "/v2/log"
+  },
+  "summary": "Print the last lines of Perch's log",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether Keep Awake is on, why (by hand, while an app is open, or by a schedule), when it ends and how many seconds are left, and what the schedules say. perch keep-awake on|off|toggle change it.",
+  "examples": [
+   {
+    "command": "perch keep-awake status",
+    "description": "Is the Mac being kept awake?"
+   },
+   {
+    "command": "perch keep-awake status --json",
+    "description": "The same as JSON"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keep-awake",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keep-awake"
+  },
+  "summary": "Show Keep Awake and its schedules",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "keep-awake",
+   "schedule"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Weekly windows when Keep Awake turns itself on",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the schedules in the order they are saved. The number is a position, not a stable id: it changes when an earlier schedule is removed, so list again before you change one.",
+  "output": {
+   "columns": [
+    {
+     "header": "NO",
+     "path": "id",
+     "width": 4
+    },
+    {
+     "header": "SCHEDULE",
+     "path": "summary",
+     "width": 36
+    },
+    {
+     "header": "ON",
+     "path": "enabled",
+     "width": 6
+    },
+    {
+     "header": "NOW",
+     "path": "activeNow"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keep-awake/schedules"
+  },
+  "summary": "List the Keep Awake schedules",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Adds a weekly window in which Keep Awake turns itself on and off. Give it in words (the form the Keep Awake page takes) or with --from and --to. Turning Keep Awake off by hand pauses the window that is running.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch keep-awake schedule add weekdays 09:00 to 17:00",
+    "description": "Weekdays, nine to five"
+   },
+   {
+    "command": "perch keep-awake schedule add --days sat,sun --from 10:00 --to 12:30",
+    "description": "Weekend mornings"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "Days: monday to sunday (or mon to sun), weekdays, weekends, every-day; separate several with commas (none: every day)",
+    "name": "days",
+    "type": "string"
+   },
+   {
+    "description": "Start time, HH:mm",
+    "name": "from",
+    "type": "string"
+   },
+   {
+    "description": "End time, HH:mm, later the same day",
+    "name": "to",
+    "type": "string"
+   },
+   {
+    "description": "Add it switched off with --enabled false",
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule in words, for example weekdays 09:00 to 17:00",
+    "name": "text",
+    "required": false,
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "days": "days",
+    "enabled": "enabled",
+    "from": "from",
+    "text": "text",
+    "to": "to"
+   },
+   "method": "POST",
+   "route": "/v2/keep-awake/schedules"
+  },
+  "summary": "Add a schedule",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Removes one schedule. Perch offers Undo for ten seconds, as the Keep Awake page does.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Remove a schedule",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Switches one schedule on without removing it.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "default": true,
+    "description": "Set by the command word",
+    "hidden": true,
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "enable"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "enabled": "enabled"
+   },
+   "method": "PATCH",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Switch a schedule on",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Switches one schedule off without removing it.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "default": false,
+    "description": "Set by the command word",
+    "hidden": true,
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "disable"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "enabled": "enabled"
+   },
+   "method": "PATCH",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Switch a schedule off",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "backup"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Backups of your settings",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the backup files in the backup folder, newest first. The folder, automatic backups and the passphrase are settings (computer.backup.*).",
+  "output": {
+   "columns": [
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 52
+    },
+    {
+     "header": "DATE",
+     "path": "date",
+     "width": 26
+    },
+    {
+     "header": "SIZE",
+     "path": "size",
+     "width": 8
+    },
+    {
+     "header": "AUTO",
+     "path": "automatic"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "backup",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/backups"
+  },
+  "summary": "List the backup files",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Reads a backup file and says what restoring it would change here: the items, which are new, changed or removed, and whether its macros are sealed. It changes nothing.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "backup",
+   "inspect"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The backup's file name, or the start of it",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/backups/{name}"
+  },
+  "summary": "Show what a backup holds and would change",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "backup",
+    "create"
+   ]
+  ],
+  "area": "extras",
+  "async": true,
+  "description": "Writes a backup the way the Backup and Sync page does. It runs in the background: add --wait to follow it. Macros go in only when Include macros is on and a passphrase is saved on this computer; this command never takes a passphrase.",
+  "examples": [
+   {
+    "command": "perch backup now --wait",
+    "description": "Back up and wait until the file is written"
+   }
+  ],
+  "exitCodes": [
+   1,
+   9,
+   10
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "backup",
+   "now"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/backups"
+  },
+  "summary": "Make a backup now",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "confirm": true,
+  "description": "Puts a backup onto this computer. Your current settings are saved first (a full copy, and each mouse's History), keyboards are set aside for you to decide on in the app, and sealed macros are opened only with the passphrase saved on this computer. Add --dry-run to see what would change.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch backup restore \"Perch 2026-10-20\" --dry-run",
+    "description": "See what it would change"
+   },
+   {
+    "command": "perch backup restore \"Perch 2026-10-20\" --yes --wait",
+    "description": "Restore it"
+   }
+  ],
+  "exitCodes": [
+   1,
+   8,
+   9,
+   10,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "backup",
+   "restore"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The backup's file name, or the start of it",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/backups/{name}/restore"
+  },
+  "summary": "Restore a backup",
+  "tier": "destructive"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "sync"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Settings sync",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether sync is on and set up, its state (off, idle, syncing, error, conflicts, needs-choice), when it last finished and the server's host name. It never shows a user name, password, header or path. Turning sync on and choosing the folder are settings (computer.sync.*).",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "sync",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/sync"
+  },
+  "summary": "Show the state of sync",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "description": "Runs one sync round, as the Sync now button does, in the background (add --wait to follow it). A first sync that needs a choice, or a conflict, finishes as partial: choose in the app.",
+  "exitCodes": [
+   1,
+   5,
+   9,
+   10
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "sync",
+   "now"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/sync:now"
+  },
+  "summary": "Sync now",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "history"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Snapshots of a device's settings",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists each device that has snapshots, or can take one, and how many it has.",
+  "output": {
+   "columns": [
+    {
+     "header": "DEVICE",
+     "path": "device.name",
+     "width": 28
+    },
+    {
+     "header": "ID",
+     "path": "device.id",
+     "width": 24
+    },
+    {
+     "header": "KIND",
+     "path": "kind",
+     "width": 9
+    },
+    {
+     "header": "SNAPSHOTS",
+     "path": "count",
+     "width": 10
+    },
+    {
+     "header": "LATEST",
+     "path": "latest"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "device.id"
+  },
+  "path": [
+   "history",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history"
+  },
+  "summary": "List the devices that have history",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the snapshots of one device, newest first.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 28
+    },
+    {
+     "header": "DATE",
+     "path": "date",
+     "width": 26
+    },
+    {
+     "header": "REASON",
+     "path": "reason",
+     "width": 14
+    },
+    {
+     "header": "NOTE",
+     "path": "note"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "history",
+   "snapshots"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history/{device}"
+  },
+  "summary": "List a device's snapshots",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Compares a snapshot with the device now and lists what would change. A keyboard has to be plugged in by cable to be restored.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "history",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The snapshot's id, or the start of its date",
+    "name": "snapshot",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history/{device}/{snapshot}"
+  },
+  "summary": "Show what restoring a snapshot would change",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Saves the device's settings as they are now, as the History page's Save button does. Snapshots you save are never thinned out.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A note to keep with it",
+    "name": "note",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "history",
+   "save"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "body": {
+    "note": "note"
+   },
+   "method": "POST",
+   "route": "/v2/history/{device}"
+  },
+  "summary": "Save a snapshot by hand",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "confirm": true,
+  "description": "Restores the device from a snapshot. The current state is saved first as a Before a restore snapshot, which is how it is undone. A keyboard is written to its own memory: it must be plugged in by cable, and it can take a while. Add --dry-run to see what would change.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch history restore istPro 2026-10-26 --dry-run",
+    "description": "See what a restore would change"
+   }
+  ],
+  "exitCodes": [
+   1,
+   5,
+   8,
+   9,
+   10,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "history",
+   "restore"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The snapshot's id, or the start of its date",
+    "name": "snapshot",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/history/{device}/{snapshot}/restore"
+  },
+  "summary": "Put a device back the way a snapshot had it",
+  "tier": "destructive"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "health"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Battery and key use",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "The numbers the Health page shows, and nothing else: the last battery reading and the estimate, and (only for a keyboard whose owner switched key counting on) total presses. It never shows which keys, or what was typed.",
+  "output": {
+   "columns": [
+    {
+     "header": "DEVICE",
+     "path": "device.name",
+     "width": 28
+    },
+    {
+     "header": "BATTERY %",
+     "path": "battery.percent",
+     "width": 10
+    },
+    {
+     "header": "DAYS LEFT",
+     "path": "battery.daysLeft",
+     "width": 10
+    },
+    {
+     "header": "KEY PRESSES",
+     "path": "keyUse.presses"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "device.id"
+  },
+  "path": [
+   "health",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/health"
+  },
+  "summary": "Show battery and key use for each device",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Battery and key use totals for one device.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "health",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/health/{device}"
+  },
+  "summary": "Show one device's health",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "home"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "The Home page's quick actions",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the quick actions Home shows now, in order. Use --json to see every one that can be chosen (available) and the default list.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 30
+    },
+    {
+     "header": "TITLE",
+     "path": "title",
+     "width": 24
+    },
+    {
+     "header": "KIND",
+     "path": "kind",
+     "width": 8
+    },
+    {
+     "header": "SUMMARY",
+     "path": "summary"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "home",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/home/quick-actions"
+  },
+  "summary": "List the Home quick actions",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Sets the quick actions and their order, with the rules of the Home page's Edit list: every id must be one that can be chosen, once. Ids that only another platform knows are kept at the end.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch home set --actions keep-awake,focus-dim,mirror",
+    "description": "Three tiles"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "The ids in order, separated by commas (workspace tiles are workspace:<id>)",
+    "name": "actions",
+    "required": true,
+    "type": "list"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "home",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "ids": "actions"
+   },
+   "method": "PUT",
+   "route": "/v2/home/quick-actions"
+  },
+  "summary": "Set the Home quick actions",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Sets the default list of quick actions.",
+  "dryRun": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "home",
+   "reset"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/home/quick-actions:reset"
+  },
+  "summary": "Put the Home quick actions back to the usual set",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the cameras Mirror can show. Listing them never asks for camera permission.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 40
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 32
+    },
+    {
+     "header": "SELECTED",
+     "path": "selected"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "mirror",
+   "cameras"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/mirror/cameras"
+  },
+  "summary": "List the cameras Mirror can use",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether the break timer is running, expired (counting up) or idle, and how long is left.",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "break",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/break"
+  },
+  "summary": "Show the break timer",
+  "tier": "safe"
  }
 ]
 """#

@@ -1,0 +1,42 @@
+{
+  "id": "extras-sync-fails",
+  "kind": "router",
+  "area": "extras",
+  "description": "A sync that fails reports the filtered message",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "sync": {
+        "after": {
+          "enabled": true,
+          "configured": true,
+          "state": "error",
+          "error": "Could not reach https://paul:hunter2@dav.example.com/perch",
+          "host": "dav.example.com"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "now",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "failed",
+            "error": {
+              "message": "Could not reach https://***@dav.example.com/perch"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

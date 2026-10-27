@@ -1,0 +1,41 @@
+perch backup restore: Restore a backup
+
+Usage:
+  perch backup restore [options] <name>...
+
+Puts a backup onto this computer. Your current settings are saved first (a full
+copy, and each mouse's History), keyboards are set aside for you to decide on in
+the app, and sealed macros are opened only with the passphrase saved on this
+computer. Add --dry-run to see what would change.
+
+[destructive]
+
+Arguments:
+  <name>...  The backup's file name, or the start of it
+
+Also: --wait follows the job to the end; --dry-run shows what would change;
+--yes confirms (asked on a terminal otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch backup restore "Perch 2026-10-20" --dry-run
+      See what it would change
+  perch backup restore "Perch 2026-10-20" --yes --wait
+      Restore it
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled
+  12  ambiguous: more than one item matches
+  13  needs confirmation: run again with --yes

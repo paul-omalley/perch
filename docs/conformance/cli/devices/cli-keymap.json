@@ -1,0 +1,120 @@
+{
+  "id": "cli-keymap",
+  "kind": "cli",
+  "area": "devices",
+  "description": "keyboard keymap show passes the layer and says honestly when the keymap is not read",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "show a layer",
+      "argv": [
+        "keyboard",
+        "keymap",
+        "show",
+        "Velvet",
+        "--layer",
+        "1"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards/Velvet/keymap?layer=1",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "board": "kbd-4f57-4110",
+                  "name": "Velvet",
+                  "layer": 1,
+                  "layers": 2,
+                  "writable": false
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:layer: +1"
+      }
+    },
+    {
+      "name": "not read",
+      "argv": [
+        "keyboard",
+        "keymap",
+        "show",
+        "Orbit"
+      ],
+      "expect": {
+        "exit": 7,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/keyboards/Orbit/keymap",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "The keymap has not been read from this keyboard yet.",
+                  "details": {
+                    "feature": "keyboardKeymap"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: The keymap has not been read from this keyboard yet.\n"
+      }
+    }
+  ]
+}

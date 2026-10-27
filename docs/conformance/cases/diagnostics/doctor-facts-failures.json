@@ -1,0 +1,81 @@
+{
+  "id": "doctor-facts-failures",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "A missing token file fails; sync on but not set up warns; automatic backups off skips",
+  "host": "extras",
+  "hostPatch": {
+    "diagnostics": {
+      "tokenFile": {
+        "path": "/test/automation.token",
+        "exists": false
+      },
+      "syncReachability": {
+        "state": "not-configured"
+      },
+      "backupFolder": {
+        "automatic": false,
+        "path": "/x",
+        "exists": false,
+        "writable": false
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": false,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "fail",
+                "message": "/test/automation.token is missing.",
+                "remediation": {
+                  "hint": "Restart Perch: it writes the file when it starts."
+                }
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "pass"
+              },
+              {
+                "id": "device.access",
+                "status": "pass"
+              },
+              {
+                "id": "display.layout",
+                "status": "pass"
+              },
+              {
+                "id": "sync.reachable",
+                "status": "warn",
+                "message": "Sync is on but not set up."
+              },
+              {
+                "id": "backup.folder",
+                "status": "skip",
+                "message": "Automatic backups are off."
+              },
+              {
+                "id": "disk.logs",
+                "status": "pass"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

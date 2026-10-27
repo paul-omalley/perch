@@ -1,0 +1,36 @@
+perch profile add: Give an app its own profile
+
+Usage:
+  perch profile add [options] --app <text>
+
+Makes an empty profile for an app, as Add App does on the Buttons page. An app
+that has one already is left alone. An app named as the other platform names it
+is refused.
+
+[guarded]
+
+Options:
+      --app <text>    The app: a bundle id on the Mac (com.apple.Safari), a
+                      program name on Windows (chrome.exe)
+      --device <ref>  The device the profile is for
+      --name <text>   A name to show for the app
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch profile add --app com.apple.Safari --device istPro --name Safari
+      A profile for Safari
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

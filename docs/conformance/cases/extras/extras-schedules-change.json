@@ -1,0 +1,259 @@
+{
+  "id": "extras-schedules-change",
+  "kind": "router",
+  "area": "extras",
+  "description": "Change, enable, disable and remove a schedule; a wrong position is not-found; remove names the Undo",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "disable the first",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/1",
+        "body": {
+          "enabled": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "schedule": {
+              "id": "1",
+              "enabled": false,
+              "activeNow": false
+            },
+            "previous": {
+              "enabled": true
+            },
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "same again changes nothing",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/1",
+        "body": {
+          "enabled": false
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": false
+          }
+        }
+      }
+    },
+    {
+      "name": "times",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/2",
+        "body": {
+          "from": "11:00",
+          "to": "13:00",
+          "days": "saturday"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "schedule": {
+              "from": "11:00",
+              "to": "13:00",
+              "days": [
+                "saturday"
+              ]
+            },
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad time",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/2",
+        "body": {
+          "from": "25:00"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "from",
+                  "code": "bad-time"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "end before start",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/2",
+        "body": {
+          "from": "14:00"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "to",
+                  "code": "out-of-range"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "empty body",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/2",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such schedule",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/9",
+        "body": {
+          "enabled": true
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "schedule",
+              "ref": "9"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a number",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/keep-awake/schedules/first"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "schedule",
+              "ref": "first"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run remove",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/keep-awake/schedules/2?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "removed": {
+              "id": "2"
+            },
+            "count": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "remove",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/keep-awake/schedules/2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "removed": {
+              "id": "2",
+              "summary": "Sat 11:00 to 13:00"
+            },
+            "count": 1,
+            "undo": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "one left",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "1",
+                "enabled": false
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

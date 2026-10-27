@@ -41,8 +41,18 @@ Commands:
   workspace         Workspaces: sets of apps and window positions
   setting           Look at and change Perch's settings
   keyboard          VIA and Vial keyboards
+  device            Devices Perch knows: mice, trackballs, keyboards, the
+                    trackpad
+  profile           Per-app binding profiles
+  binding           Button, wheel and gesture bindings
   display           List and show the displays
   window            List, place, focus and pin windows
+  log               Perch's own log
+  backup            Backups of your settings
+  sync              Settings sync
+  history           Snapshots of a device's settings
+  health            Battery and key use
+  home              The Home page's quick actions
 
 Global options:
       --json                Machine output: JSON instead of text
@@ -65,7 +75,8 @@ Global options:
   -V, --version             Show the version
 
 Topics (perch help <topic>):
-  ids, tiers, jobs, json, exit-codes, automation, settings
+  ids, tiers, jobs, json, event-stream, scripting, exit-codes, automation,
+  settings
 
 Exit codes: 0 done, 2 usage, 3 Perch is not running, 4 not authorised. See perch
 help exit-codes.

@@ -1,0 +1,158 @@
+{
+  "id": "doctor-facts-warnings",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "Each extra check says what is wrong and what to do about it, and never prints a credential",
+  "host": "extras",
+  "hostPatch": {
+    "diagnostics": {
+      "tokenFile": {
+        "path": "/test/automation.token",
+        "exists": true,
+        "ownerOnly": false,
+        "matchesRunning": true
+      },
+      "inputEngineRunning": false,
+      "deviceAccessProblems": [
+        {
+          "name": "ELECOM ISTPRO",
+          "id": "istPro",
+          "cause": "kIOReturnNotPermitted",
+          "hint": "Allow Perch in Privacy and Security, Input Monitoring, then unplug and replug the device."
+        },
+        {
+          "name": "MX Master 3S"
+        }
+      ],
+      "displays": [
+        {
+          "index": 1,
+          "name": "Built-in",
+          "x": 0,
+          "y": 0,
+          "width": 1512,
+          "height": 982
+        },
+        {
+          "index": 2,
+          "name": "Projector",
+          "x": 0,
+          "y": 0,
+          "width": 1512,
+          "height": 982
+        }
+      ],
+      "syncReachability": {
+        "state": "unreachable",
+        "host": "https://paul:hunter2@dav.example.com:8443/perch",
+        "reason": "timed out"
+      },
+      "backupFolder": {
+        "automatic": true,
+        "path": "/test/backups",
+        "exists": false,
+        "writable": false
+      },
+      "disk": {
+        "logPath": "/test/app.log",
+        "logBytes": 62000000,
+        "freeBytes": 400000000
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": false,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "warn",
+                "message": "Other users on this computer can read /test/automation.token.",
+                "remediation": {
+                  "hint": "Make it readable by you only.",
+                  "command": "chmod 600 \"/test/automation.token\""
+                }
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "fail",
+                "message": "The input engine is not running, so buttons and the wheel are not being remapped.",
+                "remediation": {
+                  "hint": "Check the permissions above, then restart Perch.",
+                  "openPane": "macos:Privacy_ListenEvent"
+                }
+              },
+              {
+                "id": "device.access",
+                "status": "warn",
+                "message": "2 devices could not be opened: ELECOM ISTPRO, MX Master 3S.",
+                "details": {
+                  "devices": [
+                    {
+                      "name": "ELECOM ISTPRO",
+                      "id": "istPro",
+                      "cause": "kIOReturnNotPermitted"
+                    },
+                    {
+                      "name": "MX Master 3S"
+                    }
+                  ]
+                },
+                "remediation": {
+                  "hint": "Allow Perch in Privacy and Security, Input Monitoring, then unplug and replug the device."
+                }
+              },
+              {
+                "id": "display.layout",
+                "status": "warn",
+                "message": "Displays 1 and 2 have the same frame (mirrored), so a workspace cannot tell them apart.",
+                "remediation": {
+                  "hint": "Turn off mirroring in System Settings, Displays."
+                }
+              },
+              {
+                "id": "sync.reachable",
+                "status": "warn",
+                "message": "dav.example.com:8443 did not answer (timed out).",
+                "remediation": {
+                  "hint": "Check the network and the address in Backup and Sync.",
+                  "openPane": "perch:Backup"
+                }
+              },
+              {
+                "id": "backup.folder",
+                "status": "warn",
+                "message": "The backup folder is missing or cannot be written: /test/backups",
+                "remediation": {
+                  "hint": "Choose a folder in Backup and Sync, or create this one."
+                }
+              },
+              {
+                "id": "disk.logs",
+                "status": "warn",
+                "message": "The log is 62 MB. Only 0.4 GB is free on the disk that holds Perch's settings.",
+                "details": {
+                  "logBytes": 62000000,
+                  "freeBytes": 400000000
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

@@ -58,6 +58,14 @@ final class HostBridge: AutomationHost {
                 out["workspace"] = .object(ws)
                 out["macros"] = ["running": .array(MacroPlayer.shared.running.sorted().map { .string($0) })]
                 out["breakTimer"] = ["on": .bool(ZoomToolsService.shared.isBreakRunning)]
+                // Additive detail for /v2/state (docs/cli-api-v2.md section 9.1): how the tools are set, and whether the first-run window has been seen.
+                let c = self.store.config
+                var mirror: [String: JSONValue] = [:]
+                if let cam = c.mirror.cameraID { mirror["camera"] = .string(cam) }
+                out["details"] = ["mirror": .object(mirror), "keystrokes": ["keys": .bool(c.keystrokes.showKeys), "sound": .bool(c.keystrokes.soundEnabled)],
+                                  "focusDim": ["mode": .string(c.desktop.dimMode == .activeWindow ? "activeWindow" : "allWindows"), "strength": .number(c.desktop.dimStrength)], "hideDesktop": [:],
+                                  "zoom": ["showing": .bool(ZoomToolsService.shared.isZoomShowing)], "draw": ["showing": .bool(ZoomToolsService.shared.isDrawShowing)]]
+                out["firstRun"] = ["welcomeShown": .bool(UserDefaults.standard.bool(forKey: "welcomeShown"))]
                 return out
             }
         } ?? [:]
@@ -143,6 +151,7 @@ final class HostBridge: AutomationHost {
     private func configChanged(old: AppConfig, new: AppConfig) {
         services.revision.bump()
         MacroEventTracker.shared.configChanged(old: old, new: new, services: services, source: currentSource)
+        BindingEventTracker.shared.configChanged(old: old, new: new, services: services, source: currentSource)
         var keys = Set<String>()
         keys.formUnion(ConfigSettings.changedKeys(old: old, new: new))       // the settings registry says which keys moved (docs/cli-api-v2.md section 8)
         lock.lock(); pendingKeys.formUnion(keys); pendingSource = _source; lock.unlock()
@@ -162,8 +171,8 @@ final class HostBridge: AutomationHost {
     }
 
     private func devicesChanged(_ now: Set<DeviceKind>) {
-        for kind in now.subtracting(lastConnected).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.connected", ["device": ["id": .string(kind.rawValue), "name": .string(kind.title)]]) }
-        for kind in lastConnected.subtracting(now).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.disconnected", ["device": ["id": .string(kind.rawValue), "name": .string(kind.title)]]) }
+        for kind in now.subtracting(lastConnected).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.connected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
+        for kind in lastConnected.subtracting(now).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.disconnected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
         lastConnected = now
     }
 }

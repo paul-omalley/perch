@@ -3,4 +3,6 @@ Profiles
 Perch has no profile switching. Which bindings apply is decided automatically by
 the device and the front app, and the only global switch is Pause (perch perch
 pause, resume or toggle). So there is no perch profile use command. perch
-capabilities lists profileSwitching as not available, with this reason.
+capabilities lists profileSwitching as not available, with this reason. perch
+profile active says which device and app Perch is choosing bindings for, and
+which profiles apply.

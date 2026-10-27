@@ -1,0 +1,91 @@
+{
+  "id": "doctor-facts-pass",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "The extra doctor checks, when the app can tell and all is well",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": true,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "pass",
+                "title": "Token file",
+                "message": "Present, readable only by you, and it holds the token in use.",
+                "origin": "server"
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "pass",
+                "title": "Input engine",
+                "message": "The input engine is running."
+              },
+              {
+                "id": "device.access",
+                "status": "pass",
+                "title": "Device access",
+                "message": "No device reported that it could not be opened."
+              },
+              {
+                "id": "display.layout",
+                "status": "pass",
+                "title": "Display layout",
+                "message": "2 displays, none mirrored.",
+                "details": {
+                  "displays": [
+                    {
+                      "index": 1,
+                      "name": "Built-in",
+                      "width": 1512
+                    },
+                    {
+                      "index": 2,
+                      "name": "Studio Display"
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "sync.reachable",
+                "status": "pass",
+                "title": "Sync server",
+                "message": "dav.example.com answered."
+              },
+              {
+                "id": "backup.folder",
+                "status": "pass",
+                "title": "Backup folder",
+                "message": "/test/backups"
+              },
+              {
+                "id": "disk.logs",
+                "status": "pass",
+                "title": "Disk and logs",
+                "message": "Log 2 MB, 120.0 GB free.",
+                "details": {
+                  "logBytes": 2500000,
+                  "freeBytes": 120000000000,
+                  "logPath": "/test/app.log"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

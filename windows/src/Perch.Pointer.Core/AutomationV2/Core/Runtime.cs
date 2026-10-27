@@ -64,6 +64,7 @@ public sealed class V2Runtime
     {
         token = tokenProvider; port = portProvider;
         Services.Port = portProvider();
+        Services.TokenProvider = tokenProvider;
     }
 
     /// <summary>The shared config changed (whatever caused it): bump the revision and publish <c>setting.changed</c>.</summary>

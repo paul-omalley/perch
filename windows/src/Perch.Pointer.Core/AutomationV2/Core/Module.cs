@@ -67,6 +67,8 @@ public sealed class V2Services
     public required ModuleCatalog Catalog { get; init; }
     public required Func<string> NewRequestId { get; init; }
     public int Port { get; set; }
+    /// <summary>The automation token this Perch serves (set by <see cref="V2Runtime.Bind"/>). Read only to take it out of text that leaves the app (the log tail).</summary>
+    public Func<string>? TokenProvider { get; set; }
     public Router? Router { get; set; }
     /// <summary>The shortest event heartbeat a client may ask for (contract: 5 seconds). Tests lower it.</summary>
     public double MinHeartbeatSeconds { get; set; } = 5;
@@ -256,6 +258,8 @@ public sealed class ModuleCatalog
     public Dictionary<string, Func<Capability>> Features { get; } = new();
     public Dictionary<string, Func<IV2Host, string>> Permissions { get; } = new();
     public List<(DoctorCheckRunner Run, string Area, int Order)> DoctorChecks { get; } = new();
+    /// <summary>The check ids a runner declared (so <c>/v2/doctor?check=</c> can skip one that was not asked for, and know every id). Runners that did not declare any run every time.</summary>
+    public Dictionary<DoctorCheckRunner, string[]> DoctorCheckIds { get; } = new();
     public Dictionary<string, Func<string>> Schemas { get; } = new();
     public List<string> ModuleIds { get; } = new();
 }
@@ -292,7 +296,12 @@ public sealed class ModuleBuilder
     public ModuleBuilder Feature(string name, Func<Capability> capability) { catalog.Features[name] = capability; return this; }
     public ModuleBuilder Permission(string name, Func<IV2Host, string> state) { catalog.Permissions[name] = state; return this; }
     /// <summary>Add server checks to the doctor. Checks run in order of <paramref name="order"/>, then in the order modules were registered (the base checks use -100).</summary>
-    public ModuleBuilder DoctorChecks(DoctorCheckRunner run, int order = 0) { catalog.DoctorChecks.Add((run, ModuleId, order)); return this; }
+    public ModuleBuilder DoctorChecks(DoctorCheckRunner run, int order = 0, string[]? ids = null)
+    {
+        catalog.DoctorChecks.Add((run, ModuleId, order));
+        if (ids != null) catalog.DoctorCheckIds[run] = ids;
+        return this;
+    }
     /// <summary>Serve a JSON Schema at <c>GET /v2/schema/{name}</c>.</summary>
     public ModuleBuilder Schema(string name, Func<string> json) { catalog.Schemas[name] = json; return this; }
 }

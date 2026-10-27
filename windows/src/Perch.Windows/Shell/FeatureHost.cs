@@ -31,9 +31,13 @@ internal sealed class FeatureHost
     public IReadOnlyList<IPerchFeature> Features => features;
     public event Action? DevicesChanged;
 
+    /// <summary>The running app's feature host, for the automation API's devices area (one per app run).</summary>
+    public static FeatureHost? Current { get; private set; }
+
     public FeatureHost(PerchEngine engine)
     {
         this.engine = engine;
+        Current = this;
         // Mirror's camera needs the Windows 10 camera APIs, so it lives in a project of its own and is plugged in here.
         try { Perch.Mirror.WinRtCameraSource.Install(); }
         catch (Exception e) { Perch.Platform.Log.Warn("Mirror's camera could not be set up: " + e.Message); }

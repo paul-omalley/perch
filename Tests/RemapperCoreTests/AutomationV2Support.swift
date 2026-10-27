@@ -40,6 +40,8 @@ final class FakeHost: AutomationHost {
     var schemaFiles: URL = RepoRoot.url.appendingPathComponent("docs/schemas")
     var extras: [String: JSONValue] = [:]
     var configPathValue: String? = "/test/config.json"
+    /// The `diagnostics` member of an extras fixture: the facts the extra doctor checks read (see ExtrasTestSupport.swift).
+    var diagnosticsFixture: JSONValue?
 
     init(clock: ApiFakeClock = ApiFakeClock()) {
         fakeClock = clock
@@ -82,8 +84,10 @@ struct TestRig {
     let v1: V1Handler
     let testModule: ConformanceTestModule
     var workspacesHost: FakeWorkspacesHost? = nil
+    var devicesHost: FakeDevicesHost? = nil
+    var extrasHost: FakeExtrasHost? = nil
 
-    init(host: FakeHost = FakeHost(), withTestModule: Bool = true, refs: [String: [RefCandidate]] = [:], revisionStart: Int = 41, epoch: String = "c41e9a02", ringSize: Int = AutomationAPI.eventsRetained, windowsHost: WindowsAreaHost? = nil, macros: FakeMacrosHost? = nil, settings: JSONValue? = nil, workspaces: JSONValue? = nil) {
+    init(host: FakeHost = FakeHost(), withTestModule: Bool = true, refs: [String: [RefCandidate]] = [:], revisionStart: Int = 41, epoch: String = "c41e9a02", ringSize: Int = AutomationAPI.eventsRetained, windowsHost: WindowsAreaHost? = nil, macros: FakeMacrosHost? = nil, settings: JSONValue? = nil, workspaces: JSONValue? = nil, devices: FakeDevicesHost? = nil, extras: FakeExtrasHost? = nil) {
         self.host = host
         var requestCounter = 0, jobCounter = 0
         let revision = RevisionCounter(epoch: epoch, start: revisionStart)
@@ -94,8 +98,11 @@ struct TestRig {
         testModule = ConformanceTestModule(services: services, refs: refs)
         let macros = macros ?? FakeMacrosHost(fixture: [:])        // the area is always built: with no fixture it simply has no macros
         macros.onChange = { revision.bump() }
-        var modules: [ModuleDescriptor] = [CoreModule.descriptor(), SettingsModule.descriptor(host: settings.map { FakeSettingsHost(fixture: $0) }), WorkspacesModule.descriptor(), MacrosModule.make(host: macros), DevicesModule.descriptor(),
-                                           WindowsModule.descriptor(host: windowsHost), DiagnosticsModule.descriptor(), ExtrasModule.descriptor()]
+        extras?.onChange = { revision.bump() }
+        extras?.publish = { type, data in bus.publish(type, data) }
+        extrasHost = extras
+        var modules: [ModuleDescriptor] = [CoreModule.descriptor(), SettingsModule.descriptor(host: settings.map { FakeSettingsHost(fixture: $0) }), WorkspacesModule.descriptor(), MacrosModule.make(host: macros), devices.map { DevicesModule.make(host: $0) } ?? DevicesModule.descriptor(),
+                                           WindowsModule.descriptor(host: windowsHost), DiagnosticsModule.descriptor(), ExtrasModule.descriptor(host: extras)]
         // The workspaces area: with a `workspaces` section in the fixture it is built over a fake host (docs/conformance/hosts/workspaces.json).
         if let fixture = workspaces, let at = modules.firstIndex(where: { $0.id == "workspaces" }) {
             let fake = FakeWorkspacesHost(fixture: fixture, permissions: host.permissionMap)
@@ -103,6 +110,8 @@ struct TestRig {
             workspacesHost = fake
             modules[at] = WorkspacesModule.descriptor(host: fake)
         }
+        devices?.onChange = { _ = revision.bump() }
+        devicesHost = devices
         if withTestModule { modules.append(testModule.descriptor()) }
         router = V2Router(services: services, modules: modules)
         v1 = V1Handler(services: services)
@@ -278,6 +287,8 @@ final class ScriptedCliEnvironment: CliEnvironment {
     func readFile(_ path: String) -> Data? { files[path] }
     func readStdin() -> Data { stdinData }
     func writeFile(_ path: String, _ data: Data) -> Bool { written[path] = data; return true }
+    var removed: [String] = []
+    func removeFile(_ path: String) -> Bool { removed.append(path); return true }
 
     private func next(_ call: CliCall) -> Step? {
         received.append(call)

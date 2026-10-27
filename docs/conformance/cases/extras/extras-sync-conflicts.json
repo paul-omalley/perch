@@ -1,0 +1,44 @@
+{
+  "id": "extras-sync-conflicts",
+  "kind": "router",
+  "area": "extras",
+  "description": "A sync that needs a person to choose finishes partial",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "sync": {
+        "after": {
+          "enabled": true,
+          "configured": true,
+          "state": "conflicts",
+          "conflicts": 2,
+          "host": "dav.example.com"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "now",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "status": "partial",
+              "state": "conflicts",
+              "conflicts": 2
+            }
+          }
+        }
+      }
+    }
+  ]
+}

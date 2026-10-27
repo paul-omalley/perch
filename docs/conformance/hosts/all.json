@@ -1,0 +1,1537 @@
+{
+  "description": "Every area built over its fake host at once (settings, workspaces, macros, devices, windows, diagnostics, extras): what the real app looks like to /v2/capabilities and /v2/doctor",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "denied"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 1,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "refs": {
+    "workspace": [
+      {
+        "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+        "name": "Mornings, quiet"
+      },
+      {
+        "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "name": "Morning setup"
+      },
+      {
+        "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+        "name": "Evening"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000001",
+        "name": "Twin"
+      },
+      {
+        "id": "5E5E5E5E-0000-4000-8000-000000000002",
+        "name": "twin"
+      },
+      {
+        "id": "7A7A7A7A-0000-4000-8000-000000000003",
+        "name": "Deep focus"
+      }
+    ]
+  },
+  "settings": {
+    "devices": [
+      "istPro",
+      "trackpad",
+      "mxMaster3S"
+    ],
+    "values": {
+      "ring.diameter": 52,
+      "keepAwake.lowBatteryPercent": 30,
+      "computer.sync.folder": "https://sync.example.com/perch",
+      "device.dpi@istPro": 1600,
+      "effects.freeze@istPro": true
+    },
+    "secrets": [
+      "computer.sync.password",
+      "computer.automation.token"
+    ],
+    "resetAll": true
+  },
+  "workspaces": {
+    "displays": [
+      {
+        "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+        "index": 0,
+        "name": "Built-in Retina Display",
+        "main": true,
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1440,
+          "h": 900
+        },
+        "usable": {
+          "x": 0,
+          "y": 25,
+          "w": 1440,
+          "h": 800
+        }
+      },
+      {
+        "id": "b0d0e0f0-1111-4222-8333-444455556666",
+        "index": 1,
+        "name": "Studio Display",
+        "main": false,
+        "frame": {
+          "x": 1440,
+          "y": 0,
+          "w": 2560,
+          "h": 1440
+        },
+        "usable": {
+          "x": 1440,
+          "y": 25,
+          "w": 2560,
+          "h": 1415
+        }
+      }
+    ],
+    "apps": [
+      {
+        "name": "Safari",
+        "bundleId": "com.apple.Safari",
+        "exe": "C:\\Program Files\\Edge\\msedge.exe",
+        "running": true,
+        "installed": true
+      },
+      {
+        "name": "Mail",
+        "bundleId": "com.apple.mail",
+        "exe": "C:\\Program Files\\Mail\\mail.exe",
+        "running": false,
+        "installed": true
+      },
+      {
+        "name": "Figma",
+        "bundleId": "com.figma.Desktop",
+        "exe": "C:\\Program Files\\Figma\\Figma.exe",
+        "running": false,
+        "installed": true
+      },
+      {
+        "name": "Slack",
+        "bundleId": "com.tinyspeck.slackmacgap",
+        "exe": "C:\\Program Files\\Slack\\slack.exe",
+        "running": false,
+        "installed": false
+      },
+      {
+        "name": "Terminal",
+        "bundleId": "com.apple.Terminal",
+        "exe": "C:\\Windows\\System32\\wt.exe",
+        "running": true,
+        "installed": true
+      }
+    ],
+    "windows": [
+      {
+        "id": 4182,
+        "app": "Safari",
+        "title": "Perch",
+        "frame": {
+          "x": 0,
+          "y": 25,
+          "w": 720,
+          "h": 800
+        }
+      },
+      {
+        "id": 4190,
+        "app": "Terminal",
+        "title": "zsh",
+        "frame": {
+          "x": 1440,
+          "y": 25,
+          "w": 1280,
+          "h": 1415
+        }
+      },
+      {
+        "id": 4201,
+        "app": "Terminal",
+        "title": "build",
+        "frame": {
+          "x": 2720,
+          "y": 25,
+          "w": 1280,
+          "h": 1415
+        }
+      }
+    ],
+    "run": {},
+    "workspaces": [
+      {
+        "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "name": "Morning setup",
+        "createdAt": "2026-10-24T09:00:00Z",
+        "items": [
+          {
+            "id": "A1000000-0000-4000-8000-000000000001",
+            "appName": "Safari",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Safari"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Edge\\msedge.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000002",
+            "appName": "Mail",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.mail"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Mail\\mail.exe"
+            },
+            "titleContains": "Inbox",
+            "display": {
+              "index": 1,
+              "name": "Studio Display"
+            },
+            "frame": {
+              "x": 0.5,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000003",
+            "appName": "Figma",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.figma.Desktop"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Figma\\Figma.exe"
+            },
+            "display": {
+              "index": 2,
+              "name": "Old Monitor"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 1,
+              "h": 1
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000004",
+            "appName": "Terminal",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Terminal"
+            },
+            "windows": {
+              "exe": "C:\\Windows\\System32\\wt.exe"
+            }
+          },
+          {
+            "id": "A1000000-0000-4000-8000-000000000005",
+            "appName": "Slack",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.tinyspeck.slackmacgap"
+            },
+            "windows": {
+              "exe": "C:\\Program Files\\Slack\\slack.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 0.5
+            }
+          }
+        ]
+      },
+      {
+        "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+        "name": "Mornings, quiet",
+        "createdAt": "2026-10-25T09:00:00Z",
+        "items": [
+          {
+            "id": "B2000000-0000-4000-8000-000000000001",
+            "appName": "Terminal",
+            "launchIfClosed": false,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.Terminal"
+            },
+            "windows": {
+              "exe": "C:\\Windows\\System32\\wt.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0.25,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          }
+        ]
+      },
+      {
+        "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+        "name": "Evening",
+        "createdAt": "2026-10-26T18:00:00Z",
+        "items": []
+      },
+      {
+        "id": "7A7A7A7A-0000-4000-8000-000000000003",
+        "name": "Other platform",
+        "createdAt": "2026-10-26T19:00:00Z",
+        "items": [
+          {
+            "id": "C3000000-0000-4000-8000-000000000001",
+            "appName": "Pages",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "mac": {
+              "bundleID": "com.apple.iWork.Pages"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          },
+          {
+            "id": "C3000000-0000-4000-8000-000000000002",
+            "appName": "Notepad",
+            "launchIfClosed": true,
+            "launchTimeoutSeconds": 15,
+            "minimised": false,
+            "windows": {
+              "exe": "C:\\Windows\\notepad.exe"
+            },
+            "display": {
+              "index": 0,
+              "name": "Built-in Retina Display"
+            },
+            "frame": {
+              "x": 0.5,
+              "y": 0,
+              "w": 0.5,
+              "h": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "macros": {
+    "runMode": "instant",
+    "idStart": 1,
+    "bindings": {
+      "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11": 1,
+      "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03": 2
+    },
+    "list": [
+      {
+        "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "name": "Sign off",
+        "mode": "once",
+        "gapMs": 0,
+        "ifRunning": "ignore",
+        "steps": [
+          {
+            "type": "text",
+            "text": "Cheers, Paul"
+          },
+          {
+            "type": "key",
+            "usage": 40,
+            "action": "tap"
+          }
+        ]
+      },
+      {
+        "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+        "name": "Morning setup",
+        "mode": "repeatCount",
+        "repeatCount": 3,
+        "gapMs": 100,
+        "ifRunning": "restart",
+        "steps": [
+          {
+            "type": "key",
+            "usage": 224,
+            "action": "down"
+          },
+          {
+            "type": "key",
+            "usage": 4,
+            "action": "tap"
+          },
+          {
+            "type": "key",
+            "usage": 224,
+            "action": "up"
+          },
+          {
+            "type": "wait",
+            "ms": 100
+          },
+          {
+            "type": "action",
+            "action": {
+              "kind": "launch",
+              "target": "/Applications/Safari.app"
+            }
+          },
+          {
+            "type": "mouse",
+            "button": "left",
+            "action": "click",
+            "count": 2
+          },
+          {
+            "type": "scroll",
+            "x": 0,
+            "y": -3
+          }
+        ]
+      },
+      {
+        "id": "7e0d1b22-9a3c-4f55-b6a1-0c8d2e4f6a03",
+        "name": "Morning loop",
+        "mode": "toggle",
+        "gapMs": 50,
+        "ifRunning": "ignore",
+        "steps": [
+          {
+            "type": "wait",
+            "ms": 500
+          }
+        ]
+      },
+      {
+        "id": "9d4c6e88-1b2a-4c33-a7f0-5e1b3d9c8a04",
+        "name": "Mornings, quiet",
+        "mode": "once",
+        "gapMs": 0,
+        "ifRunning": "ignore",
+        "steps": [
+          {
+            "type": "wait",
+            "ms": 100
+          }
+        ]
+      },
+      {
+        "id": "c1c1c1c1-0000-4000-8000-000000000005",
+        "name": "Odd one",
+        "mode": "once",
+        "gapMs": 0,
+        "ifRunning": "ignore",
+        "steps": [
+          {
+            "type": "hologram",
+            "depth": 3
+          }
+        ]
+      }
+    ],
+    "keyboards": [
+      {
+        "id": "kbd-4f57-4110",
+        "name": "Alice",
+        "vendorId": 20311,
+        "productId": 16656,
+        "macrosRead": true,
+        "macroCount": 4,
+        "macroBufferSize": 1024,
+        "slots": [
+          [
+            {
+              "type": "text",
+              "text": "hunter2"
+            },
+            {
+              "type": "tap",
+              "keycode": 40,
+              "key": "Enter"
+            },
+            {
+              "type": "delay",
+              "ms": 50
+            }
+          ],
+          [
+            {
+              "type": "down",
+              "keycode": 224,
+              "key": "LCtl"
+            },
+            {
+              "type": "tap",
+              "keycode": 6,
+              "key": "C"
+            },
+            {
+              "type": "up",
+              "keycode": 224,
+              "key": "LCtl"
+            }
+          ],
+          [],
+          []
+        ]
+      },
+      {
+        "id": "kbd-3434-0800",
+        "name": "Keychron Q0 Max",
+        "vendorId": 13364,
+        "productId": 2048,
+        "macrosRead": false,
+        "macroCount": null,
+        "macroBufferSize": null,
+        "slots": []
+      }
+    ]
+  },
+  "devices": {
+    "devices": [
+      {
+        "id": "istPro",
+        "name": "IST Pro",
+        "maker": "ELECOM",
+        "family": "trackball",
+        "connected": true,
+        "transport": "usb",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 1390,
+        "productId": 425,
+        "batteryPercent": null,
+        "firmware": "1.04",
+        "pages": [
+          "buttons",
+          "pointer",
+          "effects",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "hidBit",
+            "value": 0,
+            "name": "Main button"
+          },
+          {
+            "kind": "hidBit",
+            "value": 1,
+            "name": "Sub button"
+          },
+          {
+            "kind": "hidBit",
+            "value": 2,
+            "name": "Middle button (wheel click)"
+          },
+          {
+            "kind": "hidBit",
+            "value": 3,
+            "name": "Back"
+          },
+          {
+            "kind": "hidBit",
+            "value": 4,
+            "name": "Forward"
+          },
+          {
+            "kind": "hidBit",
+            "value": 5,
+            "name": "Button 6"
+          },
+          {
+            "kind": "hidBit",
+            "value": 6,
+            "name": "Button 7"
+          },
+          {
+            "kind": "hidBit",
+            "value": 7,
+            "name": "Button 8"
+          },
+          {
+            "kind": "wheel",
+            "value": 0,
+            "name": "Wheel up"
+          },
+          {
+            "kind": "wheel",
+            "value": 1,
+            "name": "Wheel down"
+          },
+          {
+            "kind": "wheel",
+            "value": 2,
+            "name": "Tilt left"
+          },
+          {
+            "kind": "wheel",
+            "value": 3,
+            "name": "Tilt right"
+          }
+        ],
+        "hasOwnSettings": true,
+        "notes": []
+      },
+      {
+        "id": "mxMaster3S",
+        "name": "MX Master 3S",
+        "maker": "Logitech",
+        "family": "mouse",
+        "connected": true,
+        "transport": "bluetooth",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 1133,
+        "productId": 45108,
+        "batteryPercent": 82,
+        "charging": false,
+        "firmware": "RBM21 v1.2",
+        "pages": [
+          "buttons",
+          "pointer",
+          "effects",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "control",
+            "value": 82,
+            "name": "Middle button (wheel click)"
+          },
+          {
+            "kind": "control",
+            "value": 196,
+            "name": "Top button (SmartShift)"
+          },
+          {
+            "kind": "control",
+            "value": 86,
+            "name": "Forward"
+          },
+          {
+            "kind": "control",
+            "value": 83,
+            "name": "Back"
+          },
+          {
+            "kind": "control",
+            "value": 195,
+            "name": "Gesture button (thumb)"
+          },
+          {
+            "kind": "wheel",
+            "value": 0,
+            "name": "Wheel up"
+          },
+          {
+            "kind": "wheel",
+            "value": 1,
+            "name": "Wheel down"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "usb-258a-0033",
+        "name": "Glorious Model D",
+        "maker": "Glorious",
+        "family": "mouse",
+        "connected": false,
+        "transport": null,
+        "registered": true,
+        "builtIn": false,
+        "renamable": true,
+        "forgettable": true,
+        "vendorId": 9610,
+        "productId": 51,
+        "pages": [
+          "buttons",
+          "pointer",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "hidBit",
+            "value": 0,
+            "name": "Left click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 1,
+            "name": "Right click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 2,
+            "name": "Middle click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 3,
+            "name": "Back"
+          },
+          {
+            "kind": "hidBit",
+            "value": 4,
+            "name": "Forward"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": [
+          "Perch knows this mouse from what it reports over USB."
+        ]
+      },
+      {
+        "id": "kbd-4f57-4110",
+        "name": "Velvet",
+        "maker": "Keebio",
+        "family": "keyboard",
+        "connected": true,
+        "transport": "usb",
+        "registered": true,
+        "builtIn": false,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 20311,
+        "productId": 16656,
+        "pages": [
+          "keys"
+        ],
+        "controls": [],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "kbd-feed-0001",
+        "name": "Orbit",
+        "maker": "",
+        "family": "keyboard",
+        "connected": false,
+        "transport": null,
+        "registered": true,
+        "builtIn": false,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 65261,
+        "productId": 1,
+        "pages": [
+          "keys"
+        ],
+        "controls": [],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "trackpad",
+        "name": "Trackpad",
+        "maker": "Apple",
+        "family": "trackpad",
+        "connected": true,
+        "transport": "built-in",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "pages": [
+          "buttons",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "gesture",
+            "value": 2,
+            "name": "Two-finger tap"
+          },
+          {
+            "kind": "gesture",
+            "value": 30,
+            "name": "Three-finger swipe up"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": []
+      }
+    ],
+    "base": [],
+    "profiles": [
+      {
+        "device": "istPro",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 6
+            },
+            "action": {
+              "kind": "system",
+              "systemAction": "missionControl",
+              "preset": "missionControl"
+            },
+            "note": "Mission Control"
+          },
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 4
+            },
+            "action": {
+              "kind": "shortcut",
+              "keyCode": 17,
+              "modifiers": [
+                "control",
+                "option"
+              ],
+              "preset": "shortcut"
+            },
+            "note": "Terminal"
+          },
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 5
+            },
+            "action": {
+              "kind": "launch",
+              "target": "/Applications/Safari.app",
+              "preset": "launch"
+            }
+          },
+          {
+            "trigger": {
+              "kind": "wheel",
+              "value": 0
+            },
+            "action": {
+              "kind": "macro",
+              "target": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+            },
+            "note": "Run a macro"
+          }
+        ]
+      },
+      {
+        "device": "istPro",
+        "app": "com.apple.Safari",
+        "appName": "Safari",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 6
+            },
+            "action": {
+              "kind": "system",
+              "systemAction": "snapLeft",
+              "preset": "snapLeft"
+            },
+            "note": "Snap window to the left half"
+          }
+        ]
+      },
+      {
+        "device": "istPro",
+        "app": "com.google.Chrome",
+        "appName": "Google Chrome",
+        "bindings": []
+      },
+      {
+        "device": "usb-258a-0033",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 3
+            },
+            "action": {
+              "kind": "mouseClick",
+              "button": 3,
+              "preset": "mouseBack"
+            },
+            "note": "Back"
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "name": "Sign off"
+      },
+      {
+        "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+        "name": "Morning setup"
+      }
+    ],
+    "shortcuts": {
+      "ctrl+alt+t": {
+        "keyCode": 17,
+        "modifiers": [
+          "control",
+          "option"
+        ]
+      },
+      "cmd+shift+4": {
+        "keyCode": 21,
+        "modifiers": [
+          "command",
+          "shift"
+        ]
+      }
+    },
+    "appRule": "dotted",
+    "appExample": "com.apple.Safari",
+    "unsupported": {
+      "haptic": "This computer cannot play haptic patterns."
+    },
+    "active": {
+      "app": "com.apple.Safari",
+      "appName": "Safari",
+      "device": "istPro",
+      "paused": false
+    },
+    "keymaps": {
+      "kbd-4f57-4110": {
+        "name": "Velvet",
+        "layers": 2,
+        "rows": 2,
+        "columns": 3,
+        "keys": [
+          [
+            [
+              "Esc",
+              "1",
+              "2"
+            ],
+            [
+              "Tab",
+              "Q",
+              "W"
+            ]
+          ],
+          [
+            [
+              "F1",
+              "F2",
+              "F3"
+            ],
+            [
+              null,
+              "Trns",
+              "Trns"
+            ]
+          ]
+        ]
+      },
+      "kbd-feed-0001": {
+        "notAvailable": "The keymap has not been read from this keyboard yet."
+      }
+    }
+  },
+  "windows": {
+    "pinMode": "liveCopy",
+    "titlesAvailable": true,
+    "front": "w101",
+    "pinned": [
+      "w104"
+    ],
+    "displays": [
+      {
+        "id": "37d8832a-2d66-02ca-b9f7-8f30a301b230",
+        "name": "Built-in Retina Display",
+        "main": true,
+        "scale": 2,
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "w": 1512,
+          "h": 982
+        },
+        "usable": {
+          "x": 0,
+          "y": 25,
+          "w": 1512,
+          "h": 957
+        }
+      },
+      {
+        "id": "5a1f0c9e-7b3d-4e21-8c64-2f9d1b0a7e55",
+        "name": "DELL U2720Q",
+        "main": false,
+        "scale": 1,
+        "frame": {
+          "x": 1512,
+          "y": 0,
+          "w": 2560,
+          "h": 1440
+        },
+        "usable": {
+          "x": 1512,
+          "y": 0,
+          "w": 2560,
+          "h": 1415
+        }
+      }
+    ],
+    "windows": [
+      {
+        "id": "w101",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Perch",
+        "frame": {
+          "x": 0,
+          "y": 25,
+          "w": 900,
+          "h": 700
+        }
+      },
+      {
+        "id": "w102",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Docs - Reference",
+        "frame": {
+          "x": 100,
+          "y": 100,
+          "w": 800,
+          "h": 600
+        }
+      },
+      {
+        "id": "w103",
+        "app": {
+          "name": "Terminal",
+          "bundleId": "com.apple.Terminal",
+          "pid": 412
+        },
+        "title": "zsh",
+        "frame": {
+          "x": 1612,
+          "y": 100,
+          "w": 1000,
+          "h": 700
+        }
+      },
+      {
+        "id": "w104",
+        "app": {
+          "name": "Notes",
+          "bundleId": "com.apple.Notes",
+          "pid": 530
+        },
+        "title": "Shopping",
+        "frame": {
+          "x": 1600,
+          "y": 200,
+          "w": 600,
+          "h": 500
+        }
+      },
+      {
+        "id": "w105",
+        "app": {
+          "name": "Mail",
+          "bundleId": "com.apple.mail",
+          "pid": 640
+        },
+        "title": "Inbox",
+        "frame": {
+          "x": 50,
+          "y": 50,
+          "w": 700,
+          "h": 500
+        },
+        "minimised": true
+      },
+      {
+        "id": "w106",
+        "app": {
+          "name": "Safari",
+          "bundleId": "com.apple.Safari",
+          "pid": 911
+        },
+        "title": "Palette",
+        "frame": {
+          "x": 300,
+          "y": 300,
+          "w": 200,
+          "h": 150
+        },
+        "ordinary": false,
+        "layer": 3
+      },
+      {
+        "id": "w107",
+        "app": {
+          "name": "Installer",
+          "bundleId": "com.example.Installer",
+          "pid": 777
+        },
+        "title": "Install Perch",
+        "frame": {
+          "x": 1700,
+          "y": 900,
+          "w": 500,
+          "h": 400
+        },
+        "canMove": false,
+        "canResize": false
+      },
+      {
+        "id": "w108",
+        "app": {
+          "name": "TextEdit",
+          "bundleId": "com.apple.TextEdit",
+          "pid": 901
+        },
+        "title": "Untitled",
+        "frame": {
+          "x": 2400,
+          "y": 300,
+          "w": 640,
+          "h": 480
+        }
+      }
+    ]
+  },
+  "extras": {
+    "unavailable": {},
+    "keepAwake": {
+      "status": {
+        "on": true,
+        "mode": "schedule",
+        "reason": "by schedule",
+        "endsAt": "2026-10-27T17:00:00+11:00",
+        "defaultMinutes": null
+      },
+      "schedules": [
+        {
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "from": "09:00",
+          "to": "17:00",
+          "enabled": true
+        },
+        {
+          "days": [
+            "saturday",
+            "sunday"
+          ],
+          "from": "10:00",
+          "to": "12:30",
+          "enabled": false
+        }
+      ]
+    },
+    "backup": {
+      "settings": {
+        "path": "/test/backups",
+        "isDefault": false,
+        "exists": true,
+        "automatic": true,
+        "keep": 14,
+        "includeMacros": false,
+        "hasSavedPassphrase": false
+      },
+      "files": [
+        {
+          "name": "Perch 2026-10-26 Pauls Mac (auto).perch",
+          "date": "2026-10-26T03:00:00+11:00",
+          "size": 2048,
+          "automatic": true
+        },
+        {
+          "name": "Perch 2026-10-25 Pauls Mac.perch",
+          "date": "2026-10-25T18:30:00+11:00",
+          "size": 1990,
+          "automatic": false
+        },
+        {
+          "name": "Perch 2026-10-20 Pauls Mac.perch",
+          "date": "2026-10-20T08:00:00+11:00",
+          "size": 1800,
+          "automatic": false
+        }
+      ],
+      "inspections": {
+        "Perch 2026-10-26 Pauls Mac (auto).perch": {
+          "createdAt": "2026-10-26T03:00:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.8",
+          "itemCount": 9,
+          "macros": "none",
+          "changes": [
+            {
+              "item": "Shared settings",
+              "kind": "changed",
+              "details": [
+                "Effects: ring size 48 to 64"
+              ]
+            },
+            {
+              "item": "ELECOM ISTPRO",
+              "kind": "added",
+              "details": []
+            }
+          ]
+        },
+        "Perch 2026-10-25 Pauls Mac.perch": {
+          "createdAt": "2026-10-25T18:30:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.7",
+          "itemCount": 8,
+          "macros": "sealed-needs-passphrase",
+          "changes": []
+        },
+        "Perch 2026-10-20 Pauls Mac.perch": {
+          "createdAt": "2026-10-20T08:00:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.2",
+          "itemCount": 7,
+          "macros": "sealed-openable",
+          "changes": [
+            {
+              "item": "Shared settings",
+              "kind": "changed",
+              "details": [
+                "Scroll: smooth on to off"
+              ]
+            }
+          ]
+        }
+      },
+      "create": {
+        "file": {
+          "name": "Perch 2026-10-27 Pauls Mac.perch",
+          "date": "2026-10-27T09:00:00+11:00",
+          "size": 2100
+        },
+        "notes": []
+      },
+      "restore": {
+        "safetyCopy": "/test/safety/config-before-restore-20261027-090000.json",
+        "settingsChanged": true,
+        "names": 0,
+        "keyboardsWaiting": [
+          "kbd-3434-0123"
+        ],
+        "macros": "none",
+        "notes": []
+      }
+    },
+    "sync": {
+      "status": {
+        "enabled": true,
+        "configured": true,
+        "state": "idle",
+        "lastSynced": "2026-10-27T08:45:00+11:00",
+        "detail": "Up to date",
+        "conflicts": 0,
+        "host": "dav.example.com"
+      },
+      "after": {
+        "enabled": true,
+        "configured": true,
+        "state": "idle",
+        "lastSynced": "2026-10-27T09:00:00+11:00",
+        "detail": "Up to date",
+        "conflicts": 0,
+        "host": "dav.example.com"
+      }
+    },
+    "history": {
+      "devices": [
+        {
+          "id": "istPro",
+          "name": "ELECOM ISTPRO",
+          "kind": "mouse",
+          "count": 2,
+          "latest": "2026-10-27T08:30:00+11:00"
+        },
+        {
+          "id": "kbd-3434-0123",
+          "name": "Keychron Q1",
+          "kind": "keyboard",
+          "count": 1,
+          "latest": "2026-10-26T20:00:00+11:00"
+        },
+        {
+          "id": "mxMaster3S",
+          "name": "MX Master 3S",
+          "kind": "mouse",
+          "count": 0
+        }
+      ],
+      "snapshots": {
+        "istPro": [
+          {
+            "id": "snap-1",
+            "date": "2026-10-27T08:30:00+11:00",
+            "reason": "afterChange"
+          },
+          {
+            "id": "snap-0",
+            "date": "2026-10-26T09:00:00+11:00",
+            "reason": "manual",
+            "note": "Before the demo"
+          }
+        ],
+        "kbd-3434-0123": [
+          {
+            "id": "kb-1",
+            "date": "2026-10-26T20:00:00+11:00",
+            "reason": "connected"
+          }
+        ]
+      },
+      "compare": {
+        "istPro/snap-1": {
+          "changes": [
+            "Button 4: Snap Left to Snap Right"
+          ],
+          "restorable": true
+        },
+        "istPro/snap-0": {
+          "changes": [
+            "DPI: 1600 to 800",
+            "Button 4: Snap Left to Snap Right"
+          ],
+          "restorable": true
+        },
+        "kbd-3434-0123/kb-1": {
+          "changes": [
+            "Layer 1: key 3 changed"
+          ],
+          "restorable": false,
+          "restoreNote": "Plug the keyboard in by cable first: it has to be connected to be restored."
+        }
+      },
+      "save": {
+        "date": "2026-10-27T09:00:00+11:00"
+      },
+      "restore": {
+        "changed": 2,
+        "remaining": [],
+        "notes": [
+          "Perch applies these to the device as it connects, and now."
+        ]
+      }
+    },
+    "health": [
+      {
+        "id": "mxMaster3S",
+        "name": "MX Master 3S",
+        "connected": true,
+        "batteryPercent": 62,
+        "charging": false,
+        "readings": 120,
+        "since": "2026-10-01T00:00:00+11:00",
+        "lastReading": "2026-10-27T08:55:00+11:00",
+        "hoursLeft": 300.0
+      },
+      {
+        "id": "kbd-3434-0123",
+        "name": "Keychron Q1",
+        "connected": true,
+        "keyUse": {
+          "counting": true,
+          "days": 9,
+          "presses": 48210,
+          "suspectedDoubleTypes": 7
+        }
+      },
+      {
+        "id": "istPro",
+        "name": "ELECOM ISTPRO",
+        "connected": true
+      },
+      {
+        "id": "kbd-0000-0001",
+        "name": "Old board",
+        "connected": false,
+        "keyUse": {
+          "counting": false
+        }
+      }
+    ],
+    "mirror": {
+      "cameras": [
+        {
+          "id": "cam-b",
+          "name": "FaceTime HD Camera"
+        },
+        {
+          "id": "cam-a",
+          "name": "Studio Display Camera"
+        }
+      ],
+      "selected": "cam-a",
+      "permission": "granted"
+    },
+    "break": {
+      "phase": "running",
+      "secondsLeft": 300
+    },
+    "home": {
+      "quickActions": [
+        "keep-awake",
+        "focus-dim",
+        "workspace:3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "zzz-from-windows"
+      ],
+      "workspaces": [
+        {
+          "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+          "name": "Morning setup"
+        },
+        {
+          "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+          "name": "Evening"
+        }
+      ]
+    }
+  },
+  "diagnostics": {
+    "tokenFile": {
+      "path": "/test/automation.token",
+      "exists": true,
+      "ownerOnly": true,
+      "matchesRunning": true
+    },
+    "inputEngineRunning": true,
+    "deviceAccessProblems": [],
+    "displays": [
+      {
+        "index": 1,
+        "name": "Built-in",
+        "x": 0,
+        "y": 0,
+        "width": 1512,
+        "height": 982
+      },
+      {
+        "index": 2,
+        "name": "Studio Display",
+        "x": 1512,
+        "y": 0,
+        "width": 2560,
+        "height": 1440
+      }
+    ],
+    "syncReachability": {
+      "state": "reachable",
+      "host": "dav.example.com"
+    },
+    "backupFolder": {
+      "automatic": true,
+      "path": "/test/backups",
+      "exists": true,
+      "writable": true
+    },
+    "disk": {
+      "logPath": "/test/app.log",
+      "logBytes": 2500000,
+      "freeBytes": 120000000000
+    },
+    "log": {
+      "path": "/test/app.log",
+      "lines": [
+        "2026-10-27T08:00:00.000+11:00 Perch started",
+        "2026-10-27T08:00:01.000+11:00 sync: connected to https://paul:hunter2@dav.example.com/perch?token=abc123def456 for the first time",
+        "2026-10-27T08:00:02.000+11:00 automation: Authorization: Bearer abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        "2026-10-27T08:00:03.000+11:00 keep awake on by schedule until 2026-10-27T17:00:00+11:00",
+        "2026-10-27T08:00:04.000+11:00 sync: password=hunter2 saved",
+        "2026-10-27T08:00:05.000+11:00 backup: wrote Perch 2026-10-27 Pauls Mac.perch (2100 bytes)",
+        "2026-10-27T08:00:06.000+11:00 hid: could not open ELECOM ISTPRO (kIOReturnNotPermitted)"
+      ]
+    }
+  }
+}

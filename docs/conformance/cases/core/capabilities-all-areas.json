@@ -1,0 +1,96 @@
+{
+  "id": "capabilities-all-areas",
+  "kind": "router",
+  "area": "core",
+  "description": "With every area built, /v2/capabilities lists all eight as available and the features of each, the same on both platforms",
+  "host": "all",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "core": {
+                "available": true
+              },
+              "settings": {
+                "available": true
+              },
+              "workspaces": {
+                "available": true
+              },
+              "macros": {
+                "available": true
+              },
+              "devices": {
+                "available": true
+              },
+              "windows": {
+                "available": true
+              },
+              "diagnostics": {
+                "available": true
+              },
+              "extras": {
+                "available": true
+              }
+            },
+            "features": {
+              "profileSwitching": {
+                "available": false,
+                "reason": "$string"
+              },
+              "profileRemove": {
+                "available": true
+              },
+              "keyboardKeymap": {
+                "available": true
+              },
+              "keyboardKeyWrite": {
+                "available": false,
+                "reason": "$string"
+              },
+              "extras.keepAwake": {
+                "available": true
+              },
+              "extras.backup": {
+                "available": true
+              },
+              "extras.sync": {
+                "available": true
+              },
+              "extras.history": {
+                "available": true
+              },
+              "extras.health": {
+                "available": true
+              },
+              "extras.home": {
+                "available": true
+              },
+              "extras.mirror": {
+                "available": true
+              },
+              "extras.breakTimer": {
+                "available": true
+              },
+              "jobs": {
+                "available": true
+              },
+              "events": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

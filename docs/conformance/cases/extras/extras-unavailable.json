@@ -1,0 +1,96 @@
+{
+  "id": "extras-unavailable",
+  "kind": "router",
+  "area": "extras",
+  "description": "A feature this platform lacks answers unsupported-on-platform and capabilities says why",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "unavailable": {
+        "history": "History is not built on this platform."
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "extras": {
+                "available": true
+              }
+            },
+            "features": {
+              "extras.keepAwake": {
+                "available": true
+              },
+              "extras.history": {
+                "available": false,
+                "reason": "History is not built on this platform."
+              },
+              "extras.mirror": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "history",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history"
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "extras.history",
+              "platform": "mac",
+              "reason": "History is not built on this platform."
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore?confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform"
+          }
+        }
+      }
+    },
+    {
+      "name": "keep awake still works",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

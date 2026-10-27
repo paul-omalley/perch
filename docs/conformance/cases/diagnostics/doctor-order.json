@@ -1,0 +1,83 @@
+{
+  "id": "doctor-order",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "The whole doctor list: the server checks, then the checks that read facts from the app, in one order that is the same on both platforms",
+  "host": "all",
+  "steps": [
+    {
+      "name": "every check, in order",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "checks": [
+              {
+                "id": "automation.switches"
+              },
+              {
+                "id": "perm.accessibility"
+              },
+              {
+                "id": "perm.inputMonitoring"
+              },
+              {
+                "id": "perm.screenRecording"
+              },
+              {
+                "id": "win.elevation"
+              },
+              {
+                "id": "win.logiOptions"
+              },
+              {
+                "id": "win.mouseAssistant"
+              },
+              {
+                "id": "config.valid"
+              },
+              {
+                "id": "display.count"
+              },
+              {
+                "id": "device.connected"
+              },
+              {
+                "id": "settings.registry"
+              },
+              {
+                "id": "config.staleAutomationFile"
+              },
+              {
+                "id": "token.file"
+              },
+              {
+                "id": "engine.eventTap"
+              },
+              {
+                "id": "device.access"
+              },
+              {
+                "id": "display.layout"
+              },
+              {
+                "id": "sync.reachable"
+              },
+              {
+                "id": "backup.folder"
+              },
+              {
+                "id": "disk.logs"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

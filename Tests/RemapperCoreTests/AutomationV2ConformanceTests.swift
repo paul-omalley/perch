@@ -54,6 +54,7 @@ enum Conformance {
         if let p = fx["permissions"]?.asObject { host.permissionMap = p.compactMapValues { $0.asString.flatMap { PermissionState(rawValue: $0) } } }
         host.configProblemList = fx["configProblems"]?.asArray?.compactMap(\.asString)
         host.configPathValue = fx["configPath"]?.asString
+        host.diagnosticsFixture = fx["diagnostics"]
         if let n = fx["displayCount"]?.asInt { host.displayCountValue = n }
         if let n = fx["deviceCount"]?.asInt { host.deviceCountValue = n }
         for (cmd, r) in fx["commandResults"]?.asObject ?? [:] {
@@ -66,7 +67,7 @@ enum Conformance {
         for (kind, list) in fx["refs"]?.asObject ?? [:] { refs[kind] = (list.asArray ?? []).map { RefCandidate(id: $0["id"]?.asString ?? "", name: $0["name"]?.asString ?? "") } }
         let rig = TestRig(host: host, withTestModule: fx["testModule"]?.asBool ?? true, refs: refs, revisionStart: fx["revisionStart"]?.asInt ?? 41,
                           epoch: fx["revisionEpoch"]?.asString ?? "c41e9a02", ringSize: fx["eventsRetained"]?.asInt ?? 500,
-                          windowsHost: fx["windows"].map { FakeWindowsHost(fixture: $0) }, macros: fx["macros"].map { FakeMacrosHost(fixture: $0) }, settings: fx["settings"], workspaces: fx["workspaces"])
+                          windowsHost: fx["windows"].map { FakeWindowsHost(fixture: $0) }, macros: fx["macros"].map { FakeMacrosHost(fixture: $0) }, settings: fx["settings"], workspaces: fx["workspaces"], devices: fx["devices"].map { FakeDevicesHost(fixture: $0) }, extras: fx["extras"].map { FakeExtrasHost(fixture: $0) })
         if let limit = fx["bodyLimit"]?.asInt { rig.router.bodyLimit = limit }
         if let limit = fx["v1BodyLimit"]?.asInt { rig.v1.bodyLimit = limit }
 

@@ -1,0 +1,30 @@
+perch device show: Show a device and its controls
+
+Usage:
+  perch device show [options] <ref>
+
+Prints everything Perch knows about one device: maker, family, connection,
+battery and firmware where the device says them, the pages that apply, its
+controls (each with its trigger id, name and hardware id, and the binding on it
+for all apps), its app profiles, and where its settings are.
+
+Arguments:
+  <ref>  The device's id (perch device list) or its name
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch device show istPro
+      The IST Pro and its buttons
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

@@ -1,0 +1,86 @@
+{
+  "id": "extras-home",
+  "kind": "router",
+  "area": "extras",
+  "description": "Home quick actions: what is stored, what is shown, what can be chosen",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/home/quick-actions"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "ids": [
+              "keep-awake",
+              "focus-dim",
+              "workspace:3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+              "zzz-from-windows"
+            ],
+            "items": [
+              {
+                "id": "keep-awake",
+                "title": "Keep Awake",
+                "kind": "toggle",
+                "shown": true
+              },
+              {
+                "id": "focus-dim",
+                "title": "Focus Dim",
+                "kind": "toggle",
+                "shown": true
+              },
+              {
+                "id": "workspace:3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                "title": "Morning setup",
+                "kind": "act",
+                "shown": true
+              }
+            ],
+            "available": [
+              "$prefix",
+              {
+                "id": "keep-awake",
+                "inUse": true
+              },
+              {
+                "id": "focus-dim",
+                "inUse": true
+              },
+              {
+                "id": "hide-desktop",
+                "inUse": false
+              }
+            ],
+            "default": [
+              "keep-awake",
+              "focus-dim",
+              "hide-desktop",
+              "mirror",
+              "keystrokes",
+              "cursor-ring",
+              "cursor-wrap",
+              "auto-hide-cursor"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/home/quick-actions",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

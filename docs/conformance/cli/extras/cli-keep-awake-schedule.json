@@ -1,0 +1,290 @@
+{
+  "id": "cli-keep-awake-schedule",
+  "kind": "cli",
+  "area": "extras",
+  "description": "schedule add sends the words as text; remove names the schedule; enable and disable send the hidden option",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "add in words",
+      "argv": [
+        "keep-awake",
+        "schedule",
+        "add",
+        "weekdays",
+        "09:00",
+        "to",
+        "17:00"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/keep-awake/schedules",
+            "reply": {
+              "status": 201,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Added Weekdays 09:00 to 17:00",
+                  "count": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "text": "weekdays 09:00 to 17:00"
+            }
+          }
+        ],
+        "stdout": "Added Weekdays 09:00 to 17:00\n"
+      }
+    },
+    {
+      "name": "add with options",
+      "argv": [
+        "keep-awake",
+        "schedule",
+        "add",
+        "--days",
+        "sat,sun",
+        "--from",
+        "10:00",
+        "--to",
+        "12:30"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/keep-awake/schedules",
+            "reply": {
+              "status": 201,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Added Weekends 10:00 to 12:30",
+                  "count": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "days": "sat,sun",
+              "from": "10:00",
+              "to": "12:30"
+            }
+          }
+        ],
+        "stdout": "Added Weekends 10:00 to 12:30\n"
+      }
+    },
+    {
+      "name": "disable",
+      "argv": [
+        "keep-awake",
+        "schedule",
+        "disable",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PATCH",
+            "path": "/v2/keep-awake/schedules/2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Updated Weekends 10:00 to 12:30"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "enabled": false
+            }
+          }
+        ],
+        "stdout": "Updated Weekends 10:00 to 12:30\n"
+      }
+    },
+    {
+      "name": "enable",
+      "argv": [
+        "keep-awake",
+        "schedule",
+        "enable",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PATCH",
+            "path": "/v2/keep-awake/schedules/2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Updated Weekends 10:00 to 12:30"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "enabled": true
+            }
+          }
+        ],
+        "stdout": "Updated Weekends 10:00 to 12:30\n"
+      }
+    },
+    {
+      "name": "no such schedule",
+      "argv": [
+        "keep-awake",
+        "schedule",
+        "remove",
+        "9"
+      ],
+      "expect": {
+        "exit": 8,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/keep-awake/schedules/9",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "There is no schedule \"9\". There are 2: 1 to 2.",
+                  "hint": "perch keep-awake schedule list shows the numbers.",
+                  "details": {
+                    "kind": "schedule",
+                    "ref": "9"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: There is no schedule \"9\". There are 2: 1 to 2.\nhint: perch keep-awake schedule list shows the numbers.\n"
+      }
+    }
+  ]
+}

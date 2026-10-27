@@ -40,6 +40,14 @@ extension CliRunner {
     /// failed, so the output has one shape (docs/cli-api-v2.md section 11.1). The Windows tool prints the same text.
     func doctorCommand(_ inv: CliInvocation) -> Int32 {
         let strict = inv.options["strict"]?.asBool ?? false
+        let wanted = (inv.options["check"]?.asString ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        // --fix: the one safe, reversible fix. An automation.json whose Perch has gone is removed (Perch writes it again when it starts), with the token file beside it.
+        var fixed: [String] = []
+        if inv.options["fix"]?.asBool == true, case .stale(let d) = discover() {
+            let token = ((d.path as NSString).deletingLastPathComponent as NSString).appendingPathComponent("automation.token")
+            if env.removeFile(d.path) { fixed.append("Removed \(d.path), left over from a Perch that has quit.") }
+            if env.removeFile(token) { fixed.append("Removed \(token).") }
+        }
         var checks: [JSONValue] = []
         func add(_ id: String, _ status: String, _ title: String, _ message: String? = nil, hint: String? = nil, openPane: String? = nil) {
             var o: [String: JSONValue] = ["id": .string(id), "status": .string(status), "title": .string(title), "origin": "cli"]
@@ -53,15 +61,26 @@ extension CliRunner {
             checks.append(.object(o))
         }
         func finish(connected: Bool) -> Int32 {
+            if !wanted.isEmpty {
+                let matching = checks.filter { c in let id = c["id"]?.asString ?? ""; return wanted.contains { id == $0 || id.hasPrefix($0 + ".") } }
+                if let unknown = wanted.first(where: { w in !checks.contains { c in let id = c["id"]?.asString ?? ""; return id == w || id.hasPrefix(w + ".") } }) {
+                    let ids = checks.compactMap { $0["id"]?.asString }.joined(separator: ", ")
+                    return failExit("There is no check called \"\(unknown)\".", 2, hint: "The checks are: \(ids)." + (connected ? "" : " Perch's own checks are listed only when Perch is running."))
+                }
+                checks = matching
+            }
             let count = { (s: String) in checks.filter { $0["status"]?.asString == s }.count }
             let healthy = count("fail") == 0
             let summary: JSONValue = ["pass": .num(count("pass")), "warn": .num(count("warn")), "fail": .num(count("fail")), "skip": .num(count("skip"))]
             if globals.json || globals.envelope {
-                out(JSONValue.object(["healthy": .bool(healthy), "summary": summary, "checks": .array(checks)]).prettyText)
+                var report: [String: JSONValue] = ["healthy": .bool(healthy), "summary": summary, "checks": .array(checks)]
+                if !fixed.isEmpty { report["fixed"] = .array(fixed.map { .string($0) }) }
+                out(JSONValue.object(report).prettyText)
             } else {
+                for f in fixed { out("Fixed: \(f)") }
                 out(CliRender.doctor(checks: checks, summary: summary))
             }
-            if !connected { return 3 }
+            if !connected && (wanted.isEmpty || checks.contains { $0["origin"]?.asString != "cli" }) { return 3 }
             if !healthy || (strict && count("warn") > 0) { return 1 }
             return 0
         }

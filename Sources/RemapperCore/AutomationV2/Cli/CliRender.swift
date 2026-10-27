@@ -189,9 +189,14 @@ public enum CliRender {
             body = s
         case "device.connected", "device.disconnected":
             body = "\(type == "device.connected" ? "connected" : "disconnected"): \(scalar(data["device"]?["name"])) (\(scalar(data["device"]?["id"])))"
+        case "binding.changed": body = "\(scalar(data["action"])): \(scalar(data["id"]))"
+        case "device.changed": body = "\(scalar(data["action"])): \(scalar(data["device"]?["name"])) (\(scalar(data["device"]?["id"])))"
         case "display.changed": body = "\(scalar(data["count"])) displays"
         case "workspace.changed", "macro.changed": body = "\(scalar(data["action"])): \(data["name"]?.asString ?? scalar(data["id"]))"
         case "setting.changed": body = "keys: \((data["keys"]?.asArray ?? []).map { scalar($0) }.joined(separator: ", ")) (\(scalar(data["source"])))"
+        case "home.changed": body = "\((data["ids"]?.asArray ?? []).count) quick actions (\(scalar(data["source"])))"
+        case "sync.changed": body = scalar(data["state"]) + (data["detail"]?.asString.map { " (\($0))" } ?? "")
+        case "backup.created": body = "\(scalar(data["name"])) (\(scalar(data["size"])) bytes)"
         default: body = data.jsonText
         }
         return "\(time) \(padded(type, 18)) \(body)"

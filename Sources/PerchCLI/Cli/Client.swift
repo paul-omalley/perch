@@ -100,6 +100,7 @@ final class RealCliEnvironment: CliEnvironment {
     func readFile(_ path: String) -> Data? { try? Data(contentsOf: URL(fileURLWithPath: path)) }
     func readStdin() -> Data { FileHandle.standardInput.readDataToEndOfFile() }
     func writeFile(_ path: String, _ data: Data) -> Bool { (try? data.write(to: URL(fileURLWithPath: path))) != nil }
+    func removeFile(_ path: String) -> Bool { (try? FileManager.default.removeItem(atPath: path)) != nil || !FileManager.default.fileExists(atPath: path) }
 }
 
 /// Splits a streamed response into lines and hands them over until the caller says stop.

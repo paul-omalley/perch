@@ -1,0 +1,53 @@
+perch binding add: Bind a control to an action
+
+Usage:
+  perch binding add [options] --device <ref> --trigger <text> --action <text>
+
+Adds a binding, as the Buttons page does when you choose an action for a
+control. A control that already has a binding here is refused: use binding set.
+Actions that run commands or type text (launch, shell, text) and shortcuts are
+guarded because they run things. Hardware is never written.
+
+[guarded]
+
+Options:
+      --device <ref>     The device
+      --app <text>       Only in this app (a profile is made for it if there is
+                         none)
+      --trigger <text>   The control: hidBit-6, wheel-up, control-0x53 (see
+                         perch device controls)
+      --action <text>    An action: a catalogue id (snapLeft),
+                         shortcut:ctrl+alt+t, macro:<name or id>,
+                         launch:<target>, shell:<command>, text:<text>,
+                         effects:hold, none, passthrough, or a JSON action such
+                         as {"kind":"gesture","actions":{...}}
+      --note <text>      A note to keep with it (the action's name when left
+                         out)
+      --app-name <text>  A name to show for the app
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch binding add --device istPro --trigger hidBit-6 --action missionControl
+      A catalogue action
+  perch binding add --device istPro --app com.apple.Safari \
+    --trigger hidBit-5 --action shortcut:cmd+t
+      A shortcut, only in Safari
+  perch binding add --device mxMaster3S --trigger control-0x53 \
+    --action "macro:Sign off"
+      Play a macro
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

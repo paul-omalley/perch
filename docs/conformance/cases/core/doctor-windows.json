@@ -32,9 +32,10 @@
               "pass": 8,
               "warn": 1,
               "fail": 0,
-              "skip": 3
+              "skip": 10
             },
             "checks": [
+              "$prefix",
               {
                 "id": "automation.switches",
                 "status": "pass",

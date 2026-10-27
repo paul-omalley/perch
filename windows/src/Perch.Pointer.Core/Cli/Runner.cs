@@ -19,6 +19,15 @@ public sealed partial class CliRun
     private ParsedCommand parsed = null!;
     private GlobalFlags flags => parsed.Flags;
     private CliClient client = null!;
+    /// <summary>What <c>doctor --fix</c> did, one sentence each.</summary>
+    private readonly List<string> fixedSteps = new();
+
+    /// <summary>Remove a file; true when it is gone afterwards (also when it was never there).</summary>
+    private static bool RemoveFileForReal(string path)
+    {
+        try { File.Delete(path); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return !File.Exists(path);
+    }
 
     public CliRun(TextWriter output, TextWriter error, AutomationCliOptions options, HttpMessageHandler? handler, CancellationToken ct, CliTable? table = null)
     {
@@ -86,6 +95,15 @@ public sealed partial class CliRun
 
         client = new CliClient(http, options, flags);
         var connected = await client.ConnectAsync(flags.Launch, ct).ConfigureAwait(false);
+        if (cmd.Name == "doctor" && parsed.Options.TryGetValue("fix", out var fixFlag) && fixFlag?.GetValue<bool>() == true && connected.Stage == "process" && connected.DiscoveryFile is { } stale)
+        {
+            // --fix: the one safe, reversible fix. An automation.json whose Perch has gone is removed (Perch writes it again when it starts), with the token file beside it.
+            var remove = options.RemoveFile ?? RemoveFileForReal;
+            var token = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(stale) ?? "", AutomationFiles.TokenName);
+            if (remove(stale)) fixedSteps.Add($"Removed {stale}, left over from a Perch that has quit.");
+            if (remove(token)) fixedSteps.Add($"Removed {token}.");
+            connected = await client.ConnectAsync(flags.Launch, ct).ConfigureAwait(false);
+        }
         if (connected.Link == null)
         {
             if (cmd.Name == "doctor") return await Doctor(connected).ConfigureAwait(false);

@@ -1,0 +1,76 @@
+{
+  "id": "cli-home-set",
+  "kind": "cli",
+  "area": "extras",
+  "description": "home set splits the list on commas",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "set",
+      "argv": [
+        "home",
+        "set",
+        "--actions",
+        "keep-awake,mirror"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PUT",
+            "path": "/v2/home/quick-actions",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Set the Home quick actions"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "ids": [
+                "keep-awake",
+                "mirror"
+              ]
+            }
+          }
+        ],
+        "stdout": "Set the Home quick actions\n"
+      }
+    },
+    {
+      "name": "needs the list",
+      "argv": [
+        "home",
+        "set"
+      ],
+      "expect": {
+        "exit": 2,
+        "calls": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,237 @@
+{
+  "id": "cli-profile",
+  "kind": "cli",
+  "area": "devices",
+  "description": "profile list prints a table, add and remove send the app, active is read only",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "list",
+      "argv": [
+        "profile",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/profiles",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "istPro~com.apple.Safari",
+                      "deviceName": "IST Pro",
+                      "app": "com.apple.Safari",
+                      "appName": "Safari",
+                      "bindingCount": 1
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)^ID +DEVICE +APP +NAME +BINDINGS.*istPro~com.apple.Safari +IST Pro +com.apple.Safari +Safari +1"
+      }
+    },
+    {
+      "name": "add",
+      "argv": [
+        "profile",
+        "add",
+        "--app",
+        "com.apple.Notes",
+        "--device",
+        "istPro",
+        "--name",
+        "Notes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/profiles",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "created": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "app": "com.apple.Notes",
+              "device": "istPro",
+              "appName": "Notes"
+            }
+          }
+        ],
+        "stdout": "$regex:created: +true"
+      }
+    },
+    {
+      "name": "remove needs --yes",
+      "argv": [
+        "profile",
+        "remove",
+        "com.apple.Safari"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/profiles/com.apple.Safari",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Removes the profile for Safari on 1 device, with 1 binding.",
+                  "details": {
+                    "effects": [
+                      "Removes the profile for Safari on 1 device, with 1 binding."
+                    ],
+                    "plan": {}
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)^perch: Removes the profile for Safari.*--yes"
+      }
+    },
+    {
+      "name": "active",
+      "argv": [
+        "profile",
+        "active",
+        "--app",
+        "com.apple.Notes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/profiles:active?app=com.apple.Notes",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "device": "istPro",
+                  "app": "com.apple.Notes",
+                  "reason": "Nothing is bound.",
+                  "switching": {
+                    "available": false,
+                    "reason": "Profiles are chosen by device and front app, automatically: there is no profile to switch to."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:reason: +Nothing is bound"
+      }
+    }
+  ]
+}

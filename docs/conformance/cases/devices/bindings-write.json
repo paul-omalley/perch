@@ -1,0 +1,692 @@
+{
+  "id": "bindings-write",
+  "kind": "router",
+  "area": "devices",
+  "description": "Add, set, move and remove, with the checks, the events and the Undo offer",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "add a catalogue action",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-7",
+          "action": {
+            "kind": "catalogue",
+            "id": "snapRight"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-7",
+            "order": 5,
+            "action": {
+              "kind": "catalogue",
+              "id": "snapRight",
+              "title": "Snap window to the right half"
+            },
+            "note": "Snap window to the right half",
+            "valid": true
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "create",
+              "id": "istPro~~hidBit-7",
+              "device": "istPro",
+              "source": "api"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "already bound",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-7",
+          "action": {
+            "kind": "none"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "trigger",
+                  "code": "already-bound"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a control the device lacks",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "usb-258a-0033",
+          "trigger": "hidBit-9",
+          "action": {
+            "kind": "none"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "trigger",
+                  "code": "unknown-control"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut as text, in an app",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "app": "com.apple.Safari",
+          "trigger": "hidBit-4",
+          "action": {
+            "kind": "shortcut",
+            "shortcut": "ctrl+alt+t"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~com.apple.Safari~hidBit-4",
+            "scope": {
+              "device": "istPro",
+              "app": "com.apple.Safari",
+              "appName": "Safari"
+            },
+            "action": {
+              "kind": "shortcut",
+              "shortcut": "ctrl+alt+t"
+            },
+            "note": "Shortcut ctrl+alt+t"
+          }
+        }
+      }
+    },
+    {
+      "name": "a macro by name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "mx",
+          "trigger": "control-0x52",
+          "action": {
+            "kind": "macro",
+            "target": "morning"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "mxMaster3S~~control-0x52",
+            "action": {
+              "kind": "macro",
+              "target": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+              "macro": "Morning setup"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a macro that is not there",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "mxMaster3S",
+          "trigger": "control-0x53",
+          "action": {
+            "kind": "macro",
+            "target": "nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "action.target",
+                  "code": "not-found"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an app of the other platform",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "app": "chrome.exe",
+          "trigger": "hidBit-3",
+          "action": {
+            "kind": "none"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "app",
+                  "code": "not-an-app-here"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown action kind",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-3",
+          "action": {
+            "kind": "fly"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "action.kind",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an action this computer cannot run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-3",
+          "action": {
+            "kind": "haptic",
+            "waveform": 17
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "action",
+                  "code": "not-supported-here"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a gesture with actions inside",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-2",
+          "action": {
+            "kind": "gesture",
+            "threshold": 120,
+            "actions": {
+              "left": {
+                "kind": "catalogue",
+                "id": "snapLeft"
+              },
+              "right": {
+                "kind": "none"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-2",
+            "action": {
+              "kind": "gesture",
+              "threshold": 120,
+              "freezePointer": true,
+              "showFeedback": true,
+              "actions": {
+                "left": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              },
+              "title": "Gesture button, 1 action"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a macro inside a press is refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-3",
+          "action": {
+            "kind": "press",
+            "actions": {
+              "long": {
+                "kind": "macro",
+                "target": "Sign off"
+              }
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "action.actions.long.kind",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings?dryRun=true",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-3",
+          "action": {
+            "kind": "catalogue",
+            "id": "leftClick"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-3",
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "set the action",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/bindings/istPro~~hidBit-7",
+        "body": {
+          "action": {
+            "kind": "catalogue",
+            "id": "maximise"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-7",
+            "previousId": "istPro~~hidBit-7",
+            "changed": true,
+            "order": 5,
+            "action": {
+              "kind": "catalogue",
+              "id": "maximise"
+            },
+            "note": "Maximise window (fill the screen)"
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "update",
+              "id": "istPro~~hidBit-7"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "set the note",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/bindings/istPro~~hidBit-7",
+        "body": {
+          "note": "My note"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "note": "My note",
+            "changed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "move the trigger",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/bindings/istPro~~hidBit-7",
+        "body": {
+          "trigger": "hidBit-1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-1",
+            "previousId": "istPro~~hidBit-7",
+            "order": 5
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "delete",
+              "id": "istPro~~hidBit-7"
+            }
+          },
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "create",
+              "id": "istPro~~hidBit-1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "move to a taken trigger",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/bindings/istPro~~hidBit-1",
+        "body": {
+          "trigger": "hidBit-6"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "trigger",
+                  "code": "already-bound"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "empty body",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/bindings/istPro~~hidBit-1",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "move in the list",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings/istPro~~hidBit-1/move",
+        "body": {
+          "to": 1
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-1",
+            "order": 1,
+            "previousOrder": 5,
+            "changed": true
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "move"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a position that is not there",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings/istPro~~hidBit-1/move",
+        "body": {
+          "to": 99
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "to",
+                  "code": "out-of-range",
+                  "min": 1,
+                  "max": 6
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "remove",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/bindings/istPro~~hidBit-1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-1",
+            "removed": true,
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "delete",
+              "id": "istPro~~hidBit-1"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "it is gone",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~~hidBit-1"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    },
+    {
+      "name": "removing the last in an app keeps the app",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/bindings/istPro~com.apple.Safari~hidBit-6"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "removed": true
+          }
+        }
+      }
+    },
+    {
+      "name": "the app profile is still listed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles?app=com.apple.Safari"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~com.apple.Safari",
+                "bindingCount": 1
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

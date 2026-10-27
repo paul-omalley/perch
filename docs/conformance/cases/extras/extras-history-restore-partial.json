@@ -1,0 +1,45 @@
+{
+  "id": "extras-history-restore-partial",
+  "kind": "router",
+  "area": "extras",
+  "description": "A restore whose read-back still differs is partial",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "history": {
+        "restore": {
+          "changed": 1,
+          "remaining": [
+            "DPI: 800 to 1600"
+          ],
+          "notes": []
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore?wait=5&confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "status": "partial",
+              "remaining": [
+                "DPI: 800 to 1600"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

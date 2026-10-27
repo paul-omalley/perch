@@ -145,6 +145,7 @@ public sealed partial class CliRun
             return CliExit.Ok;
         }
         if (flags.Json) { output.WriteLine(Render.Pretty(data)); return o.Kind == "job" ? JobOutcomeExit(data) : CliExit.Ok; }
+        if (cmd.Path.Count == 2 && cmd.Path[0] == "log" && cmd.Path[1] == "tail") { foreach (var line in data["lines"] as JsonArray ?? new JsonArray()) output.WriteLine(Render.Value(line)); return CliExit.Ok; }     // the log, one line each
         switch (o.Kind)
         {
             case "table":
@@ -316,6 +317,18 @@ public sealed partial class CliRun
         Add(DoctorCheck.Pass("version.tool", "The perch tool", $"perch {ToolVersion}, API {ApiVersion}."));
 
         var all = checks.Concat((server?["checks"] as JsonArray)?.OfType<JsonObject>().Select(c => (JsonObject)c.DeepClone()) ?? Enumerable.Empty<JsonObject>()).ToList();
+        // --check a,b: print and exit by only those checks: an id, or a prefix before the dot (perm is every perm.*).
+        var wanted = (Val("check") ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        static bool Matches(JsonObject c, string w) { var id = c["id"]?.GetValue<string>() ?? ""; return id == w || id.StartsWith(w + ".", StringComparison.Ordinal); }
+        if (wanted.Length > 0)
+        {
+            if (wanted.FirstOrDefault(w => !all.Any(c => Matches(c, w))) is { } unknown)
+            {
+                var ids = string.Join(", ", all.Select(c => c["id"]?.GetValue<string>()));
+                return Fail($"There is no check called \"{unknown}\".", CliExit.Usage, $"The checks are: {ids}." + (link != null ? "" : " Perch's own checks are listed only when Perch is running."));
+            }
+            all = all.Where(c => wanted.Any(w => Matches(c, w))).ToList();
+        }
         int Count(string st) => all.Count(c => c["status"]?.GetValue<string>() == st);
         var doctor = new JsonObject
         {
@@ -323,9 +336,11 @@ public sealed partial class CliRun
             ["summary"] = new JsonObject { ["pass"] = Count("pass"), ["warn"] = Count("warn"), ["fail"] = Count("fail"), ["skip"] = Count("skip") },
             ["checks"] = new JsonArray(all.Select(c => (JsonNode?)c).ToArray()),
         };
-        if (flags.Json || flags.Envelope) output.WriteLine(Render.Pretty(doctor)); else output.Write(Render.Doctor(doctor));
+        if (fixedSteps.Count > 0) doctor["fixed"] = new JsonArray(fixedSteps.Select(f => (JsonNode?)JsonValue.Create(f)).ToArray());
+        if (flags.Json || flags.Envelope) output.WriteLine(Render.Pretty(doctor));
+        else { foreach (var step in fixedSteps) output.WriteLine("Fixed: " + step); output.Write(Render.Doctor(doctor)); }
         _ = tokenFine;
-        if (link == null) return CliExit.NotRunning;
+        if (link == null && (wanted.Length == 0 || all.Any(c => c["origin"]?.GetValue<string>() != "cli"))) return CliExit.NotRunning;
         var strict = parsed.Options.TryGetValue("strict", out var st) && st?.GetValue<bool>() == true;
         return Count("fail") > 0 || (strict && Count("warn") > 0) ? CliExit.Failed : CliExit.Ok;
     }

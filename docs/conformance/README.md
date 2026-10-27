@@ -3,7 +3,7 @@
 Language-neutral test cases for the API v2 contract (`docs/cli-api-v2.md` section 16). Both platforms run every case: the Mac in `Tests/RemapperCoreTests/AutomationV2ConformanceTests.swift`, Windows in its own test project. Case schema: `docs/schemas/conformance-case.schema.json`. The Mac phase 1 and 2 agent owns this folder; later phases add files, never edit another phase's.
 
 ```
-hosts/<name>.json         fake host fixtures (default for router cases, cli for CLI cases)
+hosts/<name>.json         fake host fixtures (default for router cases, cli for CLI cases) (`all` builds every area at once: capabilities and doctor order)
 cases/<area>/*.json       kind "router": requests run against the pure router
 cases/v1-compat/*.json    the frozen /v1 and /ping behaviour
 cli/<area>/*.json         kind "cli": argv run through the CLI with a scripted transport
@@ -61,3 +61,9 @@ Both platforms implement these in test code only. They exist so the core can be 
 ## Macros fixture and cases (phase 5)
 
 `hosts/macros.json` is the default host plus a `macros` member: the macro list (`list`, in file order), `bindings` (the count of bindings that run each macro), `runMode` (`instant`: a run finishes at once; `hold`: it plays until stopped, so a case can cancel it; `busy`, `paused`, `permission`: the player refuses), `idStart` (new macro ids are `00000000-0000-4000-8000-` plus a 12-digit hex counter from here) and `keyboards` (VIA boards with their macro slots, decoded). Both platforms build a fake of the app's macros host from it (`MacrosTestSupport.swift`, `V2/MacrosTestSupport.cs`); with no `macros` member the area has an empty list, so `capabilities` always shows it. A write the fake applies bumps the config revision (so `If-Match` and `meta.revision` can be checked). `cases/macros/*.json` are router cases, `cli/macros/*.json` CLI cases (`--out` writes a file: the harness does not keep it).
+
+## Devices fixture and cases (phase 6)
+
+`hosts/devices.json` is the default host plus a `devices` member the fake devices host is built from (`DevicesTestSupport.swift`, `V2/DevicesTestSupport.cs`): `devices` (id, name, maker, family, connected, transport, registered, builtIn, renamable, forgettable, vendorId, productId, batteryPercent, charging, firmware, pages, controls `{kind,value,name}`, hasOwnSettings, notes), `base` and `profiles` (the stored bindings in the shared file format), `macros` (`{id,name}`), `shortcuts` (shortcut text to the members a shortcut action stores: the fake does not use either platform's real chord rules, which their unit tests cover), `appRule` (`dotted` for a bundle id, `exe` for a program name) and `appExample`, `unsupported` (an action kind or preset to the reason this computer cannot run it), `active` (the app in front and the device last used) and `keymaps` (a board id to its keymap, or `{notAvailable}`). Writes the fake applies bump the config revision; a removal, a clear and a replacing import note their Undo message. `cases/devices/*.json` are router cases, `cli/devices/*.json` CLI cases.
+
+`hosts/all.json` is the default host plus the `settings`, `workspaces`, `macros`, `devices`, `windows`, `extras` and `diagnostics` members of the area fixtures, so every area is built over its fake at once, as in the real app. `cases/core/capabilities-all-areas.json` checks all eight areas and the features of each; `cases/diagnostics/doctor-order.json` checks the 19 server doctor checks in their one order. The area fixtures stay the place to put data for a case about one area.

@@ -1,0 +1,32 @@
+perch log tail: Print the last lines of Perch's log
+
+Usage:
+  perch log tail [options]
+
+Prints the end of the log Perch writes as it runs. Tokens, passwords,
+passphrases, headers and the user and password in a URL are replaced by ***
+before the lines leave Perch. It needs Perch to be running; the doctor says
+where the file is when it is not.
+
+Options:
+      --lines <n>    How many lines (1 to 1000) (1 to 1000) (default 100)
+      --grep <text>  Only lines that contain this text, ignoring case
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch log tail --lines 50
+      The last fifty lines
+  perch log tail --grep hid
+      Only the lines about devices
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

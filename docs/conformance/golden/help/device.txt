@@ -1,0 +1,25 @@
+perch device: Devices Perch knows: mice, trackballs, keyboards, the trackpad
+
+Usage:
+  perch device <command> [options]
+
+The devices Perch has seen on this computer, with their ids, state, settings and
+bindings. Device ids are the strings the config file uses (istPro, mxMaster3S,
+trackpad, kbd-<vendor>-<product>, usb-<vendor>-<product>).
+
+Commands:
+  list      List devices
+  show      Show a device and its controls
+  controls  List a device's controls
+  rename    Rename a device you set up [guarded]
+  forget    Forget a device you set up [destructive]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

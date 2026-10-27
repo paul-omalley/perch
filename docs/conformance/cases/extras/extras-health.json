@@ -1,0 +1,110 @@
+{
+  "id": "extras-health",
+  "kind": "router",
+  "area": "extras",
+  "description": "Health: battery and the estimate, key use as totals only; a device with nothing is left out",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/health"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "device": {
+                  "id": "kbd-3434-0123",
+                  "name": "Keychron Q1"
+                },
+                "connected": true,
+                "keyUse": {
+                  "counting": true,
+                  "days": 9,
+                  "presses": 48210,
+                  "suspectedDoubleTypes": 7
+                },
+                "battery": "$absent"
+              },
+              {
+                "device": {
+                  "id": "mxMaster3S",
+                  "name": "MX Master 3S"
+                },
+                "connected": true,
+                "battery": {
+                  "percent": 62,
+                  "charging": false,
+                  "readings": 120,
+                  "since": "2026-10-01T00:00:00+11:00",
+                  "lastReading": "2026-10-27T08:55:00+11:00",
+                  "hoursLeft": 300.0,
+                  "daysLeft": 12.5
+                },
+                "keyUse": "$absent"
+              },
+              {
+                "device": {
+                  "id": "kbd-0000-0001",
+                  "name": "Old board"
+                },
+                "connected": false,
+                "keyUse": {
+                  "counting": false,
+                  "presses": "$absent",
+                  "days": "$absent"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "one",
+      "request": {
+        "method": "GET",
+        "path": "/v2/health/MX"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "device": {
+              "id": "mxMaster3S"
+            },
+            "battery": {
+              "percent": 62
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a device with nothing to show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/health/istPro"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "device",
+              "ref": "istPro"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "id": "extras-break-states",
+  "kind": "router",
+  "area": "extras",
+  "description": "The break timer when idle",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "break": {
+        "phase": "idle",
+        "secondsLeft": null
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "idle",
+      "request": {
+        "method": "GET",
+        "path": "/v2/break"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "on": false,
+            "phase": "idle",
+            "secondsLeft": "$absent",
+            "endsAt": "$absent"
+          }
+        }
+      }
+    }
+  ]
+}

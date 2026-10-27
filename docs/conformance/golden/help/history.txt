@@ -1,0 +1,21 @@
+perch history: Snapshots of a device's settings
+
+Usage:
+  perch history <command> [options]
+
+Commands:
+  list       List the devices that have history
+  snapshots  List a device's snapshots
+  show       Show what restoring a snapshot would change
+  save       Save a snapshot by hand [guarded]
+  restore    Put a device back the way a snapshot had it [destructive]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

@@ -1,0 +1,41 @@
+perch history restore: Put a device back the way a snapshot had it
+
+Usage:
+  perch history restore [options] <device> <snapshot>
+
+Restores the device from a snapshot. The current state is saved first as a
+Before a restore snapshot, which is how it is undone. A keyboard is written to
+its own memory: it must be plugged in by cable, and it can take a while. Add
+--dry-run to see what would change.
+
+[destructive]
+
+Arguments:
+  <device>    The device's id or name
+  <snapshot>  The snapshot's id, or the start of its date
+
+Also: --wait follows the job to the end; --dry-run shows what would change;
+--yes confirms (asked on a terminal otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch history restore istPro 2026-10-26 --dry-run
+      See what a restore would change
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled
+  12  ambiguous: more than one item matches
+  13  needs confirmation: run again with --yes

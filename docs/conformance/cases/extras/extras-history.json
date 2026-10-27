@@ -1,0 +1,184 @@
+{
+  "id": "extras-history",
+  "kind": "router",
+  "area": "extras",
+  "description": "History: devices, snapshots newest first, what a restore would change",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "devices",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "device": {
+                  "id": "istPro",
+                  "name": "ELECOM ISTPRO"
+                },
+                "kind": "mouse",
+                "count": 2,
+                "latest": "2026-10-27T08:30:00+11:00"
+              },
+              {
+                "device": {
+                  "id": "kbd-3434-0123",
+                  "name": "Keychron Q1"
+                },
+                "kind": "keyboard",
+                "count": 1
+              },
+              {
+                "device": {
+                  "id": "mxMaster3S",
+                  "name": "MX Master 3S"
+                },
+                "kind": "mouse",
+                "count": 0,
+                "latest": "$absent"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "snapshots",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/ELECOM"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "device": {
+              "id": "istPro",
+              "name": "ELECOM ISTPRO",
+              "kind": "mouse"
+            },
+            "items": [
+              {
+                "id": "snap-1",
+                "date": "2026-10-27T08:30:00+11:00",
+                "reason": "afterChange",
+                "note": "$absent"
+              },
+              {
+                "id": "snap-0",
+                "date": "2026-10-26T09:00:00+11:00",
+                "reason": "manual",
+                "note": "Before the demo"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "one snapshot",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/istPro/snap-0"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "snap-0",
+            "reason": "manual",
+            "note": "Before the demo",
+            "changes": [
+              "DPI: 1600 to 800",
+              "Button 4: Snap Left to Snap Right"
+            ],
+            "wouldChange": 2,
+            "restorable": true,
+            "device": {
+              "id": "istPro"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "by date prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/istPro/2026-10-27"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "snap-1"
+          }
+        }
+      }
+    },
+    {
+      "name": "a keyboard that is not plugged in",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/kbd-3434-0123/kb-1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "restorable": false,
+            "restoreNote": "$contains:cable"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/Nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "device"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such snapshot",
+      "request": {
+        "method": "GET",
+        "path": "/v2/history/istPro/zzz"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "snapshot"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

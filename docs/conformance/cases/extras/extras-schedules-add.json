@@ -1,0 +1,372 @@
+{
+  "id": "extras-schedules-add",
+  "kind": "router",
+  "area": "extras",
+  "description": "Add a schedule from members or from the typed form; it is checked as the app checks it",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "members",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "days": "mon,wed,fri",
+          "from": "8:30",
+          "to": "12:00"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "schedule": {
+              "id": "3",
+              "index": 3,
+              "days": [
+                "monday",
+                "wednesday",
+                "friday"
+              ],
+              "from": "08:30",
+              "to": "12:00",
+              "enabled": true,
+              "summary": "Mon, Wed, Fri 08:30 to 12:00",
+              "activeNow": false
+            },
+            "count": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "it is there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "1",
+                "index": 1,
+                "days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "from": "09:00",
+                "to": "17:00",
+                "enabled": true,
+                "summary": "Weekdays 09:00 to 17:00",
+                "activeNow": true
+              },
+              {
+                "id": "2",
+                "index": 2,
+                "days": [
+                  "saturday",
+                  "sunday"
+                ],
+                "from": "10:00",
+                "to": "12:30",
+                "enabled": false,
+                "summary": "Weekends 10:00 to 12:30",
+                "activeNow": false
+              },
+              {
+                "id": "3",
+                "from": "08:30"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "typed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "text": "weekdays 9:00 to 17:30"
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "schedule": {
+              "id": "4",
+              "days": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday"
+              ],
+              "from": "09:00",
+              "to": "17:30",
+              "enabled": true
+            },
+            "count": 4
+          }
+        }
+      }
+    },
+    {
+      "name": "every day when no days",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "from": "01:00",
+          "to": "02:00",
+          "enabled": false
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "schedule": {
+              "id": "5",
+              "days": [
+                "monday",
+                "tuesday",
+                "wednesday",
+                "thursday",
+                "friday",
+                "saturday",
+                "sunday"
+              ],
+              "from": "01:00",
+              "to": "02:00",
+              "enabled": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unreadable text",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "text": "whenever"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "text",
+                  "code": "unreadable"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "missing times",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "days": [
+            "monday"
+          ]
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "from",
+                  "code": "required"
+                },
+                {
+                  "path": "to",
+                  "code": "required"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "end before start",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "from": "17:00",
+          "to": "09:00"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "to",
+                  "code": "out-of-range"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a day",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "days": [
+            "monday",
+            "someday"
+          ],
+          "from": "09:00",
+          "to": "10:00"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "days[1]",
+                  "code": "not-allowed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "text with members",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "text": "weekdays 9:00 to 17:00",
+          "from": "09:00"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "exclusive"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "from": "09:00",
+          "to": "10:00",
+          "minutes": 5
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "unknown-member",
+              "member": "minutes"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules?dryRun=true",
+        "body": {
+          "from": "03:00",
+          "to": "04:00"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "count": 6
+          }
+        }
+      }
+    },
+    {
+      "name": "still five",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules?limit=1000"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "1"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

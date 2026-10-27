@@ -1,0 +1,30 @@
+perch binding: Button, wheel and gesture bindings
+
+Usage:
+  perch binding <command> [options]
+
+What each control of a device does, for all apps or one app. A binding's id is
+<device>~<app>~<trigger>, for example istPro~~hidBit-6 or
+istPro~com.apple.Safari~hidBit-6. Run perch help binding add for the action
+forms.
+
+Commands:
+  list      List bindings
+  show      Show one binding
+  add       Bind a control to an action [guarded]
+  set       Change a binding [guarded]
+  remove    Remove a binding [guarded]
+  move      Change a binding's place in the list [guarded]
+  clear     Remove all of a device's bindings [destructive]
+  export    Export bindings to a file
+  import    Import bindings from an export file [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

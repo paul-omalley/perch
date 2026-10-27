@@ -1,0 +1,55 @@
+{
+  "id": "extras-capabilities",
+  "kind": "router",
+  "area": "extras",
+  "description": "The extras area is available and lists each feature",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "extras": {
+                "available": true
+              }
+            },
+            "features": {
+              "extras.keepAwake": {
+                "available": true
+              },
+              "extras.backup": {
+                "available": true
+              },
+              "extras.sync": {
+                "available": true
+              },
+              "extras.history": {
+                "available": true
+              },
+              "extras.health": {
+                "available": true
+              },
+              "extras.home": {
+                "available": true
+              },
+              "extras.mirror": {
+                "available": true
+              },
+              "extras.breakTimer": {
+                "available": true
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

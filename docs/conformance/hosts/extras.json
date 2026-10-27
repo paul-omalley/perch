@@ -1,0 +1,390 @@
+{
+  "description": "The fake host for the extras area: the default fixture plus Keep Awake schedules, backups, a sync server, device history, health readings, Mirror cameras, the break timer, the Home list and the facts the extra doctor checks and the log route read. Both platforms build their fake from the extras and diagnostics members. Nothing in it is real.",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "denied"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 1,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "refs": {},
+  "extras": {
+    "unavailable": {},
+    "keepAwake": {
+      "status": {
+        "on": true,
+        "mode": "schedule",
+        "reason": "by schedule",
+        "endsAt": "2026-10-27T17:00:00+11:00",
+        "defaultMinutes": null
+      },
+      "schedules": [
+        {
+          "days": [
+            "monday",
+            "tuesday",
+            "wednesday",
+            "thursday",
+            "friday"
+          ],
+          "from": "09:00",
+          "to": "17:00",
+          "enabled": true
+        },
+        {
+          "days": [
+            "saturday",
+            "sunday"
+          ],
+          "from": "10:00",
+          "to": "12:30",
+          "enabled": false
+        }
+      ]
+    },
+    "backup": {
+      "settings": {
+        "path": "/test/backups",
+        "isDefault": false,
+        "exists": true,
+        "automatic": true,
+        "keep": 14,
+        "includeMacros": false,
+        "hasSavedPassphrase": false
+      },
+      "files": [
+        {
+          "name": "Perch 2026-10-26 Pauls Mac (auto).perch",
+          "date": "2026-10-26T03:00:00+11:00",
+          "size": 2048,
+          "automatic": true
+        },
+        {
+          "name": "Perch 2026-10-25 Pauls Mac.perch",
+          "date": "2026-10-25T18:30:00+11:00",
+          "size": 1990,
+          "automatic": false
+        },
+        {
+          "name": "Perch 2026-10-20 Pauls Mac.perch",
+          "date": "2026-10-20T08:00:00+11:00",
+          "size": 1800,
+          "automatic": false
+        }
+      ],
+      "inspections": {
+        "Perch 2026-10-26 Pauls Mac (auto).perch": {
+          "createdAt": "2026-10-26T03:00:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.8",
+          "itemCount": 9,
+          "macros": "none",
+          "changes": [
+            {
+              "item": "Shared settings",
+              "kind": "changed",
+              "details": [
+                "Effects: ring size 48 to 64"
+              ]
+            },
+            {
+              "item": "ELECOM ISTPRO",
+              "kind": "added",
+              "details": []
+            }
+          ]
+        },
+        "Perch 2026-10-25 Pauls Mac.perch": {
+          "createdAt": "2026-10-25T18:30:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.7",
+          "itemCount": 8,
+          "macros": "sealed-needs-passphrase",
+          "changes": []
+        },
+        "Perch 2026-10-20 Pauls Mac.perch": {
+          "createdAt": "2026-10-20T08:00:00+11:00",
+          "host": "Pauls Mac",
+          "appVersion": "2.8.2",
+          "itemCount": 7,
+          "macros": "sealed-openable",
+          "changes": [
+            {
+              "item": "Shared settings",
+              "kind": "changed",
+              "details": [
+                "Scroll: smooth on to off"
+              ]
+            }
+          ]
+        }
+      },
+      "create": {
+        "file": {
+          "name": "Perch 2026-10-27 Pauls Mac.perch",
+          "date": "2026-10-27T09:00:00+11:00",
+          "size": 2100
+        },
+        "notes": []
+      },
+      "restore": {
+        "safetyCopy": "/test/safety/config-before-restore-20261027-090000.json",
+        "settingsChanged": true,
+        "names": 0,
+        "keyboardsWaiting": [
+          "kbd-3434-0123"
+        ],
+        "macros": "none",
+        "notes": []
+      }
+    },
+    "sync": {
+      "status": {
+        "enabled": true,
+        "configured": true,
+        "state": "idle",
+        "lastSynced": "2026-10-27T08:45:00+11:00",
+        "detail": "Up to date",
+        "conflicts": 0,
+        "host": "dav.example.com"
+      },
+      "after": {
+        "enabled": true,
+        "configured": true,
+        "state": "idle",
+        "lastSynced": "2026-10-27T09:00:00+11:00",
+        "detail": "Up to date",
+        "conflicts": 0,
+        "host": "dav.example.com"
+      }
+    },
+    "history": {
+      "devices": [
+        {
+          "id": "istPro",
+          "name": "ELECOM ISTPRO",
+          "kind": "mouse",
+          "count": 2,
+          "latest": "2026-10-27T08:30:00+11:00"
+        },
+        {
+          "id": "kbd-3434-0123",
+          "name": "Keychron Q1",
+          "kind": "keyboard",
+          "count": 1,
+          "latest": "2026-10-26T20:00:00+11:00"
+        },
+        {
+          "id": "mxMaster3S",
+          "name": "MX Master 3S",
+          "kind": "mouse",
+          "count": 0
+        }
+      ],
+      "snapshots": {
+        "istPro": [
+          {
+            "id": "snap-1",
+            "date": "2026-10-27T08:30:00+11:00",
+            "reason": "afterChange"
+          },
+          {
+            "id": "snap-0",
+            "date": "2026-10-26T09:00:00+11:00",
+            "reason": "manual",
+            "note": "Before the demo"
+          }
+        ],
+        "kbd-3434-0123": [
+          {
+            "id": "kb-1",
+            "date": "2026-10-26T20:00:00+11:00",
+            "reason": "connected"
+          }
+        ]
+      },
+      "compare": {
+        "istPro/snap-1": {
+          "changes": [
+            "Button 4: Snap Left to Snap Right"
+          ],
+          "restorable": true
+        },
+        "istPro/snap-0": {
+          "changes": [
+            "DPI: 1600 to 800",
+            "Button 4: Snap Left to Snap Right"
+          ],
+          "restorable": true
+        },
+        "kbd-3434-0123/kb-1": {
+          "changes": [
+            "Layer 1: key 3 changed"
+          ],
+          "restorable": false,
+          "restoreNote": "Plug the keyboard in by cable first: it has to be connected to be restored."
+        }
+      },
+      "save": {
+        "date": "2026-10-27T09:00:00+11:00"
+      },
+      "restore": {
+        "changed": 2,
+        "remaining": [],
+        "notes": [
+          "Perch applies these to the device as it connects, and now."
+        ]
+      }
+    },
+    "health": [
+      {
+        "id": "mxMaster3S",
+        "name": "MX Master 3S",
+        "connected": true,
+        "batteryPercent": 62,
+        "charging": false,
+        "readings": 120,
+        "since": "2026-10-01T00:00:00+11:00",
+        "lastReading": "2026-10-27T08:55:00+11:00",
+        "hoursLeft": 300.0
+      },
+      {
+        "id": "kbd-3434-0123",
+        "name": "Keychron Q1",
+        "connected": true,
+        "keyUse": {
+          "counting": true,
+          "days": 9,
+          "presses": 48210,
+          "suspectedDoubleTypes": 7
+        }
+      },
+      {
+        "id": "istPro",
+        "name": "ELECOM ISTPRO",
+        "connected": true
+      },
+      {
+        "id": "kbd-0000-0001",
+        "name": "Old board",
+        "connected": false,
+        "keyUse": {
+          "counting": false
+        }
+      }
+    ],
+    "mirror": {
+      "cameras": [
+        {
+          "id": "cam-b",
+          "name": "FaceTime HD Camera"
+        },
+        {
+          "id": "cam-a",
+          "name": "Studio Display Camera"
+        }
+      ],
+      "selected": "cam-a",
+      "permission": "granted"
+    },
+    "break": {
+      "phase": "running",
+      "secondsLeft": 300
+    },
+    "home": {
+      "quickActions": [
+        "keep-awake",
+        "focus-dim",
+        "workspace:3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+        "zzz-from-windows"
+      ],
+      "workspaces": [
+        {
+          "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+          "name": "Morning setup"
+        },
+        {
+          "id": "1D4E6F80-2A3B-4C5D-8E7F-90A1B2C3D4E5",
+          "name": "Evening"
+        }
+      ]
+    }
+  },
+  "diagnostics": {
+    "tokenFile": {
+      "path": "/test/automation.token",
+      "exists": true,
+      "ownerOnly": true,
+      "matchesRunning": true
+    },
+    "inputEngineRunning": true,
+    "deviceAccessProblems": [],
+    "displays": [
+      {
+        "index": 1,
+        "name": "Built-in",
+        "x": 0,
+        "y": 0,
+        "width": 1512,
+        "height": 982
+      },
+      {
+        "index": 2,
+        "name": "Studio Display",
+        "x": 1512,
+        "y": 0,
+        "width": 2560,
+        "height": 1440
+      }
+    ],
+    "syncReachability": {
+      "state": "reachable",
+      "host": "dav.example.com"
+    },
+    "backupFolder": {
+      "automatic": true,
+      "path": "/test/backups",
+      "exists": true,
+      "writable": true
+    },
+    "disk": {
+      "logPath": "/test/app.log",
+      "logBytes": 2500000,
+      "freeBytes": 120000000000
+    },
+    "log": {
+      "path": "/test/app.log",
+      "lines": [
+        "2026-10-27T08:00:00.000+11:00 Perch started",
+        "2026-10-27T08:00:01.000+11:00 sync: connected to https://paul:hunter2@dav.example.com/perch?token=abc123def456 for the first time",
+        "2026-10-27T08:00:02.000+11:00 automation: Authorization: Bearer abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789",
+        "2026-10-27T08:00:03.000+11:00 keep awake on by schedule until 2026-10-27T17:00:00+11:00",
+        "2026-10-27T08:00:04.000+11:00 sync: password=hunter2 saved",
+        "2026-10-27T08:00:05.000+11:00 backup: wrote Perch 2026-10-27 Pauls Mac.perch (2100 bytes)",
+        "2026-10-27T08:00:06.000+11:00 hid: could not open ELECOM ISTPRO (kIOReturnNotPermitted)"
+      ]
+    }
+  }
+}

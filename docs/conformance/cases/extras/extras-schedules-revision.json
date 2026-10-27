@@ -1,0 +1,79 @@
+{
+  "id": "extras-schedules-revision",
+  "kind": "router",
+  "area": "extras",
+  "description": "A write with the wrong If-Match is refused and changes nothing",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "stale revision",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/1",
+        "body": {
+          "enabled": false
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-1\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "details": {
+              "expected": "c41e9a02-1",
+              "current": "c41e9a02-41"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "still enabled",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "1",
+                "enabled": true
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "current revision",
+      "request": {
+        "method": "PATCH",
+        "path": "/v2/keep-awake/schedules/1",
+        "body": {
+          "enabled": false
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "changed": true
+          }
+        }
+      }
+    }
+  ]
+}

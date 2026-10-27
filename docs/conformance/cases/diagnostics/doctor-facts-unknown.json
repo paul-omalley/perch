@@ -1,0 +1,65 @@
+{
+  "id": "doctor-facts-unknown",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "When the app cannot tell, each extra check is skip, never absent and never fail",
+  "host": "default",
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": true,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "device.access",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "display.layout",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "sync.reachable",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "backup.folder",
+                "status": "skip",
+                "message": "Could not tell."
+              },
+              {
+                "id": "disk.logs",
+                "status": "skip",
+                "message": "Could not tell."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

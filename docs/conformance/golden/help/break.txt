@@ -6,6 +6,7 @@ Usage:
 Commands:
   start     Start a break timer
   stop      End the break timer
+  status    Show the break timer
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

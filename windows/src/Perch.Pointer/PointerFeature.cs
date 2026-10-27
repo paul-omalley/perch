@@ -163,6 +163,34 @@ public sealed class PointerFeature : IPerchFeature
 
     /// <summary>True while a still zoom or a drawing is on screen.</summary>
     public static bool ZoomShowing => Current?.ZoomTools.ZoomShowing ?? false;
+    /// <summary>Draw is on.</summary>
+    public static bool DrawShowing => Current?.ZoomTools.DrawShowing ?? false;
+    /// <summary>The break timer for the automation API: phase (idle, running, expired), seconds left, seconds over. Read on the UI thread.</summary>
+    public static (string Phase, int? SecondsLeft, int? OverSeconds) BreakState() => Current?.ZoomTools.BreakState() ?? ("idle", null, null);
+    /// <summary>What turned Keep Awake on, for the automation API: manual, app or schedule.</summary>
+    public static string KeepAwakeMode => Current?.KeepAwake.Mode ?? "manual";
+    /// <summary>Why Keep Awake is on but not holding the PC awake right now, or the app it waits for (read on the UI thread).</summary>
+    public static string? KeepAwakeReason => Current?.KeepAwake is { IsOn: true } k ? k.PausedFor ?? (k.Mode == "app" && k.WatchedApp != null ? $"while {k.WatchedApp} is running" : k.Mode == "schedule" ? "by schedule" : null) : null;
+    /// <summary>
+    /// The cameras Windows lists, and the one Mirror is set to use (null for the usual one). It only lists: a camera is never opened, so nothing asks for permission and no light comes on.
+    /// The list Mirror found last is used when there is one; otherwise the camera source is asked once (up to 3 seconds).
+    /// </summary>
+    public static async Task<(IReadOnlyList<(string Id, string Name)> Cameras, string? Selected)> MirrorCamerasAsync(Perch.Core.Config.AppConfig config)
+    {
+        var known = Current?.Mirror.Cameras;
+        IReadOnlyList<(string Id, string Name)> list = (known ?? Array.Empty<Perch.Pointer.Presenting.CameraInfo>()).Select(c => (c.Id, c.Name)).ToList();
+        if (list.Count == 0 && CameraFactory is { } factory)
+        {
+            try
+            {
+                await using var probe = factory();
+                var found = await probe.ListAsync().WaitAsync(TimeSpan.FromSeconds(3)).ConfigureAwait(false);
+                list = found.Select(c => (c.Id, c.Name)).ToList();
+            }
+            catch (Exception e) when (e is TimeoutException or InvalidOperationException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException) { }
+        }
+        return (list, PointerConfig.Mirror(config).CameraID);
+    }
     /// <summary>True while the break timer is on screen.</summary>
     public static bool BreakRunning => Current?.ZoomTools.BreakRunning ?? false;
     /// <summary>Starts the still zoom (ends it when it is showing). Ok is false, with the reason, when it could not.</summary>

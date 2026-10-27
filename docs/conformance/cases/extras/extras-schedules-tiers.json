@@ -1,0 +1,75 @@
+{
+  "id": "extras-schedules-tiers",
+  "kind": "router",
+  "area": "extras",
+  "description": "Schedules: reads are safe for a link; writes need the token",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "a link can read the status",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a link cannot add",
+      "request": {
+        "method": "POST",
+        "path": "/v2/keep-awake/schedules",
+        "body": {
+          "from": "01:00",
+          "to": "02:00"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut must be confirmed in the app",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/keep-awake/schedules/1",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation"
+          }
+        }
+      }
+    },
+    {
+      "name": "no token",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake",
+        "channel": "none"
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized"
+          }
+        }
+      }
+    }
+  ]
+}

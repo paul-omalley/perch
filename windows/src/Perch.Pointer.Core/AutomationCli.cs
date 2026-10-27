@@ -6,7 +6,8 @@ namespace Perch.Pointer.Core;
 /// <summary>What the perch tool needs from its surroundings, so the whole tool can be tested against a real server in a test run.</summary>
 public sealed record AutomationCliOptions(string DataDir, Func<bool>? Launch = null, TimeSpan? LaunchWait = null, Func<int, bool>? ProcessAlive = null,
     Func<bool>? Interactive = null, Func<bool>? StderrIsTty = null, Func<string?>? ReadLine = null, Func<string, string?>? Env = null, string? ToolVersion = null,
-    Func<string, string>? ReadFile = null, Func<string>? ReadStdin = null, Action<string, string>? WriteFile = null);
+    Func<string, string>? ReadFile = null, Func<string>? ReadStdin = null, Action<string, string>? WriteFile = null,
+    Func<string, bool>? RemoveFile = null);
 
 /// <summary>
 /// The perch command-line tool: <c>perch keep-awake on --minutes 30</c>, <c>perch set scroll.direction natural</c>, <c>perch get scroll.smooth</c>,
