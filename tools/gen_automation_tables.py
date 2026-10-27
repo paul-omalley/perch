@@ -4,7 +4,7 @@
     tools/gen_automation_tables.py                 write Sources/RemapperCore/AutomationV2/Generated/CliTable.g.swift
     tools/gen_automation_tables.py --check         exit 1 if the generated file is not current (CI)
     tools/gen_automation_tables.py --cs-out FILE   also write the C# table (windows) to FILE
-    tools/gen_automation_tables.py --golden        write docs/conformance/golden/help/*.txt by running `perch help <path>` from the built tool
+    tools/gen_automation_tables.py --golden        write docs/conformance/golden/help/*.txt (`perch help <path>`) golden/completion/*.txt (`perch completion <shell>`) and golden/topics/*.txt (`perch help <topic>`) from the built tool
 
 The table is one embedded JSON document, decoded at start-up by the tool on each platform, so a command is added by adding one JSON entry
 (docs/cli-api-v2.md section 12.1). Fragments are merged in the area order below, then by file order. Generated files are never edited by hand.
@@ -16,6 +16,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAGMENTS = os.path.join(ROOT, "docs", "schemas", "cli")
 SWIFT_OUT = os.path.join(ROOT, "Sources", "RemapperCore", "AutomationV2", "Generated", "CliTable.g.swift")
 GOLDEN = os.path.join(ROOT, "docs", "conformance", "golden", "help")
+GOLDEN_COMPLETION = os.path.join(ROOT, "docs", "conformance", "golden", "completion")
+GOLDEN_TOPICS = os.path.join(ROOT, "docs", "conformance", "golden", "topics")
+TOPICS = ["ids", "tiers", "jobs", "json", "exit-codes", "automation", "settings", "profile"]
+SHELLS = ["bash", "zsh", "fish", "powershell"]
 AREAS = ["core", "settings", "workspaces", "macros", "devices", "windows", "diagnostics", "extras"]
 TIERS = {"safe", "guarded", "destructive"}
 PLATFORMS = {"mac", "windows"}
@@ -77,6 +81,22 @@ def golden(rows, perch):
         with open(os.path.join(GOLDEN, name + ".txt"), "w") as fh:
             fh.write(out.stdout)
     print(f"wrote {len(paths)} help files to {GOLDEN}")
+    os.makedirs(GOLDEN_COMPLETION, exist_ok=True)
+    for shell in SHELLS:
+        out = subprocess.run([perch, "completion", shell], capture_output=True, text=True, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "80"})
+        if out.returncode != 0:
+            sys.exit(f"perch completion {shell} exited {out.returncode}: {out.stderr}")
+        with open(os.path.join(GOLDEN_COMPLETION, shell + ".txt"), "w") as fh:
+            fh.write(out.stdout)
+    print(f"wrote {len(SHELLS)} completion scripts to {GOLDEN_COMPLETION}")
+    os.makedirs(GOLDEN_TOPICS, exist_ok=True)
+    for topic in TOPICS:
+        out = subprocess.run([perch, "help", topic], capture_output=True, text=True, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "80"})
+        if out.returncode != 0:
+            sys.exit(f"perch help {topic} exited {out.returncode}: {out.stderr}")
+        with open(os.path.join(GOLDEN_TOPICS, topic + ".txt"), "w") as fh:
+            fh.write(out.stdout)
+    print(f"wrote {len(TOPICS)} help topics to {GOLDEN_TOPICS}")
 
 
 def main():

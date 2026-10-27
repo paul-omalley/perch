@@ -1,0 +1,109 @@
+{
+  "id": "doctor-windows",
+  "kind": "router",
+  "area": "core",
+  "description": "The server checks on a Windows host: the Mac permission checks are skip, the Windows ones report, and the shared ones read the same as on the Mac",
+  "host": "default",
+  "platforms": [
+    "windows"
+  ],
+  "hostPatch": {
+    "platform": "windows",
+    "displayCount": 1,
+    "facts": {
+      "elevated": true,
+      "logiOptionsRunning": true,
+      "mouseAssistantRunning": false
+    }
+  },
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "healthy": true,
+            "summary": {
+              "pass": 7,
+              "warn": 1,
+              "fail": 0,
+              "skip": 4
+            },
+            "checks": [
+              {
+                "id": "automation.switches",
+                "status": "pass",
+                "message": "Automation and safe links are on.",
+                "origin": "server"
+              },
+              {
+                "id": "perm.accessibility",
+                "status": "skip",
+                "message": "Not applicable on this platform."
+              },
+              {
+                "id": "perm.inputMonitoring",
+                "status": "skip"
+              },
+              {
+                "id": "perm.screenRecording",
+                "status": "skip"
+              },
+              {
+                "id": "win.elevation",
+                "status": "pass"
+              },
+              {
+                "id": "win.logiOptions",
+                "status": "warn",
+                "remediation": {
+                  "hint": "$string"
+                }
+              },
+              {
+                "id": "win.mouseAssistant",
+                "status": "pass"
+              },
+              {
+                "id": "config.valid",
+                "status": "pass",
+                "message": "/test/config.json"
+              },
+              {
+                "id": "display.count",
+                "status": "pass",
+                "message": "1 display",
+                "details": {
+                  "count": 1
+                }
+              },
+              {
+                "id": "device.connected",
+                "status": "pass",
+                "message": "1 device connected",
+                "details": {
+                  "count": 1
+                }
+              },
+              {
+                "id": "settings.registry",
+                "status": "skip",
+                "message": "The settings area is not built yet."
+              },
+              {
+                "id": "config.staleAutomationFile",
+                "status": "pass",
+                "message": "No stale automation.json."
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

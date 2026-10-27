@@ -35,12 +35,6 @@ public class AutomationV2CliConformanceTests
         foreach (var f in files) yield return new object[] { f };
     }
 
-    /// <summary>
-    /// Steps where the case pins something this tool deliberately does differently, or the contract leaves to each platform. Reported in the test output, not failed.
-    /// Delete an entry when the tool or the case is reconciled.
-    /// </summary>
-    private static readonly Dictionary<string, string> KnownDivergences = new();
-
     [Theory]
     [MemberData(nameof(Cases))]
     public async Task Case(string relative)
@@ -69,7 +63,6 @@ public class AutomationV2CliConformanceTests
             var where = $"{id} step {i + 1}{(step["name"] != null ? " (" + step["name"] + ")" : "")}";
             if (step["argv"] is not JsonArray argv) { log.WriteLine($"Skipped {where}: a router step."); continue; }
             var problems = await RunStep(fixture, argv.Select(a => a!.GetValue<string>()).ToArray(), step["stdin"]?.GetValue<string>(), (JsonObject)step["expect"]!);
-            if (problems.Count > 0 && KnownDivergences.TryGetValue($"{id}#{i + 1}", out var why)) { log.WriteLine($"KNOWN DIVERGENCE, not failed: {where}: {why}\n  {string.Join("\n  ", problems)}"); continue; }
             Assert.True(problems.Count == 0, where + ":\n  " + string.Join("\n  ", problems));
         }
     }
@@ -127,7 +120,7 @@ public class AutomationV2CliConformanceTests
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
             var exit = await new CliRun(o, e, options, handler, cts.Token).RunAsync(argv);
             var problems = new List<string>(handler.Problems);
-            string Norm(string s) => s.Replace("\r\n", "\n");
+            string Norm(string s) => s.Replace("\r\n", "\n").Replace(AutomationFiles.DiscoveryPath(dir), "<automation.json>");
             if (expect["exit"] is { } ex && ex.GetValue<int>() != exit) problems.Add($"exit: expected {ex}, got {exit}. stdout: {Norm(o.ToString())} stderr: {Norm(e.ToString())}");
             foreach (var (name, text) in new[] { ("stdout", Norm(o.ToString())), ("stderr", Norm(e.ToString())) })
                 if (expect[name] is JsonValue ev && ev.TryGetValue<string>(out var want))

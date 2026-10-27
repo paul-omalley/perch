@@ -52,19 +52,19 @@ internal sealed partial class HostBridge : IV2Host
         }
         catch (Exception) { }
         try { assistant = ElecomEngine.MouseAssistantRunning(); } catch (Exception) { }
-        bool? valid = null; string? problem = null;
+        bool? valid = null; List<string>? problems = null;
         var path = Paths.ConfigFile;
         try
         {
-            if (!File.Exists(path)) valid = true;
-            else { ConfigStore.Decode(File.ReadAllText(path)); valid = true; }
+            problems = ConfigHealth.Problems(File.Exists(path) ? File.ReadAllText(path) : null);
+            valid = problems.Count == 0;
         }
-        catch (Exception e) { valid = false; problem = e.Message; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { valid = false; problems = new List<string> { "The config file could not be read: it cannot be opened." }; }
         int? displays = null;
         try { var n = GetSystemMetrics(80); if (n > 0) displays = n; } catch (Exception) { }
         return new PlatformFacts
         {
-            Elevated = elevated, LogiOptionsRunning = logi, MouseAssistantRunning = assistant, ConfigPath = path, ConfigValid = valid, ConfigProblem = problem,
+            Elevated = elevated, LogiOptionsRunning = logi, MouseAssistantRunning = assistant, ConfigPath = path, ConfigValid = valid, ConfigProblem = problems?.FirstOrDefault(), ConfigProblems = problems,
             DisplayCount = displays, Os = "Windows " + Environment.OSVersion.Version,
             Permissions = new Dictionary<string, string> { ["accessibility"] = "not-applicable", ["inputMonitoring"] = "not-applicable", ["screenRecording"] = "not-applicable" },
         };

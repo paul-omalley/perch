@@ -1,0 +1,11 @@
+Settings
+
+perch set <key> <value> and perch get <key> work with the ten settings
+automation has always had (scroll.direction, scroll.smooth, pointer.slowFactor,
+keep-awake.allowScreenSaver, focus-dim.mode, focus-dim.strength,
+keystrokes.showKeys, keystrokes.sound, keystrokes.volume,
+keystrokes.returnBell). The wider settings commands (perch setting list,
+describe, set, apply, diff, export, import) arrive with the settings area; perch
+capabilities says whether this build has them. The automation switches (Allow
+automation, links, links run any command) can be read but not changed over the
+API.

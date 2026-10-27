@@ -80,6 +80,7 @@ final class AutomationService {
             _ = ready.wait(timeout: .now() + 2)
             if good, let p = l.port?.rawValue {
                 listener = l; port = p
+                noteStaleDiscovery()
                 writeDiscovery()
                 Log.info("automation server on 127.0.0.1:\(p)")
                 return
@@ -97,6 +98,14 @@ final class AutomationService {
 
     /// Apply the "Allow automation" switch.
     func applyEnabled() { Self.enabled ? start() : stop() }
+
+    /// An automation.json left by a Perch that has quit (its process is gone) is replaced below; doctor reports that it was found.
+    private func noteStaleDiscovery() {
+        guard let data = try? Data(contentsOf: discoveryURL), let old = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let pid = old["pid"] as? Int,
+              pid > 0, pid != Int(ProcessInfo.processInfo.processIdentifier) else { AutomationV2.staleDiscoveryFile = nil; return }
+        let alive = kill(pid_t(pid), 0) == 0 || errno == EPERM
+        AutomationV2.staleDiscoveryFile = alive ? nil : discoveryURL.path
+    }
 
     private func writeDiscovery() {
         let info: [String: Any] = ["port": Int(port), "token": token, "pid": Int(ProcessInfo.processInfo.processIdentifier),

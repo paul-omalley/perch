@@ -1,0 +1,12 @@
+Permission tiers
+
+safe: harmless toggles and reads. Anyone with the token, links and shortcuts may
+run them.
+guarded: can run things, launch things, send keystrokes, write hardware or move
+data off the computer. Needs the token. A perch:// link may run one only when
+Let links run any command is on.
+destructive: deletes, resets, forgets and restores. Token only, never a link or
+shortcut, and it must be confirmed: perch asks (when you are at a terminal) or
+needs --yes. Without it the command prints what it would do and exits 13.
+
+perch help <command> shows a command's tier as [guarded] or [destructive].

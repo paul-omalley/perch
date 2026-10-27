@@ -109,8 +109,8 @@ public sealed partial class CliRun
 
     private int Print(CliCommand cmd, JsonObject data)
     {
-        if (flags.Json) { output.WriteLine(Render.Pretty(data)); return CliExit.Ok; }
         var o = cmd.Output;
+        if (flags.Json) { output.WriteLine(Render.Pretty(data)); return o.Kind == "job" ? JobOutcomeExit(data) : CliExit.Ok; }
         switch (o.Kind)
         {
             case "table":
@@ -121,7 +121,7 @@ public sealed partial class CliRun
                 if (data["next"] != null) error.WriteLine("(more: --cursor " + Render.Value(data["next"]) + ")");
                 return CliExit.Ok;
             }
-            case "record": if (!flags.Quiet) output.Write(Render.Record(data)); return CliExit.Ok;
+            case "record": output.Write(Render.Record(data)); return CliExit.Ok;
             case "value": output.WriteLine(Render.Value(data["value"])); return CliExit.Ok;
             case "job": output.Write(Render.Job(data)); return JobOutcomeExit(data);
             case "raw": output.WriteLine(Render.Pretty(data)); return CliExit.Ok;
@@ -146,7 +146,8 @@ public sealed partial class CliRun
             var left = total - (DateTime.UtcNow - started > virtualWaited ? DateTime.UtcNow - started : virtualWaited);
             if (left <= TimeSpan.Zero)
             {
-                error.WriteLine($"perch: timed out waiting; job {id} is still running (perch job wait {id}).");
+                error.WriteLine($"perch: timed out waiting; job {id} is still running.");
+                error.WriteLine($"hint: perch job wait {id}");
                 if (flags.Json) output.WriteLine(Render.Pretty(job));
                 return CliExit.Timeout;
             }
@@ -164,7 +165,7 @@ public sealed partial class CliRun
             }
         }
         if (flags.Json || flags.Envelope) output.WriteLine(Render.Pretty(job));
-        else if (!flags.Quiet) output.Write(Render.Job(job));
+        else output.Write(Render.Job(job));
         return Render.JobExit(job);
     }
 
@@ -220,11 +221,10 @@ public sealed partial class CliRun
                         if (etype == "stream.hello") continue;
                         if (etype == "stream.lost")
                         {
-                            if (flags.Json) output.WriteLine(Render.Compact(ev));
-                            else output.WriteLine($"events lost ({Render.Value(ev["data"]?["reason"])}); read the state again.");
+                            output.WriteLine(flags.Json || flags.Envelope ? Render.Compact(ev) : Render.EventLine(ev));
                             continue;
                         }
-                        if (flags.Json) output.WriteLine(Render.Compact(ev)); else output.WriteLine(Render.EventLine(ev));
+                        output.WriteLine(flags.Json || flags.Envelope ? Render.Compact(ev) : Render.EventLine(ev));
                         if (++seen >= (count ?? long.MaxValue)) return CliExit.Ok;
                     }
                 }
@@ -236,7 +236,7 @@ public sealed partial class CliRun
             // The stream ended without us asking: reconnect with the last id, up to five times in a row, then say Perch has gone.
             if (token.IsCancellationRequested) return CliExit.Ok;
             attempts = gotSomething ? 0 : attempts + 1;
-            if (attempts > 5) { error.WriteLine("perch: Perch stopped sending events."); return CliExit.NotRunning; }
+            if (attempts > 5) { error.WriteLine("perch: Perch stopped sending events (it may have quit)."); return CliExit.NotRunning; }
             try { await Task.Delay(gotSomething ? 50 : 200, token).ConfigureAwait(false); } catch (OperationCanceledException) { return CliExit.Ok; }
         }
         return CliExit.Ok;
@@ -250,7 +250,7 @@ public sealed partial class CliRun
         void Add(DoctorCheck c) => checks.Add(c.ToJson("cli"));
         var link = connected.Link;
 
-        Add(connected.Discovery != null ? DoctorCheck.Pass("connect.discovery", "Finding Perch", $"Read {connected.DiscoveryFile} (port {connected.Discovery.Value.Port}).")
+        Add(connected.Discovery != null ? DoctorCheck.Pass("connect.discovery", "Finding Perch", $"Read {connected.DiscoveryFile} (port {flags.Port ?? connected.Discovery.Value.Port}).")
             : DoctorCheck.Fail("connect.discovery", "Finding Perch", connected.Message, new DoctorRemediation("Start Perch (or use --launch). Is Allow automation on in Settings, Automation?", null, "perch:Automation")));
         if (connected.Discovery == null) Add(DoctorCheck.Skip("connect.process", "Perch process"));
         else if (connected.Discovery.Value.Pid > 0 && !connected.ProcessAlive)

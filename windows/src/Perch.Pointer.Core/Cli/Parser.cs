@@ -14,7 +14,8 @@ public sealed class GlobalFlags
     public string? HostFile;
 }
 
-public sealed record ParseError(string Message, string? Hint = null, CliCommand? Usage = null, string? Suggestion = null);
+/// <summary>A usage mistake. <c>Usage</c> is the command whose usage line follows the message; <c>TopLevel</c> points at "perch --help" instead; with neither, only the message is printed.</summary>
+public sealed record ParseError(string Message, string? Hint = null, CliCommand? Usage = null, string? Suggestion = null, bool TopLevel = false);
 
 public sealed class ParsedCommand
 {
@@ -80,19 +81,21 @@ public static class Parser
                 case "timeout":
                 {
                     var v = Value();
-                    if (v == null || !Duration.TryParse(v, out var d)) { result.Error = new ParseError($"--timeout is a duration such as 30, 30s or 2m (got \"{v}\")."); return result; }
+                    if (v == null) { result.Error = new ParseError("--timeout needs a value."); return result; }
+                    if (!Duration.TryParse(v, out var d)) { result.Error = new ParseError($"--timeout is a duration such as 30, 30s or 2m, not \"{v}\"."); return result; }
                     f.Timeout = d; break;
                 }
                 case "port":
                 {
                     var v = Value();
-                    if (v == null || !int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535) { result.Error = new ParseError($"--port needs a port number (got \"{v}\")."); return result; }
+                    if (v == null) { result.Error = new ParseError("--port needs a value."); return result; }
+                    if (!int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var port) || port is < 1 or > 65535) { result.Error = new ParseError($"--port is a number from 1 to 65535, not \"{v}\"."); return result; }
                     f.Port = port; break;
                 }
                 case "host-file":
                 {
                     var v = Value();
-                    if (string.IsNullOrEmpty(v)) { result.Error = new ParseError("--host-file needs the path of an automation.json."); return result; }
+                    if (v == null) { result.Error = new ParseError("--host-file needs a value."); return result; }
                     f.HostFile = v; break;
                 }
                 default: rest.Add((a, false)); break;
@@ -103,17 +106,17 @@ public static class Parser
         var tops = new HashSet<string>(table.TopWords, StringComparer.Ordinal);
         var start = -1;
         for (var i = 0; i < rest.Count; i++)
-            if (!rest[i].Text.StartsWith('-') && !rest[i].Literal && tops.Contains(rest[i].Text)) { start = i; break; }
+            if (!rest[i].Text.StartsWith('-') && tops.Contains(rest[i].Text)) { start = i; break; }
         if (start < 0)
         {
-            var first = rest.FirstOrDefault(t => !t.Text.StartsWith('-') || t.Literal);
+            var first = rest.FirstOrDefault(t => !t.Text.StartsWith('-') || t.Literal || t.Text == "-");
             if (first.Text == null)
             {
-                if (rest.Count > 0 && !f.Help && !f.Version) { result.Error = new ParseError($"unknown option {rest[0].Text.Split('=')[0]}{DidYouMean(rest[0].Text, GlobalNames.Select(n => "--" + n))}.", "Run perch --help for the list."); }
+                if (rest.Count > 0 && !f.Help && !f.Version) { result.Error = new ParseError($"unknown option {rest[0].Text}", null, null, null, true); }
                 return result;                // nothing at all: top-level help
             }
             var suggestion = Router.Closest(first.Text, tops);
-            result.Error = new ParseError($"unknown command \"{first.Text}\"{(suggestion != null ? $" (did you mean {suggestion}?)" : "")}.", "Run perch --help for the list of commands.", null, suggestion);
+            result.Error = new ParseError($"unknown command \"{first.Text}\"{(suggestion != null ? $" (did you mean {suggestion}?)" : "")}", null, null, suggestion, true);
             return result;
         }
 
@@ -153,14 +156,17 @@ public static class Parser
                 if (next != null)
                 {
                     var sug = Router.Closest(next, table.Children(groupPath).Select(c => c.Path[^1]));
-                    result.Error = new ParseError($"unknown command \"{string.Join(" ", groupPath)} {next}\"{(sug != null ? $" (did you mean {string.Join(" ", groupPath)} {sug}?)" : "")}.", $"Run perch {string.Join(" ", groupPath)} --help for the list.", null, sug);
+                    result.Error = new ParseError($"unknown command \"{string.Join(" ", groupPath)} {next}\"{(sug != null ? $" (did you mean {string.Join(" ", groupPath)} {sug}?)" : "")}", null, g, sug);
                     result.UnknownWord = next;
                 }
+                else if (!f.Help) result.Error = new ParseError($"{string.Join(" ", groupPath)} needs a command.", null, g);
                 return result;           // help for the group
             }
         }
-        if (best == null) { result.Error = new ParseError($"unknown command \"{firstWord}\"."); return result; }
+        if (best == null) { result.Error = new ParseError($"unknown command \"{firstWord}\"", null, null, null, true); return result; }
         result.Command = best; result.Words.AddRange(best.Path);
+
+        if (f.Help) return result;            // --help wins over everything else typed after the command
 
         // Phase C: options and positionals of the command.
         var lenient = best.Loose || f.Lenient;
@@ -187,7 +193,7 @@ public static class Parser
                 var shown = text.StartsWith("--", StringComparison.Ordinal) ? "--" + name : "-" + name;
                 if (lenient)
                 {
-                    if (!f.Lenient) result.Warnings.Add($"unknown option {shown}{(sug != null ? $" (did you mean --{sug}?)" : "")} is ignored; this will be an error in a future release");
+                    if (!f.Lenient) result.Warnings.Add($"unknown option {shown}{(sug != null ? $" (did you mean --{sug}?)" : "")}. It is ignored for now and will be an error in a later release.");
                     if (inline == null && i + 1 < rest.Count && !rest[i + 1].Text.StartsWith("--", StringComparison.Ordinal)) i++;      // the old tool took the next word as its value
                     continue;
                 }
@@ -207,12 +213,12 @@ public static class Parser
                 }
                 else if (best.Legacy)
                 {
-                    if (i + 1 < rest.Count && !rest[i + 1].Text.StartsWith("--", StringComparison.Ordinal)) raw = rest[++i].Text; else raw = "true";
+                    if (i + 1 < rest.Count) raw = rest[++i].Text; else { result.Error = new ParseError($"--{opt.Name} needs a value.", null, best); return result; }
                 }
                 else
                 {
                     if (i + 1 < rest.Count && (!rest[i + 1].Text.StartsWith('-') || rest[i + 1].Literal || (type is "int" or "number" && double.TryParse(rest[i + 1].Text, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))) raw = rest[++i].Text;
-                    else { result.Error = new ParseError($"--{opt.Name} needs a value ({Help.TypeName(opt)}).", null, best); return result; }
+                    else { result.Error = new ParseError($"--{opt.Name} needs a value.", null, best); return result; }
                 }
             }
             if (best.Legacy)
@@ -245,7 +251,7 @@ public static class Parser
         if (pi < positionalValues.Count)
         {
             var extra = string.Join(" ", positionalValues.Skip(pi));
-            if (lenient) { if (!f.Lenient) result.Warnings.Add($"unexpected argument \"{extra}\" is ignored; this will be an error in a future release"); }
+            if (lenient) { if (!f.Lenient) result.Warnings.Add($"ignoring the extra word \"{extra}\". This will be an error in a later release."); }
             else { result.Error = new ParseError($"unexpected argument \"{extra}\".", null, best); return result; }
         }
         foreach (var p in pos)
@@ -254,17 +260,18 @@ public static class Parser
             {
                 if (p.Type == "enum" && p.Enum != null)
                 {
-                    var match = p.Enum.FirstOrDefault(e => string.Equals(e, value, StringComparison.OrdinalIgnoreCase));
-                    // PowerShell completion is generated here from the same table; the shared table lists bash, zsh and fish, and help stays as it is.
-                    if (match == null && best.Name == "completion" && string.Equals(value, "powershell", StringComparison.OrdinalIgnoreCase)) match = "powershell";
-                    if (match == null) { result.Error = new ParseError($"<{p.Name}> is one of {string.Join(", ", p.Enum)} (got \"{value}\").", null, best); return result; }
-                    result.Positionals[p.Name] = match;
+                    if (!p.Enum.Contains(value, StringComparer.Ordinal))
+                    {
+                        var near = Router.Closest(value, p.Enum);
+                        result.Error = new ParseError($"<{p.Name}> is one of {string.Join(", ", p.Enum)}, not \"{value}\"." + (near != null ? $" Did you mean {near}?" : ""), null, best);
+                        return result;
+                    }
                 }
             }
             else if (p.Required && !f.Help && !best.StandIns.Any(result.Options.ContainsKey)) { result.Error = new ParseError($"missing <{p.Name}>.", null, best); return result; }
         }
         foreach (var o in options)
-            if (o.Required && !result.Options.ContainsKey(o.Name) && !f.Help) { result.Error = new ParseError($"missing --{o.Name}.", null, best); return result; }
+            if (o.Required && !result.Options.ContainsKey(o.Name) && !f.Help) { result.Error = new ParseError($"missing required option --{o.Name}.", null, best); return result; }
         if (f.DryRun && !best.DryRun && !f.Help) { result.Error = new ParseError("--dry-run is not supported by this command (nothing would be previewed).", null, best); return result; }
         return result;
     }
@@ -279,25 +286,33 @@ public static class Parser
     /// <summary>One option value converted by its declared type: int, number, bool, duration (to milliseconds), enum, list; text for the rest.</summary>
     public static (JsonNode? Value, string? Error) Convert(CliOption o, string raw)
     {
-        string Show() => $"--{o.Name} is {TypeText(o)} (got \"{raw}\")";
+        var name = "--" + o.Name;
+        string? Range(double n)
+        {
+            if (o.Min is { } lo && n < lo) return $"{name} must be at least {Num(lo)}.";
+            if (o.Max is { } hi && n > hi) return $"{name} must be at most {Num(hi)}.";
+            return null;
+        }
         switch (o.Type)
         {
             case "int":
-                if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return (null, Show() + ".");
-                if (o.Min is { } mn && n < mn || o.Max is { } mx && n > mx) return (null, $"--{o.Name} is from {o.Min?.ToString("0.##", CultureInfo.InvariantCulture) ?? "any"} to {o.Max?.ToString("0.##", CultureInfo.InvariantCulture) ?? "any"} (got {n}).");
+                if (!long.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n)) return (null, $"{name} is a whole number, not \"{raw}\".");
+                if (Range(n) is { } e1) return (null, e1);
                 return (JsonValue.Create(n), null);
             case "number":
-                if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || double.IsNaN(d) || double.IsInfinity(d)) return (null, Show() + ".");
-                if (o.Min is { } mn2 && d < mn2 || o.Max is { } mx2 && d > mx2) return (null, $"--{o.Name} is from {o.Min?.ToString("0.##", CultureInfo.InvariantCulture) ?? "any"} to {o.Max?.ToString("0.##", CultureInfo.InvariantCulture) ?? "any"} (got {raw}).");
+                if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out var d) || double.IsNaN(d) || double.IsInfinity(d)) return (null, $"{name} is a number, not \"{raw}\".");
+                if (Range(d) is { } e2) return (null, e2);
                 return (JsonValue.Create(d), null);
             case "bool":
-                return Automation.ParseBool(raw) is { } b ? (JsonValue.Create(b), null) : (null, Show() + " (true, false, on, off, yes, no, 1 or 0).");
+                return Automation.ParseBool(raw) is { } b ? (JsonValue.Create(b), null) : (null, $"{name} is true or false (also on, off, yes, no, 1, 0), not \"{raw}\".");
             case "duration":
-                return Duration.TryParse(raw, out var dur) ? (JsonValue.Create((long)dur.TotalMilliseconds), null) : (null, Show() + " (such as 30, 30s or 2m).");
+                return Duration.TryParse(raw, out var dur) ? (JsonValue.Create((long)dur.TotalMilliseconds), null) : (null, $"{name} is a duration such as 30, 30s or 2m, not \"{raw}\".");
             case "enum":
             {
-                var match = o.Enum?.FirstOrDefault(e => string.Equals(e, raw, StringComparison.OrdinalIgnoreCase));
-                return match != null ? (JsonValue.Create(match), null) : (null, $"--{o.Name} is one of {string.Join(", ", o.Enum ?? Array.Empty<string>())} (got \"{raw}\").");
+                var allowed = o.Enum ?? Array.Empty<string>();
+                if (allowed.Contains(raw, StringComparer.Ordinal)) return (JsonValue.Create(raw), null);
+                var near = Router.Closest(raw, allowed);
+                return (null, $"{name} is one of {string.Join(", ", allowed)}, not \"{raw}\"." + (near != null ? $" Did you mean {near}?" : ""));
             }
             case "list":
                 return (new JsonArray(raw.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()), null);
@@ -305,6 +320,8 @@ public static class Parser
                 return (JsonValue.Create(raw), null);
         }
     }
+
+    private static string Num(double v) => v == Math.Round(v) ? ((long)v).ToString(CultureInfo.InvariantCulture) : v.ToString(CultureInfo.InvariantCulture);
 
     private static string TypeText(CliOption o) => o.Type switch { "int" => "a whole number", "number" => "a number", "bool" => "true or false", "duration" => "a duration", _ => "text" };
 

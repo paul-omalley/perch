@@ -26,6 +26,11 @@ public struct CliOption: Codable, Equatable, Sendable {
     public var repeatable: Bool?
     public var description: String?
     public var legacyNames: [String]?
+    /// Accepted but never shown in help, `perch schema` or completion: an old spelling the shared table keeps working.
+    public var hidden: Bool?
+    /// The required positional this option can be given instead of (`workspace run --name`, `--id`).
+    public var standsFor: String?
+    public var isHidden: Bool { hidden ?? false }
 }
 
 public struct CliRequest: Codable, Equatable, Sendable {
@@ -72,6 +77,8 @@ public struct CliCommand: Codable, Equatable, Sendable {
     public var isLegacy: Bool { legacyJson ?? false }
     public var isDestructive: Bool { tier == "destructive" || (confirm ?? false) }
     public var tierValue: Tier { Tier(rawValue: tier) ?? .guarded }
+    /// The options help, `perch schema` and completion show.
+    public var shownOptions: [CliOption] { (options ?? []).filter { !$0.isHidden } }
 }
 
 /// The merged table and what can be asked of it.
@@ -115,7 +122,11 @@ public struct CliTable {
 
     /// The command tree as JSON for `perch schema`.
     public func schemaJSON() -> JSONValue {
-        let items: [JSONValue] = commands.compactMap { c in (try? JSONValue.of(c)).map { $0 } }
+        let items: [JSONValue] = commands.compactMap { c in
+            var shown = c
+            if c.options != nil { shown.options = c.shownOptions.isEmpty ? nil : c.shownOptions }
+            return (try? JSONValue.of(shown)).map { $0 }
+        }
         return ["format": "perch.cli-schema", "apiVersion": .string(AutomationAPI.version), "commands": .array(items)]
     }
 }

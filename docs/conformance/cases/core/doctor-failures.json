@@ -57,7 +57,13 @@
               {
                 "id": "config.valid",
                 "status": "fail",
-                "message": "config.json is not valid JSON.",
+                "message": "config.json is not valid JSON. (/test/config.json)",
+                "details": {
+                  "path": "/test/config.json",
+                  "problems": [
+                    "config.json is not valid JSON."
+                  ]
+                },
                 "remediation": {
                   "hint": "$string"
                 }

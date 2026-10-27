@@ -39,6 +39,7 @@ final class FakeHost: AutomationHost {
     var configProblemList: [String]? = []
     var schemaFiles: URL = RepoRoot.url.appendingPathComponent("docs/schemas")
     var extras: [String: JSONValue] = [:]
+    var configPathValue: String? = "/test/config.json"
 
     init(clock: ApiFakeClock = ApiFakeClock()) {
         fakeClock = clock
@@ -53,8 +54,11 @@ final class FakeHost: AutomationHost {
     func stateSnapshot() -> AutomationState? { state }
     func stateExtras() -> [String: JSONValue] { extras }
     func configProblems() -> [String]? { configProblemList }
-    func displayCount() -> Int? { 2 }
-    func connectedDeviceCount() -> Int? { 1 }
+    func configPath() -> String? { configPathValue }
+    var displayCountValue: Int? = 2
+    var deviceCountValue: Int? = 1
+    func displayCount() -> Int? { displayCountValue }
+    func connectedDeviceCount() -> Int? { deviceCountValue }
     func schema(named name: String) -> Data? { try? Data(contentsOf: schemaFiles.appendingPathComponent("\(name).schema.json")) }
 
     func run(_ invocation: AutomationInvocation, channel: AutomationChannel, source: String) -> Result<AutomationReply, AutomationError> {

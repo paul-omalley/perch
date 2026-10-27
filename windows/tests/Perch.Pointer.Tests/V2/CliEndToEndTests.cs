@@ -84,7 +84,7 @@ public sealed class CliEndToEndTests : IDisposable
     public async Task CapabilitiesAndDoctor()
     {
         var caps = await Cli("capabilities");
-        Assert.Equal(0, caps.Code); Assert.Contains("Areas:", caps.Out); Assert.Contains("profileSwitching", caps.Out); Assert.Contains("no ", caps.Out);
+        Assert.Equal(0, caps.Code); Assert.Contains("Areas:", caps.Out); Assert.Contains("profileSwitching", caps.Out); Assert.Contains("not available", caps.Out);
         var capsJson = JsonNode.Parse((await Cli("capabilities", "--json")).Out)!;
         Assert.Equal("windows", capsJson["build"]!["platform"]!.GetValue<string>());
         var doctor = await Cli("doctor");
@@ -190,7 +190,7 @@ public sealed class CliEndToEndTests : IDisposable
         AutomationFiles.WriteDiscovery(wrong, server.Port, new string('f', 64), Environment.ProcessId, "9.9.9", "windows");
         var o = new StringWriter(); var e = new StringWriter();
         var code = await new CliRun(o, e, new AutomationCliOptions(wrong, ProcessAlive: _ => true), null, default, table).RunAsync(new[] { "job", "list" });
-        Assert.Equal(4, code); Assert.Contains("did not accept the token", e.ToString());
+        Assert.Equal(4, code); Assert.Contains("refused the token", e.ToString());
     }
 
     // ---- tables, records and quiet
@@ -199,8 +199,8 @@ public sealed class CliEndToEndTests : IDisposable
     public async Task ListsPrintATableAndQuietPrintsIds()
     {
         var list = await Cli("things", "list");
-        Assert.Equal("ID  NAME", list.Out.Split('\n')[0].TrimEnd());
-        Assert.Contains("t1  Morning setup", list.Out);
+        Assert.Equal("ID NAME", list.Out.Split('\n')[0].TrimEnd());
+        Assert.Contains("t1 Morning setup", list.Out);
         Assert.Equal("t1\nt2\nt3\nt4", (await Cli("things", "list", "--quiet")).Out.Replace("\r", ""));
         var show = await Cli("things", "show", "t3");
         Assert.Contains("id:", show.Out); Assert.Contains("name:", show.Out);
@@ -296,7 +296,7 @@ public sealed class CliEndToEndTests : IDisposable
         var quiet = Run(Options(tty: () => true), null, "things", "run", "t1", "--wait", "--quiet");
         await Task.Delay(100);
         var q = await quiet;
-        Assert.DoesNotContain("step 1", q.Err); Assert.Equal("", q.Out);
+        Assert.DoesNotContain("step 1", q.Err); Assert.StartsWith("Job ", q.Out);          // quiet silences the progress, not the result
     }
 
     [Fact]

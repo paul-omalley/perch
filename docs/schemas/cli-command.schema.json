@@ -70,7 +70,9 @@
         "required": { "type": "boolean" },
         "repeatable": { "type": "boolean" },
         "description": { "type": "string" },
-        "legacyNames": { "type": "array", "items": { "type": "string" }, "description": "Old spellings still accepted (--minutes)." }
+        "legacyNames": { "type": "array", "items": { "type": "string" }, "description": "Old spellings still accepted (--minutes)." },
+        "hidden": { "type": "boolean", "description": "Accepted but never shown in help, `perch schema` or completion: an old spelling the shared table keeps working." },
+        "standsFor": { "type": "string", "description": "The name of a required positional this option can be given instead of (workspace run --name, --id). Hidden options only." }
       }
     }
   }

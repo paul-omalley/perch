@@ -24,11 +24,19 @@ public enum Ref {
         text.trimmingCharacters(in: .whitespacesAndNewlines).folding(options: [.caseInsensitive], locale: nil)
     }
 
+    /// The contract's list order (section 2): by name, case-insensitive ordinal (compared as upper case, as the Windows `OrdinalIgnoreCase` does), then by id.
+    public static func order(_ a: RefCandidate, _ b: RefCandidate) -> Bool {
+        func key(_ s: String) -> String.UnicodeScalarView { s.uppercased().unicodeScalars }
+        let (na, nb) = (key(a.name), key(b.name))
+        if na.elementsEqual(nb) { return key(a.id).lexicographicallyPrecedes(key(b.id)) }
+        return na.lexicographicallyPrecedes(nb)
+    }
+
     public static func resolve(kind: String, ref: String, in list: [RefCandidate], options: RefOptions = RefOptions()) -> Result<(RefCandidate, RefMatch), Failure> {
         if ref.isEmpty { return .failure(.invalid("Give the name or id of a \(kind).", reason: "empty-ref", member: "ref")) }
         let needle = fold(ref)
         if needle.isEmpty { return .failure(.invalid("Give the name or id of a \(kind).", reason: "empty-ref", member: "ref")) }
-        let sorted = list.sorted { (fold($0.name), $0.id) < (fold($1.name), $1.id) }
+        let sorted = list.sorted { order($0, $1) }
 
         func ambiguous(_ matches: [RefCandidate], _ message: String) -> Result<(RefCandidate, RefMatch), Failure> {
             .failure(Failure(.ambiguous, message, details: ["kind": .string(kind), "ref": .string(ref), "candidates": .array(matches.prefix(10).map(\.json))],

@@ -297,34 +297,35 @@ public sealed class Router
         return false;
     }
 
-    /// <summary>The closest allowed name to a mistyped one (an edit distance of two or less), for "did you mean".</summary>
+    /// <summary>
+    /// The closest known name to a mistyped one, for "did you mean". Case does not matter. A candidate counts when the edit distance is at most
+    /// <c>max(1, min(2, length / 3))</c>; the nearest wins and the first of equals. The Mac app and tool use the same rule.
+    /// </summary>
     public static string? Closest(string text, IEnumerable<string> options)
     {
-        string? best = null; var bestScore = 3;
-        var list = options.ToList();
-        foreach (var opt in list)
+        string? best = null; var bestDistance = int.MaxValue;
+        foreach (var opt in options)
         {
             var d = Distance(text.ToLowerInvariant(), opt.ToLowerInvariant());
-            if (d < bestScore) { bestScore = d; best = opt; }
+            if (d <= Math.Max(1, Math.Min(2, opt.Length / 3)) && d < bestDistance) { bestDistance = d; best = opt; }
         }
-        if (best != null) return best;
-        // Not a near miss in spelling, but a longer or shorter word for the same thing ("arguments" for "args"): the only option sharing its first three letters.
-        if (text.Length >= 3)
-        {
-            var shared = list.Where(o => o.Length >= 3 && o.StartsWith(text[..3], StringComparison.OrdinalIgnoreCase)).ToList();
-            if (shared.Count == 1) return shared[0];
-        }
-        return null;
+        return best;
     }
 
+    /// <summary>Edit distance where swapping two neighbouring letters costs one (so "nmae" is one step from "name").</summary>
     public static int Distance(string a, string b)
     {
+        if (a.Length == 0) return b.Length;
+        if (b.Length == 0) return a.Length;
         var d = new int[a.Length + 1, b.Length + 1];
         for (var i = 0; i <= a.Length; i++) d[i, 0] = i;
         for (var j = 0; j <= b.Length; j++) d[0, j] = j;
         for (var i = 1; i <= a.Length; i++)
             for (var j = 1; j <= b.Length; j++)
+            {
                 d[i, j] = Math.Min(Math.Min(d[i - 1, j] + 1, d[i, j - 1] + 1), d[i - 1, j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+                if (i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1]) d[i, j] = Math.Min(d[i, j], d[i - 2, j - 2] + 1);
+            }
         return d[a.Length, b.Length];
     }
 

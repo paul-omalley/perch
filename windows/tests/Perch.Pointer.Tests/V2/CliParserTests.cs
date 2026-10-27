@@ -97,7 +97,7 @@ public class CliParserTests
         Assert.Contains("did you mean --minutes?", p.Warnings[0]);
         Assert.False(p.Options.ContainsKey("minuts"));
         var extra = P("focus-dim", "toggle", "now");
-        Assert.Null(extra.Error); Assert.Contains("unexpected argument", Assert.Single(extra.Warnings));
+        Assert.Null(extra.Error); Assert.Contains("ignoring the extra word", Assert.Single(extra.Warnings));
         var lenient = P("events", "--lenient", "--bogus");
         Assert.Null(lenient.Error); Assert.Empty(lenient.Warnings);                   // --lenient is silent
         var quiet = P("keep-awake", "on", "--minuts", "3", "--lenient");
@@ -111,9 +111,10 @@ public class CliParserTests
         Assert.Null(ok.Error);
         Assert.Equal(3, ok.Options["count"]!.GetValue<long>()); Assert.Equal(10, ok.Options["since"]!.GetValue<long>());
         Assert.Contains("--count is a whole number", P("events", "--count", "x").Error!.Message);
-        Assert.Contains("--count is from 1", P("events", "--count", "0").Error!.Message);
+        Assert.Contains("--count must be at least 1", P("events", "--count", "0").Error!.Message);
         Assert.NotNull(P("job", "list", "--state", "sleeping").Error);
-        Assert.Equal("running", P("job", "list", "--state", "RUNNING").Options["state"]!.GetValue<string>());
+        Assert.Equal("running", P("job", "list", "--state", "running").Options["state"]!.GetValue<string>());
+        Assert.Contains("Did you mean running?", P("job", "list", "--state", "runing").Error!.Message);
         Assert.Contains("needs a value", P("events", "--count").Error!.Message);
     }
 
@@ -140,7 +141,8 @@ public class CliParserTests
         Assert.Contains("unexpected argument", extra.Error!.Message);
         Assert.NotNull(P("completion").Error);
         Assert.Contains("one of bash, zsh, fish", P("completion", "tcsh").Error!.Message);
-        Assert.Equal("powershell", P("completion", "PowerShell").Positionals["shell"]);
+        Assert.Equal("powershell", P("completion", "powershell").Positionals["shell"]);
+        Assert.Contains("one of bash, zsh, fish, powershell", P("completion", "PowerShell").Error!.Message);
     }
 
     [Fact]
@@ -166,7 +168,7 @@ public class CliParserTests
     {
         Assert.Null(P().Command); Assert.Null(P().Error);
         var g = P("job");
-        Assert.Null(g.Command); Assert.Null(g.Error); Assert.Equal(new[] { "job" }, g.Words);
+        Assert.Null(g.Command); Assert.Equal("job needs a command.", g.Error!.Message); Assert.Equal(new[] { "job" }, g.Words);
         var h = P("workspace", "--help");
         Assert.Null(h.Command); Assert.True(h.Flags.Help); Assert.Equal(new[] { "workspace" }, h.Words);
     }
@@ -317,7 +319,7 @@ public class CliHelpTests
         var (code, output, _) = await Run("schema");
         Assert.Equal(0, code);
         var doc = JsonNode.Parse(output)!;
-        Assert.Equal("2.0", doc["tool"]!["apiVersion"]!.GetValue<string>());
+        Assert.Equal("2.0", doc["apiVersion"]!.GetValue<string>());
         Assert.Contains(doc["commands"]!.AsArray(), c => c!["path"]!.AsArray().Select(x => x!.GetValue<string>()).SequenceEqual(new[] { "job", "wait" }));
     }
 

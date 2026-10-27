@@ -59,7 +59,8 @@
               },
               {
                 "id": "config.valid",
-                "status": "pass"
+                "status": "pass",
+                "message": "/test/config.json"
               },
               {
                 "id": "display.count",
@@ -72,6 +73,10 @@
               {
                 "id": "settings.registry",
                 "status": "skip"
+              },
+              {
+                "id": "config.staleAutomationFile",
+                "status": "pass"
               }
             ]
           }

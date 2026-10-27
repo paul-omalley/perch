@@ -11,6 +11,8 @@ public sealed record PlatformFacts
     public string? ConfigPath { get; init; }
     public bool? ConfigValid { get; init; }
     public string? ConfigProblem { get; init; }
+    /// <summary>Every problem found in the config file (<c>ConfigHealth</c>); <see cref="ConfigProblem"/> is the first.</summary>
+    public IReadOnlyList<string>? ConfigProblems { get; init; }
     public int? DisplayCount { get; init; }
     public int? ConnectedDevices { get; init; }
     public string? Os { get; init; }

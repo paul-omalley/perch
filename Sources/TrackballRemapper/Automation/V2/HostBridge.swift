@@ -75,6 +75,15 @@ final class HostBridge: AutomationHost {
         return nil
     }
 
+    /// Problems in the saved config file (an unreadable file, a version this Perch does not know, a value out of range). Reads the file; nothing is changed.
+    func configProblems() -> [String]? {
+        guard let url = onMain({ MainActor.assumeIsolated { AppDelegate.configURL } }) else { return nil }
+        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
+        guard let data = try? Data(contentsOf: url) else { return ["The config file could not be read: it cannot be opened."] }
+        return ConfigHealth.problems(in: data)
+    }
+    func staleDiscoveryFile() -> String? { AutomationV2.staleDiscoveryFile }
+    func configPath() -> String? { onMain { MainActor.assumeIsolated { AppDelegate.configURL.path } } }
     func displayCount() -> Int? { onMain { NSScreen.screens.count } }
     func connectedDeviceCount() -> Int? { onMain { self.store.connectedDevices.count } }
 
@@ -163,6 +172,8 @@ enum AutomationV2 {
     nonisolated(unsafe) static var bridge: HostBridge?
     nonisolated(unsafe) static var router: V2Router?
     nonisolated(unsafe) static var v1: V1Handler?
+    /// Set when the server starts and finds an automation.json whose Perch has gone (doctor says so).
+    nonisolated(unsafe) static var staleDiscoveryFile: String?
 
     @MainActor
     static func configure(store: SettingsStore, executor: AutomationExecutor, engine: Engine) {

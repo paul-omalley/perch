@@ -19,9 +19,10 @@ public sealed class CoreModule : IAutomationModule
         b.Feature("events.displayChanged", () => new Capability(false, "The display-change observer is not built on Windows yet."));
         b.Feature("jobs", () => new Capability(true));
         b.Feature("events", () => new Capability(true));
+        b.Feature("idempotency", () => new Capability(true));
+        b.Feature("ifMatch", () => new Capability(true));
 
         b.Get("/v2/state", State, "The state of Perch: features, settings, jobs");
-        b.Get("/v2/version", Version, "The app and API versions");
         b.Get("/v2/capabilities", Capabilities, "What exists on this platform and build");
         b.Get("/v2/commands", Commands, "The RPC commands, with typed arguments", query: new[] { "limit", "cursor" });
         b.Post("/v2/command", Tier.Safe, RunCommand, "Run an RPC command", body: new[] { "command", "args" });
@@ -63,12 +64,6 @@ public sealed class CoreModule : IAutomationModule
         ctx.Host.Service<IStateExtension>()?.Extend(state);
         return RouteResult.Ok(state);
     }
-
-    private static Task<RouteResult> Version(RouteContext ctx) => RouteResult.Ok(new JsonObject
-    {
-        ["app"] = "Perch", ["version"] = ctx.Host.AppVersion, ["platform"] = ctx.Host.Platform,
-        ["apiVersion"] = V2Options.ApiVersion, ["apis"] = new JsonArray("v1", "v2"),
-    });
 
     private static Task<RouteResult> Capabilities(RouteContext ctx)
     {

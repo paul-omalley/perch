@@ -4,10 +4,11 @@ Usage:
   perch completion [options] <shell>
 
 Prints a completion script for the shell, made from the same table as the help.
-Load it with: source <(perch completion bash).
+Load it with: source <(perch completion bash), or in PowerShell: perch
+completion powershell | Out-String | Invoke-Expression.
 
 Arguments:
-  <shell>  The shell One of: bash, zsh, fish.
+  <shell>  The shell One of: bash, zsh, fish, powershell.
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

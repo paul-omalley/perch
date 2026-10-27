@@ -1,0 +1,12 @@
+Jobs
+
+A command that can take more than a few seconds (running a workspace or a macro,
+a backup, a sync) starts a job and prints "Accepted job j_...". The command
+returns at once with exit 0. Add --wait to follow it: progress goes to stderr,
+the per-item results to stdout, and the exit code says how it went (0 ok, 1
+partial, 9 timed out, 11 cancelled, otherwise the code of its error). --timeout
+bounds the wait (60 seconds by default); the job keeps running if it runs out.
+
+perch job list | show <id> | wait <id> | cancel <id>. Cancelling is cooperative:
+steps already done stay done. Jobs live only in memory: the last 100 finished
+ones are kept, for an hour.

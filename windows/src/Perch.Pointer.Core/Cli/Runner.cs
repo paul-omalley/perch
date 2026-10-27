@@ -43,14 +43,18 @@ public sealed partial class CliRun
     {
         parsed = Parser.Parse(args, table);
         if (Env("PERCH_LENIENT") == "1") flags.Lenient = true;
-        foreach (var w in parsed.Warnings) error.WriteLine("perch: warning: " + w);
+        if (parsed.Error == null) foreach (var w in parsed.Warnings) error.WriteLine("perch: warning: " + w);
 
         if (parsed.Error is { } pe)
         {
-            if (flags.Help && parsed.Command == null) return PrintHelp();
+            if (flags.Help && parsed.Command == null && pe.Usage != null) return PrintHelp();       // perch job nope --help: the help of the group
             error.WriteLine("perch: " + pe.Message);
-            if (pe.Usage != null) error.WriteLine("usage: " + Help.UsageLine(pe.Usage));
-            if (pe.Hint != null) error.WriteLine("hint: " + pe.Hint);
+            if (pe.Usage != null)
+            {
+                error.WriteLine("usage: " + (table.IsGroup(pe.Usage) ? $"perch {pe.Usage.Name} <command> [options]" : Help.UsageLine(pe.Usage)));
+                error.WriteLine($"Run \"perch {pe.Usage.Name} --help\" for details.");
+            }
+            else if (pe.TopLevel) error.WriteLine("Run \"perch --help\" for the commands.");
             return CliExit.Usage;
         }
 
@@ -62,7 +66,6 @@ public sealed partial class CliRun
             // Bare perch is the top-level help; a group on its own ("perch job") is a usage mistake that says what is missing.
             if (parsed.Words.Count == 0) return PrintHelp();
             error.WriteLine($"perch: {string.Join(" ", parsed.Words)} needs a command.");
-            error.Write(Help.ForGroup(table, parsed.Words));
             return CliExit.Usage;
         }
 
@@ -90,10 +93,10 @@ public sealed partial class CliRun
             return NotRunning(connected);
         }
         var link = connected.Link;
-        if (link.Major is { } major && major > 2 && cmd.Name != "doctor" && cmd.Name != "version") { error.WriteLine("perch: this Perch speaks a newer API than this tool.\nhint: Update the perch tool."); return CliExit.Unsupported; }
+        if (link.Major is { } major && major > 2 && cmd.Name != "doctor" && cmd.Name != "version") return Fail($"This Perch speaks a newer API ({link.ApiVersion}) than this tool.", CliExit.Unsupported, "Update the perch tool.");
         if (link.IsOld && !cmd.Legacy && cmd.Name is not ("ping" or "state" or "commands" or "version" or "doctor"))
         {
-            error.WriteLine("perch: this Perch is older than the perch tool.\nhint: Update Perch."); return CliExit.Unsupported;
+            return Fail("This Perch is older than the perch tool.", CliExit.Unsupported, "Update Perch.");
         }
 
         try
@@ -114,36 +117,48 @@ public sealed partial class CliRun
         catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException)
         {
             if (ct.IsCancellationRequested) return CliExit.Ok;
-            error.WriteLine("perch: Perch did not answer: " + e.Message);
-            return e is TaskCanceledException ? CliExit.Timeout : CliExit.NotRunning;
+            return e is TaskCanceledException ? Fail("Perch did not answer in time.", CliExit.Timeout) : Fail("Perch did not answer.", CliExit.NotRunning);
         }
     }
 
-    /// <summary>Exit 3 with the reason: no file, a file left by a Perch that has quit, or a Perch that does not answer.</summary>
+    private static readonly string[] CodeForExit = { "ok", "internal", "invalid-argument", "not-running", "unauthorized", "validation-failed", "permission-denied", "unsupported-on-platform", "not-found", "timeout", "conflict", "cancelled", "ambiguous", "needs-confirmation" };
+
+    /// <summary>
+    /// A failure the tool itself found (nothing to ask Perch about): <c>perch: message</c> and <c>hint: ...</c> on stderr, or with --json the error object (with --envelope the whole envelope)
+    /// on stdout, as the contract says for every error. The Mac tool does the same.
+    /// </summary>
+    private int Fail(string message, int exit, string? hint = null)
+    {
+        if (flags.Json || flags.Envelope)
+        {
+            var err = new JsonObject { ["code"] = CodeForExit[Math.Clamp(exit, 0, 13)], ["message"] = message };
+            if (hint != null) err["hint"] = hint;
+            output.WriteLine(Render.Pretty(flags.Envelope
+                ? new JsonObject { ["ok"] = false, ["error"] = err, ["meta"] = new JsonObject { ["apiVersion"] = ApiVersion, ["platform"] = "-", ["requestId"] = "-" } }
+                : err));
+        }
+        else { error.WriteLine("perch: " + message); if (hint != null) error.WriteLine("hint: " + hint); }
+        return exit;
+    }
+
+    /// <summary>Exit 3 with the reason: no file, a file left by a Perch that has quit, or a Perch that does not answer (the Mac tool says the same).</summary>
     private int NotRunning(ConnectResult c)
     {
         switch (c.Stage)
         {
             case "process":
-                error.WriteLine("perch: Perch is not running: " + c.DiscoveryFile + " is left over from a Perch that has quit.");
-                error.WriteLine("hint: Start Perch (or use --launch); it replaces the file.");
-                break;
+                return Fail("Perch is not running: " + c.DiscoveryFile + " is left over from a Perch that has quit.", CliExit.NotRunning, "Start Perch (or use --launch); it replaces the file.");
             case "ping":
-                error.WriteLine($"perch: Perch did not answer on port {c.Discovery?.Port}. " + (flags.Launch ? "It could not be started." : ""));
-                error.WriteLine("hint: Is it still starting? Try again, or run perch doctor.");
-                break;
+                return Fail($"Perch did not answer on port {flags.Port ?? c.Discovery?.Port}." + (flags.Launch ? " It could not be started." : ""), CliExit.NotRunning, "Is it still starting? Try again, or run perch doctor.");
             default:
-                error.WriteLine("perch: Perch is not running" + (flags.Launch ? " and could not be started." : "."));
-                error.WriteLine("hint: Start Perch (or use --launch).");
-                break;
+                return Fail(flags.Launch ? "Perch is not running and could not be started." : "Perch is not running (or automation is switched off in Settings).", CliExit.NotRunning,
+                    "Start Perch (or use --launch), and check Settings, Automation, Allow automation.");
         }
-        return CliExit.NotRunning;
     }
 
     private JsonObject SchemaDocument() => new()
     {
-        ["format"] = "perch.cli-schema", ["version"] = 1,
-        ["tool"] = new JsonObject { ["version"] = ToolVersion, ["apiVersion"] = ApiVersion },
+        ["format"] = "perch.cli-schema", ["apiVersion"] = ApiVersion,
         ["commands"] = new JsonArray(table.Commands.Select(c => (JsonNode?)c.ToJson()).ToArray()),
     };
 
@@ -163,13 +178,9 @@ public sealed partial class CliRun
         var words = parsed.Positionals.TryGetValue("topic", out var t) ? Parser.ShellSplit(t) : new List<string>();
         if (words.Count == 0) { output.Write(Help.Global(table)); return CliExit.Ok; }
         if (words.Count == 1 && Help.Topic(words[0]) is { } topic) { output.Write(topic); return CliExit.Ok; }
-        for (var n = Math.Min(3, words.Count); n >= 1; n--)
-        {
-            var path = words.Take(n).ToList();
-            if (table.Find(path) is { } c) { output.Write(table.IsGroup(c) ? Help.ForGroup(table, path) : Help.ForCommand(table, c)); return CliExit.Ok; }
-        }
+        if (table.Find(words) is { } c) { output.Write(table.IsGroup(c) ? Help.ForGroup(table, words) : Help.ForCommand(table, c)); return CliExit.Ok; }
         error.WriteLine($"perch: no help for \"{string.Join(" ", words)}\".");
-        error.WriteLine($"hint: topics are {string.Join(", ", Help.TopicNames)}; or give a command, like perch help job wait.");
+        error.WriteLine($"Topics: {string.Join(", ", Help.TopicNames)}. Or a command, for example: perch help job wait");
         return CliExit.Usage;
     }
 
@@ -205,9 +216,6 @@ public sealed partial class CliRun
 
         foreach (var (member, name) in cmd.Request.Body)
             if (Raw(name) is { } text) args[member] = Typed(member, text);
-        // an option the row did not map but the command has (workspace run --id)
-        foreach (var kv in parsed.Options)
-            if (!args.ContainsKey(kv.Key) && descriptor?.Args.Any(a => a.Name == kv.Key) == true && kv.Value != null) args[kv.Key] = Typed(kv.Key, kv.Value.GetValue<string>());
         var required = descriptor?.Args.FirstOrDefault(a => a.Required);
         if (required != null && !args.ContainsKey(required.Name) && rpc is "setting.set" or "setting.get" or "action.run" or "macro.run") return null;
         if (rpc == "setting.set" && !args.ContainsKey("value")) return null;
@@ -224,14 +232,14 @@ public sealed partial class CliRun
 
         if (!v2)
         {
-            if (r.Status == 401) { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+            if (r.Status == 401) return TokenRefused();
             var oldExit = r.Status == 200 ? CliExit.Ok : r.Status == 400 ? CliExit.Usage : CliExit.Failed;       // the old tool's own mapping: a 400 was a usage mistake, anything else a failure
             if (flags.Json) { output.WriteLine(Render.Pretty(r.Json)); return oldExit; }
             if (r.Status != 200) { error.WriteLine("perch: " + (r.Json?["error"]?.GetValue<string>() ?? "That did not work.")); return oldExit; }
             return PrintLegacyOk(invocation, r.Json as JsonObject);
         }
 
-        if (r.Json is not JsonObject env) { error.WriteLine("perch: Perch sent something the tool does not understand."); return CliExit.Failed; }
+        if (r.Json is not JsonObject env) return Fail($"Perch sent a reply this tool cannot read (status {r.Status}).", CliExit.Failed);
         if (env["ok"]?.GetValue<bool>() == true && env["data"] is JsonObject data)
         {
             if (flags.Envelope) { output.WriteLine(Render.Pretty(env)); return CliExit.Ok; }
@@ -241,7 +249,7 @@ public sealed partial class CliRun
         }
         var err = env["error"] as JsonObject ?? new JsonObject { ["code"] = "internal", ["message"] = "That did not work." };
         var code = err["code"]?.GetValue<string>();
-        if (code == "unauthorized") { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+        if (code == "unauthorized") return TokenRefused();
         if (flags.Envelope) { output.WriteLine(Render.Pretty(env)); return ErrorsExit(code); }
         if (oldJson) { output.WriteLine(Render.Pretty(Render.V1Error(err))); return ErrorsExit(code); }
         if (flags.Json) { output.WriteLine(Render.Pretty(err)); return ErrorsExit(code); }
@@ -249,13 +257,13 @@ public sealed partial class CliRun
         return ErrorsExit(code);
     }
 
-    private const string TokenRefused = "perch: Not authorised: Perch did not accept the token (it may have restarted).\nhint: Try again, or run perch doctor.";
+    private int TokenRefused() => Fail("Not authorised: Perch refused the token.", CliExit.NotAuthorised, "Run perch doctor.");
 
     private static int ErrorsExit(string? code) => ErrorCodes.ExitForName(code);
 
     private int PrintLegacyOk(AutomationInvocation invocation, JsonObject? data)
     {
-        if (flags.Quiet) return CliExit.Ok;
+        if (flags.Quiet && invocation.Command != "setting.get") return CliExit.Ok;          // a read still prints its value
         if (invocation.Command == "setting.get" && data?["value"] is { } value) output.WriteLine(AutomationCli.ValueText(value));
         else output.WriteLine(data?["message"]?.GetValue<string>() ?? "Done.");
         return CliExit.Ok;
@@ -265,7 +273,7 @@ public sealed partial class CliRun
     {
         var v2 = !link.IsOld;
         var r = await client.SendAsync(HttpMethod.Get, v2 ? "/v2/state" : "/v1/state", null, ct).ConfigureAwait(false);
-        if (r.Status == 401) { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+        if (r.Status == 401) return TokenRefused();
         if (r.Status != 200) return Report(r);
         if (!v2) { output.WriteLine(Render.Pretty(r.Json)); return CliExit.Ok; }
         var data = (r.Json?["data"] as JsonObject) ?? new JsonObject();
@@ -279,7 +287,7 @@ public sealed partial class CliRun
     {
         var v2 = !link.IsOld;
         var r = await client.SendAsync(HttpMethod.Get, v2 ? "/v2/commands" : "/v1/commands", null, ct).ConfigureAwait(false);
-        if (r.Status == 401) { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+        if (r.Status == 401) return TokenRefused();
         if (r.Status != 200) return Report(r);
         var list = v2 ? (r.Json?["data"]?["items"] as JsonArray) : (r.Json as JsonArray);
         if (flags.Envelope) { output.WriteLine(Render.Pretty(r.Json)); return CliExit.Ok; }
@@ -296,6 +304,7 @@ public sealed partial class CliRun
         }
         foreach (var c in list ?? new JsonArray())
         {
+            if (flags.Quiet) { output.WriteLine(Render.Value(c?["id"])); continue; }
             var tier = Render.Value(c?["tier"] ?? c?["safety"]);
             output.WriteLine($"{Render.Value(c?["id"]),-22} {(tier == "guarded" ? "[guarded] " : "")}{Render.Value(c?["summary"])}");
         }
@@ -328,12 +337,12 @@ public sealed partial class CliRun
         if (err == null)
         {
             var text = (r.Json as JsonObject)?["error"]?.GetValue<string>() ?? "That did not work.";
-            if (r.Status == 401) { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+            if (r.Status == 401) return TokenRefused();
             error.WriteLine("perch: " + text);
             return CliExit.Failed;
         }
         var code = err["code"]?.GetValue<string>();
-        if (code == "unauthorized") { error.WriteLine(TokenRefused); return CliExit.NotAuthorised; }
+        if (code == "unauthorized") return TokenRefused();
         if (flags.Envelope) output.WriteLine(Render.Pretty(env));
         else if (flags.Json) output.WriteLine(Render.Pretty(err));
         else error.Write(Render.ErrorText(err));

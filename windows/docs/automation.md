@@ -85,7 +85,7 @@ What is there in this build (`perch capabilities` or `GET /v2/capabilities` says
 
 | Route | What |
 |:--|:--|
-| `GET /v2/state`, `/v2/version`, `/v2/capabilities`, `/v2/doctor` | the v1 state plus `apiVersion`, `revision`, `workspace`, `macros`, `breakTimer` and `jobs`; the versions; what exists; the health checks |
+| `GET /v2/state`, `/v2/capabilities`, `/v2/doctor` | the v1 state plus `apiVersion`, `revision`, `workspace`, `macros`, `breakTimer` and `jobs`; what exists (with the versions); the health checks |
 | `GET /v2/commands`, `POST /v2/command` | the 50 old commands with typed arguments, strict (an unknown or mistyped argument is refused, not ignored) |
 | `GET /v2/jobs`, `/v2/jobs/{id}`, `/v2/jobs/{id}/wait`, `POST /v2/jobs/{id}/cancel` | background jobs: accepted, running, succeeded, failed, cancelled; long poll; cooperative cancel |
 | `GET /v2/events` | Server-Sent Events: replay with `since` or `Last-Event-ID`, `types=` filter, a heartbeat every 15 s, 500 events kept, at most 8 streams |
@@ -135,7 +135,7 @@ perch version                        perch capabilities
 perch doctor [--strict]              perch schema
 perch events [--filter job.updated,device.*] [--since N] [--count N] [--timeout 30s] [--json]
 perch job list | show <id> | wait <id> | cancel <id>
-perch completion bash|zsh|fish|powershell
+perch completion bash|zsh|fish|powershell        # the same scripts as the Mac tool (docs/conformance/golden/completion)
 ```
 
 Global flags, before or after the command words: `--json`, `--envelope` (the whole envelope), `-q/--quiet`, `--timeout <30 | 30s | 2m>`, `-y/--yes`, `-w/--wait`, `--dry-run`, `--include-sensitive`, `--port <n>`, `--host-file <path to automation.json>`, `--launch`, `--fuzzy`, `--exact`, `--lenient`, `--no-color`. Names (workspaces, macros, devices, jobs) are looked up as an exact id, then an exact name, then a unique name prefix (`--fuzzy` adds "contains"); more than one match is `ambiguous` (exit 12).
@@ -143,6 +143,8 @@ Global flags, before or after the command words: `--json`, `--envelope` (the who
 `--json` on the old commands (`perch focus-dim toggle --json`, `set`, `get`, `action`, `macro`, `workspace run`, `state`, `commands`) prints the old v1 shape (`{"ok":true,"message":...,"value":...,"state":{...}}`; an error is `{"ok":false,"error":"...","code":"..."}`); with `--envelope`, `--wait` or `--dry-run` it prints the envelope instead. JSON is printed the way the Mac tool prints it (keys sorted, two-space indent, `"key" : value`; one line per event for `perch events --json`), so output from the two tools matches. On the new commands `--json` prints the reply's `data`, and on an error the `error` object, with the exit code set as usual.
 
 `perch doctor` checks, in the tool: `connect.discovery` (the file), `connect.process` (a left-over file from a Perch that quit is reported with its path), `connect.ping`, `connect.token`, `version.api`, `version.tool`; and in Perch: `automation.switches`, `perm.*` (shown as skipped here: the Mac permissions do not exist on Windows), `win.elevation` (an elevated window cannot be moved by an unelevated Perch), `win.logiOptions` (Logi Options+ fights for the same buttons), `win.mouseAssistant`, `config.valid`, `display.count`, `device.connected`, `settings.registry`, `config.staleAutomationFile`. It never changes anything.
+
+Parity with the Mac tool (done in the API v2 reconciliation): the two tools print the same bytes for the same replies. Usage errors are `perch: <message>`, `usage: <usage line>` and `Run "perch <command> --help" for details.`; `--dry-run` on a command that cannot preview is a usage error; enum words are matched exactly; `perch workspace run --name X` and `--id X` are hidden options of the shared table (`standsFor`), no longer a special case in the tool; `perch completion powershell` is in the shared enum; the not-running messages, doctor layout, capabilities, job text, event lines and `-q` rules are those of the Mac tool, pinned by `docs/conformance/cli/core/cli-output-*.json` and the help, topic and completion goldens. `config.valid` now runs `ConfigHealth` (a file that does not read, a `version` above 2, or a value out of range in the ring, keystrokes, keep awake, desktop, mirror, pointer tools, window tools or zoom tools settings); the server checks list and word the same as the Mac's. `GET /v2/version` is gone (the version is in `/ping` and `/v2/capabilities`, as on the Mac). The `/v1` error texts stay as they are.
 
 ### How an area adds itself
 
@@ -175,4 +177,4 @@ The unit tests (`tests/Perch.Pointer.Tests`) cover the router, jobs, events, tie
 4. Change a slider in Settings: `perch events --filter setting.changed` shows an event with a new revision.
 5. `curl.exe -i -H "Origin: http://x" http://127.0.0.1:47615/ping` is 403; the same with a wrong `Host` is 403; a 6 MB body to any `/v2` POST is 413.
 6. Quit Perch while `perch events` runs: it exits 3.
-7. Known gaps on Windows today: no display-change events, `breakTimer` in `/v2/state` is always off, a macro that is busy still replies "started" on `/v1` until the Macros area reports it, the Windows `/v1` error texts differ from the Mac's (they are frozen).
+7. Known gaps on Windows today: no display-change events, `breakTimer` in `/v2/state` is always off, a macro that is busy still replies "started" on `/v1` until the Macros area reports it, the Windows `/v1` error texts differ from the Mac's (they are frozen, and the conformance cases accept either with `$string`).

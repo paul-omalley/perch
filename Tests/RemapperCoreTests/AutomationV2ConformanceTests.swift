@@ -53,6 +53,9 @@ enum Conformance {
         if let s = fx["switches"] { host.switches = AutomationSwitches(enabled: s["enabled"]?.asBool ?? true, links: s["links"]?.asBool ?? true, linksAny: s["linksAny"]?.asBool ?? false) }
         if let p = fx["permissions"]?.asObject { host.permissionMap = p.compactMapValues { $0.asString.flatMap { PermissionState(rawValue: $0) } } }
         host.configProblemList = fx["configProblems"]?.asArray?.compactMap(\.asString)
+        host.configPathValue = fx["configPath"]?.asString
+        if let n = fx["displayCount"]?.asInt { host.displayCountValue = n }
+        if let n = fx["deviceCount"]?.asInt { host.deviceCountValue = n }
         for (cmd, r) in fx["commandResults"]?.asObject ?? [:] {
             if let e = r["error"] {
                 let kind = AutomationError.Kind(rawValue: e["kind"]?.asString ?? "failed") ?? .failed
@@ -157,7 +160,7 @@ enum Conformance {
             if let e = expect["exit"]?.asInt, Int32(e) != code { failures.append("\(label): exit \(code), expected \(e)\n    stdout: \(out)\n    stderr: \(err)") }
             for (name, text, expected) in [("stdout", out, expect["stdout"]), ("stderr", err, expect["stderr"])] {
                 guard let expected else { continue }
-                let d = Matcher.diff(expected, .string(text.replacingOccurrences(of: "\r\n", with: "\n")), name)
+                let d = Matcher.diff(expected, .string(text.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: found.path, with: "<automation.json>")), name)
                 if !d.isEmpty { failures.append("\(label): " + d.joined(separator: "; ") + "\n    got: \(text.debugDescription)") }
             }
             failures += env.problems.map { "\(label): \($0)" }

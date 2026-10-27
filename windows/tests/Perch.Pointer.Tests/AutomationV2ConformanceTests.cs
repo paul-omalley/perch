@@ -76,8 +76,7 @@ public class AutomationV2ConformanceTests
             var where = $"{id} step {i + 1}{(step["name"] != null ? " (" + step["name"] + ")" : "")}";
             if (step["advanceMs"] is { } adv) run.Clock.Advance(TimeSpan.FromMilliseconds(adv.GetValue<long>()));
             if (step["request"] is not JsonObject req) { log.WriteLine($"Skipped {where}: a CLI step."); continue; }
-            var key = $"{id}#{i + 1}";
-            await run.Step(req, (JsonObject)step["expect"]!, where, KnownDivergences.TryGetValue(key, out var why) ? why : null, log);
+            await run.Step(req, (JsonObject)step["expect"]!, where, log);
         }
     }
 
@@ -102,7 +101,7 @@ public class AutomationV2ConformanceTests
             Runtime.Bind(() => token, () => port);
         }
 
-        public async Task Step(JsonObject req, JsonObject expect, string where, string? knownDivergence = null, ITestOutputHelper? log = null)
+        public async Task Step(JsonObject req, JsonObject expect, string where, ITestOutputHelper? log = null)
         {
             var channel = Tiers.ParseChannel(req["channel"]?.GetValue<string>()) ?? Channel.Token;
             var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -161,28 +160,9 @@ public class AutomationV2ConformanceTests
                     if (!found) problems.Add(last ?? $"events[{i}]: expected an event, none was published (got {published.Count}).");
                 }
             }
-            if (problems.Count > 0 && knownDivergence != null)
-            {
-                log?.WriteLine($"KNOWN DIVERGENCE, not failed: {where}: {knownDivergence}\n  {string.Join("\n  ", problems)}");
-                return;
-            }
             Assert.True(problems.Count == 0, where + ":\n  " + string.Join("\n  ", problems));
         }
     }
-
-    /// <summary>
-    /// Steps whose expectation pins something the contract leaves to each platform, or that the contract itself says differently. They are reported in the test output, not failed.
-    /// Each one needs the cases or the code to be reconciled (see the delivery report); delete the entry when it is.
-    /// </summary>
-    private static readonly Dictionary<string, string> KnownDivergences = new()
-    {
-        ["v1-ping#3"] = "/v1 error text is frozen per platform (contract 1.1): Windows says \"Requests from web pages are not allowed.\", the Mac \"Refused.\". Use $string in the case.",
-        ["v1-ping#4"] = "/v1 error text is frozen per platform: Windows says \"Wrong Host.\", the Mac \"Refused.\". Use $string in the case.",
-        ["v1-command#4"] = "/v1 error text is frozen per platform: Windows says The body needs a \"command\". Use $string in the case.",
-        ["v1-state-and-commands#4"] = "/v1 error text is frozen per platform: Windows says \"Missing or wrong token.\", the Mac \"Not authorised.\". Use $string in the case.",
-        ["v1-state-and-commands#5"] = "/v1 error text is frozen per platform: Windows says \"Unknown path.\", the Mac \"Not found.\". Use $string in the case.",
-        ["lookup-rule#5"] = "The order of ambiguous candidates: the contract's list rule (section 2) sorts by name, case-insensitive ordinal, so \"Morning setup\" comes before \"Mornings, quiet\". The case lists them the other way.",
-    };
 
     // ---- the host fixture (docs/conformance/hosts/*.json)
 
@@ -233,9 +213,12 @@ public class AutomationV2ConformanceTests
         public PlatformFacts Facts()
         {
             var problems = (f["configProblems"] as JsonArray)?.Select(p => p!.GetValue<string>()).ToList() ?? new List<string>();
+            var facts = f["facts"] as JsonObject;
             return new PlatformFacts
             {
-                ConfigPath = "/test/config.json", ConfigValid = problems.Count == 0, ConfigProblem = problems.FirstOrDefault(), DisplayCount = 1, ConnectedDevices = 1,
+                ConfigPath = f["configPath"]?.GetValue<string>() ?? "/test/config.json", ConfigValid = problems.Count == 0, ConfigProblem = problems.FirstOrDefault(), ConfigProblems = problems,
+                DisplayCount = f["displayCount"]?.GetValue<int>() ?? 1, ConnectedDevices = f["deviceCount"]?.GetValue<int>() ?? 1,
+                Elevated = facts?["elevated"]?.GetValue<bool>(), LogiOptionsRunning = facts?["logiOptionsRunning"]?.GetValue<bool>(), MouseAssistantRunning = facts?["mouseAssistantRunning"]?.GetValue<bool>(),
                 Permissions = (f["permissions"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value!.GetValue<string>()),
             };
         }
@@ -520,8 +503,29 @@ public class HelpGoldenTests
             var cmd = table.Commands.FirstOrDefault(c => new[] { "-", "_", " ", "." }.Any(sep => string.Join(sep, c.Path).Equals(stem, StringComparison.OrdinalIgnoreCase)));
             if (cmd != null) actual = table.IsGroup(cmd) ? Perch.Pointer.Core.Cli.Help.ForGroup(table, cmd.Path) : Perch.Pointer.Core.Cli.Help.ForCommand(table, cmd);
         }
-        if (actual == null) { log.WriteLine($"Skipped {file}: no command in this tool's table has that name."); return; }
+        Assert.True(actual != null, $"{file}: no command in this tool's table has that name.");
         if (actual != expected) log.WriteLine($"The help for {file} differs from the golden file. The Mac renderer writes the goldens; the layouts must be reconciled.");
         Assert.Equal(expected, actual);
+    }
+
+    /// <summary>The help topics (docs/conformance/golden/topics/&lt;topic&gt;.txt): `perch help &lt;topic&gt;` prints the same text on both platforms.</summary>
+    [Theory]
+    [InlineData("ids")] [InlineData("tiers")] [InlineData("jobs")] [InlineData("json")] [InlineData("exit-codes")] [InlineData("automation")] [InlineData("settings")] [InlineData("profile")]
+    public void TopicGolden(string topic)
+    {
+        var expected = File.ReadAllText(Path.Combine(CliHelpTests_Root()!, "docs", "conformance", "golden", "topics", topic + ".txt")).Replace("\r\n", "\n");
+        Assert.Equal(expected, Perch.Pointer.Core.Cli.Help.Topic(topic));
+    }
+
+    /// <summary>The completion scripts (docs/conformance/golden/completion/&lt;shell&gt;.txt): the same text on both platforms, written by `tools/gen_automation_tables.py --golden`.</summary>
+    [Theory]
+    [InlineData("bash")]
+    [InlineData("zsh")]
+    [InlineData("fish")]
+    [InlineData("powershell")]
+    public void CompletionGolden(string shell)
+    {
+        var expected = File.ReadAllText(Path.Combine(CliHelpTests_Root()!, "docs", "conformance", "golden", "completion", shell + ".txt")).Replace("\r\n", "\n");
+        Assert.Equal(expected, Perch.Pointer.Core.Cli.Completion.Generate(shell, Perch.Pointer.Core.Cli.CliTable.Default()));
     }
 }

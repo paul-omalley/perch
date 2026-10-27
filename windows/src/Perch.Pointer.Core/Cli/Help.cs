@@ -92,8 +92,8 @@ public static class Help
     {
         [0] = "done", [1] = "general failure, or a job that finished partly", [2] = "usage: bad flags or missing arguments", [3] = "Perch is not running",
         [4] = "not authorised (the token was refused)", [5] = "validation failed (a value out of range or not allowed)", [6] = "permission denied (an OS permission or a tier forbids it)",
-        [7] = "not available on this platform or version", [8] = "not found", [9] = "timed out (a job keeps running)", [10] = "conflict, or busy (try again)", [11] = "the job was cancelled",
-        [12] = "ambiguous: a name matched more than one", [13] = "needs confirmation (run it again with --yes)",
+        [7] = "not available on this platform or build", [8] = "not found", [9] = "timed out (a job keeps running)", [10] = "conflict or busy", [11] = "the job was cancelled",
+        [12] = "ambiguous: more than one item matches", [13] = "needs confirmation: run again with --yes",
     };
 
     private static void ExitCodes(StringBuilder sb, IEnumerable<int> codes)
@@ -200,17 +200,8 @@ public static class Help
         switch (name)
         {
             case "exit-codes":
-            {
-                var meanings = new[]
-                {
-                    "done", "general failure (also a job that finished with some items failed)", "usage mistake: bad flags or missing arguments", "Perch is not running", "not authorised: the token was refused",
-                    "invalid: the request was well formed but not acceptable", "permission denied, or the tier does not allow it", "not available on this platform or version", "not found",
-                    "timed out (a job you waited for keeps running)", "conflict or busy", "the job was cancelled", "ambiguous: a name matched more than one", "needs confirmation: run it again with --yes",
-                };
-                var sb = new StringBuilder("Exit codes\n\n");
-                for (var code = 0; code < meanings.Length; code++) sb.Append(Wrap($"{code,2}  {meanings[code]}", Width, "      ", "  "));
-                return sb.ToString();
-            }
+                return "Exit codes\n\n" + string.Concat(ExitText.OrderBy(kv => kv.Key).Select(kv => ($"  {kv.Key}").PadRight(5) + kv.Value + "\n")) + "\n"
+                    + Wrap("Exit 1 is also used when a job finished with some items failed. Codes 3 and 4 keep the meaning they have always had.", Width);
             case "ids":
                 return Wrap("Names and ids\n\nEvery workspace, macro, device and job has an id that never changes and (mostly) a name that can. Wherever perch wants a reference you can give either. It looks for, in order: " +
                     "an exact id, an exact name (ignoring case), then a name that starts with what you typed. The first step that finds anything wins; if it finds several the answer is ambiguous (exit 12) " +
@@ -227,7 +218,7 @@ public static class Help
                     "The older commands (perch focus-dim toggle, set, get, action, macro, workspace run, state, commands) keep their old --json output exactly: {\"ok\":true,\"message\":\"...\",\"value\":...,\"state\":{...}} or {\"ok\":false,\"error\":\"...\"}, with an added \"code\" on errors. Give one of them --envelope, --wait or --dry-run and it prints the envelope instead.\n\n" +
                     "perch events --json prints one event object per line.", Width);
             case "automation":
-                return Wrap("How perch reaches Perch\n\nPerch writes automation.json (port, token, process id) in its data folder while it runs; on Windows that is %APPDATA%\\Perch. The tool reads it, checks the process is alive, pings, and sends the token. If the token is refused it reads the file once more (Perch may have restarted). " +
+                return Wrap("How perch reaches Perch\n\nPerch writes automation.json (port, token, process id) in its data folder while it runs (Mac: ~/Library/Application Support/TrackballRemapper, Windows: %APPDATA%\\Perch). The tool reads it, checks the process is alive, pings, and sends the token. If the token is refused it reads the file once more (Perch may have restarted). " +
                     "Exit 3 means Perch is not running (--launch starts it); exit 4 means the token was refused. PERCH_AUTOMATION_DIR or --host-file points at another folder; --port overrides the port.\n\nperch doctor checks every step and says what to fix.", Width);
             case "settings":
                 return Wrap("Settings\n\nperch set <key> <value> and perch get <key> work with the ten settings automation has always had (scroll.direction, scroll.smooth, pointer.slowFactor, keep-awake.allowScreenSaver, focus-dim.mode, focus-dim.strength, keystrokes.showKeys, keystrokes.sound, keystrokes.volume, keystrokes.returnBell). " +

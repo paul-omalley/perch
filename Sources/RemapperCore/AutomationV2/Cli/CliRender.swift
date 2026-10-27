@@ -4,6 +4,9 @@ import Foundation
 public enum CliRender {
     public static func pretty(_ v: JSONValue) -> String { v.prettyText }
 
+    /// Pad with spaces up to `n` characters (never cut a longer text, which `String.padding(toLength:)` does).
+    static func padded(_ s: String, _ n: Int) -> String { s.count >= n ? s : s + String(repeating: " ", count: n - s.count) }
+
     /// `a.b.c` into nested objects.
     static func lookup(_ v: JSONValue, _ path: String) -> JSONValue? {
         var cur: JSONValue? = v
@@ -50,7 +53,7 @@ public enum CliRender {
     /// The legacy `commands` line: id padded to 22, [guarded] marker, summary.
     public static func legacyCommands(_ items: [JSONValue]) -> String {
         items.map { c in
-            let id = (c["id"]?.asString ?? "").padding(toLength: 22, withPad: " ", startingAt: 0)
+            let id = padded(c["id"]?.asString ?? "", 22)
             let tier = c["tier"]?.asString ?? c["safety"]?.asString ?? ""
             return "\(id) \(tier == "guarded" ? "[guarded] " : "")\(c["summary"]?.asString ?? "")"
         }.joined(separator: "\n") + "\n"
@@ -95,6 +98,27 @@ public enum CliRender {
         return out
     }
 
+    // MARK: Doctor
+
+    /// `perch doctor` as text (the Windows tool prints the same): one line per check, a `fix:` line under a warning or failure, and a summary.
+    public static func doctor(checks: [JSONValue], summary: JSONValue) -> String {
+        func pad(_ s: String, _ n: Int) -> String { s.count >= n ? s : s + String(repeating: " ", count: n - s.count) }
+        var out = "Perch doctor\n\n"
+        for c in checks {
+            let status = c["status"]?.asString ?? ""
+            out += "\(pad(status, 4))  \(pad(c["id"]?.asString ?? "", 22))  \(c["title"]?.asString ?? "")"
+            if let m = c["message"]?.asString { out += ": \(m)" }
+            out += "\n"
+            if let r = c["remediation"], status == "warn" || status == "fail" {
+                out += "      fix: \(r["hint"]?.asString ?? "")"
+                if let command = r["command"]?.asString { out += "  (run: \(command))" }
+                out += "\n"
+            }
+        }
+        out += "\n\(scalar(summary["pass"])) passed, \(scalar(summary["warn"])) warnings, \(scalar(summary["fail"])) failed, \(scalar(summary["skip"])) skipped\n"
+        return out
+    }
+
     // MARK: Errors
 
     public static func errorLines(_ f: Failure) -> [String] {
@@ -122,21 +146,27 @@ public enum CliRender {
         return "\(id) (\(kind))"
     }
 
+    /// A job as text (the Windows tool prints the same): the state, what it is, progress while it runs, an error, the counts and one line per item.
     public static func jobResult(_ job: JSONValue) -> String {
-        var out = "Job \(job["jobId"]?.asString ?? ""): \(job["state"]?.asString ?? "")"
-        if let s = job["result"]?["status"]?.asString, job["state"]?.asString == "succeeded" { out += " (\(s))" }
+        let state = job["state"]?.asString ?? ""
+        var out = "Job \(job["jobId"]?.asString ?? ""): \(state)"
+        if job["result"]?["status"]?.asString == "partial" { out += " (partial)" }
         out += "\n"
+        let running = state == "accepted" || state == "running"
+        if let kind = job["kind"]?.asString { out += "  \(kind)" + (job["target"]?["name"]?.asString.map { " \($0)" } ?? "") + "\n" }
+        if running, let p = job["progress"] { out += "  step \(scalar(p["step"])) of \(scalar(p["of"]))" + (p["label"]?.asString.map { ": \($0)" } ?? "") + "\n" }
+        if running, job["cancelRequested"]?.asBool == true { out += "  cancel requested\n" }
+        if let e = job["error"], e.asObject != nil { out += "  error: \(scalar(e["message"])) (\(scalar(e["code"])))\n" }
         if let counts = job["result"]?["counts"]?.asObject, !counts.isEmpty { out += "  " + counts.keys.sorted().map { "\($0) \(scalar(counts[$0]))" }.joined(separator: ", ") + "\n" }
         if let items = job["result"]?["items"]?.asArray, !items.isEmpty {
-            let nameW = items.map { ($0["item"]?["name"]?.asString ?? $0["item"]?["id"]?.asString ?? "").count }.max() ?? 0
+            func name(_ i: JSONValue) -> String { i["item"]?["name"]?.asString ?? i["item"]?["id"]?.asString ?? "" }
+            let nameW = items.map { name($0).count }.max() ?? 0
             for i in items {
-                let name = (i["item"]?["name"]?.asString ?? i["item"]?["id"]?.asString ?? "").padding(toLength: nameW, withPad: " ", startingAt: 0)
-                var line = "  \(name)  \(i["outcome"]?.asString ?? "")"
+                var line = "  \(name(i).padding(toLength: nameW, withPad: " ", startingAt: 0))  \(i["outcome"]?.asString ?? "")"
                 if let note = i["note"]?.asString { line += ": \(note)" }
                 out += line + "\n"
             }
         }
-        if let e = Failure.from(json: job["error"]) { out += "  error: \(e.message)\n" }
         return out
     }
 
@@ -150,7 +180,7 @@ public enum CliRender {
         let body: String
         switch type {
         case "stream.hello": return nil
-        case "stream.lost": body = "events lost (\(scalar(data["reason"])))"
+        case "stream.lost": return "events lost (\(scalar(data["reason"]))); read the state again."
         case "feature.changed": body = "\(scalar(data["feature"])) \(data["on"]?.asBool == true ? "on" : "off")" + (data["detail"]?.asString.map { " (\($0))" } ?? "")
         case "job.updated":
             let j = data["job"] ?? .null
@@ -159,9 +189,11 @@ public enum CliRender {
             body = s
         case "device.connected", "device.disconnected":
             body = "\(type == "device.connected" ? "connected" : "disconnected"): \(scalar(data["device"]?["name"])) (\(scalar(data["device"]?["id"])))"
+        case "display.changed": body = "\(scalar(data["count"])) displays"
+        case "workspace.changed", "macro.changed": body = "\(scalar(data["action"])): \(data["name"]?.asString ?? scalar(data["id"]))"
         case "setting.changed": body = "keys: \((data["keys"]?.asArray ?? []).map { scalar($0) }.joined(separator: ", ")) (\(scalar(data["source"])))"
         default: body = data.jsonText
         }
-        return "\(time) \(type.padding(toLength: 18, withPad: " ", startingAt: 0)) \(body)"
+        return "\(time) \(padded(type, 18)) \(body)"
     }
 }

@@ -11,7 +11,7 @@ public static class Render
 {
     private static readonly JsonSerializerOptions Plain = new() { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    /// <summary>JSON as the Mac tool prints it, so the two tools' output matches: keys sorted, two-space indent, <c>"key" : value</c>, empty containers on separate lines.</summary>
+    /// <summary>JSON as the Mac tool prints it (Apple's pretty printer), so the two tools' output matches: keys sorted, two-space indent, <c>"key" : value</c>, an empty container as an opening bracket, a blank line and the closing bracket.</summary>
     public static string Pretty(JsonNode? n)
     {
         var sb = new StringBuilder();
@@ -35,7 +35,7 @@ public static class Render
             case JsonObject o:
             {
                 var keys = o.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).ToList();
-                if (keys.Count == 0) { sb.Append(pretty ? "{\n" + new string(' ', depth * 2) + "}" : "{}"); return; }
+                if (keys.Count == 0) { sb.Append(pretty ? "{\n\n" + new string(' ', depth * 2) + "}" : "{}"); return; }
                 sb.Append('{');
                 for (var i = 0; i < keys.Count; i++)
                 {
@@ -50,7 +50,7 @@ public static class Render
             }
             case JsonArray a:
             {
-                if (a.Count == 0) { sb.Append(pretty ? "[\n" + new string(' ', depth * 2) + "]" : "[]"); return; }
+                if (a.Count == 0) { sb.Append(pretty ? "[\n\n" + new string(' ', depth * 2) + "]" : "[]"); return; }
                 sb.Append('[');
                 for (var i = 0; i < a.Count; i++)
                 {
@@ -78,27 +78,27 @@ public static class Render
 
     // ---- tables and records
 
+    /// <summary>An aligned table with a header; the last column is not padded. The Mac tool prints the same text (a column is as wide as its declared width or its widest cell, then one space).</summary>
     public static string Table(IReadOnlyList<JsonNode?> rows, IReadOnlyList<CliColumn>? columns, bool header = true)
     {
         if (rows.Count == 0) return "(none)\n";
         var cols = columns?.ToList() ?? Infer(rows);
         if (cols.Count == 0) return "";
-        var cells = rows.Select(r => cols.Select(c => Value(At(r, c.Path))).ToList()).ToList();
-        var widths = cols.Select((c, i) => Math.Max(c.Width ?? 0, Math.Max(header ? c.Header.Length : 0, cells.Count == 0 ? 0 : cells.Max(row => row[i].Length)))).ToList();
+        var cells = new List<List<string>>();
+        if (header) cells.Add(cols.Select(c => c.Header).ToList());
+        foreach (var r in rows) cells.Add(cols.Select(c => Value(At(r, c.Path))).ToList());
+        var widths = cols.Select((c, i) => c.Width ?? cells.Max(row => row[i].Length)).ToList();
         var sb = new StringBuilder();
-        if (header) sb.Append(Line(cols.Select(c => c.Header).ToList(), widths)).Append('\n');
-        foreach (var row in cells) sb.Append(Line(row, widths)).Append('\n');
-        return sb.ToString();
-    }
-
-    private static string Line(IReadOnlyList<string> cells, IReadOnlyList<int> widths)
-    {
-        var sb = new StringBuilder();
-        for (var i = 0; i < cells.Count; i++)
+        foreach (var row in cells)
         {
-            if (i == cells.Count - 1) sb.Append(cells[i]); else sb.Append(cells[i].PadRight(widths[i])).Append("  ");
+            for (var i = 0; i < row.Count; i++)
+            {
+                if (i == row.Count - 1) sb.Append(row[i]);
+                else sb.Append(row[i].PadRight(Math.Max(widths[i], row[i].Length))).Append(' ');
+            }
+            sb.Append('\n');
         }
-        return sb.ToString().TrimEnd();
+        return sb.ToString();
     }
 
     private static List<CliColumn> Infer(IReadOnlyList<JsonNode?> rows)
@@ -108,15 +108,13 @@ public static class Render
         return first.Where(kv => kv.Value is JsonValue).Take(6).Select(kv => new CliColumn(kv.Key.ToUpperInvariant(), kv.Key)).ToList();
     }
 
-    public static string Record(JsonObject o, string indent = "")
+    /// <summary>`key: value` lines for a record, keys sorted; a nested value is shown as compact JSON (the Mac tool prints the same).</summary>
+    public static string Record(JsonObject o)
     {
-        var sb = new StringBuilder();
         var width = o.Count == 0 ? 0 : o.Max(kv => kv.Key.Length);
-        foreach (var kv in o)
-        {
-            if (kv.Value is JsonObject child && child.Count > 0) { sb.Append(indent).Append(kv.Key).Append(":\n").Append(Record(child, indent + "  ")); continue; }
-            sb.Append(indent).Append((kv.Key + ":").PadRight(width + 2)).Append(Value(kv.Value)).Append('\n');
-        }
+        var sb = new StringBuilder();
+        foreach (var key in o.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal))
+            sb.Append((key + ":").PadRight(width + 2)).Append(Value(o[key])).Append('\n');
         return sb.ToString();
     }
 
@@ -131,22 +129,28 @@ public static class Render
 
     public static string JobAccepted(JsonObject job) => $"Accepted job {JobHeader(job)}";
 
+    /// <summary>A job as text (the Mac tool prints the same): the state, what it is, progress while it runs, an error, the counts and one line per item.</summary>
     public static string Job(JsonObject job)
     {
         var state = job["state"]?.GetValue<string>() ?? "?";
         var status = job["result"]?["status"]?.GetValue<string>();
         var kind = job["kind"]?.GetValue<string>(); var name = job["target"]?["name"]?.GetValue<string>();
+        var running = state is "accepted" or "running";
         var sb = new StringBuilder($"Job {job["jobId"]?.GetValue<string>() ?? "?"}: {state}{(status is "partial" ? " (partial)" : "")}\n");
         if (kind != null) sb.Append($"  {kind}{(name != null ? " " + name : "")}\n");
-        if (job["progress"] is JsonObject p && state is "accepted" or "running") sb.Append($"  step {Value(p["step"])} of {Value(p["of"])}{(p["label"] != null ? ": " + Value(p["label"]) : "")}\n");
-        if (job["cancelRequested"]?.GetValue<bool>() == true && state is "accepted" or "running") sb.Append("  cancel requested\n");
+        if (job["progress"] is JsonObject p && running) sb.Append($"  step {Value(p["step"])} of {Value(p["of"])}{(p["label"] != null ? ": " + Value(p["label"]) : "")}\n");
+        if (job["cancelRequested"]?.GetValue<bool>() == true && running) sb.Append("  cancel requested\n");
         if (job["error"] is JsonObject e) sb.Append($"  error: {Value(e["message"])} ({Value(e["code"])})\n");
-        if (job["result"]?["items"] is JsonArray items)
-            foreach (var it in items.OfType<JsonObject>())
-            {
-                var outcome = Value(it["outcome"]);
-                sb.Append($"  {Value(it["item"]?["name"] ?? it["item"]?["id"])}  {outcome}{(it["note"] != null ? ": " + Value(it["note"]) : "")}\n");
-            }
+        if (job["result"]?["counts"] is JsonObject counts && counts.Count > 0)
+            sb.Append("  ").Append(string.Join(", ", counts.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal).Select(k => $"{k} {Value(counts[k])}"))).Append('\n');
+        if (job["result"]?["items"] is JsonArray items && items.Count > 0)
+        {
+            string ItemName(JsonObject it) => Value(it["item"]?["name"] ?? it["item"]?["id"]);
+            var list = items.OfType<JsonObject>().ToList();
+            var width = list.Max(it => ItemName(it).Length);
+            foreach (var it in list)
+                sb.Append($"  {ItemName(it).PadRight(width)}  {Value(it["outcome"])}{(it["note"] != null ? ": " + Value(it["note"]) : "")}\n");
+        }
         return sb.ToString();
     }
 
@@ -172,12 +176,17 @@ public static class Render
         JsonNode? Find(string name) => error["details"]?[name] ?? error[name];
         if (Find("candidates") is JsonArray cands)
             foreach (var c in cands.OfType<JsonObject>()) sb.Append("  ").Append(Value(c["id"])).Append("  ").Append(Value(c["name"])).Append('\n');
-        if (error["code"]?.GetValue<string>() == "needs-confirmation")
+        var code = error["code"]?.GetValue<string>();
+        if (code == "needs-confirmation")
         {
             if (Find("effects") is JsonArray eff) foreach (var e in eff) sb.Append("  - ").Append(Value(e)).Append('\n');
             if (Find("undo") is { } undo && Value(undo).Length > 0) sb.Append("  Undo: ").Append(Value(undo)).Append('\n');
-            sb.Append("Run it again with --yes to go ahead.\n");
+            sb.Append("Run again with --yes to do it.\n");
         }
+        if (code == "validation-failed" && Find("problems") is JsonArray problems && (problems.Count > 1 || Value(error["message"]).Length == 0))
+            foreach (var p in problems.OfType<JsonObject>()) sb.Append("  ").Append(Value(p["path"])).Append(": ").Append(Value(p["message"])).Append('\n');
+        if (code == "invalid-argument" && Find("suggestion") is { } suggestion && !Value(error["message"]).Contains(Value(suggestion)))
+            sb.Append("hint: did you mean \"").Append(Value(suggestion)).Append("\"?\n");
         return sb.ToString();
     }
 
@@ -227,54 +236,68 @@ public static class Render
         return sb.ToString();
     }
 
+    /// <summary>`perch capabilities` as text: what exists on this Perch, and why anything does not (the Mac tool prints the same).</summary>
     public static string Capabilities(JsonObject caps)
     {
         var sb = new StringBuilder();
         var build = caps["build"] as JsonObject;
-        sb.Append($"Perch {Value(build?["version"])} on {Value(build?["platform"])}, API {Value(caps["apiVersion"])}\n\nAreas:\n");
-        foreach (var kv in (caps["areas"] as JsonObject) ?? new JsonObject()) sb.Append(Cap(kv.Key, kv.Value));
-        sb.Append("\nFeatures:\n");
-        foreach (var kv in (caps["features"] as JsonObject) ?? new JsonObject()) sb.Append(Cap(kv.Key, kv.Value));
-        if (caps["permissions"] is JsonObject perms && perms.Count > 0)
+        sb.Append($"Perch {Value(build?["version"])} on {Value(build?["platform"])}, api {Value(caps["apiVersion"])}\n");
+        void List(string title, JsonObject? o)
         {
-            sb.Append("\nPermissions:\n");
-            foreach (var kv in perms) sb.Append($"  {kv.Key,-24} {Value(kv.Value)}\n");
+            if (o == null || o.Count == 0) return;
+            sb.Append($"\n{title}:\n");
+            var w = o.Max(kv => kv.Key.Length) + 2;
+            foreach (var key in o.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal))
+            {
+                var v = o[key];
+                if (v is JsonObject vo && vo["available"] is JsonValue av && av.TryGetValue<bool>(out var available))
+                {
+                    var line = "  " + key.PadRight(w) + (available ? "available" : "not available");
+                    if (vo["mode"] is { } mode) line += $" ({Value(mode)})";
+                    if (vo["reason"] is { } reason) line += $": {Value(reason)}";
+                    sb.Append(line).Append('\n');
+                }
+                else sb.Append("  ").Append(key.PadRight(w)).Append(Value(v)).Append('\n');
+            }
         }
-        if (caps["limits"] is JsonObject limits)
-        {
-            sb.Append("\nLimits:\n");
-            foreach (var kv in limits) sb.Append($"  {kv.Key,-24} {Value(kv.Value)}\n");
-        }
+        List("Areas", caps["areas"] as JsonObject);
+        List("Features", caps["features"] as JsonObject);
+        List("Permissions", caps["permissions"] as JsonObject);
+        List("Limits", caps["limits"] as JsonObject);
         return sb.ToString();
-    }
-
-    private static string Cap(string name, JsonNode? c)
-    {
-        var yes = c?["available"]?.GetValue<bool>() == true;
-        var extra = c?["mode"] != null ? " (" + Value(c["mode"]) + ")" : "";
-        var why = !yes && c?["reason"] != null ? "  " + Value(c["reason"]) : "";
-        return $"  {name,-24} {(yes ? "yes" : "no ")}{extra}{why}\n";
     }
 
     // ---- events
 
+    /// <summary>One event as a line (the Mac tool prints the same): the time, the type padded to 18, then what happened.</summary>
     public static string EventLine(JsonObject e)
     {
         var type = Value(e["type"]); var data = e["data"] as JsonObject;
-        string time;
-        try { time = DateTimeOffset.Parse(Value(e["time"]), CultureInfo.InvariantCulture).ToString("HH:mm:ss", CultureInfo.InvariantCulture); } catch (FormatException) { time = "--:--:--"; }
-        string DeviceText(string verb) => $"{verb}: {Value(data?["device"]?["name"] ?? data?["device"]?["id"])} ({Value(data?["device"]?["id"])})";
+        if (type == "stream.lost") return $"events lost ({Value(data?["reason"])}); read the state again.";
+        // the time of day as written in the event (the Mac tool cuts it the same way)
+        var time = Value(e["time"]);
+        if (time.IndexOf('T') is var tIndex and >= 0) time = time[(tIndex + 1)..];
+        foreach (var sep in new[] { '+', '-', 'Z' }) if (time.IndexOf(sep) is var cut and >= 0) { time = time[..cut]; break; }
+        string DeviceText(string verb) => $"{verb}: {Value(data?["device"]?["name"])} ({Value(data?["device"]?["id"])})";
+        string Job()
+        {
+            var j = data?["job"] as JsonObject;
+            var s = $"{Value(j?["jobId"])} {Value(j?["kind"])} {Value(j?["state"])}";
+            if (j?["progress"] is JsonObject p && p["step"] != null && p["of"] != null) { s += $" {Value(p["step"])}/{Value(p["of"])}"; if (p["label"] != null) s += " " + Value(p["label"]); }
+            return s;
+        }
         string summary = type switch
         {
-            "job.updated" => $"{Value(At(data, "job.kind"))} {Value(At(data, "job.state"))} {Value(At(data, "job.jobId"))}",
-            "feature.changed" => $"{Value(data?["feature"])} {(data?["on"]?.GetValue<bool>() == true ? "on" : "off")}",
+            "stream.hello" => "",
+            "job.updated" => Job(),
+            "feature.changed" => $"{Value(data?["feature"])} {(data?["on"]?.GetValue<bool>() == true ? "on" : "off")}" + (data?["detail"] is JsonValue d && d.TryGetValue<string>(out var detail) ? $" ({detail})" : ""),
             "device.connected" => DeviceText("connected"),
             "device.disconnected" => DeviceText("disconnected"),
             "display.changed" => $"{Value(data?["count"])} displays",
-            "setting.changed" => $"{string.Join(", ", (data?["keys"] as JsonArray)?.Select(k => Value(k)) ?? Array.Empty<string>())} (revision {Value(data?["revision"])}, from {Value(data?["source"])})".Replace("  ", " ").TrimStart(),
-            "workspace.changed" or "macro.changed" => $"{Value(data?["action"])}: {Value(data?["name"] ?? data?["id"])}",
+            "setting.changed" => $"keys: {string.Join(", ", (data?["keys"] as JsonArray)?.Select(k => Value(k)) ?? Array.Empty<string>())} ({Value(data?["source"])})",
+            "workspace.changed" or "macro.changed" => $"{Value(data?["action"])}: {(data?["name"] is JsonValue nv && nv.TryGetValue<string>(out var nm) ? nm : Value(data?["id"]))}",
             _ => Compact(data),
         };
-        return $"{time}  {type,-20}  {summary}";
+        return $"{time} {type.PadRight(18)} {summary}";
     }
 }

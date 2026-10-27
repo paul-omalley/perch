@@ -28,6 +28,10 @@ public protocol AutomationHost: AnyObject {
     func run(_ invocation: AutomationInvocation, channel: AutomationChannel, source: String) -> Result<AutomationReply, AutomationError>
     /// For `doctor`: problems found in the saved config, how many displays and devices are connected. Nil means "cannot say" (the check is skipped).
     func configProblems() -> [String]?
+    /// Where the config file is, for the doctor message. Nil when the host has none.
+    func configPath() -> String?
+    /// The path of an automation.json a Perch that has gone left behind, which this one replaced on start. Nil when there was none.
+    func staleDiscoveryFile() -> String?
     func displayCount() -> Int?
     func connectedDeviceCount() -> Int?
     /// The text of a JSON Schema from the contract (`envelope`, `job`...), or nil when it is not available.
@@ -37,6 +41,8 @@ public protocol AutomationHost: AnyObject {
 extension AutomationHost {
     /// Problems found in the saved config (for `doctor`), or nil when the host cannot say.
     public func configProblems() -> [String]? { nil }
+    public func configPath() -> String? { nil }
+    public func staleDiscoveryFile() -> String? { nil }
     public func displayCount() -> Int? { nil }
     public func connectedDeviceCount() -> Int? { nil }
     public func permissions() -> [String: PermissionState] { [:] }

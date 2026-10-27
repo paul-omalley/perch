@@ -12,7 +12,7 @@ public sealed class SettingsModule : IAutomationModule
     {
         b.Area(() => new Capability(false, "The settings area is not built yet."));
         b.Feature("wholeConfigReset", () => new Capability(false, "Reset of the whole config is not built on Windows yet."));
-        b.DoctorChecks(_ => Task.FromResult<IEnumerable<DoctorCheck>>(new[] { DoctorCheck.Skip("settings.registry", "Settings registry", "The settings registry is not built yet.") }));
+        b.DoctorChecks(_ => Task.FromResult<IEnumerable<DoctorCheck>>(new[] { DoctorCheck.Skip("settings.registry", "Settings registry", "The settings area is not built yet.") }));
         b.EventType("setting.changed");
     }
 }

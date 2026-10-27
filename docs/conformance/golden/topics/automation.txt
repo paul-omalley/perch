@@ -1,0 +1,11 @@
+How perch reaches Perch
+
+Perch writes automation.json (port, token, process id) in its data folder while
+it runs (Mac: ~/Library/Application Support/TrackballRemapper, Windows:
+%APPDATA%\Perch). The tool reads it, checks the process is alive, pings, and
+sends the token. If the token is refused it reads the file once more (Perch may
+have restarted). Exit 3 means Perch is not running (--launch starts it); exit 4
+means the token was refused. PERCH_AUTOMATION_DIR or --host-file points at
+another folder; --port overrides the port.
+
+perch doctor checks every step and says what to fix.

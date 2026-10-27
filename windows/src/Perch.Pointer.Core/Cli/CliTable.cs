@@ -11,11 +11,10 @@ namespace Perch.Pointer.Core.Cli;
 public sealed record CliPositional(string Name, string Type, string? Ref = null, IReadOnlyList<string>? Enum = null, bool Required = true, bool Variadic = false, string? Description = null);
 
 public sealed record CliOption(string Name, string Type, string? Short = null, string? Ref = null, IReadOnlyList<string>? Enum = null, double? Min = null, double? Max = null,
-    JsonNode? Default = null, bool Required = false, bool Repeatable = false, string? Description = null, IReadOnlyList<string>? LegacyNames = null)
+    JsonNode? Default = null, bool Required = false, bool Repeatable = false, string? Description = null, IReadOnlyList<string>? LegacyNames = null,
+    bool Hidden = false, string? StandsFor = null)
 {
     public IReadOnlyList<string> AllNames => new[] { Name }.Concat(LegacyNames ?? Array.Empty<string>()).ToArray();
-    /// <summary>Accepted but not shown in help, <c>perch schema</c> or completion: the old spellings the shared table does not list.</summary>
-    public bool Hidden { get; init; }
 }
 
 public sealed record CliRequest(string Method, string Route, IReadOnlyDictionary<string, string> Query, IReadOnlyDictionary<string, string> Body, string? BodyFromFile, string? RpcCommand);
@@ -35,8 +34,8 @@ public sealed record CliCommand(
     public bool Legacy { get; init; }
     /// <summary>The old forms (these rows and ping, state and commands): unknown options warn for one release instead of failing (contract open question 4).</summary>
     public bool Loose => Legacy || LegacyJson;
-    /// <summary>Options that stand in for a required word (workspace run --name or --id).</summary>
-    public IReadOnlyList<string> StandIns { get; init; } = Array.Empty<string>();
+    /// <summary>Options that stand in for a required word (workspace run --name or --id): the table says so with <c>standsFor</c>.</summary>
+    public IReadOnlyList<string> StandIns => Options.Where(o => o.StandsFor != null).Select(o => o.Name).ToArray();
     public IEnumerable<CliOption> ShownOptions => Options.Where(o => !o.Hidden);
     public string Name => string.Join(" ", Path);
     public bool IsGroup { get; init; }
@@ -53,50 +52,24 @@ public sealed record CliCommand(
         }
     }
 
+    /// <summary>The row as it was written in docs/schemas/cli (before the tool filled anything in).</summary>
+    public JsonObject? Source { get; init; }
+
+    /// <summary>
+    /// The row for <c>perch schema</c>: the table entry as written, with the same additions the generator makes (the area, <c>confirm</c> on a destructive command) and without
+    /// the hidden options. The Mac tool prints the same JSON.
+    /// </summary>
     public JsonObject ToJson()
     {
-        var o = new JsonObject
+        var o = Source != null ? (JsonObject)Source.DeepClone() : new JsonObject { ["path"] = new JsonArray(Path.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()), ["summary"] = Summary, ["tier"] = Tiers.Name(Tier),
+            ["platforms"] = new JsonArray(Platforms.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()) };
+        o["area"] ??= Area;
+        if (Tier == Tier.Destructive) o["confirm"] = true;
+        if (o["options"] is JsonArray options)
         {
-            ["path"] = new JsonArray(Path.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()), ["summary"] = Summary, ["area"] = Area, ["tier"] = Tiers.Name(Tier),
-            ["platforms"] = new JsonArray(Platforms.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()),
-        };
-        if (Description != null) o["description"] = Description;
-        if (IsGroup) o["group"] = true;
-        if (Positionals.Count > 0)
-            o["positionals"] = new JsonArray(Positionals.Select(p =>
-            {
-                var j = new JsonObject { ["name"] = p.Name, ["type"] = p.Type, ["required"] = p.Required };
-                if (p.Ref != null) j["ref"] = p.Ref;
-                if (p.Enum != null) j["enum"] = new JsonArray(p.Enum.Select(e => (JsonNode?)JsonValue.Create(e)).ToArray());
-                if (p.Variadic) j["variadic"] = true;
-                if (p.Description != null) j["description"] = p.Description;
-                return (JsonNode?)j;
-            }).ToArray());
-        if (ShownOptions.Any())
-            o["options"] = new JsonArray(ShownOptions.Select(p =>
-            {
-                var j = new JsonObject { ["name"] = p.Name, ["type"] = p.Type };
-                if (p.Short != null) j["short"] = p.Short;
-                if (p.Enum != null) j["enum"] = new JsonArray(p.Enum.Select(e => (JsonNode?)JsonValue.Create(e)).ToArray());
-                if (p.Min != null) j["min"] = p.Min;
-                if (p.Max != null) j["max"] = p.Max;
-                if (p.Default != null) j["default"] = p.Default.DeepClone();
-                if (p.Required) j["required"] = true;
-                if (p.Repeatable) j["repeatable"] = true;
-                if (p.Description != null) j["description"] = p.Description;
-                return (JsonNode?)j;
-            }).ToArray());
-        if (Request != null)
-        {
-            var r = new JsonObject { ["method"] = Request.Method, ["route"] = Request.Route };
-            if (Request.RpcCommand != null) r["rpc"] = new JsonObject { ["command"] = Request.RpcCommand };
-            o["request"] = r;
+            for (var i = options.Count - 1; i >= 0; i--) if (options[i] is JsonObject opt && opt["hidden"]?.GetValue<bool>() == true) options.RemoveAt(i);
+            if (options.Count == 0) o.Remove("options");
         }
-        if (Async) o["async"] = true;
-        if (DryRun) o["dryRun"] = true;
-        if (Confirm) o["confirm"] = true;
-        if (LegacyJson) o["legacyJson"] = true;
-        if (Examples.Count > 0) o["examples"] = new JsonArray(Examples.Select(e => (JsonNode?)new JsonObject { ["command"] = e.Command, ["description"] = e.Description }).ToArray());
         return o;
     }
 }
@@ -140,7 +113,6 @@ public sealed class CliTable
             using var s = asm.GetManifestResourceStream(name)!; using var r = new StreamReader(s);
             foreach (var c in FromJson(r.ReadToEnd())) Add(c);
         }
-        for (var i = 0; i < all.Count; i++) all[i] = Fixup(all[i]);
         foreach (var c in all.ToList())
             for (var n = 1; n < c.Path.Count; n++)
                 if (all.All(x => !x.Path.SequenceEqual(c.Path.Take(n), StringComparer.Ordinal)))
@@ -152,22 +124,6 @@ public sealed class CliTable
                 all[i] = all[i] with { Summary = string.Join(", ", verbs) };
             }
         return cached = new CliTable(all);
-    }
-
-    /// <summary>
-    /// What the old syntax did that the shared table does not say. <c>perch workspace run</c> has always taken <c>--name</c> and <c>--id</c> as well as the words, so a script that
-    /// uses them keeps working; its words are optional for that reason.
-    /// </summary>
-    private static CliCommand Fixup(CliCommand c)
-    {
-        if (c.Path.SequenceEqual(new[] { "workspace", "run" }, StringComparer.Ordinal) && c.Legacy)
-        {
-            var options = c.Options.ToList();
-            if (options.All(o => o.Name != "name")) options.Add(new CliOption("name", "string") { Hidden = true });
-            if (options.All(o => o.Name != "id")) options.Add(new CliOption("id", "string") { Hidden = true });
-            return c with { Options = options, StandIns = new[] { "name", "id" } };
-        }
-        return c;
     }
 
     private static CliCommand Group(string[] path, string area) => new(path, path[^1] + " commands", null, area, Array.Empty<CliPositional>(), Array.Empty<CliOption>(), null, Tier.Safe, false, false, false,
@@ -190,7 +146,8 @@ public sealed class CliTable
         var options = (n["options"] as JsonArray)?.OfType<JsonObject>().Select(o => new CliOption(
             o["name"]!.GetValue<string>(), o["type"]?.GetValue<string>() ?? "string", o["short"]?.GetValue<string>(), o["ref"]?.GetValue<string>(), o["enum"] is JsonArray oe ? Strings(oe) : null,
             o["min"]?.GetValue<double>(), o["max"]?.GetValue<double>(), o["default"]?.DeepClone(), o["required"]?.GetValue<bool>() ?? false, o["repeatable"]?.GetValue<bool>() ?? false,
-            o["description"]?.GetValue<string>(), o["legacyNames"] is JsonArray ln ? Strings(ln) : null)).ToArray() ?? Array.Empty<CliOption>();
+            o["description"]?.GetValue<string>(), o["legacyNames"] is JsonArray ln ? Strings(ln) : null,
+            o["hidden"]?.GetValue<bool>() ?? false, o["standsFor"]?.GetValue<string>())).ToArray() ?? Array.Empty<CliOption>();
         CliRequest? request = null;
         if (n["request"] is JsonObject r)
             request = new CliRequest(r["method"]?.GetValue<string>() ?? "GET", r["route"]?.GetValue<string>() ?? "",
@@ -208,6 +165,6 @@ public sealed class CliTable
             (n["aliases"] as JsonArray)?.Select(a => Strings(a)).ToArray() ?? Array.Empty<IReadOnlyList<string>>(),
             (n["examples"] as JsonArray)?.OfType<JsonObject>().Select(e => new CliExample(e["command"]!.GetValue<string>(), e["description"]?.GetValue<string>() ?? "")).ToArray() ?? Array.Empty<CliExample>(),
             (n["exitCodes"] as JsonArray)?.Select(e => e!.GetValue<int>()).ToArray() ?? Array.Empty<int>())
-        { IsGroup = n["group"]?.GetValue<bool>() ?? false, Legacy = request?.RpcCommand != null };
+        { IsGroup = n["group"]?.GetValue<bool>() ?? false, Legacy = request?.RpcCommand != null, Source = (JsonObject)n.DeepClone() };
     }
 }

@@ -1,0 +1,13 @@
+Machine output
+
+New commands: --json prints the reply's data as one JSON document; --envelope
+prints the whole envelope {ok, data|error, meta}. On an error --json prints the
+error object to stdout and the exit code is set as usual.
+
+The older commands (perch focus-dim toggle, set, get, action, macro, workspace
+run, state, commands) keep their old --json output exactly:
+{"ok":true,"message":"...","value":...,"state":{...}} or
+{"ok":false,"error":"..."}, with an added "code" on errors. Give one of them
+--envelope, --wait or --dry-run and it prints the envelope instead.
+
+perch events --json prints one event object per line.

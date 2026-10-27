@@ -133,6 +133,7 @@ public enum CliParser {
             }
             i += 1
         }
+        if rest.first == "--" { rest.removeFirst() }          // `perch -- ping`: nothing to end, the words that follow are the command
         if environment["PERCH_LENIENT"] == "1" { g.lenient = true }
         if environment["NO_COLOR"] != nil { g.noColor = true }
 
@@ -146,6 +147,10 @@ public enum CliParser {
             // Only flags: maybe a legacy spelling, otherwise an unknown option at the top level.
             if let legacy = legacyFallback(rest, g, table) { return legacy }
             let bad = rest.first ?? ""
+            if g.lenient, bad.hasPrefix("-"), let at = words.firstIndex(of: bad) {                 // --lenient: an unknown option before the command is ignored
+                var again = words; again.remove(at: at)
+                return parse(again, table: table, environment: environment)
+            }
             return .usage(CliUsageError("unknown option \(bad)", usagePath: [], suggestion: nil))
         }
         if g.version && lead.count == 0 { return .version }
@@ -166,6 +171,14 @@ public enum CliParser {
         // A group asked for something below it that does not exist.
         if isGroup {
             if let legacy = legacyFallback(rest, g, table) { return legacy }       // flags between the words, as the old tool allowed
+            if let flag = afterPath.first, flag.hasPrefix("-"), flag != "-", table.children(of: command.path).contains(where: { $0.isLegacy }), let at = words.firstIndex(of: flag) {
+                // An option this form does not know, before the verb (perch focus-dim --bogus on): the old forms warn and go on.
+                var again = words; again.remove(at: at)
+                let name = flag.drop { $0 == "-" }.split(separator: "=").first.map(String.init) ?? flag
+                let parsed = parse(again, table: table, environment: environment)
+                if case .run(var inv) = parsed, !g.lenient { inv.warnings.insert("perch: warning: unknown option --\(name). It is ignored for now and will be an error in a later release.", at: 0); return .run(inv) }
+                return parsed
+            }
             if let next = afterPath.first, !next.hasPrefix("-") {
                 let names = table.children(of: command.path).map { $0.path.last! }
                 var message = "unknown command \"\(command.name) \(next)\""
@@ -196,16 +209,16 @@ public enum CliParser {
                     if g.lenient || legacy {
                         if legacy && !g.lenient {
                             var line = "perch: warning: unknown option --\(name)"
-                            if let s = V2Router.suggest(name, from: options.map(\.name)) { line += " (did you mean --\(s)?)" }
+                            if let s = V2Router.suggest(name, from: options.filter { !$0.isHidden }.map(\.name)) { line += " (did you mean --\(s)?)" }
                             warnings.append(line + ". It is ignored for now and will be an error in a later release.")
                         }
                         // The old tool took the next word as the value unless it was another flag.
                         if inline == nil, j + 1 < afterPath.count, !afterPath[j + 1].hasPrefix("--") { j += 1 }
                         j += 1; continue
                     }
-                    var message = "unknown option --\(name)"
+                    var message = "unknown option \(w.hasPrefix("--") ? "--" : "-")\(name)"
                     var suggestion: String?
-                    if let s = V2Router.suggest(name, from: options.map(\.name) + CliGlobals.specs.map(\.name)) { message += " (did you mean --\(s)?)"; suggestion = s }
+                    if let s = V2Router.suggest(name, from: options.filter { !$0.isHidden }.map(\.name) + CliGlobals.specs.map(\.name)) { message += " (did you mean --\(s)?)"; suggestion = s }
                     return .usage(CliUsageError(message, usagePath: command.path, suggestion: suggestion))
                 }
                 var text: String?
@@ -226,6 +239,9 @@ public enum CliParser {
             }
             found.append(w); j += 1
         }
+        if g.dryRun && !(command.dryRun ?? false) {
+            return .usage(CliUsageError("--dry-run is not supported by this command (nothing would be previewed).", usagePath: command.path))
+        }
         for opt in options where (opt.required ?? false) && values[opt.name] == nil {
             return .usage(CliUsageError("missing required option --\(opt.name).", usagePath: command.path))
         }
@@ -238,7 +254,8 @@ public enum CliParser {
             if p.variadic ?? false {
                 if index < found.count { bound[p.name] = found[index...].joined(separator: " "); index = found.count }
             } else if index < found.count { bound[p.name] = found[index]; index += 1 }
-            if bound[p.name] == nil, p.isRequired { return .usage(CliUsageError("missing <\(p.name)>.", usagePath: command.path)) }
+            let stoodIn = options.contains { $0.standsFor == p.name && values[$0.name] != nil }
+            if bound[p.name] == nil, p.isRequired, !stoodIn { return .usage(CliUsageError("missing <\(p.name)>.", usagePath: command.path)) }
             if let allowed = p.enum, let v = bound[p.name], !allowed.contains(v) {
                 var message = "<\(p.name)> is one of \(allowed.joined(separator: ", ")), not \"\(v)\"."
                 if let s = V2Router.suggest(v, from: allowed) { message += " Did you mean \(s)?" }

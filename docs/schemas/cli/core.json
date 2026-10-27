@@ -224,7 +224,7 @@
       "windows"
     ],
     "area": "core",
-    "description": "Prints a completion script for the shell, made from the same table as the help. Load it with: source <(perch completion bash).",
+    "description": "Prints a completion script for the shell, made from the same table as the help. Load it with: source <(perch completion bash), or in PowerShell: perch completion powershell | Out-String | Invoke-Expression.",
     "positionals": [
       {
         "name": "shell",
@@ -232,7 +232,8 @@
         "enum": [
           "bash",
           "zsh",
-          "fish"
+          "fish",
+          "powershell"
         ],
         "description": "The shell"
       }
@@ -2070,6 +2071,22 @@
         "description": "The workspace's id or name"
       }
     ],
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "hidden": true,
+        "standsFor": "name",
+        "description": "The old spelling of the words: the workspace's name"
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "hidden": true,
+        "standsFor": "name",
+        "description": "The old spelling of the words: the workspace's id"
+      }
+    ],
     "request": {
       "method": "POST",
       "route": "/v2/command",
@@ -2077,6 +2094,7 @@
         "command": "workspace.run"
       },
       "body": {
+        "id": "id",
         "name": "name"
       }
     },

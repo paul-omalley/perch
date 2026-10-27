@@ -1,0 +1,653 @@
+{
+  "id": "cli-output-jobs",
+  "kind": "cli",
+  "area": "core",
+  "description": "The exact text of job commands and the event stream",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "job list",
+      "argv": [
+        "job",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "ID                                 KIND             STATE      TARGET\nj_00000000000000000000000000000001 workspace.run    running    Morning\nj_00000000000000000000000000000001 workspace.run    succeeded  Morning\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "running",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "W1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "startedAt": "2026-10-27T09:00:01+11:00",
+                      "progress": {
+                        "step": 1,
+                        "of": 3,
+                        "label": "Opening Mail"
+                      },
+                      "updateSeq": 2
+                    },
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "succeeded",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "W1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "startedAt": "2026-10-27T09:00:01+11:00",
+                      "progress": {
+                        "step": 3,
+                        "of": 3
+                      },
+                      "updateSeq": 5,
+                      "finishedAt": "2026-10-27T09:00:05+11:00",
+                      "result": {
+                        "status": "partial",
+                        "counts": {
+                          "launched": 2,
+                          "failed": 1
+                        },
+                        "items": [
+                          {
+                            "item": {
+                              "id": "i1",
+                              "name": "Mail"
+                            },
+                            "outcome": "launched"
+                          },
+                          {
+                            "item": {
+                              "id": "i2",
+                              "name": "Notes"
+                            },
+                            "outcome": "failed",
+                            "note": "Not installed"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job list quiet",
+      "argv": [
+        "job",
+        "list",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "j_00000000000000000000000000000001\nj_00000000000000000000000000000001\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "running",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "W1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "startedAt": "2026-10-27T09:00:01+11:00",
+                      "progress": {
+                        "step": 1,
+                        "of": 3,
+                        "label": "Opening Mail"
+                      },
+                      "updateSeq": 2
+                    },
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "succeeded",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "W1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "startedAt": "2026-10-27T09:00:01+11:00",
+                      "progress": {
+                        "step": 3,
+                        "of": 3
+                      },
+                      "updateSeq": 5,
+                      "finishedAt": "2026-10-27T09:00:05+11:00",
+                      "result": {
+                        "status": "partial",
+                        "counts": {
+                          "launched": 2,
+                          "failed": 1
+                        },
+                        "items": [
+                          {
+                            "item": {
+                              "id": "i1",
+                              "name": "Mail"
+                            },
+                            "outcome": "launched"
+                          },
+                          {
+                            "item": {
+                              "id": "i2",
+                              "name": "Notes"
+                            },
+                            "outcome": "failed",
+                            "note": "Not installed"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job show running",
+      "argv": [
+        "job",
+        "show",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Job j_00000000000000000000000000000001: running\n  workspace.run Morning\n  step 1 of 3: Opening Mail\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "W1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "startedAt": "2026-10-27T09:00:01+11:00",
+                  "progress": {
+                    "step": 1,
+                    "of": 3,
+                    "label": "Opening Mail"
+                  },
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job show failed",
+      "argv": [
+        "job",
+        "show",
+        "j_00000000000000000000000000000002"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "Job j_00000000000000000000000000000002: failed\n  workspace.run Morning\n  error: Figma did not open. (not-found)\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000002",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000002",
+                  "kind": "workspace.run",
+                  "state": "failed",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "W1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "startedAt": "2026-10-27T09:00:01+11:00",
+                  "progress": {
+                    "step": 3,
+                    "of": 3
+                  },
+                  "updateSeq": 5,
+                  "finishedAt": "2026-10-27T09:00:05+11:00",
+                  "result": {
+                    "status": "failed"
+                  },
+                  "error": {
+                    "code": "not-found",
+                    "message": "Figma did not open.",
+                    "hint": "Install it."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job show finished with counts",
+      "argv": [
+        "job",
+        "show",
+        "j_00000000000000000000000000000005"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Job j_00000000000000000000000000000005: succeeded\n  workspace.run Morning\n  moved 2\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000005",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000005",
+                  "kind": "workspace.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "W1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "startedAt": "2026-10-27T09:00:01+11:00",
+                  "progress": {
+                    "step": 3,
+                    "of": 3
+                  },
+                  "updateSeq": 5,
+                  "finishedAt": "2026-10-27T09:00:05+11:00",
+                  "result": {
+                    "status": "ok",
+                    "counts": {
+                      "moved": 2
+                    },
+                    "items": []
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job cancel",
+      "argv": [
+        "job",
+        "cancel",
+        "j_00000000000000000000000000000004"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Job j_00000000000000000000000000000004: running\n  macro.run Big macro\n  step 1 of 3: Opening Mail\n  cancel requested\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/jobs/j_00000000000000000000000000000004/cancel",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000004",
+                  "kind": "macro.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "macro",
+                    "id": "m",
+                    "name": "Big macro"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "startedAt": "2026-10-27T09:00:01+11:00",
+                  "progress": {
+                    "step": 1,
+                    "of": 3,
+                    "label": "Opening Mail"
+                  },
+                  "updateSeq": 2,
+                  "cancelRequested": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "events",
+      "argv": [
+        "events",
+        "--count",
+        "6"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "09:01:02 feature.changed    keepAwake on (30 minutes)\n09:01:03 job.updated        j_00000000000000000000000000000001 workspace.run running 1/3 Opening Mail\n09:01:04 device.connected   connected: MX Master 3S (mxMaster3S)\n09:01:05 setting.changed    keys: scroll.smooth (cli)\n09:01:06 workspace.changed  created: Evening\n09:01:07 display.changed    2 displays\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 1",
+              "event: stream.hello",
+              "data: {\"id\": 1, \"type\": \"stream.hello\", \"time\": \"2026-10-27T09:01:01+11:00\", \"data\": {\"apiVersion\": \"2.0\", \"epoch\": \"c41e9a02\", \"lastId\": 3, \"revision\": \"c41e9a02-41\"}}",
+              "",
+              "id: 2",
+              "event: feature.changed",
+              "data: {\"id\": 2, \"type\": \"feature.changed\", \"time\": \"2026-10-27T09:01:02+11:00\", \"data\": {\"feature\": \"keepAwake\", \"on\": true, \"detail\": \"30 minutes\"}}",
+              "",
+              "id: 3",
+              "event: job.updated",
+              "data: {\"id\": 3, \"type\": \"job.updated\", \"time\": \"2026-10-27T09:01:03+11:00\", \"data\": {\"job\": {\"jobId\": \"j_00000000000000000000000000000001\", \"kind\": \"workspace.run\", \"state\": \"running\", \"target\": {\"kind\": \"workspace\", \"id\": \"W1\", \"name\": \"Morning\"}, \"createdAt\": \"2026-10-27T09:00:00+11:00\", \"startedAt\": \"2026-10-27T09:00:01+11:00\", \"progress\": {\"step\": 1, \"of\": 3, \"label\": \"Opening Mail\"}, \"updateSeq\": 2}}}",
+              "",
+              "id: 4",
+              "event: device.connected",
+              "data: {\"id\": 4, \"type\": \"device.connected\", \"time\": \"2026-10-27T09:01:04+11:00\", \"data\": {\"device\": {\"id\": \"mxMaster3S\", \"name\": \"MX Master 3S\"}}}",
+              "",
+              "id: 5",
+              "event: setting.changed",
+              "data: {\"id\": 5, \"type\": \"setting.changed\", \"time\": \"2026-10-27T09:01:05+11:00\", \"data\": {\"keys\": [\"scroll.smooth\"], \"scope\": \"global\", \"revision\": \"c41e9a02-42\", \"source\": \"cli\"}}",
+              "",
+              "id: 6",
+              "event: workspace.changed",
+              "data: {\"id\": 6, \"type\": \"workspace.changed\", \"time\": \"2026-10-27T09:01:06+11:00\", \"data\": {\"action\": \"created\", \"id\": \"W2\", \"name\": \"Evening\", \"revision\": \"c41e9a02-43\", \"source\": \"ui\"}}",
+              "",
+              "id: 7",
+              "event: display.changed",
+              "data: {\"id\": 7, \"type\": \"display.changed\", \"time\": \"2026-10-27T09:01:07+11:00\", \"data\": {\"count\": 2, \"displays\": []}}",
+              "",
+              "id: 8",
+              "event: stream.lost",
+              "data: {\"id\": 8, \"type\": \"stream.lost\", \"time\": \"2026-10-27T09:01:08+11:00\", \"data\": {\"reason\": \"restarted\"}}",
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "events json",
+      "argv": [
+        "events",
+        "--json",
+        "--count",
+        "6"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\"data\":{\"detail\":\"30 minutes\",\"feature\":\"keepAwake\",\"on\":true},\"id\":2,\"time\":\"2026-10-27T09:01:02+11:00\",\"type\":\"feature.changed\"}\n{\"data\":{\"job\":{\"createdAt\":\"2026-10-27T09:00:00+11:00\",\"jobId\":\"j_00000000000000000000000000000001\",\"kind\":\"workspace.run\",\"progress\":{\"label\":\"Opening Mail\",\"of\":3,\"step\":1},\"startedAt\":\"2026-10-27T09:00:01+11:00\",\"state\":\"running\",\"target\":{\"id\":\"W1\",\"kind\":\"workspace\",\"name\":\"Morning\"},\"updateSeq\":2}},\"id\":3,\"time\":\"2026-10-27T09:01:03+11:00\",\"type\":\"job.updated\"}\n{\"data\":{\"device\":{\"id\":\"mxMaster3S\",\"name\":\"MX Master 3S\"}},\"id\":4,\"time\":\"2026-10-27T09:01:04+11:00\",\"type\":\"device.connected\"}\n{\"data\":{\"keys\":[\"scroll.smooth\"],\"revision\":\"c41e9a02-42\",\"scope\":\"global\",\"source\":\"cli\"},\"id\":5,\"time\":\"2026-10-27T09:01:05+11:00\",\"type\":\"setting.changed\"}\n{\"data\":{\"action\":\"created\",\"id\":\"W2\",\"name\":\"Evening\",\"revision\":\"c41e9a02-43\",\"source\":\"ui\"},\"id\":6,\"time\":\"2026-10-27T09:01:06+11:00\",\"type\":\"workspace.changed\"}\n{\"data\":{\"count\":2,\"displays\":[]},\"id\":7,\"time\":\"2026-10-27T09:01:07+11:00\",\"type\":\"display.changed\"}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 1",
+              "event: stream.hello",
+              "data: {\"id\": 1, \"type\": \"stream.hello\", \"time\": \"2026-10-27T09:01:01+11:00\", \"data\": {\"apiVersion\": \"2.0\", \"epoch\": \"c41e9a02\", \"lastId\": 3, \"revision\": \"c41e9a02-41\"}}",
+              "",
+              "id: 2",
+              "event: feature.changed",
+              "data: {\"id\": 2, \"type\": \"feature.changed\", \"time\": \"2026-10-27T09:01:02+11:00\", \"data\": {\"feature\": \"keepAwake\", \"on\": true, \"detail\": \"30 minutes\"}}",
+              "",
+              "id: 3",
+              "event: job.updated",
+              "data: {\"id\": 3, \"type\": \"job.updated\", \"time\": \"2026-10-27T09:01:03+11:00\", \"data\": {\"job\": {\"jobId\": \"j_00000000000000000000000000000001\", \"kind\": \"workspace.run\", \"state\": \"running\", \"target\": {\"kind\": \"workspace\", \"id\": \"W1\", \"name\": \"Morning\"}, \"createdAt\": \"2026-10-27T09:00:00+11:00\", \"startedAt\": \"2026-10-27T09:00:01+11:00\", \"progress\": {\"step\": 1, \"of\": 3, \"label\": \"Opening Mail\"}, \"updateSeq\": 2}}}",
+              "",
+              "id: 4",
+              "event: device.connected",
+              "data: {\"id\": 4, \"type\": \"device.connected\", \"time\": \"2026-10-27T09:01:04+11:00\", \"data\": {\"device\": {\"id\": \"mxMaster3S\", \"name\": \"MX Master 3S\"}}}",
+              "",
+              "id: 5",
+              "event: setting.changed",
+              "data: {\"id\": 5, \"type\": \"setting.changed\", \"time\": \"2026-10-27T09:01:05+11:00\", \"data\": {\"keys\": [\"scroll.smooth\"], \"scope\": \"global\", \"revision\": \"c41e9a02-42\", \"source\": \"cli\"}}",
+              "",
+              "id: 6",
+              "event: workspace.changed",
+              "data: {\"id\": 6, \"type\": \"workspace.changed\", \"time\": \"2026-10-27T09:01:06+11:00\", \"data\": {\"action\": \"created\", \"id\": \"W2\", \"name\": \"Evening\", \"revision\": \"c41e9a02-43\", \"source\": \"ui\"}}",
+              "",
+              "id: 7",
+              "event: display.changed",
+              "data: {\"id\": 7, \"type\": \"display.changed\", \"time\": \"2026-10-27T09:01:07+11:00\", \"data\": {\"count\": 2, \"displays\": []}}",
+              "",
+              "id: 8",
+              "event: stream.lost",
+              "data: {\"id\": 8, \"type\": \"stream.lost\", \"time\": \"2026-10-27T09:01:08+11:00\", \"data\": {\"reason\": \"restarted\"}}",
+              ""
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

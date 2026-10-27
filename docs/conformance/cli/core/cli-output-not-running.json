@@ -1,0 +1,88 @@
+{
+  "id": "cli-output-not-running",
+  "kind": "cli",
+  "area": "core",
+  "description": "What the tool prints when Perch cannot be reached (the client checks of doctor still run)",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "ping",
+      "argv": [
+        "ping"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "",
+        "stderr": "perch: Perch is not running (or automation is switched off in Settings).\nhint: Start Perch (or use --launch), and check Settings, Automation, Allow automation.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "ping json",
+      "argv": [
+        "ping",
+        "--json"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "{\n  \"code\" : \"not-running\",\n  \"hint\" : \"Start Perch (or use --launch), and check Settings, Automation, Allow automation.\",\n  \"message\" : \"Perch is not running (or automation is switched off in Settings).\"\n}\n",
+        "stderr": "",
+        "calls": []
+      }
+    },
+    {
+      "name": "state",
+      "argv": [
+        "state"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "",
+        "stderr": "perch: Perch is not running (or automation is switched off in Settings).\nhint: Start Perch (or use --launch), and check Settings, Automation, Allow automation.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "doctor",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "Perch doctor\n\nfail  connect.discovery       Finding Perch: There is no readable automation.json at <automation.json>.\n      fix: Start Perch (or use --launch). Is Allow automation on in Settings, Automation?\nskip  connect.process         Perch process\nskip  connect.ping            Perch answers\nskip  version.api             API version\nskip  connect.token           Token\npass  version.tool            The perch tool: perch 2.8.8, API 2.0.\n\n1 passed, 0 warnings, 1 failed, 4 skipped\n",
+        "stderr": "",
+        "calls": []
+      }
+    },
+    {
+      "name": "doctor json",
+      "argv": [
+        "doctor",
+        "--json"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "{\n  \"checks\" : [\n    {\n      \"id\" : \"connect.discovery\",\n      \"message\" : \"There is no readable automation.json at <automation.json>.\",\n      \"origin\" : \"cli\",\n      \"remediation\" : {\n        \"hint\" : \"Start Perch (or use --launch). Is Allow automation on in Settings, Automation?\",\n        \"openPane\" : \"perch:Automation\"\n      },\n      \"status\" : \"fail\",\n      \"title\" : \"Finding Perch\"\n    },\n    {\n      \"id\" : \"connect.process\",\n      \"origin\" : \"cli\",\n      \"status\" : \"skip\",\n      \"title\" : \"Perch process\"\n    },\n    {\n      \"id\" : \"connect.ping\",\n      \"origin\" : \"cli\",\n      \"status\" : \"skip\",\n      \"title\" : \"Perch answers\"\n    },\n    {\n      \"id\" : \"version.api\",\n      \"origin\" : \"cli\",\n      \"status\" : \"skip\",\n      \"title\" : \"API version\"\n    },\n    {\n      \"id\" : \"connect.token\",\n      \"origin\" : \"cli\",\n      \"status\" : \"skip\",\n      \"title\" : \"Token\"\n    },\n    {\n      \"id\" : \"version.tool\",\n      \"message\" : \"perch 2.8.8, API 2.0.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"The perch tool\"\n    }\n  ],\n  \"healthy\" : false,\n  \"summary\" : {\n    \"fail\" : 1,\n    \"pass\" : 1,\n    \"skip\" : 4,\n    \"warn\" : 0\n  }\n}\n",
+        "stderr": "",
+        "calls": []
+      }
+    },
+    {
+      "name": "version",
+      "argv": [
+        "version"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "perch 2.8.8 (api 2.0), Perch is not running\n",
+        "stderr": "",
+        "calls": []
+      }
+    }
+  ],
+  "hostPatch": {
+    "discovery": {
+      "state": "missing"
+    }
+  }
+}

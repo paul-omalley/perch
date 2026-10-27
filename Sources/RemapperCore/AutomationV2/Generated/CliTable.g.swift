@@ -221,7 +221,7 @@ public enum CliTableData {
  },
  {
   "area": "core",
-  "description": "Prints a completion script for the shell, made from the same table as the help. Load it with: source <(perch completion bash).",
+  "description": "Prints a completion script for the shell, made from the same table as the help. Load it with: source <(perch completion bash), or in PowerShell: perch completion powershell | Out-String | Invoke-Expression.",
   "examples": [
    {
     "command": "source <(perch completion zsh)",
@@ -244,7 +244,8 @@ public enum CliTableData {
     "enum": [
      "bash",
      "zsh",
-     "fish"
+     "fish",
+     "powershell"
     ],
     "name": "shell",
     "type": "enum"
@@ -2064,6 +2065,22 @@ public enum CliTableData {
    }
   ],
   "legacyJson": true,
+  "options": [
+   {
+    "description": "The old spelling of the words: the workspace's name",
+    "hidden": true,
+    "name": "name",
+    "standsFor": "name",
+    "type": "string"
+   },
+   {
+    "description": "The old spelling of the words: the workspace's id",
+    "hidden": true,
+    "name": "id",
+    "standsFor": "name",
+    "type": "string"
+   }
+  ],
   "output": {
    "kind": "message"
   },
@@ -2086,6 +2103,7 @@ public enum CliTableData {
   ],
   "request": {
    "body": {
+    "id": "id",
     "name": "name"
    },
    "method": "POST",

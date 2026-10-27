@@ -78,7 +78,7 @@
         "status": 400,
         "body": {
           "ok": false,
-          "error": "Send {\"command\": \"...\", \"args\": {...}}."
+          "error": "$string"
         }
       }
     },

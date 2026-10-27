@@ -6,6 +6,7 @@ struct CliConnection {
     var apiMajor: Int?            // nil: an old Perch with no /v2
     var appVersion: String?
     var platform: String?
+    var apiVersion: String?
     var v2: Bool { (apiMajor ?? 0) >= 2 }
 }
 
@@ -106,15 +107,14 @@ public final class CliRunner {
             for _ in 0..<40 { result = discover(); if case .found = result { break }; env.sleep(0.25) }
         }
         guard case .found(let d) = result else {
-            var hint: String? = "Start Perch, and check Settings, Automation, Allow automation."
-            if case .stale(let s) = result { hint = "\(s.path) is left over from a Perch that has quit." }
-            if case .unreadable(let p) = result { hint = "\(p) could not be read." }
-            return (nil, failExit("Perch is not running (or automation is switched off in Settings).", 3, hint: hint))
+            if case .stale(let s) = result { return (nil, failExit("Perch is not running: \(s.path) is left over from a Perch that has quit.", 3, hint: "Start Perch (or use --launch); it replaces the file.")) }
+            return (nil, failExit(globals.launch ? "Perch is not running and could not be started." : "Perch is not running (or automation is switched off in Settings).", 3,
+                                  hint: "Start Perch (or use --launch), and check Settings, Automation, Allow automation."))
         }
         var conn = CliConnection(discovery: d, apiMajor: nil, appVersion: nil, platform: nil)
         if needPing {
             guard let reply = try? env.send(CliCall(method: "GET", path: "/ping", authenticated: false, timeout: timeoutValue()), to: d), reply.status == 200, let json = reply.json else {
-                return (nil, failExit("Perch did not answer.", 3))
+                return (nil, failExit("Perch did not answer on port \(d.port)." + (globals.launch ? " It could not be started." : ""), 3, hint: "Is it still starting? Try again, or run perch doctor."))
             }
             conn.appVersion = json["version"]?.asString; conn.platform = json["platform"]?.asString
             if let api = json["apiVersion"]?.asString, let major = Int(api.split(separator: ".").first ?? "") { conn.apiMajor = major }
@@ -283,7 +283,7 @@ public final class CliRunner {
 
     func render(_ data: JSONValue, command c: CliCommand) {
         let kind = c.output?.kind ?? "message"
-        if globals.quiet, kind != "table" { return }
+        if globals.quiet, kind == "message" { return }
         if c.path == ["capabilities"] { out(CliRender.capabilities(data)); return }
         switch kind {
         case "message": out(data["message"]?.asString ?? "ok")
@@ -335,6 +335,7 @@ public final class CliRunner {
             if remaining <= 0 {
                 err("perch: timed out waiting; job \(id) is still running.")
                 err("hint: perch job wait \(id)")
+                if globals.json { out(job.prettyText) }
                 return 9
             }
             let slice = Int(max(1, min(remaining, 25)))

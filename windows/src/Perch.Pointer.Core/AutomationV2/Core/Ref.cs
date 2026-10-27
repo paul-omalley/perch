@@ -49,7 +49,9 @@ public static class Ref
 
     private static Failure Ambiguous<T>(List<T> all, List<T> matches, string wanted, string kind, Func<T, string> id, Func<T, string?> name)
     {
-        var candidates = new JsonArray(matches.Take(MaxCandidates).Select(m => (JsonNode?)new JsonObject { ["id"] = id(m), ["name"] = name(m) }).ToArray());
+        // the contract's list order: by name (case-insensitive ordinal), then id
+        var ordered = matches.OrderBy(m => name(m) ?? "", StringComparer.OrdinalIgnoreCase).ThenBy(m => id(m), StringComparer.OrdinalIgnoreCase).ToList();
+        var candidates = new JsonArray(ordered.Take(MaxCandidates).Select(m => (JsonNode?)new JsonObject { ["id"] = id(m), ["name"] = name(m) }).ToArray());
         return new Failure(ErrorCode.Ambiguous, $"More than one {kind} matches \"{wanted}\".",
             new JsonObject { ["kind"] = kind, ["ref"] = wanted, ["candidates"] = candidates }, "Use the id, or more of the name.");
     }

@@ -1,0 +1,879 @@
+{
+  "id": "cli-output-reads",
+  "kind": "cli",
+  "area": "core",
+  "description": "The exact text of the read commands, the same on both tools (a Mac and a Windows build print identical bytes for the same replies)",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "ping",
+      "argv": [
+        "ping"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Perch is running ({\"apiVersion\":\"2.0\",\"apis\":[\"v1\",\"v2\"],\"app\":\"Perch\",\"platform\":\"mac\",\"version\":\"2.8.8\"})\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ping json",
+      "argv": [
+        "ping",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"apiVersion\" : \"2.0\",\n  \"apis\" : [\n    \"v1\",\n    \"v2\"\n  ],\n  \"app\" : \"Perch\",\n  \"platform\" : \"mac\",\n  \"version\" : \"2.8.8\"\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "version",
+      "argv": [
+        "version"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "perch 2.8.8 (api 2.0), Perch 2.8.8 on mac\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "version json",
+      "argv": [
+        "version",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"app\" : {\n    \"apiVersion\" : \"2.0\",\n    \"platform\" : \"mac\",\n    \"version\" : \"2.8.8\"\n  },\n  \"tool\" : {\n    \"apiVersion\" : \"2.0\",\n    \"version\" : \"2.8.8\"\n  }\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "capabilities",
+      "argv": [
+        "capabilities"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Perch 2.8.8 on mac, api 2.0\n\nAreas:\n  core      available\n  settings  not available: Not built yet.\n\nFeatures:\n  alwaysOnTop       available (liveCopy)\n  jobs              available\n  profileSwitching  not available: Not supported.\n\nPermissions:\n  accessibility    granted\n  screenRecording  denied\n\nLimits:\n  bodyBytes       5242880\n  eventsRetained  500\n  jobsRetained    100\n  maxSseClients   8\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/capabilities",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "apiVersion": "2.0",
+                  "apis": [
+                    "v1",
+                    "v2"
+                  ],
+                  "build": {
+                    "app": "Perch",
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "os": "macOS 15"
+                  },
+                  "areas": {
+                    "core": {
+                      "available": true
+                    },
+                    "settings": {
+                      "available": false,
+                      "reason": "Not built yet."
+                    }
+                  },
+                  "features": {
+                    "jobs": {
+                      "available": true
+                    },
+                    "profileSwitching": {
+                      "available": false,
+                      "reason": "Not supported."
+                    },
+                    "alwaysOnTop": {
+                      "available": true,
+                      "mode": "liveCopy"
+                    }
+                  },
+                  "permissions": {
+                    "accessibility": "granted",
+                    "screenRecording": "denied"
+                  },
+                  "limits": {
+                    "bodyBytes": 5242880,
+                    "jobsRetained": 100,
+                    "eventsRetained": 500,
+                    "maxSseClients": 8
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "capabilities json",
+      "argv": [
+        "capabilities",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"apiVersion\" : \"2.0\",\n  \"apis\" : [\n    \"v1\",\n    \"v2\"\n  ],\n  \"areas\" : {\n    \"core\" : {\n      \"available\" : true\n    },\n    \"settings\" : {\n      \"available\" : false,\n      \"reason\" : \"Not built yet.\"\n    }\n  },\n  \"build\" : {\n    \"app\" : \"Perch\",\n    \"os\" : \"macOS 15\",\n    \"platform\" : \"mac\",\n    \"version\" : \"2.8.8\"\n  },\n  \"features\" : {\n    \"alwaysOnTop\" : {\n      \"available\" : true,\n      \"mode\" : \"liveCopy\"\n    },\n    \"jobs\" : {\n      \"available\" : true\n    },\n    \"profileSwitching\" : {\n      \"available\" : false,\n      \"reason\" : \"Not supported.\"\n    }\n  },\n  \"limits\" : {\n    \"bodyBytes\" : 5242880,\n    \"eventsRetained\" : 500,\n    \"jobsRetained\" : 100,\n    \"maxSseClients\" : 8\n  },\n  \"permissions\" : {\n    \"accessibility\" : \"granted\",\n    \"screenRecording\" : \"denied\"\n  }\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/capabilities",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "apiVersion": "2.0",
+                  "apis": [
+                    "v1",
+                    "v2"
+                  ],
+                  "build": {
+                    "app": "Perch",
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "os": "macOS 15"
+                  },
+                  "areas": {
+                    "core": {
+                      "available": true
+                    },
+                    "settings": {
+                      "available": false,
+                      "reason": "Not built yet."
+                    }
+                  },
+                  "features": {
+                    "jobs": {
+                      "available": true
+                    },
+                    "profileSwitching": {
+                      "available": false,
+                      "reason": "Not supported."
+                    },
+                    "alwaysOnTop": {
+                      "available": true,
+                      "mode": "liveCopy"
+                    }
+                  },
+                  "permissions": {
+                    "accessibility": "granted",
+                    "screenRecording": "denied"
+                  },
+                  "limits": {
+                    "bodyBytes": 5242880,
+                    "jobsRetained": 100,
+                    "eventsRetained": 500,
+                    "maxSseClients": 8
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "doctor with a failing server check",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "Perch doctor\n\npass  connect.discovery       Finding Perch: Read <automation.json> (port 47615).\npass  connect.process         Perch process: Process 4242 is running.\npass  connect.ping            Perch answers: Perch 2.8.8 on mac at port 47615.\npass  version.api             API version: Tool and Perch both speak API 2.0.\npass  connect.token           Token: The token in automation.json is accepted.\npass  version.tool            The perch tool: perch 2.8.8, API 2.0.\npass  automation.switches     Automation switches: Automation and safe links are on.\nfail  perm.accessibility      Accessibility: Perch cannot move windows.\n      fix: Allow Perch in Privacy and Security, Accessibility.\nwarn  perm.screenRecording    Screen Recording: Titles unavailable.\n      fix: Allow it.  (run: open x)\npass  config.valid            Config file\nskip  win.elevation           Elevation: Not applicable on this platform.\n\n8 passed, 1 warnings, 1 failed, 1 skipped\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": false,
+                  "summary": {
+                    "pass": 2,
+                    "warn": 1,
+                    "fail": 1,
+                    "skip": 1
+                  },
+                  "checks": [
+                    {
+                      "id": "automation.switches",
+                      "status": "pass",
+                      "title": "Automation switches",
+                      "message": "Automation and safe links are on.",
+                      "origin": "server"
+                    },
+                    {
+                      "id": "perm.accessibility",
+                      "status": "fail",
+                      "title": "Accessibility",
+                      "message": "Perch cannot move windows.",
+                      "remediation": {
+                        "hint": "Allow Perch in Privacy and Security, Accessibility.",
+                        "openPane": "macos:Privacy_Accessibility"
+                      },
+                      "origin": "server"
+                    },
+                    {
+                      "id": "perm.screenRecording",
+                      "status": "warn",
+                      "title": "Screen Recording",
+                      "message": "Titles unavailable.",
+                      "remediation": {
+                        "hint": "Allow it.",
+                        "command": "open x"
+                      },
+                      "origin": "server"
+                    },
+                    {
+                      "id": "config.valid",
+                      "status": "pass",
+                      "title": "Config file",
+                      "origin": "server"
+                    },
+                    {
+                      "id": "win.elevation",
+                      "status": "skip",
+                      "title": "Elevation",
+                      "message": "Not applicable on this platform.",
+                      "origin": "server"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "doctor json",
+      "argv": [
+        "doctor",
+        "--json"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "{\n  \"checks\" : [\n    {\n      \"id\" : \"connect.discovery\",\n      \"message\" : \"Read <automation.json> (port 47615).\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"Finding Perch\"\n    },\n    {\n      \"id\" : \"connect.process\",\n      \"message\" : \"Process 4242 is running.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"Perch process\"\n    },\n    {\n      \"id\" : \"connect.ping\",\n      \"message\" : \"Perch 2.8.8 on mac at port 47615.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"Perch answers\"\n    },\n    {\n      \"id\" : \"version.api\",\n      \"message\" : \"Tool and Perch both speak API 2.0.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"API version\"\n    },\n    {\n      \"id\" : \"connect.token\",\n      \"message\" : \"The token in automation.json is accepted.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"Token\"\n    },\n    {\n      \"id\" : \"version.tool\",\n      \"message\" : \"perch 2.8.8, API 2.0.\",\n      \"origin\" : \"cli\",\n      \"status\" : \"pass\",\n      \"title\" : \"The perch tool\"\n    },\n    {\n      \"id\" : \"automation.switches\",\n      \"message\" : \"Automation and safe links are on.\",\n      \"origin\" : \"server\",\n      \"status\" : \"pass\",\n      \"title\" : \"Automation switches\"\n    },\n    {\n      \"id\" : \"perm.accessibility\",\n      \"message\" : \"Perch cannot move windows.\",\n      \"origin\" : \"server\",\n      \"remediation\" : {\n        \"hint\" : \"Allow Perch in Privacy and Security, Accessibility.\",\n        \"openPane\" : \"macos:Privacy_Accessibility\"\n      },\n      \"status\" : \"fail\",\n      \"title\" : \"Accessibility\"\n    },\n    {\n      \"id\" : \"perm.screenRecording\",\n      \"message\" : \"Titles unavailable.\",\n      \"origin\" : \"server\",\n      \"remediation\" : {\n        \"command\" : \"open x\",\n        \"hint\" : \"Allow it.\"\n      },\n      \"status\" : \"warn\",\n      \"title\" : \"Screen Recording\"\n    },\n    {\n      \"id\" : \"config.valid\",\n      \"origin\" : \"server\",\n      \"status\" : \"pass\",\n      \"title\" : \"Config file\"\n    },\n    {\n      \"id\" : \"win.elevation\",\n      \"message\" : \"Not applicable on this platform.\",\n      \"origin\" : \"server\",\n      \"status\" : \"skip\",\n      \"title\" : \"Elevation\"\n    }\n  ],\n  \"healthy\" : false,\n  \"summary\" : {\n    \"fail\" : 1,\n    \"pass\" : 8,\n    \"skip\" : 1,\n    \"warn\" : 1\n  }\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": false,
+                  "summary": {
+                    "pass": 2,
+                    "warn": 1,
+                    "fail": 1,
+                    "skip": 1
+                  },
+                  "checks": [
+                    {
+                      "id": "automation.switches",
+                      "status": "pass",
+                      "title": "Automation switches",
+                      "message": "Automation and safe links are on.",
+                      "origin": "server"
+                    },
+                    {
+                      "id": "perm.accessibility",
+                      "status": "fail",
+                      "title": "Accessibility",
+                      "message": "Perch cannot move windows.",
+                      "remediation": {
+                        "hint": "Allow Perch in Privacy and Security, Accessibility.",
+                        "openPane": "macos:Privacy_Accessibility"
+                      },
+                      "origin": "server"
+                    },
+                    {
+                      "id": "perm.screenRecording",
+                      "status": "warn",
+                      "title": "Screen Recording",
+                      "message": "Titles unavailable.",
+                      "remediation": {
+                        "hint": "Allow it.",
+                        "command": "open x"
+                      },
+                      "origin": "server"
+                    },
+                    {
+                      "id": "config.valid",
+                      "status": "pass",
+                      "title": "Config file",
+                      "origin": "server"
+                    },
+                    {
+                      "id": "win.elevation",
+                      "status": "skip",
+                      "title": "Elevation",
+                      "message": "Not applicable on this platform.",
+                      "origin": "server"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "state",
+      "argv": [
+        "state"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "{\n  \"apiVersion\" : \"2.0\",\n  \"features\" : {\n    \"focusDim\" : {\n      \"detail\" : \"x\",\n      \"on\" : true\n    },\n    \"keepAwake\" : {\n      \"on\" : false\n    }\n  },\n  \"paused\" : false,\n  \"platform\" : \"mac\",\n  \"revision\" : \"c41e9a02-41\",\n  \"settings\" : {\n    \"scroll.direction\" : \"natural\"\n  },\n  \"version\" : \"2.8.8\"\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/state",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "version": "2.8.8",
+                  "platform": "mac",
+                  "paused": false,
+                  "features": {
+                    "keepAwake": {
+                      "on": false
+                    },
+                    "focusDim": {
+                      "on": true,
+                      "detail": "x"
+                    }
+                  },
+                  "settings": {
+                    "scroll.direction": "natural"
+                  },
+                  "apiVersion": "2.0",
+                  "revision": "c41e9a02-41"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "commands",
+      "argv": [
+        "commands"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "keep-awake.on          Keep the Mac awake\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/commands",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "keep-awake.on",
+                      "title": "Keep Awake on",
+                      "tier": "safe",
+                      "args": [
+                        {
+                          "name": "minutes",
+                          "type": "number"
+                        }
+                      ],
+                      "summary": "Keep the Mac awake"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "commands quiet",
+      "argv": [
+        "commands",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "keep-awake.on\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/commands",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "keep-awake.on",
+                      "title": "Keep Awake on",
+                      "tier": "safe",
+                      "args": [
+                        {
+                          "name": "minutes",
+                          "type": "number"
+                        }
+                      ],
+                      "summary": "Keep the Mac awake"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "get",
+      "argv": [
+        "get",
+        "scroll.direction"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "natural\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "scroll.direction is natural",
+                  "value": "natural"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "set",
+      "argv": [
+        "set",
+        "scroll.direction",
+        "natural"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Ran setting.set\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran setting.set",
+                  "state": {
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "paused": false,
+                    "features": {
+                      "keepAwake": {
+                        "on": false
+                      },
+                      "focusDim": {
+                        "on": true,
+                        "detail": "x"
+                      }
+                    },
+                    "settings": {
+                      "scroll.direction": "natural"
+                    }
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "toggle",
+      "argv": [
+        "focus-dim",
+        "on"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Ran focus-dim.on\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran focus-dim.on",
+                  "state": {
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "paused": false,
+                    "features": {
+                      "keepAwake": {
+                        "on": false
+                      },
+                      "focusDim": {
+                        "on": true,
+                        "detail": "x"
+                      }
+                    },
+                    "settings": {
+                      "scroll.direction": "natural"
+                    }
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

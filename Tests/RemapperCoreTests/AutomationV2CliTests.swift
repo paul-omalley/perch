@@ -39,6 +39,23 @@ struct CliTableTests {
     func parse(_ words: String...) -> CliParsed { CliParser.parse(words, table: table) }
     func run(_ words: String...) -> CliInvocation? { if case .run(let i) = CliParser.parse(words, table: table) { return i }; return nil }
 
+    @Test func theOldNameAndIdOptionsStandInForTheWords() throws {
+        let byName = try #require(run("workspace", "run", "--name", "Morning setup"))
+        #expect(byName.options["name"]?.asString == "Morning setup" && byName.positionals["name"] == nil)
+        let byId = try #require(run("workspace", "run", "--id", "3F2A"))
+        #expect(byId.options["id"]?.asString == "3F2A")
+        if case .usage(let e) = parse("workspace", "run") { #expect(e.message == "missing <name>.") } else { Issue.record("a bare workspace run needs a name") }
+        // Hidden: never in help, schema or completion.
+        let command = try #require(table.command(at: ["workspace", "run"]))
+        #expect(command.shownOptions.isEmpty)
+        #expect(!CliHelp.command(command, table: table).contains("--name") && !CliCompletion.script(shell: "bash", table: table).contains("--id"))
+        #expect(table.schemaJSON().jsonText.contains("standsFor") == false)
+    }
+
+    @Test func dryRunWhereNothingCanBePreviewedIsAUsageError() {
+        if case .usage(let e) = parse("job", "list", "--dry-run") { #expect(e.message.hasPrefix("--dry-run is not supported")) } else { Issue.record("expected a usage error") }
+    }
+
     @Test func parsesCommandsOptionsAndPositionals() {
         let i = run("keep-awake", "on", "--minutes", "30", "--json")!
         #expect(i.command.name == "keep-awake on" && i.options["minutes"] == .number(30) && i.globals.json)
@@ -115,6 +132,22 @@ struct CliTableTests {
         for c in table.commands { #expect(try golden(c.path.joined(separator: "-")) == CliHelp.command(c, table: table), "golden help for \(c.name) is out of date: run tools/gen_automation_tables.py --golden") }
         let files = try FileManager.default.contentsOfDirectory(atPath: dir.path).filter { $0.hasSuffix(".txt") }
         #expect(files.count == table.commands.count + 1, "a golden file has no command")
+    }
+
+    @Test func completionGoldens() throws {
+        let dir = RepoRoot.url.appendingPathComponent("docs/conformance/golden/completion")
+        for shell in CliCompletion.shells {
+            let golden = try String(contentsOf: dir.appendingPathComponent("\(shell).txt"), encoding: .utf8)
+            #expect(golden == CliCompletion.script(shell: shell, table: table) + "", "golden completion for \(shell) is out of date: run tools/gen_automation_tables.py --golden")
+        }
+    }
+
+    @Test func helpTopicGoldens() throws {
+        let dir = RepoRoot.url.appendingPathComponent("docs/conformance/golden/topics")
+        for topic in CliHelp.topicNames + ["profile"] {
+            let golden = try String(contentsOf: dir.appendingPathComponent("\(topic).txt"), encoding: .utf8)
+            #expect(golden == CliHelp.topic(topic), "golden help topic \(topic) is out of date: run tools/gen_automation_tables.py --golden")
+        }
     }
 
     @Test func tagsShowTierAndPlatform() {
@@ -206,7 +239,7 @@ struct CliRunnerTests {
         var done = job("succeeded", 3); done = .object(done.asObject!.merging(["result": ["status": "ok"], "finishedAt": "t", "startedAt": "t"]) { $1 })
         w.steps = [ping, step("POST", "/v2/things/a1/run", 202, ["ok": true, "data": job("accepted", 1), "meta": [:]]), step("GET", "/v2/jobs/j_1/wait?timeout=25&since=1", 200, ["ok": true, "data": done, "meta": [:]])]
         let rw = run(["thing", "run", "a1", "--wait"], env: w, table: table)
-        #expect(rw.code == 0 && rw.out.contains("Accepted job") && rw.out.contains("Job j_1: succeeded (ok)") && w.problems.isEmpty)
+        #expect(rw.code == 0 && rw.out.contains("Accepted job") && rw.out.contains("Job j_1: succeeded") && w.problems.isEmpty)
         let q = ScriptedCliEnvironment()
         q.steps = [ping, step("POST", "/v2/things/a1/run", 202, ["ok": true, "data": job("accepted", 1), "meta": [:]])]
         #expect(run(["thing", "run", "a1", "-q"], env: q, table: table).out == "j_1\n")

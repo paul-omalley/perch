@@ -43,18 +43,19 @@ public sealed class DiagnosticsModule : IAutomationModule
         };
     }
 
+    /// <summary>The same ids, order and wording as the Mac app's server checks (the Mac ones that cannot apply here are <c>skip</c>, as these are there).</summary>
     private static Task<IEnumerable<DoctorCheck>> BaseChecks(DoctorContext d)
     {
         var host = d.Host; var f = host.Facts(); var sw = host.Switches;
         var win = host.Platform == "windows";
         var list = new List<DoctorCheck>();
 
-        if (!sw.Enabled) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Automation is switched off, so this answer came from a stale setting.", new DoctorRemediation("Turn Allow automation on in Settings, Automation.", null, "perch:Automation")));
-        else if (sw.LinksRunAny) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Links may run any command. A web page that opens a perch:// link can run guarded commands.", new DoctorRemediation("Turn off \"Let links run any command\" in Settings, Automation unless you need it.", null, "perch:Automation")));
-        else list.Add(DoctorCheck.Pass("automation.switches", "Automation switches", sw.LinksEnabled ? "Automation and links are on; links run safe commands only." : "Automation is on; links are off."));
+        if (!sw.Enabled) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Allow automation is off (shortcuts and links are refused).", new DoctorRemediation("Turn it on in Settings, Automation.", null, "perch:Automation")));
+        else if (sw.LinksRunAny) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Let links run any command is on: a web link can run guarded commands.", new DoctorRemediation("Turn it off in Settings, Automation unless you need it.", null, "perch:Automation")));
+        else list.Add(DoctorCheck.Pass("automation.switches", "Automation switches", sw.LinksEnabled ? "Automation and safe links are on." : "Automation is on; links are off."));
 
         foreach (var (id, title) in new[] { ("perm.accessibility", "Accessibility"), ("perm.inputMonitoring", "Input Monitoring"), ("perm.screenRecording", "Screen Recording") })
-            if (win) list.Add(DoctorCheck.Skip(id, title, "Not applicable on Windows."));
+            list.Add(DoctorCheck.Skip(id, title, "Not applicable on this platform."));
 
         if (win)
         {
@@ -84,14 +85,23 @@ public sealed class DiagnosticsModule : IAutomationModule
             list.Add(DoctorCheck.Skip("win.mouseAssistant", "ELECOM Mouse Assistant", "Not applicable on this platform."));
         }
 
+        // config.valid: the file reads, its version is known and no value is out of range (ConfigHealth). The message names the file.
         if (f.ConfigValid == null) list.Add(DoctorCheck.Skip("config.valid", "Config file", "Could not check."));
         else if (f.ConfigValid == true) list.Add(DoctorCheck.Pass("config.valid", "Config file", f.ConfigPath));
-        else list.Add(DoctorCheck.Fail("config.valid", "Config file", (f.ConfigProblem ?? "The config could not be read.") + (f.ConfigPath != null ? " (" + f.ConfigPath + ")" : ""),
-            new DoctorRemediation("Fix or move the file; Perch keeps a backup next to it.")));
+        else
+        {
+            var problems = f.ConfigProblems?.Count > 0 ? f.ConfigProblems : new[] { f.ConfigProblem ?? "The config could not be read." };
+            var details = new JsonObject { ["problems"] = new JsonArray(problems.Select(p => (JsonNode?)JsonValue.Create(p)).ToArray()) };
+            if (f.ConfigPath != null) details["path"] = f.ConfigPath;
+            list.Add(DoctorCheck.Fail("config.valid", "Config file", problems[0] + (f.ConfigPath != null ? " (" + f.ConfigPath + ")" : ""),
+                new DoctorRemediation("Fix the file, or move it aside: Perch keeps a backup next to it when it saves.")) with { Details = details });
+        }
 
-        list.Add(f.DisplayCount is { } n ? (n > 0 ? DoctorCheck.Pass("display.count", "Displays", n + (n == 1 ? " display" : " displays")) : DoctorCheck.Warn("display.count", "Displays", "No display found."))
+        list.Add(f.DisplayCount is { } n ? (n > 0 ? DoctorCheck.Pass("display.count", "Displays", n + (n == 1 ? " display" : " displays")) with { Details = new JsonObject { ["count"] = n } }
+                                                : DoctorCheck.Warn("display.count", "Displays", "No display found.") with { Details = new JsonObject { ["count"] = n } })
                                          : DoctorCheck.Skip("display.count", "Displays", "Could not tell."));
-        list.Add(f.ConnectedDevices is { } c ? (c > 0 ? DoctorCheck.Pass("device.connected", "Devices", c + (c == 1 ? " device connected" : " devices connected")) : DoctorCheck.Warn("device.connected", "Devices", "No device Perch knows is connected."))
+        list.Add(f.ConnectedDevices is { } c ? (c > 0 ? DoctorCheck.Pass("device.connected", "Devices", c + (c == 1 ? " device connected" : " devices connected")) with { Details = new JsonObject { ["count"] = c } }
+                                                  : DoctorCheck.Warn("device.connected", "Devices", "No device Perch knows is connected.") with { Details = new JsonObject { ["count"] = c } })
                                              : DoctorCheck.Skip("device.connected", "Devices", "Could not tell."));
         return Task.FromResult<IEnumerable<DoctorCheck>>(list);
     }

@@ -99,8 +99,8 @@ $ping = Call 'GET' '/ping' $null $false
 Check 'ping needs no token' ($ping.Status -eq 200 -and $ping.Json.app -eq 'Perch')
 Check 'ping says apiVersion 2.0 and apis v1, v2' ($ping.Json.apiVersion -eq '2.0' -and ($ping.Json.apis -join ',') -eq 'v1,v2') ($ping.Raw)
 
-$ver = Call 'GET' '/v2/version'
-Check '/v2/version' ($ver.Status -eq 200 -and $ver.Json.ok -eq $true -and $ver.Json.data.apiVersion -eq '2.0' -and $ver.Json.data.platform -eq 'windows')
+$ver = Call 'GET' '/v2/capabilities'
+Check '/v2/capabilities' ($ver.Status -eq 200 -and $ver.Json.ok -eq $true -and $ver.Json.data.apiVersion -eq '2.0' -and $ver.Json.data.build.platform -eq 'windows')
 Check 'envelope has requestId, revision and X-Request-Id' ($ver.Json.meta.requestId -match '^r_' -and $ver.Json.meta.revision -and $ver.Headers['X-Request-Id'] -eq $ver.Json.meta.requestId)
 
 $state = Call 'GET' '/v2/state'

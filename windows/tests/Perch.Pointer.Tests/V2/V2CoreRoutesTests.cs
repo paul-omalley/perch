@@ -40,9 +40,8 @@ public class CoreRouteTests
     [Fact]
     public async Task VersionAndCapabilities()
     {
-        var (_, v) = await f.Call("GET", "/v2/version");
-        Assert.Equal("2.0", v!["data"]!["apiVersion"]!.GetValue<string>());
-        Assert.Equal("9.9.9", v["data"]!["version"]!.GetValue<string>());
+        var (vr, _) = await f.Call("GET", "/v2/version");
+        Assert.Equal(404, vr.Status);                    // the version is in /ping and /v2/capabilities, on both platforms
         var (_, c) = await f.Call("GET", "/v2/capabilities");
         var d = c!["data"]!;
         Assert.Equal("2.0", d["apiVersion"]!.GetValue<string>());

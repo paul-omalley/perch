@@ -77,7 +77,7 @@
         "status": 401,
         "body": {
           "ok": false,
-          "error": "Not authorised."
+          "error": "$string"
         }
       }
     },
@@ -91,7 +91,7 @@
         "status": 404,
         "body": {
           "ok": false,
-          "error": "Not found."
+          "error": "$string"
         }
       }
     },

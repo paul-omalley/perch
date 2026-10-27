@@ -1,0 +1,1050 @@
+{
+  "id": "cli-output-errors",
+  "kind": "cli",
+  "area": "core",
+  "description": "The exact text of errors the server sends and of usage mistakes",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "not found",
+      "argv": [
+        "workspace",
+        "run",
+        "Missing"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "",
+        "stderr": "perch: No workspace matches \"Missing\".\nhint: Use perch workspace list.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "No workspace matches \"Missing\".",
+                  "details": {
+                    "kind": "workspace",
+                    "ref": "Missing"
+                  },
+                  "hint": "Use perch workspace list."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ambiguous",
+      "argv": [
+        "workspace",
+        "run",
+        "Mor"
+      ],
+      "expect": {
+        "exit": 12,
+        "stdout": "",
+        "stderr": "perch: More than one workspace starts with \"Mor\".\nhint: Use the id.\n  A  Morning setup\n  B  Mornings, quiet\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one workspace starts with \"Mor\".",
+                  "details": {
+                    "kind": "workspace",
+                    "ref": "Mor",
+                    "candidates": [
+                      {
+                        "id": "A",
+                        "name": "Morning setup"
+                      },
+                      {
+                        "id": "B",
+                        "name": "Mornings, quiet"
+                      }
+                    ]
+                  },
+                  "hint": "Use the id."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ambiguous json",
+      "argv": [
+        "workspace",
+        "run",
+        "Mor",
+        "--json"
+      ],
+      "expect": {
+        "exit": 12,
+        "stdout": "{\n  \"code\" : \"ambiguous\",\n  \"error\" : \"More than one workspace starts with \\\"Mor\\\".\",\n  \"ok\" : false\n}\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one workspace starts with \"Mor\".",
+                  "details": {
+                    "kind": "workspace",
+                    "ref": "Mor",
+                    "candidates": [
+                      {
+                        "id": "A",
+                        "name": "Morning setup"
+                      },
+                      {
+                        "id": "B",
+                        "name": "Mornings, quiet"
+                      }
+                    ]
+                  },
+                  "hint": "Use the id."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "validation with two problems",
+      "argv": [
+        "workspace",
+        "run",
+        "Bad"
+      ],
+      "expect": {
+        "exit": 5,
+        "stdout": "",
+        "stderr": "perch: minutes is from 1 to 10080.\nhint: Check the value.\n  args.minutes: minutes is from 1 to 10080.\n  args.until: until is not a time.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "minutes is from 1 to 10080.",
+                  "details": {
+                    "problems": [
+                      {
+                        "path": "args.minutes",
+                        "code": "range",
+                        "message": "minutes is from 1 to 10080.",
+                        "min": 1,
+                        "max": 10080
+                      },
+                      {
+                        "path": "args.until",
+                        "code": "format",
+                        "message": "until is not a time."
+                      }
+                    ]
+                  },
+                  "hint": "Check the value."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "busy",
+      "argv": [
+        "workspace",
+        "run",
+        "Busy"
+      ],
+      "expect": {
+        "exit": 10,
+        "stdout": "",
+        "stderr": "perch: Too many macros are running.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "busy",
+                  "message": "Too many macros are running.",
+                  "details": {
+                    "jobId": "j_x"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "permission denied",
+      "argv": [
+        "workspace",
+        "run",
+        "Perm"
+      ],
+      "expect": {
+        "exit": 6,
+        "stdout": "",
+        "stderr": "perch: Accessibility is off.\nhint: Allow Perch in Privacy and Security, Accessibility.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 403,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "permission-denied",
+                  "message": "Accessibility is off.",
+                  "details": {
+                    "permission": "accessibility",
+                    "pane": "macos:Privacy_Accessibility"
+                  },
+                  "hint": "Allow Perch in Privacy and Security, Accessibility."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "needs confirmation without a terminal",
+      "argv": [
+        "workspace",
+        "run",
+        "Conf"
+      ],
+      "expect": {
+        "exit": 13,
+        "stdout": "",
+        "stderr": "perch: This deletes the thing.\nhint: Run it again with --yes.\n  - Deletes the thing.\n  - Removes 2 items.\n  Undo: Settings, Undo\nRun again with --yes to do it.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "This deletes the thing.",
+                  "details": {
+                    "effects": [
+                      "Deletes the thing.",
+                      "Removes 2 items."
+                    ],
+                    "plan": {
+                      "removes": {
+                        "things": 1
+                      }
+                    },
+                    "undo": "Settings, Undo"
+                  },
+                  "hint": "Run it again with --yes."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "invalid argument with a suggestion",
+      "argv": [
+        "workspace",
+        "run",
+        "Inv"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: Unknown argument \"minuts\".\nhint: did you mean \"minutes\"?\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 400,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "invalid-argument",
+                  "message": "Unknown argument \"minuts\".",
+                  "details": {
+                    "reason": "unknown-member",
+                    "member": "minuts",
+                    "suggestion": "minutes"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "internal",
+      "argv": [
+        "workspace",
+        "run",
+        "Boom"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "perch: Something broke.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 500,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "internal",
+                  "message": "Something broke."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported",
+      "argv": [
+        "workspace",
+        "run",
+        "Unsup"
+      ],
+      "expect": {
+        "exit": 7,
+        "stdout": "",
+        "stderr": "perch: Not on this platform.\nhint: Use the Windows app.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "Not on this platform.",
+                  "details": {
+                    "feature": "x",
+                    "platform": "mac",
+                    "reason": "r"
+                  },
+                  "hint": "Use the Windows app."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "timeout",
+      "argv": [
+        "workspace",
+        "run",
+        "Slow"
+      ],
+      "expect": {
+        "exit": 9,
+        "stdout": "",
+        "stderr": "perch: Took too long.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 504,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "timeout",
+                  "message": "Took too long.",
+                  "details": {
+                    "limitMs": 30000
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "conflict",
+      "argv": [
+        "workspace",
+        "run",
+        "Conflict"
+      ],
+      "expect": {
+        "exit": 10,
+        "stdout": "",
+        "stderr": "perch: Changed elsewhere.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 412,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "conflict",
+                  "message": "Changed elsewhere.",
+                  "details": {
+                    "expected": "a",
+                    "current": "b"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a group on its own",
+      "argv": [
+        "job"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: job needs a command.\nusage: perch job <command> [options]\nRun \"perch job --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown subcommand",
+      "argv": [
+        "job",
+        "nope"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: unknown command \"job nope\"\nusage: perch job <command> [options]\nRun \"perch job --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown command",
+      "argv": [
+        "bogus"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: unknown command \"bogus\"\nRun \"perch --help\" for the commands.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown option at the top",
+      "argv": [
+        "--bogus"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: unknown option --bogus\nRun \"perch --help\" for the commands.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown option on a new command",
+      "argv": [
+        "job",
+        "list",
+        "--bogus"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: unknown option --bogus\nusage: perch job list [options]\nRun \"perch job list --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a missing argument",
+      "argv": [
+        "job",
+        "show"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: missing <id>.\nusage: perch job show [options] <id>\nRun \"perch job show --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an extra argument",
+      "argv": [
+        "job",
+        "show",
+        "a",
+        "b"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: unexpected argument \"b\".\nusage: perch job show [options] <id>\nRun \"perch job show --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad number",
+      "argv": [
+        "events",
+        "--count",
+        "x"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --count is a whole number, not \"x\".\nusage: perch events [options]\nRun \"perch events --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a number out of range",
+      "argv": [
+        "events",
+        "--count",
+        "0"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --count must be at least 1.\nusage: perch events [options]\nRun \"perch events --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad enum",
+      "argv": [
+        "job",
+        "list",
+        "--state",
+        "sleeping"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --state is one of accepted, running, succeeded, failed, cancelled, not \"sleeping\".\nusage: perch job list [options]\nRun \"perch job list --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad shell",
+      "argv": [
+        "completion",
+        "tcsh"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: <shell> is one of bash, zsh, fish, powershell, not \"tcsh\".\nusage: perch completion [options] <shell>\nRun \"perch completion --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "dry run where nothing can be previewed",
+      "argv": [
+        "job",
+        "list",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --dry-run is not supported by this command (nothing would be previewed).\nusage: perch job list [options]\nRun \"perch job list --help\" for details.\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad timeout",
+      "argv": [
+        "ping",
+        "--timeout",
+        "soon"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --timeout is a duration such as 30, 30s or 2m, not \"soon\".\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad port",
+      "argv": [
+        "ping",
+        "--port",
+        "0"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: --port is a number from 1 to 65535, not \"0\".\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "help for nothing",
+      "argv": [
+        "help",
+        "nope"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "perch: no help for \"nope\".\nTopics: ids, tiers, jobs, json, exit-codes, automation, settings. Or a command, for example: perch help job wait\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "an old form warns",
+      "argv": [
+        "keep-awake",
+        "on",
+        "--minuts",
+        "30"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Ran keep-awake.on\n",
+        "stderr": "perch: warning: unknown option --minuts (did you mean --minutes?). It is ignored for now and will be an error in a later release.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran keep-awake.on",
+                  "state": {
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "paused": false,
+                    "features": {
+                      "keepAwake": {
+                        "on": false
+                      },
+                      "focusDim": {
+                        "on": true,
+                        "detail": "x"
+                      }
+                    },
+                    "settings": {
+                      "scroll.direction": "natural"
+                    }
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a legacy option before the verb",
+      "argv": [
+        "focus-dim",
+        "--bogus",
+        "on"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Ran focus-dim.on\n",
+        "stderr": "perch: warning: unknown option --bogus. It is ignored for now and will be an error in a later release.\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran focus-dim.on",
+                  "state": {
+                    "version": "2.8.8",
+                    "platform": "mac",
+                    "paused": false,
+                    "features": {
+                      "keepAwake": {
+                        "on": false
+                      },
+                      "focusDim": {
+                        "on": true,
+                        "detail": "x"
+                      }
+                    },
+                    "settings": {
+                      "scroll.direction": "natural"
+                    }
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

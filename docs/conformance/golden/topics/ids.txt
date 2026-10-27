@@ -1,0 +1,13 @@
+Names and ids
+
+Every workspace, macro, device and job has an id that never changes and (mostly)
+a name that can. Wherever perch wants a reference you can give either. It looks
+for, in order: an exact id, an exact name (ignoring case), then a name that
+starts with what you typed. The first step that finds anything wins; if it finds
+several the answer is ambiguous (exit 12) and lists them. --fuzzy adds a last
+step that matches any part of a name; --exact stops after the exact name. Quote
+names that hold spaces.
+
+Devices use their existing ids (istPro, mxMaster3S, trackpad, kbd-<vid>-<pid>,
+usb-<vid>-<pid> for one nobody registered). Windows are w<number>. Jobs are j_
+and 32 hex digits.
