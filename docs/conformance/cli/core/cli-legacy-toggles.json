@@ -1,0 +1,659 @@
+{
+  "id": "cli-legacy-toggles",
+  "kind": "cli",
+  "area": "core",
+  "description": "The old syntax runs unchanged through /v2/command",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "toggle",
+      "argv": [
+        "focus-dim",
+        "toggle"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Focus Dim on\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Focus Dim on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "focus-dim.toggle",
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "with a flag",
+      "argv": [
+        "keep-awake",
+        "on",
+        "--minutes",
+        "30"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Keep Awake on for 30 minutes\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Keep Awake on for 30 minutes"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "keep-awake.on",
+              "args": {
+                "minutes": 30
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "flags after the words, equals form",
+      "argv": [
+        "keep-awake",
+        "on",
+        "--until=5pm"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Keep Awake on until 5:00 pm\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Keep Awake on until 5:00 pm"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "keep-awake.on",
+              "args": {
+                "until": "5pm"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "flags between the words (the old tool took them)",
+      "argv": [
+        "keep-awake",
+        "--minutes",
+        "10",
+        "on"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Keep Awake on for 10 minutes\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Keep Awake on for 10 minutes"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "keep-awake.on",
+              "args": {
+                "minutes": 10
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "one argument holding the words",
+      "argv": [
+        "focus-dim toggle"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Focus Dim off\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Focus Dim off"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "focus-dim.toggle"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "set is typed",
+      "argv": [
+        "set",
+        "scroll.smooth",
+        "off"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "scroll.smooth set to off\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "scroll.smooth set to off",
+                  "value": false
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "setting.set",
+              "args": {
+                "key": "scroll.smooth",
+                "value": false
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "get prints the bare value",
+      "argv": [
+        "get",
+        "scroll.smooth"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "true\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "scroll.smooth is on",
+                  "value": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "setting.get",
+              "args": {
+                "key": "scroll.smooth"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "get a number",
+      "argv": [
+        "get",
+        "focus-dim.strength"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "0.55\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "x",
+                  "value": 0.55
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "setting.get",
+              "args": {
+                "key": "focus-dim.strength"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "action",
+      "argv": [
+        "action",
+        "snapLeft"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Ran Snap left\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Ran Snap left"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "action.run",
+              "args": {
+                "id": "snapLeft"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "macro joins the words",
+      "argv": [
+        "macro",
+        "Morning",
+        "setup"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Started the macro Morning setup\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Started the macro Morning setup"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "macro.run",
+              "args": {
+                "id": "Morning setup"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "workspace run joins the words",
+      "argv": [
+        "workspace",
+        "run",
+        "Morning",
+        "setup"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Running Morning setup\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Running Morning setup"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "workspace.run",
+              "args": {
+                "name": "Morning setup"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "quiet prints nothing",
+      "argv": [
+        "focus-dim",
+        "on",
+        "--quiet"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Focus Dim on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "id": "job-failed",
+  "kind": "router",
+  "area": "core",
+  "description": "A job can fail with an error",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    },
+    {
+      "name": "fail it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "fail",
+          "code": "timeout",
+          "message": "Figma did not open."
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "failed",
+            "error": {
+              "code": "timeout",
+              "message": "Figma did not open."
+            },
+            "finishedAt": "$iso8601",
+            "startedAt": "$iso8601"
+          }
+        }
+      }
+    }
+  ]
+}

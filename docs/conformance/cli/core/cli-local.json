@@ -1,0 +1,95 @@
+{
+  "id": "cli-local",
+  "kind": "cli",
+  "area": "core",
+  "description": "version, schema and completion need no running Perch",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "schema",
+      "argv": [
+        "schema"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:\"format\" : \"perch.cli-schema\"",
+        "calls": []
+      }
+    },
+    {
+      "name": "bash",
+      "argv": [
+        "completion",
+        "bash"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:complete -F _perch perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "zsh",
+      "argv": [
+        "completion",
+        "zsh"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:compdef _perch perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "fish",
+      "argv": [
+        "completion",
+        "fish"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:complete -c perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown shell",
+      "argv": [
+        "completion",
+        "tcsh"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:one of bash, zsh, fish",
+        "calls": []
+      }
+    },
+    {
+      "name": "--version",
+      "argv": [
+        "--version"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^perch 2.8.8 \\(api 2.0\\)",
+        "calls": []
+      }
+    },
+    {
+      "name": "-V",
+      "argv": [
+        "-V"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^perch 2.8.8 \\(api 2.0\\)",
+        "calls": []
+      }
+    }
+  ],
+  "hostPatch": {
+    "discovery": {
+      "state": "missing"
+    }
+  }
+}

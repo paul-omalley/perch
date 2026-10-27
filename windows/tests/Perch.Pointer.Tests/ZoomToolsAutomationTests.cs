@@ -61,10 +61,13 @@ public class ZoomToolsAutomationTests
     [Fact]
     public void TheUsageTextMentionsThem()
     {
-        Assert.Contains("perch zoom show", AutomationCli.UsageText);
-        Assert.Contains("perch draw show", AutomationCli.UsageText);
-        Assert.Contains("perch break start", AutomationCli.UsageText);
-        Assert.Contains("perch break stop", AutomationCli.UsageText);
+        // The top-level help lists each feature; its own help lists the verbs (the old one-page usage is now generated from the command table).
+        var table = Perch.Pointer.Core.Cli.CliTable.Default();
+        foreach (var word in new[] { "zoom", "draw", "break" }) Assert.Contains(word + " ", AutomationCli.UsageText);
+        Assert.Contains("show", Perch.Pointer.Core.Cli.Help.ForGroup(table, new[] { "zoom" }));
+        Assert.Contains("show", Perch.Pointer.Core.Cli.Help.ForGroup(table, new[] { "draw" }));
+        Assert.Contains("start", Perch.Pointer.Core.Cli.Help.ForGroup(table, new[] { "break" }));
+        Assert.Contains("stop", Perch.Pointer.Core.Cli.Help.ForGroup(table, new[] { "break" }));
     }
 
     [Fact]

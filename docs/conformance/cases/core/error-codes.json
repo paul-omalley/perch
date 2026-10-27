@@ -1,0 +1,317 @@
+{
+  "id": "error-codes",
+  "kind": "router",
+  "area": "core",
+  "description": "Every error code with its HTTP status (the fixture route /v2/_test/fail/{code} raises each one)",
+  "host": "default",
+  "steps": [
+    {
+      "name": "invalid-argument",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/invalid-argument"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "validation-failed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/validation-failed"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "unauthorized",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/unauthorized"
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "permission-denied",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/permission-denied"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "tier-denied",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/tier-denied"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "needs-confirmation",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/needs-confirmation"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "not-found",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/not-found"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "ambiguous",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/ambiguous"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "conflict",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/conflict"
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "busy",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/busy"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "unsupported-on-platform",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/unsupported-on-platform"
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "timeout",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/timeout"
+      },
+      "expect": {
+        "status": 504,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "timeout",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "not-running",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/not-running"
+      },
+      "expect": {
+        "status": 503,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-running",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "internal",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/fail/internal"
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "internal",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

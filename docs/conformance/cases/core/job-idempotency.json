@@ -1,0 +1,150 @@
+{
+  "id": "job-idempotency",
+  "kind": "router",
+  "area": "core",
+  "description": "The same Idempotency-Key, route and body is the same job; a different body is a conflict",
+  "host": "default",
+  "steps": [
+    {
+      "name": "first",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        },
+        "headers": {
+          "Idempotency-Key": "abc-123"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "data": {
+            "jobId": "j_00000000000000000000000000000001"
+          }
+        }
+      }
+    },
+    {
+      "name": "the same again",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        },
+        "headers": {
+          "Idempotency-Key": "abc-123"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "jobId": "j_00000000000000000000000000000001"
+          },
+          "meta": {
+            "idempotentReplay": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a different body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "other"
+        },
+        "headers": {
+          "Idempotency-Key": "abc-123"
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "message": "$string",
+            "details": {
+              "reason": "idempotency-key"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a different key is a new job",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        },
+        "headers": {
+          "Idempotency-Key": "abc-124"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "body": {
+          "data": {
+            "jobId": "j_00000000000000000000000000000002"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad key",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        },
+        "headers": {
+          "Idempotency-Key": "has spaces"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "idempotency-key"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "only job routes use it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe",
+        "headers": {
+          "Idempotency-Key": "abc-123"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

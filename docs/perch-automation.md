@@ -1,5 +1,7 @@
 # Perch automation (the contract Mac, Windows, the `perch` tool and the Stream Deck plugin share)
 
+> **API v2.** This page describes API v1, which does not change. The v2 API (a `/v2` prefix with an envelope, typed errors, jobs, events, a third `destructive` tier, `perch doctor` and a table-driven `perch` tool) is the contract in `docs/cli-api-v2.md`; the section "API v2 (phases 0 to 2)" at the end of this page says what the Mac has built so far. Everything below keeps working byte for byte, with the fixes listed there (400 not 500 for a caller's mistake, 405 for the wrong method, two extra fields in `/ping`).
+
 Perch runs a small local control server. Everything else (the `perch` command-line tool, `perch://` links, Apple Shortcuts, Power Automate Desktop, the Stream Deck plugin) is a front door onto it. Mac and Windows speak exactly the same protocol.
 
 ## Discovery file
@@ -21,7 +23,7 @@ HTTP/1.1 on `127.0.0.1` only (never another interface). JSON bodies, UTF-8.
 
 | Request | Auth | What it does |
 |:--|:--|:--|
-| `GET /ping` | none | `{"app":"Perch","version":"1.14.0","platform":"mac"}` |
+| `GET /ping` | none | `{"app":"Perch","version":"1.14.0","platform":"mac","apiVersion":"2.0","apis":["v1","v2"]}` (the last two are new and additive) |
 | `GET /v1/state` | token | the state snapshot below |
 | `GET /v1/commands` | token | the list of commands (id, title, safety, args, summary) |
 | `POST /v1/command` | token | run one command |
@@ -37,7 +39,7 @@ Auth is `Authorization: Bearer <token>`. No or wrong token: `401 {"ok":false,"er
 
 A `setting.get` reply also carries the setting as `"value"` (a JSON string, number or boolean), for example `{"ok":true,"message":"scroll.direction is natural","value":"natural"}`. The `perch` tool prints that value alone.
 
-HTTP status: 200 ok, 400 bad command or arguments, 401 no token, 403 refused, 404 unknown path, 500 failed. Commands run on the app's main thread; the reply is sent after they finish.
+HTTP status: 200 ok, 400 bad command or arguments (also: an unknown action, a missing workspace, Perch paused, any mistake by the caller; the Mac used to say 500 for these), 401 no token, 403 refused, 404 unknown path, 405 the wrong method for a known path (with an `Allow` header), 409 something is already running, 413 body over 64 KiB, 500 a real failure. Commands run on the app's main thread; the reply is sent after they finish.
 
 ## State
 
@@ -146,7 +148,7 @@ perch ping
 
 - `perch <feature> <verb> [--name value ...]` becomes the command `<feature>.<verb>`. Flags become arguments (typed as above). `--json` prints the raw reply.
 - Output: the `message` (or the value for `get`), one line. Errors go to stderr.
-- Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 Perch is not running (no `automation.json` or nothing answered), 4 not authorised.
+- Exit codes: 0 ok, 1 refused or failed, 2 bad usage, 3 Perch is not running (no `automation.json` or nothing answered), 4 not authorised, and (new, from the v2 tool) 5 validation failed, 6 permission or tier denied, 7 not available on this platform, 8 not found, 9 timed out, 10 conflict or busy, 11 cancelled, 12 ambiguous, 13 needs confirmation. `perch help exit-codes` prints the table. A caller's mistake that used to exit 1 (an unknown action, say) now exits with the code that names it (8 for not found).
 - `--launch` starts Perch if it is not running and waits up to 10 seconds.
 
 ## Settings (per computer, not synced)
@@ -186,7 +188,7 @@ The state has no break timer feature, so the Break Timer button keeps its own co
 
 ## Independent keyboard controls (Mac)
 
-`key-caps.on/off/toggle` controls visible key caps and `key-sound.on/off/toggle` controls keyboard sounds. Turning either on enables the Keystrokes master switch; turning either off only disables that component. The other component preference is preserved. `keystrokes.showKeys` is also available through setting.get/set and the state snapshot. The dedicated Stream Deck Key Caps and Keyboard Sound buttons show effective state (master enabled AND the corresponding component enabled). These commands are currently implemented on Mac.
+`key-caps.on/off/toggle` controls visible key caps and `key-sound.on/off/toggle` controls keyboard sounds. Turning either on enables the Keystrokes master switch; turning either off only disables that component. The other component preference is preserved. `keystrokes.showKeys` is also available through setting.get/set and the state snapshot. The dedicated Stream Deck Key Caps and Keyboard Sound buttons show effective state (master enabled AND the corresponding component enabled). Both are implemented on Mac and on Windows (an earlier version of this page said Mac only; that was stale).
 
 ## Expanded Mac window layouts
 
@@ -208,3 +210,50 @@ Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump are one s
 - **Auto Hide Cursor:** hides the pointer after it has been still for a set time, or as soon as you type, and shows it on the next movement or click. The hiding belongs to Perch's own connection on the Mac, so the pointer returns if Perch quits or crashes; Windows keeps a marker file and restores it at the next start.
 - **Find my pointer (`spotlight` in commands, state and config):** the double-tap spotlight is called Find my pointer in the Perch windows, because "Spotlight" is also macOS search and a Logitech remote. Only the words on screen changed: the command ids (`spotlight.on`, `spotlight.off`, `spotlight.toggle`, `spotlight.show`), the `spotlight` state feature, the `PointerToolsSettings` keys (`spotlightEnabled`, `spotlightKey`, `spotlightRadius`, `spotlightDim`, `spotlightFadeSeconds`) and the `global/pointerTools` sync item keep `spotlight`, so scripts, Stream Deck buttons, links and older configs keep working. Windows should show the same name and keep the same ids. Tap a modifier (Control, Option, Shift or Command; Alt and Windows on Windows) twice and the screen dims except a circle round the pointer, which follows it until a click, Esc or another double tap. Keys are never recorded: only the modifier's own press and release are looked at.
 - **Mouse Jump:** a small map of the displays opens (with a picture of each when Screen Recording is allowed); a click or a display's number moves the pointer there. Esc closes it.
+
+## API v2 (phases 0 to 2): server core and CLI core on the Mac
+
+The full contract is `docs/cli-api-v2.md` (schemas in `docs/schemas/`, language-neutral test cases in `docs/conformance/`). This section is what exists in the Mac app now.
+
+### What is built
+
+- **`/v2` router** (`Sources/RemapperCore/AutomationV2/Core/Router.swift`, pure and tested): `Authorization: Bearer` on every route including the event stream; `Host` must be `127.0.0.1:<port>` or `localhost:<port>` and any `Origin` or non-`none` `Sec-Fetch-Site` is refused (403, `details.reason` host or origin); a failed token waits 250 ms before the 401; bodies up to 5 MiB, `application/json; charset=utf-8` only, unknown top-level members refused; every reply is the envelope `{ok, data | error, meta}` with `meta.apiVersion`, `platform`, `requestId` (`X-Request-Id` is honoured) and the config `revision`; 405 with `Allow`; no CORS headers, ever.
+- **Transport** (`Sources/TrackballRemapper/Automation/V2/AutomationHTTP.swift`): the hand-written HTTP server keeps one request per connection but now has header (10 s) and body (15 s) timeouts, a 30 s handler timeout (`timeout`, 504; long-polls are exempt), at most 32 connections and 8 event streams (503 `busy`, `Retry-After: 1`), `Expect: 100-continue`, and holds a connection open only for `GET /v2/events`.
+- **Error codes** (section 3.2): `invalid-argument` 400, `validation-failed` 422, `unauthorized` 401, `permission-denied` and `tier-denied` 403, `needs-confirmation` 428, `not-found` 404, `ambiguous` 409, `conflict` 412, `busy` 409 or 503, `unsupported-on-platform` 501, `timeout` 504, `not-running` 503, `internal` 500.
+- **Three tiers**, enforced in one place (`TierPolicy`): `safe`, `guarded`, and the new `destructive`. A `perch://` link may run safe commands only (guarded too with "Let links run any command"; destructive never). A shortcut runs safe commands, guarded ones with a confirmation unless that switch is on, destructive never. A destructive request over the token needs `confirm: true` (body member or `?confirm=true`; the tool sends it for `--yes`) and otherwise gets `needs-confirmation` with `details.effects`, `plan` and `undo`; a dry run needs no confirm. The existing 50 command ids keep their tiers (only `action.run`, `macro.run` and `workspace.run` are guarded).
+- **Jobs** (`Jobs.swift`): accepted, running, succeeded, failed, cancelled; ids are `j_` plus 32 random hex digits; the registry keeps active jobs and the last 100 finished ones (nothing finished lives past an hour); `GET /v2/jobs`, `/v2/jobs/{id}`, `/v2/jobs/{id}/wait?timeout=&since=` (long-poll), `POST /v2/jobs/{id}/cancel` (cooperative; a runner checks `cancelRequested` between steps); singleton kinds answer `busy` with the id of the job in the way; `Idempotency-Key` replays the same job for ten minutes. No area starts a job yet: the areas that do (workspaces, macros and so on) register themselves.
+- **Events** (`EventBus.swift`): `GET /v2/events` is Server-Sent Events with `since` (or `Last-Event-ID`), `types` (globs such as `device.*`) and `heartbeat`; the first event is `stream.hello`; the last 500 events are replayed; an old or foreign `since` says `stream.lost`; a client that cannot keep up gets `stream.lost slow-client` and is dropped. Raised today: `feature.changed` (any feature switching, whoever did it: a command, the menu, a link, a shortcut), `setting.changed` (any config write, one event for a burst), `device.connected` and `device.disconnected`, and `job.updated`.
+- **Config revision**: one counter for the whole shared config, `<epoch>-<n>`, bumped on every config change whatever its source; in `meta.revision` and the `ETag` of config-backed reads; a route that takes `If-Match` answers `conflict` (412, `details.expected` and `current`) when it is stale.
+- **Modules** (`docs/cli-api-v2.md` section 15): every area is registered already in `Sources/TrackballRemapper/Automation/V2/AutomationModules.swift`, as a stub that reports `available: false` in `GET /v2/capabilities`. An area adds its own files and changes its one line.
+- **`GET /v2/state`, `/v2/capabilities`, `/v2/doctor`, `/v2/commands`, `POST /v2/command`, `/v2/schema/{name}`**: `state` is the v1 state plus `apiVersion`, `revision`, `workspace`, `macros`, `breakTimer`, `jobs`; `commands` has typed argument descriptors; `command` is the legacy engine with strict typed arguments (an unknown argument is `invalid-argument`, a value out of range `validation-failed`); `doctor` runs the server checks (automation switches, the three macOS permissions with the System Settings pane to open, displays, devices; the config check is a hook that is skipped until the diagnostics area fills it in); `schema` serves the contract's JSON Schemas (the app bundle carries them in `Contents/Resources/schemas`).
+
+### The `perch` tool
+
+It is now table driven (`docs/schemas/cli/core.json`, merged into `Sources/RemapperCore/AutomationV2/Generated/CliTable.g.swift` by `tools/gen_automation_tables.py`; the parser, help, rendering and exit codes are in `Sources/RemapperCore/AutomationV2/Cli/` and tested without a server). Every existing command and spelling is unchanged (`perch focus-dim toggle`, `perch keep-awake on --minutes 30`, `perch set`, `perch get`, `perch action`, `perch macro`, `perch workspace run`, `perch state`, `perch commands`, `perch ping`, `--json`, `--launch`), with these differences: an unknown option on one of them (`--minuts`) prints a warning with a suggestion on stderr for one release and then becomes an error (`--lenient` or `PERCH_LENIENT=1` keeps the old behaviour); on a new command it is an error at once (exit 2). `--json` on the old forms keeps the v1 reply shape (`{ok, message, value, state}`, or `{ok:false, error, code}` with the added `code`); `--envelope` prints the whole v2 envelope on any command.
+
+New commands: `perch help [command or topic]` (topics: `ids`, `tiers`, `jobs`, `json`, `exit-codes`, `automation`, `settings`), `perch version`, `perch doctor [--strict]`, `perch capabilities`, `perch schema` (the command tree as JSON), `perch completion bash|zsh|fish`, `perch events [--filter job.updated,device.*] [--since N] [--count N] [--timeout 30s] [--json]`, and `perch job list|show|wait|cancel`. `--help` works at every level, prints to stdout and exits 0. Global flags: `--json --envelope -q/--quiet --timeout --yes -y --wait -w --dry-run --include-sensitive --port --host-file --launch --fuzzy --exact --lenient --no-color`. `PERCH_AUTOMATION_DIR` (and `--host-file`) point the tool at another `automation.json`; the app honours the same variable for where it writes the file and the token.
+
+The tool reads `/ping` first. An older Perch (no `apiVersion`) is spoken to over `/v1` and only the old forms work (anything else exits 7 with "Update Perch"); a newer major API exits 7 with "Update the perch tool".
+
+### Exit codes
+
+| Code | Meaning |
+|:--|:--|
+| 0 | done |
+| 1 | general failure (`internal`), or a job that finished partly |
+| 2 | usage: bad flags or missing arguments (`invalid-argument`) |
+| 3 | Perch is not running |
+| 4 | not authorised (the token was refused, after one re-read of `automation.json`) |
+| 5 | `validation-failed` |
+| 6 | `permission-denied`, `tier-denied` |
+| 7 | `unsupported-on-platform` |
+| 8 | `not-found` |
+| 9 | timed out (a job keeps running) |
+| 10 | `conflict`, `busy` |
+| 11 | the job was cancelled |
+| 12 | `ambiguous` |
+| 13 | `needs-confirmation` (run again with `--yes`) |
+
+### Tests
+
+`swift test` runs the pure tests (parser, help goldens, error mapping, tiers, job state machine, event buffer, revision logic, router) and `AutomationV2ConformanceTests`, which loads every case in `docs/conformance/cases` (against the router) and `docs/conformance/cli` (against the CLI with a scripted transport). The same cases are run by the Windows tests. Regenerate the table with `tools/gen_automation_tables.py` and the help goldens with `tools/gen_automation_tables.py --golden` after building `perch`.

@@ -1,0 +1,193 @@
+{
+  "id": "tier-token",
+  "kind": "router",
+  "area": "core",
+  "description": "Over the token channel safe and guarded run; destructive needs confirm, with a plan",
+  "host": "default",
+  "steps": [
+    {
+      "name": "safe",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": "safe"
+          }
+        }
+      }
+    },
+    {
+      "name": "guarded",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": "guarded"
+          }
+        }
+      }
+    },
+    {
+      "name": "destructive without confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string",
+            "details": {
+              "effects": [
+                "Deletes the test thing."
+              ],
+              "plan": {
+                "removes": {
+                  "things": 1
+                }
+              },
+              "undo": "Settings, Undo"
+            },
+            "hint": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "destructive with confirm in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive",
+        "body": {
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": "destructive",
+            "dryRun": false
+          }
+        }
+      }
+    },
+    {
+      "name": "destructive with confirm in the query",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive?confirm=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": "destructive"
+          }
+        }
+      }
+    },
+    {
+      "name": "confirm must be a boolean",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive",
+        "body": {
+          "confirm": "yes"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "member": "confirm"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run needs no confirm and changes nothing",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive?dryRun=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a dry run in the body",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive",
+        "body": {
+          "dryRun": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "a route without a dry run refuses one",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded?dryRun=true"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "no-dry-run"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

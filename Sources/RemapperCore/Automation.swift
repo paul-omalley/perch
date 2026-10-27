@@ -8,6 +8,8 @@ public enum AutomationSafety: String, Codable, Sendable {
     case safe
     /// Can send keystrokes, launch things or change settings that matter: the control server only (with the token), unless links are allowed to run any command.
     case guarded
+    /// Deletes, resets, forgets, restores and overwriting imports (API v2): the control server only, never a link or a shortcut, and only with `confirm: true`.
+    case destructive
 }
 
 public struct AutomationCommandInfo: Codable, Equatable, Sendable {
@@ -152,18 +154,18 @@ public enum Automation {
 
     /// The value of a setting checked and tidied, or an error in words.
     public static func checkedSetting(key: String, value: JSONValue) -> Result<JSONValue, AutomationError> {
-        guard let kind = settingKind(key) else { return .failure(AutomationError("Unknown setting \"\(key)\".")) }
+        guard let kind = settingKind(key) else { return .failure(AutomationError("Unknown setting \"\(key)\".", kind: .notFound)) }
         let text: String
         switch value { case .string(let s): text = s; case .bool(let b): text = b ? "true" : "false"; case .number(let n): text = n == n.rounded() ? String(Int(n)) : String(n); default: text = "" }
         switch kind {
         case .bool:
-            guard let b = parseBool(text) else { return .failure(AutomationError("\(key) is on or off.")) }
+            guard let b = parseBool(text) else { return .failure(AutomationError("\(key) is on or off.", kind: .validation)) }
             return .success(.bool(b))
         case .number(let range):
-            guard let n = Double(text), range.contains(n) else { return .failure(AutomationError("\(key) is a number from \(range.lowerBound) to \(range.upperBound).")) }
+            guard let n = Double(text), range.contains(n) else { return .failure(AutomationError("\(key) is a number from \(range.lowerBound) to \(range.upperBound).", kind: .validation)) }
             return .success(.number(n))
         case .choice(let choices):
-            guard let match = choices.first(where: { $0.lowercased() == text.lowercased() }) else { return .failure(AutomationError("\(key) is one of \(choices.joined(separator: ", ")).")) }
+            guard let match = choices.first(where: { $0.lowercased() == text.lowercased() }) else { return .failure(AutomationError("\(key) is one of \(choices.joined(separator: ", ")).", kind: .validation)) }
             return .success(.string(match))
         }
     }
@@ -205,7 +207,7 @@ public enum Automation {
     /// Whether a link may run this: safe commands always (when links are allowed), guarded ones only when links may run any command.
     public static func linkMayRun(_ invocation: AutomationInvocation, allowAny: Bool) -> Bool {
         guard let safety = safety(of: invocation.command) else { return false }
-        return safety == .safe || allowAny
+        return safety == .safe || (allowAny && safety == .guarded)
     }
 
     // MARK: Writing a command down
@@ -276,6 +278,41 @@ public enum Automation {
 }
 
 public struct AutomationError: Error, Equatable, Sendable {
+    /// What kind of failure: anything but `.failed` is a mistake by the caller (a 400 on /v1, a typed code on /v2).
+    public enum Kind: String, Sendable { case failed, invalid, validation, notFound, ambiguous, permission, busy, unsupported }
     public var message: String
-    public init(_ message: String) { self.message = message }
+    public var kind: Kind
+    public var details: JSONValue?
+    public var hint: String?
+    public init(_ message: String, kind: Kind = .failed, details: JSONValue? = nil, hint: String? = nil) {
+        self.message = message; self.kind = kind; self.details = details; self.hint = hint
+    }
+
+    /// The API v2 failure for this error.
+    public var failure: Failure {
+        let code: ApiErrorCode
+        switch kind {
+        case .failed: code = .internal
+        case .invalid: code = .invalidArgument
+        case .validation: code = .validationFailed
+        case .notFound: code = .notFound
+        case .ambiguous: code = .ambiguous
+        case .permission: code = .permissionDenied
+        case .busy: code = .busy
+        case .unsupported: code = .unsupportedOnPlatform
+        }
+        return Failure(code, message, details: details, hint: hint)
+    }
+
+    /// The status /v1 gives it: 400 for a caller's mistake, 409 when something is already running, 500 for a real failure.
+    public var v1Status: Int {
+        switch kind { case .failed: return 500; case .busy: return 409; default: return 400 }
+    }
+}
+
+/// What a command did, in words, and the value it read (for `setting.get`).
+public struct AutomationReply: Sendable {
+    public var message: String
+    public var value: JSONValue?
+    public init(_ message: String, value: JSONValue? = nil) { self.message = message; self.value = value }
 }

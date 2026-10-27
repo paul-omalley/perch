@@ -1,0 +1,95 @@
+{
+  "id": "v1-ping",
+  "kind": "router",
+  "area": "v1-compat",
+  "description": "/ping is open and gains apiVersion and apis; nothing else changes",
+  "host": "default",
+  "steps": [
+    {
+      "name": "ping",
+      "request": {
+        "method": "GET",
+        "path": "/ping",
+        "channel": "none"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "app": "Perch",
+          "version": "2.8.8",
+          "platform": "mac",
+          "apiVersion": "2.0",
+          "apis": [
+            "v1",
+            "v2"
+          ]
+        }
+      }
+    },
+    {
+      "name": "ping with a token is the same",
+      "request": {
+        "method": "GET",
+        "path": "/ping"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "app": "Perch",
+          "apiVersion": "2.0"
+        }
+      }
+    },
+    {
+      "name": "a browser is refused",
+      "request": {
+        "method": "GET",
+        "path": "/ping",
+        "headers": {
+          "Origin": "http://x.example"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": "Refused."
+        }
+      }
+    },
+    {
+      "name": "the wrong host is refused",
+      "request": {
+        "method": "GET",
+        "path": "/ping",
+        "headers": {
+          "Host": "x.example:47615"
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": "Refused."
+        }
+      }
+    },
+    {
+      "name": "POST /ping is 405 with Allow",
+      "request": {
+        "method": "POST",
+        "path": "/ping"
+      },
+      "expect": {
+        "status": 405,
+        "body": {
+          "ok": false,
+          "error": "$string"
+        },
+        "headers": {
+          "Allow": "GET"
+        }
+      }
+    }
+  ]
+}

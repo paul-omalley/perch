@@ -1,0 +1,25 @@
+{
+  "id": "cli-stale-file",
+  "kind": "cli",
+  "area": "core",
+  "description": "A file left by a Perch that has quit is exit 3 and says so",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "stale",
+      "argv": [
+        "state"
+      ],
+      "expect": {
+        "exit": 3,
+        "stderr": "$contains:left over from a Perch that has quit",
+        "calls": []
+      }
+    }
+  ],
+  "hostPatch": {
+    "discovery": {
+      "state": "stale"
+    }
+  }
+}

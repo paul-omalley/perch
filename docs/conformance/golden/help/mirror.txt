@@ -1,0 +1,21 @@
+perch mirror: Show the camera mirror
+
+Usage:
+  perch mirror <command> [options]
+
+Mirror: show the camera mirror. Verbs: on, off, toggle.
+
+Commands:
+  on        Mirror on
+  off       Mirror off
+  toggle    Mirror on or off
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

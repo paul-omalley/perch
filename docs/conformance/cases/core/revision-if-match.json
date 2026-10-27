@@ -1,0 +1,186 @@
+{
+  "id": "revision-if-match",
+  "kind": "router",
+  "area": "core",
+  "description": "One revision for the config: ETag, If-Match, 412 conflict, * and last-writer-wins",
+  "host": "default",
+  "steps": [
+    {
+      "name": "read",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/config"
+      },
+      "expect": {
+        "status": 200,
+        "headers": {
+          "ETag": "\"c41e9a02-41\""
+        },
+        "body": {
+          "meta": {
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "write with the current revision",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/_test/config",
+        "body": {
+          "value": "one"
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers": {
+          "ETag": "\"c41e9a02-42\""
+        },
+        "body": {
+          "data": {
+            "value": "one",
+            "revision": "c41e9a02-42"
+          },
+          "meta": {
+            "revision": "c41e9a02-42"
+          }
+        },
+        "events": [
+          {
+            "type": "setting.changed",
+            "data": {
+              "keys": [
+                "test.value"
+              ],
+              "revision": "c41e9a02-42",
+              "source": "api",
+              "scope": {
+                "kind": "global"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a stale revision is refused",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/_test/config",
+        "body": {
+          "value": "two"
+        },
+        "headers": {
+          "If-Match": "\"c41e9a02-41\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "message": "$string",
+            "details": {
+              "expected": "c41e9a02-41",
+              "current": "c41e9a02-42"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing changed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/config"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "value": "one"
+          }
+        }
+      }
+    },
+    {
+      "name": "a revision from another run never matches",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/_test/config",
+        "body": {
+          "value": "two"
+        },
+        "headers": {
+          "If-Match": "\"deadbeef-42\""
+        }
+      },
+      "expect": {
+        "status": 412,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "conflict",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "star matches anything",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/_test/config",
+        "body": {
+          "value": "three"
+        },
+        "headers": {
+          "If-Match": "*"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "value": "three",
+            "revision": "c41e9a02-43"
+          }
+        }
+      }
+    },
+    {
+      "name": "no If-Match is last writer wins",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/_test/config",
+        "body": {
+          "value": "four"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "value": "four",
+            "revision": "c41e9a02-44"
+          }
+        }
+      }
+    }
+  ]
+}

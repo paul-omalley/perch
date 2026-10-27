@@ -1,0 +1,196 @@
+{
+  "id": "v1-command",
+  "kind": "router",
+  "area": "v1-compat",
+  "description": "/v1/command replies {ok,message,value,state}; a caller's mistake is 400, never 500",
+  "host": "default",
+  "steps": [
+    {
+      "name": "run",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "focus-dim.toggle"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "message": "focus-dim toggle",
+          "state": {
+            "app": "Perch"
+          }
+        }
+      }
+    },
+    {
+      "name": "with a value",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "setting.get",
+          "args": {
+            "key": "scroll.direction"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "message": "scroll.direction is natural",
+          "value": "natural"
+        }
+      }
+    },
+    {
+      "name": "unknown args are still ignored on v1",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "focus-dim.on",
+          "args": {
+            "minuts": 3
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "a malformed body",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "nope": 1
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Send {\"command\": \"...\", \"args\": {...}}."
+        }
+      }
+    },
+    {
+      "name": "an unknown command",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "nothing.here"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Unknown command \"nothing.here\"."
+        }
+      }
+    },
+    {
+      "name": "a value out of range",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "keep-awake.on",
+          "args": {
+            "minutes": 99999
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "minutes is from 1 to 10080."
+        }
+      }
+    },
+    {
+      "name": "an unknown action is 400 not 500",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "action.run",
+          "args": {
+            "id": "nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": "Unknown action \"nope\"."
+        }
+      }
+    },
+    {
+      "name": "a failure that is not the caller's fault is 500",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "mirror.on"
+        }
+      },
+      "expect": {
+        "status": 500,
+        "body": {
+          "ok": false,
+          "error": "Something broke."
+        }
+      }
+    },
+    {
+      "name": "busy is 409",
+      "request": {
+        "method": "POST",
+        "path": "/v1/command",
+        "body": {
+          "command": "macro.run",
+          "args": {
+            "id": "x"
+          }
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": "Too many macros are running."
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "commandResults": {
+      "mirror.on": {
+        "error": {
+          "kind": "failed",
+          "message": "Something broke."
+        }
+      },
+      "macro.run": {
+        "error": {
+          "kind": "busy",
+          "message": "Too many macros are running."
+        }
+      }
+    }
+  }
+}

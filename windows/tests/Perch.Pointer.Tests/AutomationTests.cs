@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json.Nodes;
 using Perch.Pointer.Core;
+using Perch.Pointer.Core.Cli;
 using Xunit;
 
 namespace Perch.Pointer.Tests;
@@ -417,7 +418,7 @@ public sealed class AutomationServerTests : IDisposable
     {
         var ping = await Cli("ping");
         Assert.Equal(0, ping.Code);
-        Assert.Equal("Perch 9.9.9 (windows)", ping.Out);
+        Assert.StartsWith("Perch is running (", ping.Out); Assert.Contains("\"version\":\"9.9.9\"", ping.Out);
         var state = await Cli("state");
         Assert.Equal(0, state.Code);
         Assert.Contains("\"keepAwake\"", state.Out);
@@ -425,7 +426,7 @@ public sealed class AutomationServerTests : IDisposable
         Assert.Equal(0, commands.Code);
         Assert.Contains("keep-awake.on", commands.Out);
         var json = await Cli("ping", "--json");
-        Assert.Contains("\"app\":\"Perch\"", json.Out);
+        Assert.Contains("\"app\" : \"Perch\"", json.Out);
     }
 
     [Fact]
@@ -439,12 +440,12 @@ public sealed class AutomationServerTests : IDisposable
     [Fact]
     public async Task CliExitCodes()
     {
-        Assert.Equal(AutomationCli.Usage, (await Cli()).Code);
+        Assert.Equal(AutomationCli.Ok, (await Cli()).Code);                       // bare perch prints the help (to stdout) and exits 0
         Assert.Equal(AutomationCli.Usage, (await Cli("what")).Code);
-        Assert.Equal(AutomationCli.Usage, (await Cli("keep-awake", "on", "--minutes", "0")).Code);
-        Assert.Equal(AutomationCli.Usage, (await Cli("set", "scroll.direction", "sideways")).Code);
-        Assert.Equal(AutomationCli.Failed, (await Cli("action", "snapLeft")).Code);                // the fake refuses it
-        Assert.Equal(AutomationCli.Failed, (await Cli("macro", "x")).Code);                         // and fails this one
+        Assert.Equal(CliExit.Validation, (await Cli("keep-awake", "on", "--minutes", "0")).Code);              // Perch says no: validation-failed
+        Assert.Equal(CliExit.Validation, (await Cli("set", "scroll.direction", "sideways")).Code);
+        Assert.Equal(CliExit.Validation, (await Cli("action", "snapLeft")).Code);                  // the fake refuses it: validation-failed, exit 5
+        Assert.Equal(AutomationCli.Failed, (await Cli("macro", "x")).Code);                         // and fails this one: internal, exit 1
         Assert.Empty(host.Ran.Where(r => r.Command == "keep-awake.on"));
     }
 
@@ -512,7 +513,7 @@ public sealed class AutomationServerTests : IDisposable
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
             // The first call is the /ping that finds Perch; the retry after a 401 must see the repaired file.
-            if (request.RequestUri!.AbsolutePath == "/v1/command" && Interlocked.Increment(ref calls) == 1) heal();
+            if (request.RequestUri!.AbsolutePath == "/v2/command" && Interlocked.Increment(ref calls) == 1) heal();
             return base.SendAsync(request, ct);
         }
     }
@@ -584,14 +585,17 @@ public class TrimmedCliCheck
             await p.WaitForExitAsync();
             return (p.ExitCode, o.Trim(), e.Trim());
         }
-        var ping = await Run("ping"); Assert.Equal(0, ping.Code); Assert.Equal("Perch 9.9.9 (windows)", ping.Out);
+        var ping = await Run("ping"); Assert.Equal(0, ping.Code); Assert.StartsWith("Perch is running (", ping.Out); Assert.Contains("\"version\":\"9.9.9\"", ping.Out);
         var on = await Run("keep-awake", "on", "--minutes", "30"); Assert.Equal(0, on.Code); Assert.Equal("Keep Awake on", on.Out);
         var get = await Run("get", "scroll.direction"); Assert.Equal(0, get.Code); Assert.Equal("natural", get.Out);
         var state = await Run("state"); Assert.Equal(0, state.Code); Assert.Contains("\"keepAwake\"", state.Out);
         var commands = await Run("commands"); Assert.Equal(0, commands.Code); Assert.Contains("macro.run", commands.Out);
-        var json = await Run("keep-awake", "off", "--json"); Assert.Equal(0, json.Code); Assert.Contains("\"ok\":true", json.Out);
+        var json = await Run("keep-awake", "off", "--json"); Assert.Equal(0, json.Code); Assert.Contains("\"ok\" : true", json.Out);
         Assert.Equal(2, (await Run("nonsense")).Code);
-        Assert.Equal(1, (await Run("action", "snapLeft")).Code);
+        Assert.Equal(5, (await Run("action", "snapLeft")).Code);
+        Assert.Equal(0, (await Run("job", "list")).Code);
+        Assert.Contains("keep-awake", (await Run("schema")).Out);
+        Assert.Equal(0, (await Run("--help")).Code);
         server.Stop();
         Assert.Equal(3, (await Run("ping")).Code);
         try { Directory.Delete(dir, true); } catch (Exception) { }

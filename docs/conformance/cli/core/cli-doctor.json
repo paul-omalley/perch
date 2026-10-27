@@ -1,0 +1,37 @@
+{
+  "id": "cli-doctor",
+  "kind": "cli",
+  "area": "core",
+  "description": "doctor prints client checks even when Perch is not running, and exits 3; healthy is 0, a failure is 1, --strict makes warnings fail",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "not running",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "$regex:(?s)Perch doctor.*fail +connect.discovery.*fix: Start Perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "not running as json",
+      "argv": [
+        "doctor",
+        "--json"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "$regex:(?s)\"healthy\" : false",
+        "calls": []
+      }
+    }
+  ],
+  "hostPatch": {
+    "discovery": {
+      "state": "missing"
+    }
+  }
+}

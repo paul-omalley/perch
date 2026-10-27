@@ -45,6 +45,9 @@ cp "$BIN" "$APP/Contents/MacOS/TrackballRemapper"
 # The `perch` command-line tool (automation: docs/perch-automation.md).
 mkdir -p "$APP/Contents/Resources/bin"
 cp "$(dirname "$BIN")/perch" "$APP/Contents/Resources/bin/perch"
+# The API v2 JSON Schemas, served by GET /v2/schema/{name} (docs/cli-api-v2.md).
+mkdir -p "$APP/Contents/Resources/schemas"
+cp docs/schemas/*.schema.json "$APP/Contents/Resources/schemas/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
 # ELECOM artwork for the settings window (personal use only; kept in the private repository).

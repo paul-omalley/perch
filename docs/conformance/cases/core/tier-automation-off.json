@@ -1,0 +1,66 @@
+{
+  "id": "tier-automation-off",
+  "kind": "router",
+  "area": "core",
+  "description": "With Allow automation off links and shortcuts are refused",
+  "host": "default",
+  "steps": [
+    {
+      "name": "a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string",
+            "details": {
+              "reason": "automation-off"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "permission-denied",
+            "message": "$string",
+            "details": {
+              "reason": "automation-off"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "switches": {
+      "enabled": false
+    }
+  }
+}

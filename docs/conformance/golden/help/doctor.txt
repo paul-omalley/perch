@@ -1,0 +1,31 @@
+perch doctor: Check the connection, versions and permissions
+
+Usage:
+  perch doctor [options]
+
+Runs checks on this side (the discovery file, the process, the token, the
+versions) and on Perch's side (automation switches, macOS permissions, the
+config file), and says what to do about anything wrong. It never asks for a
+permission and never changes anything.
+
+Options:
+      --strict  Count warnings as failures
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch doctor
+      Check everything
+  perch doctor --json
+      The checks as JSON
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

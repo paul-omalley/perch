@@ -1,0 +1,25 @@
+{
+  "id": "job-wait-param",
+  "kind": "router",
+  "area": "core",
+  "description": "?wait=<seconds> on a job-starting route holds the reply until the job finishes (here it cannot, so 202)",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept with wait",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs?wait=0",
+        "body": {
+          "kind": "test.job"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "headers": {
+          "Location": "/v2/jobs/j_00000000000000000000000000000001"
+        }
+      }
+    }
+  ]
+}

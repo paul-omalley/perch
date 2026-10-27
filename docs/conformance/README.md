@@ -1,0 +1,50 @@
+# Perch conformance suite
+
+Language-neutral test cases for the API v2 contract (`docs/cli-api-v2.md` section 16). Both platforms run every case: the Mac in `Tests/RemapperCoreTests/AutomationV2ConformanceTests.swift`, Windows in its own test project. Case schema: `docs/schemas/conformance-case.schema.json`. The Mac phase 1 and 2 agent owns this folder; later phases add files, never edit another phase's.
+
+```
+hosts/<name>.json         fake host fixtures (default for router cases, cli for CLI cases)
+cases/<area>/*.json       kind "router": requests run against the pure router
+cases/v1-compat/*.json    the frozen /v1 and /ping behaviour
+cli/<area>/*.json         kind "cli": argv run through the CLI with a scripted transport
+golden/help/*.txt         `perch help <path>` output at 80 columns (generated, then compared byte for byte)
+```
+
+## Host fixture (hosts/default.json)
+
+`platform`, `version`, `token`, `port`, `clock` (a fixed ISO 8601 time; a step's `advanceMs` moves it), `revisionEpoch`, `revisionStart` (so the first revision is `c41e9a02-41`), `switches` (`enabled`, `links`, `linksAny`), `permissions`, `configProblems`, `bodyLimit` and `v1BodyLimit` (lowered so a small body proves the limit), `eventsRetained` (the ring size), `commandResults` (a command id to `{error:{kind,message}}` for the fake executor: kind is one of failed, invalid, validation, notFound, ambiguous, permission, busy), `refs` (lists for the lookup test route), `testModule` (true: register the reference test routes below). `hostPatch` in a case is a JSON merge patch over the fixture. Cases are tagged `platforms` where a result legitimately differs.
+
+Determinism: request ids are `r_` plus a 12-digit hex counter starting at 1, job ids are `j_` plus a 32-digit hex counter starting at 1, the clock is fixed, the event epoch equals `revisionEpoch`. The fake executor answers `<feature>.<on|off|toggle>` with "<feature> <verb>", `setting.get` with "<key> is natural" and value `"natural"`, `action.run` with id `nope` as a not-found error, anything else with "Ran <command>"; its state is `Perch 2.8.8`, not paused, every feature off, setting `scroll.direction: natural`.
+
+## Router cases
+
+A step is a request (`method`, `path` with query, `headers`, `body`, `channel`) and an `expect` (`status`, `headers` compared case-insensitively on names, `body`, `events`). The harness adds `Host: 127.0.0.1:<port>` and `Authorization: Bearer <token>` unless `channel` is `none` (no Authorization) or `link`/`shortcut` (the router is called for that channel: no Host or token check, as perch:// links and shortcuts never go through `/v2`); a header whose value is `$absent` removes the default. A string `body` is sent as given (for bad JSON); anything else is serialised as JSON with `Content-Type: application/json; charset=utf-8`. Paths starting `/ping` or `/v1/` go to the v1 handler, everything else to the router.
+
+Matchers are those of the schema (`$any`, `$string`, `$number`, `$bool`, `$uuid`, `$iso8601`, `$jobid`, `$requestid`, `$absent`, `$regex:`, `$contains:`). Objects match as supersets unless `"$exact": true`. One extension: an array whose first element is `"$prefix"` matches when the following elements match the leading elements of the actual array (used for long lists). `expect.events` is an ordered subsequence of the events published during the step.
+
+A response from `GET /v2/events` has no JSON body: the harness opens the stream, takes what is queued without waiting (`stream.hello` and any replay) and exposes it as `{"stream": [event, ...]}`, then closes the stream.
+
+## Reference test routes (testModule: true)
+
+Both platforms implement these in test code only. They exist so the core can be exercised without any area.
+
+| Route | Does |
+|:--|:--|
+| `GET /v2/_test/ref/{kind}/{ref}` | resolves `ref` against `refs[kind]` by the one lookup rule (`?fuzzy`, `?exact`); data `{id, name}`, `meta.matched` |
+| `GET /v2/_test/fail/{code}` | raises the error with that code ("Test failure.", hint "This is a test.") |
+| `POST /v2/_test/safe`, `/guarded`, `/destructive` | tiers safe, guarded and destructive (dry run allowed; plan: effects `["Deletes the test thing."]`, plan `{removes:{things:1}}`, undo `"Settings, Undo"`) |
+| `POST /v2/_test/import` | body `{onConflict}` required; guarded, destructive when `onConflict` is `replace` (effects `["Replaces 1 existing item."]`, undo null); dry run allowed |
+| `POST /v2/_test/strict` | body `{name}` required, no other member |
+| `POST /v2/_test/open` | any body member allowed; echoes the body |
+| `GET /v2/_test/config`, `PUT /v2/_test/config` | a config value (`{value}`); `ETag` on both; PUT takes `If-Match` and bumps the revision (raising `setting.changed`, keys `["test.value"]`, source `api`) |
+| `POST /v2/_test/publish` | body `{type, data}`: publishes an event |
+| `POST /v2/_test/jobs` | body `{kind, singleton?, target?}`: begins a job, 202 with `Location` (async: `Idempotency-Key`, `?wait=`) |
+| `POST /v2/_test/jobs/{id}/drive` | body `{op}`: `start`, `progress` (`step`, `of`, `label`), `item` (`item`, `outcome`, `note`), `finish` (`result`), `fail` (`code`, `message`), `check-cancel`, `acknowledge-cancel`; replies with the job |
+
+## CLI cases
+
+`argv` (the arguments after `perch`) and optional `stdin` in; `expect.exit`, `expect.stdout`, `expect.stderr` out (exact text, or one matcher string; line endings normalised). `expect.calls` lists the HTTP calls the tool must make, in order, and scripts the server: each call has `method`, `path` (exact or a matcher), optionally `body` (a superset match on the JSON the tool sent), `reply` (`{status, body}` or `{error: "unreachable"|"timed-out"}`) and, for `/v2/events`, `stream` (the lines of the response). Calls the tool makes beyond the list, or listed calls it does not make, fail the case. The CLI fixture (`hosts/cli.json`) gives the discovery result (`state` found, missing, stale or unreadable), the tool version (`toolVersion`), the environment variables and which streams are terminals. Colour is always off in cases.
+
+## Help goldens
+
+`golden/help/_top.txt` is `perch --help`; every command has `<path words joined by ->.txt`. Each platform renders help from its own copy of the table and compares byte for byte, so the two tools print the same text. Regenerate with `tools/gen_automation_tables.py --golden` (it runs `perch help <path>`), review the diff, commit.

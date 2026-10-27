@@ -6,4 +6,9 @@
   <ItemGroup>
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- The contract's JSON Schemas (served at /v2/schema/{name}) and the CLI command fragments of the areas (docs/schemas/cli/*.json): embedded so the app and the perch tool carry them. -->
+    <EmbeddedResource Include="..\..\..\docs\schemas\*.schema.json" LogicalName="schemas/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\..\docs\schemas\cli\*.json" LogicalName="cli/%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

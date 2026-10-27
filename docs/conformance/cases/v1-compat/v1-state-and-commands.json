@@ -1,0 +1,133 @@
+{
+  "id": "v1-state-and-commands",
+  "kind": "router",
+  "area": "v1-compat",
+  "description": "/v1/state and /v1/commands keep their shapes (a bare array for commands)",
+  "host": "default",
+  "steps": [
+    {
+      "name": "state",
+      "request": {
+        "method": "GET",
+        "path": "/v1/state"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "app": "Perch",
+          "version": "2.8.8",
+          "platform": "mac",
+          "paused": false,
+          "features": {
+            "keepAwake": {
+              "on": false
+            }
+          },
+          "settings": "$any"
+        }
+      }
+    },
+    {
+      "name": "state has none of the v2 additions",
+      "request": {
+        "method": "GET",
+        "path": "/v1/state"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "apiVersion": "$absent",
+          "revision": "$absent",
+          "jobs": "$absent"
+        }
+      }
+    },
+    {
+      "name": "commands",
+      "request": {
+        "method": "GET",
+        "path": "/v1/commands"
+      },
+      "expect": {
+        "status": 200,
+        "body": [
+          "$prefix",
+          {
+            "id": "keep-awake.on",
+            "title": "Keep Awake on",
+            "safety": "safe",
+            "args": [
+              "minutes",
+              "until",
+              "app"
+            ],
+            "summary": "$string"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no token",
+      "request": {
+        "method": "GET",
+        "path": "/v1/state",
+        "channel": "none"
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": "Not authorised."
+        }
+      }
+    },
+    {
+      "name": "unknown path",
+      "request": {
+        "method": "GET",
+        "path": "/v1/nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": "Not found."
+        }
+      }
+    },
+    {
+      "name": "POST on state is 405 not 404",
+      "request": {
+        "method": "POST",
+        "path": "/v1/state"
+      },
+      "expect": {
+        "status": 405,
+        "body": {
+          "ok": false,
+          "error": "$string"
+        },
+        "headers": {
+          "Allow": "GET"
+        }
+      }
+    },
+    {
+      "name": "GET on command is 405 not 404",
+      "request": {
+        "method": "GET",
+        "path": "/v1/command"
+      },
+      "expect": {
+        "status": 405,
+        "body": {
+          "ok": false,
+          "error": "$string"
+        },
+        "headers": {
+          "Allow": "POST"
+        }
+      }
+    }
+  ]
+}

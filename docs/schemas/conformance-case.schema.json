@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "conformance-case.schema.json",
+  "title": "Perch conformance case",
+  "description": "One file in docs/conformance/cases/<area>/ or docs/conformance/cli/. Run by both platforms against the pure router (kind router) or the CLI with a scripted transport (kind cli). See docs/cli-api-v2.md section 16.",
+  "type": "object",
+  "required": ["id", "kind", "area", "description", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "kind": { "enum": ["router", "cli"] },
+    "area": { "enum": ["core", "settings", "workspaces", "macros", "devices", "windows", "diagnostics", "extras", "v1-compat"] },
+    "description": { "type": "string" },
+    "platforms": { "type": "array", "items": { "enum": ["mac", "windows"] }, "default": ["mac", "windows"] },
+    "host": { "type": "string", "description": "Name of a fake host fixture in docs/conformance/hosts/<name>.json (initial config, displays, windows, devices, permissions, clock, id seeds)." },
+    "hostPatch": { "type": "object", "description": "JSON merge patch applied to the host fixture for this case." },
+    "steps": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "required": ["expect"], "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string" },
+          "advanceMs": { "type": "integer", "description": "Advance the fake clock before this step." },
+          "request": { "$ref": "#/$defs/request" },
+          "argv": { "type": "array", "items": { "type": "string" }, "description": "kind cli: the arguments after perch." },
+          "stdin": { "type": "string" },
+          "expect": { "$ref": "#/$defs/expect" }
+        },
+        "oneOf": [ { "required": ["request"] }, { "required": ["argv"] } ]
+      }
+    }
+  },
+  "$defs": {
+    "request": {
+      "type": "object", "required": ["method", "path"], "additionalProperties": false,
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "path": { "type": "string", "description": "Path and query, for example /v2/workspaces?limit=5." },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "body": { "description": "A JSON value, or a string for deliberately bad bodies." },
+        "channel": { "enum": ["token", "link", "shortcut", "none"], "default": "token", "description": "Who is asking. none: no Authorization header." }
+      }
+    },
+    "expect": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "status": { "type": "integer" },
+        "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+        "body": { "description": "A JSON value compared structurally. Strings starting with $ are matchers: $any, $string, $number, $bool, $uuid, $iso8601, $jobid, $requestid, $absent, $regex:<pattern>, $contains:<text>. Objects match as supersets unless the member \"$exact\": true is present." },
+        "events": { "type": "array", "items": { "type": "object" }, "description": "Events the step must have published, in order (same matchers)." },
+        "exit": { "type": "integer" },
+        "stdout": { "type": "string", "description": "Exact text, or a matcher string. Line endings are normalised to \\n." },
+        "stderr": { "type": "string" },
+        "calls": { "type": "array", "items": { "type": "object" }, "description": "kind cli: the HTTP requests the CLI must have sent." }
+      }
+    }
+  }
+}

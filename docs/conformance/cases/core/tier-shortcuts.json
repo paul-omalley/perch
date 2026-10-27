@@ -1,0 +1,83 @@
+{
+  "id": "tier-shortcuts",
+  "kind": "router",
+  "area": "core",
+  "description": "A shortcut runs guarded only when the switch is on or the action confirmed it",
+  "host": "default",
+  "steps": [
+    {
+      "name": "safe",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "guarded asks first",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "guarded confirmed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded",
+        "body": {
+          "confirm": true
+        },
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "destructive never",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive",
+        "body": {
+          "confirm": true
+        },
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "id": "doctor",
+  "kind": "router",
+  "area": "core",
+  "description": "The server checks have the same shape on both platforms; checks that do not apply are skip, not absent",
+  "host": "default",
+  "steps": [
+    {
+      "name": "healthy",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "healthy": true,
+            "summary": {
+              "pass": "$number",
+              "warn": "$number",
+              "fail": 0,
+              "skip": "$number"
+            },
+            "checks": [
+              "$prefix",
+              {
+                "id": "automation.switches",
+                "status": "pass",
+                "origin": "server"
+              },
+              {
+                "id": "perm.accessibility",
+                "status": "pass"
+              },
+              {
+                "id": "perm.inputMonitoring",
+                "status": "pass"
+              },
+              {
+                "id": "perm.screenRecording",
+                "status": "warn",
+                "remediation": {
+                  "openPane": "macos:Privacy_ScreenCapture",
+                  "hint": "$string"
+                }
+              },
+              {
+                "id": "win.elevation",
+                "status": "skip"
+              },
+              {
+                "id": "win.logiOptions",
+                "status": "skip"
+              },
+              {
+                "id": "win.mouseAssistant",
+                "status": "skip"
+              },
+              {
+                "id": "config.valid",
+                "status": "pass"
+              },
+              {
+                "id": "display.count",
+                "status": "pass"
+              },
+              {
+                "id": "device.connected",
+                "status": "pass"
+              },
+              {
+                "id": "settings.registry",
+                "status": "skip"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "platforms": [
+    "mac"
+  ]
+}

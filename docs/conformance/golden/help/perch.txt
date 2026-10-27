@@ -1,0 +1,19 @@
+perch perch: Pause and resume Perch itself
+
+Usage:
+  perch perch <command> [options]
+
+Commands:
+  pause     Pause every remap and effect
+  resume    Resume after a pause
+  toggle    Pause or resume
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

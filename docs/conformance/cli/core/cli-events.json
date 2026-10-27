@@ -1,0 +1,288 @@
+{
+  "id": "cli-events",
+  "kind": "cli",
+  "area": "core",
+  "description": "perch events prints one line per event, NDJSON with --json, filters, counts, and reconnects",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "lines",
+      "argv": [
+        "events",
+        "--count",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)09:01:12 +feature.changed +focusDim on.*09:01:13 +device.connected +connected: MX Master 3S \\(mxMaster3S\\)",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events\\?heartbeat=15$",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 5",
+              "event: stream.hello",
+              "data: {\"id\":5,\"type\":\"stream.hello\",\"time\":\"2026-10-27T09:01:00+11:00\",\"data\":{\"apiVersion\":\"2.0\",\"epoch\":\"e\",\"lastId\":5,\"revision\":\"e-1\"}}",
+              "",
+              ": hb",
+              "",
+              "id: 6",
+              "event: feature.changed",
+              "data: {\"id\":6,\"type\":\"feature.changed\",\"time\":\"2026-10-27T09:01:12+11:00\",\"data\":{\"feature\":\"focusDim\",\"on\":true}}",
+              "",
+              "id: 7",
+              "event: device.connected",
+              "data: {\"id\":7,\"type\":\"device.connected\",\"time\":\"2026-10-27T09:01:13+11:00\",\"data\":{\"device\":{\"id\":\"mxMaster3S\",\"name\":\"MX Master 3S\"}}}",
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "json lines, filter and since",
+      "argv": [
+        "events",
+        "--json",
+        "--count",
+        "1",
+        "--filter",
+        "job.updated",
+        "--since",
+        "3"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^\\{\"data\":\\{\"job\":",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15&types=job.updated&since=3",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 4",
+              "event: job.updated",
+              "data: {\"id\":4,\"type\":\"job.updated\",\"time\":\"2026-10-27T09:01:12+11:00\",\"data\":{\"job\":{\"jobId\":\"j_1\",\"state\":\"running\"}}}",
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a lost notice is shown but not counted",
+      "argv": [
+        "events",
+        "--count",
+        "1"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:events lost (restarted)",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "data: {\"id\":9,\"type\":\"stream.lost\",\"time\":\"2026-10-27T09:01:12+11:00\",\"data\":{\"reason\":\"restarted\"}}",
+              "",
+              "data: {\"id\":10,\"type\":\"feature.changed\",\"time\":\"2026-10-27T09:01:13+11:00\",\"data\":{\"feature\":\"mirror\",\"on\":false}}",
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a dropped connection reconnects from the last id",
+      "argv": [
+        "events",
+        "--count",
+        "2"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)focusDim on.*mirror off",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 6",
+              "data: {\"id\":6,\"type\":\"feature.changed\",\"time\":\"2026-10-27T09:01:12+11:00\",\"data\":{\"feature\":\"focusDim\",\"on\":true}}",
+              ""
+            ]
+          },
+          {
+            "method": "GET",
+            "path": "/v2/events?heartbeat=15&since=6",
+            "reply": {
+              "status": 200
+            },
+            "stream": [
+              "id: 7",
+              "data: {\"id\":7,\"type\":\"feature.changed\",\"time\":\"2026-10-27T09:01:13+11:00\",\"data\":{\"feature\":\"mirror\",\"on\":false}}",
+              ""
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "Perch quitting ends it with exit 3",
+      "argv": [
+        "events"
+      ],
+      "expect": {
+        "exit": 3,
+        "stderr": "$contains:stopped sending events",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          },
+          {
+            "method": "GET",
+            "path": "$regex:^/v2/events",
+            "reply": {
+              "status": 200
+            },
+            "stream": []
+          }
+        ]
+      }
+    }
+  ]
+}

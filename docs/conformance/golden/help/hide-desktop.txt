@@ -1,0 +1,21 @@
+perch hide-desktop: Hide the desktop icons and windows behind
+
+Usage:
+  perch hide-desktop <command> [options]
+
+Hide Desktop: hide the desktop icons and windows behind. Verbs: on, off, toggle.
+
+Commands:
+  on        Hide Desktop on
+  off       Hide Desktop off
+  toggle    Hide Desktop on or off
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

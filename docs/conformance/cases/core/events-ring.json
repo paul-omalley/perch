@@ -1,0 +1,146 @@
+{
+  "id": "events-ring",
+  "kind": "router",
+  "area": "core",
+  "description": "Only the last events are kept: asking for older ones says stream.lost since-too-old",
+  "host": "default",
+  "steps": [
+    {
+      "name": "publish 1",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "test.event",
+          "data": {
+            "n": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "publish 2",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "test.event",
+          "data": {
+            "n": 2
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "publish 3",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "test.event",
+          "data": {
+            "n": 3
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "publish 4",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "test.event",
+          "data": {
+            "n": 4
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "publish 5",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "test.event",
+          "data": {
+            "n": 5
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "since 1 is too old",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello",
+              "data": {
+                "lastId": 6
+              }
+            },
+            {
+              "type": "stream.lost",
+              "data": {
+                "reason": "since-too-old",
+                "oldestId": 4,
+                "missed": 2
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "since 3 is still there",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=3"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 4
+            },
+            {
+              "id": 5
+            },
+            {
+              "id": 6
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "eventsRetained": 3
+  }
+}

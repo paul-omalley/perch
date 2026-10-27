@@ -1,0 +1,73 @@
+{
+  "id": "tier-links",
+  "kind": "router",
+  "area": "core",
+  "description": "Links run safe commands only, unless Let links run any command is on; never destructive; the link switches apply",
+  "host": "default",
+  "steps": [
+    {
+      "name": "a link runs safe",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/safe",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a link may not run guarded",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link may never run destructive",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive?confirm=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "destructive"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "cli-command.schema.json",
+  "title": "Perch CLI command table entry",
+  "description": "Entries of docs/schemas/cli/<area>.json (a JSON array of these). tools/gen_automation_tables.py merges the files and generates the Swift and C# tables, the help text, `perch schema`, and the completion scripts. See docs/cli-api-v2.md section 12.",
+  "type": "object",
+  "required": ["path", "summary", "tier", "platforms"],
+  "additionalProperties": false,
+  "properties": {
+    "path": { "type": "array", "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }, "minItems": 1, "maxItems": 3, "description": "[\"workspace\",\"run\"]. A path that is a prefix of other paths is a group (help lists its children)." },
+    "summary": { "type": "string", "maxLength": 80, "description": "One line, no full stop. Used in lists." },
+    "description": { "type": "string", "description": "A paragraph for --help. Plain text, wrapped by the renderer." },
+    "area": { "enum": ["core", "settings", "workspaces", "macros", "devices", "windows", "diagnostics", "extras"] },
+    "positionals": { "type": "array", "items": { "$ref": "#/$defs/positional" } },
+    "options": { "type": "array", "items": { "$ref": "#/$defs/option" } },
+    "request": {
+      "type": "object", "required": ["method", "route"], "additionalProperties": false,
+      "properties": {
+        "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
+        "route": { "type": "string", "description": "A route template, for example /v2/workspaces/{ref}/run. {name} fills from a positional or option of that name (percent-encoded)." },
+        "query": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Query parameter name to option name." },
+        "body": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Body member to option or positional name. A value starting with @ reads the file (or - for stdin) and sends its JSON as that member." },
+        "bodyFromFile": { "type": "string", "description": "Option name whose file (or - for stdin) is sent as the whole body." },
+        "rpc": { "type": "object", "properties": { "command": { "type": "string" } }, "description": "Use POST /v2/command with this command id instead of a route (legacy toggles)." }
+      }
+    },
+    "tier": { "enum": ["safe", "guarded", "destructive"] },
+    "async": { "type": "boolean", "description": "Returns a job (202). Gains --wait." },
+    "dryRun": { "type": "boolean", "description": "Accepts --dry-run." },
+    "confirm": { "type": "boolean", "description": "Needs --yes (always true for tier destructive)." },
+    "platforms": { "type": "array", "items": { "enum": ["mac", "windows"] }, "minItems": 1 },
+    "output": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["message", "table", "record", "value", "job", "stream", "raw"] },
+        "itemsPath": { "type": "string", "description": "For table: where the rows are in data, usually items." },
+        "columns": { "type": "array", "items": { "type": "object", "required": ["header", "path"], "properties": { "header": { "type": "string" }, "path": { "type": "string" }, "width": { "type": "integer" } } } },
+        "quietPath": { "type": "string", "description": "What --quiet prints per row (usually id)." }
+      }
+    },
+    "legacyJson": { "type": "boolean", "description": "--json prints the v1-shaped reply for this command (section 12.5)." },
+    "aliases": { "type": "array", "items": { "type": "array", "items": { "type": "string" } }, "description": "Other paths that mean the same, for the old syntax: [[\"set\"]] for setting set." },
+    "examples": { "type": "array", "items": { "type": "object", "required": ["command", "description"], "properties": { "command": { "type": "string" }, "description": { "type": "string" } } } },
+    "exitCodes": { "type": "array", "items": { "type": "integer" }, "description": "Extra exit codes worth listing in help for this command." }
+  },
+  "$defs": {
+    "positional": {
+      "type": "object", "required": ["name", "type"], "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "type": { "enum": ["string", "int", "number", "bool", "enum", "duration", "path", "ref"] },
+        "ref": { "enum": ["workspace", "workspace-item", "macro", "device", "action", "display", "window", "setting", "job", "board"], "description": "For type ref: which lookup rule and completion list to use." },
+        "enum": { "type": "array", "items": { "type": "string" } },
+        "required": { "type": "boolean", "default": true },
+        "variadic": { "type": "boolean", "description": "Joins the remaining words with one space (macro and workspace names)." },
+        "description": { "type": "string" }
+      }
+    },
+    "option": {
+      "type": "object", "required": ["name", "type"], "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+        "short": { "type": "string", "pattern": "^[a-zA-Z]$" },
+        "type": { "enum": ["string", "int", "number", "bool", "enum", "duration", "path", "ref", "list"] },
+        "ref": { "type": "string" },
+        "enum": { "type": "array", "items": { "type": "string" } },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "default": {},
+        "required": { "type": "boolean" },
+        "repeatable": { "type": "boolean" },
+        "description": { "type": "string" },
+        "legacyNames": { "type": "array", "items": { "type": "string" }, "description": "Old spellings still accepted (--minutes)." }
+      }
+    }
+  }
+}

@@ -1,0 +1,357 @@
+{
+  "id": "command-rpc",
+  "kind": "router",
+  "area": "core",
+  "description": "POST /v2/command is the legacy engine with strict, typed arguments",
+  "host": "default",
+  "steps": [
+    {
+      "name": "a toggle",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "focus-dim.toggle"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "message": "focus-dim toggle",
+            "state": {
+              "app": "Perch"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "with args",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "keep-awake.on",
+          "args": {
+            "minutes": 30
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a value read",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "setting.get",
+          "args": {
+            "key": "scroll.direction"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "scroll.direction is natural",
+            "value": "natural"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown command",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "nothing.here"
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "command",
+              "ref": "nothing.here"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown argument",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "keep-awake.on",
+          "args": {
+            "minuts": 30
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "unknown-argument",
+              "member": "args.minuts",
+              "suggestion": "minutes"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a wrong type",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "keep-awake.on",
+          "args": {
+            "minutes": "soon"
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "wrong-type"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "out of range",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "keep-awake.on",
+          "args": {
+            "minutes": 99999
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string",
+            "details": {
+              "problems": [
+                {
+                  "path": "args.minutes",
+                  "code": "out-of-range",
+                  "min": 1,
+                  "max": 10080
+                }
+              ]
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a missing required argument",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "action.run"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "missing-argument"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a command with no arguments given one",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "focus-dim.on",
+          "args": {
+            "x": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "an unknown member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "focus-dim.on",
+          "arg": {}
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "member": "arg",
+              "suggestion": "args"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "the app says no (a caller's mistake)",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "action.run",
+          "args": {
+            "id": "nope"
+          }
+        }
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a guarded command from a link is not offered over /v2",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "action.run",
+          "args": {
+            "id": "snapLeft"
+          }
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a safe command from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "focus-dim.on"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

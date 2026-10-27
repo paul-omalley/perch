@@ -82,6 +82,9 @@ internal static class Diagnose
         return sb.ToString();
     }
 
+    /// <summary>Whether Perch runs as administrator (the API's doctor reports it).</summary>
+    internal static bool IsElevatedNow() => IsElevated();
+
     private static bool IsElevated()
     {
         try { return new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator); }

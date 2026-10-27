@@ -1,0 +1,17 @@
+perch workspace: Workspaces: sets of apps and window positions
+
+Usage:
+  perch workspace <command> [options]
+
+Commands:
+  run       Run a workspace [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

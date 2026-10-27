@@ -1,0 +1,82 @@
+{
+  "id": "capabilities",
+  "kind": "router",
+  "area": "core",
+  "description": "Every module is listed with whether it is available; permissions and limits are reported",
+  "host": "default",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "apiVersion": "2.0",
+            "apis": [
+              "v1",
+              "v2"
+            ],
+            "build": {
+              "app": "Perch",
+              "version": "2.8.8",
+              "platform": "mac"
+            },
+            "areas": {
+              "core": {
+                "available": true
+              },
+              "settings": {
+                "available": false,
+                "reason": "$string"
+              },
+              "workspaces": {
+                "available": false
+              },
+              "macros": {
+                "available": false
+              },
+              "devices": {
+                "available": false
+              },
+              "windows": {
+                "available": false
+              },
+              "diagnostics": {
+                "available": true
+              },
+              "extras": {
+                "available": false
+              }
+            },
+            "features": {
+              "profileSwitching": {
+                "available": false,
+                "reason": "$string"
+              },
+              "jobs": {
+                "available": true
+              },
+              "events": {
+                "available": true
+              }
+            },
+            "permissions": {
+              "accessibility": "granted",
+              "screenRecording": "denied"
+            },
+            "limits": {
+              "bodyBytes": 5242880,
+              "jobsRetained": 100,
+              "eventsRetained": 500,
+              "maxSseClients": 8
+            }
+          }
+        }
+      }
+    }
+  ]
+}

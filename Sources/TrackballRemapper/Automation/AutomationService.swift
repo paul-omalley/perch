@@ -33,7 +33,11 @@ final class AutomationService {
     private var listener: NWListener?
     private let queue = DispatchQueue(label: "perch.automation")
 
-    private var dataDirectory: URL { FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/TrackballRemapper") }
+    /// `PERCH_AUTOMATION_DIR` moves the discovery file and the token (tests, a scratch app next to the real one); the `perch` tool reads the same variable.
+    private var dataDirectory: URL {
+        if let dir = ProcessInfo.processInfo.environment["PERCH_AUTOMATION_DIR"], !dir.isEmpty { return URL(fileURLWithPath: dir, isDirectory: true) }
+        return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/TrackballRemapper")
+    }
     private var discoveryURL: URL { dataDirectory.appendingPathComponent("automation.json") }
     private var tokenURL: URL { dataDirectory.appendingPathComponent("automation.token") }
 
@@ -109,124 +113,6 @@ final class AutomationService {
 
     // MARK: HTTP
 
-    private struct Request { var method: String; var path: String; var headers: [String: String]; var body: Data }
-
-    private func handle(_ connection: NWConnection) {
-        connection.start(queue: queue)
-        receive(connection, buffer: Data())
-    }
-
-    private func receive(_ connection: NWConnection, buffer: Data) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 16384) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
-            var buffer = buffer
-            if let data { buffer.append(data) }
-            if buffer.count > 65536 { self.reply(connection, 413, ["ok": false, "error": "Request too large."]); return }
-            switch Self.parse(buffer) {
-            case .complete(let request): self.route(request, on: connection)
-            case .incomplete:
-                if error != nil || isComplete { connection.cancel() } else { self.receive(connection, buffer: buffer) }
-            case .invalid: self.reply(connection, 400, ["ok": false, "error": "Bad request."])
-            }
-        }
-    }
-
-    private enum Parsed { case complete(Request), incomplete, invalid }
-
-    private static func parse(_ data: Data) -> Parsed {
-        guard let end = data.range(of: Data("\r\n\r\n".utf8)) else { return data.count > 16384 ? .invalid : .incomplete }
-        guard let head = String(data: data[..<end.lowerBound], encoding: .utf8) else { return .invalid }
-        var lines = head.components(separatedBy: "\r\n")
-        let first = lines.removeFirst().split(separator: " ").map(String.init)
-        guard first.count >= 2 else { return .invalid }
-        var headers: [String: String] = [:]
-        for line in lines { if let colon = line.firstIndex(of: ":") { headers[line[..<colon].lowercased()] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces) } }
-        let length = Int(headers["content-length"] ?? "0") ?? 0
-        let body = data[end.upperBound...]
-        if body.count < length { return .incomplete }
-        return .complete(Request(method: first[0].uppercased(), path: first[1], headers: headers, body: Data(body.prefix(length))))
-    }
-
-    private func route(_ request: Request, on connection: NWConnection) {
-        // Only this computer, and never a web page: a browser always sends an Origin, and its Host would not be ours.
-        if request.headers["origin"] != nil { reply(connection, 403, ["ok": false, "error": "Refused."]); return }
-        let host = request.headers["host"] ?? ""
-        guard host == "127.0.0.1:\(port)" || host == "localhost:\(port)" else { reply(connection, 403, ["ok": false, "error": "Refused."]); return }
-        let path = request.path.split(separator: "?").first.map(String.init) ?? request.path
-        if path == "/ping", request.method == "GET" {
-            reply(connection, 200, ["app": "Perch", "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "", "platform": "mac"])
-            return
-        }
-        guard ["/v1/state", "/v1/commands", "/v1/command"].contains(path) else { reply(connection, 404, ["ok": false, "error": "Not found."]); return }
-        guard Self.matches(request.headers["authorization"], token) else { reply(connection, 401, ["ok": false, "error": "Not authorised."]); return }
-        switch (request.method, path) {
-        case ("GET", "/v1/commands"):
-            let list = Automation.commands.map { ["id": $0.id, "title": $0.title, "safety": $0.safety.rawValue, "args": $0.args, "summary": $0.summary] as [String: Any] }
-            reply(connection, 200, list)
-        case ("GET", "/v1/state"):
-            DispatchQueue.main.async {
-                let state = MainActor.assumeIsolated { self.snapshot?() }
-                guard let state, let data = try? JSONEncoder().encode(state) else { self.reply(connection, 500, ["ok": false, "error": "No state."]); return }
-                self.send(connection, 200, data)
-            }
-        case ("POST", "/v1/command"):
-            guard let object = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any], let command = object["command"] as? String else {
-                reply(connection, 400, ["ok": false, "error": "Send {\"command\": \"...\", \"args\": {...}}."]); return
-            }
-            var args: [String: JSONValue] = [:]
-            for (k, v) in (object["args"] as? [String: Any]) ?? [:] {
-                if let b = v as? Bool, CFGetTypeID(v as CFTypeRef) == CFBooleanGetTypeID() { args[k] = .bool(b) }
-                else if let n = v as? NSNumber { args[k] = .number(n.doubleValue) }
-                else if let s = v as? String { args[k] = .string(s) }
-            }
-            let invocation = AutomationInvocation(command: command, args: args)
-            if let problem = Automation.problem(with: invocation) { reply(connection, 400, ["ok": false, "error": problem]); return }
-            DispatchQueue.main.async {
-                let result = MainActor.assumeIsolated { self.execute?(invocation) }
-                switch result {
-                case .success(let r)?:
-                    var body: [String: Any] = ["ok": true, "message": r.message]
-                    if let v = r.value { body["value"] = Self.plain(v) }
-                    if let state = MainActor.assumeIsolated({ self.snapshot?() }), let data = try? JSONEncoder().encode(state), let object = try? JSONSerialization.jsonObject(with: data) { body["state"] = object }
-                    self.reply(connection, 200, body)
-                case .failure(let e)?: self.reply(connection, 500, ["ok": false, "error": e.message])
-                case nil: self.reply(connection, 500, ["ok": false, "error": "Perch is not ready."])
-                }
-            }
-        default:
-            reply(connection, 404, ["ok": false, "error": "Not found."])
-        }
-    }
-
-    private static func plain(_ v: JSONValue) -> Any {
-        switch v { case .string(let s): return s; case .number(let n): return n; case .bool(let b): return b; default: return NSNull() }
-    }
-
-    /// A constant-time check of "Bearer <token>".
-    private static func matches(_ header: String?, _ token: String) -> Bool {
-        guard let header, header.hasPrefix("Bearer ") else { return false }
-        let a = Array(header.dropFirst(7).utf8), b = Array(token.utf8)
-        guard a.count == b.count else { return false }
-        var diff: UInt8 = 0
-        for i in 0..<a.count { diff |= a[i] ^ b[i] }
-        return diff == 0
-    }
-
-    private func reply(_ connection: NWConnection, _ status: Int, _ json: Any) {
-        guard let data = try? JSONSerialization.data(withJSONObject: json, options: [.sortedKeys]) else { connection.cancel(); return }
-        send(connection, status, data)
-    }
-
-    private func send(_ connection: NWConnection, _ status: Int, _ body: Data) {
-        let names = [200: "OK", 400: "Bad Request", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 413: "Payload Too Large", 500: "Internal Server Error"]
-        let head = "HTTP/1.1 \(status) \(names[status] ?? "Status")\r\nContent-Type: application/json; charset=utf-8\r\nContent-Length: \(body.count)\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n"
-        connection.send(content: Data(head.utf8) + body, completion: .contentProcessed { _ in connection.cancel() })
-    }
-}
-
-/// What a command did, in words, and the value it read (for `setting.get`).
-struct AutomationReply {
-    var message: String
-    var value: JSONValue?
-    init(_ message: String, value: JSONValue? = nil) { self.message = message; self.value = value }
+    /// The transport (parsing, limits, timeouts, streaming) lives in `V2/AutomationHTTP.swift`; the routes are in RemapperCore.
+    private func handle(_ connection: NWConnection) { AutomationHTTP.shared.accept(connection) }
 }

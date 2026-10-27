@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "event.schema.json",
+  "title": "Perch API v2 event",
+  "description": "The JSON in the data: line of each Server-Sent Event on GET /v2/events. The SSE id: line repeats `id`; the event: line repeats `type`. See docs/cli-api-v2.md section 7.",
+  "type": "object",
+  "required": ["id", "type", "time", "data"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "integer", "minimum": 1, "description": "Monotonic within one run of the app. Resets when the app restarts (see epoch in stream.hello)." },
+    "type": {
+      "enum": [
+        "stream.hello", "stream.lost",
+        "job.updated", "feature.changed", "device.connected", "device.disconnected", "display.changed",
+        "setting.changed", "workspace.changed", "macro.changed"
+      ]
+    },
+    "time": { "type": "string", "format": "date-time" },
+    "data": { "type": "object" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "stream.hello" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["apiVersion", "epoch", "lastId", "revision"], "properties": { "apiVersion": { "type": "string" }, "epoch": { "type": "string" }, "lastId": { "type": "integer" }, "revision": { "type": "string" } } } } } },
+    { "if": { "properties": { "type": { "const": "stream.lost" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["reason"], "properties": { "reason": { "enum": ["since-too-old", "slow-client", "restarted"] }, "missed": { "type": "integer" }, "oldestId": { "type": "integer" } } } } } },
+    { "if": { "properties": { "type": { "const": "job.updated" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["job"], "properties": { "job": { "$ref": "job.schema.json" } } } } } },
+    { "if": { "properties": { "type": { "const": "feature.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["feature", "on"], "properties": { "feature": { "type": "string", "description": "A key of the /v2/state features object, for example focusDim." }, "on": { "type": "boolean" }, "detail": { "type": "string" }, "endsAt": { "type": ["string", "null"] } } } } } },
+    { "if": { "properties": { "type": { "enum": ["device.connected", "device.disconnected"] } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["device"], "properties": { "device": { "$ref": "resources.schema.json#/$defs/deviceSummary" } } } } } },
+    { "if": { "properties": { "type": { "const": "display.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["count", "displays"], "properties": { "count": { "type": "integer" }, "displays": { "type": "array", "items": { "$ref": "resources.schema.json#/$defs/display" } } } } } } },
+    { "if": { "properties": { "type": { "const": "setting.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["keys", "scope", "revision", "source"], "properties": { "keys": { "type": "array", "items": { "type": "string" } }, "scope": { "$ref": "setting-descriptor.schema.json#/$defs/scopeValue" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
+    { "if": { "properties": { "type": { "enum": ["workspace.changed", "macro.changed"] } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["action", "id", "revision", "source"], "properties": { "action": { "enum": ["created", "updated", "renamed", "deleted", "imported", "reordered"] }, "id": { "type": "string" }, "name": { "type": "string" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } }
+  ]
+}

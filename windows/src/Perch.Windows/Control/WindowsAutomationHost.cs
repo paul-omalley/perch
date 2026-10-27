@@ -216,7 +216,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
     private AutomationResult RunAction(string id)
     {
         var spec = ActionCatalog.SpecFor(id);
-        if (spec == null || ActionCatalog.Entry(id) == null) return AutomationResult.Bad($"There is no action called \"{id}\".");
+        if (spec == null || ActionCatalog.Entry(id) == null) return AutomationResult.Bad($"There is no action called \"{id}\".", "not-found");
         if (engine.RunOnce(spec) is { } why) return AutomationResult.Bad($"{id} cannot run here: {why}");
         return AutomationResult.Done($"Ran {ActionCatalog.Title(spec)}");
     }
@@ -225,7 +225,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
     {
         var macros = MacroStore.Read(engine.Config);
         var macro = MacroStore.Find(macros, idOrName) ?? macros.FirstOrDefault(m => string.Equals(m.Name, idOrName, StringComparison.OrdinalIgnoreCase));
-        if (macro == null) return AutomationResult.Bad($"There is no macro called \"{idOrName}\".");
+        if (macro == null) return AutomationResult.Bad($"There is no macro called \"{idOrName}\".", "not-found");
         if (engine.RunOnce(MacroKinds.SpecFor(macro.Id)) is { } why) return AutomationResult.Bad($"The macro cannot run here: {why}");
         return AutomationResult.Done($"Ran the macro {macro.Name}");
     }

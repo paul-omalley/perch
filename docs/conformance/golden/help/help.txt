@@ -1,0 +1,26 @@
+perch help: Show help for a command or a topic
+
+Usage:
+  perch help [options] [<topic>...]
+
+Shows the help for a command (perch help workspace run) or a topic: ids, tiers,
+jobs, json, exit-codes, automation, settings. Every command also takes --help.
+
+Arguments:
+  <topic>...  A command path or a topic Optional.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch help exit-codes
+      Print the exit code table
+  perch help focus-dim toggle
+      Help for one command
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

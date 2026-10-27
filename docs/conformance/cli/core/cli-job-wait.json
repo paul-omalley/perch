@@ -1,0 +1,856 @@
+{
+  "id": "cli-job-wait",
+  "kind": "cli",
+  "area": "core",
+  "description": "job wait follows a job with the long-poll route and exits by its outcome",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "partial is exit 1",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "$regex:(?s)Job j_0+1: succeeded \\(partial\\).*Safari +moved.*Figma +failed: Figma did not open a window",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=25&since=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 5,
+                  "startedAt": "2026-10-27T09:00:00+11:00",
+                  "finishedAt": "2026-10-27T09:00:09+11:00",
+                  "result": {
+                    "status": "partial",
+                    "counts": {
+                      "moved": 1,
+                      "failed": 1
+                    },
+                    "items": [
+                      {
+                        "item": {
+                          "id": "i1",
+                          "name": "Safari"
+                        },
+                        "outcome": "moved"
+                      },
+                      {
+                        "item": {
+                          "id": "i2",
+                          "name": "Figma"
+                        },
+                        "outcome": "failed",
+                        "note": "Figma did not open a window."
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "already finished",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 1,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 5,
+                  "startedAt": "2026-10-27T09:00:00+11:00",
+                  "finishedAt": "2026-10-27T09:00:09+11:00",
+                  "result": {
+                    "status": "partial",
+                    "counts": {
+                      "moved": 1,
+                      "failed": 1
+                    },
+                    "items": [
+                      {
+                        "item": {
+                          "id": "i1",
+                          "name": "Safari"
+                        },
+                        "outcome": "moved"
+                      },
+                      {
+                        "item": {
+                          "id": "i2",
+                          "name": "Figma"
+                        },
+                        "outcome": "failed",
+                        "note": "Figma did not open a window."
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ok is exit 0",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "succeeded",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 3,
+                  "result": {
+                    "status": "ok"
+                  },
+                  "finishedAt": "2026-10-27T09:00:09+11:00",
+                  "startedAt": "2026-10-27T09:00:00+11:00"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "cancelled is exit 11",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 11,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "cancelled",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 3,
+                  "finishedAt": "2026-10-27T09:00:09+11:00",
+                  "cancelRequested": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "failed has the code of its error",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 9,
+        "stdout": "$contains:error: Figma did not open.",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "failed",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 3,
+                  "startedAt": "2026-10-27T09:00:00+11:00",
+                  "finishedAt": "2026-10-27T09:00:09+11:00",
+                  "error": {
+                    "code": "timeout",
+                    "message": "Figma did not open."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a timeout is exit 9 and the job keeps running",
+      "argv": [
+        "job",
+        "wait",
+        "j_00000000000000000000000000000001",
+        "--timeout",
+        "30s"
+      ],
+      "expect": {
+        "exit": 9,
+        "stderr": "$regex:(?s)timed out waiting; job j_0+1 is still running.*perch job wait j_0+1",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=25&since=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=5&since=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an unknown job",
+      "argv": [
+        "job",
+        "wait",
+        "j_nope"
+      ],
+      "expect": {
+        "exit": 8,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_nope",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "No such job."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job show",
+      "argv": [
+        "job",
+        "show",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:Job j_",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_00000000000000000000000000000001",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 2
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job cancel",
+      "argv": [
+        "job",
+        "cancel",
+        "j_00000000000000000000000000000001"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:running",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/jobs/j_00000000000000000000000000000001/cancel",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "jobId": "j_00000000000000000000000000000001",
+                  "kind": "workspace.run",
+                  "state": "running",
+                  "target": {
+                    "kind": "workspace",
+                    "id": "w1",
+                    "name": "Morning"
+                  },
+                  "createdAt": "2026-10-27T09:00:00+11:00",
+                  "updateSeq": 3,
+                  "cancelRequested": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job list as a table",
+      "argv": [
+        "job",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)^ID +KIND +STATE +TARGET\nj_0+1 +workspace.run +running +Morning",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "running",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "w1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "updateSeq": 2
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job list filters",
+      "argv": [
+        "job",
+        "list",
+        "--state",
+        "running",
+        "--kind",
+        "workspace.run"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:j_",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs?kind=workspace.run&state=running",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "running",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "w1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "updateSeq": 2
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "job list --quiet prints ids",
+      "argv": [
+        "job",
+        "list",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "j_00000000000000000000000000000001\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "jobId": "j_00000000000000000000000000000001",
+                      "kind": "workspace.run",
+                      "state": "running",
+                      "target": {
+                        "kind": "workspace",
+                        "id": "w1",
+                        "name": "Morning"
+                      },
+                      "createdAt": "2026-10-27T09:00:00+11:00",
+                      "updateSeq": 2
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

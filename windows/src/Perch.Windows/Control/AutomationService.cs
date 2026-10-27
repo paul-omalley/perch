@@ -5,6 +5,8 @@ using Microsoft.Win32;
 using Perch.Platform;
 using Perch.Pointer;
 using Perch.Pointer.Core;
+using Perch.Pointer.Core.V2;
+using Perch.Windows.Control.AutomationV2;
 using Perch.Windows.Engine;
 using Perch.Windows.Shell;
 
@@ -19,14 +21,31 @@ internal sealed class AutomationService : IDisposable
     public const string PipeName = "Perch.Windows.Links";
 
     private readonly WindowsAutomationHost host;
+    private readonly FeatureWatcher watcher;
+    private System.Threading.Timer? featureTimer;
     private AutomationServer? server;
     private CancellationTokenSource? pipeStop;
     private readonly string dir = Paths.DataDir;
 
+    /// <summary>API v2 for this app run: the jobs, the event bus, the config revision and the router. It outlives the server, so events and jobs survive the switch being turned off and on.</summary>
+    public V2Runtime Runtime { get; }
+
     public AutomationService(PerchEngine engine)
     {
         host = new WindowsAutomationHost(engine);
+        var bridge = new HostBridge(engine, host);
+        Runtime = V2Runtime.Create(bridge, log: LogRequest);
+        watcher = new FeatureWatcher(bridge, Runtime.Events);
+        Runtime.Services.AfterCommand = () => _ = watcher.PollAsync();
+        engine.ConfigChanged += () => Runtime.ConfigChanged();         // one revision for every config change, whatever caused it (contract section 8.5)
         AppearanceSettings.AutomationChanged += Apply;
+    }
+
+    /// <summary>One line per request in the log: method, route template, status, milliseconds, request id. The Stream Deck polls /v1/state about once a second, so that and a good /ping are not logged.</summary>
+    private static void LogRequest(string line)
+    {
+        if (line.StartsWith("GET /v1/state 200", StringComparison.Ordinal) || line.StartsWith("GET /ping 200", StringComparison.Ordinal)) return;
+        Log.Info("automation: " + line);
     }
 
     public int Port => server?.Port ?? 0;
@@ -46,8 +65,8 @@ internal sealed class AutomationService : IDisposable
             {
                 if (server == null || !server.Running)
                 {
-                    server = new AutomationServer(host, dir, Diagnose.Version);
-                    if (server.Start()) Log.Info($"Automation is on (port {server.Port})");
+                    server = new AutomationServer(host, dir, Diagnose.Version, "windows", Runtime);
+                    if (server.Start()) { Log.Info($"Automation is on (port {server.Port})"); featureTimer ??= new System.Threading.Timer(_ => _ = watcher.PollAsync(), null, 1000, 1000); }
                     else { Log.Warn("Automation could not start: no port was free"); server = null; }
                 }
                 StartPipe();
@@ -55,6 +74,7 @@ internal sealed class AutomationService : IDisposable
             else
             {
                 server?.Stop(); server = null;
+                featureTimer?.Dispose(); featureTimer = null;
                 StopPipe();
                 Log.Info("Automation is off");
             }
@@ -71,6 +91,7 @@ internal sealed class AutomationService : IDisposable
     public async Task RunLinkAsync(string url)
     {
         var notice = await AutomationLinks.RunAsync(url, AppearanceSettings.AutomationSwitches, host);
+        _ = watcher.PollAsync();
         if (notice != null)
         {
             Log.Info("A perch:// link was refused or did not work: " + notice);
@@ -122,6 +143,7 @@ internal sealed class AutomationService : IDisposable
     {
         AppearanceSettings.AutomationChanged -= Apply;
         StopPipe();
+        featureTimer?.Dispose(); featureTimer = null;
         server?.Stop(); server = null;     // removes automation.json
     }
 }

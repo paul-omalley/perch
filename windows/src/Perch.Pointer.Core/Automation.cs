@@ -67,11 +67,14 @@ public sealed class AutomationInvocation : IEquatable<AutomationInvocation>
 public sealed record AutomationError(string Message);
 
 /// <summary>What a command did: a message to show, or an error. A failure is either a mistake in the request (400) or something that went wrong (500).</summary>
-public sealed record AutomationResult(bool Ok, string Message, string? Error = null, bool ServerFault = false, JsonNode? Value = null)
+public sealed record AutomationResult(bool Ok, string Message, string? Error = null, bool ServerFault = false, JsonNode? Value = null, string? Code = null)
 {
     public static AutomationResult Done(string message, JsonNode? value = null) => new(true, message, null, false, value);
-    public static AutomationResult Bad(string error) => new(false, "", error);
+    /// <summary>A mistake in the request. <paramref name="code"/> is an API v2 error code name (for example not-found) when the host knows it; otherwise it is validation-failed.</summary>
+    public static AutomationResult Bad(string error, string? code = null) => new(false, "", error, false, null, code);
     public static AutomationResult Failed(string error) => new(false, "", error, true);
+    /// <summary>The thing cannot run right now (for example too many macros are running): /v1 answers 409, /v2 answers busy.</summary>
+    public static AutomationResult Busy(string error) => new(false, "", error, false, null, "busy");
 }
 
 /// <summary>What the control server says about Perch right now. Clients poll it.</summary>

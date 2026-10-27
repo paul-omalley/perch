@@ -1,0 +1,273 @@
+{
+  "id": "cli-help",
+  "kind": "cli",
+  "area": "core",
+  "description": "--help at every level goes to stdout and exits 0; bare perch prints the top level; usage mistakes go to stderr with exit 2",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "bare",
+      "argv": [],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:perch: control a running Perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "top",
+      "argv": [
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:Global options:",
+        "calls": []
+      }
+    },
+    {
+      "name": "a group",
+      "argv": [
+        "job",
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:perch job <command> [options]",
+        "calls": []
+      }
+    },
+    {
+      "name": "a command",
+      "argv": [
+        "job",
+        "wait",
+        "--help"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)Usage:\n  perch job wait \\[options\\] <id>.*Exit codes:",
+        "calls": []
+      }
+    },
+    {
+      "name": "help <path>",
+      "argv": [
+        "help",
+        "job",
+        "wait"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:perch job wait: Wait for a job to finish",
+        "calls": []
+      }
+    },
+    {
+      "name": "a topic",
+      "argv": [
+        "help",
+        "exit-codes"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)13 +needs confirmation",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown topic",
+      "argv": [
+        "help",
+        "nothing"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:no help for",
+        "calls": []
+      }
+    },
+    {
+      "name": "after the flags",
+      "argv": [
+        "job",
+        "wait",
+        "-h"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:perch job wait",
+        "calls": []
+      }
+    },
+    {
+      "name": "a group with no command",
+      "argv": [
+        "job"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:job needs a command",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown command",
+      "argv": [
+        "kep-awake",
+        "on"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:unknown command \"kep-awake\" (did you mean keep-awake?)",
+        "calls": []
+      }
+    },
+    {
+      "name": "an unknown subcommand",
+      "argv": [
+        "job",
+        "lst"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:did you mean job list?",
+        "calls": []
+      }
+    },
+    {
+      "name": "missing argument",
+      "argv": [
+        "set",
+        "scroll.smooth"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$regex:^perch: missing <value>\\.\nusage: perch set \\[options\\] <key> <value>",
+        "calls": []
+      }
+    },
+    {
+      "name": "extra argument",
+      "argv": [
+        "job",
+        "show",
+        "j_1",
+        "j_2"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:unexpected argument \"j_2\"",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad enum",
+      "argv": [
+        "job",
+        "list",
+        "--state",
+        "busy"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:--state is one of accepted, running, succeeded, failed, cancelled",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad number",
+      "argv": [
+        "events",
+        "--count",
+        "many"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:--count is a whole number",
+        "calls": []
+      }
+    },
+    {
+      "name": "a missing option value",
+      "argv": [
+        "events",
+        "--count"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:--count needs a value",
+        "calls": []
+      }
+    },
+    {
+      "name": "a bad timeout",
+      "argv": [
+        "state",
+        "--timeout",
+        "soon"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:--timeout is a duration",
+        "calls": []
+      }
+    },
+    {
+      "name": "two dashes end the flags",
+      "argv": [
+        "macro",
+        "--",
+        "--weird",
+        "name"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Started\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Started"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "macro.run",
+              "args": {
+                "id": "--weird name"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,907 @@
+{
+  "id": "cli-exit-codes",
+  "kind": "cli",
+  "area": "core",
+  "description": "Each error code maps to its exit code; human errors go to stderr as perch: <message> with the hint",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "invalid-argument",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 2,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 400,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "invalid-argument",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "validation-failed",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 5,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "permission-denied",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 6,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 403,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "permission-denied",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tier-denied",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 6,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 403,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "tier-denied",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "needs-confirmation",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 13,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "not-found",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ambiguous",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 12,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "conflict",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 10,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 412,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "conflict",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "busy",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 10,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "busy",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported-on-platform",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 7,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 501,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unsupported-on-platform",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "timeout",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 9,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 504,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "timeout",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "not-running",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 3,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 503,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-running",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "internal",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "",
+        "stderr": "$regex:^perch: It went wrong\\.\n(hint: Try again\\.\n)?",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 500,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "internal",
+                  "message": "It went wrong.",
+                  "hint": "Try again."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ambiguous lists the candidates",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 12,
+        "stderr": "$contains:  A1  Morning setup\n  B2  Mornings, quiet",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 409,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "ambiguous",
+                  "message": "More than one starts with \"Mor\".",
+                  "details": {
+                    "candidates": [
+                      {
+                        "id": "A1",
+                        "name": "Morning setup"
+                      },
+                      {
+                        "id": "B2",
+                        "name": "Mornings, quiet"
+                      }
+                    ]
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "needs-confirmation lists the effects and says --yes",
+      "argv": [
+        "job",
+        "show",
+        "j_1"
+      ],
+      "expect": {
+        "exit": 13,
+        "stderr": "$regex:(?s)  - Deletes the thing.*--yes",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "This needs confirmation.",
+                  "details": {
+                    "effects": [
+                      "Deletes the thing."
+                    ],
+                    "plan": {},
+                    "undo": null
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "--json prints the error object",
+      "argv": [
+        "job",
+        "show",
+        "j_1",
+        "--json"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "$regex:(?s)\"code\" : \"not-found\"",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "No such job."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "--envelope prints it all",
+      "argv": [
+        "job",
+        "show",
+        "j_1",
+        "--envelope"
+      ],
+      "expect": {
+        "exit": 8,
+        "stdout": "$regex:(?s)\"meta\".*\"ok\" : false",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs/j_1",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "No such job."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

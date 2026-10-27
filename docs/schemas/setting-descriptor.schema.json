@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "setting-descriptor.schema.json",
+  "title": "Perch setting descriptor",
+  "description": "One entry of docs/schemas/settings/<section>.json (the source the Swift and C# tables are generated from) and of GET /v2/settings. See docs/cli-api-v2.md section 8.",
+  "type": "object",
+  "required": ["key", "section", "type", "scope", "tier", "platforms", "description"],
+  "additionalProperties": false,
+  "properties": {
+    "key": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]*(\\.[a-zA-Z][a-zA-Z0-9-]*)+$", "description": "<config section>.<field>, taken from the config.json names. Device keys start with device. Per-computer keys start with computer." },
+    "aliases": { "type": "array", "items": { "type": "string" }, "description": "Legacy dotted names (scroll.direction, keep-awake.allowScreenSaver, ...). Accepted everywhere a key is, never returned as the canonical key." },
+    "section": { "type": "string" },
+    "title": { "type": "string" },
+    "description": { "type": "string", "minLength": 1 },
+    "type": { "enum": ["bool", "int", "number", "string", "enum", "color", "duration-ms"] },
+    "enum": { "type": "array", "items": { "type": "object", "required": ["value"], "properties": { "value": { "type": "string" }, "label": { "type": "string" } } } },
+    "min": { "type": "number" },
+    "max": { "type": "number" },
+    "step": { "type": "number" },
+    "unit": { "type": "string" },
+    "maxLength": { "type": "integer" },
+    "default": {},
+    "scope": {
+      "type": "object",
+      "required": ["kind"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": { "enum": ["global", "computer", "device", "app", "device+app"], "description": "global: shared config.json (synced). computer: this computer only (not synced). device: one value per device id. app and device+app: reserved; no setting uses them in API 2.0 (per-app scope carries bindings only)." },
+        "inheritsGlobal": { "type": "boolean", "description": "For device scope: a device without its own value uses the global one." }
+      }
+    },
+    "tier": { "enum": ["safe", "guarded", "destructive"], "description": "The tier of changing it. Default guarded. Only keys that cannot move data off the machine or change what runs are safe." },
+    "secret": { "const": true, "description": "Credentials. Never returned (only isSet), never exported, never logged, not settable through API 2.0." },
+    "platforms": { "type": "array", "items": { "enum": ["mac", "windows"] }, "minItems": 1 },
+    "effects": {
+      "type": "array",
+      "items": { "enum": ["restart-needed", "hardware-write", "needs-permission", "starts-feature", "moves-data-off-machine", "changes-what-runs"] },
+      "description": "hardware-write keys are single-key sets that return a job. moves-data-off-machine and changes-what-runs force tier guarded."
+    },
+    "since": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" }
+  },
+  "allOf": [
+    { "if": { "properties": { "type": { "const": "enum" } } }, "then": { "required": ["enum"] } },
+    { "if": { "required": ["secret"] }, "then": { "properties": { "tier": { "const": "guarded" } }, "not": { "required": ["default"] } } },
+    { "if": { "required": ["effects"], "properties": { "effects": { "contains": { "enum": ["moves-data-off-machine", "changes-what-runs"] } } } }, "then": { "properties": { "tier": { "const": "guarded" } } } }
+  ],
+  "$defs": {
+    "scopeValue": {
+      "description": "The scope of a particular read or write.",
+      "oneOf": [
+        { "type": "object", "required": ["kind"], "properties": { "kind": { "enum": ["global", "computer"] } }, "additionalProperties": false },
+        { "type": "object", "required": ["kind", "device"], "properties": { "kind": { "const": "device" }, "device": { "type": "string" } }, "additionalProperties": false }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+perch job wait: Wait for a job to finish
+
+Usage:
+  perch job wait [options] <id>
+
+Follows the job until it finishes, then prints its result. The exit code says
+how it went: 0 done, 1 partly done, 11 cancelled, 9 if --timeout ran out first
+(the job keeps running).
+
+Arguments:
+  <id>  The job id (j_...)
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  11  the job was cancelled

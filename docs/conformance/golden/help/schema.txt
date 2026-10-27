@@ -1,0 +1,17 @@
+perch schema: Print the command tree as JSON
+
+Usage:
+  perch schema [options]
+
+Prints every command, option and tier this tool knows as one JSON document, for
+editors, completion and scripts. It does not need Perch to be running.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

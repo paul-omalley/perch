@@ -1,0 +1,67 @@
+perch: control a running Perch from a terminal
+
+Usage:
+  perch <command> [options]
+  perch <command> --help
+  perch help <command or topic>
+
+Commands:
+  help              Show help for a command or a topic
+  state             Show what Perch is doing now
+  commands          List the commands that run on Perch
+  ping              Check that Perch is running
+  version           Show the tool and app versions
+  doctor            Check the connection, versions and permissions
+  capabilities      Show what this Perch can do
+  schema            Print the command tree as JSON
+  completion        Print a shell completion script
+  events            Watch what happens in Perch
+  job               Look at and control background jobs
+  keep-awake        Stop the Mac sleeping
+  focus-dim         Dim everything except the front window
+  hide-desktop      Hide the desktop icons and windows behind
+  mirror            Show the camera mirror
+  keystrokes        Show keys and play keyboard sounds
+  cursor-ring       Keep the ring around the pointer on
+  key-caps          Show key caps on screen
+  key-sound         Play keyboard sounds
+  cursor-wrap       Wrap the pointer around the edges of the screens
+  auto-hide-cursor  Hide the pointer when it is still or while typing
+  spotlight         Shine a spotlight on the pointer on a double tap
+  always-on-top     Keep a window above the others
+  mouse-jump        Mouse Jump: a map of your displays to jump the pointer
+  zoom              Zoom: freeze the display and zoom in
+  draw              Draw: freeze the display and draw on it
+  break             Break timer: a full-screen countdown
+  perch             Pause and resume Perch itself
+  set               Change a setting
+  get               Read a setting
+  action            Run a button action [guarded]
+  macro             Run a Perch macro [guarded]
+  workspace         Workspaces: sets of apps and window positions
+
+Global options:
+      --json                Machine output: JSON instead of text
+      --envelope            Print the whole API envelope as JSON
+  -q, --quiet               Print only ids (lists) or nothing (actions)
+      --timeout <duration>  Bound a request (default 15s) or a --wait (default
+                            60s)
+  -y, --yes                 Confirm a destructive command
+  -w, --wait                On a job command, follow the job to the end
+      --dry-run             Show what would change, change nothing
+      --include-sensitive   On exports, include sensitive content
+      --port <n>            Use this port instead of the one in automation.json
+      --host-file <path>    Use this automation.json (and the token beside it)
+      --launch              Start Perch first and wait up to 10 seconds
+      --fuzzy               Let a name match text it contains
+      --exact               Match whole names only (no prefixes)
+      --lenient             Accept and ignore unknown options (PERCH_LENIENT=1)
+      --no-color            No ANSI colour (also NO_COLOR)
+  -h, --help                Show help
+  -V, --version             Show the version
+
+Topics (perch help <topic>):
+  ids, tiers, jobs, json, exit-codes, automation, settings
+
+Exit codes: 0 done, 2 usage, 3 Perch is not running, 4 not authorised. See perch
+help exit-codes.

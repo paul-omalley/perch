@@ -1,0 +1,22 @@
+perch cursor-wrap: Wrap the pointer around the edges of the screens
+
+Usage:
+  perch cursor-wrap <command> [options]
+
+Cursor Wrap: wrap the pointer around the edges of the screens. Verbs: on, off,
+toggle.
+
+Commands:
+  on        Cursor Wrap on
+  off       Cursor Wrap off
+  toggle    Cursor Wrap on or off
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

@@ -1,0 +1,131 @@
+{
+  "id": "tier-escalation",
+  "kind": "router",
+  "area": "core",
+  "description": "An import that replaces is destructive; one that only creates is guarded",
+  "host": "default",
+  "steps": [
+    {
+      "name": "skip is guarded",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/import",
+        "body": {
+          "onConflict": "skip"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "onConflict": "skip"
+          }
+        }
+      }
+    },
+    {
+      "name": "replace needs confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/import",
+        "body": {
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "message": "$string",
+            "details": {
+              "effects": [
+                "Replaces 1 existing item."
+              ],
+              "undo": null
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "replace with confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/import",
+        "body": {
+          "onConflict": "replace",
+          "confirm": true
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "onConflict": "replace"
+          }
+        }
+      }
+    },
+    {
+      "name": "replace dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/import?dryRun=true",
+        "body": {
+          "onConflict": "replace"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "from a link, replace is denied",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/import",
+        "body": {
+          "onConflict": "replace",
+          "confirm": true
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "destructive",
+              "channel": "link"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "switches": {
+      "linksAny": true
+    }
+  }
+}

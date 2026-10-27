@@ -1,0 +1,290 @@
+{
+  "id": "job-lifecycle",
+  "kind": "router",
+  "area": "core",
+  "description": "accepted, running, items, progress, partial success, with 202 and Location",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job",
+          "target": {
+            "kind": "workspace",
+            "id": "w1",
+            "name": "Morning"
+          }
+        }
+      },
+      "expect": {
+        "status": 202,
+        "headers": {
+          "Location": "/v2/jobs/j_00000000000000000000000000000001"
+        },
+        "body": {
+          "ok": true,
+          "data": {
+            "jobId": "j_00000000000000000000000000000001",
+            "kind": "test.job",
+            "state": "accepted",
+            "target": {
+              "kind": "workspace",
+              "id": "w1",
+              "name": "Morning"
+            },
+            "createdAt": "$iso8601",
+            "updateSeq": 1,
+            "startedAt": "$absent"
+          }
+        },
+        "events": [
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "jobId": "j_00000000000000000000000000000001",
+                "state": "accepted"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "show it",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "accepted"
+          }
+        }
+      }
+    },
+    {
+      "name": "it starts",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "progress",
+          "step": 1,
+          "of": 2,
+          "label": "Safari"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "running",
+            "startedAt": "$iso8601",
+            "progress": {
+              "step": 1,
+              "of": 2,
+              "label": "Safari"
+            },
+            "updateSeq": 2
+          }
+        }
+      }
+    },
+    {
+      "name": "one item done",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "item",
+          "item": {
+            "id": "i1",
+            "name": "Safari"
+          },
+          "outcome": "moved"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "updateSeq": 3
+          }
+        }
+      }
+    },
+    {
+      "name": "one failed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "item",
+          "item": {
+            "id": "i2",
+            "name": "Figma"
+          },
+          "outcome": "failed",
+          "note": "Figma did not open a window."
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "finish partly",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "finish",
+          "result": {
+            "status": "partial",
+            "counts": {
+              "moved": 1,
+              "failed": 1
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "succeeded",
+            "finishedAt": "$iso8601",
+            "result": {
+              "status": "partial",
+              "counts": {
+                "moved": 1,
+                "failed": 1
+              },
+              "items": [
+                {
+                  "item": {
+                    "id": "i1"
+                  },
+                  "outcome": "moved"
+                },
+                {
+                  "item": {
+                    "id": "i2"
+                  },
+                  "outcome": "failed"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a finished job does not change",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "fail",
+          "message": "too late"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "succeeded"
+          }
+        }
+      }
+    },
+    {
+      "name": "list active",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs?state=running"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": []
+          }
+        }
+      }
+    },
+    {
+      "name": "list all",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              {
+                "jobId": "j_00000000000000000000000000000001",
+                "state": "succeeded"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown job",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_nope"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "job"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "bad state filter",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs?state=weird"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

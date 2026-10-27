@@ -7,9 +7,11 @@ import SwiftUI
 /// disk shortly afterwards.
 final class SettingsStore: ObservableObject {
     @Published var config: AppConfig {
-        didSet { if config != oldValue { onChange?(config) } }
+        didSet { if config != oldValue { onChange?(config); onConfigDidChange?(oldValue, config) } }
     }
     var onChange: ((AppConfig) -> Void)?
+    /// A second observer with the old value too, for the automation API (config revision and events); `onChange` belongs to the app.
+    var onConfigDidChange: ((AppConfig, AppConfig) -> Void)?
 
     @Published var deviceSummary = "No ELECOM device found"
     /// The known mice that are connected to this Mac right now.

@@ -135,7 +135,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
         let executor = AutomationExecutor(store: store, engine: engine, flash: { [weak self] text in self?.flash(text) })
         automation = executor
-        AutomationService.shared.execute = { invocation in executor.run(invocation) }
+        AutomationV2.configure(store: store, executor: executor, engine: engine)      // API v2: router, jobs, events, config revision (docs/cli-api-v2.md)
+        AutomationService.shared.execute = { invocation in AutomationV2.bridge?.runLocal(invocation, source: "shortcut") ?? executor.run(invocation) }
         AutomationService.shared.snapshot = { executor.state() }
         AutomationService.shared.workspaceNames = { [weak self] in self?.store.config.workspaces.map(\.name) ?? [] }
         AutomationService.shared.start()
@@ -596,6 +597,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        AutomationV2.shutdown()
         AutomationService.shared.stop()
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
         engine.cancelEverything()   // lift any held shortcut and remove overlays
@@ -683,6 +685,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.deviceSummary = hid.isOpen
             ? (summaries.first.map { $0 + (summaries.count > 1 ? " (+\(summaries.count - 1) more)" : "") } ?? "No ELECOM device found")
             : "Waiting for Input Monitoring"
+        if HomeDemo.active { return }      // the Home demo opens no device and starts no tap, even after the permissions are read
         if tap.isRunning {
             tap.ensureEnabled()
         } else if knownAccessibility {

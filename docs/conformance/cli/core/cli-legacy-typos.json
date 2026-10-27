@@ -1,0 +1,143 @@
+{
+  "id": "cli-legacy-typos",
+  "kind": "cli",
+  "area": "core",
+  "description": "An unknown option on an old form warns for one release (stderr) and carries on; --lenient is silent; new commands fail at once",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "a typo warns",
+      "argv": [
+        "keep-awake",
+        "on",
+        "--minuts",
+        "3"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Keep Awake on\n",
+        "stderr": "$contains:unknown option --minuts (did you mean --minutes?)",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Keep Awake on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "command": "keep-awake.on",
+              "args": {}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "lenient is silent",
+      "argv": [
+        "keep-awake",
+        "on",
+        "--minuts",
+        "3",
+        "--lenient"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Keep Awake on\n",
+        "stderr": "",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Keep Awake on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a new command fails at once",
+      "argv": [
+        "job",
+        "list",
+        "--bogus"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$regex:^perch: unknown option --bogus\nusage: perch job list \\[options\\]",
+        "calls": []
+      }
+    },
+    {
+      "name": "with a suggestion",
+      "argv": [
+        "job",
+        "list",
+        "--stat",
+        "running"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:did you mean --state?",
+        "calls": []
+      }
+    }
+  ]
+}

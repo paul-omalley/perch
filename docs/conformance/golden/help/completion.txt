@@ -1,0 +1,24 @@
+perch completion: Print a shell completion script
+
+Usage:
+  perch completion [options] <shell>
+
+Prints a completion script for the shell, made from the same table as the help.
+Load it with: source <(perch completion bash).
+
+Arguments:
+  <shell>  The shell One of: bash, zsh, fish.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  source <(perch completion zsh)
+      Complete perch in this zsh
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

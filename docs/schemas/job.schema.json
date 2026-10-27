@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "job.schema.json",
+  "title": "Perch API v2 job",
+  "description": "The data of 202 responses and of /v2/jobs routes. See docs/cli-api-v2.md section 6.",
+  "type": "object",
+  "required": ["jobId", "kind", "state", "createdAt", "updateSeq"],
+  "additionalProperties": false,
+  "properties": {
+    "jobId": { "type": "string", "pattern": "^j_[0-9a-f]{32}$" },
+    "kind": { "type": "string", "examples": ["workspace.run", "macro.run", "backup.create", "sync.now", "history.restore", "device.settings.set", "keyboard.macro.set"] },
+    "state": { "enum": ["accepted", "running", "succeeded", "failed", "cancelled"] },
+    "target": {
+      "type": "object",
+      "required": ["kind", "id"],
+      "properties": { "kind": { "type": "string" }, "id": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "cancelRequested": { "type": "boolean" },
+    "createdAt": { "type": "string", "format": "date-time", "description": "When the registry accepted it." },
+    "startedAt": { "type": "string", "format": "date-time", "description": "When the first step began. Absent while state is accepted." },
+    "finishedAt": { "type": "string", "format": "date-time" },
+    "progress": {
+      "type": "object",
+      "required": ["step", "of"],
+      "properties": { "step": { "type": "integer", "minimum": 0 }, "of": { "type": "integer", "minimum": 0 }, "label": { "type": "string" } }
+    },
+    "result": { "$ref": "#/$defs/result" },
+    "error": { "$ref": "envelope.schema.json#/$defs/error" },
+    "updateSeq": { "type": "integer", "minimum": 1, "description": "Increases on every change to this job. Used by wait?since=." }
+  },
+  "allOf": [
+    { "if": { "properties": { "state": { "enum": ["succeeded", "failed", "cancelled"] } } }, "then": { "required": ["finishedAt"] } },
+    { "if": { "properties": { "state": { "const": "failed" } } }, "then": { "required": ["error"] } },
+    { "if": { "properties": { "state": { "enum": ["running", "succeeded", "failed"] } } }, "then": { "required": ["startedAt"] } }
+  ],
+  "$defs": {
+    "result": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["ok", "partial", "failed"], "description": "ok: every item worked. partial: the job ran to the end but some items failed or were skipped with a problem. failed: nothing useful happened (also used when the job state is failed)." },
+        "counts": { "type": "object", "additionalProperties": { "type": "integer" } },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/itemResult" } }
+      },
+      "additionalProperties": true
+    },
+    "itemResult": {
+      "type": "object",
+      "required": ["item", "outcome"],
+      "properties": {
+        "item": { "type": "object", "required": ["id"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+        "outcome": { "enum": ["launched", "moved", "unchanged", "skipped", "failed", "stopped"] },
+        "note": { "type": "string" },
+        "windowId": { "type": "string" },
+        "display": { "type": "string" },
+        "frame": { "$ref": "resources.schema.json#/$defs/rect" },
+        "errorCode": { "$ref": "envelope.schema.json#/$defs/errorCode" }
+      }
+    }
+  }
+}

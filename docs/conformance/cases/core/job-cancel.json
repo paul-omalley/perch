@@ -1,0 +1,130 @@
+{
+  "id": "job-cancel",
+  "kind": "router",
+  "area": "core",
+  "description": "Cancel is cooperative: the flag is set, the runner acknowledges, the state becomes cancelled",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    },
+    {
+      "name": "it runs",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "start"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "running"
+          }
+        }
+      }
+    },
+    {
+      "name": "cancel asks",
+      "request": {
+        "method": "POST",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/cancel"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "cancelRequested": true,
+            "state": "running"
+          }
+        }
+      }
+    },
+    {
+      "name": "the runner sees it",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "check-cancel"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "cancelRequested": true
+          }
+        }
+      }
+    },
+    {
+      "name": "the runner stops",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "acknowledge-cancel"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "cancelled",
+            "finishedAt": "$iso8601"
+          }
+        }
+      }
+    },
+    {
+      "name": "cancelling a finished job is a no-op",
+      "request": {
+        "method": "POST",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/cancel"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "cancelled"
+          }
+        }
+      }
+    },
+    {
+      "name": "cancelling an unknown job",
+      "request": {
+        "method": "POST",
+        "path": "/v2/jobs/j_nope/cancel"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

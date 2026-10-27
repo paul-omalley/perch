@@ -221,15 +221,15 @@ public enum WorkspaceNames {
     /// several.
     public static func find(_ key: String, in list: [Workspace]) -> Result<Workspace, AutomationError> {
         let k = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !k.isEmpty else { return .failure(AutomationError("Give the name or id of a workspace.")) }
+        guard !k.isEmpty else { return .failure(AutomationError("Give the name or id of a workspace.", kind: .invalid)) }
         if let w = list.first(where: { $0.id.lowercased() == k.lowercased() }) { return .success(w) }
         let exact = list.filter { $0.name.lowercased() == k.lowercased() }
         if exact.count == 1 { return .success(exact[0]) }
-        if exact.count > 1 { return .failure(AutomationError("More than one workspace is called \"\(k)\". Use its id.")) }
+        if exact.count > 1 { return .failure(AutomationError("More than one workspace is called \"\(k)\". Use its id.", kind: .ambiguous)) }
         let partial = list.filter { $0.name.lowercased().contains(k.lowercased()) }
         if partial.count == 1 { return .success(partial[0]) }
-        if partial.count > 1 { return .failure(AutomationError("\"\(k)\" fits \(partial.count) workspaces: \(partial.map(\.name).joined(separator: ", "))")) }
-        return .failure(AutomationError("There is no workspace called \"\(k)\"."))
+        if partial.count > 1 { return .failure(AutomationError("\"\(k)\" fits \(partial.count) workspaces: \(partial.map(\.name).joined(separator: ", "))", kind: .ambiguous)) }
+        return .failure(AutomationError("There is no workspace called \"\(k)\".", kind: .notFound))
     }
 }
 

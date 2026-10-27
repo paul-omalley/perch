@@ -1,0 +1,81 @@
+{
+  "id": "envelope-success",
+  "kind": "router",
+  "area": "core",
+  "description": "A success is {ok:true,data,meta} with the api version, platform, request id and config revision",
+  "host": "default",
+  "steps": [
+    {
+      "name": "state",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state"
+      },
+      "expect": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff"
+        },
+        "body": {
+          "ok": true,
+          "data": {
+            "app": "Perch",
+            "apiVersion": "2.0",
+            "revision": "c41e9a02-41",
+            "jobs": {
+              "active": 0
+            },
+            "features": "$any"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "r_000000000001",
+            "revision": "c41e9a02-41"
+          }
+        }
+      }
+    },
+    {
+      "name": "a client request id is kept",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state",
+        "headers": {
+          "X-Request-Id": "my-id.1"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "headers": {
+          "X-Request-Id": "my-id.1"
+        },
+        "body": {
+          "meta": {
+            "requestId": "my-id.1"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad client request id is replaced",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state",
+        "headers": {
+          "X-Request-Id": "bad id!"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "requestId": "$regex:^r_[0-9a-f]{12}$"
+          }
+        }
+      }
+    }
+  ]
+}

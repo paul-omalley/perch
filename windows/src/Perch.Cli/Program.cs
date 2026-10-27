@@ -12,7 +12,10 @@ internal static class Program
         var dir = Environment.GetEnvironmentVariable("PERCH_AUTOMATION_DIR");
         if (string.IsNullOrWhiteSpace(dir)) dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Perch");
         var options = new AutomationCliOptions(dir, Launch: LaunchPerch);
-        return await AutomationCli.RunAsync(args, Console.Out, Console.Error, options);
+        // Ctrl-C ends a long command (perch events) cleanly, with exit 0.
+        using var cts = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+        return await AutomationCli.RunAsync(args, Console.Out, Console.Error, options, null, cts.Token);
     }
 
     /// <summary>Start Perch.exe: one folder up from this tool (it is in the cli folder), or the program perch:// links run. It opens in the tray with no window.</summary>

@@ -1,0 +1,18 @@
+{
+  "description": "The scripted environment the CLI cases run in.",
+  "toolVersion": "2.8.8",
+  "discovery": {
+    "state": "found",
+    "port": 47615,
+    "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "pid": 4242,
+    "path": "/home/test/automation.json"
+  },
+  "tty": {
+    "stdin": false,
+    "stdout": false,
+    "stderr": false
+  },
+  "env": {},
+  "clock": "2026-10-27T09:00:00+11:00"
+}

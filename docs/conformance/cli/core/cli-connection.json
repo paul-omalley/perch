@@ -1,0 +1,366 @@
+{
+  "id": "cli-connection",
+  "kind": "cli",
+  "area": "core",
+  "description": "Perch not running is exit 3; an old Perch speaks v1 for the old forms only; a newer API is exit 7",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "a dead network",
+      "argv": [
+        "focus-dim",
+        "on"
+      ],
+      "expect": {
+        "exit": 3,
+        "stderr": "$contains:Perch did not answer",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "error": "unreachable"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ping fails",
+      "argv": [
+        "ping"
+      ],
+      "expect": {
+        "exit": 3,
+        "stderr": "$contains:did not answer",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "error": "unreachable"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "ping",
+      "argv": [
+        "ping"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^Perch is running \\(.*\"apiVersion\":\"2.0\"",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch, old form",
+      "argv": [
+        "focus-dim",
+        "toggle"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "Focus Dim on\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v1/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "message": "Focus Dim on"
+              }
+            },
+            "body": {
+              "command": "focus-dim.toggle"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch, an old error is exit 2 for a 400",
+      "argv": [
+        "action",
+        "nope"
+      ],
+      "expect": {
+        "exit": 2,
+        "stderr": "$contains:Unknown action",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v1/command",
+            "reply": {
+              "status": 400,
+              "body": {
+                "ok": false,
+                "error": "Unknown action \"nope\"."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch, a 500 is exit 1",
+      "argv": [
+        "action",
+        "snapLeft"
+      ],
+      "expect": {
+        "exit": 1,
+        "stderr": "$contains:broke",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v1/command",
+            "reply": {
+              "status": 500,
+              "body": {
+                "ok": false,
+                "error": "It broke."
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch, state",
+      "argv": [
+        "state"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$contains:\"app\"",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v1/state",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch, a new command",
+      "argv": [
+        "job",
+        "list"
+      ],
+      "expect": {
+        "exit": 7,
+        "stderr": "$regex:older than the perch tool.*\nhint: Update Perch",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a newer API",
+      "argv": [
+        "job",
+        "list"
+      ],
+      "expect": {
+        "exit": 7,
+        "stderr": "$contains:Update the perch tool",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "9",
+                "platform": "mac",
+                "apiVersion": "3.0"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a newer minor is fine",
+      "argv": [
+        "job",
+        "list"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "(none)\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "9",
+                "platform": "mac",
+                "apiVersion": "2.7"
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/jobs",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": []
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the token is refused",
+      "argv": [
+        "state"
+      ],
+      "expect": {
+        "exit": 4,
+        "stderr": "$contains:Not authorised",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/state",
+            "reply": {
+              "status": 401,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unauthorized",
+                  "message": "Missing or wrong token."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

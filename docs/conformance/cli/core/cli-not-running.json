@@ -1,0 +1,49 @@
+{
+  "id": "cli-not-running",
+  "kind": "cli",
+  "area": "core",
+  "description": "No automation.json (or a stale one) is exit 3 with a hint, without touching the network",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "missing",
+      "argv": [
+        "focus-dim",
+        "on"
+      ],
+      "expect": {
+        "exit": 3,
+        "stderr": "$regex:(?s)^perch: Perch is not running.*\nhint: Start Perch",
+        "calls": []
+      }
+    },
+    {
+      "name": "version still works",
+      "argv": [
+        "version"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "perch 2.8.8 (api 2.0), Perch is not running\n",
+        "calls": []
+      }
+    },
+    {
+      "name": "version --json",
+      "argv": [
+        "version",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)\"tool\".*\"apiVersion\" : \"2.0\"",
+        "calls": []
+      }
+    }
+  ],
+  "hostPatch": {
+    "discovery": {
+      "state": "missing"
+    }
+  }
+}

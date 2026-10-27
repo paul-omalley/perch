@@ -78,8 +78,12 @@ extension Automation {
         guard automationEnabled else { return .refused("Automation is switched off in Perch's settings (Automation, Allow automation).") }
         guard let safety = safety(of: invocation.command) else { return .refused("Perch does not know the command \"\(invocation.command)\".") }
         if let problem = problem(with: invocation) { return .refused(problem) }
-        if safety == .safe || linksMayRunAnything || confirmed { return .allowed }
-        return .needsConfirmation
+        let switches = AutomationSwitches(enabled: automationEnabled, links: true, linksAny: linksMayRunAnything)
+        switch TierPolicy.decide(tier: safety, channel: .shortcut, switches: switches, confirm: confirmed) {
+        case .allowed: return .allowed
+        case .needsConfirmation: return .needsConfirmation
+        case .denied(let failure): return .refused(failure.message)
+        }
     }
 
     /// The state as a short paragraph, for the "Get Perch state" action.

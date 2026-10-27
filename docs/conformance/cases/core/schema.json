@@ -1,0 +1,87 @@
+{
+  "id": "schema",
+  "kind": "router",
+  "area": "core",
+  "description": "/v2/schema/{name} serves the contract's JSON Schemas",
+  "host": "default",
+  "steps": [
+    {
+      "name": "envelope",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/envelope"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "$id": "envelope.schema.json",
+            "title": "$string"
+          }
+        }
+      }
+    },
+    {
+      "name": "job",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/job"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "$id": "job.schema.json"
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "schema"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "no path tricks",
+      "request": {
+        "method": "GET",
+        "path": "/v2/schema/..%2Fhosts%2Fdefault"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

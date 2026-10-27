@@ -1,0 +1,76 @@
+{
+  "id": "tier-links-any",
+  "kind": "router",
+  "area": "core",
+  "description": "With Let links run any command, links run guarded but still not destructive",
+  "host": "default",
+  "steps": [
+    {
+      "name": "guarded from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/guarded",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "ran": "guarded"
+          }
+        }
+      }
+    },
+    {
+      "name": "destructive from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive?confirm=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "destructive from a shortcut",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/destructive?confirm=true",
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ],
+  "hostPatch": {
+    "switches": {
+      "linksAny": true
+    }
+  }
+}

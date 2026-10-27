@@ -1,0 +1,164 @@
+{
+  "id": "job-wait",
+  "kind": "router",
+  "area": "core",
+  "description": "wait returns at once for a finished job, and with timedOut when nothing changes; since waits for a change",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    },
+    {
+      "name": "nothing changes",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=0"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "accepted"
+          },
+          "meta": {
+            "timedOut": true
+          }
+        }
+      }
+    },
+    {
+      "name": "progress",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "progress",
+          "step": 1,
+          "of": 3
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "since an older update returns now",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=5&since=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "updateSeq": 2,
+            "state": "running"
+          },
+          "meta": {
+            "timedOut": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "since the latest times out",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=0&since=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "timedOut": true
+          }
+        }
+      }
+    },
+    {
+      "name": "finish",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "finish"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "finished returns at once",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=30&since=99"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "state": "succeeded"
+          },
+          "meta": {
+            "timedOut": "$absent"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad timeout",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_00000000000000000000000000000001/wait?timeout=soon"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "unknown job",
+      "request": {
+        "method": "GET",
+        "path": "/v2/jobs/j_nope/wait?timeout=0"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

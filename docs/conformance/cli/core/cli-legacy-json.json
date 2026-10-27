@@ -1,0 +1,438 @@
+{
+  "id": "cli-legacy-json",
+  "kind": "cli",
+  "area": "core",
+  "description": "--json on the old forms keeps the v1 shape; --envelope or a v2-only flag gives the envelope",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "ok",
+      "argv": [
+        "set",
+        "scroll.direction",
+        "natural",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:\"ok\" : true",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "scroll.direction set to natural",
+                  "value": "natural",
+                  "state": {
+                    "app": "Perch"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the shape",
+      "argv": [
+        "set",
+        "scroll.direction",
+        "natural",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)\"message\" : \"scroll.direction set to natural\".*\"state\"",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "scroll.direction set to natural",
+                  "value": "natural",
+                  "state": {
+                    "app": "Perch"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an error has ok false, a text and a code",
+      "argv": [
+        "set",
+        "focus-dim.strength",
+        "3",
+        "--json"
+      ],
+      "expect": {
+        "exit": 5,
+        "stdout": "$regex:(?s)\"code\" : \"validation-failed\".*\"ok\" : false",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 422,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "validation-failed",
+                  "message": "focus-dim.strength is a number from 0.1 to 0.95."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "envelope on request",
+      "argv": [
+        "focus-dim",
+        "on",
+        "--envelope"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)\"meta\".*\"ok\" : true",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/command",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "message": "Focus Dim on"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "state --json is the v1 state without the additions",
+      "argv": [
+        "state",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)^\\{.*\"app\" : \"Perch\"",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/state",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "app": "Perch",
+                  "version": "2.8.8",
+                  "apiVersion": "2.0",
+                  "revision": "x-1",
+                  "jobs": {
+                    "active": 0
+                  },
+                  "features": {}
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "commands --json is the bare array",
+      "argv": [
+        "commands",
+        "--json"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:^\\[\\s*\\{",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/commands",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "mirror.on",
+                      "title": "Mirror on",
+                      "tier": "safe",
+                      "summary": "Turn Mirror on",
+                      "args": []
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "commands, as text",
+      "argv": [
+        "commands"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "mirror.on              Turn Mirror on\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/commands",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "mirror.on",
+                      "title": "Mirror on",
+                      "tier": "safe",
+                      "summary": "Turn Mirror on",
+                      "args": []
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "commands marks guarded",
+      "argv": [
+        "commands"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "action.run             [guarded] Run any action\n",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/commands",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "action.run",
+                      "title": "Run",
+                      "tier": "guarded",
+                      "summary": "Run any action",
+                      "args": []
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

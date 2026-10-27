@@ -1,0 +1,265 @@
+{
+  "id": "events-replay",
+  "kind": "router",
+  "area": "core",
+  "description": "The stream begins with stream.hello; since replays what is still in the ring",
+  "host": "default",
+  "steps": [
+    {
+      "name": "publish one",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "device.connected",
+          "data": {
+            "device": {
+              "id": "mxMaster3S",
+              "name": "MX Master 3S"
+            }
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "id": 2,
+            "type": "device.connected",
+            "data": {
+              "device": {
+                "id": "mxMaster3S"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "publish another",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/publish",
+        "body": {
+          "type": "feature.changed",
+          "data": {
+            "feature": "focusDim",
+            "on": true
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a new client sees only the hello",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events"
+      },
+      "expect": {
+        "status": 200,
+        "headers": {
+          "Content-Type": "text/event-stream; charset=utf-8"
+        },
+        "body": {
+          "stream": [
+            {
+              "id": 3,
+              "type": "stream.hello",
+              "data": {
+                "apiVersion": "2.0",
+                "epoch": "c41e9a02",
+                "lastId": 3,
+                "revision": "c41e9a02-41"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "since 2 replays the second",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 3,
+              "type": "feature.changed",
+              "data": {
+                "feature": "focusDim",
+                "on": true
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "since 1 replays both",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Last-Event-ID works too",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events",
+        "headers": {
+          "Last-Event-ID": "2"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "since from a previous run",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=99"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "type": "stream.lost",
+              "data": {
+                "reason": "restarted"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a filter",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1&types=device.*"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 2,
+              "type": "device.connected"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an exact type",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1&types=feature.changed"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "id": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a bad since",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=abc"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "a bad heartbeat",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?heartbeat=1"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "member": "heartbeat"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}

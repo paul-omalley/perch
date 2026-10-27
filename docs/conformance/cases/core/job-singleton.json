@@ -1,0 +1,93 @@
+{
+  "id": "job-singleton",
+  "kind": "router",
+  "area": "core",
+  "description": "A singleton job kind allows one at a time; the second is busy with the id of the first",
+  "host": "default",
+  "steps": [
+    {
+      "name": "first",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "workspace.run",
+          "singleton": true
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    },
+    {
+      "name": "second is busy",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "workspace.run",
+          "singleton": true
+        }
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "busy",
+            "message": "$string",
+            "details": {
+              "jobId": "j_00000000000000000000000000000001"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "another kind is fine",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "macro.run",
+          "singleton": true
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    },
+    {
+      "name": "finish the first",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "finish"
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "now it is free",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "workspace.run",
+          "singleton": true
+        }
+      },
+      "expect": {
+        "status": 202
+      }
+    }
+  ]
+}

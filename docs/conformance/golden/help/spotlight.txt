@@ -1,0 +1,23 @@
+perch spotlight: Shine a spotlight on the pointer on a double tap
+
+Usage:
+  perch spotlight <command> [options]
+
+Find my pointer: shine a spotlight on the pointer on a double tap. Verbs: on,
+off, toggle.
+
+Commands:
+  on        Find my pointer on
+  off       Find my pointer off
+  toggle    Find my pointer on or off
+  show      Shine the spotlight on the pointer now
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

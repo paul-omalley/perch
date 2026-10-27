@@ -1,0 +1,305 @@
+{
+  "id": "cli-doctor-live",
+  "kind": "cli",
+  "area": "core",
+  "description": "doctor merges the server's checks",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "healthy",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 0,
+        "stdout": "$regex:(?s)pass +connect.discovery.*pass +connect.ping.*pass +version.api.*pass +connect.token.*pass +perm.accessibility.*\n\n7 passed, 0 warnings, 0 failed, 0 skipped",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": true,
+                  "checks": [
+                    {
+                      "id": "perm.accessibility",
+                      "status": "pass",
+                      "title": "Accessibility",
+                      "origin": "server"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a failure is exit 1, with the fix",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "$regex:(?s)fail +perm.accessibility.*fix: Allow Perch in Privacy",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": false,
+                  "checks": [
+                    {
+                      "id": "perm.accessibility",
+                      "status": "fail",
+                      "title": "Accessibility",
+                      "message": "Perch cannot move windows.",
+                      "origin": "server",
+                      "remediation": {
+                        "hint": "Allow Perch in Privacy and Security, Accessibility.",
+                        "openPane": "macos:Privacy_Accessibility"
+                      }
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a warning is exit 0",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": true,
+                  "checks": [
+                    {
+                      "id": "perm.screenRecording",
+                      "status": "warn",
+                      "title": "Screen Recording",
+                      "origin": "server"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "--strict makes it exit 1",
+      "argv": [
+        "doctor",
+        "--strict"
+      ],
+      "expect": {
+        "exit": 1,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "healthy": true,
+                  "checks": [
+                    {
+                      "id": "perm.screenRecording",
+                      "status": "warn",
+                      "title": "Screen Recording",
+                      "origin": "server"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a refused token",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "$contains:fail  connect.token",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/doctor",
+            "reply": {
+              "status": 401,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "unauthorized",
+                  "message": "Missing or wrong token."
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "an old Perch",
+      "argv": [
+        "doctor"
+      ],
+      "expect": {
+        "exit": 1,
+        "stdout": "$regex:(?s)fail +version.api.*older than the perch tool",
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "1.14.0",
+                "platform": "mac"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

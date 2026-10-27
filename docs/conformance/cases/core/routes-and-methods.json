@@ -1,0 +1,88 @@
+{
+  "id": "routes-and-methods",
+  "kind": "router",
+  "area": "core",
+  "description": "Unknown routes are 404 not-found; a known path with the wrong method is 405 with Allow",
+  "host": "default",
+  "steps": [
+    {
+      "name": "no such route",
+      "request": {
+        "method": "GET",
+        "path": "/v2/nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "route"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong method",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/state"
+      },
+      "expect": {
+        "status": 405,
+        "headers": {
+          "Allow": "GET"
+        },
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "method",
+              "allow": [
+                "GET"
+              ]
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong method on a parameter route",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/jobs/j_1"
+      },
+      "expect": {
+        "status": 405,
+        "headers": {
+          "Allow": "GET"
+        }
+      }
+    },
+    {
+      "name": "POST where GET is the only verb",
+      "request": {
+        "method": "POST",
+        "path": "/v2/events"
+      },
+      "expect": {
+        "status": 405
+      }
+    }
+  ]
+}

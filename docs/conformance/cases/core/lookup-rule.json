@@ -1,0 +1,277 @@
+{
+  "id": "lookup-rule",
+  "kind": "router",
+  "area": "core",
+  "description": "One lookup rule: exact id, exact name, unique prefix; ambiguous lists candidates; fuzzy and exact options",
+  "host": "default",
+  "steps": [
+    {
+      "name": "by id (any case)",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/3f2a9c7e-5b1d-4c8a-9e02-7d6b1a4f8c33"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "Morning setup"
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "by exact name, any case",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/evening"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "Evening"
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "by exact name with spaces trimmed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/%20Evening%20"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "by a unique prefix",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Even"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "Evening"
+          },
+          "meta": {
+            "matched": "prefix"
+          }
+        }
+      }
+    },
+    {
+      "name": "a prefix that fits two is ambiguous",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Mor"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "message": "$string",
+            "details": {
+              "kind": "workspace",
+              "ref": "Mor",
+              "candidates": [
+                {
+                  "id": "3F2A9C7E-5B1D-4C8A-9E02-7D6B1A4F8C33",
+                  "name": "Morning setup"
+                },
+                {
+                  "id": "9B1C0D55-77A1-4E6B-8F20-1C3E5A7B9D11",
+                  "name": "Mornings, quiet"
+                }
+              ]
+            },
+            "hint": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "two items with the same name are ambiguous",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/twin"
+      },
+      "expect": {
+        "status": 409,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "ambiguous",
+            "message": "$string",
+            "details": {
+              "candidates": "$any"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "the id of one of them still works",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/5E5E5E5E-0000-4000-8000-000000000002"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "twin"
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "nothing matches",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Nothing"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "details": {
+              "kind": "workspace",
+              "ref": "Nothing"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "contains is not enough",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/focus"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string",
+            "hint": "$contains:--fuzzy"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "with fuzzy, contains works",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/focus?fuzzy=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "Deep focus"
+          },
+          "meta": {
+            "matched": "contains"
+          }
+        }
+      }
+    },
+    {
+      "name": "with exact, a prefix does not",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Even?exact=true"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "with exact, the whole name does",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Evening?exact=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "a percent-encoded name",
+      "request": {
+        "method": "GET",
+        "path": "/v2/_test/ref/workspace/Deep%20focus"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "name": "Deep focus"
+          }
+        }
+      }
+    }
+  ]
+}

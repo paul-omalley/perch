@@ -1,0 +1,84 @@
+{
+  "id": "events-from-jobs",
+  "kind": "router",
+  "area": "core",
+  "description": "A job's changes are events too",
+  "host": "default",
+  "steps": [
+    {
+      "name": "accept",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs",
+        "body": {
+          "kind": "test.job"
+        }
+      },
+      "expect": {
+        "status": 202,
+        "events": [
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "state": "accepted"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "progress",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "progress",
+          "step": 1,
+          "of": 2,
+          "label": "A"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "state": "running",
+                "progress": {
+                  "step": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "finish",
+      "request": {
+        "method": "POST",
+        "path": "/v2/_test/jobs/j_00000000000000000000000000000001/drive",
+        "body": {
+          "op": "finish"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "events": [
+          {
+            "type": "job.updated",
+            "data": {
+              "job": {
+                "state": "succeeded"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

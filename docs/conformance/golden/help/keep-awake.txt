@@ -1,0 +1,21 @@
+perch keep-awake: Stop the Mac sleeping
+
+Usage:
+  perch keep-awake <command> [options]
+
+Keep Awake: stop the mac sleeping. Verbs: on, off, toggle.
+
+Commands:
+  on        Keep Awake on
+  off       Keep Awake off
+  toggle    Keep Awake on or off
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "export-file.schema.json",
+  "title": "Perch export file",
+  "description": "One format for every exportable resource. See docs/cli-api-v2.md section 10. Items are tolerant: unknown members are kept and never an error.",
+  "type": "object",
+  "required": ["format", "version", "kind", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "format": { "const": "perch.export" },
+    "version": { "const": 1 },
+    "kind": { "enum": ["workspaces", "macros", "settings", "bindings", "profiles", "keyboard-macros", "home-quick-actions"] },
+    "exportedAt": { "type": "string", "format": "date-time" },
+    "source": { "type": "object", "properties": { "app": { "type": "string" }, "version": { "type": "string" }, "platform": { "enum": ["mac", "windows"] }, "apiVersion": { "type": "string" } } },
+    "redacted": { "type": "boolean", "description": "True unless the export was made with includeSensitive." },
+    "containsSensitive": { "type": "boolean", "description": "True when items hold content a person may not want shared: macro text steps, launch targets, shell commands, typeText, workspace titleContains." },
+    "items": { "type": "array" }
+  },
+  "allOf": [
+    { "if": { "properties": { "kind": { "const": "workspaces" } } }, "then": { "properties": { "items": { "items": { "$ref": "resources.schema.json#/$defs/workspace" } } } } },
+    { "if": { "properties": { "kind": { "const": "macros" } } }, "then": { "properties": { "items": { "items": { "$ref": "resources.schema.json#/$defs/macro" } } } } },
+    { "if": { "properties": { "kind": { "const": "bindings" } } }, "then": { "properties": { "items": { "items": { "$ref": "resources.schema.json#/$defs/binding" } } } } },
+    { "if": { "properties": { "kind": { "const": "settings" } } }, "then": { "properties": { "items": { "items": { "type": "object", "required": ["key", "value"], "properties": { "key": { "type": "string" }, "value": {}, "scope": { "$ref": "setting-descriptor.schema.json#/$defs/scopeValue" } } } } } } }
+  ],
+  "$defs": {
+    "redactionMarker": {
+      "description": "A redacted field is set to null in the item and named in the item's _redacted array, for example {\"type\":\"text\",\"text\":null,\"_redacted\":[\"text\"]}.",
+      "type": "array", "items": { "type": "string" }
+    }
+  }
+}

@@ -23,7 +23,7 @@ final class AutomationExecutor {
             return
         }
         if let problem = Automation.problem(with: invocation) { flash(problem); return }
-        switch run(invocation) {
+        switch AutomationV2.bridge?.runLocal(invocation, source: "link") ?? run(invocation) {
         case .success(let reply): flash(reply.message)
         case .failure(let error): flash(error.message)
         }
@@ -33,7 +33,7 @@ final class AutomationExecutor {
 
     func run(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
         let parts = inv.command.split(separator: ".", maxSplits: 1).map(String.init)
-        guard parts.count == 2 else { return .failure(AutomationError("Unknown command \"\(inv.command)\".")) }
+        guard parts.count == 2 else { return .failure(AutomationError("Unknown command \"\(inv.command)\".", kind: .notFound)) }
         let (feature, verb) = (parts[0], parts[1])
         switch feature {
         case "keep-awake": return keepAwake(verb, inv)
@@ -62,18 +62,25 @@ final class AutomationExecutor {
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
         case "action":
-            if let problem = engine.runCatalogAction(id: inv.string("id") ?? "") { return .failure(AutomationError(problem)) }
+            if let problem = engine.runCatalogAction(id: inv.string("id") ?? "") { return .failure(AutomationError(problem, kind: Self.kind(ofProblem: problem))) }
             return .success(AutomationReply("Ran \(ActionCatalog.entry(inv.string("id") ?? "")?.title ?? "the action")"))
         case "macro":
-            if let problem = engine.runMacro(named: inv.string("id") ?? "") { return .failure(AutomationError(problem)) }
+            if let problem = engine.runMacro(named: inv.string("id") ?? "") { return .failure(AutomationError(problem, kind: Self.kind(ofProblem: problem))) }
             return .success(AutomationReply("Started the macro \(inv.string("id") ?? "")"))
-        default: return .failure(AutomationError("Unknown command \"\(inv.command)\"."))
+        default: return .failure(AutomationError("Unknown command \"\(inv.command)\".", kind: .notFound))
         }
+    }
+
+    /// What kind of mistake an engine's reason in words is, so /v1 can say 400 and /v2 can say which code.
+    private static func kind(ofProblem text: String) -> AutomationError.Kind {
+        if text.hasPrefix("Unknown action") || text.hasPrefix("There is no macro") { return .notFound }
+        if text.contains("is paused") { return .busy }
+        return .invalid
     }
 
     private func toggle(_ name: String, _ verb: String, isOn: Bool, on: () -> Void, off: () -> Void) -> Result<AutomationReply, AutomationError> {
         let want: Bool
-        switch verb { case "on": want = true; case "off": want = false; case "toggle": want = !isOn; default: return .failure(AutomationError("Unknown command.")) }
+        switch verb { case "on": want = true; case "off": want = false; case "toggle": want = !isOn; default: return .failure(AutomationError("Unknown command.", kind: .notFound)) }
         if want == isOn { return .success(AutomationReply("\(name) is already \(want ? "on" : "off")")) }
         want ? on() : off()
         return .success(AutomationReply("\(name) \(want ? "on" : "off")"))
@@ -87,7 +94,7 @@ final class AutomationExecutor {
             mode == .zoom ? service.toggleZoom() : service.toggleDraw()
             return .success(AutomationReply(service.isSessionShowing ? "\(name) shown" : "\(name) ended"))
         }
-        if let problem = service.problem() { return .failure(AutomationError(problem)) }
+        if let problem = service.problem() { return .failure(AutomationError(problem, kind: .permission)) }
         mode == .zoom ? service.toggleZoom() : service.toggleDraw()
         return .success(AutomationReply("\(name) shown"))
     }
@@ -109,12 +116,12 @@ final class AutomationExecutor {
         case "on":
             let before = service.count
             let text = service.pinFront()
-            return service.count > before || text.contains("already pinned") ? .success(AutomationReply(text)) : .failure(AutomationError(text))
+            return service.count > before || text.contains("already pinned") ? .success(AutomationReply(text)) : .failure(AutomationError(text, kind: .invalid))
         case "toggle":
             let before = service.count
             let text = service.toggleFront()
-            return service.count != before ? .success(AutomationReply(text)) : .failure(AutomationError(text))
-        default: return .failure(AutomationError("Unknown command."))
+            return service.count != before ? .success(AutomationReply(text)) : .failure(AutomationError(text, kind: .invalid))
+        default: return .failure(AutomationError("Unknown command.", kind: .notFound))
         }
     }
 
@@ -123,8 +130,8 @@ final class AutomationExecutor {
         switch WorkspaceNames.find(inv.string("id") ?? inv.string("name") ?? "", in: store.config.workspaces) {
         case .failure(let e): return .failure(e)
         case .success(let workspace):
-            if WorkspaceService.shared.isRunning { return .failure(AutomationError("A workspace is already running.")) }
-            guard Permissions.accessibility else { return .failure(AutomationError("Workspaces needs Accessibility permission to move windows.")) }
+            if WorkspaceService.shared.isRunning { return .failure(AutomationError("A workspace is already running.", kind: .busy)) }
+            guard Permissions.accessibility else { return .failure(AutomationError("Workspaces needs Accessibility permission to move windows.", kind: .permission, details: ["permission": "accessibility", "pane": "macos:Privacy_Accessibility"])) }
             WorkspaceService.shared.run(workspace)
             return .success(AutomationReply("Running \(workspace.name)"))
         }
@@ -144,20 +151,20 @@ final class AutomationExecutor {
                 return .success(AutomationReply("Keep Awake on for \(KeepAwakeSettings.title(minutes: Int(minutes)))"))
             }
             if let text = inv.string("until") {
-                guard let date = KeepAwakeSchedules.parseTime(text), service.turnOn(until: date) else { return .failure(AutomationError("\"\(text)\" is not a time Perch understands.")) }
+                guard let date = KeepAwakeSchedules.parseTime(text), service.turnOn(until: date) else { return .failure(AutomationError("\"\(text)\" is not a time Perch understands.", kind: .validation)) }
                 return .success(AutomationReply("Keep Awake on until \(date.formatted(date: .omitted, time: .shortened))"))
             }
             if let name = inv.string("app") {
                 let apps = KeepAwakeService.openApps()
                 guard let app = apps.first(where: { ($0.localizedName ?? "").lowercased() == name.lowercased() }) ?? apps.first(where: { ($0.localizedName ?? "").lowercased().contains(name.lowercased()) }) else {
-                    return .failure(AutomationError("There is no open app called \"\(name)\"."))
+                    return .failure(AutomationError("There is no open app called \"\(name)\".", kind: .notFound))
                 }
                 service.turnOn(whileOpen: app)
                 return .success(AutomationReply("Keep Awake on while \(app.localizedName ?? name) is open"))
             }
             service.turnOn()
             return .success(AutomationReply("Keep Awake on"))
-        default: return .failure(AutomationError("Unknown command."))
+        default: return .failure(AutomationError("Unknown command.", kind: .notFound))
         }
     }
 
@@ -166,15 +173,16 @@ final class AutomationExecutor {
         case "pause": engine.enabled = false
         case "resume": engine.enabled = true
         case "toggle": engine.enabled.toggle()
-        default: return .failure(AutomationError("Unknown command."))
+        default: return .failure(AutomationError("Unknown command.", kind: .notFound))
         }
         return .success(AutomationReply(engine.enabled ? "Perch resumed" : "Perch paused"))
     }
 
     // MARK: Settings
 
-    func value(of key: String) -> JSONValue? {
-        let c = store.config
+    func value(of key: String) -> JSONValue? { value(of: key, in: store.config) }
+
+    func value(of key: String, in c: AppConfig) -> JSONValue? {
         switch key {
         case "scroll.direction":
             switch c.sharedWheel.scrollDirection { case .natural?: return .string("natural"); case .traditional?: return .string("traditional"); default: return .string("system") }
@@ -192,12 +200,12 @@ final class AutomationExecutor {
     }
 
     private func getSetting(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
-        guard let key = inv.string("key"), let v = value(of: key) else { return .failure(AutomationError("Unknown setting.")) }
+        guard let key = inv.string("key"), let v = value(of: key) else { return .failure(AutomationError("Unknown setting.", kind: .notFound)) }
         return .success(AutomationReply("\(key) is \(text(v))", value: v))
     }
 
     private func setSetting(_ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
-        guard let key = inv.string("key"), let raw = inv.args["value"] else { return .failure(AutomationError("setting.set needs a key and a value.")) }
+        guard let key = inv.string("key"), let raw = inv.args["value"] else { return .failure(AutomationError("setting.set needs a key and a value.", kind: .invalid)) }
         let checked: JSONValue
         switch Automation.checkedSetting(key: key, value: raw) { case .success(let v): checked = v; case .failure(let e): return .failure(e) }
         func bool() -> Bool { if case .bool(let b) = checked { return b }; return false }
@@ -216,7 +224,7 @@ final class AutomationExecutor {
         case "keystrokes.sound": store.config.keystrokes.soundEnabled = bool()
         case "keystrokes.volume": store.config.keystrokes.soundVolume = number()
         case "keystrokes.returnBell": store.config.keystrokes.returnBell = bool()
-        default: return .failure(AutomationError("Unknown setting \"\(key)\"."))
+        default: return .failure(AutomationError("Unknown setting \"\(key)\".", kind: .notFound))
         }
         return .success(AutomationReply("\(key) set to \(text(checked))", value: checked))
     }

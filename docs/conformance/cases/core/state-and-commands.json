@@ -1,0 +1,104 @@
+{
+  "id": "state-and-commands",
+  "kind": "router",
+  "area": "core",
+  "description": "/v2/state adds to the v1 state; /v2/commands has typed descriptors",
+  "host": "default",
+  "steps": [
+    {
+      "name": "state",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "app": "Perch",
+            "version": "2.8.8",
+            "platform": "mac",
+            "paused": false,
+            "features": {
+              "keepAwake": {
+                "on": false
+              }
+            },
+            "settings": {
+              "scroll.direction": "natural"
+            },
+            "apiVersion": "2.0",
+            "revision": "c41e9a02-41",
+            "jobs": {
+              "active": 0
+            },
+            "workspace": {
+              "running": false
+            },
+            "macros": {
+              "running": []
+            },
+            "breakTimer": {
+              "on": false
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "commands",
+      "request": {
+        "method": "GET",
+        "path": "/v2/commands"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "keep-awake.on",
+                "tier": "safe",
+                "args": [
+                  {
+                    "name": "minutes",
+                    "type": "number",
+                    "required": false,
+                    "min": 1,
+                    "max": 10080
+                  },
+                  {
+                    "name": "until",
+                    "type": "string"
+                  },
+                  {
+                    "name": "app",
+                    "type": "string"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the guarded three",
+      "request": {
+        "method": "GET",
+        "path": "/v2/commands"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "items": [
+              "$prefix"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

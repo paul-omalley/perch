@@ -1,0 +1,85 @@
+{
+  "id": "doctor-failures",
+  "kind": "router",
+  "area": "core",
+  "description": "A missing permission fails with a remediation; a risky switch warns",
+  "host": "default",
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "healthy": false,
+            "summary": {
+              "fail": 2,
+              "warn": 2
+            },
+            "checks": [
+              "$prefix",
+              {
+                "id": "automation.switches",
+                "status": "warn",
+                "message": "$contains:Let links run any command"
+              },
+              {
+                "id": "perm.accessibility",
+                "status": "fail",
+                "remediation": {
+                  "openPane": "macos:Privacy_Accessibility"
+                }
+              },
+              {
+                "id": "perm.inputMonitoring",
+                "status": "pass"
+              },
+              {
+                "id": "perm.screenRecording",
+                "status": "warn"
+              },
+              {
+                "id": "win.elevation",
+                "status": "skip"
+              },
+              {
+                "id": "win.logiOptions",
+                "status": "skip"
+              },
+              {
+                "id": "win.mouseAssistant",
+                "status": "skip"
+              },
+              {
+                "id": "config.valid",
+                "status": "fail",
+                "message": "config.json is not valid JSON.",
+                "remediation": {
+                  "hint": "$string"
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "platforms": [
+    "mac"
+  ],
+  "hostPatch": {
+    "switches": {
+      "linksAny": true
+    },
+    "permissions": {
+      "accessibility": "denied"
+    },
+    "configProblems": [
+      "config.json is not valid JSON."
+    ]
+  }
+}

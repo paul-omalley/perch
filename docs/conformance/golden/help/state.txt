@@ -1,0 +1,25 @@
+perch state: Show what Perch is doing now
+
+Usage:
+  perch state [options]
+
+Prints the state of every feature Perch can switch (Keep Awake, Focus Dim,
+Mirror and the rest), the pause, and the settings automation can reach, as JSON.
+With --json it prints the same shape the Stream Deck plugin reads.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch state
+      The whole state as JSON
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

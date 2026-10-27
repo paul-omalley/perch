@@ -1,0 +1,23 @@
+perch job: Look at and control background jobs
+
+Usage:
+  perch job <command> [options]
+
+Jobs are things Perch does in the background (running a workspace, restoring a
+backup). Commands that start one print its id; use these to follow it.
+
+Commands:
+  list      List jobs
+  show      Show one job
+  wait      Wait for a job to finish
+  cancel    Ask a job to stop
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

@@ -1,0 +1,2094 @@
+[
+  {
+    "path": [
+      "help"
+    ],
+    "summary": "Show help for a command or a topic",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Shows the help for a command (perch help workspace run) or a topic: ids, tiers, jobs, json, exit-codes, automation, settings. Every command also takes --help.",
+    "positionals": [
+      {
+        "name": "topic",
+        "type": "string",
+        "required": false,
+        "variadic": true,
+        "description": "A command path or a topic"
+      }
+    ],
+    "output": {
+      "kind": "raw"
+    },
+    "examples": [
+      {
+        "command": "perch help exit-codes",
+        "description": "Print the exit code table"
+      },
+      {
+        "command": "perch help focus-dim toggle",
+        "description": "Help for one command"
+      }
+    ]
+  },
+  {
+    "path": [
+      "state"
+    ],
+    "summary": "Show what Perch is doing now",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Prints the state of every feature Perch can switch (Keep Awake, Focus Dim, Mirror and the rest), the pause, and the settings automation can reach, as JSON. With --json it prints the same shape the Stream Deck plugin reads.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/state"
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "raw"
+    },
+    "examples": [
+      {
+        "command": "perch state",
+        "description": "The whole state as JSON"
+      }
+    ]
+  },
+  {
+    "path": [
+      "commands"
+    ],
+    "summary": "List the commands that run on Perch",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Lists the legacy RPC commands (the ones behind perch keep-awake on, perch action and so on) with their tier and summary.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/commands"
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "columns": [
+        {
+          "header": "ID",
+          "path": "id",
+          "width": 22
+        },
+        {
+          "header": "TIER",
+          "path": "tier",
+          "width": 11
+        },
+        {
+          "header": "SUMMARY",
+          "path": "summary"
+        }
+      ],
+      "quietPath": "id"
+    }
+  },
+  {
+    "path": [
+      "ping"
+    ],
+    "summary": "Check that Perch is running",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Asks the running Perch who it is, without a token. Prints the app, version and platform.",
+    "legacyJson": true,
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      3
+    ]
+  },
+  {
+    "path": [
+      "version"
+    ],
+    "summary": "Show the tool and app versions",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Prints the version of this tool and of the running Perch (or says Perch is not running; the exit code is 0 either way).",
+    "output": {
+      "kind": "raw"
+    }
+  },
+  {
+    "path": [
+      "doctor"
+    ],
+    "summary": "Check the connection, versions and permissions",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Runs checks on this side (the discovery file, the process, the token, the versions) and on Perch's side (automation switches, macOS permissions, the config file), and says what to do about anything wrong. It never asks for a permission and never changes anything.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/doctor"
+    },
+    "options": [
+      {
+        "name": "strict",
+        "type": "bool",
+        "description": "Count warnings as failures"
+      }
+    ],
+    "output": {
+      "kind": "raw"
+    },
+    "exitCodes": [
+      1,
+      3
+    ],
+    "examples": [
+      {
+        "command": "perch doctor",
+        "description": "Check everything"
+      },
+      {
+        "command": "perch doctor --json",
+        "description": "The checks as JSON"
+      }
+    ]
+  },
+  {
+    "path": [
+      "capabilities"
+    ],
+    "summary": "Show what this Perch can do",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Lists the feature areas, named features and limits of the running Perch, with the reason for anything that is not available on this platform or build.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/capabilities"
+    },
+    "output": {
+      "kind": "raw"
+    }
+  },
+  {
+    "path": [
+      "schema"
+    ],
+    "summary": "Print the command tree as JSON",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Prints every command, option and tier this tool knows as one JSON document, for editors, completion and scripts. It does not need Perch to be running.",
+    "output": {
+      "kind": "raw"
+    }
+  },
+  {
+    "path": [
+      "completion"
+    ],
+    "summary": "Print a shell completion script",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Prints a completion script for the shell, made from the same table as the help. Load it with: source <(perch completion bash).",
+    "positionals": [
+      {
+        "name": "shell",
+        "type": "enum",
+        "enum": [
+          "bash",
+          "zsh",
+          "fish"
+        ],
+        "description": "The shell"
+      }
+    ],
+    "output": {
+      "kind": "raw"
+    },
+    "examples": [
+      {
+        "command": "source <(perch completion zsh)",
+        "description": "Complete perch in this zsh"
+      }
+    ]
+  },
+  {
+    "path": [
+      "events"
+    ],
+    "summary": "Watch what happens in Perch",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Follows the event stream and prints one line per event: features switching, jobs updating, devices coming and going, settings changing. With --json it prints one event object per line. Press Ctrl-C to stop, or give --timeout. If the connection drops it reconnects up to 5 times from the last event it saw.",
+    "request": {
+      "method": "GET",
+      "route": "/v2/events"
+    },
+    "options": [
+      {
+        "name": "filter",
+        "type": "string",
+        "description": "Only these event types, for example job.updated,device.*"
+      },
+      {
+        "name": "since",
+        "type": "int",
+        "min": 0,
+        "description": "Replay events after this id"
+      },
+      {
+        "name": "count",
+        "type": "int",
+        "min": 1,
+        "description": "Stop after this many events"
+      }
+    ],
+    "output": {
+      "kind": "stream"
+    },
+    "exitCodes": [
+      3,
+      9
+    ],
+    "examples": [
+      {
+        "command": "perch events --filter feature.changed",
+        "description": "Watch features switch"
+      },
+      {
+        "command": "perch events --json --count 5",
+        "description": "Five events as JSON lines"
+      }
+    ]
+  },
+  {
+    "path": [
+      "job"
+    ],
+    "summary": "Look at and control background jobs",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Jobs are things Perch does in the background (running a workspace, restoring a backup). Commands that start one print its id; use these to follow it."
+  },
+  {
+    "path": [
+      "job",
+      "list"
+    ],
+    "summary": "List jobs",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "GET",
+      "route": "/v2/jobs",
+      "query": {
+        "state": "state",
+        "kind": "kind"
+      }
+    },
+    "options": [
+      {
+        "name": "state",
+        "type": "enum",
+        "enum": [
+          "accepted",
+          "running",
+          "succeeded",
+          "failed",
+          "cancelled"
+        ],
+        "description": "Only jobs in this state"
+      },
+      {
+        "name": "kind",
+        "type": "string",
+        "description": "Only this kind, for example workspace.run"
+      }
+    ],
+    "output": {
+      "kind": "table",
+      "itemsPath": "items",
+      "columns": [
+        {
+          "header": "ID",
+          "path": "jobId",
+          "width": 34
+        },
+        {
+          "header": "KIND",
+          "path": "kind",
+          "width": 16
+        },
+        {
+          "header": "STATE",
+          "path": "state",
+          "width": 10
+        },
+        {
+          "header": "TARGET",
+          "path": "target.name"
+        }
+      ],
+      "quietPath": "jobId"
+    }
+  },
+  {
+    "path": [
+      "job",
+      "show"
+    ],
+    "summary": "Show one job",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "positionals": [
+      {
+        "name": "id",
+        "type": "ref",
+        "ref": "job",
+        "description": "The job id (j_...)"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/jobs/{id}"
+    },
+    "output": {
+      "kind": "job"
+    },
+    "exitCodes": [
+      8
+    ]
+  },
+  {
+    "path": [
+      "job",
+      "wait"
+    ],
+    "summary": "Wait for a job to finish",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Follows the job until it finishes, then prints its result. The exit code says how it went: 0 done, 1 partly done, 11 cancelled, 9 if --timeout ran out first (the job keeps running).",
+    "positionals": [
+      {
+        "name": "id",
+        "type": "ref",
+        "ref": "job",
+        "description": "The job id (j_...)"
+      }
+    ],
+    "request": {
+      "method": "GET",
+      "route": "/v2/jobs/{id}/wait"
+    },
+    "output": {
+      "kind": "job"
+    },
+    "exitCodes": [
+      1,
+      8,
+      9,
+      11
+    ]
+  },
+  {
+    "path": [
+      "job",
+      "cancel"
+    ],
+    "summary": "Ask a job to stop",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Cancelling is cooperative: the job stops at its next step. Steps already done stay done.",
+    "positionals": [
+      {
+        "name": "id",
+        "type": "ref",
+        "ref": "job",
+        "description": "The job id (j_...)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/jobs/{id}/cancel"
+    },
+    "output": {
+      "kind": "job"
+    },
+    "exitCodes": [
+      8
+    ]
+  },
+  {
+    "path": [
+      "keep-awake"
+    ],
+    "summary": "Stop the Mac sleeping",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Keep Awake: stop the mac sleeping. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "keep-awake",
+      "on"
+    ],
+    "summary": "Keep Awake on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keep Awake on for the usual time, or give one of --minutes, --until or --app.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keep-awake.on"
+      },
+      "body": {
+        "minutes": "minutes",
+        "until": "until",
+        "app": "app"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "options": [
+      {
+        "name": "minutes",
+        "type": "number",
+        "description": "Keep awake for this many minutes (1 to 10080)"
+      },
+      {
+        "name": "until",
+        "type": "string",
+        "description": "Keep awake until a time: 5pm, 5:30 pm or 17:30"
+      },
+      {
+        "name": "app",
+        "type": "string",
+        "description": "Keep awake while this app is open"
+      }
+    ],
+    "examples": [
+      {
+        "command": "perch keep-awake on --minutes 30",
+        "description": "Half an hour"
+      },
+      {
+        "command": "perch keep-awake on --until 5pm",
+        "description": "Until five"
+      },
+      {
+        "command": "perch keep-awake on --app Keynote",
+        "description": "While Keynote is open"
+      }
+    ]
+  },
+  {
+    "path": [
+      "keep-awake",
+      "off"
+    ],
+    "summary": "Keep Awake off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keep Awake off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keep-awake.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "keep-awake",
+      "toggle"
+    ],
+    "summary": "Keep Awake on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Keep Awake on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keep-awake.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "focus-dim"
+    ],
+    "summary": "Dim everything except the front window",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Focus Dim: dim everything except the front window. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "focus-dim",
+      "on"
+    ],
+    "summary": "Focus Dim on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Focus Dim on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "focus-dim.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "focus-dim",
+      "off"
+    ],
+    "summary": "Focus Dim off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Focus Dim off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "focus-dim.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "focus-dim",
+      "toggle"
+    ],
+    "summary": "Focus Dim on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Focus Dim on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "focus-dim.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch focus-dim toggle",
+        "description": "Dim, or stop dimming"
+      }
+    ]
+  },
+  {
+    "path": [
+      "hide-desktop"
+    ],
+    "summary": "Hide the desktop icons and windows behind",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Hide Desktop: hide the desktop icons and windows behind. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "hide-desktop",
+      "on"
+    ],
+    "summary": "Hide Desktop on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Hide Desktop on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "hide-desktop.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "hide-desktop",
+      "off"
+    ],
+    "summary": "Hide Desktop off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Hide Desktop off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "hide-desktop.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "hide-desktop",
+      "toggle"
+    ],
+    "summary": "Hide Desktop on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Hide Desktop on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "hide-desktop.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "mirror"
+    ],
+    "summary": "Show the camera mirror",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Mirror: show the camera mirror. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "mirror",
+      "on"
+    ],
+    "summary": "Mirror on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Mirror on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "mirror.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "mirror",
+      "off"
+    ],
+    "summary": "Mirror off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Mirror off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "mirror.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "mirror",
+      "toggle"
+    ],
+    "summary": "Mirror on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Mirror on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "mirror.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "keystrokes"
+    ],
+    "summary": "Show keys and play keyboard sounds",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Keystrokes: show keys and play keyboard sounds. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "keystrokes",
+      "on"
+    ],
+    "summary": "Keystrokes on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keystrokes on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keystrokes.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "keystrokes",
+      "off"
+    ],
+    "summary": "Keystrokes off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keystrokes off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keystrokes.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "keystrokes",
+      "toggle"
+    ],
+    "summary": "Keystrokes on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Keystrokes on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "keystrokes.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-ring"
+    ],
+    "summary": "Keep the ring around the pointer on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Cursor ring: keep the ring around the pointer on. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "cursor-ring",
+      "on"
+    ],
+    "summary": "Cursor ring on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Cursor ring on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-ring.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-ring",
+      "off"
+    ],
+    "summary": "Cursor ring off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Cursor ring off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-ring.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-ring",
+      "toggle"
+    ],
+    "summary": "Cursor ring on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Cursor ring on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-ring.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-caps"
+    ],
+    "summary": "Show key caps on screen",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Key Caps: show key caps on screen. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "key-caps",
+      "on"
+    ],
+    "summary": "Key Caps on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Key Caps on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-caps.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-caps",
+      "off"
+    ],
+    "summary": "Key Caps off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Key Caps off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-caps.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-caps",
+      "toggle"
+    ],
+    "summary": "Key Caps on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Key Caps on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-caps.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-sound"
+    ],
+    "summary": "Play keyboard sounds",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Keyboard Sound: play keyboard sounds. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "key-sound",
+      "on"
+    ],
+    "summary": "Keyboard Sound on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keyboard Sound on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-sound.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-sound",
+      "off"
+    ],
+    "summary": "Keyboard Sound off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Keyboard Sound off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-sound.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "key-sound",
+      "toggle"
+    ],
+    "summary": "Keyboard Sound on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Keyboard Sound on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "key-sound.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-wrap"
+    ],
+    "summary": "Wrap the pointer around the edges of the screens",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Cursor Wrap: wrap the pointer around the edges of the screens. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "cursor-wrap",
+      "on"
+    ],
+    "summary": "Cursor Wrap on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Cursor Wrap on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-wrap.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-wrap",
+      "off"
+    ],
+    "summary": "Cursor Wrap off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Cursor Wrap off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-wrap.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cursor-wrap",
+      "toggle"
+    ],
+    "summary": "Cursor Wrap on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Cursor Wrap on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cursor-wrap.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "auto-hide-cursor"
+    ],
+    "summary": "Hide the pointer when it is still or while typing",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Auto Hide Cursor: hide the pointer when it is still or while typing. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "auto-hide-cursor",
+      "on"
+    ],
+    "summary": "Auto Hide Cursor on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Auto Hide Cursor on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "auto-hide-cursor.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "auto-hide-cursor",
+      "off"
+    ],
+    "summary": "Auto Hide Cursor off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Auto Hide Cursor off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "auto-hide-cursor.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "auto-hide-cursor",
+      "toggle"
+    ],
+    "summary": "Auto Hide Cursor on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Auto Hide Cursor on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "auto-hide-cursor.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "spotlight"
+    ],
+    "summary": "Shine a spotlight on the pointer on a double tap",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Find my pointer: shine a spotlight on the pointer on a double tap. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "spotlight",
+      "on"
+    ],
+    "summary": "Find my pointer on",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Find my pointer on. If it is on already nothing changes and that is not an error.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "spotlight.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "spotlight",
+      "off"
+    ],
+    "summary": "Find my pointer off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Turns Find my pointer off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "spotlight.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "spotlight",
+      "toggle"
+    ],
+    "summary": "Find my pointer on or off",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Switches Find my pointer on or off.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "spotlight.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "always-on-top"
+    ],
+    "summary": "Keep a window above the others",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Always On Top: keep a window above the others. Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "always-on-top",
+      "on"
+    ],
+    "summary": "Pin the front window",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Pins the front window on top (a live copy on the Mac).",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "always-on-top.on"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "always-on-top",
+      "off"
+    ],
+    "summary": "Unpin every window",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Unpins every pinned window.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "always-on-top.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "always-on-top",
+      "toggle"
+    ],
+    "summary": "Pin or unpin the front window",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Pins the front window, or unpins it if it is pinned already.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "always-on-top.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "spotlight",
+      "show"
+    ],
+    "summary": "Shine the spotlight on the pointer now",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "spotlight.show"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "mouse-jump"
+    ],
+    "summary": "Mouse Jump: a map of your displays to jump the pointer",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "mouse-jump",
+      "show"
+    ],
+    "summary": "Show the Mouse Jump map",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "mouse-jump.show"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "zoom"
+    ],
+    "summary": "Zoom: freeze the display and zoom in",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "zoom",
+      "show"
+    ],
+    "summary": "Zoom the pointer's display (or leave)",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "zoom.show"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "draw"
+    ],
+    "summary": "Draw: freeze the display and draw on it",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "draw",
+      "show"
+    ],
+    "summary": "Draw on the pointer's display (or leave)",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "draw.show"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "break"
+    ],
+    "summary": "Break timer: a full-screen countdown",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "break",
+      "start"
+    ],
+    "summary": "Start a break timer",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Shows a full-screen countdown on the pointer's display. Starting it while it runs starts it again with the new length.",
+    "options": [
+      {
+        "name": "minutes",
+        "type": "number",
+        "description": "Length of the break, 1 to 180 (the setting is used without it)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "break.start"
+      },
+      "body": {
+        "minutes": "minutes"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch break start --minutes 5",
+        "description": "A five minute break"
+      }
+    ]
+  },
+  {
+    "path": [
+      "break",
+      "stop"
+    ],
+    "summary": "End the break timer",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "break.stop"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "perch"
+    ],
+    "summary": "Pause and resume Perch itself",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "perch",
+      "pause"
+    ],
+    "summary": "Pause every remap and effect",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "perch.pause"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "perch",
+      "resume"
+    ],
+    "summary": "Resume after a pause",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "perch.resume"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "perch",
+      "toggle"
+    ],
+    "summary": "Pause or resume",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "perch.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "set"
+    ],
+    "summary": "Change a setting",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Changes one of the settings automation may reach. The value is typed: numbers, on/off/true/false, or text. The setting command (a later release) replaces this with a full registry; this form keeps working.",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "string",
+        "description": "The setting, for example scroll.direction"
+      },
+      {
+        "name": "value",
+        "type": "string",
+        "description": "The new value"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "setting.set"
+      },
+      "body": {
+        "key": "key",
+        "value": "value"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch set scroll.direction natural",
+        "description": "Natural scrolling for shared mice"
+      }
+    ]
+  },
+  {
+    "path": [
+      "get"
+    ],
+    "summary": "Read a setting",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "positionals": [
+      {
+        "name": "key",
+        "type": "string",
+        "description": "The setting, for example scroll.smooth"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "setting.get"
+      },
+      "body": {
+        "key": "key"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "value"
+    },
+    "examples": [
+      {
+        "command": "perch get scroll.smooth",
+        "description": "Prints true or false"
+      }
+    ]
+  },
+  {
+    "path": [
+      "action"
+    ],
+    "summary": "Run a button action",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Runs any action from the catalogue (for example snapLeft) as if a button had been pressed.",
+    "positionals": [
+      {
+        "name": "id",
+        "type": "ref",
+        "ref": "action",
+        "description": "An action id from the catalogue"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "action.run"
+      },
+      "body": {
+        "id": "id"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch action snapLeft",
+        "description": "Snap the front window left"
+      }
+    ]
+  },
+  {
+    "path": [
+      "macro"
+    ],
+    "summary": "Run a Perch macro",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Runs a macro by its id or name. The words after macro are joined, so quotes are optional.",
+    "positionals": [
+      {
+        "name": "name",
+        "type": "ref",
+        "ref": "macro",
+        "variadic": true,
+        "description": "The macro's id or name"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "macro.run"
+      },
+      "body": {
+        "id": "name"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch macro Morning setup",
+        "description": "Run the macro called Morning setup"
+      }
+    ]
+  },
+  {
+    "path": [
+      "workspace"
+    ],
+    "summary": "Workspaces: sets of apps and window positions",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core"
+  },
+  {
+    "path": [
+      "workspace",
+      "run"
+    ],
+    "summary": "Run a workspace",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Opens a workspace's apps and puts their windows in place. It runs in the background, so the reply only says it has started. The name is an id, a name, or a name that only one workspace contains.",
+    "positionals": [
+      {
+        "name": "name",
+        "type": "ref",
+        "ref": "workspace",
+        "variadic": true,
+        "description": "The workspace's id or name"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "workspace.run"
+      },
+      "body": {
+        "name": "name"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch workspace run Morning setup",
+        "description": "Run the Morning setup workspace"
+      }
+    ]
+  }
+]

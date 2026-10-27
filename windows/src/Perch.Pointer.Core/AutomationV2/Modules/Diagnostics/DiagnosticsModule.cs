@@ -1,0 +1,106 @@
+using System.Text.Json.Nodes;
+
+namespace Perch.Pointer.Core.V2;
+
+/// <summary>
+/// Diagnostics area: <c>GET /v2/doctor</c> and the server checks of contract section 11.1. The first checks live here; every other module adds its own
+/// with <c>b.DoctorChecks(...)</c>, and the doctor merges them. Checks that do not apply to this platform are <c>skip</c>, so the output is the same shape on both.
+/// Doctor never asks for a permission and never changes anything.
+/// </summary>
+public sealed class DiagnosticsModule : IAutomationModule
+{
+    public string Id => "diagnostics";
+
+    public void Register(ModuleBuilder b)
+    {
+        b.Area(() => new Capability(true));
+        b.Get("/v2/doctor", Doctor, "Health checks run by Perch");
+        b.DoctorChecks(BaseChecks, -100);
+        b.DoctorChecks(StaleFile, 100);
+    }
+
+    private static async Task<RouteResult> Doctor(RouteContext ctx)
+    {
+        var dctx = new DoctorContext(ctx.Host, ctx.S);
+        var checks = new List<DoctorCheck>();
+        foreach (var (run, area, _) in ctx.S.Catalog.DoctorChecks.Select((c, i) => (c, i)).OrderBy(x => x.c.Order).ThenBy(x => x.i).Select(x => x.c))
+        {
+            try { checks.AddRange(await run(dctx).ConfigureAwait(false)); }
+            catch (Exception e) { checks.Add(DoctorCheck.Warn($"{area}.checks", "Checks of " + area, "Some checks could not run: " + e.GetType().Name)); }
+        }
+        return RouteResult.Ok(Render(checks));
+    }
+
+    public static JsonObject Render(IEnumerable<DoctorCheck> checks, string origin = "server")
+    {
+        var list = checks.ToList();
+        int Count(string s) => list.Count(c => c.Status == s);
+        return new JsonObject
+        {
+            ["healthy"] = Count("fail") == 0,
+            ["summary"] = new JsonObject { ["pass"] = Count("pass"), ["warn"] = Count("warn"), ["fail"] = Count("fail"), ["skip"] = Count("skip") },
+            ["checks"] = new JsonArray(list.Select(c => (JsonNode?)c.ToJson(origin)).ToArray()),
+        };
+    }
+
+    private static Task<IEnumerable<DoctorCheck>> BaseChecks(DoctorContext d)
+    {
+        var host = d.Host; var f = host.Facts(); var sw = host.Switches;
+        var win = host.Platform == "windows";
+        var list = new List<DoctorCheck>();
+
+        if (!sw.Enabled) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Automation is switched off, so this answer came from a stale setting.", new DoctorRemediation("Turn Allow automation on in Settings, Automation.", null, "perch:Automation")));
+        else if (sw.LinksRunAny) list.Add(DoctorCheck.Warn("automation.switches", "Automation switches", "Links may run any command. A web page that opens a perch:// link can run guarded commands.", new DoctorRemediation("Turn off \"Let links run any command\" in Settings, Automation unless you need it.", null, "perch:Automation")));
+        else list.Add(DoctorCheck.Pass("automation.switches", "Automation switches", sw.LinksEnabled ? "Automation and links are on; links run safe commands only." : "Automation is on; links are off."));
+
+        foreach (var (id, title) in new[] { ("perm.accessibility", "Accessibility"), ("perm.inputMonitoring", "Input Monitoring"), ("perm.screenRecording", "Screen Recording") })
+            if (win) list.Add(DoctorCheck.Skip(id, title, "Not applicable on Windows."));
+
+        if (win)
+        {
+            list.Add(f.Elevated switch
+            {
+                true => DoctorCheck.Pass("win.elevation", "Elevation", "Perch is running elevated (as administrator), so it can move elevated windows."),
+                false => DoctorCheck.Pass("win.elevation", "Elevation", "Perch is not elevated. An elevated window (one run as administrator) cannot be moved or controlled by an unelevated Perch."),
+                _ => DoctorCheck.Skip("win.elevation", "Elevation", "Could not tell."),
+            });
+            list.Add(f.LogiOptionsRunning switch
+            {
+                true => DoctorCheck.Warn("win.logiOptions", "Logi Options+", "Logi Options+ is running. It manages the same Logitech buttons, so button presses may do two things and settings may be overwritten.", new DoctorRemediation("Quit Logi Options+ to let Perch run the buttons.")),
+                false => DoctorCheck.Pass("win.logiOptions", "Logi Options+", "Logi Options+ is not running."),
+                _ => DoctorCheck.Skip("win.logiOptions", "Logi Options+", "Could not tell."),
+            });
+            list.Add(f.MouseAssistantRunning switch
+            {
+                true => DoctorCheck.Warn("win.mouseAssistant", "ELECOM Mouse Assistant", "The ELECOM Mouse Assistant is running. Perch needs its service for ELECOM route devices, but a running window can fight over the same buttons.", new DoctorRemediation("Quit the Mouse Assistant window (leave its service alone).")),
+                false => DoctorCheck.Pass("win.mouseAssistant", "ELECOM Mouse Assistant", "The Mouse Assistant is not running."),
+                _ => DoctorCheck.Skip("win.mouseAssistant", "ELECOM Mouse Assistant", "Could not tell."),
+            });
+        }
+        else
+        {
+            list.Add(DoctorCheck.Skip("win.elevation", "Elevation", "Not applicable on this platform."));
+            list.Add(DoctorCheck.Skip("win.logiOptions", "Logi Options+", "Not applicable on this platform."));
+            list.Add(DoctorCheck.Skip("win.mouseAssistant", "ELECOM Mouse Assistant", "Not applicable on this platform."));
+        }
+
+        if (f.ConfigValid == null) list.Add(DoctorCheck.Skip("config.valid", "Config file", "Could not check."));
+        else if (f.ConfigValid == true) list.Add(DoctorCheck.Pass("config.valid", "Config file", f.ConfigPath));
+        else list.Add(DoctorCheck.Fail("config.valid", "Config file", (f.ConfigProblem ?? "The config could not be read.") + (f.ConfigPath != null ? " (" + f.ConfigPath + ")" : ""),
+            new DoctorRemediation("Fix or move the file; Perch keeps a backup next to it.")));
+
+        list.Add(f.DisplayCount is { } n ? (n > 0 ? DoctorCheck.Pass("display.count", "Displays", n + (n == 1 ? " display" : " displays")) : DoctorCheck.Warn("display.count", "Displays", "No display found."))
+                                         : DoctorCheck.Skip("display.count", "Displays", "Could not tell."));
+        list.Add(f.ConnectedDevices is { } c ? (c > 0 ? DoctorCheck.Pass("device.connected", "Devices", c + (c == 1 ? " device connected" : " devices connected")) : DoctorCheck.Warn("device.connected", "Devices", "No device Perch knows is connected."))
+                                             : DoctorCheck.Skip("device.connected", "Devices", "Could not tell."));
+        return Task.FromResult<IEnumerable<DoctorCheck>>(list);
+    }
+
+    private static Task<IEnumerable<DoctorCheck>> StaleFile(DoctorContext d) =>
+        Task.FromResult<IEnumerable<DoctorCheck>>(new[]
+        {
+            d.Services.StaleDiscoveryFile is { } stale
+                ? DoctorCheck.Warn("config.staleAutomationFile", "automation.json", "An automation.json from a Perch that is gone was found and replaced: " + stale)
+                : DoctorCheck.Pass("config.staleAutomationFile", "automation.json", "No stale automation.json."),
+        });
+}

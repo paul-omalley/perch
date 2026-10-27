@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "envelope.schema.json",
+  "title": "Perch API v2 response envelope",
+  "description": "Every /v2 response body (except the SSE stream and the unauthenticated /ping) is exactly this. See docs/cli-api-v2.md section 3.",
+  "type": "object",
+  "required": ["ok", "meta"],
+  "additionalProperties": false,
+  "properties": {
+    "ok": { "type": "boolean" },
+    "data": { "description": "Present when ok is true. Always a JSON object (lists are {items, next?}).", "type": "object" },
+    "error": { "$ref": "#/$defs/error" },
+    "meta": { "$ref": "#/$defs/meta" }
+  },
+  "oneOf": [
+    { "properties": { "ok": { "const": true } }, "required": ["data"], "not": { "required": ["error"] } },
+    { "properties": { "ok": { "const": false } }, "required": ["error"], "not": { "required": ["data"] } }
+  ],
+  "$defs": {
+    "errorCode": {
+      "enum": [
+        "invalid-argument", "validation-failed", "unauthorized", "permission-denied", "tier-denied", "needs-confirmation",
+        "not-found", "ambiguous", "conflict", "busy", "unsupported-on-platform", "timeout", "cancelled", "not-running", "internal"
+      ]
+    },
+    "error": {
+      "type": "object",
+      "required": ["code", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": { "$ref": "#/$defs/errorCode" },
+        "message": { "type": "string", "minLength": 1, "description": "One sentence a person can read. Australian English. Never contains a secret." },
+        "details": { "type": "object", "description": "Machine-readable. Keys by code are listed in docs/cli-api-v2.md section 3.3." },
+        "hint": { "type": "string", "description": "What to do next, in one sentence." }
+      }
+    },
+    "meta": {
+      "type": "object",
+      "required": ["apiVersion", "platform", "requestId"],
+      "additionalProperties": false,
+      "properties": {
+        "apiVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+$" },
+        "platform": { "enum": ["mac", "windows"] },
+        "requestId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "revision": { "type": "string", "description": "Current config revision (section 8.5)." },
+        "warnings": { "type": "array", "items": { "type": "string" } },
+        "idempotentReplay": { "type": "boolean" },
+        "matched": { "enum": ["id", "name", "prefix", "contains"], "description": "How a {ref} was resolved (section 5.2)." },
+        "timedOut": { "type": "boolean", "description": "Only on a wait that returned before the job finished." }
+      }
+    }
+  }
+}

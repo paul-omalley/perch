@@ -1,0 +1,108 @@
+{
+  "id": "auth-401",
+  "kind": "router",
+  "area": "core",
+  "description": "No token or a wrong token is 401 unauthorized in the envelope",
+  "host": "default",
+  "steps": [
+    {
+      "name": "no token",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state",
+        "channel": "none"
+      },
+      "expect": {
+        "status": 401,
+        "headers": {
+          "WWW-Authenticate": "Bearer"
+        },
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "wrong token",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state",
+        "headers": {
+          "Authorization": "Bearer bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "not even a bearer",
+      "request": {
+        "method": "GET",
+        "path": "/v2/state",
+        "headers": {
+          "Authorization": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        }
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "the token must be checked before the route",
+      "request": {
+        "method": "GET",
+        "path": "/v2/nothing/here",
+        "channel": "none"
+      },
+      "expect": {
+        "status": 401,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unauthorized",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ]
+}
