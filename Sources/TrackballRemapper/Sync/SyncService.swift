@@ -65,7 +65,16 @@ final class SyncService: ObservableObject {
     private static var baseFile: URL { folder.appendingPathComponent("base.json") }
     private static let passwordAccount = "sync-webdav"
 
+    /// False for test, demo and scratch runs: they never read the saved sync settings or reach the server (see `SyncGuard`).
+    let allowed = SyncGuard.isAllowed(environment: ProcessInfo.processInfo.environment, arguments: CommandLine.arguments)
+
     private init() {
+        if !allowed {
+            settings = SyncSettings()
+            status = .off
+            Log.info("sync: off for this run (a test, demo or scratch run never syncs)")
+            return
+        }
         if let data = try? Data(contentsOf: Self.settingsFile), let s = try? JSONDecoder().decode(SyncSettings.self, from: data) { settings = s }
         else { settings = SyncSettings() }
         if let data = try? Data(contentsOf: Self.baseFile) {
@@ -96,7 +105,7 @@ final class SyncService: ObservableObject {
         s.username = username.trimmingCharacters(in: .whitespacesAndNewlines)
         s.headers = headers
         s.conditionalWrites = conditionalWrites
-        if let newPassword, !newPassword.isEmpty { Keychain.write(newPassword, account: Self.passwordAccount) }
+        if allowed, let newPassword, !newPassword.isEmpty { Keychain.write(newPassword, account: Self.passwordAccount) }
         update(s)
     }
 
@@ -112,6 +121,7 @@ final class SyncService: ObservableObject {
 
     /// Forget the server, the password and the record of what was last agreed. The synced copy on the server is left alone.
     func disconnect() {
+        guard allowed else { return }
         Keychain.delete(Self.passwordAccount)
         var s = settings; s.enabled = false; s.folder = ""; s.username = ""; s.headers = ""
         update(s)
@@ -123,6 +133,7 @@ final class SyncService: ObservableObject {
 
     private func update(_ new: SyncSettings) {
         settings = new
+        guard allowed else { return }
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
             try JSONEncoder().encode(new).write(to: Self.settingsFile, options: .atomic)
@@ -151,13 +162,14 @@ final class SyncService: ObservableObject {
     // MARK: Syncing
 
     func attach(_ store: SettingsStore) {
+        guard allowed else { return }
         self.store = store
         if settings.enabled { startBackground(); schedule(after: 6) }
     }
 
     /// Called after any settings edit: sent a little after the last one, not on every slider tick.
     func configChanged() {
-        guard settings.enabled, !applying else { return }
+        guard allowed, settings.enabled, !applying else { return }
         schedule(after: 25)
     }
 
@@ -192,7 +204,7 @@ final class SyncService: ObservableObject {
 
     /// One round. Automatic rounds hold back after a failure (1 minute, doubling to 30); a person's click never does.
     func syncNow(manual: Bool = true, choice: FirstSyncChoice? = nil, resolutions: [String: SyncChoice] = [:]) async {
-        guard settings.enabled, let store else { return }
+        guard allowed, settings.enabled, let store else { return }
         if !manual, let until = blockedUntil, Date() < until { return }
         if running { runAgain = true; return }
         running = true; status = .syncing
@@ -274,7 +286,7 @@ final class SyncService: ObservableObject {
     }
 
     private func saveBase() {
-        guard let base else { return }
+        guard allowed, let base else { return }
         let e = JSONEncoder(); e.dateEncodingStrategy = .iso8601
         do {
             try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)

@@ -280,3 +280,23 @@ struct SyncTests {
         #expect(dav.current?.items["two"]?.writerID == "B" && dav.current?.items["one"]?.writerID == "A")
     }
 }
+
+import Testing
+@testable import RemapperCore
+
+@Suite("Sync guard")
+struct SyncGuardTests {
+    @Test func aNormalLaunchMaySync() {
+        #expect(SyncGuard.isAllowed(environment: ["HOME": "/Users/x"], arguments: ["/Applications/Perch.app/Contents/MacOS/TrackballRemapper"]))
+        #expect(SyncGuard.isAllowed(environment: [:], arguments: ["Perch", "--settings"]))
+    }
+    @Test func scratchAndDemoRunsNeverSync() {
+        #expect(!SyncGuard.isAllowed(environment: ["PERCH_AUTOMATION_DIR": "/tmp/x"], arguments: ["Perch"]))
+        #expect(!SyncGuard.isAllowed(environment: ["PERCH_DEMO_HOME": "1"], arguments: ["Perch"]))
+        #expect(!SyncGuard.isAllowed(environment: [:], arguments: ["Perch", "--config-file", "/tmp/c.json"]))
+        #expect(!SyncGuard.isAllowed(environment: [:], arguments: ["Perch", "--presenting-demo", "/tmp/p"]))
+    }
+    @Test func aScratchRunWithItsOwnRegistryMaySync() {
+        #expect(SyncGuard.isAllowed(environment: ["PERCH_REGISTRY_DIR": "/tmp/r", "PERCH_SYNC_URL": "http://localhost"], arguments: ["Perch"]))
+    }
+}
