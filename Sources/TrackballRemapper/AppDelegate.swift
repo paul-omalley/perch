@@ -1002,6 +1002,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(pin)
         if pinned.count > 1 { menu.addItem(item("Unpin all \(pinned.count) windows", #selector(unpinAllWindows), symbol: "pin.slash")) }
         menu.addItem(zoomMenu())
+        menu.addItem(.separator())
+        presentingItems().forEach { menu.addItem($0) }
+        menu.addItem(.separator())
         let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
         settings.keyEquivalent = ","
         menu.addItem(settings)
@@ -1083,31 +1086,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return parent
     }
 
-    /// The tools that were once the whole menu: for testing and diagnosis.
-    private func advancedMenu() -> NSMenuItem {
-        let parent = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
-        parent.image = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: nil)
-        let menu = NSMenu()
-
-        menu.addItem(info("Accessibility: " + (Permissions.accessibility ? "granted" : "not granted")))
-        menu.addItem(info("Input Monitoring: " + Permissions.describe(Permissions.inputMonitoring)))
-        menu.addItem(info("Screen Recording: " + (Permissions.screenRecording ? "granted" : "not granted")))
-        menu.addItem(info("Event tap: " + (tap.isRunning ? "running" : "not running")))
-        menu.addItem(info("ELECOM HID: " + (hid.isOpen ? "open, \(hid.deviceCount) interface(s)" : "not open")))
-        for d in hid.deviceSummaries { menu.addItem(info("   " + d)) }
-        for conflict in runningConflicts() where conflict != "ELECOM Mouse Assistant" { menu.addItem(info("Warning: \(conflict) is running")) }
-        if MouseAssistant.isRunning { menu.addItem(item("Quit ELECOM Mouse Assistant (it also takes the buttons)", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill")) }
-        menu.addItem(.separator())
-
-        let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
-        slow.state = engine.isSlow ? .on : .off
-        menu.addItem(slow)
+    /// The presenting toggles, in the main menu where they are one click away.
+    private func presentingItems() -> [NSMenuItem] {
+        var items: [NSMenuItem] = []
         let ring = item("Cursor ring", #selector(toggleRing), symbol: "circle.dashed")
         ring.state = config.ring.alwaysOn ? .on : .off
-        menu.addItem(ring)
+        items.append(ring)
         let keystrokes = item("Keystrokes", #selector(toggleKeystrokes), symbol: "keyboard")
         keystrokes.state = config.keystrokes.enabled ? .on : .off
-        menu.addItem(keystrokes)
+        items.append(keystrokes)
         let awake = item(KeepAwakeService.shared.isOn ? "Keep Awake: on" : "Keep Awake", #selector(toggleKeepAwake), symbol: "cup.and.saucer")
         awake.state = KeepAwakeService.shared.isOn ? .on : .off
         let awakeMenu = NSMenu()
@@ -1135,16 +1122,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         awakeMenu.addItem(item(KeepAwakeService.shared.isOn ? "Turn off" : "Until turned off", #selector(toggleKeepAwake)))
         awake.submenu = awakeMenu
-        menu.addItem(awake)
+        items.append(awake)
         let hide = item("Hide Desktop", #selector(toggleHideDesktop), symbol: "rectangle.dashed")
         hide.state = DesktopService.shared.desktopHidden ? .on : .off
-        menu.addItem(hide)
+        items.append(hide)
         let dim = item("Focus Dim", #selector(toggleFocusDim), symbol: "moon")
         dim.state = DesktopService.shared.dimOn ? .on : .off
-        menu.addItem(dim)
+        items.append(dim)
         let mirror = item("Mirror", #selector(toggleMirror), symbol: "person.crop.circle")
         mirror.state = MirrorService.shared.isOn ? .on : .off
-        menu.addItem(mirror)
+        items.append(mirror)
+        return items
+    }
+
+    /// What is left: status, the slow pointer trial, effect previews, probe mode and the config and log shortcuts.
+    private func advancedMenu() -> NSMenuItem {
+        let parent = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
+        parent.image = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: nil)
+        let menu = NSMenu()
+
+        menu.addItem(info("Accessibility: " + (Permissions.accessibility ? "granted" : "not granted")))
+        menu.addItem(info("Input Monitoring: " + Permissions.describe(Permissions.inputMonitoring)))
+        menu.addItem(info("Screen Recording: " + (Permissions.screenRecording ? "granted" : "not granted")))
+        menu.addItem(info("Event tap: " + (tap.isRunning ? "running" : "not running")))
+        menu.addItem(info("ELECOM HID: " + (hid.isOpen ? "open, \(hid.deviceCount) interface(s)" : "not open")))
+        for d in hid.deviceSummaries { menu.addItem(info("   " + d)) }
+        for conflict in runningConflicts() where conflict != "ELECOM Mouse Assistant" { menu.addItem(info("Warning: \(conflict) is running")) }
+        if MouseAssistant.isRunning { menu.addItem(item("Quit ELECOM Mouse Assistant (it also takes the buttons)", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill")) }
+        menu.addItem(.separator())
+
+        let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
+        slow.state = engine.isSlow ? .on : .off
+        menu.addItem(slow)
         let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
         let previewMenu = NSMenu()
         for kind in EffectKind.allCases {
