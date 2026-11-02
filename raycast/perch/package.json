@@ -1,0 +1,243 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "perch",
+  "title": "Perch",
+  "description": "Control Perch, the mouse, keyboard and presentation manager, from the launcher: workspaces, macros, actions, windows, Keep Awake, the presenting tools and settings.",
+  "icon": "perch-icon.png",
+  "author": "paul_omalley",
+  "license": "MIT",
+  "platforms": [
+    "macOS",
+    "Windows"
+  ],
+  "categories": [
+    "System",
+    "Productivity"
+  ],
+  "preferences": [
+    {
+      "name": "perchPath",
+      "type": "textfield",
+      "required": false,
+      "title": "Perch command",
+      "description": "Full path to the perch tool. Leave empty to look in the usual places (~/.local/bin, the Perch app, Program Files).",
+      "placeholder": "~/.local/bin/perch"
+    },
+    {
+      "name": "automationDir",
+      "type": "textfield",
+      "required": false,
+      "title": "Automation folder",
+      "description": "Only for testing against another copy of Perch (PERCH_AUTOMATION_DIR). Leave empty to use the running Perch.",
+      "placeholder": ""
+    }
+  ],
+  "commands": [
+    {
+      "name": "toggle-cursor-ring",
+      "title": "Toggle Cursor Ring",
+      "subtitle": "Perch",
+      "description": "Show or hide the always-on cursor ring",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-keystrokes",
+      "title": "Toggle Keystrokes",
+      "subtitle": "Perch",
+      "description": "Show the keys you press on screen",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-hide-desktop",
+      "title": "Toggle Hide Desktop",
+      "subtitle": "Perch",
+      "description": "Hide or show the desktop icons and clutter",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-focus-dim",
+      "title": "Toggle Focus Dim",
+      "subtitle": "Perch",
+      "description": "Dim everything except the front window",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-mirror",
+      "title": "Toggle Mirror",
+      "subtitle": "Perch",
+      "description": "Show or hide the camera mirror",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-find-my-pointer",
+      "title": "Toggle Find My Pointer",
+      "subtitle": "Perch",
+      "description": "Turn the double-tap pointer spotlight on or off",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-always-on-top",
+      "title": "Pin Front Window On Top",
+      "subtitle": "Perch",
+      "description": "Pin the front window above the others, or unpin it",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-cursor-wrap",
+      "title": "Toggle Cursor Wrap",
+      "subtitle": "Perch",
+      "description": "The pointer comes out the opposite edge of your screens",
+      "mode": "no-view"
+    },
+    {
+      "name": "toggle-auto-hide-cursor",
+      "title": "Toggle Auto Hide Cursor",
+      "subtitle": "Perch",
+      "description": "Hide the pointer when it is still or while you type",
+      "mode": "no-view"
+    },
+    {
+      "name": "zoom-screen",
+      "title": "Zoom the Screen",
+      "subtitle": "Perch",
+      "description": "Freeze the screen under the pointer and zoom in",
+      "mode": "no-view"
+    },
+    {
+      "name": "draw-on-screen",
+      "title": "Draw on the Screen",
+      "subtitle": "Perch",
+      "description": "Draw over whatever is on screen",
+      "mode": "no-view"
+    },
+    {
+      "name": "mouse-jump",
+      "title": "Mouse Jump",
+      "subtitle": "Perch",
+      "description": "Jump the pointer to another display",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop-break",
+      "title": "End Break Timer",
+      "subtitle": "Perch",
+      "description": "End the break timer",
+      "mode": "no-view"
+    },
+    {
+      "name": "pause-perch",
+      "title": "Pause or Resume Perch",
+      "subtitle": "Perch",
+      "description": "Pause or resume every remap and effect",
+      "mode": "no-view"
+    },
+    {
+      "name": "stop-all-macros",
+      "title": "Stop All Macros",
+      "subtitle": "Perch",
+      "description": "Stop every macro that is playing",
+      "mode": "no-view"
+    },
+    {
+      "name": "keep-awake-off",
+      "title": "Turn Off Keep Awake",
+      "subtitle": "Perch",
+      "description": "Let the computer sleep again",
+      "mode": "no-view"
+    },
+    {
+      "name": "start-break",
+      "title": "Start Break Timer",
+      "subtitle": "Perch",
+      "description": "Start the break timer (the usual length, or the minutes you type)",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "minutes",
+          "placeholder": "Minutes (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "run-workspace",
+      "title": "Run Workspace",
+      "subtitle": "Perch",
+      "description": "Open a workspace's apps and put their windows in place",
+      "mode": "view"
+    },
+    {
+      "name": "run-macro",
+      "title": "Run Macro",
+      "subtitle": "Perch",
+      "description": "Play one of your Perch macros",
+      "mode": "view"
+    },
+    {
+      "name": "run-action",
+      "title": "Run Action",
+      "subtitle": "Perch",
+      "description": "Run any Perch action (window moves, media keys, system actions and more)",
+      "mode": "view"
+    },
+    {
+      "name": "windows",
+      "title": "Windows",
+      "subtitle": "Perch",
+      "description": "Focus, pin, tile and move any open window",
+      "mode": "view"
+    },
+    {
+      "name": "snap-window",
+      "title": "Snap Window",
+      "subtitle": "Perch",
+      "description": "Tile the front window to a half, third, quarter or the whole display",
+      "mode": "view"
+    },
+    {
+      "name": "keep-awake",
+      "title": "Keep Awake",
+      "subtitle": "Perch",
+      "description": "Stop the computer sleeping for a while, until a time, or until you say",
+      "mode": "view"
+    },
+    {
+      "name": "devices",
+      "title": "Devices",
+      "subtitle": "Perch",
+      "description": "Your mice, trackballs, keyboards and trackpad, with battery and bindings",
+      "mode": "view"
+    },
+    {
+      "name": "profiles",
+      "title": "Profiles",
+      "subtitle": "Perch",
+      "description": "Per-app binding profiles, and which one Perch is using now",
+      "mode": "view"
+    },
+    {
+      "name": "settings",
+      "title": "Search Settings",
+      "subtitle": "Perch",
+      "description": "Find any Perch setting; switch the on/off ones",
+      "mode": "view"
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^1.100.0",
+    "@raycast/utils": "^1.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/"
+  },
+  "type": "module"
+}
