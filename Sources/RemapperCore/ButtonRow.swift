@@ -92,7 +92,13 @@ public struct ButtonRow: Equatable, Sendable {
                 self.init(actionID: ActionCatalog.customShortcut, keyCode: a.keyCode, modifiers: a.modifiers ?? [])
             }
         case .launch:
-            self.init(actionID: ActionCatalog.launch, target: a.target ?? "")
+            // A target that matches a catalogue place (Finder, Downloads) shows as that entry.
+            var bare = a; bare.preset = nil
+            if let match = ActionCatalog.entries.first(where: { $0.spec == bare }) {
+                self.init(actionID: match.id)
+            } else {
+                self.init(actionID: ActionCatalog.launch, target: a.target ?? "")
+            }
         case .shell:
             self.init(actionID: ActionCatalog.shell, target: a.target ?? "")
         case .typeText:

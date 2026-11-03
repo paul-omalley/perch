@@ -89,6 +89,7 @@ public enum ActionCatalog {
     private static func media(_ name: String) -> ActionSpec { ActionSpec(.media, mediaKey: name) }
     private static func step(_ dir: String) -> ActionSpec { ActionSpec(.scrollStep, direction: dir) }
     private static func sys(_ name: String) -> ActionSpec { ActionSpec(.system, systemAction: name) }
+    private static func open(_ target: String) -> ActionSpec { ActionSpec(.launch, target: target) }
 
     /// Everything the picker offers, in display order.
     public static let entries: [CatalogEntry] = {
@@ -250,7 +251,10 @@ public enum ActionCatalog {
             CatalogEntry("sleepDisplay", "Put the display to sleep", .system, sys("sleepDisplay")),
             CatalogEntry("screenSaver", "Start the screen saver", .system, sys("screenSaver")),
 
-            // Launch & automate (these take a parameter)
+            // Launch & automate: places to open, then the entries that take a parameter
+            CatalogEntry("openFinder", "Open Finder", .launch, open("/System/Library/CoreServices/Finder.app")),
+            CatalogEntry("openDownloads", "Open the Downloads folder", .launch, open("~/Downloads")),
+            CatalogEntry("openHome", "Open the Home folder", .launch, open("~")),
             CatalogEntry(customShortcut, "Keyboard shortcut…", .launch, nil),
             CatalogEntry(launch, "Open an app, file or web page…", .launch, nil),
             CatalogEntry(shell, "Run a shell command…", .launch, nil),

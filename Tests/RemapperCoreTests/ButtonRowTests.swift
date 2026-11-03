@@ -178,6 +178,24 @@ struct ButtonRowTests {
     }
 }
 
+@Suite("Open-a-place presets")
+struct PlacePresetTests {
+    @Test func finderDownloadsAndHomeSurviveASaveAndReload() {
+        for id in ["openFinder", "openDownloads", "openHome"] {
+            let row = ButtonRow(actionID: id)
+            let binding = row.makeBinding(trigger: Trigger(.hidBit, 3))
+            #expect(binding?.action.kind == .launch)
+            #expect(binding?.action.target?.isEmpty == false)
+            #expect(ButtonRow(binding: binding).actionID == id, "\(id) came back as the generic open action")
+        }
+    }
+
+    @Test func aHandTypedTargetStaysTheGenericAction() {
+        let binding = ButtonBinding(Trigger(.hidBit, 3), ActionSpec(.launch, target: "/System/Applications/Calculator.app"))
+        #expect(ButtonRow(binding: binding).actionID == ActionCatalog.launch)
+    }
+}
+
 @Suite("WheelDirection")
 struct WheelDirectionTests {
     @Test("Positive wheel is up, negative is down")
