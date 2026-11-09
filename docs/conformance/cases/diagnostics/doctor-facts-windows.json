@@ -1,0 +1,97 @@
+{
+  "id": "doctor-facts-windows",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "On Windows the wording and the hints fit Windows: no owner-only claim, no Privacy pane",
+  "host": "extras",
+  "hostPatch": {
+    "platform": "windows",
+    "diagnostics": {
+      "tokenFile": {
+        "path": "C:\\test\\automation.token",
+        "exists": true,
+        "ownerOnly": null,
+        "matchesRunning": true
+      },
+      "inputEngineRunning": false,
+      "displays": [
+        {
+          "index": 1,
+          "name": "A",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "index": 2,
+          "name": "B",
+          "x": 0,
+          "y": 0,
+          "width": 1920,
+          "height": 1080
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "name": "doctor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/doctor?check=token.file,engine.eventTap,device.access,display.layout,sync.reachable,backup.folder,disk.logs"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "healthy": false,
+            "summary": {
+              "pass": "$number"
+            },
+            "checks": [
+              {
+                "id": "token.file",
+                "status": "pass",
+                "message": "Present, and it holds the token in use."
+              },
+              {
+                "id": "engine.eventTap",
+                "status": "fail",
+                "message": "The input engine is not running, so buttons and the wheel are not being remapped.",
+                "remediation": {
+                  "hint": "Restart Perch.",
+                  "openPane": "$absent"
+                }
+              },
+              {
+                "id": "device.access",
+                "status": "pass"
+              },
+              {
+                "id": "display.layout",
+                "status": "warn",
+                "remediation": {
+                  "hint": "Choose Extend these displays in Settings, System, Display."
+                }
+              },
+              {
+                "id": "sync.reachable",
+                "status": "pass"
+              },
+              {
+                "id": "backup.folder",
+                "status": "pass"
+              },
+              {
+                "id": "disk.logs",
+                "status": "pass"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

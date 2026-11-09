@@ -90,19 +90,21 @@ public class AutomationV2ConformanceTests
         private readonly int port;
         private int requests, jobs;
         private readonly FakeWorkspacesHost? workspaces;
+        private readonly FakeExtrasHost? extras;
 
         public Run(JsonObject? f)
         {
             var fx = new Fixture(f);
             token = fx.Token; port = fx.Port;
             Clock = new FixedClock(fx.Start);
-            var modules = Modules(fx);
+            var modules = ExtrasConformance.Bind(Modules(fx), f, out extras);                       // the extras area: a fake host built from the fixture's "extras" section (V2/FakeExtrasHost.cs)
             workspaces = WorkspacesConformance.Attach(f, modules, fx.Host);                           // the workspaces area: a fake host built from the fixture's "workspaces" section (V2/FakeWorkspacesHost.cs)
             Runtime = V2Runtime.Create(fx.Host, modules, Clock, TimeSpan.Zero, null,
                 () => "r_" + Interlocked.Increment(ref requests).ToString("x12"), () => Interlocked.Increment(ref jobs).ToString("x32"),
                 fx.Epoch, fx.Epoch, null, fx.RevisionStart, fx.EventsRetained, fx.BodyLimit, fx.V1BodyLimit);
             Runtime.Bind(() => token, () => port);
             workspaces?.Bind(Runtime);
+            extras?.Attach(Runtime);
             if (fx.Host.Service<IMacrosHost>() is FakeMacrosHost fakeMacros) fakeMacros.OnChange = () => Runtime.Revision.Bump();      // a write the app makes bumps the config revision
         }
 
@@ -208,7 +210,7 @@ public class AutomationV2ConformanceTests
     }
 
     /// <summary>The fake app the cases run against: what the fixture says the platform, version, switches, permissions and command results are.</summary>
-    internal sealed class ConformanceHost : IV2Host
+    internal sealed class ConformanceHost : IV2Host, IDiagnosticsFacts
     {
         private readonly JsonObject f;
         public ConformanceHost(JsonObject fixture)
@@ -238,6 +240,18 @@ public class AutomationV2ConformanceTests
                 Permissions = (f["permissions"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value!.GetValue<string>()),
             };
         }
+
+        // The facts the extra doctor checks and the log route read, from the fixture's "diagnostics" member. Absent means "cannot tell" (V2/FakeExtrasHost.cs).
+        private ConformanceDiagnostics Diagnostics => new(f["diagnostics"] as JsonObject);
+        public TokenFileFacts? TokenFileFacts() => Diagnostics.TokenFileFacts();
+        public bool? InputEngineRunning() => Diagnostics.InputEngineRunning();
+        public IReadOnlyList<DeviceAccessProblem>? DeviceAccessProblems() => Diagnostics.DeviceAccessProblems();
+        public IReadOnlyList<DisplayLayoutFact>? DisplayFacts() => Diagnostics.DisplayFacts();
+        public SyncReachabilityFact? SyncReachability() => Diagnostics.SyncReachability();
+        public BackupFolderFacts? BackupFolderFacts() => Diagnostics.BackupFolderFacts();
+        public DiskFacts? DiskFacts() => Diagnostics.DiskFacts();
+        public string? LogPath() => Diagnostics.LogPath();
+        public IReadOnlyList<string>? LogLines(int max) => Diagnostics.LogLines(max);
 
         public Task<AutomationState> SnapshotAsync() => Task.FromResult(new AutomationState
         {
@@ -526,7 +540,7 @@ public class HelpGoldenTests
 
     /// <summary>The help topics (docs/conformance/golden/topics/&lt;topic&gt;.txt): `perch help &lt;topic&gt;` prints the same text on both platforms.</summary>
     [Theory]
-    [InlineData("ids")] [InlineData("tiers")] [InlineData("jobs")] [InlineData("json")] [InlineData("exit-codes")] [InlineData("automation")] [InlineData("settings")] [InlineData("profile")]
+    [InlineData("ids")] [InlineData("tiers")] [InlineData("jobs")] [InlineData("json")] [InlineData("event-stream")] [InlineData("scripting")] [InlineData("exit-codes")] [InlineData("automation")] [InlineData("settings")] [InlineData("profile")]
     public void TopicGolden(string topic)
     {
         var expected = File.ReadAllText(Path.Combine(CliHelpTests_Root()!, "docs", "conformance", "golden", "topics", topic + ".txt")).Replace("\r\n", "\n");

@@ -205,14 +205,14 @@ public static class Help
         Columns(sb, tops.Select(c => (c.Path[0], c.Summary + (Tags(c).Length > 0 ? " " + Tags(c) : ""))).ToList(), 2, 99);
         sb.Append("\nGlobal options:\n");
         Columns(sb, GlobalOptions.Select(g => ("  " + (g.Short.Length > 0 ? g.Short + ", " : "    ") + g.Name, g.Text)).ToList(), 0, 99);
-        sb.Append("\nTopics (perch help <topic>):\n  ").Append(string.Join(", ", TopicNames)).Append('\n');
+        sb.Append("\nTopics (perch help <topic>):\n").Append(Wrap(string.Join(", ", TopicNames), Width, "  ", "  "));
         sb.Append('\n').Append(Wrap("Exit codes: 0 done, 2 usage, 3 Perch is not running, 4 not authorised. See perch help exit-codes.", Width));
         return sb.ToString();
     }
 
     // ---- topics
 
-    public static readonly IReadOnlyList<string> TopicNames = new[] { "ids", "tiers", "jobs", "json", "exit-codes", "automation", "settings" };
+    public static readonly IReadOnlyList<string> TopicNames = new[] { "ids", "tiers", "jobs", "json", "event-stream", "scripting", "exit-codes", "automation", "settings" };
 
     public static string? Topic(string name)
     {
@@ -232,6 +232,10 @@ public static class Help
                 return Wrap("Jobs\n\nA command that can take more than a few seconds (running a workspace or a macro, a backup, a sync) starts a job and prints \"Accepted job j_...\". The command returns at once with exit 0. " +
                     "Add --wait to follow it: progress goes to stderr, the per-item results to stdout, and the exit code says how it went (0 ok, 1 partial, 9 timed out, 11 cancelled, otherwise the code of its error). --timeout bounds the wait (60 seconds by default); the job keeps running if it runs out.\n\n" +
                     "perch job list | show <id> | wait <id> | cancel <id>. Cancelling is cooperative: steps already done stay done. Jobs live only in memory: the last 100 finished ones are kept, for an hour.", Width);
+            case "event-stream":
+                return Wrap("Events\n\nperch events follows what happens in Perch and prints one line per event: a feature switching (feature.changed), a job moving (job.updated), a device coming or going (device.connected, device.disconnected), displays changing (display.changed), settings, workspaces and macros changing (setting.changed, workspace.changed, macro.changed), the Home list (home.changed), sync moving between idle, syncing and error (sync.changed) and a backup file being written (backup.created). --filter (or --types) takes names or prefixes with a star, for example job.updated,device.*. --since N replays events after that number (Perch keeps the last 500; if it has forgotten them it says events were lost: read the state again). --count N stops after N events and --timeout 30s after that long, with exit 0. --json prints one event object per line. A dropped connection is retried up to five times from the last event; Perch quitting ends the command with exit 3.", Width);
+            case "scripting":
+                return Wrap("Scripting\n\nEvery command exits 0 when it worked and by the table in perch help exit-codes when it did not, so a script can use if, && and ||. Use --json (or --envelope) and a JSON tool such as jq to read results. Names can change but ids do not, so keep the id from a list (--quiet prints only ids). Anything that takes time is a job: add --wait and use the exit code, or keep the job id and run perch job wait <id> later. A command that changes things asks for --yes when it is destructive; without a terminal it never waits for an answer. To react to something, run perch events --filter job.updated --json and read the lines. Point at a scratch copy of Perch with PERCH_AUTOMATION_DIR. perch doctor says what is wrong when nothing works; perch log tail shows the end of Perch's own log with secrets taken out.", Width);
             case "json":
                 return Wrap("Machine output\n\nNew commands: --json prints the reply's data as one JSON document; --envelope prints the whole envelope {ok, data|error, meta}. On an error --json prints the error object to stdout and the exit code is set as usual.\n\n" +
                     "The older commands (perch focus-dim toggle, set, get, action, macro, workspace run, state, commands) keep their old --json output exactly: {\"ok\":true,\"message\":\"...\",\"value\":...,\"state\":{...}} or {\"ok\":false,\"error\":\"...\"}, with an added \"code\" on errors. Give one of them --envelope, --wait or --dry-run and it prints the envelope instead.\n\n" +

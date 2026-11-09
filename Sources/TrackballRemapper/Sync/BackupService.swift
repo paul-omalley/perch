@@ -48,6 +48,8 @@ final class BackupService: ObservableObject {
     /// A passphrase for sealing macros is kept in this Mac's Keychain.
     @Published private(set) var hasSavedPassphrase = false
     private weak var store: SettingsStore?
+    /// Told when a backup file has been written (by the button, the daily backup or the API): the file and whether it was automatic.
+    var onWritten: ((URL, Bool) -> Void)?
     private var timer: Task<Void, Never>?
 
     private static var settingsFile: URL { DeviceRegistryStore.folder.appendingPathComponent("sync/backup-settings.json") }
@@ -165,6 +167,7 @@ final class BackupService: ObservableObject {
         try data.write(to: url, options: .atomic)
         lastError = note
         refresh()
+        onWritten?(url, automatic)
         Log.info("backup: wrote \(url.lastPathComponent) (\(data.count) bytes, \(bundle.items.count) items, macros \(bundle.hasMacros ? "sealed" : "left out"))")
         return url
     }

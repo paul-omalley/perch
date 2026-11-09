@@ -1,0 +1,45 @@
+{
+  "id": "extras-backup-restore-macros-left-out",
+  "kind": "router",
+  "area": "extras",
+  "description": "A restore that had to leave sealed macros out finishes as partial and says so",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "backup": {
+        "restore": {
+          "macros": "left-out",
+          "notes": [
+            "Sealed macros were left out: no passphrase is saved on this computer."
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-25/restore?wait=5&confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "state": "succeeded",
+            "result": {
+              "status": "partial",
+              "macros": "left-out",
+              "notes": [
+                "Sealed macros were left out: no passphrase is saved on this computer."
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

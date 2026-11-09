@@ -1,0 +1,132 @@
+{
+  "id": "extras-events-filter",
+  "kind": "router",
+  "area": "extras",
+  "description": "The extras events are in the stream, can be filtered by name or by glob, and replayed after a number",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "home",
+      "request": {
+        "method": "PUT",
+        "path": "/v2/home/quick-actions",
+        "body": {
+          "ids": [
+            "mirror"
+          ]
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "backup",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "sync",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "only home and sync",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1&types=home.changed,sync.*"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "type": "home.changed",
+              "data": {
+                "ids": [
+                  "mirror",
+                  "zzz-from-windows"
+                ],
+                "source": "api"
+              }
+            },
+            {
+              "type": "sync.changed",
+              "data": {
+                "state": "syncing"
+              }
+            },
+            {
+              "type": "sync.changed",
+              "data": {
+                "state": "idle"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "only backups",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1&types=backup.created"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "type": "backup.created",
+              "data": {
+                "id": "Perch 2026-10-27 Pauls Mac.perch",
+                "automatic": false
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "globs that match several",
+      "request": {
+        "method": "GET",
+        "path": "/v2/events?since=1&types=home.*,backup.*"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "stream": [
+            {
+              "type": "stream.hello"
+            },
+            {
+              "type": "home.changed"
+            },
+            {
+              "type": "backup.created"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

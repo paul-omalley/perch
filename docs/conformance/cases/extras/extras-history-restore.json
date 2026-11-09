@@ -1,0 +1,120 @@
+{
+  "id": "extras-history-restore",
+  "kind": "router",
+  "area": "extras",
+  "description": "Restoring a snapshot is destructive, a job, and a keyboard that is not plugged in is refused before anything starts",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "no confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore",
+        "body": {}
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "$contains:ELECOM ISTPRO",
+                "$contains:Before a restore"
+              ],
+              "plan": {
+                "device": "istPro",
+                "snapshot": "snap-0",
+                "wouldChange": 2
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "wouldChange": 2,
+            "restorable": true
+          }
+        }
+      }
+    },
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore?wait=5&confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "history.restore",
+            "state": "succeeded",
+            "target": {
+              "kind": "device",
+              "id": "istPro"
+            },
+            "result": {
+              "status": "ok",
+              "changed": 2,
+              "savedBefore": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "keyboard not plugged in",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/kbd-3434-0123/kb-1/restore?confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$contains:cable"
+          }
+        }
+      }
+    },
+    {
+      "name": "a shortcut cannot",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro/snap-0/restore?confirm=true",
+        "body": {},
+        "channel": "shortcut"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

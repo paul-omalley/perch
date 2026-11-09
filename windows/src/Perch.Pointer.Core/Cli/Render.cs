@@ -295,6 +295,9 @@ public static class Render
             "device.disconnected" => DeviceText("disconnected"),
             "display.changed" => $"{Value(data?["count"])} displays",
             "setting.changed" => $"keys: {string.Join(", ", (data?["keys"] as JsonArray)?.Select(k => Value(k)) ?? Array.Empty<string>())} ({Value(data?["source"])})",
+            "home.changed" => $"{(data?["ids"] as JsonArray)?.Count ?? 0} quick actions ({Value(data?["source"])})",
+            "sync.changed" => Value(data?["state"]) + (data?["detail"] is JsonValue sd && sd.TryGetValue<string>(out var syncDetail) ? $" ({syncDetail})" : ""),
+            "backup.created" => $"{Value(data?["name"])} ({Value(data?["size"])} bytes)",
             "workspace.changed" or "macro.changed" => $"{Value(data?["action"])}: {(data?["name"] is JsonValue nv && nv.TryGetValue<string>(out var nm) ? nm : Value(data?["id"]))}",
             _ => Compact(data),
         };

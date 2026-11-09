@@ -39,7 +39,7 @@ final class AutomationService {
         return FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/TrackballRemapper")
     }
     private var discoveryURL: URL { dataDirectory.appendingPathComponent("automation.json") }
-    private var tokenURL: URL { dataDirectory.appendingPathComponent("automation.token") }
+    var tokenURL: URL { dataDirectory.appendingPathComponent("automation.token") }
 
     /// The secret every call needs. Made once and kept in a file only this user can read.
     private(set) lazy var token: String = {

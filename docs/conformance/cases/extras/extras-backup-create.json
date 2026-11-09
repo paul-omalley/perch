@@ -1,0 +1,107 @@
+{
+  "id": "extras-backup-create",
+  "kind": "router",
+  "area": "extras",
+  "description": "Backup create is a guarded job; the app writes the file and says what it left out",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "create",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "backup.create",
+            "state": "succeeded",
+            "result": {
+              "status": "ok",
+              "backup": {
+                "id": "Perch 2026-10-27 Pauls Mac.perch",
+                "size": 2100,
+                "automatic": false
+              },
+              "notes": []
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "backup.created",
+            "data": {
+              "name": "Perch 2026-10-27 Pauls Mac.perch",
+              "automatic": false
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the file is listed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/backups"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              "$prefix",
+              {
+                "id": "Perch 2026-10-27 Pauls Mac.perch"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a passphrase is not a member",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups",
+        "body": {
+          "passphrase": "x"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "reason": "unknown-member",
+              "member": "passphrase"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

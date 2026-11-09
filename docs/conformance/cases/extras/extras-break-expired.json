@@ -1,0 +1,37 @@
+{
+  "id": "extras-break-expired",
+  "kind": "router",
+  "area": "extras",
+  "description": "An expired break is still on screen and counts up",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "break": {
+        "phase": "expired",
+        "secondsLeft": null,
+        "overSeconds": 42
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "expired",
+      "request": {
+        "method": "GET",
+        "path": "/v2/break"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "on": true,
+            "phase": "expired",
+            "overSeconds": 42,
+            "endsAt": "$absent"
+          }
+        }
+      }
+    }
+  ]
+}

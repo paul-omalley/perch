@@ -60,4 +60,10 @@ public protocol CliEnvironment: AnyObject {
     func readFile(_ path: String) -> Data?
     func readStdin() -> Data
     func writeFile(_ path: String, _ data: Data) -> Bool
+    /// Remove a file (`doctor --fix`). True when it is gone afterwards.
+    func removeFile(_ path: String) -> Bool
+}
+
+extension CliEnvironment {
+    public func removeFile(_ path: String) -> Bool { false }
 }

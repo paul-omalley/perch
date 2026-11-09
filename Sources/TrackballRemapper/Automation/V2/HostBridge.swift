@@ -58,6 +58,14 @@ final class HostBridge: AutomationHost {
                 out["workspace"] = .object(ws)
                 out["macros"] = ["running": .array(MacroPlayer.shared.running.sorted().map { .string($0) })]
                 out["breakTimer"] = ["on": .bool(ZoomToolsService.shared.isBreakRunning)]
+                // Additive detail for /v2/state (docs/cli-api-v2.md section 9.1): how the tools are set, and whether the first-run window has been seen.
+                let c = self.store.config
+                var mirror: [String: JSONValue] = [:]
+                if let cam = c.mirror.cameraID { mirror["camera"] = .string(cam) }
+                out["details"] = ["mirror": .object(mirror), "keystrokes": ["keys": .bool(c.keystrokes.showKeys), "sound": .bool(c.keystrokes.soundEnabled)],
+                                  "focusDim": ["mode": .string(c.desktop.dimMode == .activeWindow ? "activeWindow" : "allWindows"), "strength": .number(c.desktop.dimStrength)], "hideDesktop": [:],
+                                  "zoom": ["showing": .bool(ZoomToolsService.shared.isZoomShowing)], "draw": ["showing": .bool(ZoomToolsService.shared.isDrawShowing)]]
+                out["firstRun"] = ["welcomeShown": .bool(UserDefaults.standard.bool(forKey: "welcomeShown"))]
                 return out
             }
         } ?? [:]

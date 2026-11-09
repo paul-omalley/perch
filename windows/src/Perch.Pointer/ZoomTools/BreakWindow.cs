@@ -32,6 +32,8 @@ internal sealed class BreakWindow : FullDisplayWindow
 
     public bool IsExpired => timer.Phase == BreakPhase.Expired;
     public double RemainingSeconds => timer.Remaining(Now);
+    /// <summary>How long since it reached zero (0 before that).</summary>
+    public double OverSeconds => timer.Elapsed(Now);
 
     private double Now => clock.Elapsed.TotalSeconds;
 

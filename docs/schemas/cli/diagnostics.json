@@ -1,0 +1,68 @@
+[
+  {
+    "path": [
+      "log"
+    ],
+    "summary": "Perch's own log",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "diagnostics"
+  },
+  {
+    "path": [
+      "log",
+      "tail"
+    ],
+    "summary": "Print the last lines of Perch's log",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "diagnostics",
+    "request": {
+      "method": "GET",
+      "route": "/v2/log",
+      "query": {
+        "lines": "lines",
+        "grep": "grep"
+      }
+    },
+    "options": [
+      {
+        "name": "lines",
+        "type": "int",
+        "min": 1,
+        "max": 1000,
+        "default": 100,
+        "description": "How many lines (1 to 1000)"
+      },
+      {
+        "name": "grep",
+        "type": "string",
+        "description": "Only lines that contain this text, ignoring case"
+      }
+    ],
+    "output": {
+      "kind": "raw"
+    },
+    "description": "Prints the end of the log Perch writes as it runs. Tokens, passwords, passphrases, headers and the user and password in a URL are replaced by *** before the lines leave Perch. It needs Perch to be running; the doctor says where the file is when it is not.",
+    "examples": [
+      {
+        "command": "perch log tail --lines 50",
+        "description": "The last fifty lines"
+      },
+      {
+        "command": "perch log tail --grep hid",
+        "description": "Only the lines about devices"
+      }
+    ],
+    "exitCodes": [
+      3,
+      8
+    ]
+  }
+]

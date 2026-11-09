@@ -1,0 +1,36 @@
+{
+  "id": "log-none",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "No log yet is not-found, with the path it would have",
+  "host": "extras",
+  "hostPatch": {
+    "diagnostics": {
+      "log": {
+        "path": "/test/app.log",
+        "lines": null
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "none",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "log"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

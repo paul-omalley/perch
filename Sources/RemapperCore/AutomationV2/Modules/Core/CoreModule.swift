@@ -77,7 +77,16 @@ public enum CoreModule {
 
     static func doctor(_ ctx: RouteContext) -> HandlerResult {
         var results: [DoctorResult] = []
-        for m in ctx.services.modules { for check in m.doctorChecks { results.append(check.run(ctx.services)) } }
+        // `?check=a,b` runs only those checks: an id, or a prefix before the dot (`perm` is every `perm.*`). Unknown ids are `not-found`.
+        let wanted = (ctx.query["check"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if !wanted.isEmpty {
+            let ids = ctx.services.modules.flatMap { $0.doctorChecks.map(\.id) }
+            let unknown = wanted.filter { w in !ids.contains { $0 == w || $0.hasPrefix(w + ".") } }
+            if let first = unknown.first { return .failure(Failure.notFound(kind: "check", ref: first, hint: "perch doctor lists the check ids.")) }
+        }
+        for m in ctx.services.modules {
+            for check in m.doctorChecks where wanted.isEmpty || wanted.contains(where: { check.id == $0 || check.id.hasPrefix($0 + ".") }) { results.append(check.run(ctx.services)) }
+        }
         let count = { (s: DoctorStatus) in results.filter { $0.status == s }.count }
         return .ok(["healthy": .bool(count(.fail) == 0),
                     "summary": ["pass": .num(count(.pass)), "warn": .num(count(.warn)), "fail": .num(count(.fail)), "skip": .num(count(.skip))],

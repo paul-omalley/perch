@@ -30,10 +30,11 @@ internal sealed class AutomationService : IDisposable
     /// <summary>API v2 for this app run: the jobs, the event bus, the config revision and the router. It outlives the server, so events and jobs survive the switch being turned off and on.</summary>
     public V2Runtime Runtime { get; }
 
-    public AutomationService(PerchEngine engine)
+    public AutomationService(PerchEngine engine, Func<IReadOnlyList<Perch.Platform.Features.DeviceInfo>>? devices = null)
     {
         host = new WindowsAutomationHost(engine);
         var bridge = new HostBridge(engine, host);
+        if (devices != null) bridge.DeviceSource = devices;
         var modules = AutomationModules.All().ToList();
         foreach (var m in modules.OfType<WorkspacesModule>()) m.Enabled = true;                         // the workspaces area is built: its host part is attached in HostBridge.Workspaces.cs
         Runtime = V2Runtime.Create(bridge, modules, log: LogRequest);
@@ -42,7 +43,8 @@ internal sealed class AutomationService : IDisposable
         bridge.StartWindowEvents(Runtime.Events);                       // display.changed (windows area)
         Runtime.Services.AfterCommand = () => _ = watcher.PollAsync();
         engine.ConfigChanged += () => { if (!SettingsHostPart.Writing) Runtime.ConfigChanged(); };    // one revision for every config change, whatever caused it (contract section 8.5); a settings write raises its own event, with the keys
-        (bridge.Service<IMacrosHost>() as MacrosHostPart)?.Start(Runtime.Services);        // macro.changed for what the Macros page does
+        (bridge.Service<IMacrosHost>() as MacrosHostPart)?.Start(Runtime.Services);
+        bridge.StartExtras();                                                                              // home.changed, sync.changed, backup.created        // macro.changed for what the Macros page does
         AppearanceSettings.AutomationChanged += Apply;
     }
 

@@ -1,0 +1,29 @@
+perch history save: Save a snapshot by hand
+
+Usage:
+  perch history save [options] <device>
+
+Saves the device's settings as they are now, as the History page's Save button
+does. Snapshots you save are never thinned out.
+
+[guarded]
+
+Arguments:
+  <device>  The device's id or name
+
+Options:
+      --note <text>  A note to keep with it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  12  ambiguous: more than one item matches

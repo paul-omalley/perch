@@ -49,6 +49,8 @@ internal sealed class KeepAwakeService : IDisposable
     private DateTime? suppressedUntil;
 
     public bool IsOn { get; private set; }
+    /// <summary>What turned it on, as the automation API names it: manual (by hand, for a time or until turned off), app (while an app runs) or schedule.</summary>
+    public string Mode => source switch { Source.App => "app", Source.Schedule => "schedule", _ => "manual" };
     /// <summary>When the timer ends, or null for until it is turned off.</summary>
     public DateTime? EndsAt { get; private set; }
     /// <summary>The app it is waiting for to quit, when it was turned on with "while an app is running".</summary>

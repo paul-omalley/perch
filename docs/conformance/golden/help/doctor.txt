@@ -4,12 +4,20 @@ Usage:
   perch doctor [options]
 
 Runs checks on this side (the discovery file, the process, the token, the
-versions) and on Perch's side (automation switches, macOS permissions, the
-config file), and says what to do about anything wrong. It never asks for a
-permission and never changes anything.
+versions) and on Perch's side (automation switches, macOS or Windows
+permissions, the config file, devices, displays, sync, backups, disk and the
+log), and says what to do about anything wrong. It never asks for a permission
+and never changes anything, except that --fix removes an automation.json left
+behind by a Perch that has quit. With --check it prints and exits by only the
+checks you name.
 
 Options:
-      --strict  Count warnings as failures
+      --strict        Count warnings as failures
+      --check <text>  Only the checks with this id, or that start with it and a
+                      dot (perm, perm.accessibility, sync.reachable); separate
+                      several with commas
+      --fix           Take the safe, reversible fixes: remove an automation.json
+                      whose Perch has gone
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
@@ -20,6 +28,10 @@ Examples:
       Check everything
   perch doctor --json
       The checks as JSON
+  perch doctor --check perm
+      Only the permission checks
+  perch doctor --fix
+      Clear a left-over automation.json, then check
 
 Exit codes:
   0  done

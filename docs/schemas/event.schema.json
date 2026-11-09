@@ -12,7 +12,8 @@
       "enum": [
         "stream.hello", "stream.lost",
         "job.updated", "feature.changed", "device.connected", "device.disconnected", "display.changed",
-        "setting.changed", "workspace.changed", "macro.changed"
+        "setting.changed", "workspace.changed", "macro.changed",
+        "home.changed", "sync.changed", "backup.created"
       ]
     },
     "time": { "type": "string", "format": "date-time" },
@@ -34,6 +35,12 @@
     { "if": { "properties": { "type": { "const": "setting.changed" } } },
       "then": { "properties": { "data": { "type": "object", "required": ["keys", "scope", "revision", "source"], "properties": { "keys": { "type": "array", "items": { "type": "string" } }, "scope": { "$ref": "setting-descriptor.schema.json#/$defs/scopeValue" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
     { "if": { "properties": { "type": { "enum": ["workspace.changed", "macro.changed"] } } },
-      "then": { "properties": { "data": { "type": "object", "required": ["action", "id", "revision", "source"], "properties": { "action": { "enum": ["created", "updated", "renamed", "deleted", "imported", "reordered"] }, "id": { "type": "string" }, "name": { "type": "string" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } }
+      "then": { "properties": { "data": { "type": "object", "required": ["action", "id", "revision", "source"], "properties": { "action": { "enum": ["create", "update", "rename", "delete", "import", "reorder"] }, "id": { "type": "string" }, "name": { "type": "string" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
+    { "if": { "properties": { "type": { "const": "home.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["ids", "revision", "source"], "properties": { "ids": { "type": "array", "items": { "type": "string" } }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown", "automatic"] } } } } } },
+    { "if": { "properties": { "type": { "const": "sync.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["state"], "properties": { "state": { "enum": ["off", "idle", "syncing", "error", "conflicts", "needs-choice"] }, "lastSynced": { "type": "string", "format": "date-time" }, "detail": { "type": "string", "description": "Passed through the secret filter." } } } } } },
+    { "if": { "properties": { "type": { "const": "backup.created" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["id", "name", "size", "automatic", "source"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "size": { "type": "integer" }, "automatic": { "type": "boolean" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown", "automatic"] } } } } } }
   ]
 }

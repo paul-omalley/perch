@@ -16,6 +16,9 @@ final class KeepAwakeService: ObservableObject {
 
     private enum Why { case manual, app(String), schedule }
 
+    /// `manual`, `app` or `schedule`, for the automation API.
+    var modeWord: String { switch why { case .manual: return "manual"; case .app: return "app"; case .schedule: return "schedule" } }
+
     private var settings = KeepAwakeSettings()
     private var process: Process?
     private var batteryTimer: Timer?

@@ -9,6 +9,7 @@ Commands:
   on        Mirror on
   off       Mirror off
   toggle    Mirror on or off
+  cameras   List the cameras Mirror can use
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

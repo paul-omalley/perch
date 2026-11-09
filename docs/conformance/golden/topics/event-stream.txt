@@ -1,0 +1,15 @@
+Events
+
+perch events follows what happens in Perch and prints one line per event: a
+feature switching (feature.changed), a job moving (job.updated), a device coming
+or going (device.connected, device.disconnected), displays changing
+(display.changed), settings, workspaces and macros changing (setting.changed,
+workspace.changed, macro.changed), the Home list (home.changed), sync moving
+between idle, syncing and error (sync.changed) and a backup file being written
+(backup.created). --filter (or --types) takes names or prefixes with a star, for
+example job.updated,device.*. --since N replays events after that number (Perch
+keeps the last 500; if it has forgotten them it says events were lost: read the
+state again). --count N stops after N events and --timeout 30s after that long,
+with exit 0. --json prints one event object per line. A dropped connection is
+retried up to five times from the last event; Perch quitting ends the command
+with exit 3.

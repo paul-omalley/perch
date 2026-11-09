@@ -1,0 +1,158 @@
+{
+  "id": "log-tail",
+  "kind": "router",
+  "area": "diagnostics",
+  "description": "The log tail takes secrets out before anything leaves the app",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "default",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "path": "/test/app.log",
+            "total": 7,
+            "redactions": "$number",
+            "lines": [
+              "2026-10-27T08:00:00.000+11:00 Perch started",
+              "2026-10-27T08:00:01.000+11:00 sync: connected to https://***@dav.example.com/perch?token=*** for the first time",
+              "2026-10-27T08:00:02.000+11:00 automation: Authorization: *** ***",
+              "2026-10-27T08:00:03.000+11:00 keep awake on by schedule until 2026-10-27T17:00:00+11:00",
+              "2026-10-27T08:00:04.000+11:00 sync: password=*** saved",
+              "2026-10-27T08:00:05.000+11:00 backup: wrote Perch 2026-10-27 Pauls Mac.perch (2100 bytes)",
+              "2026-10-27T08:00:06.000+11:00 hid: could not open ELECOM ISTPRO (kIOReturnNotPermitted)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "the last two",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?lines=2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "total": 7,
+            "lines": [
+              "2026-10-27T08:00:05.000+11:00 backup: wrote Perch 2026-10-27 Pauls Mac.perch (2100 bytes)",
+              "2026-10-27T08:00:06.000+11:00 hid: could not open ELECOM ISTPRO (kIOReturnNotPermitted)"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "grep is case-insensitive",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?grep=SYNC"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "total": 2,
+            "lines": [
+              "$contains:connected to https://***@dav.example.com",
+              "$contains:password=***"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "grep never matches what was taken out",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?grep=hunter2"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "total": 0,
+            "lines": []
+          }
+        }
+      }
+    },
+    {
+      "name": "grep and lines",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?grep=sync&lines=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "total": 2,
+            "lines": [
+              "$contains:password=***"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "lines out of range",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?lines=0"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "lines"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "lines too many",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log?lines=1001"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can read it too",
+      "request": {
+        "method": "GET",
+        "path": "/v2/log",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    }
+  ]
+}

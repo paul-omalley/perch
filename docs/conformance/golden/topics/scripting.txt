@@ -1,0 +1,13 @@
+Scripting
+
+Every command exits 0 when it worked and by the table in perch help exit-codes
+when it did not, so a script can use if, && and ||. Use --json (or --envelope)
+and a JSON tool such as jq to read results. Names can change but ids do not, so
+keep the id from a list (--quiet prints only ids). Anything that takes time is a
+job: add --wait and use the exit code, or keep the job id and run perch job wait
+<id> later. A command that changes things asks for --yes when it is destructive;
+without a terminal it never waits for an answer. To react to something, run
+perch events --filter job.updated --json and read the lines. Point at a scratch
+copy of Perch with PERCH_AUTOMATION_DIR. perch doctor says what is wrong when
+nothing works; perch log tail shows the end of Perch's own log with secrets
+taken out.

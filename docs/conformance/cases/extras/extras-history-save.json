@@ -1,0 +1,94 @@
+{
+  "id": "extras-history-save",
+  "kind": "router",
+  "area": "extras",
+  "description": "Saving a snapshot by hand is guarded and returns the new one",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "save",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro",
+        "body": {
+          "note": "  Before I tweak it "
+        }
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "snapshot": {
+              "id": "snap-new",
+              "reason": "manual",
+              "note": "Before I tweak it"
+            },
+            "device": {
+              "id": "istPro"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no note",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro",
+        "body": {}
+      },
+      "expect": {
+        "status": 201,
+        "body": {
+          "ok": true,
+          "data": {
+            "snapshot": {
+              "note": "$absent"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a note must be text",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro",
+        "body": {
+          "note": 3
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "details": {
+              "member": "note"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot",
+      "request": {
+        "method": "POST",
+        "path": "/v2/history/istPro",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

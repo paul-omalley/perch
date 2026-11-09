@@ -99,7 +99,7 @@ internal sealed class App : Application
     private void StartNormally()
     {
         tray = new TrayIcon(engine!, features!, ShowMain, Quit);
-        Automation = new AutomationService(engine!);
+        Automation = new AutomationService(engine!, () => features!.AllDevices());
         Automation.Apply();
         var link = PendingLink;
         if (link != null)

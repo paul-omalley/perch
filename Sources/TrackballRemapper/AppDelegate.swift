@@ -58,7 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var logitechMice: [DetectedMouse] = []
     private let mouseWatcher = MouseWatcher()
     private var badgeCancellables: Set<AnyCancellable> = []
-    private let tap = EventTap()
+    let tap = EventTap()
     private var healthTimer: Timer?
     private var flashTimer: Timer?
     /// The live configuration lives in the store, so the settings window and the menu

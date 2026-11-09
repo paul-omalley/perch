@@ -1,0 +1,150 @@
+{
+  "id": "extras-backup-restore",
+  "kind": "router",
+  "area": "extras",
+  "description": "Restore is destructive: it says what it does, offers a dry run, and is a job",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "no confirm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-20/restore",
+        "body": {}
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "$contains:Replaces this computer's shared settings",
+                "$contains:safety copy",
+                "$contains:Keyboards",
+                "$contains:opened with the passphrase saved on this computer"
+              ],
+              "plan": {
+                "backup": "Perch 2026-10-20 Pauls Mac.perch",
+                "wouldChange": 1
+              },
+              "undo": "$string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "needs a passphrase",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-25/restore",
+        "body": {}
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "$prefix",
+                "$any",
+                "$any",
+                "$any",
+                "$contains:never takes"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-20/restore?dryRun=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "id": "Perch 2026-10-20 Pauls Mac.perch",
+            "wouldChange": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "a link cannot even when it confirms",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-20/restore?confirm=true",
+        "body": {},
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "restore",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Perch%202026-10-20/restore?wait=5&confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "backup.restore",
+            "state": "succeeded",
+            "target": {
+              "kind": "backup",
+              "id": "Perch 2026-10-20 Pauls Mac.perch"
+            },
+            "result": {
+              "status": "ok",
+              "safetyCopy": "/test/safety/config-before-restore-20261027-090000.json",
+              "settingsChanged": true,
+              "keyboardsWaiting": [
+                "kbd-3434-0123"
+              ],
+              "macros": "none"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "no such backup",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups/Nope/restore?confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

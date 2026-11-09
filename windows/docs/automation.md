@@ -222,7 +222,7 @@ The unit tests (`tests/Perch.Pointer.Tests`) cover the router, jobs, events, tie
 4. Change a slider in Settings: `perch events --filter setting.changed` shows an event with a new revision.
 5. `curl.exe -i -H "Origin: http://x" http://127.0.0.1:47615/ping` is 403; the same with a wrong `Host` is 403; a 6 MB body to any `/v2` POST is 413.
 6. Quit Perch while `perch events` runs: it exits 3.
-7. Known gaps on Windows today: `breakTimer` in `/v2/state` is always off, the Windows `/v1` error texts differ from the Mac's (they are frozen, and the conformance cases accept either with `$string`).
+7. Known gaps on Windows today: the Windows `/v1` error texts differ from the Mac's (they are frozen, and the conformance cases accept either with `$string`).
 8. Windows area (never run on a PC): `perch display list` shows each monitor once with its real name, work area and scale; unplug a monitor and `perch events --filter display.changed` prints an event within a second; `perch window list` shows your windows front to back (an elevated window has `canMove: false`).
 9. `perch window snap left --app notepad` moves Notepad's front window even when another window is in front; then `perch window restore --app notepad` puts it back. Do the same with a window on a second monitor with a different scale and check the result is not the wrong size.
 10. `perch window pin --app notepad`, then open something over it: it stays on top; `perch window pinned` lists it; `perch window unpin --app notepad` releases it. `perch window focus --app notepad` raises a minimised window.
@@ -232,3 +232,61 @@ The unit tests (`tests/Perch.Pointer.Tests`) cover the router, jobs, events, tie
 
 ## Workspaces over the API (v2)
 Same commands, routes, JSON and ids as the Mac (`docs/workspaces.md`, "Command line and API"). Windows specifics: an item's target is its `windows.exe`; plan and run rectangles are physical pixels (`unit: "pixels"`); display ids are `d-` plus 12 hex of the SHA-256 of the monitor device path; window ids are `w` plus the HWND in decimal; a window of an elevated program is reported `skipped` (`elevated-window`) because an unelevated Perch cannot move it; `candidates` and `capture` need no permission. `perch workspace run <name>` starts a job (`--wait` follows it); the `workspace.run` command and `perch://` link still reply at once. The API's `centre-half` layout is the full-height centred half (the page's own "Centre half" preset is a smaller centred box). Not yet checked on a real PC: display ids, Undo toasts for API deletes, run/cancel against real windows, and `workspace.changed` events from edits in the page.
+
+## Extras and diagnostics (phases 8 and 9)
+
+The same routes, JSON, ids and messages as the Mac (`docs/cli-api-v2.md` section 9.1; the user guide is `../docs/cli.md`). The pure rules are `src/Perch.Pointer.Core/AutomationV2/Modules/Extras` (the area) and `.../Diagnostics` (the extra doctor checks, `GET /v2/log`, the secret filter); the 40 shared cases in `docs/conformance/cases/extras` and `.../diagnostics` run against them with a fake host (`tests/Perch.Pointer.Tests/V2/FakeExtrasHost.cs`). The Windows host is `src/Perch.Windows/Control/AutomationV2/HostBridge.Extras.cs`; Backup, Sync, History and Health are answered by `src/Perch.Sync/SyncExtras.cs`, next to the services the pages use, so the safety copies, History snapshots, revisions, Undo and events are the app's own.
+
+### Routes
+
+| Route | Tier | What it does here |
+|:--|:--|:--|
+| `GET /v2/keep-awake`, `GET/POST /v2/keep-awake/schedules`, `PATCH/DELETE /v2/keep-awake/schedules/{id}` | safe, guarded | The Keep Awake service and the `keepAwake.schedules` list. Writes go through `UndoableEdit` and `PointerConfig.UpdateKeepAwake` (one undo step, the revision bump, sync); a delete offers the page's own Undo toast. `mode` is `manual`, `app` or `schedule`. |
+| `GET /v2/backups`, `GET /v2/backups/{ref}`, `POST /v2/backups` (job `backup.create`), `POST /v2/backups/{ref}/restore` (job `backup.restore`) | safe, guarded, destructive | `BackupService`. A backup is found by its file name in the backup folder (a request never names a path). Restore is the Restore button: a History snapshot of each device and a whole safety copy first, keyboards set aside (never written), sealed macros opened only with the passphrase saved on this PC. |
+| `GET /v2/sync`, `POST /v2/sync:now` (job `sync.now`) | safe, guarded | `SyncService`. One round, as Sync now. |
+| `GET /v2/history`, `/v2/history/{device}`, `/v2/history/{device}/{snapshot}`, `POST /v2/history/{device}`, `POST .../restore` (job `history.restore`) | safe, guarded, destructive | `HistoryService`. A keyboard snapshot is restorable only while the keyboard is on a cable and Perch has read it this session; the restore is the keyboards feature's checked, read-back path. |
+| `GET /v2/health`, `GET /v2/health/{device}` | safe | Battery readings and the Health page's estimate; key use for a keyboard whose key counting is switched on. |
+| `GET /v2/home/quick-actions`, `PUT` (and `POST ...:reset`) | safe, guarded | The `global/home` list, through the same update path as the Home page. |
+| `GET /v2/mirror/cameras`, `GET /v2/break` | safe | Camera list (never opened) and the break timer. |
+| `GET /v2/log?lines=&grep=` | safe | The tail of `perch.log`, filtered. |
+
+`GET /v2/doctor?check=a,b` runs only the checks whose id is `a` or starts with `a.`; an id nobody has is `not-found` (kind `check`). `GET /v2/state` gains `details` and `firstRun`, and `breakTimer.on` is now true while a break is showing.
+
+### Safety rules
+
+- **Backups.** The API never takes or returns a passphrase. A backup is sealed with the passphrase saved on this PC (Backup and Sync) and only when "include macros" is on; with none saved the macros are left out and the job's `notes` say so. A restore that had to leave sealed macros out finishes as `partial`.
+- **Sync.** `GET /v2/sync` shows the server's host name only (a port if one was typed): never the user name, password, headers, path or query. `detail` and `error` pass through the secret filter. Setting up the server and the password stay in the app (`computer.sync.*` settings; the password and headers are write-only).
+- **History and Health.** Key use is totals only (days, presses, suspected double types) and only for a keyboard whose owner switched counting on; a keyboard with it off shows `{counting: false}`. Never a per-key count, never what was typed.
+- **The log.** `perch.log` lines go through `SecretFilter` (the same expressions as the Mac) with the running automation token added, then `grep` is matched against the filtered text.
+- **No fakes.** A feature this build cannot do answers `unsupported-on-platform` and says why in `capabilities.features.extras.<name>`. On Windows that is `backup`, `sync`, `history` and `health` until Backup and Sync has started ("Backup and Sync has not started yet."), and `mirror` when this build has no camera source. Everything else is available.
+
+### The host facts (what the extra doctor checks read)
+
+| Check | Fact on Windows |
+|:--|:--|
+| `token.file` | `automation.token` in the data folder: exists, and its text equals the token the server uses. `ownerOnly` is unknown (Windows keeps it in the person's own AppData folder), so the "readable by others" warning never shows. |
+| `engine.eventTap` | The input hook is installed. Unknown (`skip`) while Perch is paused. |
+| `device.access` | Refused device opens found in this run's `perch.log` (the IST Pro channel, a keyboard's VIA channel, a Logitech HID++ channel), with the Windows error. `skip` when there is no log. |
+| `display.layout` | The displays of the windows area; two with the same frame warn. |
+| `sync.reachable` | A TCP connection to the sync server's host, up to 3 seconds. Nothing is sent: no request, no credentials. Only the host name is shown. |
+| `backup.folder` | The folder exists, is not read-only and its drive is ready. Nothing is written to find out (a probe file would sync from a cloud folder), so a folder that refuses writes for another reason is not caught. |
+| `disk.logs` | `perch.log` size (Perch keeps 2 MB per file, so the 50 MB warning is for a folder somebody grew by hand) and free space on the config volume. |
+
+### Events
+
+`home.changed` (also for a Home edit made in the app, source `ui`; the API's own edits publish it once, from the module), `sync.changed` (`{state, lastSynced?, detail?}`, on each state change: off, idle, syncing, error, conflicts, needs-choice; detail filtered) and `backup.created` (`{id, name, size, automatic, source}`: `ui`, `api`, `cli` or `automatic`; raised for any backup file Perch writes, the daily one included). Windows does not raise `device.connected` or `device.disconnected` yet (they belong to the devices area), so there is no `family` to add.
+
+### Real-PC checklist (extras and diagnostics; none of it has run on a PC)
+
+1. `perch doctor`: the seven new checks appear after `config.staleAutomationFile`. `token.file` passes; `engine.eventTap` passes (and is `skip` while Perch is paused from the tray); `display.layout` lists each monitor; with sync off `sync.reachable` is `skip`; `disk.logs` shows the log size and free space. Run Logi Options+ (or the ELECOM Mouse Assistant) so Perch cannot open a device's channel, then restart Perch: `device.access` names the device. `perch doctor --check sync` prints only the two sync checks; `perch doctor --check nope` exits 2 and lists the ids. `perch doctor --fix` with Perch quit removes `automation.json` and `automation.token` and says so.
+2. `perch log tail --lines 20` and `--grep sync` while Perch is writing the log (the file is open for append: it must not fail or stall). Put a fake `password=hunter2` into a line (a sync test with a wrong password logs one): it shows `password=***`.
+3. `perch backup list` shows the backup folder and files newest first; `perch backup now` writes a file and a `backup.created` event (`perch events --filter backup.*`) with source `api` or `cli`; the Backup and Sync page's own button and the daily backup raise the same event with source `ui` or `automatic`. `perch backup inspect <name>` matches what the page's restore preview says.
+4. `perch backup restore <name> --dry-run`, then `--yes` on a scratch config: the safety copy path is printed, each mouse gets a "Before a restore" snapshot, keyboards are listed under `keyboardsWaiting` and nothing is written to a keyboard. With "include macros" on and no passphrase saved the result is `partial` and `macros` is `left-out`.
+5. With a WebDAV server set up: `perch sync status` (host only), `perch sync now --wait`, and `perch events --filter sync.*` prints `syncing` then `idle`. Make a conflict (change the same item on two PCs): the job finishes `partial`, state `conflicts`. Turn sync off: `perch sync now` is exit 5, "Sync is off.". Point it at an address that does not answer: `perch doctor --check sync.reachable` warns after about 3 seconds and never shows the user name.
+6. `perch history list` and `perch history snapshots <device>`; `perch history show <device> <snapshot>` matches the History page's "Restoring this would change" list; `perch history save <device> --note "before"`; `perch history restore <device> <snapshot> --yes --wait` puts it back and leaves a "Before a restore" snapshot. A keyboard that is not on a cable: `restorable: false`. A keyboard on a cable that Perch has read: the restore reads it back, and a mismatch makes the job `partial`.
+7. `perch health list`: a Logitech mouse with readings shows percent, readings and an estimate (after a few hours of readings); a keyboard shows `counting: false` until key counting is switched on in its Health page, then totals only.
+8. `perch home list`, `perch home set mirror keep-awake`, then open the Home page: the tiles follow. Edit the list in the app while `perch events --filter home.*` runs: a `home.changed` line with source `ui`. `perch home reset`.
+9. `perch keep-awake status`; `perch keep-awake schedule add "weekdays 09:00 to 17:00"`, `... disable 1`, `... remove 1` (the Keep Awake page shows the Undo toast, and Undo puts the schedule back in its place). `mode` reads `manual`, `app` or `schedule` to match how it was turned on.
+10. `perch mirror cameras` lists cameras without turning one on (no camera light, no permission prompt); with Windows camera access off for desktop apps it still lists them (`permission` is `unknown` on Windows). `perch break status` while a break is showing: `running`, then `expired` with `overSeconds`.
+11. `perch state --json` has `details` and `firstRun`, and `breakTimer.on` is true during a break.
+

@@ -1,0 +1,33 @@
+perch backup now: Make a backup now
+
+Usage:
+  perch backup now [options]
+
+Writes a backup the way the Backup and Sync page does. It runs in the
+background: add --wait to follow it. Macros go in only when Include macros is on
+and a passphrase is saved on this computer; this command never takes a
+passphrase.
+
+[guarded]
+
+Also: --wait follows the job to the end.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch backup now --wait
+      Back up and wait until the file is written
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled

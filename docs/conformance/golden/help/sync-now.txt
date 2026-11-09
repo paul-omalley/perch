@@ -1,0 +1,29 @@
+perch sync now: Sync now
+
+Usage:
+  perch sync now [options]
+
+Runs one sync round, as the Sync now button does, in the background (add --wait
+to follow it). A first sync that needs a choice, or a conflict, finishes as
+partial: choose in the app.
+
+[guarded]
+
+Also: --wait follows the job to the end.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  9  timed out (a job keeps running)
+  10  conflict or busy
+  11  the job was cancelled

@@ -1,0 +1,119 @@
+{
+  "id": "cli-log-tail",
+  "kind": "cli",
+  "area": "extras",
+  "description": "log tail prints the lines Perch sends, one a line, and sends lines and grep",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "tail",
+      "argv": [
+        "log",
+        "tail",
+        "--lines",
+        "2",
+        "--grep",
+        "sync"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/log?grep=sync&lines=2",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "path": "/test/app.log",
+                  "total": 2,
+                  "redactions": 1,
+                  "lines": [
+                    "08:00 sync: password=***",
+                    "08:01 sync: done"
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "08:00 sync: password=***\n08:01 sync: done\n"
+      }
+    },
+    {
+      "name": "default lines",
+      "argv": [
+        "log",
+        "tail"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/log?lines=100",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "lines": [
+                    "one"
+                  ],
+                  "total": 1,
+                  "redactions": 0
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "one\n"
+      }
+    }
+  ]
+}

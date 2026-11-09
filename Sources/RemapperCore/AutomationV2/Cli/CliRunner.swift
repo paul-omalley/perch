@@ -291,6 +291,7 @@ public final class CliRunner {
         let kind = c.output?.kind ?? "message"
         if globals.quiet, kind == "message" { return }
         if c.path == ["capabilities"] { out(CliRender.capabilities(data)); return }
+        if c.path == ["log", "tail"] { for line in data["lines"]?.asArray ?? [] { out(CliRender.scalar(line)) }; return }
         switch kind {
         case "message": out(data["message"]?.asString ?? "ok")
         case "value": out(CliRender.scalar(data["value"]))

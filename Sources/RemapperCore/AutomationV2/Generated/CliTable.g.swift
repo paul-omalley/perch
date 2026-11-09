@@ -144,7 +144,7 @@ public enum CliTableData {
  },
  {
   "area": "core",
-  "description": "Runs checks on this side (the discovery file, the process, the token, the versions) and on Perch's side (automation switches, macOS permissions, the config file), and says what to do about anything wrong. It never asks for a permission and never changes anything.",
+  "description": "Runs checks on this side (the discovery file, the process, the token, the versions) and on Perch's side (automation switches, macOS or Windows permissions, the config file, devices, displays, sync, backups, disk and the log), and says what to do about anything wrong. It never asks for a permission and never changes anything, except that --fix removes an automation.json left behind by a Perch that has quit. With --check it prints and exits by only the checks you name.",
   "examples": [
    {
     "command": "perch doctor",
@@ -153,16 +153,35 @@ public enum CliTableData {
    {
     "command": "perch doctor --json",
     "description": "The checks as JSON"
+   },
+   {
+    "command": "perch doctor --check perm",
+    "description": "Only the permission checks"
+   },
+   {
+    "command": "perch doctor --fix",
+    "description": "Clear a left-over automation.json, then check"
    }
   ],
   "exitCodes": [
    1,
+   2,
    3
   ],
   "options": [
    {
     "description": "Count warnings as failures",
     "name": "strict",
+    "type": "bool"
+   },
+   {
+    "description": "Only the checks with this id, or that start with it and a dot (perm, perm.accessibility, sync.reachable); separate several with commas",
+    "name": "check",
+    "type": "string"
+   },
+   {
+    "description": "Take the safe, reversible fixes: remove an automation.json whose Perch has gone",
+    "name": "fix",
     "type": "bool"
    }
   ],
@@ -273,7 +292,10 @@ public enum CliTableData {
   ],
   "options": [
    {
-    "description": "Only these event types, for example job.updated,device.*",
+    "description": "Only these event types, for example job.updated,device.* (also --types)",
+    "legacyNames": [
+     "types"
+    ],
     "name": "filter",
     "type": "string"
    },
@@ -7552,6 +7574,1116 @@ public enum CliTableData {
   },
   "summary": "Put a window at any named layout",
   "tier": "guarded"
+ },
+ {
+  "area": "diagnostics",
+  "path": [
+   "log"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Perch's own log",
+  "tier": "safe"
+ },
+ {
+  "area": "diagnostics",
+  "description": "Prints the end of the log Perch writes as it runs. Tokens, passwords, passphrases, headers and the user and password in a URL are replaced by *** before the lines leave Perch. It needs Perch to be running; the doctor says where the file is when it is not.",
+  "examples": [
+   {
+    "command": "perch log tail --lines 50",
+    "description": "The last fifty lines"
+   },
+   {
+    "command": "perch log tail --grep hid",
+    "description": "Only the lines about devices"
+   }
+  ],
+  "exitCodes": [
+   3,
+   8
+  ],
+  "options": [
+   {
+    "default": 100,
+    "description": "How many lines (1 to 1000)",
+    "max": 1000,
+    "min": 1,
+    "name": "lines",
+    "type": "int"
+   },
+   {
+    "description": "Only lines that contain this text, ignoring case",
+    "name": "grep",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "log",
+   "tail"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "grep": "grep",
+    "lines": "lines"
+   },
+   "route": "/v2/log"
+  },
+  "summary": "Print the last lines of Perch's log",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether Keep Awake is on, why (by hand, while an app is open, or by a schedule), when it ends and how many seconds are left, and what the schedules say. perch keep-awake on|off|toggle change it.",
+  "examples": [
+   {
+    "command": "perch keep-awake status",
+    "description": "Is the Mac being kept awake?"
+   },
+   {
+    "command": "perch keep-awake status --json",
+    "description": "The same as JSON"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keep-awake",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keep-awake"
+  },
+  "summary": "Show Keep Awake and its schedules",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "keep-awake",
+   "schedule"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Weekly windows when Keep Awake turns itself on",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the schedules in the order they are saved. The number is a position, not a stable id: it changes when an earlier schedule is removed, so list again before you change one.",
+  "output": {
+   "columns": [
+    {
+     "header": "NO",
+     "path": "id",
+     "width": 4
+    },
+    {
+     "header": "SCHEDULE",
+     "path": "summary",
+     "width": 36
+    },
+    {
+     "header": "ON",
+     "path": "enabled",
+     "width": 6
+    },
+    {
+     "header": "NOW",
+     "path": "activeNow"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/keep-awake/schedules"
+  },
+  "summary": "List the Keep Awake schedules",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Adds a weekly window in which Keep Awake turns itself on and off. Give it in words (the form the Keep Awake page takes) or with --from and --to. Turning Keep Awake off by hand pauses the window that is running.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch keep-awake schedule add weekdays 09:00 to 17:00",
+    "description": "Weekdays, nine to five"
+   },
+   {
+    "command": "perch keep-awake schedule add --days sat,sun --from 10:00 --to 12:30",
+    "description": "Weekend mornings"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "Days: monday to sunday (or mon to sun), weekdays, weekends, every-day; separate several with commas (none: every day)",
+    "name": "days",
+    "type": "string"
+   },
+   {
+    "description": "Start time, HH:mm",
+    "name": "from",
+    "type": "string"
+   },
+   {
+    "description": "End time, HH:mm, later the same day",
+    "name": "to",
+    "type": "string"
+   },
+   {
+    "description": "Add it switched off with --enabled false",
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule in words, for example weekdays 09:00 to 17:00",
+    "name": "text",
+    "required": false,
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "days": "days",
+    "enabled": "enabled",
+    "from": "from",
+    "text": "text",
+    "to": "to"
+   },
+   "method": "POST",
+   "route": "/v2/keep-awake/schedules"
+  },
+  "summary": "Add a schedule",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Removes one schedule. Perch offers Undo for ten seconds, as the Keep Awake page does.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Remove a schedule",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Switches one schedule on without removing it.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "default": true,
+    "description": "Set by the command word",
+    "hidden": true,
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "enable"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "enabled": "enabled"
+   },
+   "method": "PATCH",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Switch a schedule on",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Switches one schedule off without removing it.",
+  "dryRun": true,
+  "exitCodes": [
+   8
+  ],
+  "options": [
+   {
+    "default": false,
+    "description": "Set by the command word",
+    "hidden": true,
+    "name": "enabled",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "keep-awake",
+   "schedule",
+   "disable"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The schedule's number from schedule list",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "enabled": "enabled"
+   },
+   "method": "PATCH",
+   "route": "/v2/keep-awake/schedules/{id}"
+  },
+  "summary": "Switch a schedule off",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "backup"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Backups of your settings",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the backup files in the backup folder, newest first. The folder, automatic backups and the passphrase are settings (computer.backup.*).",
+  "output": {
+   "columns": [
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 52
+    },
+    {
+     "header": "DATE",
+     "path": "date",
+     "width": 26
+    },
+    {
+     "header": "SIZE",
+     "path": "size",
+     "width": 8
+    },
+    {
+     "header": "AUTO",
+     "path": "automatic"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "backup",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/backups"
+  },
+  "summary": "List the backup files",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Reads a backup file and says what restoring it would change here: the items, which are new, changed or removed, and whether its macros are sealed. It changes nothing.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "backup",
+   "inspect"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The backup's file name, or the start of it",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/backups/{name}"
+  },
+  "summary": "Show what a backup holds and would change",
+  "tier": "safe"
+ },
+ {
+  "aliases": [
+   [
+    "backup",
+    "create"
+   ]
+  ],
+  "area": "extras",
+  "async": true,
+  "description": "Writes a backup the way the Backup and Sync page does. It runs in the background: add --wait to follow it. Macros go in only when Include macros is on and a passphrase is saved on this computer; this command never takes a passphrase.",
+  "examples": [
+   {
+    "command": "perch backup now --wait",
+    "description": "Back up and wait until the file is written"
+   }
+  ],
+  "exitCodes": [
+   1,
+   9,
+   10
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "backup",
+   "now"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/backups"
+  },
+  "summary": "Make a backup now",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "confirm": true,
+  "description": "Puts a backup onto this computer. Your current settings are saved first (a full copy, and each mouse's History), keyboards are set aside for you to decide on in the app, and sealed macros are opened only with the passphrase saved on this computer. Add --dry-run to see what would change.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch backup restore \"Perch 2026-10-20\" --dry-run",
+    "description": "See what it would change"
+   },
+   {
+    "command": "perch backup restore \"Perch 2026-10-20\" --yes --wait",
+    "description": "Restore it"
+   }
+  ],
+  "exitCodes": [
+   1,
+   8,
+   9,
+   10,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "backup",
+   "restore"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The backup's file name, or the start of it",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/backups/{name}/restore"
+  },
+  "summary": "Restore a backup",
+  "tier": "destructive"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "sync"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Settings sync",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether sync is on and set up, its state (off, idle, syncing, error, conflicts, needs-choice), when it last finished and the server's host name. It never shows a user name, password, header or path. Turning sync on and choosing the folder are settings (computer.sync.*).",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "sync",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/sync"
+  },
+  "summary": "Show the state of sync",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "description": "Runs one sync round, as the Sync now button does, in the background (add --wait to follow it). A first sync that needs a choice, or a conflict, finishes as partial: choose in the app.",
+  "exitCodes": [
+   1,
+   5,
+   9,
+   10
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "sync",
+   "now"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/sync:now"
+  },
+  "summary": "Sync now",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "history"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Snapshots of a device's settings",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists each device that has snapshots, or can take one, and how many it has.",
+  "output": {
+   "columns": [
+    {
+     "header": "DEVICE",
+     "path": "device.name",
+     "width": 28
+    },
+    {
+     "header": "ID",
+     "path": "device.id",
+     "width": 24
+    },
+    {
+     "header": "KIND",
+     "path": "kind",
+     "width": 9
+    },
+    {
+     "header": "SNAPSHOTS",
+     "path": "count",
+     "width": 10
+    },
+    {
+     "header": "LATEST",
+     "path": "latest"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "device.id"
+  },
+  "path": [
+   "history",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history"
+  },
+  "summary": "List the devices that have history",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the snapshots of one device, newest first.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 28
+    },
+    {
+     "header": "DATE",
+     "path": "date",
+     "width": 26
+    },
+    {
+     "header": "REASON",
+     "path": "reason",
+     "width": 14
+    },
+    {
+     "header": "NOTE",
+     "path": "note"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "history",
+   "snapshots"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history/{device}"
+  },
+  "summary": "List a device's snapshots",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Compares a snapshot with the device now and lists what would change. A keyboard has to be plugged in by cable to be restored.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "history",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The snapshot's id, or the start of its date",
+    "name": "snapshot",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/history/{device}/{snapshot}"
+  },
+  "summary": "Show what restoring a snapshot would change",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Saves the device's settings as they are now, as the History page's Save button does. Snapshots you save are never thinned out.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "A note to keep with it",
+    "name": "note",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "history",
+   "save"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "body": {
+    "note": "note"
+   },
+   "method": "POST",
+   "route": "/v2/history/{device}"
+  },
+  "summary": "Save a snapshot by hand",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "async": true,
+  "confirm": true,
+  "description": "Restores the device from a snapshot. The current state is saved first as a Before a restore snapshot, which is how it is undone. A keyboard is written to its own memory: it must be plugged in by cable, and it can take a while. Add --dry-run to see what would change.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch history restore istPro 2026-10-26 --dry-run",
+    "description": "See what a restore would change"
+   }
+  ],
+  "exitCodes": [
+   1,
+   5,
+   8,
+   9,
+   10,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "job"
+  },
+  "path": [
+   "history",
+   "restore"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The snapshot's id, or the start of its date",
+    "name": "snapshot",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/history/{device}/{snapshot}/restore"
+  },
+  "summary": "Put a device back the way a snapshot had it",
+  "tier": "destructive"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "health"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Battery and key use",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "The numbers the Health page shows, and nothing else: the last battery reading and the estimate, and (only for a keyboard whose owner switched key counting on) total presses. It never shows which keys, or what was typed.",
+  "output": {
+   "columns": [
+    {
+     "header": "DEVICE",
+     "path": "device.name",
+     "width": 28
+    },
+    {
+     "header": "BATTERY %",
+     "path": "battery.percent",
+     "width": 10
+    },
+    {
+     "header": "DAYS LEFT",
+     "path": "battery.daysLeft",
+     "width": 10
+    },
+    {
+     "header": "KEY PRESSES",
+     "path": "keyUse.presses"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "device.id"
+  },
+  "path": [
+   "health",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/health"
+  },
+  "summary": "Show battery and key use for each device",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Battery and key use totals for one device.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "health",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id or name",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/health/{device}"
+  },
+  "summary": "Show one device's health",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "path": [
+   "home"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "The Home page's quick actions",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the quick actions Home shows now, in order. Use --json to see every one that can be chosen (available) and the default list.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 30
+    },
+    {
+     "header": "TITLE",
+     "path": "title",
+     "width": 24
+    },
+    {
+     "header": "KIND",
+     "path": "kind",
+     "width": 8
+    },
+    {
+     "header": "SUMMARY",
+     "path": "summary"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "home",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/home/quick-actions"
+  },
+  "summary": "List the Home quick actions",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Sets the quick actions and their order, with the rules of the Home page's Edit list: every id must be one that can be chosen, once. Ids that only another platform knows are kept at the end.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch home set --actions keep-awake,focus-dim,mirror",
+    "description": "Three tiles"
+   }
+  ],
+  "exitCodes": [
+   5
+  ],
+  "options": [
+   {
+    "description": "The ids in order, separated by commas (workspace tiles are workspace:<id>)",
+    "name": "actions",
+    "required": true,
+    "type": "list"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "home",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "ids": "actions"
+   },
+   "method": "PUT",
+   "route": "/v2/home/quick-actions"
+  },
+  "summary": "Set the Home quick actions",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Sets the default list of quick actions.",
+  "dryRun": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "home",
+   "reset"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/home/quick-actions:reset"
+  },
+  "summary": "Put the Home quick actions back to the usual set",
+  "tier": "guarded"
+ },
+ {
+  "area": "extras",
+  "description": "Lists the cameras Mirror can show. Listing them never asks for camera permission.",
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 40
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 32
+    },
+    {
+     "header": "SELECTED",
+     "path": "selected"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "mirror",
+   "cameras"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/mirror/cameras"
+  },
+  "summary": "List the cameras Mirror can use",
+  "tier": "safe"
+ },
+ {
+  "area": "extras",
+  "description": "Says whether the break timer is running, expired (counting up) or idle, and how long is left.",
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "break",
+   "status"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/break"
+  },
+  "summary": "Show the break timer",
+  "tier": "safe"
  }
 ]
 """#

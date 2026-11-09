@@ -1,0 +1,43 @@
+perch keep-awake schedule add: Add a schedule
+
+Usage:
+  perch keep-awake schedule add [options] [<text>...]
+
+Adds a weekly window in which Keep Awake turns itself on and off. Give it in
+words (the form the Keep Awake page takes) or with --from and --to. Turning Keep
+Awake off by hand pauses the window that is running.
+
+[guarded]
+
+Arguments:
+  <text>...  The schedule in words, for example weekdays 09:00 to 17:00
+             Optional.
+
+Options:
+      --days <text>  Days: monday to sunday (or mon to sun), weekdays, weekends,
+                     every-day; separate several with commas (none: every day)
+      --from <text>  Start time, HH:mm
+      --to <text>    End time, HH:mm, later the same day
+      --enabled      Add it switched off with --enabled false
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch keep-awake schedule add weekdays 09:00 to 17:00
+      Weekdays, nine to five
+  perch keep-awake schedule add --days sat,sun --from 10:00 --to 12:30
+      Weekend mornings
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

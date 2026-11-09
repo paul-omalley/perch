@@ -1,0 +1,38 @@
+{
+  "id": "extras-sync-off",
+  "kind": "router",
+  "area": "extras",
+  "description": "Sync now with sync off says so",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "sync": {
+        "status": {
+          "enabled": false,
+          "configured": false,
+          "state": "off"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "off",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now",
+        "body": {}
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "Sync is off."
+          }
+        }
+      }
+    }
+  ]
+}

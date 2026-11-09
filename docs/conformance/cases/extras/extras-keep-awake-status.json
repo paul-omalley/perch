@@ -1,0 +1,35 @@
+{
+  "id": "extras-keep-awake-status",
+  "kind": "router",
+  "area": "extras",
+  "description": "Keep Awake status: on, why, how long is left, and what the schedules say",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "status",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "on": true,
+            "mode": "schedule",
+            "reason": "by schedule",
+            "endsAt": "2026-10-27T17:00:00+11:00",
+            "secondsLeft": 28800,
+            "defaultMinutes": null,
+            "schedules": {
+              "count": 2,
+              "enabled": 1,
+              "activeNow": true
+            }
+          }
+        }
+      }
+    }
+  ]
+}

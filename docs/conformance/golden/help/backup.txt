@@ -1,0 +1,20 @@
+perch backup: Backups of your settings
+
+Usage:
+  perch backup <command> [options]
+
+Commands:
+  list      List the backup files
+  inspect   Show what a backup holds and would change
+  now       Make a backup now [guarded]
+  restore   Restore a backup [destructive]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

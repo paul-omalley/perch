@@ -20,7 +20,7 @@ enum AutomationModules {
             DevicesModule.descriptor(),
             WindowsModule.descriptor(host: bridge.makeWindowsHost()),
             DiagnosticsModule.descriptor(),
-            ExtrasModule.descriptor(),
+            ExtrasHostModule.make(bridge),
         ]
         let missing = Set(AutomationAreas.all).subtracting(list.map(\.id))
         if !missing.isEmpty { Log.info("automation: modules not registered: \(missing.sorted())") }

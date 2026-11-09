@@ -55,6 +55,14 @@ internal sealed class ZoomToolsService : IDisposable
     public ZoomToolsSettings Settings => settings;
     public bool BreakRunning => breakWindow != null;
     public bool ZoomShowing => overlay != null;
+    /// <summary>Draw is on (the overlay is in Draw mode).</summary>
+    public bool DrawShowing => overlay?.Current == ZoomOverlayWindow.Mode.Draw;
+    /// <summary>The break timer as the automation API says it: idle, running (with the seconds left) or expired (with how long it has run over).</summary>
+    public (string Phase, int? SecondsLeft, int? OverSeconds) BreakState()
+    {
+        if (breakWindow is not { } w) return ("idle", null, null);
+        return w.IsExpired ? ("expired", null, (int)Math.Floor(w.OverSeconds)) : ("running", (int)Math.Ceiling(w.RemainingSeconds), null);
+    }
     public string? ZoomShortcutProblem => zoomSlot.Problem;
     public string? DrawShortcutProblem => drawSlot.Problem;
     public string? BreakShortcutProblem => breakSlot.Problem;

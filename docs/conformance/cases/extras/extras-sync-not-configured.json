@@ -1,0 +1,38 @@
+{
+  "id": "extras-sync-not-configured",
+  "kind": "router",
+  "area": "extras",
+  "description": "Sync now when it is on but not set up says so",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "sync": {
+        "status": {
+          "enabled": true,
+          "configured": false,
+          "state": "idle"
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "not set up",
+      "request": {
+        "method": "POST",
+        "path": "/v2/sync:now",
+        "body": {}
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "Sync is not set up."
+          }
+        }
+      }
+    }
+  ]
+}

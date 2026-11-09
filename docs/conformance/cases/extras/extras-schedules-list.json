@@ -1,0 +1,105 @@
+{
+  "id": "extras-schedules-list",
+  "kind": "router",
+  "area": "extras",
+  "description": "Schedules are listed in saved order with a position as id, and say whether they are running now",
+  "host": "extras",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "1",
+                "index": 1,
+                "days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "from": "09:00",
+                "to": "17:00",
+                "enabled": true,
+                "summary": "Weekdays 09:00 to 17:00",
+                "activeNow": true
+              },
+              {
+                "id": "2",
+                "index": 2,
+                "days": [
+                  "saturday",
+                  "sunday"
+                ],
+                "from": "10:00",
+                "to": "12:30",
+                "enabled": false,
+                "summary": "Weekends 10:00 to 12:30",
+                "activeNow": false
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "limit and cursor",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules?limit=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "1",
+                "index": 1,
+                "days": [
+                  "monday",
+                  "tuesday",
+                  "wednesday",
+                  "thursday",
+                  "friday"
+                ],
+                "from": "09:00",
+                "to": "17:00",
+                "enabled": true,
+                "summary": "Weekdays 09:00 to 17:00",
+                "activeNow": true
+              }
+            ],
+            "next": "1"
+          }
+        }
+      }
+    },
+    {
+      "name": "bad limit",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keep-awake/schedules?limit=0"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

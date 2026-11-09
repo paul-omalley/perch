@@ -1,0 +1,67 @@
+{
+  "id": "cli-backup-restore",
+  "kind": "cli",
+  "area": "extras",
+  "description": "restore is destructive: without --yes it says what it would do and exits 13",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "no --yes",
+      "argv": [
+        "backup",
+        "restore",
+        "Perch 2026-10-20"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/backups/Perch%202026-10-20/restore",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Replaces this computer's settings with a backup.",
+                  "details": {
+                    "effects": [
+                      "Replaces this computer's shared settings."
+                    ],
+                    "plan": {},
+                    "undo": "A safety copy of your settings is saved first."
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)^perch: Replaces this computer.*--yes"
+      }
+    }
+  ]
+}

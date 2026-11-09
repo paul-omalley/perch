@@ -1,0 +1,43 @@
+{
+  "id": "extras-backup-create-fails",
+  "kind": "router",
+  "area": "extras",
+  "description": "A backup that cannot be written fails the job with the app's own reason",
+  "host": "extras",
+  "hostPatch": {
+    "extras": {
+      "backup": {
+        "create": {
+          "error": {
+            "code": "validation-failed",
+            "message": "The backup folder cannot be written."
+          }
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "name": "create",
+      "request": {
+        "method": "POST",
+        "path": "/v2/backups?wait=5",
+        "body": {}
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "kind": "backup.create",
+            "state": "failed",
+            "error": {
+              "code": "validation-failed",
+              "message": "The backup folder cannot be written."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

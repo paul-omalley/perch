@@ -19,6 +19,9 @@ internal static class AutomationHostParts
         host.Add<IMacrosHost>(new MacrosHostPart(engine));              // Phase 5, macros: Control/AutomationV2/HostBridge.Macros.cs
         // Phase 6  devices:     host.Add<IDevicesHost>(new DevicesHostPart(engine));
         host.AttachWindowsArea();        // Phase 7  windows: displays, windows, window targeting (HostBridge.Windows.cs)
-        // Phase 9  extras:      host.Add<IExtrasHost>(new ExtrasHostPart(engine));
+        var extras = host.MakeExtras(engine);                         // Phase 9  extras: Control/AutomationV2/HostBridge.Extras.cs (the module reads it from ExtrasModule.Default: the capability checks have no request)
+        host.Add<IExtrasHost>(extras);
+        ExtrasModule.Default = extras;
+        host.Add<IStateExtension>(new StateExtras(engine));
     }
 }

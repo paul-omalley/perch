@@ -32,6 +32,8 @@ internal sealed class BackupService : IDisposable
     public string? LastError { get; private set; }
     /// <summary>Raised on the UI thread.</summary>
     public event Action? Changed;
+    /// <summary>A backup file was written, by anything: the file's name, its size in bytes and whether it was the automatic one. Raised on the thread that wrote it (the UI thread).</summary>
+    internal static event Action<string, long, bool>? Written;
 
     public BackupService(IPerchHost host, ConfigApplier applier, string syncFolder)
     {
@@ -150,6 +152,7 @@ internal sealed class BackupService : IDisposable
         LastError = note;
         Log.Info($"backup: wrote {name} ({data.Length} bytes, {bundle.Items.Count} items, macros {(bundle.HasMacros ? "sealed" : "left out")})");
         Refresh();
+        try { Written?.Invoke(name, data.Length, automatic); } catch (Exception e) { Log.Warn("A listener for a new backup failed: " + e.Message); }
         return path;
     }
 

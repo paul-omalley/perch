@@ -9,6 +9,8 @@ Commands:
   on        Keep Awake on
   off       Keep Awake off
   toggle    Keep Awake on or off
+  status    Show Keep Awake and its schedules
+  schedule  Weekly windows when Keep Awake turns itself on
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

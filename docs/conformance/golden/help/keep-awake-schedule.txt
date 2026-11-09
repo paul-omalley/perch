@@ -1,0 +1,21 @@
+perch keep-awake schedule: Weekly windows when Keep Awake turns itself on
+
+Usage:
+  perch keep-awake schedule <command> [options]
+
+Commands:
+  list      List the Keep Awake schedules
+  add       Add a schedule [guarded]
+  remove    Remove a schedule [guarded]
+  enable    Switch a schedule on [guarded]
+  disable   Switch a schedule off [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

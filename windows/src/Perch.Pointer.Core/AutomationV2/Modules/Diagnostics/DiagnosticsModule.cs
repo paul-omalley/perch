@@ -14,21 +14,85 @@ public sealed class DiagnosticsModule : IAutomationModule
     public void Register(ModuleBuilder b)
     {
         b.Area(() => new Capability(true));
-        b.Get("/v2/doctor", Doctor, "Health checks run by Perch");
+        b.Get("/v2/doctor", Doctor, "Health checks run by Perch", query: new[] { "check" });
+        b.Get("/v2/log", Log, "The tail of Perch's own log, with secrets taken out", query: new[] { "lines", "grep" });
         b.DoctorChecks(BaseChecks, -100);
         b.DoctorChecks(StaleFile, 100);
+        // The checks that read facts from the app (docs/cli-api-v2.md section 9.1), after config.staleAutomationFile; each is skip ("Could not tell.") when the app does not know.
+        var more = new (string Id, Func<DoctorContext, DoctorCheck> Run)[]
+        {
+            ("token.file", DiagnosticsMoreChecks.TokenFile), ("engine.eventTap", DiagnosticsMoreChecks.EventTap), ("device.access", DiagnosticsMoreChecks.DeviceAccess),
+            ("display.layout", DiagnosticsMoreChecks.DisplayLayout), ("sync.reachable", DiagnosticsMoreChecks.SyncReachable), ("backup.folder", DiagnosticsMoreChecks.BackupFolder),
+            ("disk.logs", DiagnosticsMoreChecks.DiskLogs),
+        };
+        var order = 101;
+        foreach (var (id, run) in more) b.DoctorChecks(d => Task.FromResult<IEnumerable<DoctorCheck>>(new[] { run(d) }), order++, new[] { id });
     }
+
+    /// <summary>Whether a check id is one the caller asked for with <c>?check=</c>: the id itself, or a prefix before a dot (<c>perm</c> is every <c>perm.*</c>).</summary>
+    public static bool Wanted(IReadOnlyCollection<string> wanted, string id) => wanted.Count == 0 || wanted.Any(w => id == w || id.StartsWith(w + ".", StringComparison.Ordinal));
 
     private static async Task<RouteResult> Doctor(RouteContext ctx)
     {
+        var wanted = (ctx.Q("check") ?? "").Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var dctx = new DoctorContext(ctx.Host, ctx.S);
         var checks = new List<DoctorCheck>();
+        var known = new List<string>();
         foreach (var (run, area, _) in ctx.S.Catalog.DoctorChecks.Select((c, i) => (c, i)).OrderBy(x => x.c.Order).ThenBy(x => x.i).Select(x => x.c))
         {
+            // a runner that declared its ids is not run when none of them was asked for (the sync check opens a connection)
+            if (wanted.Length > 0 && ctx.S.Catalog.DoctorCheckIds.TryGetValue(run, out var ids))
+            {
+                known.AddRange(ids);
+                if (!ids.Any(id => Wanted(wanted, id))) continue;
+            }
             try { checks.AddRange(await run(dctx).ConfigureAwait(false)); }
             catch (Exception e) { checks.Add(DoctorCheck.Warn($"{area}.checks", "Checks of " + area, "Some checks could not run: " + e.GetType().Name)); }
         }
+        if (wanted.Length > 0)
+        {
+            known.AddRange(checks.Select(c => c.Id));
+            if (wanted.FirstOrDefault(w => !known.Any(id => id == w || id.StartsWith(w + ".", StringComparison.Ordinal))) is { } unknown)
+                return RouteResult.Fail(Failure.NotFound("check", unknown, hint: "perch doctor lists the check ids."));
+            checks = checks.Where(c => Wanted(wanted, c.Id)).ToList();
+        }
         return RouteResult.Ok(Render(checks));
+    }
+
+    private const int MaxLogLines = 1000;
+    /// <summary>How far back the host is asked to read (the filter and the tail work on this much).</summary>
+    private const int LogWindow = 5000;
+
+    /// <summary><c>GET /v2/log</c>: the last lines of the app's own log, with secrets taken out (<see cref="SecretFilter"/>).</summary>
+    private static Task<RouteResult> Log(RouteContext ctx)
+    {
+        var lines = 100;
+        if (ctx.Q("lines") is { } l)
+        {
+            if (!int.TryParse(l, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var n) || n < 1 || n > MaxLogLines)
+                return RouteResult.Fail(Failure.Invalid($"lines is a whole number from 1 to {MaxLogLines}.", "out-of-range", member: "lines"));
+            lines = n;
+        }
+        var grep = (ctx.Q("grep") ?? "").Trim();
+        if (ctx.Host is not IDiagnosticsFacts facts)
+            return RouteResult.Fail(Failure.Unsupported("log", ctx.Host.Platform, "This build cannot read its own log."));
+        if (facts.LogLines(LogWindow) is not { } raw)
+            return RouteResult.Fail(new Failure(ErrorCode.NotFound, "There is no log yet.", new JsonObject { ["kind"] = "log", ["ref"] = facts.LogPath() ?? "" }, "Perch writes its log as it runs."));
+        var token = ctx.S.TokenProvider?.Invoke();
+        var known = token == null ? Array.Empty<string>() : new[] { token };
+        var redactions = 0;
+        var kept = new List<string>();
+        foreach (var line in raw)
+        {
+            var r = SecretFilter.Redact(line, known);
+            if (grep.Length > 0 && r.Text.IndexOf(grep, StringComparison.OrdinalIgnoreCase) < 0) continue;
+            redactions += r.Redactions;
+            kept.Add(r.Text);
+        }
+        var tail = kept.Skip(Math.Max(kept.Count - lines, 0)).ToList();
+        var o = new JsonObject { ["lines"] = new JsonArray(tail.Select(t => (JsonNode?)JsonValue.Create(t)).ToArray()), ["total"] = kept.Count, ["redactions"] = redactions };
+        if (facts.LogPath() is { } path) o["path"] = path;
+        return RouteResult.Ok(o);
     }
 
     public static JsonObject Render(IEnumerable<DoctorCheck> checks, string origin = "server")
