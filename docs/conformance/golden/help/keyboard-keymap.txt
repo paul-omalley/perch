@@ -1,0 +1,17 @@
+perch keyboard keymap: A keyboard's keys, read only
+
+Usage:
+  perch keyboard keymap <command> [options]
+
+Commands:
+  show      Show the keymap Perch has read from a keyboard
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

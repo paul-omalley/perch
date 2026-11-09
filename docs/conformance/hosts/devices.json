@@ -1,0 +1,478 @@
+{
+  "description": "The fake host the devices cases run against: the default host plus a `devices` member (devices with their controls, stored bindings and profiles, macros, the app in front, keymaps). Both platforms build their fake of the app's devices host from it.",
+  "platform": "mac",
+  "version": "2.8.8",
+  "token": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "port": 47615,
+  "clock": "2026-10-27T09:00:00+11:00",
+  "revisionEpoch": "c41e9a02",
+  "revisionStart": 41,
+  "switches": {
+    "enabled": true,
+    "links": true,
+    "linksAny": false
+  },
+  "permissions": {
+    "accessibility": "granted",
+    "inputMonitoring": "granted",
+    "screenRecording": "denied"
+  },
+  "configProblems": [],
+  "configPath": "/test/config.json",
+  "displayCount": 2,
+  "deviceCount": 3,
+  "facts": {
+    "elevated": false,
+    "logiOptionsRunning": false,
+    "mouseAssistantRunning": false
+  },
+  "bodyLimit": 4096,
+  "eventsRetained": 500,
+  "testModule": true,
+  "devices": {
+    "devices": [
+      {
+        "id": "istPro",
+        "name": "IST Pro",
+        "maker": "ELECOM",
+        "family": "trackball",
+        "connected": true,
+        "transport": "usb",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 1390,
+        "productId": 425,
+        "batteryPercent": null,
+        "firmware": "1.04",
+        "pages": [
+          "buttons",
+          "pointer",
+          "effects",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "hidBit",
+            "value": 0,
+            "name": "Main button"
+          },
+          {
+            "kind": "hidBit",
+            "value": 1,
+            "name": "Sub button"
+          },
+          {
+            "kind": "hidBit",
+            "value": 2,
+            "name": "Middle button (wheel click)"
+          },
+          {
+            "kind": "hidBit",
+            "value": 3,
+            "name": "Back"
+          },
+          {
+            "kind": "hidBit",
+            "value": 4,
+            "name": "Forward"
+          },
+          {
+            "kind": "hidBit",
+            "value": 5,
+            "name": "Button 6"
+          },
+          {
+            "kind": "hidBit",
+            "value": 6,
+            "name": "Button 7"
+          },
+          {
+            "kind": "hidBit",
+            "value": 7,
+            "name": "Button 8"
+          },
+          {
+            "kind": "wheel",
+            "value": 0,
+            "name": "Wheel up"
+          },
+          {
+            "kind": "wheel",
+            "value": 1,
+            "name": "Wheel down"
+          },
+          {
+            "kind": "wheel",
+            "value": 2,
+            "name": "Tilt left"
+          },
+          {
+            "kind": "wheel",
+            "value": 3,
+            "name": "Tilt right"
+          }
+        ],
+        "hasOwnSettings": true,
+        "notes": []
+      },
+      {
+        "id": "mxMaster3S",
+        "name": "MX Master 3S",
+        "maker": "Logitech",
+        "family": "mouse",
+        "connected": true,
+        "transport": "bluetooth",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 1133,
+        "productId": 45108,
+        "batteryPercent": 82,
+        "charging": false,
+        "firmware": "RBM21 v1.2",
+        "pages": [
+          "buttons",
+          "pointer",
+          "effects",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "control",
+            "value": 82,
+            "name": "Middle button (wheel click)"
+          },
+          {
+            "kind": "control",
+            "value": 196,
+            "name": "Top button (SmartShift)"
+          },
+          {
+            "kind": "control",
+            "value": 86,
+            "name": "Forward"
+          },
+          {
+            "kind": "control",
+            "value": 83,
+            "name": "Back"
+          },
+          {
+            "kind": "control",
+            "value": 195,
+            "name": "Gesture button (thumb)"
+          },
+          {
+            "kind": "wheel",
+            "value": 0,
+            "name": "Wheel up"
+          },
+          {
+            "kind": "wheel",
+            "value": 1,
+            "name": "Wheel down"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "usb-258a-0033",
+        "name": "Glorious Model D",
+        "maker": "Glorious",
+        "family": "mouse",
+        "connected": false,
+        "transport": null,
+        "registered": true,
+        "builtIn": false,
+        "renamable": true,
+        "forgettable": true,
+        "vendorId": 9610,
+        "productId": 51,
+        "pages": [
+          "buttons",
+          "pointer",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "hidBit",
+            "value": 0,
+            "name": "Left click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 1,
+            "name": "Right click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 2,
+            "name": "Middle click"
+          },
+          {
+            "kind": "hidBit",
+            "value": 3,
+            "name": "Back"
+          },
+          {
+            "kind": "hidBit",
+            "value": 4,
+            "name": "Forward"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": [
+          "Perch knows this mouse from what it reports over USB."
+        ]
+      },
+      {
+        "id": "kbd-4f57-4110",
+        "name": "Velvet",
+        "maker": "Keebio",
+        "family": "keyboard",
+        "connected": true,
+        "transport": "usb",
+        "registered": true,
+        "builtIn": false,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 20311,
+        "productId": 16656,
+        "pages": [
+          "keys"
+        ],
+        "controls": [],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "kbd-feed-0001",
+        "name": "Orbit",
+        "maker": "",
+        "family": "keyboard",
+        "connected": false,
+        "transport": null,
+        "registered": true,
+        "builtIn": false,
+        "renamable": false,
+        "forgettable": false,
+        "vendorId": 65261,
+        "productId": 1,
+        "pages": [
+          "keys"
+        ],
+        "controls": [],
+        "hasOwnSettings": false,
+        "notes": []
+      },
+      {
+        "id": "trackpad",
+        "name": "Trackpad",
+        "maker": "Apple",
+        "family": "trackpad",
+        "connected": true,
+        "transport": "built-in",
+        "registered": true,
+        "builtIn": true,
+        "renamable": false,
+        "forgettable": false,
+        "pages": [
+          "buttons",
+          "device"
+        ],
+        "controls": [
+          {
+            "kind": "gesture",
+            "value": 2,
+            "name": "Two-finger tap"
+          },
+          {
+            "kind": "gesture",
+            "value": 30,
+            "name": "Three-finger swipe up"
+          }
+        ],
+        "hasOwnSettings": false,
+        "notes": []
+      }
+    ],
+    "base": [],
+    "profiles": [
+      {
+        "device": "istPro",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 6
+            },
+            "action": {
+              "kind": "system",
+              "systemAction": "missionControl",
+              "preset": "missionControl"
+            },
+            "note": "Mission Control"
+          },
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 4
+            },
+            "action": {
+              "kind": "shortcut",
+              "keyCode": 17,
+              "modifiers": [
+                "control",
+                "option"
+              ],
+              "preset": "shortcut"
+            },
+            "note": "Terminal"
+          },
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 5
+            },
+            "action": {
+              "kind": "launch",
+              "target": "/Applications/Safari.app",
+              "preset": "launch"
+            }
+          },
+          {
+            "trigger": {
+              "kind": "wheel",
+              "value": 0
+            },
+            "action": {
+              "kind": "macro",
+              "target": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11"
+            },
+            "note": "Run a macro"
+          }
+        ]
+      },
+      {
+        "device": "istPro",
+        "app": "com.apple.Safari",
+        "appName": "Safari",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 6
+            },
+            "action": {
+              "kind": "system",
+              "systemAction": "snapLeft",
+              "preset": "snapLeft"
+            },
+            "note": "Snap window to the left half"
+          }
+        ]
+      },
+      {
+        "device": "istPro",
+        "app": "com.google.Chrome",
+        "appName": "Google Chrome",
+        "bindings": []
+      },
+      {
+        "device": "usb-258a-0033",
+        "bindings": [
+          {
+            "trigger": {
+              "kind": "hidBit",
+              "value": 3
+            },
+            "action": {
+              "kind": "mouseClick",
+              "button": 3,
+              "preset": "mouseBack"
+            },
+            "note": "Back"
+          }
+        ]
+      }
+    ],
+    "macros": [
+      {
+        "id": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+        "name": "Sign off"
+      },
+      {
+        "id": "3c2a9f10-6d5e-4b8a-8c01-2f7e9a1d4b02",
+        "name": "Morning setup"
+      }
+    ],
+    "shortcuts": {
+      "ctrl+alt+t": {
+        "keyCode": 17,
+        "modifiers": [
+          "control",
+          "option"
+        ]
+      },
+      "cmd+shift+4": {
+        "keyCode": 21,
+        "modifiers": [
+          "command",
+          "shift"
+        ]
+      }
+    },
+    "appRule": "dotted",
+    "appExample": "com.apple.Safari",
+    "unsupported": {
+      "haptic": "This computer cannot play haptic patterns."
+    },
+    "active": {
+      "app": "com.apple.Safari",
+      "appName": "Safari",
+      "device": "istPro",
+      "paused": false
+    },
+    "keymaps": {
+      "kbd-4f57-4110": {
+        "name": "Velvet",
+        "layers": 2,
+        "rows": 2,
+        "columns": 3,
+        "keys": [
+          [
+            [
+              "Esc",
+              "1",
+              "2"
+            ],
+            [
+              "Tab",
+              "Q",
+              "W"
+            ]
+          ],
+          [
+            [
+              "F1",
+              "F2",
+              "F3"
+            ],
+            [
+              null,
+              "Trns",
+              "Trns"
+            ]
+          ]
+        ]
+      },
+      "kbd-feed-0001": {
+        "notAvailable": "The keymap has not been read from this keyboard yet."
+      }
+    }
+  }
+}

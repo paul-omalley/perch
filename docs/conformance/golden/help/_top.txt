@@ -41,6 +41,10 @@ Commands:
   workspace         Workspaces: sets of apps and window positions
   setting           Look at and change Perch's settings
   keyboard          VIA and Vial keyboards
+  device            Devices Perch knows: mice, trackballs, keyboards, the
+                    trackpad
+  profile           Per-app binding profiles
+  binding           Button, wheel and gesture bindings
   display           List and show the displays
   window            List, place, focus and pin windows
 

@@ -1,0 +1,244 @@
+{
+  "id": "cli-device-read",
+  "kind": "cli",
+  "area": "devices",
+  "description": "device list prints a table, show prints key: value lines, controls lists triggers",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "list",
+      "argv": [
+        "device",
+        "list",
+        "--connected"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/devices?connected=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "istPro",
+                      "name": "IST Pro",
+                      "family": "trackball",
+                      "state": "connected",
+                      "transport": "usb",
+                      "battery": null,
+                      "bindingCount": 5
+                    },
+                    {
+                      "id": "mxMaster3S",
+                      "name": "MX Master 3S",
+                      "family": "mouse",
+                      "state": "connected",
+                      "transport": "bluetooth",
+                      "battery": {
+                        "percent": 82
+                      },
+                      "bindingCount": 0
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:(?s)^ID +NAME +FAMILY +STATE.*istPro +IST Pro +trackball +connected.*mxMaster3S +MX Master 3S +mouse +connected +bluetooth +82"
+      }
+    },
+    {
+      "name": "list quiet",
+      "argv": [
+        "device",
+        "list",
+        "-q"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/devices",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "items": [
+                    {
+                      "id": "istPro",
+                      "name": "IST Pro"
+                    },
+                    {
+                      "id": "trackpad",
+                      "name": "Trackpad"
+                    }
+                  ]
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "istPro\ntrackpad\n"
+      }
+    },
+    {
+      "name": "show",
+      "argv": [
+        "device",
+        "show",
+        "IST Pro"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/devices/IST%20Pro",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "istPro",
+                  "name": "IST Pro",
+                  "family": "trackball",
+                  "connected": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:id: +istPro"
+      }
+    },
+    {
+      "name": "not found",
+      "argv": [
+        "device",
+        "show",
+        "nothing"
+      ],
+      "expect": {
+        "exit": 8,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "GET",
+            "path": "/v2/devices/nothing",
+            "reply": {
+              "status": 404,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "not-found",
+                  "message": "There is no device called \"nothing\".",
+                  "details": {
+                    "kind": "device",
+                    "ref": "nothing"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "perch: There is no device called \"nothing\".\n"
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+perch keyboard keymap show: Show the keymap Perch has read from a keyboard
+
+Usage:
+  perch keyboard keymap show [options] <board>
+
+Prints the keys of each layer as the keyboard (VIA or Vial) holds them, when
+Perch has read them. The answer is unsupported-on-platform when this computer
+has not read the keymap. Changing keys is not part of the API: use the Keys
+page.
+
+Arguments:
+  <board>  The keyboard's id (perch device list --family keyboard) or its name
+
+Options:
+      --layer <n>  Only this layer, numbered from 0 (at least 0)
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  7  not available on this platform or build
+  8  not found
+  12  ambiguous: more than one item matches

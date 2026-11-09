@@ -1,0 +1,329 @@
+{
+  "id": "profiles",
+  "kind": "router",
+  "area": "devices",
+  "description": "Profiles: list, show, add, remove (destructive) and what applies now",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "list",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~",
+                "device": "istPro",
+                "app": null,
+                "bindingCount": 4,
+                "deviceName": "IST Pro"
+              },
+              {
+                "id": "istPro~com.apple.Safari",
+                "app": "com.apple.Safari",
+                "appName": "Safari",
+                "bindingCount": 1
+              },
+              {
+                "id": "istPro~com.google.Chrome",
+                "app": "com.google.Chrome",
+                "appName": "Google Chrome",
+                "bindingCount": 0
+              },
+              {
+                "id": "usb-258a-0033~",
+                "bindingCount": 1
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "show an app on every device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles/com.apple.Safari"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~com.apple.Safari",
+            "bindings": [
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "show by id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles/istPro~com.google.Chrome"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "bindingCount": 0,
+            "bindings": []
+          }
+        }
+      }
+    },
+    {
+      "name": "no such profile",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles/com.nope.App"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "profile"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "add",
+      "request": {
+        "method": "POST",
+        "path": "/v2/profiles",
+        "body": {
+          "app": "com.apple.Notes",
+          "device": "istPro",
+          "appName": "Notes"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "created": true,
+            "profile": {
+              "id": "istPro~com.apple.Notes",
+              "appName": "Notes",
+              "bindingCount": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "add again",
+      "request": {
+        "method": "POST",
+        "path": "/v2/profiles",
+        "body": {
+          "app": "com.apple.Notes",
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "created": false
+          }
+        }
+      }
+    },
+    {
+      "name": "an app of the other platform",
+      "request": {
+        "method": "POST",
+        "path": "/v2/profiles",
+        "body": {
+          "app": "notepad.exe",
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "app",
+                  "code": "not-an-app-here"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "remove needs confirmation",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/profiles/com.apple.Safari"
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Removes the profile for Safari on 1 device, with 1 binding."
+              ],
+              "plan": {
+                "app": "com.apple.Safari",
+                "removed": {
+                  "profiles": 1,
+                  "bindings": 1
+                },
+                "dryRun": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "remove",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/profiles/com.apple.Safari?confirm=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "app": "com.apple.Safari",
+            "removed": {
+              "profiles": 1,
+              "bindings": 1
+            },
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "delete",
+              "id": "istPro~com.apple.Safari~hidBit-6"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "a device's own bindings are not an app profile",
+      "request": {
+        "method": "DELETE",
+        "path": "/v2/profiles/istPro~?confirm=true"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "ref",
+                  "code": "not-an-app-profile"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "what applies now",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles:active"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "device": "istPro",
+            "deviceName": "IST Pro",
+            "app": "com.apple.Safari",
+            "paused": false,
+            "chain": [
+              {
+                "id": "istPro~com.apple.Safari",
+                "exists": false,
+                "bindingCount": 0
+              },
+              {
+                "id": "~com.apple.Safari",
+                "exists": false
+              },
+              {
+                "id": "istPro~",
+                "exists": true,
+                "bindingCount": 4
+              },
+              {
+                "id": "~",
+                "exists": false
+              }
+            ],
+            "applies": [
+              "istPro~"
+            ],
+            "reason": "$contains:most specific",
+            "switching": {
+              "available": false,
+              "reason": "$contains:no profile to switch to"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "ask about another app and device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/profiles:active?device=mx&app=com.apple.Notes"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "device": "mxMaster3S",
+            "app": "com.apple.Notes",
+            "applies": [],
+            "reason": "$contains:Nothing is bound"
+          }
+        }
+      }
+    }
+  ]
+}

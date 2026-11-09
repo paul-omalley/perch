@@ -1,0 +1,43 @@
+perch binding import: Import bindings from an export file
+
+Usage:
+  perch binding import [options] --from-file <file>
+
+Reads a bindings export file. With --dry-run it prints what would happen to each
+binding and changes nothing. Replacing a binding that exists needs --yes (Perch
+offers Undo for ten seconds). An item that is not valid here (an app of the
+other platform, an action this computer cannot run) is reported and the rest
+still import.
+
+[guarded]
+
+Options:
+      --from-file <file>          The export file, or - for standard input
+      --on-conflict <skip|replace>
+                                  When the control already has a binding: skip
+                                  it or replace it (default skip)
+      --allow-redacted            Accept a file exported without its private
+                                  text (those fields come in empty, and never
+                                  replace anything)
+
+Also: --dry-run shows what would change; --yes confirms (asked on a terminal
+otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch binding import --from-file istpro.json --dry-run
+      See what an import would do
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  13  needs confirmation: run again with --yes

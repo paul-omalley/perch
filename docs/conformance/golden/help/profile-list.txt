@@ -1,0 +1,25 @@
+perch profile list: List app profiles
+
+Usage:
+  perch profile list [options]
+
+Lists each device's all-apps profile and its app profiles, with how many
+bindings each holds. An app's profile starts empty: it inherits everything until
+a control is bound in it.
+
+Options:
+      --app <text>    Only this app
+      --device <ref>  Only this device
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

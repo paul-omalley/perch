@@ -1,0 +1,36 @@
+perch device rename: Rename a device you set up
+
+Usage:
+  perch device rename [options] <ref> <name>...
+
+Changes the name Perch shows for a mouse it learned from USB (the Devices page's
+Edit Details). Built-in devices and keyboards keep their names: the answer is
+unsupported-on-platform.
+
+[guarded]
+
+Arguments:
+  <ref>      The device's id (perch device list) or its name
+  <name>...  The new name
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch device rename usb-258a-0033 Desk mouse
+      Rename a registered mouse
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  7  not available on this platform or build
+  8  not found
+  12  ambiguous: more than one item matches

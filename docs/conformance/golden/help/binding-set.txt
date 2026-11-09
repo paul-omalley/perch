@@ -1,0 +1,37 @@
+perch binding set: Change a binding
+
+Usage:
+  perch binding set [options] <id>
+
+Changes the action, the control or the note of a binding. Changing the control
+changes the id: the answer says previousId. Its place in the list is kept.
+
+[guarded]
+
+Arguments:
+  <id>  The binding's id (perch binding list)
+
+Options:
+      --trigger <text>  Move it to another control
+      --action <text>   An action: a catalogue id (snapLeft),
+                        shortcut:ctrl+alt+t, macro:<name or id>,
+                        launch:<target>, shell:<command>, text:<text>,
+                        effects:hold, none, passthrough, or a JSON action such
+                        as {"kind":"gesture","actions":{...}}
+      --note <text>     A new note
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

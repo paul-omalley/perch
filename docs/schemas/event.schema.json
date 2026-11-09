@@ -12,7 +12,7 @@
       "enum": [
         "stream.hello", "stream.lost",
         "job.updated", "feature.changed", "device.connected", "device.disconnected", "display.changed",
-        "setting.changed", "workspace.changed", "macro.changed"
+        "setting.changed", "workspace.changed", "macro.changed", "binding.changed", "device.changed"
       ]
     },
     "time": { "type": "string", "format": "date-time" },
@@ -33,6 +33,10 @@
       "then": { "properties": { "data": { "type": "object", "required": ["count", "displays"], "properties": { "count": { "type": "integer" }, "displays": { "type": "array", "items": { "$ref": "resources.schema.json#/$defs/display" } } } } } } },
     { "if": { "properties": { "type": { "const": "setting.changed" } } },
       "then": { "properties": { "data": { "type": "object", "required": ["keys", "scope", "revision", "source"], "properties": { "keys": { "type": "array", "items": { "type": "string" } }, "scope": { "$ref": "setting-descriptor.schema.json#/$defs/scopeValue" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
+    { "if": { "properties": { "type": { "const": "binding.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["action", "id", "revision", "source"], "properties": { "action": { "enum": ["create", "update", "delete", "move"] }, "id": { "type": "string", "description": "The binding id: <device>~<app>~<trigger id>." }, "device": { "type": ["string", "null"] }, "app": { "type": ["string", "null"] }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
+    { "if": { "properties": { "type": { "const": "device.changed" } } },
+      "then": { "properties": { "data": { "type": "object", "required": ["action", "device", "revision", "source"], "properties": { "action": { "enum": ["register", "rename", "forget"] }, "device": { "$ref": "resources.schema.json#/$defs/deviceSummary" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } },
     { "if": { "properties": { "type": { "enum": ["workspace.changed", "macro.changed"] } } },
       "then": { "properties": { "data": { "type": "object", "required": ["action", "id", "revision", "source"], "properties": { "action": { "enum": ["created", "updated", "renamed", "deleted", "imported", "reordered"] }, "id": { "type": "string" }, "name": { "type": "string" }, "revision": { "type": "string" }, "source": { "enum": ["cli", "api", "ui", "sync", "import", "link", "shortcut", "unknown"] } } } } } }
   ]

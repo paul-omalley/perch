@@ -1,0 +1,414 @@
+{
+  "id": "cli-binding-write",
+  "kind": "cli",
+  "area": "devices",
+  "description": "binding add sends the action word as it is, set and move send what was given, clear needs --yes",
+  "host": "cli",
+  "steps": [
+    {
+      "name": "add",
+      "argv": [
+        "binding",
+        "add",
+        "--device",
+        "istPro",
+        "--trigger",
+        "hidBit-6",
+        "--action",
+        "missionControl"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/bindings",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "istPro~~hidBit-6",
+                  "note": "Mission Control"
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "device": "istPro",
+              "trigger": "hidBit-6",
+              "action": "missionControl"
+            }
+          }
+        ],
+        "stdout": "$regex:id: +istPro~~hidBit-6"
+      }
+    },
+    {
+      "name": "add a shortcut in an app",
+      "argv": [
+        "binding",
+        "add",
+        "--device",
+        "istPro",
+        "--app",
+        "com.apple.Safari",
+        "--trigger",
+        "hidBit-5",
+        "--action",
+        "shortcut:ctrl+alt+t",
+        "--dry-run"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/bindings?dryRun=true",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "istPro~com.apple.Safari~hidBit-5",
+                  "dryRun": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "device": "istPro",
+              "app": "com.apple.Safari",
+              "trigger": "hidBit-5",
+              "action": "shortcut:ctrl+alt+t"
+            }
+          }
+        ],
+        "stdout": "$regex:dryRun: +true"
+      }
+    },
+    {
+      "name": "set",
+      "argv": [
+        "binding",
+        "set",
+        "istPro~~hidBit-6",
+        "--note",
+        "Task view"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "PATCH",
+            "path": "/v2/bindings/istPro~~hidBit-6",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "istPro~~hidBit-6",
+                  "previousId": "istPro~~hidBit-6",
+                  "changed": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "note": "Task view"
+            }
+          }
+        ],
+        "stdout": "$regex:changed: +true"
+      }
+    },
+    {
+      "name": "move",
+      "argv": [
+        "binding",
+        "move",
+        "istPro~~hidBit-6",
+        "--to",
+        "1"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/bindings/istPro~~hidBit-6/move",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "id": "istPro~~hidBit-6",
+                  "order": 1
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "to": 1
+            }
+          }
+        ],
+        "stdout": "$regex:order: +1"
+      }
+    },
+    {
+      "name": "clear needs --yes",
+      "argv": [
+        "binding",
+        "clear",
+        "--device",
+        "istPro"
+      ],
+      "expect": {
+        "exit": 13,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/bindings:clear",
+            "reply": {
+              "status": 428,
+              "body": {
+                "ok": false,
+                "error": {
+                  "code": "needs-confirmation",
+                  "message": "Removes 4 bindings from IST Pro (all apps).",
+                  "details": {
+                    "effects": [
+                      "Removes 4 bindings from IST Pro (all apps)."
+                    ],
+                    "plan": {
+                      "removes": {
+                        "bindings": 4
+                      }
+                    },
+                    "undo": "Click Undo in the Perch window within 10 seconds"
+                  }
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "device": "istPro"
+            }
+          }
+        ],
+        "stdout": "",
+        "stderr": "$regex:(?s)^perch: Removes 4 bindings.*--yes"
+      }
+    },
+    {
+      "name": "clear with --yes",
+      "argv": [
+        "binding",
+        "clear",
+        "--device",
+        "istPro",
+        "--yes"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "POST",
+            "path": "/v2/bindings:clear",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "removed": 4
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            },
+            "body": {
+              "device": "istPro",
+              "confirm": true
+            }
+          }
+        ],
+        "stdout": "$regex:removed: +4"
+      }
+    },
+    {
+      "name": "remove",
+      "argv": [
+        "binding",
+        "remove",
+        "istPro~~hidBit-6"
+      ],
+      "expect": {
+        "exit": 0,
+        "calls": [
+          {
+            "method": "GET",
+            "path": "/ping",
+            "reply": {
+              "status": 200,
+              "body": {
+                "app": "Perch",
+                "version": "2.8.8",
+                "platform": "mac",
+                "apiVersion": "2.0",
+                "apis": [
+                  "v1",
+                  "v2"
+                ]
+              }
+            }
+          },
+          {
+            "method": "DELETE",
+            "path": "/v2/bindings/istPro~~hidBit-6",
+            "reply": {
+              "status": 200,
+              "body": {
+                "ok": true,
+                "data": {
+                  "removed": true
+                },
+                "meta": {
+                  "apiVersion": "2.0",
+                  "platform": "mac",
+                  "requestId": "r_1"
+                }
+              }
+            }
+          }
+        ],
+        "stdout": "$regex:removed: +true"
+      }
+    }
+  ]
+}

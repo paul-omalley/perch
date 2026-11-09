@@ -1,0 +1,45 @@
+{
+  "id": "devices-capabilities",
+  "kind": "router",
+  "area": "devices",
+  "description": "The area is available; profile switching does not exist and says so; keyboard keys are not writable",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "capabilities",
+      "request": {
+        "method": "GET",
+        "path": "/v2/capabilities"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "areas": {
+              "devices": {
+                "available": true
+              }
+            },
+            "features": {
+              "profileSwitching": {
+                "available": false,
+                "reason": "$contains:no profile to switch to"
+              },
+              "profileRemove": {
+                "available": true
+              },
+              "keyboardKeymap": {
+                "available": true
+              },
+              "keyboardKeyWrite": {
+                "available": false,
+                "reason": "$contains:Keys page"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

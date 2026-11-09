@@ -358,5 +358,30 @@ The bug fixed here: `macro.run` (the old command, `perch macro <name>`, links, S
 
 **What does not exist yet.** Recording from the CLI (it needs a person and an OS permission), and writing keyboard macros.
 
+### Devices, bindings and profiles (phase 6)
+
+The devices area (`Sources/RemapperCore/AutomationV2/Modules/Devices/`, bound to the app in `Sources/TrackballRemapper/Automation/V2/Modules/DevicesHostModule.swift`) adds `perch device list|show|controls|rename|forget`, `perch binding list|show|add|set|remove|move|clear|export|import`, `perch profile list|show|add|remove|active` and `perch keyboard keymap show`. The contract is `docs/cli-api-v2.md` sections 5.1, 9 and 13 (the binding id is `<device>~<app>~<trigger id>`, derived from the scope and control, never stored); the tests are `Tests/RemapperCoreTests/DevicesApiTests.swift` (pure parts), the `cases/devices` and `cli/devices` conformance cases over `hosts/devices.json` (`DevicesTestSupport.swift` is the fake host).
+
+```
+perch device list --connected
+perch device show istPro                      # every control, with its trigger id and the binding on it
+perch binding list --device istPro --app com.apple.Safari --effective     # what the IST Pro does in Safari, and where each came from
+perch binding add --device istPro --trigger hidBit-6 --action missionControl
+perch binding add --device istPro --app com.apple.Safari --trigger hidBit-5 --action shortcut:cmd+t
+perch binding set istPro~~hidBit-6 --action snapLeft
+perch binding remove istPro~~hidBit-6          # Undo is offered in the Perch window for ten seconds
+perch binding clear --device istPro --yes
+perch binding export --device istPro --out istpro.json    # private text is taken out unless --include-sensitive
+perch profile add --app com.apple.Notes --device istPro --name Notes
+perch profile active                           # the device last used and the app in front: which profiles apply, and why
+perch keyboard keymap show Velvet --layer 0     # read only
+```
+
+How it is built. The pure module works on the config's JSON (`BindingCodec` for ids and the action both ways, `BindingTable` for the scope rules of `Profiles.swift`, `BindingPorts` for export, import and the `binding.changed` diff, `DeviceRecords`) through `DevicesHost`. The app's `DevicesHostAdapter` reads and writes `SettingsStore.config.bindings` and `.profiles` on the main thread (one config change, so the file, sync, the config revision and `setting.changed` follow, exactly as for a click), and offers Undo with the Perch window's own toast for a removal, a clear and a replacing import. Rename and forget call `SettingsStore.update` and `SettingsStore.forgetWithUndo`, the services the Devices page uses (the same registry, photo, settings, overrides and app profiles, and the same Undo). A shortcut given as text becomes the stored macOS key code and modifier names through `MacChord`, which uses the key words the Windows chord text uses. `BindingEventTracker` diffs the bindings on every config change and raises `binding.changed` for what the Buttons page, sync or Undo did; `DeviceChangeTracker` raises `device.changed` for the Devices page; `device.connected` and `device.disconnected` now carry `family` too.
+
+What it does not do. Hardware is never written (mouse onboard memory, DPI and so on are settings with `--device`, as before). Keyboard keys are read only (`keyboard keymap show`): the keys live in the keyboard (VIA or Vial) and are edited on the Keys page. There is no `profile use`: Perch picks by device and front app. `device ignore`, `register` and `health` are not built.
+
+Tiers. Reads are safe. `device rename`, `binding add|set|remove|move`, `profile add` and a non-replacing import are guarded; `device forget`, `binding clear`, `profile remove` and an import that replaces are destructive (token only, `--yes`). Actions that run commands or type text (launch, shell, typed text) are private: exports take them out unless `--include-sensitive`, which is guarded.
+
 ## Workspaces over the API (v2)
 The workspace commands (`perch workspace list|show|create|capture|candidates|update|rename|duplicate|delete|export|import|run|plan|status|cancel` and `perch workspace item add|set|move|remove`) and the `/v2/workspaces...` routes are described in `docs/workspaces.md` ("Command line and API"). Notes for scripts: `perch workspace run <name>` now starts a `workspace.run` job and prints `Accepted job ...` (add `--wait` for the per-app results; exit 1 means some apps failed); `--name` and `--id` still work as hidden spellings; the `workspace.run` command, `perch://workspace/run` links and the Shortcuts action are unchanged and still reply "Running X". Name lookup is now id, exact name, unique start of a name (`--fuzzy` for "contains"). Mac only: capture and run need Accessibility.

@@ -1,0 +1,32 @@
+perch binding move: Change a binding's place in the list
+
+Usage:
+  perch binding move [options] --to <n> <id>
+
+Moves a binding within its own profile. The place shows in lists and exports; it
+does not change which binding runs, because each control has at most one binding
+in a profile.
+
+[guarded]
+
+Arguments:
+  <id>  The binding's id (perch binding list)
+
+Options:
+      --to <n>  The new place, 1 for first (at least 1)
+
+Also: --dry-run shows what would change.
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

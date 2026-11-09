@@ -74,9 +74,9 @@ def golden(rows, perch):
     os.makedirs(GOLDEN, exist_ok=True)
     paths = [[]] + [r["path"] for r in rows]
     for path in paths:
-        out = subprocess.run([perch, "help"] + path, capture_output=True, text=True, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "80"})
+        out = subprocess.run([perch] + (path + ["--help"] if path else ["--help"]), capture_output=True, text=True, env={**os.environ, "NO_COLOR": "1", "COLUMNS": "80"})
         if out.returncode != 0:
-            sys.exit(f"perch help {' '.join(path)} exited {out.returncode}: {out.stderr}")
+            sys.exit(f"perch {' '.join(path)} --help exited {out.returncode}: {out.stderr}")
         name = "_top" if not path else "-".join(path)
         with open(os.path.join(GOLDEN, name + ".txt"), "w") as fh:
             fh.write(out.stdout)

@@ -1,0 +1,302 @@
+{
+  "id": "bindings-list-show",
+  "kind": "router",
+  "area": "devices",
+  "description": "List with filters, effective view with inheritance, show, and the id rules",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "list for one device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~~hidBit-6",
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": {
+                  "id": "hidBit-6",
+                  "kind": "hidBit",
+                  "value": 6,
+                  "name": "Button 7"
+                },
+                "action": {
+                  "kind": "catalogue",
+                  "id": "missionControl",
+                  "title": "Mission Control"
+                },
+                "note": "Mission Control",
+                "order": 1,
+                "valid": true
+              },
+              {
+                "id": "istPro~~hidBit-4",
+                "order": 2,
+                "action": {
+                  "kind": "shortcut",
+                  "shortcut": "ctrl+alt+t",
+                  "keyCode": 17,
+                  "modifiers": [
+                    "control",
+                    "option"
+                  ],
+                  "title": "Shortcut ctrl+alt+t"
+                },
+                "valid": true
+              },
+              {
+                "id": "istPro~~hidBit-5",
+                "order": 3,
+                "action": {
+                  "kind": "launch",
+                  "target": "/Applications/Safari.app",
+                  "sensitive": true,
+                  "title": "Open /Applications/Safari.app"
+                },
+                "containsSensitive": true,
+                "note": null
+              },
+              {
+                "id": "istPro~~wheel-up",
+                "order": 4,
+                "trigger": {
+                  "id": "wheel-up",
+                  "kind": "wheel",
+                  "value": 0,
+                  "name": "Wheel up"
+                },
+                "action": {
+                  "kind": "macro",
+                  "target": "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11",
+                  "macro": "Sign off",
+                  "title": "Run macro Sign off"
+                }
+              },
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6",
+                "scope": {
+                  "device": "istPro",
+                  "app": "com.apple.Safari",
+                  "appName": "Safari"
+                },
+                "order": 1,
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by app",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?app=com.apple.Safari"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "by trigger",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?device=istPro&trigger=wheel-up"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~~wheel-up"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "effective in Safari",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?device=istPro&app=com.apple.Safari&effective=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6",
+                "source": "own",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              },
+              {
+                "id": "istPro~~hidBit-4",
+                "source": "inherited-device"
+              },
+              {
+                "id": "istPro~~hidBit-5",
+                "source": "inherited-device"
+              },
+              {
+                "id": "istPro~~wheel-up",
+                "source": "inherited-device"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "effective needs a device",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?effective=true"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~~hidBit-6"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "id": "istPro~~hidBit-6",
+            "scope": {
+              "device": "istPro"
+            },
+            "trigger": {
+              "id": "hidBit-6",
+              "kind": "hidBit",
+              "value": 6,
+              "name": "Button 7"
+            },
+            "action": {
+              "kind": "catalogue",
+              "id": "missionControl",
+              "title": "Mission Control"
+            },
+            "note": "Mission Control",
+            "order": 1,
+            "valid": true
+          },
+          "meta": {
+            "matched": "id"
+          }
+        }
+      }
+    },
+    {
+      "name": "show in an app",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~com.apple.Safari~hidBit-6"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "scope": {
+              "device": "istPro",
+              "app": "com.apple.Safari",
+              "appName": "Safari"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a binding id",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/hello"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such binding",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~~hidBit-7"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found",
+            "details": {
+              "kind": "binding"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "bad trigger filter",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?trigger=banana"
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

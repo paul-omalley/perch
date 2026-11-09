@@ -6,6 +6,7 @@ Usage:
 Commands:
   list      List connected keyboards
   macro     Keyboard macros (read only)
+  keymap    A keyboard's keys, read only
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

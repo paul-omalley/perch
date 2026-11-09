@@ -54,7 +54,7 @@ final class Engine {
 
     // Which bindings apply right now: those for the mouse that last sent something, in the
     // app that is in front. Looked up per event, so cached per context.
-    private var activeDevice: DeviceKind? { didSet { if activeDevice != oldValue { refreshEffective() } } }
+    private(set) var activeDevice: DeviceKind? { didSet { if activeDevice != oldValue { refreshEffective() } } }
     /// When the active device last did something. A scroll counts as its own only shortly after.
     private var lastDeviceActivity: TimeInterval = 0
     var frontmostApp: String? = NSWorkspace.shared.frontmostApplication?.bundleIdentifier {

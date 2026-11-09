@@ -43,6 +43,7 @@ internal sealed class AutomationService : IDisposable
         Runtime.Services.AfterCommand = () => _ = watcher.PollAsync();
         engine.ConfigChanged += () => { if (!SettingsHostPart.Writing) Runtime.ConfigChanged(); };    // one revision for every config change, whatever caused it (contract section 8.5); a settings write raises its own event, with the keys
         (bridge.Service<IMacrosHost>() as MacrosHostPart)?.Start(Runtime.Services);        // macro.changed for what the Macros page does
+        (bridge.Service<IDevicesHost>() as DevicesHostPart)?.Start(Runtime.Services);      // binding.changed, device.changed, device.connected and device.disconnected
         AppearanceSettings.AutomationChanged += Apply;
     }
 

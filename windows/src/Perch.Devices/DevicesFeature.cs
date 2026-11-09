@@ -247,6 +247,28 @@ public sealed class DevicesFeature : IPerchFeature, IHiddenDevices
 
     public IEnumerable<PerchPage> GlobalPages() => new PerchPage[] { new KnownMicePage(this) };
 
+    // ---- what the automation API asks (any thread; the same registry the pages use)
+
+    /// <summary>A mouse Perch has registered (not the IST Pro or HUGE, which it knows by heart): what the Devices page shows about it.</summary>
+    public sealed record KnownMouse(string Kind, string Name, string Maker, int VendorId, int ProductId, bool IsTrackball);
+
+    public IReadOnlyList<KnownMouse> KnownMice()
+    {
+        lock (gate)
+            return registry.Order.Select(k => (Kind: k, T: registry.Get(k))).Where(x => x.T != null).Select(x => new KnownMouse(x.Kind, x.T!.Name, x.T.Maker, x.T.VendorID, x.T.ProductID, x.T.IsTrackball)).ToList();
+    }
+
+    /// <summary>Renames a registered mouse as the Other mice page does. False when it is not registered.</summary>
+    public bool RenameKnown(string kind, string name)
+    {
+        lock (gate) { if (registry.Get(kind) == null) return false; }
+        Rename(kind, name);
+        return true;
+    }
+
+    /// <summary>Forgets a registered mouse as the Other mice page does, and hands back what puts it back (its Undo). Null when it is not registered.</summary>
+    public (string Name, Action Undo)? ForgetKnown(string kind) => ForgetUndoable(kind);
+
     // ---- changes the pages make (UI thread)
 
     internal IPerchHost? Host => host;

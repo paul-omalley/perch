@@ -143,6 +143,7 @@ final class HostBridge: AutomationHost {
     private func configChanged(old: AppConfig, new: AppConfig) {
         services.revision.bump()
         MacroEventTracker.shared.configChanged(old: old, new: new, services: services, source: currentSource)
+        BindingEventTracker.shared.configChanged(old: old, new: new, services: services, source: currentSource)
         var keys = Set<String>()
         keys.formUnion(ConfigSettings.changedKeys(old: old, new: new))       // the settings registry says which keys moved (docs/cli-api-v2.md section 8)
         lock.lock(); pendingKeys.formUnion(keys); pendingSource = _source; lock.unlock()
@@ -162,8 +163,8 @@ final class HostBridge: AutomationHost {
     }
 
     private func devicesChanged(_ now: Set<DeviceKind>) {
-        for kind in now.subtracting(lastConnected).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.connected", ["device": ["id": .string(kind.rawValue), "name": .string(kind.title)]]) }
-        for kind in lastConnected.subtracting(now).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.disconnected", ["device": ["id": .string(kind.rawValue), "name": .string(kind.title)]]) }
+        for kind in now.subtracting(lastConnected).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.connected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
+        for kind in lastConnected.subtracting(now).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.disconnected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
         lastConnected = now
     }
 }

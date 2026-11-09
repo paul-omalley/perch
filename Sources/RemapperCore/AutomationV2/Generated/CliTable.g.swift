@@ -4893,6 +4893,1100 @@ public enum CliTableData {
   "tier": "guarded"
  },
  {
+  "area": "devices",
+  "description": "The devices Perch has seen on this computer, with their ids, state, settings and bindings. Device ids are the strings the config file uses (istPro, mxMaster3S, trackpad, kbd-<vendor>-<product>, usb-<vendor>-<product>).",
+  "path": [
+   "device"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Devices Perch knows: mice, trackballs, keyboards, the trackpad",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Lists every device Perch knows: connected ones, ones you have set up that are unplugged, and the built-in trackpad. USED is how many bindings the device has (all apps included). Battery is shown where the device says it. Per-device settings are ordinary settings: perch setting list --device <id>.",
+  "examples": [
+   {
+    "command": "perch device list --connected",
+    "description": "What is plugged in now"
+   },
+   {
+    "command": "perch device list --family keyboard --json",
+    "description": "Keyboards as JSON"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only devices that are connected now",
+    "name": "connected",
+    "type": "bool"
+   },
+   {
+    "description": "Only this kind of device",
+    "enum": [
+     "mouse",
+     "trackball",
+     "keyboard",
+     "trackpad",
+     "other"
+    ],
+    "name": "family",
+    "type": "enum"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 20
+    },
+    {
+     "header": "NAME",
+     "path": "name",
+     "width": 24
+    },
+    {
+     "header": "FAMILY",
+     "path": "family",
+     "width": 10
+    },
+    {
+     "header": "STATE",
+     "path": "state",
+     "width": 14
+    },
+    {
+     "header": "VIA",
+     "path": "transport",
+     "width": 10
+    },
+    {
+     "header": "BATT",
+     "path": "battery.percent",
+     "width": 5
+    },
+    {
+     "header": "USED",
+     "path": "bindingCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "device",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "connected": "connected",
+    "family": "family"
+   },
+   "route": "/v2/devices"
+  },
+  "summary": "List devices",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints everything Perch knows about one device: maker, family, connection, battery and firmware where the device says them, the pages that apply, its controls (each with its trigger id, name and hardware id, and the binding on it for all apps), its app profiles, and where its settings are.",
+  "examples": [
+   {
+    "command": "perch device show istPro",
+    "description": "The IST Pro and its buttons"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/devices/{ref}"
+  },
+  "summary": "Show a device and its controls",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "The buttons, wheel notches, Logitech controls and gestures a binding on this device can use, by the trigger id binding add takes.",
+  "exitCodes": [
+   8,
+   12
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "TRIGGER",
+     "path": "trigger.id",
+     "width": 18
+    },
+    {
+     "header": "NAME",
+     "path": "trigger.name",
+     "width": 36
+    },
+    {
+     "header": "HARDWARE",
+     "path": "hardwareId"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "trigger.id"
+  },
+  "path": [
+   "device",
+   "controls"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/devices/{ref}/controls"
+  },
+  "summary": "List a device's controls",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Changes the name Perch shows for a mouse it learned from USB (the Devices page's Edit Details). Built-in devices and keyboards keep their names: the answer is unsupported-on-platform.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch device rename usb-258a-0033 Desk mouse",
+    "description": "Rename a registered mouse"
+   }
+  ],
+  "exitCodes": [
+   5,
+   7,
+   8,
+   12
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "rename"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "The new name",
+    "name": "name",
+    "type": "string",
+    "variadic": true
+   }
+  ],
+  "request": {
+   "body": {
+    "name": "name"
+   },
+   "method": "PATCH",
+   "route": "/v2/devices/{ref}"
+  },
+  "summary": "Rename a device you set up",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Forgets a mouse Perch learned from USB: its entry in Perch's list, its own settings and its app profiles with their bindings. Perch offers Undo for ten seconds, as the Devices page does. Built-in devices cannot be forgotten.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch device forget usb-258a-0033 --dry-run",
+    "description": "See what would go"
+   }
+  ],
+  "exitCodes": [
+   7,
+   8,
+   12,
+   13
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "device",
+   "forget"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The device's id (perch device list) or its name",
+    "name": "ref",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/devices/{ref}/forget"
+  },
+  "summary": "Forget a device you set up",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Each app can have bindings of its own on a device. Perch picks them by itself from the device that was used and the app in front: there is nothing to switch. Run perch help profile for why.",
+  "path": [
+   "profile"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Per-app binding profiles",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "What each control of a device does, for all apps or one app. A binding's id is <device>~<app>~<trigger>, for example istPro~~hidBit-6 or istPro~com.apple.Safari~hidBit-6. Run perch help binding add for the action forms.",
+  "path": [
+   "binding"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Button, wheel and gesture bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Lists bindings in the order the config holds them: all-apps bindings first, then each app profile. With --effective --device D [--app A] it lists what would happen for that device in that app, and SOURCE says where each came from: own, inherited-app, inherited-device or inherited-global. A control with no binding does what the hardware does.",
+  "examples": [
+   {
+    "command": "perch binding list --device istPro",
+    "description": "Everything bound on the IST Pro"
+   },
+   {
+    "command": "perch binding list --device istPro --app com.apple.Safari --effective",
+    "description": "What the IST Pro does in Safari"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Only this app (a bundle id on the Mac, a program name such as chrome.exe on Windows)",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Only this control, for example hidBit-6 or wheel-up",
+    "name": "trigger",
+    "type": "string"
+   },
+   {
+    "description": "What is in force for --device (and --app): the winning binding for each control, with where it comes from",
+    "name": "effective",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 38
+    },
+    {
+     "header": "CONTROL",
+     "path": "trigger.name",
+     "width": 26
+    },
+    {
+     "header": "ACTION",
+     "path": "action.title",
+     "width": 34
+    },
+    {
+     "header": "SOURCE",
+     "path": "source"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "binding",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device",
+    "effective": "effective",
+    "trigger": "trigger"
+   },
+   "route": "/v2/bindings"
+  },
+  "summary": "List bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints one binding: its scope, control, action (as the API writes it), note, position and whether it can run here. Typed text and launch targets are shown in full.",
+  "exitCodes": [
+   2,
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Show one binding",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Adds a binding, as the Buttons page does when you choose an action for a control. A control that already has a binding here is refused: use binding set. Actions that run commands or type text (launch, shell, text) and shortcuts are guarded because they run things. Hardware is never written.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding add --device istPro --trigger hidBit-6 --action missionControl",
+    "description": "A catalogue action"
+   },
+   {
+    "command": "perch binding add --device istPro --app com.apple.Safari \\\n    --trigger hidBit-5 --action shortcut:cmd+t",
+    "description": "A shortcut, only in Safari"
+   },
+   {
+    "command": "perch binding add --device mxMaster3S --trigger control-0x53 \\\n    --action \"macro:Sign off\"",
+    "description": "Play a macro"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "The device",
+    "name": "device",
+    "ref": "device",
+    "required": true,
+    "type": "ref"
+   },
+   {
+    "description": "Only in this app (a profile is made for it if there is none)",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "The control: hidBit-6, wheel-up, control-0x53 (see perch device controls)",
+    "name": "trigger",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "An action: a catalogue id (snapLeft), shortcut:ctrl+alt+t, macro:<name or id>, launch:<target>, shell:<command>, text:<text>, effects:hold, none, passthrough, or a JSON action such as {\"kind\":\"gesture\",\"actions\":{...}}",
+    "name": "action",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "A note to keep with it (the action's name when left out)",
+    "name": "note",
+    "type": "string"
+   },
+   {
+    "description": "A name to show for the app",
+    "name": "app-name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "action": "action",
+    "app": "app",
+    "appName": "app-name",
+    "device": "device",
+    "note": "note",
+    "trigger": "trigger"
+   },
+   "method": "POST",
+   "route": "/v2/bindings"
+  },
+  "summary": "Bind a control to an action",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Changes the action, the control or the note of a binding. Changing the control changes the id: the answer says previousId. Its place in the list is kept.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "Move it to another control",
+    "name": "trigger",
+    "type": "string"
+   },
+   {
+    "description": "An action: a catalogue id (snapLeft), shortcut:ctrl+alt+t, macro:<name or id>, launch:<target>, shell:<command>, text:<text>, effects:hold, none, passthrough, or a JSON action such as {\"kind\":\"gesture\",\"actions\":{...}}",
+    "name": "action",
+    "type": "string"
+   },
+   {
+    "description": "A new note",
+    "name": "note",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "set"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "action": "action",
+    "note": "note",
+    "trigger": "trigger"
+   },
+   "method": "PATCH",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Change a binding",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Removes one binding, so the control goes back to what a more general profile or the hardware does. Perch offers Undo for ten seconds, as the Buttons page does.",
+  "dryRun": true,
+  "exitCodes": [
+   2,
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/bindings/{id}"
+  },
+  "summary": "Remove a binding",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Moves a binding within its own profile. The place shows in lists and exports; it does not change which binding runs, because each control has at most one binding in a profile.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "The new place, 1 for first",
+    "min": 1,
+    "name": "to",
+    "required": true,
+    "type": "int"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "move"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The binding's id (perch binding list)",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "body": {
+    "to": "to"
+   },
+   "method": "POST",
+   "route": "/v2/bindings/{id}/move"
+  },
+  "summary": "Change a binding's place in the list",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Removes every binding the device has for all apps, or with --app only those in that app. App profiles themselves stay. Perch offers Undo for ten seconds.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding clear --device istPro --dry-run",
+    "description": "See how many would go"
+   }
+  ],
+  "exitCodes": [
+   8,
+   12,
+   13
+  ],
+  "options": [
+   {
+    "description": "The device",
+    "name": "device",
+    "ref": "device",
+    "required": true,
+    "type": "ref"
+   },
+   {
+    "description": "Only its bindings in this app",
+    "name": "app",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "binding",
+   "clear"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "app": "app",
+    "device": "device"
+   },
+   "method": "POST",
+   "route": "/v2/bindings:clear"
+  },
+  "summary": "Remove all of a device's bindings",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Prints bindings as a Perch export file (docs/cli-api-v2.md section 10), or give --out <file>. Launch targets, shell commands and typed text are removed (set to null and named in _redacted) unless you add --include-sensitive, which can put private text in the file.",
+  "examples": [
+   {
+    "command": "perch binding export --device istPro --out istpro.json",
+    "description": "One device, without private text"
+   }
+  ],
+  "options": [
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Only this app",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Write the export file here instead of printing it",
+    "name": "out",
+    "type": "path"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "binding",
+   "export"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/bindings:export"
+  },
+  "summary": "Export bindings to a file",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Reads a bindings export file. With --dry-run it prints what would happen to each binding and changes nothing. Replacing a binding that exists needs --yes (Perch offers Undo for ten seconds). An item that is not valid here (an app of the other platform, an action this computer cannot run) is reported and the rest still import.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch binding import --from-file istpro.json --dry-run",
+    "description": "See what an import would do"
+   }
+  ],
+  "exitCodes": [
+   5,
+   13
+  ],
+  "options": [
+   {
+    "description": "The export file, or - for standard input",
+    "name": "from-file",
+    "required": true,
+    "type": "path"
+   },
+   {
+    "default": "skip",
+    "description": "When the control already has a binding: skip it or replace it",
+    "enum": [
+     "skip",
+     "replace"
+    ],
+    "name": "on-conflict",
+    "type": "enum"
+   },
+   {
+    "description": "Accept a file exported without its private text (those fields come in empty, and never replace anything)",
+    "name": "allow-redacted",
+    "type": "bool"
+   }
+  ],
+  "output": {
+   "kind": "raw"
+  },
+  "path": [
+   "binding",
+   "import"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "allowRedacted": "allow-redacted",
+    "file": "@from-file",
+    "onConflict": "on-conflict"
+   },
+   "method": "POST",
+   "route": "/v2/bindings:import"
+  },
+  "summary": "Import bindings from an export file",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "description": "Lists each device's all-apps profile and its app profiles, with how many bindings each holds. An app's profile starts empty: it inherits everything until a control is bound in it.",
+  "options": [
+   {
+    "description": "Only this app",
+    "name": "app",
+    "type": "string"
+   },
+   {
+    "description": "Only this device",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   }
+  ],
+  "output": {
+   "columns": [
+    {
+     "header": "ID",
+     "path": "id",
+     "width": 38
+    },
+    {
+     "header": "DEVICE",
+     "path": "deviceName",
+     "width": 22
+    },
+    {
+     "header": "APP",
+     "path": "app",
+     "width": 30
+    },
+    {
+     "header": "NAME",
+     "path": "appName",
+     "width": 18
+    },
+    {
+     "header": "BINDINGS",
+     "path": "bindingCount"
+    }
+   ],
+   "itemsPath": "items",
+   "kind": "table",
+   "quietPath": "id"
+  },
+  "path": [
+   "profile",
+   "list"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/profiles"
+  },
+  "summary": "List app profiles",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "exitCodes": [
+   8
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The profile's id (perch profile list) or an app id for that app's profile on every device",
+    "name": "ref",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "route": "/v2/profiles/{ref}"
+  },
+  "summary": "Show a profile and its bindings",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Makes an empty profile for an app, as Add App does on the Buttons page. An app that has one already is left alone. An app named as the other platform names it is refused.",
+  "dryRun": true,
+  "examples": [
+   {
+    "command": "perch profile add --app com.apple.Safari --device istPro --name Safari",
+    "description": "A profile for Safari"
+   }
+  ],
+  "exitCodes": [
+   5,
+   8
+  ],
+  "options": [
+   {
+    "description": "The app: a bundle id on the Mac (com.apple.Safari), a program name on Windows (chrome.exe)",
+    "name": "app",
+    "required": true,
+    "type": "string"
+   },
+   {
+    "description": "The device the profile is for",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "A name to show for the app",
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "add"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "app": "app",
+    "appName": "name",
+    "device": "device"
+   },
+   "method": "POST",
+   "route": "/v2/profiles"
+  },
+  "summary": "Give an app its own profile",
+  "tier": "guarded"
+ },
+ {
+  "area": "devices",
+  "confirm": true,
+  "description": "Removes the app's profile and its bindings, as Remove Profile does (Perch offers Undo for ten seconds). A device's all-apps bindings are not an app profile: use binding clear.",
+  "dryRun": true,
+  "exitCodes": [
+   5,
+   8,
+   13
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "remove"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "An app id (every device's profile for it) or a profile id such as istPro~com.apple.Safari",
+    "name": "ref",
+    "type": "string"
+   }
+  ],
+  "request": {
+   "method": "DELETE",
+   "route": "/v2/profiles/{ref}"
+  },
+  "summary": "Remove an app's profile",
+  "tier": "destructive"
+ },
+ {
+  "area": "devices",
+  "description": "Says which device and app Perch is choosing bindings for, which profiles exist for them from most to least specific, and which of them have bindings. It only reads: there are no named profiles to switch between.",
+  "options": [
+   {
+    "description": "Look at this device instead of the one last used",
+    "name": "device",
+    "ref": "device",
+    "type": "ref"
+   },
+   {
+    "description": "Look at this app instead of the one in front",
+    "name": "app",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "profile",
+   "active"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "app": "app",
+    "device": "device"
+   },
+   "route": "/v2/profiles:active"
+  },
+  "summary": "What applies now, and why",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "path": [
+   "keyboard",
+   "keymap"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "A keyboard's keys, read only",
+  "tier": "safe"
+ },
+ {
+  "area": "devices",
+  "description": "Prints the keys of each layer as the keyboard (VIA or Vial) holds them, when Perch has read them. The answer is unsupported-on-platform when this computer has not read the keymap. Changing keys is not part of the API: use the Keys page.",
+  "exitCodes": [
+   7,
+   8,
+   12
+  ],
+  "options": [
+   {
+    "description": "Only this layer, numbered from 0",
+    "min": 0,
+    "name": "layer",
+    "type": "int"
+   }
+  ],
+  "output": {
+   "kind": "record"
+  },
+  "path": [
+   "keyboard",
+   "keymap",
+   "show"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "positionals": [
+   {
+    "description": "The keyboard's id (perch device list --family keyboard) or its name",
+    "name": "board",
+    "ref": "board",
+    "type": "ref"
+   }
+  ],
+  "request": {
+   "method": "GET",
+   "query": {
+    "layer": "layer"
+   },
+   "route": "/v2/keyboards/{board}/keymap"
+  },
+  "summary": "Show the keymap Perch has read from a keyboard",
+  "tier": "safe"
+ },
+ {
   "area": "windows",
   "description": "Lists the action catalogue (the 140-odd things a button can do) with its category, whether it can run on its own, whether it takes a window target, and whether this platform has it. Filter by category, platform or --targetable.",
   "examples": [

@@ -1,0 +1,25 @@
+perch profile active: What applies now, and why
+
+Usage:
+  perch profile active [options]
+
+Says which device and app Perch is choosing bindings for, which profiles exist
+for them from most to least specific, and which of them have bindings. It only
+reads: there are no named profiles to switch between.
+
+Options:
+      --device <ref>  Look at this device instead of the one last used
+      --app <text>    Look at this app instead of the one in front
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

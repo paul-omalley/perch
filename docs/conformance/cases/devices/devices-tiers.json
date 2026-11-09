@@ -1,0 +1,64 @@
+{
+  "id": "devices-tiers",
+  "kind": "router",
+  "area": "devices",
+  "description": "Writes are guarded, forget and clear destructive: a link may do none of them",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "a link cannot add a binding",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings",
+        "body": {
+          "device": "istPro",
+          "trigger": "hidBit-2",
+          "action": {
+            "kind": "none"
+          }
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link can read devices",
+      "request": {
+        "method": "GET",
+        "path": "/v2/devices?connected=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true
+        }
+      }
+    },
+    {
+      "name": "a link cannot forget",
+      "request": {
+        "method": "POST",
+        "path": "/v2/devices/usb-258a-0033/forget?confirm=true",
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

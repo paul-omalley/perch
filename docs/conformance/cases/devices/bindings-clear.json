@@ -1,0 +1,134 @@
+{
+  "id": "bindings-clear",
+  "kind": "router",
+  "area": "devices",
+  "description": "Clear a device's bindings: destructive, with the plan",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:clear",
+        "body": {
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Removes 4 bindings from IST Pro (all apps)."
+              ],
+              "plan": {
+                "scope": {
+                  "device": "istPro"
+                },
+                "removed": 4,
+                "dryRun": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "in one app, dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:clear?dryRun=true",
+        "body": {
+          "device": "istPro",
+          "app": "com.apple.Safari"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "scope": {
+              "device": "istPro",
+              "app": "com.apple.Safari"
+            },
+            "removed": 1,
+            "dryRun": true
+          }
+        }
+      }
+    },
+    {
+      "name": "clear",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:clear?confirm=true",
+        "body": {
+          "device": "istPro"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "scope": {
+              "device": "istPro"
+            },
+            "removed": 4,
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "delete",
+              "id": "istPro~~hidBit-4"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "the apps keep theirs",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "items": [
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a device is needed",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:clear?confirm=true",
+        "body": {}
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,606 @@
+{
+  "id": "bindings-export-import",
+  "kind": "router",
+  "area": "devices",
+  "description": "Export is redacted by default, import is planned, refused when redacted, and replace is destructive",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "export redacted",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings:export?device=istPro"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "redacted": true,
+            "containsSensitive": false,
+            "source": {
+              "platform": "mac",
+              "apiVersion": "2.0"
+            },
+            "items": [
+              {
+                "id": "istPro~~hidBit-6",
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-6"
+              },
+              {
+                "id": "istPro~~hidBit-4"
+              },
+              {
+                "id": "istPro~~hidBit-5",
+                "action": {
+                  "kind": "launch",
+                  "target": null,
+                  "title": "Open an app, file or link"
+                },
+                "_redacted": [
+                  "action.target"
+                ],
+                "note": null
+              },
+              {
+                "id": "istPro~~wheel-up"
+              },
+              {
+                "id": "istPro~com.apple.Safari~hidBit-6"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "export with the private text",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings:export?device=istPro&includeSensitive=true"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "redacted": false,
+            "containsSensitive": true,
+            "items": [
+              "$prefix",
+              {
+                "id": "istPro~~hidBit-6"
+              },
+              {
+                "id": "istPro~~hidBit-4"
+              },
+              {
+                "id": "istPro~~hidBit-5",
+                "action": {
+                  "kind": "launch",
+                  "target": "/Applications/Safari.app"
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "a file of the wrong kind",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "macros",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.kind",
+                  "code": "wrong-kind"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "rename is not a policy for bindings",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "onConflict": "rename",
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": []
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "onConflict"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "redacted items are refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-2",
+                "action": {
+                  "kind": "launch",
+                  "target": null
+                },
+                "_redacted": [
+                  "action.target"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "file.items[0]",
+                  "code": "redacted"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "dry run",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "dryRun": true,
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-2",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "leftClick"
+                }
+              },
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-6",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              },
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-3",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "nonsense"
+                }
+              },
+              {
+                "scope": {
+                  "device": "istPro",
+                  "app": "chrome.exe"
+                },
+                "trigger": "hidBit-3",
+                "action": {
+                  "kind": "none"
+                }
+              },
+              "not an object"
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "dryRun": true,
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0,
+              "rename": 0,
+              "invalid": 3
+            },
+            "plan": [
+              {
+                "item": {
+                  "id": "istPro~~hidBit-2"
+                },
+                "action": "create"
+              },
+              {
+                "item": {
+                  "id": "istPro~~hidBit-6"
+                },
+                "action": "skip"
+              },
+              {
+                "item": {
+                  "id": "istPro~~hidBit-3"
+                },
+                "action": "skip",
+                "problems": [
+                  "$contains:action catalogue"
+                ]
+              },
+              {
+                "item": {
+                  "id": "istPro~chrome.exe~hidBit-3"
+                },
+                "action": "skip",
+                "problems": [
+                  "$contains:not an app"
+                ]
+              },
+              {
+                "item": {
+                  "id": "item 5"
+                },
+                "action": "skip",
+                "problems": [
+                  "$contains:not an object"
+                ]
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "import creates (guarded)",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro",
+                  "app": "com.apple.Notes",
+                  "appName": "Notes"
+                },
+                "trigger": "hidBit-2",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "leftClick"
+                }
+              },
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-6",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0,
+              "rename": 0,
+              "invalid": 0
+            }
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "create",
+              "id": "istPro~com.apple.Notes~hidBit-2"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "replace needs confirmation",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "onConflict": "replace",
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-6",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 428,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "needs-confirmation",
+            "details": {
+              "effects": [
+                "Replaces 1 existing binding."
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "replace",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import?confirm=true",
+        "body": {
+          "onConflict": "replace",
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-6",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "snapLeft"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "replace": 1
+            },
+            "undo": "$string"
+          }
+        },
+        "events": [
+          {
+            "type": "binding.changed",
+            "data": {
+              "action": "update",
+              "id": "istPro~~hidBit-6"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "it changed",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~~hidBit-6"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "action": {
+              "kind": "catalogue",
+              "id": "snapLeft"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a replace that only creates is guarded",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import",
+        "body": {
+          "onConflict": "replace",
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-2",
+                "action": {
+                  "kind": "catalogue",
+                  "id": "leftClick"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1,
+              "replace": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "allowRedacted imports an empty target and never replaces",
+      "request": {
+        "method": "POST",
+        "path": "/v2/bindings:import?confirm=true",
+        "body": {
+          "allowRedacted": true,
+          "onConflict": "replace",
+          "file": {
+            "format": "perch.export",
+            "version": 1,
+            "kind": "bindings",
+            "items": [
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-3",
+                "action": {
+                  "kind": "shell",
+                  "target": null
+                },
+                "_redacted": [
+                  "action.target"
+                ]
+              },
+              {
+                "scope": {
+                  "device": "istPro"
+                },
+                "trigger": "hidBit-5",
+                "action": {
+                  "kind": "launch",
+                  "target": null
+                },
+                "_redacted": [
+                  "action.target"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "summary": {
+              "create": 1,
+              "skip": 1,
+              "replace": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the existing launch target is untouched",
+      "request": {
+        "method": "GET",
+        "path": "/v2/bindings/istPro~~hidBit-5"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "action": {
+              "kind": "launch",
+              "target": "/Applications/Safari.app"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

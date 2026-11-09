@@ -1,0 +1,31 @@
+perch binding export: Export bindings to a file
+
+Usage:
+  perch binding export [options]
+
+Prints bindings as a Perch export file (docs/cli-api-v2.md section 10), or give
+--out <file>. Launch targets, shell commands and typed text are removed (set to
+null and named in _redacted) unless you add --include-sensitive, which can put
+private text in the file.
+
+Options:
+      --device <ref>  Only this device
+      --app <text>    Only this app
+      --out <file>    Write the export file here instead of printing it
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch binding export --device istPro --out istpro.json
+      One device, without private text
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

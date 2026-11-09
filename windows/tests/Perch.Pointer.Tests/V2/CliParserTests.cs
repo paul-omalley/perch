@@ -227,6 +227,7 @@ public class CliHelpTests
         foreach (var c in Table.Commands)
         {
             var viaFlag = await Run(c.Path.Append("--help").ToArray());
+            if (c.Path.Count == 1 && Help.Topic(c.Path[0]) != null) { Assert.Equal(0, (await Run("help", c.Path[0])).Code); continue; }      // a word that is both a topic and a command: `perch help profile` is the topic, `perch profile --help` the command
             var viaHelp = await Run(new[] { "help" }.Concat(c.Path).ToArray());
             Assert.Equal(0, viaFlag.Code); Assert.Equal("", viaFlag.Err); Assert.Equal(0, viaHelp.Code);
             Assert.Equal(viaFlag.Out, viaHelp.Out);

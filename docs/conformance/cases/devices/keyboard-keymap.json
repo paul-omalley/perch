@@ -1,0 +1,148 @@
+{
+  "id": "keyboard-keymap",
+  "kind": "router",
+  "area": "devices",
+  "description": "A keyboard's keymap is read only: shown when the app holds it, honest when it does not",
+  "host": "devices",
+  "steps": [
+    {
+      "name": "show",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/kbd-4f57-4110/keymap"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "board": "kbd-4f57-4110",
+            "name": "Velvet",
+            "layers": 2,
+            "rows": 2,
+            "columns": 3,
+            "writable": false,
+            "keys": [
+              [
+                [
+                  "Esc",
+                  "1",
+                  "2"
+                ],
+                [
+                  "Tab",
+                  "Q",
+                  "W"
+                ]
+              ],
+              [
+                [
+                  "F1",
+                  "F2",
+                  "F3"
+                ],
+                [
+                  null,
+                  "Trns",
+                  "Trns"
+                ]
+              ]
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "one layer, by name",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Velvet/keymap?layer=1"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "layer": 1,
+            "keys": [
+              [
+                "F1",
+                "F2",
+                "F3"
+              ],
+              [
+                null,
+                "Trns",
+                "Trns"
+              ]
+            ]
+          },
+          "meta": {
+            "matched": "name"
+          }
+        }
+      }
+    },
+    {
+      "name": "no such layer",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Velvet/keymap?layer=2"
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "details": {
+              "problems": [
+                {
+                  "path": "layer",
+                  "code": "out-of-range",
+                  "max": 1
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not read yet",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/Orbit/keymap"
+      },
+      "expect": {
+        "status": 501,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "unsupported-on-platform",
+            "details": {
+              "feature": "keyboardKeymap",
+              "reason": "$contains:not been read"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "not a keyboard",
+      "request": {
+        "method": "GET",
+        "path": "/v2/keyboards/istPro/keymap"
+      },
+      "expect": {
+        "status": 404,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "not-found"
+          }
+        }
+      }
+    }
+  ]
+}

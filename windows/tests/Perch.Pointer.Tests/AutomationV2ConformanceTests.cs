@@ -96,20 +96,22 @@ public class AutomationV2ConformanceTests
             var fx = new Fixture(f);
             token = fx.Token; port = fx.Port;
             Clock = new FixedClock(fx.Start);
-            var modules = Modules(fx);
+            var devicesFake = fx.Raw["devices"] is JsonObject dv ? new FakeDevicesHost(dv) : null;                                // the devices area: a fake host built from the fixture's "devices" section (V2/DevicesTestSupport.cs)
+            var modules = Modules(fx, devicesFake);
             workspaces = WorkspacesConformance.Attach(f, modules, fx.Host);                           // the workspaces area: a fake host built from the fixture's "workspaces" section (V2/FakeWorkspacesHost.cs)
             Runtime = V2Runtime.Create(fx.Host, modules, Clock, TimeSpan.Zero, null,
                 () => "r_" + Interlocked.Increment(ref requests).ToString("x12"), () => Interlocked.Increment(ref jobs).ToString("x32"),
                 fx.Epoch, fx.Epoch, null, fx.RevisionStart, fx.EventsRetained, fx.BodyLimit, fx.V1BodyLimit);
             Runtime.Bind(() => token, () => port);
             workspaces?.Bind(Runtime);
+            if (devicesFake != null) devicesFake.OnChange = () => Runtime.Revision.Bump();
             if (fx.Host.Service<IMacrosHost>() is FakeMacrosHost fakeMacros) fakeMacros.OnChange = () => Runtime.Revision.Bump();      // a write the app makes bumps the config revision
         }
 
-        private static List<IAutomationModule> Modules(Fixture fx)
+        private static List<IAutomationModule> Modules(Fixture fx, FakeDevicesHost? devices)
         {
             var settings = fx.Raw["settings"] as JsonObject;
-            var all = FakeWindowsHost.Bind(AutomationModules.All(), fx.Raw).Select(m => m is SettingsModule && settings != null ? new SettingsModule(new FakeSettingsHost(settings)) : m).ToList();
+            var all = FakeWindowsHost.Bind(AutomationModules.All(), fx.Raw).Select(m => m is SettingsModule && settings != null ? new SettingsModule(new FakeSettingsHost(settings)) : m is DevicesModule && devices != null ? new DevicesModule(devices) : m).ToList();
             if (fx.TestModule) all.Add(new ConformanceModule(fx));
             return all;
         }

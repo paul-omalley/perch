@@ -213,56 +213,66 @@
         "name",
         "family",
         "connected",
-        "registered"
+        "state",
+        "registered",
+        "builtIn"
       ],
-      "additionalProperties": false,
+      "additionalProperties": true,
+      "description": "A device Perch knows (docs/cli-api-v2.md section 9). `device show` adds controls, apps, settings and notes.",
       "properties": {
         "id": {
           "type": "string",
-          "description": "The existing DeviceKind raw string (istPro, mxMaster3S, trackpad, kbd-<vid>-<pid>, custom-<vid>-<pid>); usb-<vid>-<pid> (4 lower-case hex digits each) for a detected device nobody has registered."
+          "description": "The existing DeviceKind raw string (istPro, mxMaster3S, trackpad, kbd-<vid>-<pid>, usb-<vid>-<pid> for a mouse learned from USB, logi-<name>)."
         },
         "name": {
           "type": "string"
         },
+        "maker": {
+          "type": "string"
+        },
         "family": {
           "enum": [
-            "elecom",
-            "logitech",
-            "trackpad",
+            "mouse",
+            "trackball",
             "keyboard",
-            "pointing",
+            "trackpad",
             "other"
           ]
         },
         "connected": {
           "type": "boolean"
         },
+        "state": {
+          "enum": [
+            "connected",
+            "not-connected"
+          ]
+        },
+        "transport": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "usb, bluetooth, receiver, built-in or hid++ when the app knows; null when it cannot say."
+        },
         "registered": {
           "type": "boolean"
         },
-        "ignored": {
+        "builtIn": {
           "type": "boolean"
         },
         "vendorId": {
-          "type": "string"
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Four lower-case hex digits."
         },
         "productId": {
-          "type": "string"
-        },
-        "route": {
-          "enum": [
-            "direct",
-            "mouse-assistant",
-            "hid++",
-            "precision-touchpad",
-            "builtin"
+          "type": [
+            "string",
+            "null"
           ]
-        },
-        "hasOwnSettings": {
-          "type": "boolean"
-        },
-        "hasOwnBindings": {
-          "type": "boolean"
         },
         "battery": {
           "type": [
@@ -279,6 +289,132 @@
           }
         },
         "firmware": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "The app's own pages that apply (buttons, pointer, effects, device, keys, health)."
+        },
+        "hasOwnSettings": {
+          "type": "boolean"
+        },
+        "hasOwnBindings": {
+          "type": "boolean"
+        },
+        "bindingCount": {
+          "type": "integer",
+          "description": "Bindings of every scope of the device (all apps included)."
+        },
+        "appProfileCount": {
+          "type": "integer"
+        },
+        "canRename": {
+          "type": "boolean"
+        },
+        "canForget": {
+          "type": "boolean"
+        },
+        "controls": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "trigger": {
+                "$ref": "#/$defs/bindingTrigger"
+              },
+              "hardwareId": {
+                "type": "string"
+              },
+              "bindingId": {
+                "type": "string"
+              },
+              "action": {
+                "type": "string",
+                "description": "The title of the all-apps binding on the control."
+              }
+            }
+          }
+        },
+        "apps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "app": {
+                "type": "string"
+              },
+              "appName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "bindingCount": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "scope": {
+              "const": "device"
+            },
+            "device": {
+              "type": "string"
+            },
+            "command": {
+              "type": "string"
+            },
+            "hasOwn": {
+              "type": "boolean"
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "bindingTrigger": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "value",
+        "name"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "hidBit-<n>, key-<n>, wheel-up|down|tiltLeft|tiltRight, control-0x<cid>, gesture-<n>."
+        },
+        "kind": {
+          "enum": [
+            "hidBit",
+            "key",
+            "wheel",
+            "control",
+            "gesture"
+          ]
+        },
+        "value": {
+          "type": "integer"
+        },
+        "name": {
           "type": "string"
         }
       }
@@ -645,12 +781,18 @@
     "binding": {
       "type": "object",
       "required": [
+        "id",
         "scope",
         "trigger",
-        "action"
+        "action",
+        "order"
       ],
-      "additionalProperties": false,
+      "additionalProperties": true,
+      "description": "One binding. Its id is derived, never stored: <device>~<app>~<trigger id> (an empty device or app is left empty), so it changes only when the binding's scope or trigger does.",
       "properties": {
+        "id": {
+          "type": "string"
+        },
         "scope": {
           "type": "object",
           "properties": {
@@ -659,34 +801,37 @@
             },
             "app": {
               "type": "string",
-              "description": "Bundle id (Mac) or lower-case process name such as chrome.exe (Windows)."
+              "description": "A bundle id (Mac) or a lower-case program name such as chrome.exe (Windows)."
+            },
+            "appName": {
+              "type": "string"
             }
           },
           "additionalProperties": false
         },
         "trigger": {
-          "type": "string",
-          "description": "A trigger id from GET /v2/devices/{id}/controls."
+          "$ref": "#/$defs/bindingTrigger"
         },
         "action": {
-          "type": "object",
-          "required": [
-            "kind"
-          ],
-          "properties": {
-            "kind": {
-              "type": "string"
-            }
-          },
-          "additionalProperties": true,
-          "description": "The existing ActionSpec JSON (kinds: catalogue, shortcut, launch, macro, passthrough, ...)."
+          "$ref": "#/$defs/bindingAction"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1-based place in the scope's own list."
         },
         "source": {
           "enum": [
             "own",
+            "inherited-app",
             "inherited-device",
-            "inherited-global",
-            "default"
+            "inherited-global"
           ],
           "description": "Only with effective=true."
         },
@@ -697,6 +842,94 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "containsSensitive": {
+          "type": "boolean"
+        }
+      }
+    },
+    "bindingAction": {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": true,
+      "description": "What a control does. kind is catalogue (id from perch action list), shortcut (shortcut text such as ctrl+alt+t, or the stored keyCode and modifiers), macro (target: id or name), effects, pointerSpeed, scrollMode (mode hold|toggle, speedPercent), launch, shell, typeText (target; private), mouseClick, media, scrollStep, system, haptic, gesture (threshold, freezePointer, showFeedback, actions: tap, up, down, left, right), press (longPressSeconds, actions: short, long), none (swallow the control) or passthrough (leave it alone here). A shown action also has title and, when it holds private text, sensitive.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "catalogue",
+            "shortcut",
+            "macro",
+            "effects",
+            "pointerSpeed",
+            "scrollMode",
+            "launch",
+            "shell",
+            "typeText",
+            "mouseClick",
+            "media",
+            "scrollStep",
+            "system",
+            "haptic",
+            "gesture",
+            "press",
+            "none",
+            "passthrough"
+          ]
+        },
+        "title": {
+          "type": "string"
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "id",
+        "scope",
+        "bindingCount"
+      ],
+      "description": "A device's bindings for one app (or for all apps). id is <device>~<app>.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "object"
+        },
+        "device": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "deviceName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "app": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "appName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bindingCount": {
+          "type": "integer"
+        },
+        "bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/binding"
           }
         }
       }

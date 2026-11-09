@@ -1,0 +1,32 @@
+perch profile remove: Remove an app's profile
+
+Usage:
+  perch profile remove [options] <ref>
+
+Removes the app's profile and its bindings, as Remove Profile does (Perch offers
+Undo for ten seconds). A device's all-apps bindings are not an app profile: use
+binding clear.
+
+[destructive]
+
+Arguments:
+  <ref>  An app id (every device's profile for it) or a profile id such as
+         istPro~com.apple.Safari
+
+Also: --dry-run shows what would change; --yes confirms (asked on a terminal
+otherwise).
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
+  13  needs confirmation: run again with --yes

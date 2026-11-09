@@ -1,0 +1,33 @@
+perch device list: List devices
+
+Usage:
+  perch device list [options]
+
+Lists every device Perch knows: connected ones, ones you have set up that are
+unplugged, and the built-in trackpad. USED is how many bindings the device has
+(all apps included). Battery is shown where the device says it. Per-device
+settings are ordinary settings: perch setting list --device <id>.
+
+Options:
+      --connected                 Only devices that are connected now
+      --family <mouse|trackball|keyboard|trackpad|other>
+                                  Only this kind of device
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch device list --connected
+      What is plugged in now
+  perch device list --family keyboard --json
+      Keyboards as JSON
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

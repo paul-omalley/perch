@@ -17,7 +17,7 @@ enum AutomationModules {
             SettingsHostModule.make(bridge),
             WorkspacesHostModule.make(bridge),
             MacrosHostModule.make(bridge),
-            DevicesModule.descriptor(),
+            DevicesHostModule.make(bridge),
             WindowsModule.descriptor(host: bridge.makeWindowsHost()),
             DiagnosticsModule.descriptor(),
             ExtrasModule.descriptor(),
