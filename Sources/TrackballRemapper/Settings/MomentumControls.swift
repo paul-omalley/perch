@@ -18,7 +18,7 @@ extension MomentumPreset {
     }
 }
 
-/// The preset menu: Off, Light ball, Heavy ball, Silky or Custom. Choosing a named preset sets the three sliders to its values.
+/// The preset menu: Light ball, Heavy ball, Silky or Custom (the enable switch is the only off switch). Choosing a named preset sets the three sliders to its values.
 struct MomentumPresetPicker: View {
     @Binding var tuning: MomentumTuning
 
@@ -26,8 +26,8 @@ struct MomentumPresetPicker: View {
         HStack {
             Text("Preset")
             Spacer(minLength: 12)
-            Picker("Preset", selection: Binding(get: { tuning.preset }, set: { tuning.choose($0) })) {
-                ForEach(MomentumPreset.allCases, id: \.self) { Text($0.title).tag($0) }
+            Picker("Preset", selection: Binding(get: { tuning.displayedPreset }, set: { tuning.choose($0) })) {
+                ForEach(MomentumPreset.choices, id: \.self) { Text($0.title).tag($0) }
             }
             .pickerStyle(.menu)
             .labelsHidden()

@@ -3,18 +3,33 @@ import Foundation
 // Momentum: the rules the settings screens follow when someone edits a preset, a slider or a switch. Pure, so the Trackpad page and
 // every mouse's page behave the same and the rules are tested without a window.
 
+public extension MomentumPreset {
+    /// The presets a menu offers. `.off` is left out on purpose: its glide of 0 is the shortest glide the physics makes, not no glide,
+    /// so it would not turn anything off. The enable switch is the only off switch.
+    static let choices: [MomentumPreset] = [.lightBall, .heavyBall, .silky, .custom]
+}
+
 public extension MomentumTuning {
-    /// Picks a feel from the preset menu. A named preset takes its own slider values; Custom keeps the sliders where they are.
+    /// The sliders sit on a grid of hundredths. A slider's step (0.05 times a whole number) carries floating point noise (12 * 0.05 is
+    /// 0.6000000000000001), which must neither make a value that looks like the default differ from it nor flip a preset to Custom.
+    static func quantised(_ value: Double) -> Double { (value * 100).rounded() / 100 }
+
+    /// The preset a menu shows: the stored one, or Custom for one the menu does not offer (`.off`, set some other way). The stored
+    /// value is not rewritten by showing it.
+    var displayedPreset: MomentumPreset { MomentumPreset.choices.contains(preset) ? preset : .custom }
+
+    /// Picks a preset from the menu. A named preset takes its own slider values; Custom keeps the sliders where they are.
     mutating func choose(_ preset: MomentumPreset) {
         if preset == .custom { self.preset = .custom } else { self = MomentumTuning.preset(preset) }
     }
 
-    /// Moves one slider by hand, which makes the feel Custom. A value that is not a number is ignored, one out of range is held to
-    /// 0 through 1, and a slider set to the number it already has changes nothing (so it never flips a named preset to Custom).
+    /// Moves one slider by hand, which makes the preset Custom. A value that is not a number is ignored, one out of range is held to
+    /// 0 through 1, the result is rounded to hundredths, and a slider set to the number it already has (to that precision) changes
+    /// nothing, so it never flips a named preset to Custom.
     mutating func move(_ slider: WritableKeyPath<MomentumTuning, Double>, to value: Double) {
         guard !value.isNaN else { return }
-        let v = min(max(value, 0), 1)
-        guard v != self[keyPath: slider] else { return }
+        let v = Self.quantised(min(max(value, 0), 1))
+        guard v != Self.quantised(self[keyPath: slider]) else { return }
         self[keyPath: slider] = v
         preset = .custom
     }

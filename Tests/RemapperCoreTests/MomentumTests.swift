@@ -1819,6 +1819,54 @@ import Foundation
         #expect(t.firmness == 0)
     }
 
+    @Test func offIsNotOfferedAndAStoredOffShowsAsCustomWithoutBeingRewritten() {
+        #expect(MomentumPreset.choices == [.lightBall, .heavyBall, .silky, .custom])
+        #expect(!MomentumPreset.choices.contains(.off))
+        let off = MomentumTuning.preset(.off)
+        #expect(off.preset == .off)
+        #expect(off.displayedPreset == .custom)
+        #expect(off == MomentumTuning.preset(.off))                   // showing it changes nothing
+        for p in MomentumPreset.choices { #expect(MomentumTuning.preset(p).displayedPreset == p) }
+    }
+
+    @Test func sliderNoiseNeitherBreaksTheDefaultNorFlipsAPreset() {
+        // What Slider(step: 0.05) and the typed value produce: whole numbers times 0.05, with floating point noise.
+        let noisy: [(Int, Double)] = [(12, 0.6), (14, 0.7), (19, 0.95), (7, 0.35)]
+        for (n, clean) in noisy {
+            let value = Double(n) * 0.05
+            #expect(MomentumTuning.quantised(value) == clean)
+        }
+        // Dragging Glide away from 0.6 and back, with the noisy 0.6, leaves the default, so nothing is stored.
+        var s = MomentumSettings()
+        s.cursor.enabled = true
+        s.cursor.tuning.move(\.glide, to: 0.3)
+        s.cursor.tuning.move(\.glide, to: Double(12) * 0.05)
+        s.cursor.enabled = false
+        #expect(s.stored == nil)
+        var config = AppConfig.default
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
+        config.editMomentum(for: .trackpad) { $0.cursor.tuning.move(\.glide, to: 0.3) }
+        config.editMomentum(for: .trackpad) { $0.cursor.tuning.move(\.glide, to: Double(12) * 0.05) }
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = false }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+        // The default's other sliders reached the same way.
+        var d = MomentumTuning()
+        d.move(\.sensitivity, to: 0.2); d.move(\.sensitivity, to: Double(14) * 0.05)
+        d.move(\.firmness, to: 0.2); d.move(\.firmness, to: Double(10) * 0.05)
+        #expect(d == MomentumTuning())
+        // Landing on a preset's own number does not flip it to Custom.
+        var light = MomentumTuning.preset(.lightBall)                  // firmness 0.6, sensitivity 0.7
+        light.move(\.firmness, to: Double(12) * 0.05)
+        light.move(\.sensitivity, to: Double(14) * 0.05)
+        #expect(light == MomentumTuning.preset(.lightBall))
+        var silky = MomentumTuning.preset(.silky)                      // glide 0.95
+        silky.move(\.glide, to: Double(19) * 0.05)
+        #expect(silky.preset == .silky)
+        var heavy = MomentumTuning.preset(.heavyBall)                  // firmness 0.35
+        heavy.move(\.firmness, to: Double(7) * 0.05)
+        #expect(heavy.preset == .heavyBall)
+    }
+
     @Test func allDefaultsStoreNothing() {
         #expect(MomentumSettings().stored == nil)
         var s = MomentumSettings(); s.cursor.enabled = true

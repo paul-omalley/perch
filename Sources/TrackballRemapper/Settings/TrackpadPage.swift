@@ -156,9 +156,10 @@ struct TrackpadPage: View {
                         gestureList.frame(height: 560)
                     }
                 }
+                .searchScroll()
             } else {
                 HStack(spacing: 0) {
-                    ScrollView { padColumn }.frame(maxWidth: .infinity)
+                    ScrollView { padColumn }.searchScroll().frame(maxWidth: .infinity)
                     Divider()
                     gestureList.frame(width: 340)
                 }
@@ -411,13 +412,14 @@ private struct MomentumCardHeader: View {
     var body: some View {
         Group {
             if usable {
-                Toggle(isOn: isOn) {
+                HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).perchFont(.headline)
                         Text(summary).perchFont(.callout).foregroundStyle(.perchSecondary)
                     }
+                    Spacer(minLength: 8)
+                    Toggle(title, isOn: isOn).labelsHidden().toggleStyle(.switch)
                 }
-                .toggleStyle(.switch)
             } else {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).perchFont(.headline)
