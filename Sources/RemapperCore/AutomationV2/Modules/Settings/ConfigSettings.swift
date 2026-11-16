@@ -51,7 +51,11 @@ public enum ConfigSettings {
         case "scroll": try over(ScrollSettings.self, shared: \.scroll, own: \.scroll)
         case "effects": try over(EffectSettings.self, shared: \.effects, own: \.effects)
         case "ring": c.ring = try j.decoded()
-        case "sharedWheel": c.sharedWheel = try j.decoded()
+        case "sharedWheel":
+            var v: SharedWheelSettings = try j.decoded()
+            // Callers store nil rather than an all-default momentum (as the app does).
+            if v.momentum == MomentumSettings() { v.momentum = nil }
+            c.sharedWheel = v
         case "keystrokes": c.keystrokes = try j.decoded()
         case "keepAwake": c.keepAwake = try j.decoded()
         case "desktop": c.desktop = try j.decoded()
@@ -61,10 +65,18 @@ public enum ConfigSettings {
         case "zoomTools": c.zoomTools = try j.decoded()
         case "device":
             guard let device else { throw Failure.invalidSetting("A device is needed.") }
-            let v: DeviceSettings = try j.decoded()
+            var v: DeviceSettings = try j.decoded()
+            // An all-default momentum is stored as nil, unless a mouse would then inherit a shared one that is not the defaults.
+            if v.momentum == MomentumSettings(), inheritedMomentum(c, device: device) == MomentumSettings() { v.momentum = nil }
             if v.isEmpty { c.deviceSettings.removeValue(forKey: device) } else { c.deviceSettings[device] = v }
         default: throw Failure.invalidSetting("There is no section \(section).")
         }
+    }
+
+    /// What a device's momentum is when it has none of its own: the shared wheel default for a mouse, nothing (all off) for the trackpad.
+    static func inheritedMomentum(_ c: AppConfig, device: String) -> MomentumSettings {
+        let kind = DeviceKind(device)
+        return (kind.isTrackpad ? nil : c.sharedWheel.momentum) ?? MomentumSettings()
     }
 
     /// The struct a missing nested object starts from (a mouse with no smooth scrolling settings yet, a trackpad with the usual ones).
@@ -93,6 +105,8 @@ public enum ConfigSettings {
         let dev = d.takesDevice ? device : nil
         guard let (section, own) = readSection(c, d.section, device: dev) else { return SettingReading(value: d.defaultValue, isOwn: false) }
         var cur: JSONValue? = section
+        // A device with no momentum of its own reads what it inherits (the shared wheel default for a mouse), as the app does.
+        if d.section == "device", let dev, path(d).first == "momentum", section["momentum"] == nil { cur = ["momentum": json(inheritedMomentum(c, device: dev))] }
         for p in path(d) { cur = cur?[p] }
         var v = cur ?? d.defaultValue
         if d.type == .color, let col = SettingValidation.Colour(json: v) { v = .string(col.hex) }
@@ -134,6 +148,10 @@ public enum ConfigSettings {
                 var stored: JSONValue? = target
                 if d.type == .color, let hex = target.asString, let col = SettingValidation.Colour(hex: hex) { stored = col.json }
                 if target.isNull { stored = nil }
+                // A device's first momentum write starts from what it inherits, so a mouse keeps the shared choices it did not touch.
+                if d.section == "device", let dev, path(d).first == "momentum", section["momentum"] == nil, var o = section.asObject {
+                    o["momentum"] = json(inheritedMomentum(config, device: dev)); section = .object(o)
+                }
                 section = setting(section, path(d)[...], to: stored)
                 do { try setSection(&config, d.section, device: dev, section) } catch let f as Failure { throw f } catch { throw Failure.invalidSetting("\(d.key) could not be stored.") }
                 if resetToShared { collapse(&config, d.section, device: dev) }

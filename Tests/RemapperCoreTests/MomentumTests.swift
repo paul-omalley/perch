@@ -899,4 +899,46 @@ import Foundation
         #expect(cursor?.destination == .device("trackpad", page: "trackpad"))
         #expect(SearchCatalog.settings.first { $0.id == "setting:momentum.scroll" }?.destination == .page("wheel"))
     }
+
+    private func set(_ key: String, _ value: JSONValue, device: String? = nil, in config: inout AppConfig) throws {
+        let desc = try #require(SettingsRegistry.standard.find(key))
+        guard case .success(let checked) = SettingValidation.check(desc, value) else { Issue.record("\(key): \(value.jsonText) is not allowed"); return }
+        _ = try ConfigSettings.apply([(desc, SettingRef(key, device: device), checked)], to: &config)
+    }
+
+    @Test func switchingMomentumOnAndOffLeavesNoRecordBehind() throws {
+        var config = AppConfig.default
+        for device in ["trackpad", "istPro"] {
+            try set("device.momentum.cursor.enabled", true, device: device, in: &config)
+            #expect(config.deviceSettings[device]?.momentum?.cursor.enabled == true)
+            try set("device.momentum.cursor.enabled", false, device: device, in: &config)
+            #expect(config.deviceSettings[device] == nil, "\(device) kept an all-default record")
+        }
+        try set("sharedWheel.momentum.scroll.enabled", true, in: &config)
+        #expect(config.sharedWheel.momentum?.scroll.enabled == true)
+        try set("sharedWheel.momentum.scroll.enabled", false, in: &config)
+        #expect(config.sharedWheel.momentum == nil)
+        #expect(config == AppConfig.default)
+    }
+
+    @Test func aMouseKeepsWhatItInheritsWhenItFirstWritesMomentum() throws {
+        var config = AppConfig.default
+        try set("sharedWheel.momentum.scroll.enabled", true, in: &config)
+        try set("sharedWheel.momentum.scroll.glide", 0.9, in: &config)
+        let desc = try #require(SettingsRegistry.standard.find("device.momentum.scroll.enabled"))
+        // Before any write the mouse reads the shared value, and the trackpad (which never inherits) reads the default.
+        #expect(ConfigSettings.read(desc, in: config, device: "istPro").value == true)
+        #expect(ConfigSettings.read(desc, in: config, device: "trackpad").value == false)
+        // Setting one slider on the mouse does not drop the rest of what it inherits.
+        try set("device.momentum.scroll.firmness", 0.2, device: "istPro", in: &config)
+        let own = try #require(config.deviceSettings["istPro"]?.momentum)
+        #expect(own.scroll.enabled == true && own.scroll.tuning.glide == 0.9 && own.scroll.tuning.firmness == 0.2)
+        // The trackpad starts from the defaults, not from the shared wheel.
+        try set("device.momentum.scroll.firmness", 0.2, device: "trackpad", in: &config)
+        #expect(config.deviceSettings["trackpad"]?.momentum?.scroll.enabled == false)
+        // A mouse that turns scrolling off while the shared default has it on keeps that choice (it is not an all-default record to drop).
+        try set("device.momentum.scroll.enabled", false, device: "istPro", in: &config)
+        #expect(config.momentum(for: DeviceKind("istPro")).scroll.enabled == false)
+        #expect(ConfigSettings.read(desc, in: config, device: "istPro").value == false)
+    }
 }
