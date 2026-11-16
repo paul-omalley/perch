@@ -44,6 +44,34 @@ public struct ScrollReleaseTracker: Sendable {
     public func release(now: Double) -> ReleaseVelocity? { estimator.release(now: now) }
 }
 
+/// Tells a fresh touch of the ball from a ball that is still turning, while a glide runs.
+///
+/// The glide is launched as the scroll button is let go, often with the ball still free-spinning, and those counts (pointer motion
+/// by then) must not stop it. A hand that comes back to the ball is a quiet gap in the counts and then motion. So a count stops the
+/// glide when at least `quietGap` seconds have passed since the previous count, or since the launch if none has arrived.
+public struct BallTouchWatch: Sendable {
+    /// How long the ball must have been still before a count counts as a fresh touch. Untuned.
+    public static let quietGap = 0.12
+
+    private var last: Double?
+
+    public init() {}
+
+    /// A glide has just launched: that moment counts as the last count.
+    public mutating func launched(at time: Double) { last = time }
+
+    /// The ball is no longer watched (the glide is over).
+    public mutating func reset() { last = nil }
+
+    /// A ball count arrived at `time` (a monotonic clock). True when it is a fresh touch and the glide should stop. Not watching
+    /// (no launch noted) is never a touch.
+    public mutating func count(at time: Double) -> Bool {
+        guard let previous = last else { return false }
+        last = time
+        return time - previous >= Self.quietGap
+    }
+}
+
 public enum ScrollGlideRules {
     /// A release velocity older than this means the ball had stopped before the button was let go. Scroll mode closes its gesture
     /// after 0.06 s without output, so this allows for that plus one tick of slack. Coast's own `staleSample` is 0.08 s.

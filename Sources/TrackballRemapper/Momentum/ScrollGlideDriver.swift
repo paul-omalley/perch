@@ -21,6 +21,9 @@ import RemapperCore
 //   - The tuning comes from the caller (`ScrollMomentum.tuning`), as does whether a button press brakes the glide.
 // The driver must be running (`isRunning`) for `launch` to do anything: it is on while any momentum scroll feature is switched
 // on, as decided by `ScrollGlideRules.anyBallEnabled`. A trackpad driver extends that rule and calls `launch` on this same driver.
+// Task 12 (trackpad inertia scrolling) must also: brake the glide on new finger contact (the contact feed, as cursor coast does),
+// widen `ScrollGlideRules.anyBallEnabled` (or this driver's `apply`) so the driver runs for the trackpad, and call `launch` with no
+// `device` (a pad glide has no ball, so `apply` does not check a ball's settings against it).
 // The decisions (phases, handover, ending) are `ScrollGlideStepper`'s, pure and tested; this class only owns the timer and posts.
 //
 // THE TRACKBALL
@@ -28,8 +31,9 @@ import RemapperCore
 // The engine reports each tick of scroll-mode output (`ballScrolled`); this keeps the last ~80 ms of it as a release velocity
 // (`ScrollReleaseTracker`). When scroll mode ends the engine asks `ballReleased`, which launches a glide if the rules
 // (`ScrollGlideRules.launch`) say so and takes over the scroll gesture the engine had open, so it is ended once, by the glide.
-// A new scroll-mode session, a real wheel click, a real button press (if `stopOnClick`), pause, sleep and switching it off all
-// stop the glide, so it never fights a hand on the ball.
+// A new scroll-mode session, a fresh touch of the ball (counts after a quiet gap; a ball still turning from the release does
+// not count), a real wheel click, a real button press (if `stopOnClick`), pause, sleep and switching it off all stop the glide, so
+// it never fights a hand on the ball.
 //
 // No timer exists until a glide launches, and it goes again when the glide is over. Nothing is measured while no ball glide is on.
 // Everything is main thread.
@@ -56,6 +60,8 @@ final class ScrollGlideDriver: MomentumDriver {
     private var stopOnClick = true
     /// The ball the glide was launched for, so switching that one off ends it.
     private var glideDevice: DeviceKind?
+    /// Watches the ball's counts while a glide runs, to tell a fresh touch from a ball still turning.
+    private var touch = BallTouchWatch()
     private var launchedAt = 0.0
     private var timer: Timer?
     private var lastTick = 0.0
@@ -104,14 +110,16 @@ final class ScrollGlideDriver: MomentumDriver {
     /// still the caller's to end.
     @discardableResult
     func launch(vx: Double, vy: Double, phases: Bool, gestureOpen: Bool = false, tuning: MomentumTuning,
-                stopOnClick: Bool = true) -> Bool {
+                stopOnClick: Bool = true, device: DeviceKind? = nil) -> Bool {
         guard running else { return false }
         endMotion()
         var next = ScrollGlideStepper(tuning: tuning, phases: phases, gestureOpen: gestureOpen)
         guard next.launch(vx: vx, vy: vy) else { return false }
         stepper = next
         self.stopOnClick = stopOnClick
+        glideDevice = device
         launchedAt = MomentumClock.now()
+        touch.launched(at: launchedAt)
         startTimer()
         return true
     }
@@ -121,10 +129,9 @@ final class ScrollGlideDriver: MomentumDriver {
 
     // MARK: The trackball (the engine's hooks, through the service)
 
-    /// One tick of scroll-mode output, in scroll pixels. A glide still running is ended: the ball is being rolled again.
+    /// One tick of scroll-mode output, in scroll pixels.
     func ballScrolled(horizontal: Int, vertical: Int) {
         guard running else { return }
-        if stepper != nil { endMotion() }
         tracker.add(horizontal: horizontal, vertical: vertical, at: MomentumClock.now(), wall: MomentumClock.wall())
     }
 
@@ -134,9 +141,11 @@ final class ScrollGlideDriver: MomentumDriver {
         tracker.reset()
     }
 
-    /// The ball moved in scroll mode: a glide still running stops, so it never fights a hand on the ball.
+    /// A ball count arrived (pointer mode, while a glide runs). A hand back on the ball, after it had been still, stops the glide; a
+    /// ball still turning from the release does not.
     func ballMoved() {
-        if stepper != nil { endMotion() }
+        guard stepper != nil else { return }
+        if touch.count(at: MomentumClock.now()) { endMotion() }
     }
 
     /// Scroll mode has ended with the button let go. `gestureOpen` is whether the engine has a phased gesture open, `phases` whether
@@ -157,8 +166,7 @@ final class ScrollGlideDriver: MomentumDriver {
             return false
         }
         guard self.launch(vx: launch.vx, vy: launch.vy, phases: phases, gestureOpen: gestureOpen, tuning: scroll.tuning,
-                          stopOnClick: scroll.stopOnClick) else { return false }
-        glideDevice = device
+                          stopOnClick: scroll.stopOnClick, device: device) else { return false }
         if CursorCoastDriver.debug { Log.info(String(format: "momentum: ball glide launched at %.0f, %.0f px/s", launch.vx, launch.vy)) }
         return true
     }
@@ -211,6 +219,8 @@ final class ScrollGlideDriver: MomentumDriver {
     /// Drops the glide at once, closes a phased gesture that is open so the app is not left mid-scroll, and stops the timer.
     private func endMotion() {
         stopTimer()
+        touch.reset()
+        glideDevice = nil
         guard var s = stepper else { return }
         stepper = nil
         if let end = s.cancel() { post(end) }

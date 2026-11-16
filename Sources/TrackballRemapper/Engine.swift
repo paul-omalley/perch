@@ -709,9 +709,9 @@ final class Engine {
     func rawMotion(dx: Double, dy: Double) {
         if mode == .probe { recordStats(counts: hypot(dx, dy), cursor: 0) }
         lastElecomMotion = now
+        MomentumService.ballMoved(from: self)                // a fresh touch of the ball ends a momentum glide
         if mode == .run, enabled, gesture != nil { gestureMoved(dx: dx, dy: dy) }
         if mode == .run, enabled, scrollModeActive {
-            MomentumService.ballMovedInScrollMode(from: self)
             scrollCounts.add(dx: dx, dy: dy)
             return
         }

@@ -200,9 +200,9 @@ final class MomentumService {
         MainActor.assumeIsolated { shared.scrollModeBegan(from: engine) }
     }
 
-    /// The ball moved while scroll mode is on: any glide still running ends.
-    nonisolated static func ballMovedInScrollMode(from engine: Engine) {
-        MainActor.assumeIsolated { shared.ballMovedInScrollMode(from: engine) }
+    /// The ball reported a count (any mode). A glide still running ends when this is a fresh touch of the ball, not one still turning.
+    nonisolated static func ballMoved(from engine: Engine) {
+        MainActor.assumeIsolated { shared.ballMoved(from: engine) }
     }
 
     /// Scroll mode ended because the button was let go. True when a glide has launched and taken over the open scroll gesture, which
@@ -221,7 +221,7 @@ final class MomentumService {
         scrollGlide.scrollModeBegan()
     }
 
-    func ballMovedInScrollMode(from engine: Engine) {
+    func ballMoved(from engine: Engine) {
         guard scrollGlide.isActive, engine === self.engine else { return }
         scrollGlide.ballMoved()
     }

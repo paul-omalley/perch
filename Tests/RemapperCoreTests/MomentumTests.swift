@@ -1284,6 +1284,58 @@ import Foundation
         #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: false))
     }
 
+    // MARK: Fresh touch of the ball while a glide runs
+
+    @Test func aBallStillTurningFromTheReleaseDoesNotStopTheGlide() {
+        var watch = BallTouchWatch()
+        watch.launched(at: 100)
+        // Counts every 8 ms, straight from the launch: the ball is still spinning.
+        var t = 100.004
+        var stopped = false
+        for _ in 0..<100 { if watch.count(at: t) { stopped = true }; t += 0.008 }
+        #expect(!stopped)
+    }
+
+    @Test func countsAfterAQuietGapStopTheGlide() {
+        var watch = BallTouchWatch()
+        watch.launched(at: 100)
+        let tail1 = watch.count(at: 100.03)                         // the tail of the spin
+        let tail2 = watch.count(at: 100.05)
+        let touch = watch.count(at: 100.5)                          // the ball had been still: a hand is back on it
+        // Each count is the new last count, so the next one within the gap is the same touch (the glide has stopped by then).
+        let same = watch.count(at: 100.51)
+        #expect(!tail1 && !tail2 && touch && !same)
+    }
+
+    @Test func theLaunchCountsAsTheLastCount() {
+        var late = BallTouchWatch()
+        late.launched(at: 50)
+        let afterGap = late.count(at: 50 + BallTouchWatch.quietGap + 0.01)       // nothing since the launch, then motion
+        var soon = BallTouchWatch()
+        soon.launched(at: 50)
+        let beforeGap = soon.count(at: 50 + BallTouchWatch.quietGap - 0.01)
+        #expect(afterGap && !beforeGap)
+    }
+
+    @Test func theQuietGapBoundaryIsInclusive() {
+        var under = BallTouchWatch()
+        under.launched(at: 0)
+        let justUnder = under.count(at: 0 + BallTouchWatch.quietGap - 0.001)
+        var exact = BallTouchWatch()
+        exact.launched(at: 0)
+        let atGap = exact.count(at: 0 + BallTouchWatch.quietGap)
+        #expect(!justUnder && atGap)
+    }
+
+    @Test func aWatchThatWasNotStartedOrWasResetNeverStops() {
+        var watch = BallTouchWatch()
+        let idle = watch.count(at: 1_000)
+        watch.launched(at: 0)
+        watch.reset()
+        let reset = watch.count(at: 1_000)
+        #expect(!idle && !reset)
+    }
+
     // MARK: Scroll glide stepper (phases and gesture handover)
 
     /// Runs a stepper to the end at 120 Hz and returns every step it produced.

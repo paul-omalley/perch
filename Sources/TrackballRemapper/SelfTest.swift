@@ -229,7 +229,7 @@ final class SelfTest {
         check("Scroll glide: a ball that has not got it on glides no further", !release(.proX2Superstrike) && !driver.isActive)
         await roll(40, times: 12, every: 8)
         check("Scroll glide: the trackpad's scroll is another driver's", !release(.trackpad) && !release(nil) && !driver.isActive)
-        service.ballMovedInScrollMode(from: e)
+        service.ballMoved(from: e)
         service.scrollModeBegan(from: e)
         check("Scroll glide: none of that started a glide or a timer", !driver.isActive && !driver.isTicking)
 
