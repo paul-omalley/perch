@@ -196,4 +196,96 @@ import Foundation
         let w = try #require(g.release(now: 0.5))
         #expect(abs(w.vx - 200) < 1e-6)
     }
+
+    // MARK: Launch policy
+
+    private let cleanVelocity = ReleaseVelocity(vx: 3_000, vy: -1_000, captured: false, touched: true, age: 0.01)
+    private let cleanContext = LaunchContext(padLive: true, fingersDown: false, buttonHeld: false,
+                                             secondsSinceMouseMotion: 5, appDisabled: false, busy: false)
+    private var enabledCursor: CursorMomentum { CursorMomentum(enabled: true) }
+
+    @Test func launchesOnCleanFlick() throws {
+        let l = try #require(CoastLaunchPolicy.launch(cleanVelocity, cleanContext, enabledCursor))
+        #expect(l.vx == 3_000 && l.vy == -1_000)
+    }
+
+    @Test func palmRestingWhileMouseMovesNeverLaunches() {
+        // A palm on the pad can look like a flick while a real mouse is moving the pointer. Recent mouse motion vetoes.
+        var c = cleanContext
+        c.secondsSinceMouseMotion = 0.05
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        c.secondsSinceMouseMotion = 0.249
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        c.secondsSinceMouseMotion = 0.25
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) != nil)
+    }
+
+    @Test func noLaunchWhileButtonHeld() {
+        var c = cleanContext
+        c.buttonHeld = true
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+    }
+
+    @Test func noLaunchWithStalePad() {
+        var c = cleanContext
+        c.padLive = false
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        // The velocity itself being stale (the pointer paused before the lift) also never launches.
+        var old = cleanVelocity
+        old.age = 0.121
+        #expect(CoastLaunchPolicy.launch(old, cleanContext, enabledCursor) == nil)
+        old.age = 0.12
+        #expect(CoastLaunchPolicy.launch(old, cleanContext, enabledCursor) != nil)
+    }
+
+    @Test func noLaunchWhenPausedOrAppDisabledOrBusyOrTouchedOrFingersDown() {
+        var c = cleanContext
+        c.appDisabled = true
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        c = cleanContext; c.busy = true
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        c = cleanContext; c.fingersDown = true
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, c, enabledCursor) == nil)
+        var notTouched = cleanVelocity
+        notTouched.touched = false
+        #expect(CoastLaunchPolicy.launch(notTouched, cleanContext, enabledCursor) == nil)
+        #expect(CoastLaunchPolicy.launch(nil, cleanContext, enabledCursor) == nil)
+    }
+
+    @Test func highSensitivityAcceptsGentlerFlick() {
+        let gentle = ReleaseVelocity(vx: 600, vy: 0, captured: false, touched: true, age: 0.01)
+        var low = enabledCursor, high = enabledCursor
+        low.tuning.sensitivity = 0.1
+        high.tuning.sensitivity = 0.9
+        #expect(CoastLaunchPolicy.launch(gentle, cleanContext, low) == nil)
+        #expect(CoastLaunchPolicy.launch(gentle, cleanContext, high) != nil)
+        // The minimum falls steadily as sensitivity rises.
+        #expect(CoastLaunchPolicy.minimumSpeed(sensitivity: 0) > CoastLaunchPolicy.minimumSpeed(sensitivity: 0.5))
+        #expect(CoastLaunchPolicy.minimumSpeed(sensitivity: 0.5) > CoastLaunchPolicy.minimumSpeed(sensitivity: 1))
+        // Coast's 20 px per frame (Low) to 2 (High), at 120 frames per second.
+        #expect(abs(CoastLaunchPolicy.minimumSpeed(sensitivity: 0) - 2_400) < 1e-6)
+        #expect(abs(CoastLaunchPolicy.minimumSpeed(sensitivity: 1) - 240) < 1e-6)
+    }
+
+    @Test func capsAbsurdSpeed() {
+        // Faster than any human flick is a glitch (a jump, a captured-mouse blip), not a launch.
+        let absurd = ReleaseVelocity(vx: CoastLaunchPolicy.maximumSpeed + 1, vy: 0, captured: false, touched: true, age: 0.01)
+        #expect(CoastLaunchPolicy.launch(absurd, cleanContext, enabledCursor) == nil)
+        let top = ReleaseVelocity(vx: CoastLaunchPolicy.maximumSpeed, vy: 0, captured: false, touched: true, age: 0.01)
+        #expect(CoastLaunchPolicy.launch(top, cleanContext, enabledCursor) != nil)
+        // The speed is the length of the vector, not one axis.
+        let diagonal = ReleaseVelocity(vx: 60_000, vy: 60_000, captured: false, touched: true, age: 0.01)
+        #expect(CoastLaunchPolicy.launch(diagonal, cleanContext, enabledCursor) == nil)
+    }
+
+    @Test func disabledNeverLaunches() {
+        var s = enabledCursor
+        s.enabled = false
+        #expect(CoastLaunchPolicy.launch(cleanVelocity, cleanContext, s) == nil)
+        // Out-of-range or non-numeric sensitivity must not crash or launch from nothing.
+        var odd = enabledCursor
+        odd.tuning.sensitivity = .nan
+        let still = ReleaseVelocity(vx: 0, vy: 0, captured: false, touched: true, age: 0.01)
+        #expect(CoastLaunchPolicy.launch(still, cleanContext, odd) == nil)
+    }
 }
