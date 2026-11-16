@@ -13,7 +13,7 @@ public enum MomentumEdgeRules {
 
     /// Moves `position` by `step` and settles the result against the layout.
     ///
-    /// A step that lands on any display is left alone, so a glide crosses from one display to the next, and across the seam
+    /// A step that lands on any display (a rectangle's half-open area, seam strip included) is left alone, so a glide crosses from one display to the next, and across the seam
     /// between side-by-side displays, without noticing. A step that lands off every display is held at the nearest edge
     /// (`Geometry.clamp`), and each axis it was held on is dealt with by `mode`: `.slide` drops that axis's velocity and keeps
     /// the other, so the glide runs along the edge; `.bounce` sends that axis back the other way, at `bounceRetention` of the speed.
@@ -21,6 +21,9 @@ public enum MomentumEdgeRules {
     public static func resolve(position: CGPoint, step: CGVector, velocity: CGVector, bounds: [CGRect], mode: MomentumEdge) -> (position: CGPoint, velocity: CGVector) {
         let target = CGPoint(x: position.x + step.dx, y: position.y + step.dy)
         guard !bounds.isEmpty else { return (target, velocity) }
+        // Half-open containment, so the last point of a display (past Geometry.clamp's one point inset) still counts as on it, and a
+        // fractional position crossing a seam is never mistaken for an edge.
+        if bounds.contains(where: { $0.contains(target) }) { return (target, velocity) }
         let held = Geometry.clamp(target, to: bounds)
         var v = velocity
         if held.x != target.x { v.dx = mode == .bounce ? -velocity.dx * bounceRetention : 0 }

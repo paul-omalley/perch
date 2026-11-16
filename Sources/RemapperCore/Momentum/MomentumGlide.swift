@@ -29,6 +29,9 @@ public struct MomentumGlide: Sendable {
     public static let longestTimeConstant = 2.5
     /// The constant drag (px/s^2) at firmness 1.
     public static let firmestDrag = 1000.0
+    /// The fastest a glide may be launched (px/s). Far above any real flick; it keeps the arithmetic, and the whole-pixel steps
+    /// handed back, finite whatever a driver passes in.
+    public static let maxSpeed = 100_000.0
 
     private var tuning: MomentumTuning
     private var vx = 0.0
@@ -44,7 +47,8 @@ public struct MomentumGlide: Sendable {
     /// Pixels per second.
     public var velocity: (x: Double, y: Double) { (vx, vy) }
 
-    /// Starts a glide at this velocity (px/s), replacing any glide in flight. Too slow to matter, and it does not start.
+    /// Starts a glide at this velocity (px/s), replacing any glide in flight. Too slow to matter (or not a number), and any glide in
+    /// flight ends and none starts. Faster than `maxSpeed` is held to it, direction kept.
     public mutating func launch(vx: Double, vy: Double) {
         carryX = 0; carryY = 0
         set(vx: vx, vy: vy)
@@ -103,11 +107,17 @@ public struct MomentumGlide: Sendable {
     static func drag(firmness: Double) -> Double { firmestDrag * firmness }
 
     private mutating func set(vx newX: Double, vy newY: Double) {
-        guard newX.isFinite, newY.isFinite else { return }
-        if hypot(newX, newY) < Self.minimumSpeed {
+        guard newX.isFinite, newY.isFinite else { cancel(); return }
+        var x = newX, y = newY
+        // Scale down by the larger component first so hypot cannot overflow, then hold the speed itself to the maximum.
+        let big = max(abs(x), abs(y))
+        if big > Self.maxSpeed { x *= Self.maxSpeed / big; y *= Self.maxSpeed / big }
+        let speed = hypot(x, y)
+        if speed > Self.maxSpeed { x *= Self.maxSpeed / speed; y *= Self.maxSpeed / speed }
+        if speed < Self.minimumSpeed {
             cancel()
         } else {
-            vx = newX; vy = newY; active = true
+            vx = x; vy = y; active = true
         }
     }
 }

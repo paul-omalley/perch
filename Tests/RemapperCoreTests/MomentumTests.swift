@@ -537,4 +537,61 @@ import Foundation
         #expect(r.position == CGPoint(x: -10, y: 8990))
         #expect(r.velocity == v)
     }
+
+    @Test func fractionalPositionAcrossSeamIsNotAnEdge() {
+        let v = CGVector(dx: 900, dy: 300)
+        // Side by side: 995.4 plus 4.1 is 999.5, inside display A's half-open width though past clamp's one point inset.
+        let side = [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 1000, y: 0, width: 1000, height: 800)]
+        for mode in [MomentumEdge.slide, .bounce] {
+            let r = MomentumEdgeRules.resolve(position: CGPoint(x: 995.4, y: 300), step: CGVector(dx: 4.1, dy: 0), velocity: v, bounds: side, mode: mode)
+            #expect(abs(r.position.x - 999.5) < 1e-9 && r.position.y == 300)
+            #expect(r.velocity == v)
+        }
+        // Stacked: the same strip on the y seam.
+        let stacked = [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 0, y: 800, width: 1000, height: 800)]
+        for mode in [MomentumEdge.slide, .bounce] {
+            let r = MomentumEdgeRules.resolve(position: CGPoint(x: 300, y: 795.4), step: CGVector(dx: 0, dy: 4.1), velocity: v, bounds: stacked, mode: mode)
+            #expect(r.position.x == 300 && abs(r.position.y - 799.5) < 1e-9)
+            #expect(r.velocity == v)
+        }
+        // A true outer edge still holds one point short.
+        let end = MomentumEdgeRules.resolve(position: CGPoint(x: 1995.4, y: 300), step: CGVector(dx: 4.6, dy: 0), velocity: v, bounds: side, mode: .slide)
+        #expect(end.position.x == 1999 && end.velocity.dx == 0 && end.velocity.dy == 300)
+    }
+
+    @Test func absurdSpeedIsHeldAndNeverTraps() {
+        for (x, y) in [(1e300, 0.0), (1e200, -1e200), (Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude), (3e30, 4e30)] {
+            var g = MomentumGlide(tuning: MomentumTuning())
+            g.launch(vx: x, vy: y)
+            #expect(g.isActive)
+            #expect(hypot(g.velocity.x, g.velocity.y) <= MomentumGlide.maxSpeed * (1 + 1e-12))
+            let step = g.tick(dt: 1)
+            #expect(abs(step?.dx ?? 0) <= Int(MomentumGlide.maxSpeed) && abs(step?.dy ?? 0) <= Int(MomentumGlide.maxSpeed))
+        }
+        // Direction is kept when the speed is held.
+        var g = MomentumGlide(tuning: MomentumTuning())
+        g.launch(vx: 6e30, vy: 8e30)
+        #expect(abs(g.velocity.y / g.velocity.x - 4.0 / 3.0) < 1e-9)
+        // Impulses are held to the same maximum, so stacking huge ones cannot overflow.
+        var o = MomentumGlide(tuning: MomentumTuning())
+        o.launch(vx: 1000, vy: 0)
+        o.addImpulse(vx: Double.greatestFiniteMagnitude, vy: 0)
+        o.addImpulse(vx: Double.greatestFiniteMagnitude, vy: 0)
+        #expect(o.isActive && o.velocity.x == MomentumGlide.maxSpeed)
+        _ = o.tick(dt: 1.0 / 60)
+        // A non-number impulse ends the glide rather than poisoning it.
+        o.addImpulse(vx: .nan, vy: 0)
+        #expect(o.isActive == false)
+    }
+
+    @Test func nonFiniteLaunchEndsAGlideInFlight() {
+        var g = MomentumGlide(tuning: MomentumTuning())
+        g.launch(vx: 1500, vy: 0)
+        g.launch(vx: .nan, vy: 0)
+        #expect(g.isActive == false && g.tick(dt: 1.0 / 60) == nil)
+        g.launch(vx: 1500, vy: 0)
+        g.launch(vx: .infinity, vy: 1)
+        #expect(g.isActive == false)
+    }
 }
+
