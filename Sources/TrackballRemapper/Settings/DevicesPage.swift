@@ -420,6 +420,7 @@ struct DeviceSettingsPage: View {
 
             if kind.hasScrollWheel { ScrollDirectionSection(kind: kind, store: store) }
             if kind.hasScrollWheel { SmoothScrollSection(kind: kind, store: store) }
+            if kind.hasScrollWheel { InertiaScrollSection(kind: kind, store: store) }
             if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
         }
         .formStyle(.grouped)
@@ -634,7 +635,7 @@ struct SmoothScrollSection: View {
 }
 
 /// A short list to scroll with the mouse being set up, so the settings can be felt as they are changed.
-private struct SmoothScrollTryArea: View {
+struct SmoothScrollTryArea: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Try it: scroll here with this mouse").perchFont(.caption).foregroundStyle(.perchSecondary)

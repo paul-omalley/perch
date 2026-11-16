@@ -1960,5 +1960,122 @@ import Foundation
         #expect(coast.first { $0.id == "setting:momentum.cursor" }?.anchor == "momentum.cursor")
         let inertia = SearchEngine.search("inertia", in: index, recents: [], limit: 8).map(\.entry)
         #expect(inertia.contains { $0.id == "setting:momentum.scroll" })
+        // Inertia scrolling lands on its own section, not on Smooth scrolling.
+        #expect(inertia.first { $0.id == "setting:momentum.scroll" }?.anchor == "momentum.scroll")
+    }
+}
+
+@Suite struct InertiaScrollEditingTests {
+    @Test func aMouseSwitchedOnThenOffWithNoSharedChoiceStoresNothing() {
+        var config = AppConfig.default
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = true }
+        #expect(config.momentumShown(for: .istPro).scroll.enabled)
+        config.editMomentum(for: .istPro) { $0.scroll.tuning.choose(.heavyBall) }
+        config.editMomentum(for: .istPro) { $0.scroll.tuning = MomentumTuning() }
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = false }
+        #expect(config.deviceSettings(for: .istPro).momentum == nil)
+        #expect(config.deviceSettings[DeviceKind.istPro.rawValue] == nil)
+        #expect(config.sharedWheel.momentum == nil)
+    }
+
+    @Test func theSharedDefaultSwitchedOnThenOffStoresNothing() {
+        var config = AppConfig.default
+        config.editMomentum(for: nil) { $0.scroll.enabled = true }
+        #expect(config.momentumShown(for: nil).scroll.enabled)
+        #expect(config.momentumShown(for: .istPro).scroll.enabled)          // a mouse with no choice of its own follows it
+        config.editMomentum(for: nil) { $0.scroll.enabled = false }
+        #expect(config.sharedWheel.momentum == nil)
+        #expect(!config.momentumShown(for: .istPro).scroll.enabled)
+    }
+
+    @Test func aMouseOptingOutOfANonDefaultSharedChoiceKeepsAnExplicitDefault() {
+        var config = AppConfig.default
+        config.editMomentum(for: nil) { $0.scroll.enabled = true; $0.scroll.tuning.choose(.silky) }
+        #expect(config.momentumShown(for: .istPro).scroll.tuning == MomentumTuning.preset(.silky))
+        // The mouse switches it off: it must stay off even though everything else is the shared choice's.
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = false }
+        #expect(!config.momentumShown(for: .istPro).scroll.enabled)
+        // Switching the mouse back to its own default values is an explicit default, not "follow the shared choice".
+        config.editMomentum(for: .istPro) { $0 = MomentumSettings() }
+        #expect(config.deviceSettings(for: .istPro).momentum == MomentumSettings())
+        #expect(!config.momentumShown(for: .istPro).scroll.enabled)
+        // Other mice still follow the shared choice.
+        #expect(config.momentumShown(for: .huge).scroll.enabled)
+    }
+
+    @Test func aMouseTuningStartsFromTheSharedChoiceAndThenDiverges() {
+        var config = AppConfig.default
+        config.editMomentum(for: nil) { $0.scroll.enabled = true; $0.scroll.tuning.choose(.lightBall) }
+        config.editMomentum(for: .istPro) { $0.scroll.tuning.move(\.glide, to: 0.9) }
+        let mine = config.momentumShown(for: .istPro).scroll
+        #expect(mine.enabled && mine.tuning.glide == 0.9 && mine.tuning.preset == .custom)
+        #expect(mine.tuning.firmness == MomentumTuning.preset(.lightBall).firmness)   // the rest came from the shared choice
+        #expect(config.momentumShown(for: nil).scroll.tuning == MomentumTuning.preset(.lightBall))   // the shared one is untouched
+    }
+
+    @Test func theScrollModeAndClickTogglesRoundTripAndTheirDefaultsStoreNothing() {
+        var config = AppConfig.default
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = true; $0.scroll.keepGlidingAfterBallRelease = false; $0.scroll.stopOnClick = false }
+        let s = config.momentumShown(for: .istPro).scroll
+        #expect(!s.keepGlidingAfterBallRelease && !s.stopOnClick)
+        config.editMomentum(for: .istPro) { $0.scroll = ScrollMomentum() }
+        #expect(config.deviceSettings(for: .istPro).momentum == nil)
+    }
+
+    @Test func theAppListIsPartOfWhatIsStored() {
+        var config = AppConfig.default
+        config.editMomentum(for: .trackpad) { $0.disabledApps = MomentumAppList.adding("com.apple.Safari", to: $0.disabledApps) }
+        #expect(config.momentumShown(for: .trackpad).disabledApps == ["com.apple.Safari"])
+        #expect(config.deviceSettings(for: .trackpad).momentum != nil)        // an app on the list is a choice, even with everything off
+        config.editMomentum(for: .trackpad) { $0.disabledApps = MomentumAppList.removing("COM.APPLE.SAFARI", from: $0.disabledApps) }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+        // Coast and Inertia on the pad share the one list.
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true; $0.scroll.enabled = true; $0.disabledApps = ["com.figma.Desktop"] }
+        let m = config.momentumShown(for: .trackpad)
+        #expect(m.disabledApps == ["com.figma.Desktop"] && m.cursor.enabled && m.scroll.enabled)
+    }
+}
+
+@Suite struct MomentumAppListEditingTests {
+    @Test func addingAppendsAndTrims() {
+        #expect(MomentumAppList.adding("  com.apple.Safari ", to: ["com.figma.Desktop"]) == ["com.figma.Desktop", "com.apple.Safari"])
+        #expect(MomentumAppList.adding("com.apple.Safari", to: []) == ["com.apple.Safari"])
+    }
+
+    @Test func addingIgnoresDuplicatesAndBlanksWhateverTheCase() {
+        let list = ["com.apple.Safari"]
+        #expect(MomentumAppList.adding("com.apple.safari", to: list) == list)
+        #expect(MomentumAppList.adding(" COM.APPLE.SAFARI ", to: list) == list)
+        #expect(MomentumAppList.adding("", to: list) == list)
+        #expect(MomentumAppList.adding("   ", to: list) == list)
+    }
+
+    @Test func removingTakesEveryCopyIgnoringCaseAndKeepsTheOrderOfTheRest() {
+        let list = ["a.one", "B.Two", "a.ONE", "c.three"]
+        #expect(MomentumAppList.removing("A.One", from: list) == ["B.Two", "c.three"])
+        #expect(MomentumAppList.removing(" b.two ", from: list) == ["a.one", "a.ONE", "c.three"])
+        #expect(MomentumAppList.removing("not.there", from: list) == list)
+        #expect(MomentumAppList.removing("", from: list) == list)
+    }
+
+    @Test func addedAndRemovedAppsMatchTheWayTheDriversLookThemUp() {
+        let list = MomentumAppList.adding("com.apple.Safari", to: [])
+        #expect(MomentumAppList.contains("com.apple.safari", in: list))
+        #expect(!MomentumAppList.contains("com.apple.safari", in: MomentumAppList.removing("com.apple.Safari", from: list)))
+    }
+
+    @Test func theAddMenuOffersRunningAppsNotAlreadyListedOnceEachInNameOrder() {
+        let running = [
+            RunningAppChoice(bundleID: "com.apple.Safari", name: "Safari"),
+            RunningAppChoice(bundleID: "com.figma.Desktop", name: "figma"),
+            RunningAppChoice(bundleID: "com.apple.safari", name: "Safari (second copy)"),   // same id, different case: once
+            RunningAppChoice(bundleID: "", name: "No id"),                                  // no id: left out
+            RunningAppChoice(bundleID: "com.example.Quiet", name: "  "),                    // blank name: the id stands in
+            RunningAppChoice(bundleID: "com.apple.Notes", name: "Notes"),
+        ]
+        let offered = MomentumAppList.choices(running: running, excluding: ["COM.APPLE.NOTES"])
+        #expect(offered.map(\.name) == ["com.example.Quiet", "figma", "Safari"])
+        #expect(offered.map(\.bundleID) == ["com.example.Quiet", "com.figma.Desktop", "com.apple.Safari"])
+        #expect(MomentumAppList.choices(running: [], excluding: []).isEmpty)
     }
 }

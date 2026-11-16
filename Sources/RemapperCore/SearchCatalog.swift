@@ -121,9 +121,7 @@ public enum SearchCatalog {
         setting("pointer.slow", "Slow pointer speed", "cursorarrow.motionlines", .page("pointer"), [shared, "Pointer Speed"], ["dpi", "cpi", "sensitivity", "sniper", "precision", "pointer speed"]),
         setting("wheel.direction", "Wheel direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["natural", "reverse", "invert", "scroll direction", "traditional"]),
         setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["glide", "inertia", "acceleration"]),
-        // TEMPORARY anchor: the mouse momentum row is not on its page yet, so "momentum.scroll" points at "wheel.smooth", a row that exists (a missing
-        // anchor only means the page opens without scrolling). The per-mouse Momentum UI work swaps it for "momentum.scroll".
-        setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Inertia scrolling"], ["momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick"], anchor: "wheel.smooth"),
+        setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Inertia scrolling"], ["momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick"]),
         setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["trackball scroll", "scroll mode", "speed"]),
         setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["reverse", "vertical", "natural"]),
         setting("automation.allow", "Allow automation", "bolt.horizontal", .page("automation"), [shared, "Automation"], ["control server", "stream deck", "shortcuts", "perch tool"]),

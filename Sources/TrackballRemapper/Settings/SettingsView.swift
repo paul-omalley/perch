@@ -1158,6 +1158,7 @@ struct SharedWheelPage: View {
         Form {
             ScrollDirectionSection(kind: nil, store: store)
             SmoothScrollSection(kind: nil, store: store)
+            InertiaScrollSection(kind: nil, store: store)
             ScrollModeSection(kind: nil, store: store)
         }
         .formStyle(.grouped)

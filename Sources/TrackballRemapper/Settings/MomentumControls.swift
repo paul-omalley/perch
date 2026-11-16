@@ -1,3 +1,4 @@
+import AppKit
 import RemapperCore
 import SwiftUI
 
@@ -41,6 +42,8 @@ struct MomentumPresetPicker: View {
 struct MomentumTuningControls: View {
     @Binding var tuning: MomentumTuning
     let sensitivityTitle: String
+    /// What the sensitivity slider's help says, when "how gentle a flick" is the wrong picture (a wheel is spun, not flicked).
+    var sensitivityHelp = "How gentle a flick still starts a glide. Left needs a hard flick, right starts from a light one."
 
     private func slider(_ keyPath: WritableKeyPath<MomentumTuning, Double>) -> Binding<Double> {
         Binding(get: { tuning[keyPath: keyPath] }, set: { tuning.move(keyPath, to: $0) })
@@ -56,8 +59,73 @@ struct MomentumTuningControls: View {
                       help: "How firmly the glide comes to rest. Left is a lazy tail, right is a firm stop.",
                       defaultValue: MomentumTuning().firmness)
             SliderRow(title: sensitivityTitle, value: slider(\.sensitivity), range: 0...1, step: 0.05, format: "%.2f",
-                      help: "How gentle a flick still starts a glide. Left needs a hard flick, right starts from a light one.",
+                      help: sensitivityHelp,
                       defaultValue: MomentumTuning().sensitivity)
         }
+    }
+}
+
+/// The apps where momentum stays out of the way: the bundle ids on the list, a remove button for each, and a menu that adds one of
+/// the apps running now. The list is `MomentumSettings.disabledApps`, one list for Coast and Inertia scrolling together. What
+/// changes it (add, remove, no duplicates) is `MomentumAppList` in RemapperCore, where it is tested.
+struct MomentumAppListEditor: View {
+    let title: String
+    @Binding var apps: [String]
+    @State private var running: [RunningAppChoice] = []
+
+    private var choices: [RunningAppChoice] { MomentumAppList.choices(running: running, excluding: apps) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title)
+                Spacer(minLength: 12)
+                Menu("Add app\u{2026}") {
+                    ForEach(choices, id: \.bundleID) { app in
+                        Button(app.name) { apps = MomentumAppList.adding(app.bundleID, to: apps) }
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .disabled(choices.isEmpty)
+            }
+            if apps.isEmpty {
+                Text("None. It runs in every app.").perchFont(.caption).foregroundStyle(.perchSecondary)
+            } else {
+                ForEach(apps, id: \.self) { id in
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            let name = Self.appName(for: id)
+                            Text(name ?? id)
+                            if name != nil { Text(id).perchFont(.caption).foregroundStyle(.perchTertiary) }
+                        }
+                        Spacer(minLength: 8)
+                        Button { apps = MomentumAppList.removing(id, from: apps) } label: {
+                            Image(systemName: "minus.circle.fill").foregroundStyle(.perchSecondary)
+                        }
+                        .buttonStyle(.borderless)
+                        .help("Stop leaving out \(Self.appName(for: id) ?? id)")
+                        .accessibilityLabel("Remove \(Self.appName(for: id) ?? id)")
+                    }
+                }
+            }
+        }
+        .onAppear(perform: refresh)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in refresh() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in refresh() }
+    }
+
+    /// The regular apps (the ones with a Dock icon) running now.
+    private func refresh() {
+        running = NSWorkspace.shared.runningApplications.compactMap { app in
+            guard app.activationPolicy == .regular, let id = app.bundleIdentifier else { return nil }
+            return RunningAppChoice(bundleID: id, name: app.localizedName ?? id)
+        }
+    }
+
+    /// The name of the installed app with this bundle id, if it can be found (the list stores ids, which are not friendly).
+    private static func appName(for bundleID: String) -> String? {
+        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
+        return FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
     }
 }

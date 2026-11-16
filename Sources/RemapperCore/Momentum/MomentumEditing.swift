@@ -62,3 +62,51 @@ public extension AppConfig {
         setDeviceSettings(s, for: kind)
     }
 }
+
+public extension AppConfig {
+    /// The momentum a settings section shows: the device's own (or the shared wheel's, for a mouse that has none), or with `kind` nil
+    /// the shared wheel's choice. The same value `editMomentum` starts from.
+    func momentumShown(for kind: DeviceKind?) -> MomentumSettings {
+        guard let kind else { return sharedWheel.momentum ?? MomentumSettings() }
+        return momentum(for: kind)
+    }
+}
+
+/// An app that can be added to a "don't glide in these apps" list: a running app with a bundle id.
+public struct RunningAppChoice: Equatable, Sendable {
+    public var bundleID: String
+    public var name: String
+    public init(bundleID: String, name: String) { self.bundleID = bundleID; self.name = name }
+}
+
+public extension MomentumAppList {
+    /// `list` with `bundleID` added at the end. A blank id, or one already on the list (ignoring case and surrounding spaces, the way
+    /// `contains` matches), changes nothing. The id is stored trimmed.
+    static func adding(_ bundleID: String, to list: [String]) -> [String] {
+        let id = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty, !contains(id, in: list) else { return list }
+        return list + [id]
+    }
+
+    /// `list` without `bundleID` (ignoring case and surrounding spaces), every copy of it. Order of the rest is kept.
+    static func removing(_ bundleID: String, from list: [String]) -> [String] {
+        let id = bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !id.isEmpty else { return list }
+        return list.filter { !contains($0, in: [id]) }
+    }
+
+    /// The running apps the "Add app" menu offers: not already on `list`, one entry per bundle id, those without an id left out,
+    /// sorted by name (ignoring case). A blank name falls back to the bundle id.
+    static func choices(running: [RunningAppChoice], excluding list: [String]) -> [RunningAppChoice] {
+        var seen: [String] = []
+        var out: [RunningAppChoice] = []
+        for app in running {
+            let id = app.bundleID.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !id.isEmpty, !contains(id, in: list), !contains(id, in: seen) else { continue }
+            seen.append(id)
+            let name = app.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            out.append(RunningAppChoice(bundleID: id, name: name.isEmpty ? id : name))
+        }
+        return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+}

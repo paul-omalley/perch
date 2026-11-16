@@ -478,6 +478,7 @@ private struct CoastCard: View {
                     Toggle("Stop on key press", isOn: padMomentum(store, \.cursor.stopOnKey))
                     momentumFooter("Touching the pad always stops a glide. This also stops it when you press a key.")
                 }
+                MomentumAppListEditor(title: "Don't coast in these apps", apps: padMomentum(store, \.disabledApps))
                 testStrip
             }
             momentumFooter("Flick and lift: the pointer keeps gliding, and touching the trackpad stops it. Mice and trackballs are never affected.")
@@ -531,6 +532,7 @@ private struct InertiaScrollCard: View {
                     Toggle("Stop on click", isOn: padMomentum(store, \.scroll.stopOnClick))
                     momentumFooter("Touching the pad always stops a glide. This also stops it when you click.")
                 }
+                MomentumAppListEditor(title: "Don't glide in these apps", apps: padMomentum(store, \.disabledApps))
             }
             momentumFooter("Two-finger scrolls keep gliding with your own friction instead of macOS's. Touch the pad to stop.")
         }
