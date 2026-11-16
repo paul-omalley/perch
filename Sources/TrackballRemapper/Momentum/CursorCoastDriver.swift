@@ -71,6 +71,9 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
     var frontmostApp: () -> String? = { nil }
     /// Whether the pad is being read at all.
     var padReaderRunning: () -> Bool = { MultitouchMonitor.shared.isRunning }
+    /// A glide has launched, at this speed in points per second. Main thread, only ever at a real launch, so it costs nothing
+    /// while coast is off. The settings page's test strip reads it; set by the service.
+    var onLaunch: (Double) -> Void = { _ in }
     /// Engine's slow-pointer mode is on. A coast never launches then: slow mode re-posts and counts Perch's own moves, and a glide
     /// would be counted as slow-pointer motion. Set by the service.
     var slowPointerActive: () -> Bool = { false }
@@ -312,6 +315,7 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
             if Self.debug {
                 Log.info(String(format: "momentum: coast launched v=(%.0f,%.0f) px/s%@", glide.vx, glide.vy, glide.captured ? " captured" : ""))
             }
+            onLaunch((glide.vx * glide.vx + glide.vy * glide.vy).squareRoot())
             let bounds = Self.displayRects()
             let done = DispatchSemaphore(value: 0)
             glideFinished = done

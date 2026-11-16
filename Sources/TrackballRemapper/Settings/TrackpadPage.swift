@@ -123,6 +123,8 @@ struct TrackpadPage: View {
             testStrip
             systemWarnings
             fineTuning
+            CoastCard(store: store, service: service)
+            InertiaScrollCard(store: store, service: service)
             footnote
         }
         .padding(compact ? 16 : 24)
@@ -385,5 +387,151 @@ private struct GestureActionEditor: View {
             return "macOS's own gesture, if it has one, still happens as well."
         }
         return "Nothing is set, so the gesture is left to macOS. Choose an action to give it a job."
+    }
+}
+
+// MARK: - Momentum
+
+/// The two momentum cards share how they read and write the trackpad's momentum: whatever is edited, the whole value is stored as
+/// nothing when it equals the default (see `AppConfig.editMomentum`), so switching a card on and back off leaves no trace.
+private func padMomentum<T>(_ store: SettingsStore, _ keyPath: WritableKeyPath<MomentumSettings, T>) -> Binding<T> {
+    Binding(get: { store.config.momentum(for: .trackpad)[keyPath: keyPath] },
+            set: { new in store.config.editMomentum(for: .trackpad) { $0[keyPath: keyPath] = new } })
+}
+
+/// A card's header: a switch with the card's name, or just the name when this Mac has no pad to read. Either way it carries the
+/// search anchor, when it has one.
+private struct MomentumCardHeader: View {
+    let title: String
+    let summary: String
+    let isOn: Binding<Bool>
+    let usable: Bool
+    var anchor: String?
+
+    var body: some View {
+        Group {
+            if usable {
+                Toggle(isOn: isOn) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).perchFont(.headline)
+                        Text(summary).perchFont(.callout).foregroundStyle(.perchSecondary)
+                    }
+                }
+                .toggleStyle(.switch)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).perchFont(.headline)
+                    Text(summary).perchFont(.callout).foregroundStyle(.perchSecondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .searchAnchor(anchor)
+    }
+}
+
+/// Why a momentum card has no controls: this Mac cannot read the pad, or there is no pad to read.
+@MainActor private func padUnavailableReason(_ service: TrackpadService) -> String? {
+    if !service.available { return "This Mac does not offer the interface Perch uses to read the trackpad, so this is not available." }
+    if !service.present { return "No trackpad is connected. The controls appear when one is. Anything you have already set is kept." }
+    return nil
+}
+
+private func momentumFooter(_ text: String) -> some View {
+    Text(text).perchFont(.caption).foregroundStyle(.perchSecondary)
+}
+
+/// Cursor coast: flick the pad, lift, and the pointer keeps gliding.
+private struct CoastCard: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var service: TrackpadService
+    @ObservedObject private var momentum = MomentumService.shared
+
+    private var reason: String? { padUnavailableReason(service) }
+    private var enabled: Bool { store.config.momentum(for: .trackpad).cursor.enabled }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MomentumCardHeader(title: "Coast", summary: "The pointer keeps gliding after you flick and lift.",
+                               isOn: padMomentum(store, \.cursor.enabled), usable: reason == nil, anchor: "momentum.cursor")
+            if let reason {
+                momentumFooter(reason)
+            } else if enabled {
+                MomentumTuningControls(tuning: padMomentum(store, \.cursor.tuning), sensitivityTitle: "Flick sensitivity")
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("At the screen edge")
+                        Spacer(minLength: 12)
+                        Picker("At the screen edge", selection: padMomentum(store, \.cursor.edge)) {
+                            Text("Slide").tag(MomentumEdge.slide)
+                            Text("Bounce").tag(MomentumEdge.bounce)
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                    }
+                    momentumFooter("Slide carries on along the edge. Bounce turns back with some of its speed.")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Stop on key press", isOn: padMomentum(store, \.cursor.stopOnKey))
+                    momentumFooter("Touching the pad always stops a glide. This also stops it when you press a key.")
+                }
+                testStrip
+            }
+            momentumFooter("Flick and lift: the pointer keeps gliding, and touching the trackpad stops it. Mice and trackballs are never affected.")
+        }
+        .perchCard()
+    }
+
+    /// Fingers on the pad, and the speed of the last glide that launched, so a setting can be tried and felt.
+    private var testStrip: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Divider()
+            HStack(spacing: 14) {
+                Label("Test", systemImage: "hand.point.up.left").perchFont(.subheadline, .semibold)
+                HStack(spacing: 5) {
+                    ForEach(0..<5, id: \.self) { i in
+                        Circle().fill(i < service.fingers ? Color.accentColor : Color.secondary.opacity(0.25)).frame(width: 11, height: 11)
+                    }
+                }
+                Text("\(service.fingers) finger\(service.fingers == 1 ? "" : "s")").perchFont(.callout).monospacedDigit()
+                Spacer(minLength: 0)
+            }
+            if let last = momentum.lastCoast {
+                HStack(spacing: 6) {
+                    Text("Last coast: \(Int(last.speed.rounded()).formatted()) px/s").perchFont(.callout, .medium).monospacedDigit()
+                    Text(plainAgo(last.at)).perchFont(.callout).foregroundStyle(.perchSecondary)
+                }
+            } else {
+                Text("Flick the pad and lift. The speed of the last coast shows here.").perchFont(.callout).foregroundStyle(.perchSecondary)
+            }
+        }
+    }
+}
+
+/// Inertia scrolling on the pad: a two-finger scroll keeps gliding, with the friction chosen here instead of macOS's.
+private struct InertiaScrollCard: View {
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var service: TrackpadService
+
+    private var reason: String? { padUnavailableReason(service) }
+    private var enabled: Bool { store.config.momentum(for: .trackpad).scroll.enabled }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            MomentumCardHeader(title: "Inertia scrolling", summary: "A two-finger scroll keeps gliding after you lift.",
+                               isOn: padMomentum(store, \.scroll.enabled), usable: reason == nil)
+            if let reason {
+                momentumFooter(reason)
+            } else if enabled {
+                MomentumTuningControls(tuning: padMomentum(store, \.scroll.tuning), sensitivityTitle: "Flick sensitivity")
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Stop on click", isOn: padMomentum(store, \.scroll.stopOnClick))
+                    momentumFooter("Touching the pad always stops a glide. This also stops it when you click.")
+                }
+            }
+            momentumFooter("Two-finger scrolls keep gliding with your own friction instead of macOS's. Touch the pad to stop.")
+        }
+        .perchCard()
     }
 }

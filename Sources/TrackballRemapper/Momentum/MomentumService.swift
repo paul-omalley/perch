@@ -31,8 +31,12 @@ protocol MomentumDriver: AnyObject {
 /// fresh, once the pads have had a moment to come back. The trackpad itself is read by `TrackpadService`, which reads it while
 /// trackpad momentum is on.
 @MainActor
-final class MomentumService {
+final class MomentumService: ObservableObject {
     static let shared = MomentumService(feedsFromPad: true)
+
+    /// The last cursor coast that launched, for the Trackpad page's test strip: its speed in points per second and when. Nothing
+    /// else reads it, and it is only written at a real launch.
+    @Published private(set) var lastCoast: (speed: Double, at: Date)?
 
     let cursor = CursorCoastDriver()
     let wheel = WheelFlywheelDriver()
@@ -123,6 +127,7 @@ final class MomentumService {
         scrollGlide.frontmostApp = { [weak engine] in engine?.frontmostApp }
         trackpadScroll.frontmostApp = { [weak engine] in engine?.frontmostApp }
         cursor.slowPointerActive = { [weak engine] in engine?.isSlow ?? false }
+        cursor.onLaunch = { [weak self] speed in MainActor.assumeIsolated { self?.lastCoast = (speed, Date()) } }
         let previous = engine.onActiveChanged
         engine.onActiveChanged = { [weak self] in
             previous?()

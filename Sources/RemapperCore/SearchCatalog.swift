@@ -146,9 +146,9 @@ public enum SearchCatalog {
         // Typing Test
         setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [shared, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),
         // A device's own settings
-        // TEMPORARY anchors: the momentum rows are not on their pages yet, so these point at "wheel.smooth", a row that exists (a missing anchor only
-        // means the page opens without scrolling). The Momentum UI work swaps both for their own ids ("momentum.scroll", "momentum.cursor").
-        setting("momentum.cursor", "Cursor coast", "hand.tap", .device("trackpad", page: "trackpad"), [devices, "Trackpad", "Coast"], ["momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick"], anchor: "wheel.smooth"),
+        // TEMPORARY anchor: the mouse momentum row is not on its page yet, so "momentum.scroll" points at "wheel.smooth", a row that exists (a missing
+        // anchor only means the page opens without scrolling). The per-mouse Momentum UI work swaps it for "momentum.scroll".
+        setting("momentum.cursor", "Cursor coast", "hand.tap", .device("trackpad", page: "trackpad"), [devices, "Trackpad", "Coast"], ["momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick"], anchor: "momentum.cursor"),
         setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages"]),
         setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", .hub("devices"), [devices, "a mouse's Buttons page"], ["per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "all apps"]),
         setting("device.firmware", "Keyboard firmware", "cpu", .hub("devices"), [devices, "a keyboard's Firmware page"], ["firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial"]),

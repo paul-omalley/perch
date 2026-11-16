@@ -1769,3 +1769,148 @@ import Foundation
         #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: true, isActive: true, isNativeMomentum: false, padGlide: true))
     }
 }
+
+/// What the Momentum settings screens do when someone edits a preset, a slider or a switch.
+@Suite struct MomentumEditingTests {
+    @Test func aNamedPresetWritesItsOwnValues() {
+        for p in [MomentumPreset.off, .lightBall, .heavyBall, .silky] {
+            var t = MomentumTuning(preset: .custom, glide: 0.11, firmness: 0.22, sensitivity: 0.33)
+            t.choose(p)
+            #expect(t == MomentumTuning.preset(p))
+        }
+    }
+
+    @Test func choosingCustomKeepsTheSlidersWhereTheyAre() {
+        var t = MomentumTuning.preset(.silky)
+        t.choose(.custom)
+        #expect(t.preset == .custom)
+        #expect(t.glide == MomentumTuning.preset(.silky).glide)
+        #expect(t.firmness == MomentumTuning.preset(.silky).firmness)
+        #expect(t.sensitivity == MomentumTuning.preset(.silky).sensitivity)
+    }
+
+    @Test func movingAnySliderSwitchesToCustom() {
+        for slider in [\MomentumTuning.glide, \MomentumTuning.firmness, \MomentumTuning.sensitivity] {
+            var t = MomentumTuning.preset(.heavyBall)
+            t.move(slider, to: 0.9)
+            #expect(t.preset == .custom)
+            #expect(t[keyPath: slider] == 0.9)
+            // The other two stay as the preset had them.
+            let heavy = MomentumTuning.preset(.heavyBall)
+            for other in [\MomentumTuning.glide, \MomentumTuning.firmness, \MomentumTuning.sensitivity] where other != slider {
+                #expect(t[keyPath: other] == heavy[keyPath: other])
+            }
+        }
+    }
+
+    @Test func aSliderSetToItsCurrentValueKeepsTheNamedPreset() {
+        var t = MomentumTuning.preset(.lightBall)
+        t.move(\.glide, to: MomentumTuning.preset(.lightBall).glide)
+        #expect(t.preset == .lightBall)
+        t.move(\.glide, to: .nan)
+        #expect(t == MomentumTuning.preset(.lightBall))
+    }
+
+    @Test func slidersAreHeldToZeroThroughOne() {
+        var t = MomentumTuning()
+        t.move(\.firmness, to: 3)
+        #expect(t.firmness == 1)
+        t.move(\.firmness, to: -2)
+        #expect(t.firmness == 0)
+    }
+
+    @Test func allDefaultsStoreNothing() {
+        #expect(MomentumSettings().stored == nil)
+        var s = MomentumSettings(); s.cursor.enabled = true
+        #expect(s.stored == s)
+        // Picking Custom with the default sliders is still the default.
+        var d = MomentumSettings(); d.cursor.tuning.choose(.custom)
+        #expect(d.stored == nil)
+    }
+
+    @Test func coastAndInertiaOnThenOffLeaveNothingStoredForTheTrackpad() {
+        var config = AppConfig.default
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
+        #expect(config.momentum(for: .trackpad).cursor.enabled)
+        #expect(config.deviceSettings(for: .trackpad).momentum != nil)
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = false }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+        #expect(config.deviceSettings[DeviceKind.trackpad.rawValue] == nil)
+
+        config.editMomentum(for: .trackpad) { $0.scroll.enabled = true }
+        #expect(config.momentum(for: .trackpad).scroll.enabled)
+        config.editMomentum(for: .trackpad) { $0.scroll.enabled = false }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+        #expect(config.deviceSettings[DeviceKind.trackpad.rawValue] == nil)
+    }
+
+    @Test func switchingOneFeatureOffKeepsTheOther() {
+        var config = AppConfig.default
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true; $0.scroll.enabled = true }
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = false }
+        let m = config.momentum(for: .trackpad)
+        #expect(!m.cursor.enabled && m.scroll.enabled)
+        #expect(config.deviceSettings(for: .trackpad).momentum != nil)
+    }
+
+    @Test func tuningAndPresetEditsRoundTripThroughTheConfig() {
+        var config = AppConfig.default
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true; $0.cursor.tuning.choose(.silky) }
+        #expect(config.momentum(for: .trackpad).cursor.tuning == MomentumTuning.preset(.silky))
+        config.editMomentum(for: .trackpad) { $0.cursor.tuning.move(\.glide, to: 0.5) }
+        let t = config.momentum(for: .trackpad).cursor.tuning
+        #expect(t.preset == .custom && t.glide == 0.5)
+        // Everything back to its start, and nothing is kept.
+        config.editMomentum(for: .trackpad) { $0.cursor = CursorMomentum() }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+    }
+
+    @Test func otherTrackpadSettingsSurviveMomentumComingAndGoing() {
+        var config = AppConfig.default
+        var s = config.deviceSettings(for: .trackpad)
+        s.trackpad = TrackpadGestureSettings(); s.trackpad?.tapTime = 0.3
+        config.setDeviceSettings(s, for: .trackpad)
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
+        config.editMomentum(for: .trackpad) { $0.cursor.enabled = false }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+        #expect(config.deviceSettings(for: .trackpad).trackpad?.tapTime == 0.3)
+    }
+
+    @Test func aMouseOptingOutOfASharedChoiceKeepsItsOwnDefault() {
+        var config = AppConfig.default
+        // No shared choice: switching a mouse on and off leaves nothing.
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = true }
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = false }
+        #expect(config.deviceSettings(for: .istPro).momentum == nil)
+
+        // A shared choice is on: a mouse switched off must say so, or it would follow the shared one again.
+        config.editMomentum(for: nil) { $0.scroll.enabled = true }
+        #expect(config.momentum(for: .istPro).scroll.enabled)
+        config.editMomentum(for: .istPro) { $0.scroll.enabled = false }
+        #expect(config.deviceSettings(for: .istPro).momentum == MomentumSettings())
+        #expect(!config.momentum(for: .istPro).scroll.enabled)
+        // The trackpad never follows the shared choice, so it keeps nothing.
+        config.editMomentum(for: .trackpad) { $0.scroll.enabled = true }
+        config.editMomentum(for: .trackpad) { $0.scroll.enabled = false }
+        #expect(config.deviceSettings(for: .trackpad).momentum == nil)
+    }
+
+    @Test func theSharedChoiceStoresNothingWhenItIsTheDefault() {
+        var config = AppConfig.default
+        config.editMomentum(for: nil) { $0.scroll.enabled = true }
+        #expect(config.sharedWheel.momentum != nil)
+        config.editMomentum(for: nil) { $0.scroll.enabled = false }
+        #expect(config.sharedWheel.momentum == nil && config.sharedWheel.isEmpty)
+    }
+}
+
+@Suite struct MomentumSearchTests {
+    @Test func searchFindsCoastAndInertiaAndCoastLandsOnItsOwnRow() {
+        let index = SearchCatalog.all
+        let coast = SearchEngine.search("coast", in: index, recents: [], limit: 8).map(\.entry)
+        #expect(coast.contains { $0.id == "setting:momentum.cursor" })
+        #expect(coast.first { $0.id == "setting:momentum.cursor" }?.anchor == "momentum.cursor")
+        let inertia = SearchEngine.search("inertia", in: index, recents: [], limit: 8).map(\.entry)
+        #expect(inertia.contains { $0.id == "setting:momentum.scroll" })
+    }
+}
