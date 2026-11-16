@@ -593,5 +593,183 @@ import Foundation
         g.launch(vx: .infinity, vy: 1)
         #expect(g.isActive == false)
     }
-}
 
+    // MARK: Wheel flywheel
+
+    private static let smooth = SmoothScrollSettings(enabled: true)
+    private static var inertia: ScrollMomentum { ScrollMomentum(enabled: true) }
+
+    /// Runs a flywheel and a lone smooth scroller side by side over `seconds` at `fps`, clicks given as (time, vertical, horizontal).
+    private func runBoth(clicks: [(Double, Double, Double)], seconds: Double, fps: Double = 120, momentum: ScrollMomentum) -> (flywheel: [SmoothScroller.Step?], plain: [SmoothScroller.Step?]) {
+        var fw = WheelFlywheel(), sc = SmoothScroller()
+        var a: [SmoothScroller.Step?] = [], b: [SmoothScroller.Step?] = []
+        var pending = clicks.sorted { $0.0 < $1.0 }[...]
+        let dt = 1 / fps
+        var now = 0.0
+        while now < seconds {
+            while let c = pending.first, c.0 <= now {
+                fw.addClick(vertical: c.1, horizontal: c.2, at: c.0, smooth: Self.smooth, momentum: momentum)
+                sc.addClick(vertical: c.1, horizontal: c.2, at: c.0, settings: Self.smooth)
+                pending = pending.dropFirst()
+            }
+            a.append(fw.tick(dt: dt, smooth: Self.smooth, momentum: momentum))
+            b.append(sc.tick(dt: dt, settings: Self.smooth))
+            now += dt
+        }
+        return (a, b)
+    }
+
+    /// Feeds a flywheel the given clicks and ticks it at 60 fps until it falls idle, returning every step.
+    private func run(_ fw: inout WheelFlywheel, clicks: [(Double, Double)], from start: Double = 0, fps: Double = 60, limit: Double = 15) -> [SmoothScroller.Step] {
+        var steps: [SmoothScroller.Step] = []
+        var pending = clicks[...]
+        let dt = 1 / fps
+        var now = start
+        while now < start + limit {
+            while let c = pending.first, c.0 <= now {
+                fw.addClick(vertical: c.1, horizontal: 0, at: c.0, smooth: Self.smooth, momentum: Self.inertia)
+                pending = pending.dropFirst()
+            }
+            if let s = fw.tick(dt: dt, smooth: Self.smooth, momentum: Self.inertia) { steps.append(s) }
+            if pending.isEmpty, !fw.isActive { break }
+            now += dt
+        }
+        return steps
+    }
+
+    @Test func slowClicksMatchSmoothScrollerExactly() {
+        // Gaps of 0.35 s or more are a few clicks a second: well under the spin threshold at the default sensitivity.
+        let clicks: [(Double, Double, Double)] = [(0.0, -1, 0), (0.4, -1, 0), (0.8, 0, 1), (0.9, -2, 0)]
+        for momentum in [Self.inertia, ScrollMomentum(enabled: false)] {
+            let r = runBoth(clicks: clicks, seconds: 1.0, momentum: momentum)
+            #expect(r.flywheel == r.plain)
+            #expect(r.flywheel.contains { $0 != nil })
+        }
+        // A slow reversal, too: the smooth scroller turns round at once on its own.
+        let back = runBoth(clicks: [(0.0, -1, 0), (0.5, 1, 0)], seconds: 1.0, momentum: Self.inertia)
+        #expect(back.flywheel == back.plain)
+    }
+
+    @Test func momentumOffIsASmoothScrollerEvenForAFastSpin() {
+        let spin = (0..<12).map { (Double($0) * 0.04, -1.0, 0.0) }
+        let r = runBoth(clicks: spin, seconds: 3.0, momentum: ScrollMomentum(enabled: false))
+        #expect(r.flywheel == r.plain)
+    }
+
+    @Test func fastSpinTravelsMoreThanFourClicksWorth() {
+        var fw = WheelFlywheel()
+        let spin = (0..<12).map { (Double($0) * 0.04, -1.0) }       // 25 clicks a second
+        let steps = run(&fw, clicks: spin)
+        let travelled = steps.reduce(0) { $0 + $1.dy }
+        #expect(travelled < -Int(4 * SmoothScrollSettings.pixelsPerClick))
+        // It is a glide, not a jump: it keeps moving after the last click (at 0.44 s), and everything went one way.
+        #expect(steps.allSatisfy { $0.dy <= 0 && $0.dx == 0 })
+        #expect(steps.count > 40)
+        // Against the same spin with no momentum: the flywheel carries the page further.
+        var plain = SmoothScroller()
+        var plainTravel = 0
+        var now = 0.0, i = 0
+        while now < 15 {
+            while i < spin.count, spin[i].0 <= now { plain.addClick(vertical: spin[i].1, at: spin[i].0, settings: Self.smooth); i += 1 }
+            plainTravel += plain.tick(dt: 1.0 / 60, settings: Self.smooth)?.dy ?? 0
+            now += 1.0 / 60
+        }
+        #expect(travelled < plainTravel)
+    }
+
+    @Test func aGentleSpinBelowTheThresholdIsNotMadeIntoInertia() {
+        // 5 clicks a second at the default sensitivity: unhurried scrolling. Same as today.
+        let clicks = (0..<6).map { (Double($0) * 0.2, -1.0, 0.0) }
+        let r = runBoth(clicks: clicks, seconds: 4.0, momentum: Self.inertia)
+        #expect(r.flywheel == r.plain)
+    }
+
+    @Test func higherSensitivityEngagesAtASlowerSpin() {
+        let hard = WheelFlywheel.spinThreshold(sensitivity: 0)
+        let mid = WheelFlywheel.spinThreshold(sensitivity: 0.7)
+        let gentle = WheelFlywheel.spinThreshold(sensitivity: 1)
+        #expect(hard > mid && mid > gentle)
+        #expect(abs(mid - 8.6) < 0.2)
+        #expect(WheelFlywheel.spinThreshold(sensitivity: .nan) == mid)
+        #expect(WheelFlywheel.spinThreshold(sensitivity: 5) == gentle)
+
+        // 7 clicks a second (a 0.14 s gap): inertia for a gentle setting, plain smooth scrolling at the default.
+        let clicks = (0..<8).map { (Double($0) * 0.14, -1.0, 0.0) }
+        var sensitive = ScrollMomentum(enabled: true)
+        sensitive.tuning.sensitivity = 1
+        let engaged = runBoth(clicks: clicks, seconds: 3.0, momentum: sensitive)
+        #expect(engaged.flywheel != engaged.plain)
+        let ordinary = runBoth(clicks: clicks, seconds: 3.0, momentum: Self.inertia)
+        #expect(ordinary.flywheel == ordinary.plain)
+    }
+
+    @Test func oppositeClickReversesAtOnce() {
+        var fw = WheelFlywheel()
+        for i in 0..<12 { fw.addClick(vertical: -1, horizontal: 0, at: Double(i) * 0.04, smooth: Self.smooth, momentum: Self.inertia) }
+        var now = 0.44
+        var before = 0
+        for _ in 0..<12 {
+            before += fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)?.dy ?? 0
+            now += 1.0 / 60
+        }
+        #expect(before < -100)
+        // One click the other way, and the very next tick already moves back: nothing of the old travel is left.
+        fw.addClick(vertical: 1, horizontal: 0, at: now, smooth: Self.smooth, momentum: Self.inertia)
+        let first = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)
+        #expect((first?.dy ?? 0) > 0)
+        #expect(first?.phase == .changed)          // the gesture carries on, it is not closed and reopened
+        var rest: [SmoothScroller.Step] = []
+        while fw.isActive, rest.count < 2000, let s = Optional(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)) {
+            if let s { rest.append(s) }
+        }
+        #expect(rest.allSatisfy { $0.dy >= 0 })
+        #expect(rest.last?.phase == .ended)
+    }
+
+    @Test func oppositeClickDropsASlowQueueAlongsideAGlide() {
+        // A spin whose first (slow) click is still queued in the smooth scroller, then a click the other way: all of it goes.
+        var fw = WheelFlywheel()
+        fw.addClick(vertical: -1, horizontal: 0, at: 0, smooth: Self.smooth, momentum: Self.inertia)
+        fw.addClick(vertical: -1, horizontal: 0, at: 0.04, smooth: Self.smooth, momentum: Self.inertia)
+        fw.addClick(vertical: 1, horizontal: 0, at: 0.08, smooth: Self.smooth, momentum: Self.inertia)
+        var steps: [SmoothScroller.Step] = []
+        for _ in 0..<1200 { if let s = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) { steps.append(s) } }
+        #expect(!steps.isEmpty && steps.allSatisfy { $0.dy >= 0 })
+        #expect(fw.isActive == false)
+    }
+
+    @Test func cancelDropsEverything() {
+        var fw = WheelFlywheel()
+        for i in 0..<12 { fw.addClick(vertical: -1, horizontal: 0, at: Double(i) * 0.04, smooth: Self.smooth, momentum: Self.inertia) }
+        for _ in 0..<10 { _ = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) }
+        #expect(fw.isActive)
+        fw.cancel()
+        #expect(fw.isActive == false)
+        #expect(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) == nil)
+        // A fresh gesture after a cancel opens normally.
+        fw.addClick(vertical: -1, horizontal: 0, at: 5, smooth: Self.smooth, momentum: Self.inertia)
+        #expect(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)?.phase == .began)
+    }
+
+    @Test func endsWithEndedPhase() {
+        // The same rule as the smooth scroller: began, then changed, then exactly one ended, last. For a lone click and for a spin.
+        for clicks in [[(0.0, -1.0)], (0..<12).map { (Double($0) * 0.04, -1.0) }, (0..<12).map { (Double($0) * 0.04, -1.0) } + [(0.7, 1.0)]] {
+            var fw = WheelFlywheel()
+            let steps = run(&fw, clicks: clicks)
+            #expect(steps.first?.phase == .began)
+            #expect(steps.last?.phase == .ended)
+            #expect(steps.filter { $0.phase == .began }.count == 1)
+            #expect(steps.filter { $0.phase == .ended }.count == 1)
+            #expect(steps.dropFirst().dropLast().allSatisfy { $0.phase == .changed })
+            #expect(fw.isActive == false)
+        }
+    }
+
+    @Test func aGlideThatRunsOutEndsWithOneEndedAndGoesIdle() {
+        var fw = WheelFlywheel()
+        let steps = run(&fw, clicks: (0..<20).map { (Double($0) * 0.03, 2.0) })
+        #expect(steps.last?.phase == .ended && steps.last?.dy == 0)
+        #expect(fw.isActive == false)
+        #expect(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) == nil)
+    }
+}
