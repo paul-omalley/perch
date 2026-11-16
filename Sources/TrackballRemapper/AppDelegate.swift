@@ -1117,6 +1117,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         appsItem.submenu = appsMenu
         awakeMenu.addItem(appsItem)
         awakeMenu.addItem(.separator())
+        // The same choice as Keep Awake's page ("Let the screen saver and display sleep start"), here because it is the one that
+        // gets changed often. A running Keep Awake restarts itself with the new rule (KeepAwakeService.apply).
+        let displaySleep = item("Let the display sleep", #selector(toggleKeepAwakeDisplaySleep))
+        displaySleep.state = config.keepAwake.allowScreenSaver ? .on : .off
+        displaySleep.toolTip = "On: the screen can dim, sleep or show the screen saver while the Mac stays awake. Off: the screen stays awake too."
+        awakeMenu.addItem(displaySleep)
+        awakeMenu.addItem(.separator())
         if KeepAwakeService.shared.isOn {
             let status = NSMenuItem(title: KeepAwakeService.shared.statusText(), action: nil, keyEquivalent: ""); status.isEnabled = false
             awakeMenu.addItem(status)
@@ -1280,6 +1287,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func toggleKeepAwake() {
         KeepAwakeService.shared.toggle()
         flash(KeepAwakeService.shared.isOn ? "Keep Awake on" : "Keep Awake off")
+    }
+
+    @objc private func toggleKeepAwakeDisplaySleep() {
+        config.keepAwake.allowScreenSaver.toggle()
+        flash(config.keepAwake.allowScreenSaver ? "Keep Awake: the display can sleep" : "Keep Awake: the display stays on")
     }
 
     @objc private func keepAwakeFor(_ sender: NSMenuItem) {
