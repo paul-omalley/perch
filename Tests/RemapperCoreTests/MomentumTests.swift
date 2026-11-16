@@ -367,4 +367,174 @@ import Foundation
         #expect(back.sharedWheel.momentum == nil)
         #expect(back.momentum(for: .mxMaster3S) == MomentumSettings())
     }
+
+    // MARK: Glide physics
+
+    /// Runs a glide to the end at a fixed tick rate and returns the whole-pixel distance and how many ticks it took.
+    private func run(_ glide: inout MomentumGlide, hz: Double, maxSeconds: Double = 60) -> (dx: Int, dy: Int, ticks: Int) {
+        var dx = 0, dy = 0, ticks = 0
+        let dt = 1 / hz
+        while ticks < Int(maxSeconds * hz), let step = glide.tick(dt: dt) { dx += step.dx; dy += step.dy; ticks += 1 }
+        return (dx, dy, ticks)
+    }
+
+    @Test func distanceIndependentOfTickSize() {
+        let tuning = MomentumTuning(preset: .custom, glide: 0.6, firmness: 0.5, sensitivity: 0.7)
+        var slow = MomentumGlide(tuning: tuning), fast = MomentumGlide(tuning: tuning)
+        slow.launch(vx: 2400, vy: -900); fast.launch(vx: 2400, vy: -900)
+        let a = run(&slow, hz: 60), b = run(&fast, hz: 240)
+        #expect(a.dx > 1000)
+        #expect(abs(Double(a.dx - b.dx)) <= Double(a.dx) * 0.01)
+        #expect(abs(Double(a.dy - b.dy)) <= abs(Double(a.dy)) * 0.01)
+    }
+
+    @Test func higherGlideTravelsFurther() {
+        var distances: [Int] = []
+        for glide in [0.0, 0.5, 1.0] {
+            var g = MomentumGlide(tuning: MomentumTuning(preset: .custom, glide: glide, firmness: 0.3, sensitivity: 0.7))
+            g.launch(vx: 1500, vy: 0)
+            distances.append(run(&g, hz: 120).dx)
+        }
+        #expect(distances[0] < distances[1] && distances[1] < distances[2])
+    }
+
+    @Test func firmnessEndsTailSooner() {
+        var soft = MomentumGlide(tuning: MomentumTuning(preset: .custom, glide: 0.8, firmness: 0, sensitivity: 0.7))
+        var firm = MomentumGlide(tuning: MomentumTuning(preset: .custom, glide: 0.8, firmness: 1, sensitivity: 0.7))
+        soft.launch(vx: 2000, vy: 0); firm.launch(vx: 2000, vy: 0)
+        let s = run(&soft, hz: 120), f = run(&firm, hz: 120)
+        #expect(f.ticks < s.ticks)
+        #expect(f.dx < s.dx)
+        // A firm stop is a handful of seconds at most, where the lazy tail drifts on for many.
+        #expect(Double(f.ticks) / 120 < 3)
+    }
+
+    @Test func fractionIsCarriedNotLost() {
+        let tuning = MomentumTuning(preset: .custom, glide: 1, firmness: 0, sensitivity: 0.7)
+        // 30 px/s is half a pixel per 60 Hz tick. Truncating each tick would move nothing at all.
+        var g = MomentumGlide(tuning: tuning)
+        g.launch(vx: 30, vy: 0)
+        var total = 0
+        for _ in 0..<60 { total += g.tick(dt: 1.0 / 60)?.dx ?? 0 }
+        #expect(total >= 23 && total <= 26)   // 30 * (1 - e^-0.4) / 0.4 is about 24.7
+        // The same second in coarser ticks lands within a pixel, so nothing is lost to rounding.
+        var coarse = MomentumGlide(tuning: tuning)
+        coarse.launch(vx: 30, vy: 0)
+        var coarseTotal = 0
+        for _ in 0..<20 { coarseTotal += coarse.tick(dt: 0.05)?.dx ?? 0 }
+        #expect(abs(total - coarseTotal) <= 1)
+    }
+
+    @Test func impulseAgainstDirectionReversesAtOnce() {
+        var g = MomentumGlide(tuning: MomentumTuning())
+        g.launch(vx: 1000, vy: 0)
+        g.addImpulse(vx: 400, vy: 0)
+        #expect(g.velocity.x == 1400)
+        g.addImpulse(vx: -1000, vy: 0)
+        #expect(g.velocity.x == 400)
+        g.addImpulse(vx: -1500, vy: 0)
+        #expect(g.velocity.x == -1100)
+        #expect(g.isActive)
+        let step = g.tick(dt: 1.0 / 60)
+        #expect((step?.dx ?? 0) < 0)
+        // An impulse on an idle glide starts one.
+        var idle = MomentumGlide(tuning: MomentumTuning())
+        idle.addImpulse(vx: 0, vy: 600)
+        #expect(idle.isActive && idle.velocity.y == 600)
+    }
+
+    @Test func cancelStopsImmediately() {
+        var g = MomentumGlide(tuning: MomentumTuning())
+        g.launch(vx: 1500, vy: 1500)
+        _ = g.tick(dt: 1.0 / 60)
+        g.cancel()
+        #expect(g.isActive == false)
+        #expect(g.velocity.x == 0 && g.velocity.y == 0)
+        #expect(g.tick(dt: 1.0 / 60) == nil)
+    }
+
+    @Test func stalledTickIsCapped() {
+        let tuning = MomentumTuning()
+        var stalled = MomentumGlide(tuning: tuning), capped = MomentumGlide(tuning: tuning)
+        stalled.launch(vx: 3000, vy: -1000); capped.launch(vx: 3000, vy: -1000)
+        let a = stalled.tick(dt: 2), b = capped.tick(dt: MomentumGlide.maxTick)
+        #expect(a?.dx == b?.dx && a?.dy == b?.dy)
+        #expect(stalled.velocity.x == capped.velocity.x)
+        // Nonsense time never moves the cursor or breaks the glide.
+        var odd = MomentumGlide(tuning: tuning)
+        odd.launch(vx: 500, vy: 0)
+        #expect(odd.tick(dt: -1)?.dx == 0)
+        #expect(odd.tick(dt: .nan)?.dx == 0)
+        #expect(odd.isActive)
+    }
+
+    @Test func endsBelowMinSpeed() {
+        var g = MomentumGlide(tuning: MomentumTuning(preset: .custom, glide: 0.6, firmness: 0, sensitivity: 0.7))
+        g.launch(vx: 1200, vy: 0)
+        var lastSpeed = Double.infinity
+        var ticks = 0
+        while g.isActive, ticks < 100_000 {
+            _ = g.tick(dt: 1.0 / 120); ticks += 1
+            lastSpeed = hypot(g.velocity.x, g.velocity.y)
+        }
+        #expect(g.isActive == false)
+        #expect(ticks < 100_000)
+        #expect(lastSpeed < MomentumGlide.minimumSpeed || lastSpeed == 0)
+        #expect(g.tick(dt: 1.0 / 120) == nil)
+        // A launch that is already too slow never starts.
+        var slow = MomentumGlide(tuning: MomentumTuning())
+        slow.launch(vx: MomentumGlide.minimumSpeed / 2, vy: 0)
+        #expect(slow.isActive == false)
+    }
+
+    @Test func diagonalGlideKeepsItsDirection() {
+        var g = MomentumGlide(tuning: MomentumTuning(preset: .custom, glide: 0.6, firmness: 1, sensitivity: 0.7))
+        g.launch(vx: 2000, vy: 1000)
+        let r = run(&g, hz: 120)
+        #expect(abs(Double(r.dx) / Double(r.dy) - 2) < 0.05)
+    }
+
+    // MARK: Screen edges
+
+    private let screen = [CGRect(x: 0, y: 0, width: 1000, height: 800)]
+
+    @Test func slideDropsPinnedAxisKeepsOther() {
+        let r = MomentumEdgeRules.resolve(position: CGPoint(x: 995, y: 400), step: CGVector(dx: 20, dy: 6),
+                                          velocity: CGVector(dx: 1200, dy: 360), bounds: screen, mode: .slide)
+        #expect(r.position.x == 999)               // held at the edge, Geometry.clamp's one point inset
+        #expect(r.position.y == 406)
+        #expect(r.velocity.dx == 0)
+        #expect(r.velocity.dy == 360)
+    }
+
+    @Test func bounceReversesAxisWithLoss() {
+        let r = MomentumEdgeRules.resolve(position: CGPoint(x: 5, y: 400), step: CGVector(dx: -20, dy: 6),
+                                          velocity: CGVector(dx: -1200, dy: 360), bounds: screen, mode: .bounce)
+        #expect(r.position.x == 0)
+        let kept = CGFloat(1200 * MomentumEdgeRules.bounceRetention)
+        #expect(r.velocity.dx == kept)
+        #expect(r.velocity.dy == 360)
+        #expect(MomentumEdgeRules.bounceRetention > 0 && MomentumEdgeRules.bounceRetention < 1)
+    }
+
+    @Test func crossesGapBetweenAdjacentDisplays() {
+        let two = [CGRect(x: 0, y: 0, width: 1000, height: 800), CGRect(x: 1000, y: 0, width: 1000, height: 800)]
+        let v = CGVector(dx: 1500, dy: 0)
+        let r = MomentumEdgeRules.resolve(position: CGPoint(x: 995, y: 300), step: CGVector(dx: 25, dy: 0), velocity: v, bounds: two, mode: .slide)
+        #expect(r.position == CGPoint(x: 1020, y: 300))
+        #expect(r.velocity == v)
+        let bounce = MomentumEdgeRules.resolve(position: CGPoint(x: 995, y: 300), step: CGVector(dx: 25, dy: 0), velocity: v, bounds: two, mode: .bounce)
+        #expect(bounce.position == CGPoint(x: 1020, y: 300))
+        #expect(bounce.velocity == v)
+        // The far end of the layout is still an edge.
+        let end = MomentumEdgeRules.resolve(position: CGPoint(x: 1995, y: 300), step: CGVector(dx: 25, dy: 0), velocity: v, bounds: two, mode: .slide)
+        #expect(end.position.x == 1999 && end.velocity.dx == 0)
+    }
+
+    @Test func noBoundsLeavesStepAlone() {
+        let v = CGVector(dx: 800, dy: -200)
+        let r = MomentumEdgeRules.resolve(position: CGPoint(x: -50, y: 9000), step: CGVector(dx: 40, dy: -10), velocity: v, bounds: [], mode: .bounce)
+        #expect(r.position == CGPoint(x: -10, y: 8990))
+        #expect(r.velocity == v)
+    }
 }
