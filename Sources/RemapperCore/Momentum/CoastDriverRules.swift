@@ -51,6 +51,19 @@ public struct CoastContact: Equatable, Sendable {
     public mutating func reset() { fingers = 0; lastFrame = nil }
 }
 
+/// Which mouse buttons count as held when a launch is considered.
+public enum CoastButtons {
+    /// Reconciles the buttons the tap saw go down (one bit per button number) with the system's own button state.
+    ///
+    /// The system's state is the authority on whether anything is held: it counts posted presses too (a button Perch holds down,
+    /// a three-finger or drag-lock drag), and it cannot miss a release. So when it says nothing is down, the tracked bits are
+    /// dropped: a release the tap missed (while the tap was briefly disabled, say) must not refuse every launch from then on.
+    /// When it says something is down, a button is held whatever the tap saw, and the tracked bits are kept.
+    public static func reconcile(tracked: UInt32, systemSaysAnyDown: Bool) -> (tracked: UInt32, held: Bool) {
+        systemSaysAnyDown ? (tracked, true) : (0, false)
+    }
+}
+
 /// The per-app off list.
 public enum MomentumAppList {
     /// Whether `bundleID` is on `list`. Bundle ids are matched whole, ignoring case and surrounding spaces. No app (nil or empty)

@@ -109,6 +109,7 @@ final class MomentumService {
     func bind(engine: Engine) {
         self.engine = engine
         cursor.frontmostApp = { [weak engine] in engine?.frontmostApp }
+        cursor.slowPointerActive = { [weak engine] in engine?.isSlow ?? false }
         let previous = engine.onActiveChanged
         engine.onActiveChanged = { [weak self] in
             previous?()
@@ -172,6 +173,16 @@ final class MomentumService {
     /// A mouse or ball reported something (Engine's device attribution). The trackpad never counts.
     nonisolated static func pointerDeviceActivity(_ kind: DeviceKind?, from engine: Engine) {
         MainActor.assumeIsolated { shared.noteActivity(kind, from: engine) }
+    }
+
+    /// Engine's slow-pointer mode changed. A glide in flight stops when it turns on.
+    nonisolated static func slowPointerChanged(from engine: Engine) {
+        MainActor.assumeIsolated { shared.slowPointerChanged(from: engine) }
+    }
+
+    func slowPointerChanged(from engine: Engine) {
+        guard isListening, engine === self.engine, engine.isSlow else { return }
+        for driver in drivers { driver.brake() }
     }
 
     func route(type: CGEventType, event: CGEvent, from engine: Engine) {

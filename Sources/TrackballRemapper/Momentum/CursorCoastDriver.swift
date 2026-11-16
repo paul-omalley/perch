@@ -71,6 +71,9 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
     var frontmostApp: () -> String? = { nil }
     /// Whether the pad is being read at all.
     var padReaderRunning: () -> Bool = { MultitouchMonitor.shared.isRunning }
+    /// Engine's slow-pointer mode is on. A coast never launches then: slow mode re-posts and counts Perch's own moves, and a glide
+    /// would be counted as slow-pointer motion. Set by the service.
+    var slowPointerActive: () -> Bool = { false }
     private var source: CGEventSource?
     private var glideFinished: DispatchSemaphore?
     private var retry: DispatchWorkItem?
@@ -94,7 +97,8 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
         var lastMouseActivity: Double?
         /// The unit of `CGEvent.timestamp` on this Mac, found from the first real event.
         var timestampScale: Double?
-        /// Mouse buttons held, one bit per button number, from the tap.
+        /// Mouse buttons the tap saw go down and not yet up, one bit per button number. Only a hint: `CoastButtons.reconcile`
+        /// drops it whenever the system says no button is down.
         var buttons: UInt32 = 0
         var gliding = false
     }
@@ -268,17 +272,20 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
         retry?.cancel(); retry = nil
         let padReader = padReaderRunning()
         let app = frontmostApp()
-        let hardwareButtons = Self.anyButtonPressed()
+        let systemButtons = Self.anyButtonPressed()
+        let slow = slowPointerActive()
         let now = MomentumClock.now()
         var note = ""
         let decision: Decision = locked { s in
             guard s.running, let liftAt = s.liftAt else { return .done }
+            let buttons = CoastButtons.reconcile(tracked: s.buttons, systemSaysAnyDown: systemButtons)
+            s.buttons = buttons.tracked
             let ctx = LaunchContext(padLive: padReader && s.contact.isLive(now: now),
                                     fingersDown: s.contact.fingersDown,
-                                    buttonHeld: s.buttons != 0 || hardwareButtons,
+                                    buttonHeld: buttons.held,
                                     secondsSinceMouseMotion: s.lastMouseActivity.map { now - $0 } ?? .greatestFiniteMagnitude,
                                     appDisabled: MomentumAppList.contains(app, in: s.disabledApps),
-                                    busy: s.gliding)
+                                    busy: s.gliding || slow)
             // A finger landed and no cursor event has come since: the stroke on record is the previous one.
             let velocity = s.resetStroke ? nil : s.estimator.release(now: now)
             guard let v = CoastLaunchPolicy.launch(velocity, ctx, s.settings), let release = velocity, let origin = s.lastPosition else {
@@ -427,8 +434,8 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
         return n >= 0 && n < 32 ? UInt32(1) << UInt32(n) : 0
     }
 
-    /// Whether any of the first five buttons is down right now, by the system's own count: a release lost to sleep or a crash
-    /// cannot leave this one stuck.
+    /// Whether any of the first five buttons is down right now, by the system's own count (posted presses included). This reading
+    /// is never stuck by a release the tap missed, and `CoastButtons.reconcile` lets it clear the tap's bits.
     private static func anyButtonPressed() -> Bool {
         (0..<5).contains { n in CGMouseButton(rawValue: UInt32(n)).map { CGEventSource.buttonState(.combinedSessionState, button: $0) } ?? false }
     }

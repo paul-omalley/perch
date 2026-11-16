@@ -662,6 +662,7 @@ final class Engine {
         let new = min(max(factor ?? 1, 0.01), 1)
         guard new != slowFactor else { return }
         slowFactor = new
+        MomentumService.slowPointerChanged(from: self)
         slowDebugBudget = (isSlow && mode == .probe) ? 40 : 0
         slowOffDebug = (!isSlow && mode == .probe) ? 12 : 0
         ownMovesSeen = 0

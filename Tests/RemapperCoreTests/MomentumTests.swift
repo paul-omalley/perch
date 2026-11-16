@@ -1011,4 +1011,17 @@ import Foundation
         #expect(CoastEventClock.secondsPerUnit(timestamp: 1, machNow: 0, machToSeconds: tick) == nil)
         #expect(CoastEventClock.secondsPerUnit(timestamp: 1, machNow: 1, machToSeconds: .nan) == nil)
     }
+
+    @Test func aMissedButtonReleaseCannotBlockLaunchesForever() {
+        // The tap saw the left button go down but missed its release: the system says nothing is down, so the bit is dropped.
+        let stuck = CoastButtons.reconcile(tracked: 0b1, systemSaysAnyDown: false)
+        #expect(stuck.tracked == 0 && !stuck.held)
+        // A real hold: held, and the tap's record is kept.
+        let real = CoastButtons.reconcile(tracked: 0b1, systemSaysAnyDown: true)
+        #expect(real.tracked == 0b1 && real.held)
+        // A press the tap never saw (a drag Perch or the system posts, drag-lock, three-finger drag) still counts as held.
+        let posted = CoastButtons.reconcile(tracked: 0, systemSaysAnyDown: true)
+        #expect(posted.tracked == 0 && posted.held)
+        #expect(CoastButtons.reconcile(tracked: 0, systemSaysAnyDown: false) == (tracked: 0, held: false))
+    }
 }
