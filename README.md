@@ -312,6 +312,19 @@ It only touches a plain wheel. Trackpads, Magic Mouse and anything already smoot
 
 **Hardware writes are narrow.** A change to a setting that never leaves the Mac (smooth scrolling, the software wheel-flip switches) sends nothing to any device. For anything else, only the device that changed is written, never the others (`DeviceSettings.hardwareSettings` and `devicesNeedingHardwareUpdate`, three tests). This was a real bug: any per-device edit used to re-send every Logitech device's settings, which could make a wheel ratchet clunk or a haptic motor buzz.
 
+## Momentum (inertia)
+
+Perch can keep things gliding after a flick and stop them dead the moment you touch, click or spin again, so a trackpad, a mouse wheel and a trackball all feel related. It is **off by default** everywhere, and nothing about it has been tried on real hardware yet (built and unit-tested on the `momentum` branch; the checklist is in `docs/momentum.md`).
+
+- **Trackpad cursor (Coast).** Flick and lift and the pointer keeps gliding under friction; any new finger contact stops it at once. Mice and trackballs never trigger it, and it never launches while a button is held.
+- **Mouse wheel (flywheel).** A hard spin keeps the page gliding, further the faster you spun; a click against the travel reverses it, and a button press stops it. Slow and single clicks feel like Smooth scrolling. Turning Inertia on for a mouse also smooths its wheel (it replaces line scrolling on that mouse), so leave it off for a mouse that already free-spins.
+- **Trackball scroll mode.** Let go of the scroll button while the ball is still rolling and the page carries on gliding; touching the ball, a wheel tick or a click stops it.
+- **Trackpad scroll (Inertia scrolling).** A two-finger flick glides with your own friction instead of macOS's fixed momentum; a resting finger stops it. A gesture Perch cannot read cleanly is left to macOS.
+
+One physics module drives all four, with presets (Light ball, Heavy ball, Silky, Custom) and three sliders: Glide (how long), Stop firmness (how it ends) and a sensitivity (how easily a flick launches). Settings live on the **Trackpad** page (the Coast and Inertia scrolling cards), in each mouse's page and in **Wheel & Scrolling** for the shared default (an Inertia scrolling section under Smooth scrolling). Each has a "don't glide in these apps" list, and Command-K finds "coast" and "inertia". The same settings are in the config file, Backup & Sync and the CLI (`perch setting` keys `device.momentum.*` and `sharedWheel.momentum.*`). `PERCH_DEBUG_MOMENTUM=1` logs every launch and brake decision to the app log.
+
+The design is in `docs/momentum.md` (what was built, the hand-test checklist and the untuned constants). The idea and the release-velocity logic come from [Coast](https://github.com/seastwood/coast) by seastwood (MIT licence); its licence text is kept in `docs/third-party/coast-LICENSE.txt`.
+
 ## Menu bar icon, Dock icon and main menu
 
 **Menu bar picture.** Perch Settings has a "Menu bar and Dock" section with six choices: Bird, Bird on mouse, Colour bird, Mouse, Trackball and Keyboard (`Settings/MenuBarIcon.swift`). The default is the Bird. The first two are monochrome silhouettes drawn as "template" images, so macOS tints them for a light or dark menu bar; the colour bird keeps its colours; the last three are SF Symbols. The pictures are PNGs in `Resources/MenuBar/`, made by `scripts/make-icons.py` (drawn at 72 pixels for an 18-point icon, so they stay sharp), and copied into the app by `scripts/build-app.sh`. The choice is saved in the app's defaults (`menuBarIcon`) and applied at once through a notification. If you use a menu bar manager such as Ice or Bartender, a new item may start in its hidden section.
