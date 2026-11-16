@@ -111,12 +111,18 @@ Settings UI (`Sources/TrackballRemapper/Settings/`): `MomentumControls.swift` (p
 - `device.momentum.scroll.*`: `enabled`, `preset`, `glide`, `firmness`, `sensitivity`, `keepGlidingAfterBallRelease`, `stopOnClick`.
 - `device.momentum.disabledApps`: bundle ids that never glide.
 - `sharedWheel.momentum.scroll.*` and `sharedWheel.momentum.disabledApps`: the default for every mouse with a wheel (no shared cursor group).
-- In the config file the three sliders sit under `tuning`; the CLI and API keys are flat. All are Mac only, tier `safe`. A device with no `momentum` record follows the shared default (mice) or is off (the trackpad).
+- `sharedWheel.momentumOnTrackpad` (bool, default off, stored as absent when off): "Also use these on the trackpad". While on, the trackpad's Inertia scrolling is the shared one (see below).
+- In the config file the three sliders sit under `tuning`; the CLI and API keys are flat. All are Mac only, tier `safe`. A device with no `momentum` record follows the shared default (mice) or is off (the trackpad, unless `sharedWheel.momentumOnTrackpad` is on).
 
 ### Pages
-- Trackpad page: a **Coast** card (switch, preset, Glide, Stop firmness, Flick sensitivity, edge Slide or Bounce, Stop on key press, "Don't coast in these apps", a test strip with fingers and "Last coast") and an **Inertia scrolling** card (the two-finger scroll glide: switch, preset, the three sliders, Stop on click, the app list).
-- Each mouse with a wheel, and Wheel & Scrolling for the shared default: an **Inertia scrolling** section under Smooth scrolling, with the same preset row and sliders (the sensitivity reads "Spin sensitivity"), Stop on click, "Keep gliding when the ball stops" (trackballs and the shared page), the app list and a try area.
+- Trackpad page: a **Coast** card (switch, preset, Glide, Stop firmness, Flick sensitivity, edge Slide or Bounce, Stop on key press, "Don't coast in these apps", a test strip with fingers and "Last coast") and an **Inertia scrolling** card (the two-finger scroll glide: switch, preset, the three sliders, Stop on click, the app list). While the shared switch is on, the card shows "Following the shared settings", where they are set and a "Use separate trackpad settings" button, and hides its own switch, preset, sliders and Stop on click; the app list stays.
+- Each mouse with a wheel, and Wheel & Scrolling for the shared default: an **Inertia scrolling** section under Smooth scrolling, with the same preset row and sliders (the sensitivity reads "Spin sensitivity"), Stop on click, "Keep gliding when the ball stops" (trackballs and the shared page), the app list and a try area. The shared section alone also has the switch "Also use these on the trackpad".
 - Search (Command-K): "coast" lands on the Coast card, "inertia" on the Inertia scrolling section.
+
+### Shared Inertia on the trackpad (the 2026-11-16 follow-up)
+- One switch, `sharedWheel.momentumOnTrackpad`, in the shared Inertia section only. `AppConfig.momentum(for: .trackpad)` is the one place the rule is applied, so every driver, the pad-wanted logic and the pages follow it without being touched: while the switch is on, the trackpad's `scroll` is the shared `scroll`, and its `disabledApps` is the trackpad's own list plus the shared one (case-insensitive, no duplicates). Coast (`cursor`) is always the trackpad's own.
+- With the switch on and no shared Inertia record, the trackpad's Inertia scrolling is off (shared defaults), even if its own was on.
+- The trackpad's stored record is never rewritten by following: its card edits `AppConfig.trackpadOwnMomentum`, and `editMomentum` for the trackpad starts from that record, not from what is shown. Turning the switch off restores the trackpad's own values exactly. `MomentumInputs` carries the flag, so flipping it re-applies the drivers.
 
 ### Flags
 - `PERCH_DEBUG_MOMENTUM=1` (environment): logs every launch decision, release speed and age, brake reason, and "left to macOS (reason)" for trackpad scrolls, to `~/Library/Logs/TrackballRemapper/app.log`. Without it only lifecycle lines are logged.
@@ -216,6 +222,15 @@ Phased: `defaults write <bundle id> perch.momentum.trackpadScrollPhases -bool YE
 - [ ] Search (Command-K): "coast" opens the Trackpad page and lights the Coast card; "inertia" opens Wheel & Scrolling and lights the Inertia scrolling header (not Smooth scrolling).
 - [ ] Smooth scrolling's sliders (Distance, Acceleration, Tag scrolls) still apply to the flywheel when Smooth is off; the two "Glide" sliders on one mouse page can confuse. Decide if a caption is wanted.
 - [ ] `perch setting` reads and writes the `device.momentum.*` and `sharedWheel.momentum.*` keys; an API write of preset `off` is accepted and shows as Custom in the UI (decide whether to reject it).
+
+### 5b. Shared Inertia on the trackpad (Wheel & Scrolling, then the Trackpad page)
+- [ ] Wheel & Scrolling, Inertia scrolling on with a distinctive preset (Heavy ball, say): "Also use these on the trackpad" appears under the enable row, with its help line. Switch it on.
+- [ ] Trackpad page: the Inertia scrolling card reads "Following the shared settings", says where they are set, offers "Use separate trackpad settings", and hides its own switch, preset, sliders and Stop on click. Coast's card is unchanged.
+- [ ] A hard two-finger flick glides with the shared (Heavy ball) feel, even if the trackpad had its own Inertia off. Change the shared preset: the trackpad follows at once, with no relaunch.
+- [ ] Switch the shared Inertia off with the trackpad following: trackpad scrolling is stock macOS (no glide). Switch it back on: it glides again.
+- [ ] Add an app to the shared "Don't glide in these apps" list: the trackpad does not glide there either. Add a different app on the Trackpad page: it applies to the trackpad only (the caption mentions the shared apps are added too).
+- [ ] "Use separate trackpad settings" (or the shared switch off): the card shows the trackpad's own switch and values exactly as before following. Open the config file: the trackpad's `momentum` record is unchanged by all of this, and `sharedWheel` has no `momentumOnTrackpad` key when off.
+- [ ] Coast is independent: turn it on and off on the Trackpad page while following; the shared Inertia is unaffected, and Coast works as before.
 
 ### 6. Edge cases
 - [ ] Unregistered mouse or Magic Mouse plus a palm lift: Perch only sees registered mice, so a Magic Mouse (or any unregistered USB or Bluetooth mouse) moving fast while a palm rests on the pad and lifts could launch a coast; only the 0.12 s freshness rule protects. Test with an unregistered mouse. Also check the watchdog does not restart the pad reader every 30 s while one drives the pointer.

@@ -1522,7 +1522,7 @@ public enum SettingsTableData {
  },
  {
   "default": true,
-  "description": "Trackball scroll mode: when the scroll button is let go, the page keeps gliding.",
+  "description": "In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it. Releasing the scroll button while the ball is still turning also glides.",
   "key": "sharedWheel.momentum.scroll.keepGlidingAfterBallRelease",
   "platforms": [
    "mac"
@@ -1532,7 +1532,7 @@ public enum SettingsTableData {
   },
   "section": "sharedWheel",
   "tier": "safe",
-  "title": "Keep gliding after the ball scroll button is let go",
+  "title": "Keep gliding when the ball stops",
   "type": "bool"
  },
  {
@@ -1565,6 +1565,21 @@ public enum SettingsTableData {
   "tier": "safe",
   "title": "Apps where momentum stays out of the way",
   "type": "list"
+ },
+ {
+  "default": false,
+  "description": "The trackpad's Inertia scrolling then uses the shared Inertia settings (and the shared list of apps where it stays out of the way). Coast stays the trackpad's own. Turn it off to give the trackpad its own settings.",
+  "key": "sharedWheel.momentumOnTrackpad",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Also use the shared Inertia scrolling on the trackpad",
+  "type": "bool"
  },
  {
   "default": false,
@@ -4806,7 +4821,7 @@ public enum SettingsTableData {
  },
  {
   "default": true,
-  "description": "Trackball scroll mode: when the scroll button is let go, the page keeps gliding.",
+  "description": "In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it. Releasing the scroll button while the ball is still turning also glides.",
   "key": "device.momentum.scroll.keepGlidingAfterBallRelease",
   "platforms": [
    "mac"
@@ -4816,7 +4831,7 @@ public enum SettingsTableData {
   },
   "section": "device",
   "tier": "safe",
-  "title": "Keep gliding after the ball scroll button is let go",
+  "title": "Keep gliding when the ball stops",
   "type": "bool"
  },
  {

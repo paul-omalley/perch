@@ -2196,3 +2196,188 @@ import Foundation
         #expect(MomentumAppList.choices(running: [], excluding: []).isEmpty)
     }
 }
+
+// Shared Inertia on the trackpad: one switch in the shared section makes the trackpad's Inertia scrolling follow the shared
+// settings. `AppConfig.momentum(for: .trackpad)` is the only place that applies it, and the stored trackpad record is never rewritten.
+@Suite struct SharedInertiaOnTrackpadTests {
+    /// Shared scroll on, with tuning that no default produces.
+    private static var sharedScroll: ScrollMomentum {
+        var s = ScrollMomentum(enabled: true, tuning: .preset(.heavyBall), keepGlidingAfterBallRelease: false, stopOnClick: false)
+        s.tuning.sensitivity = 0.35
+        return s
+    }
+
+    private static func following(own: MomentumSettings? = nil, shared: MomentumSettings? = MomentumSettings(scroll: sharedScroll)) -> AppConfig {
+        var c = AppConfig.default
+        c.sharedWheel.momentum = shared
+        c.sharedWheel.momentumOnTrackpad = true
+        if let own { c.setDeviceSettings(DeviceSettings(momentum: own), for: .trackpad) }
+        return c
+    }
+
+    @Test func followingMakesTheTrackpadUseTheSharedScroll() {
+        // Even when the trackpad's own scroll is off, or on with other tuning.
+        for own in [MomentumSettings(), MomentumSettings(scroll: ScrollMomentum(enabled: true, tuning: .preset(.silky)))] {
+            let c = Self.following(own: own)
+            #expect(c.momentum(for: .trackpad).scroll == Self.sharedScroll)
+        }
+        #expect(Self.following().momentum(for: .trackpad).scroll == Self.sharedScroll)
+    }
+
+    @Test func followingKeepsCoastTheTrackpadsOwn() {
+        var own = MomentumSettings()
+        own.cursor.enabled = true; own.cursor.edge = .bounce; own.cursor.tuning = .preset(.silky)
+        var shared = MomentumSettings(scroll: Self.sharedScroll)
+        shared.cursor.enabled = true; shared.cursor.tuning = .preset(.heavyBall)   // never read for the trackpad
+        let c = Self.following(own: own, shared: shared)
+        #expect(c.momentum(for: .trackpad).cursor == own.cursor)
+        // And with no record of its own, Coast is off, not the shared value.
+        #expect(Self.following(own: nil, shared: shared).momentum(for: .trackpad).cursor == CursorMomentum())
+    }
+
+    @Test func notFollowingNeverInheritsShared() {
+        for flag in [nil, false] as [Bool?] {
+            var c = Self.following()
+            c.sharedWheel.momentumOnTrackpad = flag
+            #expect(c.momentum(for: .trackpad) == MomentumSettings())
+            let own = MomentumSettings(scroll: ScrollMomentum(enabled: true, tuning: .preset(.silky)), disabledApps: ["com.own.App"])
+            c.setDeviceSettings(DeviceSettings(momentum: own), for: .trackpad)
+            #expect(c.momentum(for: .trackpad) == own)
+        }
+    }
+
+    @Test func followingWithNoSharedRecordTurnsTheTrackpadScrollOff() {
+        let own = MomentumSettings(scroll: ScrollMomentum(enabled: true, tuning: .preset(.silky)))
+        let c = Self.following(own: own, shared: nil)
+        #expect(c.momentum(for: .trackpad).scroll == ScrollMomentum())
+        #expect(!c.momentum(for: .trackpad).scroll.enabled)
+    }
+
+    @Test func switchingFollowOffRestoresTheTrackpadsOwnValues() {
+        var own = MomentumSettings(scroll: ScrollMomentum(enabled: true, tuning: .preset(.silky)), disabledApps: ["com.own.App"])
+        own.cursor.enabled = true
+        var c = Self.following(own: own)
+        #expect(c.momentum(for: .trackpad).scroll != own.scroll)
+        #expect(c.deviceSettings(for: .trackpad).momentum == own, "following does not rewrite the record")
+        c.sharedWheel.momentumOnTrackpad = nil
+        #expect(c.momentum(for: .trackpad) == own)
+        #expect(c.deviceSettings(for: .trackpad).momentum == own)
+    }
+
+    @Test func followingUnionsTheOffListsWithoutCaseDuplicates() {
+        let own = MomentumSettings(disabledApps: ["com.apple.Terminal", "com.own.App"])
+        let shared = MomentumSettings(scroll: Self.sharedScroll, disabledApps: ["COM.APPLE.TERMINAL", "com.shared.App"])
+        let list = Self.following(own: own, shared: shared).momentum(for: .trackpad).disabledApps
+        #expect(list == ["com.apple.Terminal", "com.own.App", "com.shared.App"])
+        for id in ["com.apple.terminal", "com.own.app", "com.shared.APP"] { #expect(MomentumAppList.contains(id, in: list)) }
+        // Not following: the shared list is not added.
+        var c = Self.following(own: own, shared: shared)
+        c.sharedWheel.momentumOnTrackpad = nil
+        #expect(c.momentum(for: .trackpad).disabledApps == own.disabledApps)
+    }
+
+    @Test func editingTheTrackpadWhileFollowingKeepsItsOwnRecordClean() {
+        // Coast and the off list are edited while following; the shared scroll and the shared apps must not be written into the record.
+        var c = Self.following(own: nil, shared: MomentumSettings(scroll: Self.sharedScroll, disabledApps: ["com.shared.App"]))
+        c.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
+        #expect(c.deviceSettings(for: .trackpad).momentum == MomentumSettings(cursor: CursorMomentum(enabled: true)))
+        c.editMomentum(for: .trackpad) { $0.disabledApps = MomentumAppList.adding("com.own.App", to: $0.disabledApps) }
+        #expect(c.deviceSettings(for: .trackpad).momentum?.disabledApps == ["com.own.App"])
+        #expect(c.deviceSettings(for: .trackpad).momentum?.scroll == ScrollMomentum())
+        #expect(c.trackpadOwnMomentum.disabledApps == ["com.own.App"])
+        #expect(c.momentum(for: .trackpad).disabledApps == ["com.own.App", "com.shared.App"])
+    }
+
+    @Test func theMouseResolverIsUnchanged() {
+        var c = Self.following()
+        #expect(c.momentum(for: .istPro) == MomentumSettings(scroll: Self.sharedScroll))
+        let own = MomentumSettings(scroll: ScrollMomentum(enabled: true, tuning: .preset(.silky)))
+        c.setDeviceSettings(DeviceSettings(momentum: own), for: .istPro)
+        #expect(c.momentum(for: .istPro) == own)
+    }
+
+    @Test func momentumInputsChangeWhenTheFlagChanges() {
+        var c = AppConfig.default
+        c.sharedWheel.momentum = MomentumSettings(scroll: Self.sharedScroll)
+        let off = MomentumInputs(c)
+        c.sharedWheel.momentumOnTrackpad = true
+        #expect(MomentumInputs(c) != off)
+        c.sharedWheel.momentumOnTrackpad = nil
+        #expect(MomentumInputs(c) == off)
+        c.sharedWheel.momentumOnTrackpad = false
+        #expect(MomentumInputs(c) == off, "false and nil are the same switch position")
+    }
+
+    @Test func momentumWantsThePadWhenFollowingAnEnabledSharedScroll() {
+        var c = AppConfig.default
+        c.sharedWheel.momentum = MomentumSettings(scroll: Self.sharedScroll)
+        #expect(!MomentumPadRules.momentumWantsPad(c), "the shared scroll alone does not need the pad")
+        c.sharedWheel.momentumOnTrackpad = true
+        #expect(MomentumPadRules.momentumWantsPad(c))
+        #expect(MomentumPadRules.padWanted(c))
+        // Following a shared scroll that is off, with the trackpad's own scroll on: not wanted.
+        var off = Self.following(own: MomentumSettings(scroll: ScrollMomentum(enabled: true)), shared: nil)
+        #expect(!MomentumPadRules.momentumWantsPad(off))
+        off.setDeviceSettings(DeviceSettings(momentum: MomentumSettings(cursor: CursorMomentum(enabled: true))), for: .trackpad)
+        #expect(MomentumPadRules.momentumWantsPad(off), "Coast still wants it")
+    }
+
+    @Test func sharedWheelSettingsRoundTripWithTheFlag() throws {
+        var c = AppConfig(bindings: [])
+        c.sharedWheel.momentumOnTrackpad = true
+        let back = try ConfigStore.decode(ConfigStore.encode(c))
+        #expect(back == c)
+        #expect(back.sharedWheel.momentumOnTrackpad == true)
+        #expect(!SharedWheelSettings(momentumOnTrackpad: true).isEmpty)
+        #expect(SharedWheelSettings().isEmpty)
+        #expect(SharedWheelSettings().momentumOnTrackpad == nil)
+        // An empty record decodes to the default, and so does one from before the switch existed.
+        let empty = try JSONDecoder().decode(SharedWheelSettings.self, from: Data("{}".utf8))
+        #expect(empty == SharedWheelSettings())
+        let old = try JSONDecoder().decode(SharedWheelSettings.self, from: Data(#"{"scrollDirection":"natural"}"#.utf8))
+        #expect(old.momentumOnTrackpad == nil)
+        // Nil is not written, so a config that never used the switch encodes exactly as before.
+        let text = String(decoding: try JSONEncoder().encode(SharedWheelSettings(scrollDirection: .natural)), as: UTF8.self)
+        #expect(!text.contains("momentumOnTrackpad"))
+        // A value of the wrong type is ignored rather than failing the whole record.
+        let bad = try JSONDecoder().decode(SharedWheelSettings.self, from: Data(#"{"momentumOnTrackpad":"yes","scrollDirection":"natural"}"#.utf8))
+        #expect(bad.momentumOnTrackpad == nil && bad.scrollDirection == .natural)
+    }
+
+    @Test func theSwitchEditStoresNilWhenOff() {
+        var c = AppConfig.default
+        c.setMomentumOnTrackpad(true)
+        #expect(c.sharedWheel.momentumOnTrackpad == true)
+        c.setMomentumOnTrackpad(false)
+        #expect(c.sharedWheel.momentumOnTrackpad == nil)
+        #expect(c == AppConfig.default, "switching it on and off leaves no trace")
+        #expect(!c.followsSharedInertia)
+        c.setMomentumOnTrackpad(true)
+        #expect(c.followsSharedInertia)
+    }
+
+    @Test func theSettingIsInTheTableAndRoundTripsThroughTheConfig() throws {
+        let desc = try #require(SettingsRegistry.standard.find("sharedWheel.momentumOnTrackpad"))
+        #expect(desc.type == .bool)
+        #expect(desc.platforms == ["mac"])
+        #expect(desc.tier == .safe)
+        #expect(ConfigSettings.same(desc.defaultValue, .bool(false)))
+        var config = AppConfig.default
+        func apply(_ v: Bool) throws {
+            guard case .success(let checked) = SettingValidation.check(desc, .bool(v)) else { Issue.record("not allowed"); return }
+            _ = try ConfigSettings.apply([(desc, SettingRef("sharedWheel.momentumOnTrackpad", device: nil), checked)], to: &config)
+        }
+        try apply(true)
+        #expect(config.sharedWheel.momentumOnTrackpad == true)
+        #expect(ConfigSettings.read(desc, in: config, device: nil).value == true)
+        try apply(false)
+        #expect(config.sharedWheel.momentumOnTrackpad == nil, "callers store nil rather than false")
+        #expect(config == AppConfig.default)
+        #expect(ConfigSettings.read(desc, in: config, device: nil).value == false)
+    }
+
+    @Test func searchFindsInertiaScrollingByTrackpad() {
+        let ids = SearchEngine.search("trackpad", in: SearchCatalog.all, recents: [], limit: 40).map(\.entry.id)
+        #expect(ids.contains("setting:momentum.scroll"))
+    }
+}

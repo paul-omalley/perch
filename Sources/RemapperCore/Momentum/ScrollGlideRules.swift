@@ -1,8 +1,7 @@
 import Foundation
 
 // Momentum: the decisions behind a trackball's scroll glide, the page that keeps moving when a fast roll in scroll mode stops or the
-// scroll button is let go. Pure
-// rules over values the driver gathers, with no clock and no screen, so each has its own test.
+// scroll button is let go. Pure rules over values the driver gathers, with no clock and no screen, so each has its own test.
 //
 // The release velocity is the speed of the ball's scroll OUTPUT (the whole pixels `ScrollConverter` produced, with the user's
 // speed, inversion and axis lock already applied), not of the raw ball counts: the glide carries on at the pace the page was
@@ -47,9 +46,10 @@ public struct ScrollReleaseTracker: Sendable {
 
 /// Tells a fresh touch of the ball from a ball that is still turning, while a glide runs.
 ///
-/// The glide is launched as the scroll button is let go, often with the ball still free-spinning, and those counts (pointer motion
-/// by then) must not stop it. A hand that comes back to the ball is a quiet gap in the counts and then motion. So a count stops the
-/// glide when at least `quietGap` seconds have passed since the previous count, or since the launch if none has arrived.
+/// The glide is launched when the ball stops, or as the scroll button is let go with the ball still free-spinning, and the counts
+/// that follow a release (pointer motion by then) must not stop it. A hand that comes back to the ball is a quiet gap in the counts
+/// and then motion. So a count stops the glide when at least `quietGap` seconds have passed since the previous count, or since the
+/// launch if none has arrived.
 public struct BallTouchWatch: Sendable {
     /// How long the ball must have been still before a count counts as a fresh touch. Untuned.
     public static let quietGap = 0.12

@@ -146,9 +146,13 @@ final class SettingsRegistryTests: XCTestCase {
             if cur?[p] == nil, i < path.count - 1, p == "smoothScroll" || p == "trackpad" || p == "momentum" { cur = ConfigSettings.nestedDefault(p) } else { cur = cur?[p] }
         }
         var v = cur ?? .null
+        if v.isNull, let off = Self.absentMeansOff[d.key] { v = off }
         if d.type == .color, let c = SettingValidation.Colour(json: v) { v = .string(c.hex) }
         return v
     }
+
+    /// Switches the model stores as absent (nil) when off, which the table and API read as false.
+    static let absentMeansOff: [String: JSONValue] = ["sharedWheel.momentumOnTrackpad": .bool(false)]
 
     func testEveryDefaultIsTheModelsDefault() {
         for d in Self.registry.descriptors where d.scopeKind != .computer && d.platforms.contains("mac") {

@@ -397,9 +397,10 @@ private struct GestureActionEditor: View {
 // MARK: - Momentum
 
 /// The two momentum cards share how they read and write the trackpad's momentum: whatever is edited, the whole value is stored as
-/// nothing when it equals the default (see `AppConfig.editMomentum`), so switching a card on and back off leaves no trace.
+/// nothing when it equals the default (see `AppConfig.editMomentum`), so switching a card on and back off leaves no trace. They read
+/// and write the trackpad's own record, which is what they show even while Inertia scrolling follows the shared settings.
 private func padMomentum<T>(_ store: SettingsStore, _ keyPath: WritableKeyPath<MomentumSettings, T>) -> Binding<T> {
-    Binding(get: { store.config.momentum(for: .trackpad)[keyPath: keyPath] },
+    Binding(get: { store.config.trackpadOwnMomentum[keyPath: keyPath] },
             set: { new in store.config.editMomentum(for: .trackpad) { $0[keyPath: keyPath] = new } })
 }
 
@@ -522,13 +523,24 @@ private struct InertiaScrollCard: View {
 
     private var reason: String? { padUnavailableReason(service) }
     private var enabled: Bool { store.config.momentum(for: .trackpad).scroll.enabled }
+    /// The shared Inertia scrolling settings drive the pad, so this card's own controls are hidden (and its own values kept).
+    private var following: Bool { store.config.followsSharedInertia }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             MomentumCardHeader(title: "Inertia scrolling", summary: "A two-finger scroll keeps gliding after you lift.",
-                               isOn: padMomentum(store, \.scroll.enabled), usable: reason == nil)
+                               isOn: padMomentum(store, \.scroll.enabled), usable: reason == nil && !following)
             if let reason {
                 momentumFooter(reason)
+            } else if following {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Following the shared settings").perchFont(.callout, .medium)
+                    momentumFooter("Set them under Wheel & Scrolling, in the Inertia scrolling section. Your own trackpad settings are kept for when you turn this off.")
+                    Button("Use separate trackpad settings") { store.config.setMomentumOnTrackpad(false) }
+                }
+                MomentumAppListEditor(title: "Don't glide in these apps",
+                                      note: "This one list applies to both Coast and Inertia scrolling. Apps from the shared list are added too.",
+                                      apps: padMomentum(store, \.disabledApps))
             } else if enabled {
                 MomentumTuningControls(tuning: padMomentum(store, \.scroll.tuning), sensitivityTitle: "Flick sensitivity")
                 VStack(alignment: .leading, spacing: 4) {

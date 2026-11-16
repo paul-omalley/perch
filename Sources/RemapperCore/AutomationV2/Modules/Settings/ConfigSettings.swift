@@ -55,6 +55,8 @@ public enum ConfigSettings {
             var v: SharedWheelSettings = try j.decoded()
             // Callers store nil rather than an all-default momentum (as the app does).
             if v.momentum == MomentumSettings() { v.momentum = nil }
+            // And nil rather than false for the trackpad switch.
+            if v.momentumOnTrackpad == false { v.momentumOnTrackpad = nil }
             c.sharedWheel = v
         case "keystrokes": c.keystrokes = try j.decoded()
         case "keepAwake": c.keepAwake = try j.decoded()

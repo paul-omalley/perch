@@ -4,6 +4,8 @@ import SwiftUI
 /// Inertia scrolling for one mouse, or with `kind` nil the choice every mouse starts from: a hard spin of the wheel (or a trackball in
 /// scroll mode) keeps the page gliding. Off until switched on, and only for the mouse it is switched on for.
 ///
+/// With `kind` nil it also carries the one switch that makes the trackpad's Inertia scrolling follow these settings.
+///
 /// Every edit goes through `AppConfig.editMomentum`, which stores nothing when the value is the default (so switching it on and back
 /// off leaves no trace) and keeps an explicit default for a mouse that opts out of a shared choice.
 struct InertiaScrollSection: View {
@@ -24,6 +26,10 @@ struct InertiaScrollSection: View {
                 set: { new in store.config.editMomentum(for: kind) { $0[keyPath: keyPath] = new } })
     }
 
+    private var onTrackpad: Binding<Bool> {
+        Binding(get: { store.config.followsSharedInertia }, set: { store.config.setMomentumOnTrackpad($0) })
+    }
+
     var body: some View {
         Section {
             HStack(spacing: 12) {
@@ -35,6 +41,15 @@ struct InertiaScrollSection: View {
                 Toggle("Inertia scrolling", isOn: binding(\.scroll.enabled)).labelsHidden().toggleStyle(.switch)
             }
             .searchAnchor("momentum.scroll")
+            if kind == nil {
+                // The one switch that carries these settings over to the trackpad. Coast stays the trackpad's own, and the trackpad's
+                // own values are kept (just not used) while this is on.
+                VStack(alignment: .leading, spacing: 4) {
+                    Toggle("Also use these on the trackpad", isOn: onTrackpad)
+                    Text("The trackpad's Inertia scrolling then uses these settings. Coast stays separate. Turn it off to give the trackpad its own settings.")
+                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                }
+            }
             if enabled {
                 MomentumTuningControls(tuning: binding(\.scroll.tuning), sensitivityTitle: "Spin sensitivity",
                                        sensitivityHelp: "How fast the wheel has to spin before the page keeps gliding on its own. Left needs a hard spin before the page keeps gliding, right starts from a gentle one.")

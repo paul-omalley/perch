@@ -106,8 +106,21 @@ public struct SharedWheelSettings: Codable, Equatable, Sendable {
     public var smoothScroll: SmoothScrollSettings?
     /// Inertia scrolling every mouse starts from. Callers store nil rather than an all-default value.
     public var momentum: MomentumSettings?
-    public init(scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil, momentum: MomentumSettings? = nil) {
-        self.scrollDirection = scrollDirection; self.smoothScroll = smoothScroll; self.momentum = momentum
+    /// The trackpad's Inertia scrolling follows `momentum` (its scroll settings and the don't-glide list) instead of its own. Coast
+    /// stays the trackpad's own. Nil means off: callers store nil rather than false.
+    public var momentumOnTrackpad: Bool?
+    public init(scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil, momentum: MomentumSettings? = nil,
+                momentumOnTrackpad: Bool? = nil) {
+        self.scrollDirection = scrollDirection; self.smoothScroll = smoothScroll; self.momentum = momentum; self.momentumOnTrackpad = momentumOnTrackpad
+    }
+
+    /// Every field reads as before; only the switch is tolerant, so a value of the wrong type is dropped rather than failing the record.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        scrollDirection = try c.decodeIfPresent(ScrollDirectionPreference.self, forKey: .scrollDirection)
+        smoothScroll = try c.decodeIfPresent(SmoothScrollSettings.self, forKey: .smoothScroll)
+        momentum = try c.decodeIfPresent(MomentumSettings.self, forKey: .momentum)
+        momentumOnTrackpad = (try? c.decodeIfPresent(Bool.self, forKey: .momentumOnTrackpad)) ?? nil
     }
     public var isEmpty: Bool { self == SharedWheelSettings() }
 }
@@ -125,12 +138,27 @@ public extension AppConfig {
         return kind.isTrackpad ? nil : sharedWheel.smoothScroll
     }
 
-    /// Momentum for a device: its own settings, else the shared wheel ones for a mouse, else everything off. The trackpad never
-    /// inherits the shared wheel's value.
+    /// Momentum for a device: its own settings, else the shared wheel ones for a mouse, else everything off.
+    ///
+    /// The trackpad does not inherit the shared wheel's value, with one exception: while `sharedWheel.momentumOnTrackpad` is on, its
+    /// Inertia scrolling is the shared one (shared defaults, so off, if the shared wheel has no record) and its don't-glide list also
+    /// carries the shared apps. Coast is always its own. This is the one place that rule is applied, so every driver and screen follows;
+    /// the trackpad's stored record is never rewritten by it.
     func momentum(for kind: DeviceKind) -> MomentumSettings {
-        if let own = deviceSettings(for: kind).momentum { return own }
-        return (kind.isTrackpad ? nil : sharedWheel.momentum) ?? MomentumSettings()
+        guard kind.isTrackpad else { return deviceSettings(for: kind).momentum ?? sharedWheel.momentum ?? MomentumSettings() }
+        var m = deviceSettings(for: kind).momentum ?? MomentumSettings()
+        guard followsSharedInertia else { return m }
+        let shared = sharedWheel.momentum ?? MomentumSettings()
+        m.scroll = shared.scroll
+        m.disabledApps = shared.disabledApps.reduce(m.disabledApps) { MomentumAppList.adding($1, to: $0) }
+        return m
     }
+
+    /// What the trackpad has stored for itself, whether or not it follows the shared Inertia scrolling right now.
+    var trackpadOwnMomentum: MomentumSettings { deviceSettings(for: .trackpad).momentum ?? MomentumSettings() }
+
+    /// Whether the trackpad's Inertia scrolling follows the shared settings.
+    var followsSharedInertia: Bool { sharedWheel.momentumOnTrackpad == true }
 
     /// Settings for one device (empty if none have been chosen).
     func deviceSettings(for kind: DeviceKind) -> DeviceSettings {

@@ -55,11 +55,20 @@ public extension AppConfig {
             sharedWheel.momentum = value.stored
             return
         }
-        var value = momentum(for: kind)
+        // The trackpad edits its own record, never what it shows while following the shared settings, so following writes nothing into it.
+        var value = kind.isTrackpad ? trackpadOwnMomentum : momentum(for: kind)
         change(&value)
         var s = deviceSettings(for: kind)
         s.momentum = kind.isTrackpad || sharedWheel.momentum == nil ? value.stored : value
         setDeviceSettings(s, for: kind)
+    }
+}
+
+public extension AppConfig {
+    /// Turns "Also use these on the trackpad" on or off, storing nil rather than false so a switch that was only ever flipped on and
+    /// back off leaves no trace. The trackpad's own record is untouched either way.
+    mutating func setMomentumOnTrackpad(_ on: Bool) {
+        sharedWheel.momentumOnTrackpad = on ? true : nil
     }
 }
 

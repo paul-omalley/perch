@@ -81,7 +81,8 @@ public struct CursorMomentum: Codable, Equatable, Sendable {
 public struct ScrollMomentum: Codable, Equatable, Sendable {
     public var enabled: Bool
     public var tuning: MomentumTuning
-    /// Trackball scroll mode: when the scroll button is let go, the page keeps gliding.
+    /// Trackball scroll mode: a fast roll that stops keeps the page gliding, and so does letting the scroll button go while the ball
+    /// is still turning. (The key keeps its old name so existing configs still read.)
     public var keepGlidingAfterBallRelease: Bool
     /// A click ends a glide. Wheel ticks, ball movement and new finger contact always do, whatever this says.
     public var stopOnClick: Bool

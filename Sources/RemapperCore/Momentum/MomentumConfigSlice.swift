@@ -11,6 +11,8 @@ import Foundation
 public struct MomentumInputs: Equatable, Sendable {
     public var devices: [String: MomentumSettings]
     public var shared: MomentumSettings?
+    /// The trackpad's Inertia scrolling follows the shared settings, so the trackpad driver has to re-read when this changes.
+    public var sharedOnTrackpad: Bool
     /// Each device's own smooth scroll settings, and the shared wheel's. Empty/nil unless the flywheel is on somewhere.
     public var smoothDevices: [String: SmoothScrollSettings]
     public var sharedSmooth: SmoothScrollSettings?
@@ -18,6 +20,7 @@ public struct MomentumInputs: Equatable, Sendable {
     public init(_ config: AppConfig) {
         devices = config.deviceSettings.compactMapValues(\.momentum)
         shared = config.sharedWheel.momentum
+        sharedOnTrackpad = config.followsSharedInertia
         if WheelFlywheelRules.anyEnabled(in: config) {
             smoothDevices = config.deviceSettings.compactMapValues(\.smoothScroll)
             sharedSmooth = config.sharedWheel.smoothScroll
