@@ -48,6 +48,10 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var smoothScroll: SmoothScrollSettings?
     /// The trackpad: how its gestures are judged (taps, swipes, corners). Only ever set on the `trackpad` device.
     public var trackpad: TrackpadGestureSettings?
+    /// Cursor coast and inertia scrolling for this device. Nil means it uses the shared wheel choice (mice) or none (trackpad).
+    /// Software only, so callers store nil rather than an all-default value (an all-default value would make the device count as
+    /// having chosen something).
+    public var momentum: MomentumSettings?
 
     public init(dpi: Int? = nil, wheelMode: WheelMode? = nil, smartShift: Bool? = nil,
                 smartShiftThreshold: Int? = nil, invertScroll: Bool? = nil, invertThumbWheel: Bool? = nil,
@@ -56,14 +60,14 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
                 triggerHaptics: [Int]? = nil, runOnMouse: Bool? = nil,
                 reverseVerticalScroll: Bool? = nil, reverseHorizontalScroll: Bool? = nil, cpiStages: [Int]? = nil,
                 scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil,
-                trackpad: TrackpadGestureSettings? = nil) {
+                trackpad: TrackpadGestureSettings? = nil, momentum: MomentumSettings? = nil) {
         self.dpi = dpi; self.wheelMode = wheelMode; self.smartShift = smartShift
         self.smartShiftThreshold = smartShiftThreshold; self.invertScroll = invertScroll
         self.invertThumbWheel = invertThumbWheel; self.hapticsEnabled = hapticsEnabled
         self.hapticLevel = hapticLevel; self.reportRate = reportRate; self.liftOffDistance = liftOffDistance
         self.triggerActuation = triggerActuation; self.triggerRapid = triggerRapid; self.triggerHaptics = triggerHaptics; self.runOnMouse = runOnMouse
         self.reverseVerticalScroll = reverseVerticalScroll; self.reverseHorizontalScroll = reverseHorizontalScroll; self.cpiStages = cpiStages; self.scrollDirection = scrollDirection
-        self.smoothScroll = smoothScroll; self.trackpad = trackpad
+        self.smoothScroll = smoothScroll; self.trackpad = trackpad; self.momentum = momentum
     }
 
     /// The settings that are written to the device itself. The rest (smooth scrolling, and the software switches that flip a wheel
@@ -71,7 +75,7 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     /// motor or ratchet that gets rewritten for nothing can click, buzz or beep.
     public var hardwareSettings: DeviceSettings {
         var h = self
-        h.smoothScroll = nil; h.trackpad = nil
+        h.smoothScroll = nil; h.trackpad = nil; h.momentum = nil
         h.reverseVerticalScroll = nil; h.reverseHorizontalScroll = nil
         return h
     }
@@ -99,8 +103,10 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
 public struct SharedWheelSettings: Codable, Equatable, Sendable {
     public var scrollDirection: ScrollDirectionPreference?
     public var smoothScroll: SmoothScrollSettings?
-    public init(scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil) {
-        self.scrollDirection = scrollDirection; self.smoothScroll = smoothScroll
+    /// Inertia scrolling every mouse starts from. Callers store nil rather than an all-default value.
+    public var momentum: MomentumSettings?
+    public init(scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil, momentum: MomentumSettings? = nil) {
+        self.scrollDirection = scrollDirection; self.smoothScroll = smoothScroll; self.momentum = momentum
     }
     public var isEmpty: Bool { self == SharedWheelSettings() }
 }
@@ -116,6 +122,13 @@ public extension AppConfig {
     func smoothScroll(for kind: DeviceKind) -> SmoothScrollSettings? {
         if let own = deviceSettings(for: kind).smoothScroll { return own }
         return kind.isTrackpad ? nil : sharedWheel.smoothScroll
+    }
+
+    /// Momentum for a device: its own settings, else the shared wheel ones for a mouse, else everything off. The trackpad never
+    /// inherits the shared wheel's value.
+    func momentum(for kind: DeviceKind) -> MomentumSettings {
+        if let own = deviceSettings(for: kind).momentum { return own }
+        return (kind.isTrackpad ? nil : sharedWheel.momentum) ?? MomentumSettings()
     }
 
     /// Settings for one device (empty if none have been chosen).

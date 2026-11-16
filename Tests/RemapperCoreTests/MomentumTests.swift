@@ -288,4 +288,83 @@ import Foundation
         let still = ReleaseVelocity(vx: 0, vy: 0, captured: false, touched: true, age: 0.01)
         #expect(CoastLaunchPolicy.launch(still, cleanContext, odd) == nil)
     }
+
+    // MARK: Config plumbing
+
+    private var onMomentum: MomentumSettings {
+        var m = MomentumSettings()
+        m.cursor.enabled = true; m.cursor.edge = .bounce
+        m.scroll.enabled = true; m.scroll.tuning = .preset(.silky)
+        m.disabledApps = ["com.apple.Terminal"]
+        return m
+    }
+
+    @Test func deviceMomentumRoundTripsInConfig() throws {
+        var c = AppConfig(bindings: [])
+        c.setDeviceSettings(DeviceSettings(momentum: onMomentum), for: .trackpad)
+        c.sharedWheel.momentum = onMomentum
+        let back = try ConfigStore.decode(ConfigStore.encode(c))
+        #expect(back == c)
+        #expect(back.deviceSettings(for: .trackpad).momentum == onMomentum)
+        #expect(back.sharedWheel.momentum == onMomentum)
+        // A device that chose only momentum is not "empty", so it is kept rather than dropped.
+        #expect(DeviceSettings(momentum: onMomentum).isEmpty == false)
+        #expect(SharedWheelSettings(momentum: onMomentum).isEmpty == false)
+        #expect(DeviceSettings().isEmpty && SharedWheelSettings().isEmpty)
+    }
+
+    @Test func momentumDoesNotCountAsHardwareSetting() {
+        let old = [DeviceKind.mxMaster3S.rawValue: DeviceSettings(dpi: 1600)]
+        // Changing only momentum on a device that already has hardware settings: nothing to write.
+        var changed = old
+        changed[DeviceKind.mxMaster3S.rawValue]?.momentum = onMomentum
+        #expect(DeviceSettings.devicesNeedingHardwareUpdate(from: old, to: changed).isEmpty)
+        // A device with only momentum has nothing to send either.
+        let onlyMomentum = [DeviceKind.trackpad.rawValue: DeviceSettings(momentum: onMomentum)]
+        #expect(DeviceSettings.devicesNeedingHardwareUpdate(from: [:], to: onlyMomentum).isEmpty)
+        #expect(DeviceSettings(momentum: onMomentum).hardwareSettings.momentum == nil)
+        // A real hardware change still goes through.
+        var dpiChanged = changed
+        dpiChanged[DeviceKind.mxMaster3S.rawValue]?.dpi = 3200
+        #expect(DeviceSettings.devicesNeedingHardwareUpdate(from: changed, to: dpiChanged) == [DeviceKind.mxMaster3S.rawValue])
+    }
+
+    @Test func trackpadIgnoresSharedWheelMomentum() {
+        var c = AppConfig(bindings: [])
+        c.sharedWheel.momentum = onMomentum
+        #expect(c.momentum(for: .trackpad) == MomentumSettings())
+        // Its own choice still wins.
+        var own = MomentumSettings()
+        own.cursor.enabled = true
+        c.setDeviceSettings(DeviceSettings(momentum: own), for: .trackpad)
+        #expect(c.momentum(for: .trackpad) == own)
+    }
+
+    @Test func mouseFallsBackToSharedWheel() {
+        var c = AppConfig(bindings: [])
+        #expect(c.momentum(for: .mxMaster3S) == MomentumSettings())
+        c.sharedWheel.momentum = onMomentum
+        #expect(c.momentum(for: .mxMaster3S) == onMomentum)
+        // A mouse that made its own choice keeps it.
+        var own = MomentumSettings()
+        own.scroll.enabled = true
+        c.setDeviceSettings(DeviceSettings(momentum: own), for: .mxMaster3S)
+        #expect(c.momentum(for: .mxMaster3S) == own)
+        #expect(c.momentum(for: .proX2Superstrike) == onMomentum)
+    }
+
+    @Test func oldConfigWithoutMomentumDecodes() throws {
+        var c = AppConfig(bindings: [])
+        c.setDeviceSettings(DeviceSettings(dpi: 1600, smoothScroll: SmoothScrollSettings(enabled: true)), for: .mxMaster3S)
+        c.sharedWheel.scrollDirection = .natural
+        let data = try ConfigStore.encode(c)
+        // The file as an earlier build wrote it: no momentum key anywhere.
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(text.contains("momentum") == false)
+        let back = try ConfigStore.decode(data)
+        #expect(back == c)
+        #expect(back.deviceSettings(for: .mxMaster3S).momentum == nil)
+        #expect(back.sharedWheel.momentum == nil)
+        #expect(back.momentum(for: .mxMaster3S) == MomentumSettings())
+    }
 }
