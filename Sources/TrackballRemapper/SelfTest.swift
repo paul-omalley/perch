@@ -76,6 +76,7 @@ final class SelfTest {
         await trackpad()
         await momentum()
         await wheelFlywheel()
+        await scrollGlide()
         await macros()
         await incomplete()
     }
@@ -183,6 +184,62 @@ final class SelfTest {
 
         service.apply(off)
         check("Wheel flywheel: switching it off stops it cleanly", !driver.isRunning && !service.isListening && !driver.isTicking && !driver.isGliding)
+    }
+
+    /// The trackball scroll glide's lifecycle, on a service of its own. Nothing is posted: only releases that must not launch are
+    /// fed in (nothing measured, a slow drift, a flick that went stale, a ball with the glide off), and a launch is never made, as
+    /// it would scroll whatever is under the pointer. Off, it measures nothing and owns no timer; on, it only waits; pausing or
+    /// switching it off stops it at once.
+    private func scrollGlide() async {
+        let off = config([])
+        var on = off
+        var settings = MomentumSettings()
+        settings.scroll.enabled = true
+        on.setDeviceSettings(DeviceSettings(momentum: settings), for: .istPro)
+        let e = Engine(config: on)
+        let service = MomentumService()
+        service.bind(engine: e)
+        let driver = service.scrollGlide
+        func release(_ device: DeviceKind? = .istPro) -> Bool { service.ballReleased(device: device, gestureOpen: true, phases: true, from: e) }
+        func roll(_ vertical: Int, times: Int, every ms: UInt64) async {
+            for _ in 0..<times {
+                service.ballScrolled(horizontal: 0, vertical: vertical, from: e)
+                try? await Task.sleep(nanoseconds: ms * 1_000_000)
+            }
+        }
+
+        service.apply(off)
+        service.ballScrolled(horizontal: 0, vertical: 40, from: e)
+        check("Scroll glide: off by default, nothing runs", !driver.isRunning && !driver.isTicking && !driver.isActive && !service.isListening)
+        await roll(40, times: 12, every: 8)
+        check("Scroll glide: off, a release launches nothing", !release() && !driver.isActive && !driver.isTicking)
+
+        service.apply(on)
+        check("Scroll glide: switched on, it waits and owns no timer", driver.isRunning && service.isListening && !driver.isTicking && !driver.isActive)
+        check("Scroll glide: a release with nothing measured launches nothing", !release())
+
+        await roll(2, times: 8, every: 20)                           // about 100 px/s: reading speed, not a flick
+        check("Scroll glide: a slow drift launches nothing", !release() && !driver.isActive)
+
+        await roll(40, times: 12, every: 8)                          // about 5000 px/s
+        try? await Task.sleep(nanoseconds: 250_000_000)
+        check("Scroll glide: a flick that went stale before the release launches nothing", !release() && !driver.isActive)
+
+        await roll(40, times: 12, every: 8)
+        check("Scroll glide: a ball that has not got it on glides no further", !release(.proX2Superstrike) && !driver.isActive)
+        await roll(40, times: 12, every: 8)
+        check("Scroll glide: the trackpad's scroll is another driver's", !release(.trackpad) && !release(nil) && !driver.isActive)
+        service.ballMovedInScrollMode(from: e)
+        service.scrollModeBegan(from: e)
+        check("Scroll glide: none of that started a glide or a timer", !driver.isActive && !driver.isTicking)
+
+        e.enabled = false
+        check("Scroll glide: pausing Perch stops it", !driver.isRunning && !service.isListening && !driver.isTicking)
+        e.enabled = true
+        check("Scroll glide: resuming starts it again", driver.isRunning)
+
+        service.apply(off)
+        check("Scroll glide: switching it off stops it cleanly", !driver.isRunning && !service.isListening && !driver.isTicking && !driver.isActive)
     }
 
     // MARK: Smooth scrolling

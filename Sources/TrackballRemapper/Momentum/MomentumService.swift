@@ -36,8 +36,10 @@ final class MomentumService {
 
     let cursor = CursorCoastDriver()
     let wheel = WheelFlywheelDriver()
+    /// The scroll glide emitter: a trackball's scroll mode carries on after release, and the trackpad's inertia scrolling reuses it.
+    let scrollGlide = ScrollGlideDriver()
     /// Every driver, in the order they are applied and fed.
-    private(set) lazy var drivers: [MomentumDriver] = [cursor, wheel]
+    private(set) lazy var drivers: [MomentumDriver] = [cursor, wheel, scrollGlide]
 
     /// Any driver is on. The tap hook's fast path.
     private(set) var isListening = false
@@ -111,6 +113,7 @@ final class MomentumService {
         self.engine = engine
         cursor.frontmostApp = { [weak engine] in engine?.frontmostApp }
         wheel.frontmostApp = { [weak engine] in engine?.frontmostApp }
+        scrollGlide.frontmostApp = { [weak engine] in engine?.frontmostApp }
         cursor.slowPointerActive = { [weak engine] in engine?.isSlow ?? false }
         let previous = engine.onActiveChanged
         engine.onActiveChanged = { [weak self] in
@@ -185,6 +188,47 @@ final class MomentumService {
     /// Engine's slow-pointer mode changed. A glide in flight stops when it turns on.
     nonisolated static func slowPointerChanged(from engine: Engine) {
         MainActor.assumeIsolated { shared.slowPointerChanged(from: engine) }
+    }
+
+    /// Scroll mode produced some scroll output (whole pixels, in `postScroll`'s convention). Measured only while a ball glide is on.
+    nonisolated static func ballScrolled(horizontal: Int, vertical: Int, from engine: Engine) {
+        MainActor.assumeIsolated { shared.ballScrolled(horizontal: horizontal, vertical: vertical, from: engine) }
+    }
+
+    /// Scroll mode has begun: any glide that carried on from the last session ends now.
+    nonisolated static func scrollModeBegan(from engine: Engine) {
+        MainActor.assumeIsolated { shared.scrollModeBegan(from: engine) }
+    }
+
+    /// The ball moved while scroll mode is on: any glide still running ends.
+    nonisolated static func ballMovedInScrollMode(from engine: Engine) {
+        MainActor.assumeIsolated { shared.ballMovedInScrollMode(from: engine) }
+    }
+
+    /// Scroll mode ended because the button was let go. True when a glide has launched and taken over the open scroll gesture, which
+    /// the engine must then leave alone (the glide ends it).
+    nonisolated static func ballReleased(device: DeviceKind?, gestureOpen: Bool, phases: Bool, from engine: Engine) -> Bool {
+        MainActor.assumeIsolated { shared.ballReleased(device: device, gestureOpen: gestureOpen, phases: phases, from: engine) }
+    }
+
+    func ballScrolled(horizontal: Int, vertical: Int, from engine: Engine) {
+        guard scrollGlide.isRunning, engine === self.engine else { return }
+        scrollGlide.ballScrolled(horizontal: horizontal, vertical: vertical)
+    }
+
+    func scrollModeBegan(from engine: Engine) {
+        guard scrollGlide.isRunning, engine === self.engine else { return }
+        scrollGlide.scrollModeBegan()
+    }
+
+    func ballMovedInScrollMode(from engine: Engine) {
+        guard scrollGlide.isActive, engine === self.engine else { return }
+        scrollGlide.ballMoved()
+    }
+
+    func ballReleased(device: DeviceKind?, gestureOpen: Bool, phases: Bool, from engine: Engine) -> Bool {
+        guard scrollGlide.isRunning, engine === self.engine else { return false }
+        return scrollGlide.ballReleased(device: device, gestureOpen: gestureOpen, phases: phases)
     }
 
     func slowPointerChanged(from engine: Engine) {

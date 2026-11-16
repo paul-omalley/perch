@@ -1137,4 +1137,238 @@ import Foundation
         m.stopOnClick = false
         #expect(!WheelFlywheelRules.shouldBrakeOnButton(isOurs: false, isActive: true, momentum: m))
     }
+
+    // MARK: Trackball scroll glide
+
+    /// A ball rolled at a steady `speed` px/s along one axis, as `scrollTick` would report it: a whole-pixel output every
+    /// `step` seconds. Speeds are multiples of 100 so the pixels per sample are whole numbers.
+    private static func roll(_ speed: Double, horizontal: Bool = false, for duration: Double = 0.3, step: Double = 0.01,
+                             from t0: Double = 10) -> (tracker: ScrollReleaseTracker, last: Double) {
+        var tracker = ScrollReleaseTracker()
+        let perSample = Int((speed * step).rounded())
+        var t = t0
+        while t <= t0 + duration + 1e-9 {
+            tracker.add(horizontal: horizontal ? perSample : 0, vertical: horizontal ? 0 : perSample, at: t, wall: 1_000 + t)
+            t += step
+        }
+        return (tracker, t - step)
+    }
+    private static let scrollOn = ScrollMomentum(enabled: true)
+
+    @Test func aCleanFlickLaunchesAtTheSpeedItWasRolled() throws {
+        let (tracker, last) = Self.roll(3_000)
+        let v = try #require(tracker.release(now: last + 0.01))
+        #expect(v.touched && !v.captured)                           // a ball is always "touched", and its position is not pinned
+        let launch = try #require(ScrollGlideRules.launch(v, momentum: Self.scrollOn, appDisabled: false))
+        #expect(abs(launch.vy - 3_000) < 150 && launch.vx == 0)
+        // The other way, and sideways: the sign and the axis follow the output, in the convention postScroll takes.
+        let (up, upLast) = Self.roll(-2_000)
+        let upLaunch = try #require(ScrollGlideRules.launch(up.release(now: upLast + 0.01), momentum: Self.scrollOn, appDisabled: false))
+        #expect(abs(upLaunch.vy + 2_000) < 100 && upLaunch.vx == 0)
+        let (side, sideLast) = Self.roll(1_500, horizontal: true)
+        let sideLaunch = try #require(ScrollGlideRules.launch(side.release(now: sideLast + 0.01), momentum: Self.scrollOn, appDisabled: false))
+        #expect(abs(sideLaunch.vx - 1_500) < 100 && sideLaunch.vy == 0)
+    }
+
+    @Test func aSlowDriftDoesNotLaunch() {
+        let (tracker, last) = Self.roll(100, for: 0.5)
+        let v = tracker.release(now: last + 0.01)
+        #expect(v != nil)
+        #expect(ScrollGlideRules.launch(v, momentum: Self.scrollOn, appDisabled: false) == nil)
+    }
+
+    @Test func aBallThatPausedBeforeTheReleaseDoesNotLaunch() {
+        let (tracker, last) = Self.roll(3_000)
+        #expect(ScrollGlideRules.launch(tracker.release(now: last + 0.05), momentum: Self.scrollOn, appDisabled: false) != nil)
+        // Still inside the window: the gesture closes at 0.06 s, so the rule allows a little more than that.
+        #expect(ScrollGlideRules.launch(tracker.release(now: last + ScrollGlideRules.maximumAge - 0.005), momentum: Self.scrollOn, appDisabled: false) != nil)
+        #expect(ScrollGlideRules.launch(tracker.release(now: last + ScrollGlideRules.maximumAge + 0.01), momentum: Self.scrollOn, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.launch(tracker.release(now: last + 0.5), momentum: Self.scrollOn, appDisabled: false) == nil)
+    }
+
+    @Test func theLaunchSpeedScalesWithTheSampledOutput() throws {
+        let (slow, slowLast) = Self.roll(2_000)
+        let (fast, fastLast) = Self.roll(4_000)
+        let a = try #require(ScrollGlideRules.launch(slow.release(now: slowLast), momentum: Self.scrollOn, appDisabled: false))
+        let b = try #require(ScrollGlideRules.launch(fast.release(now: fastLast), momentum: Self.scrollOn, appDisabled: false))
+        #expect(abs(b.vy / a.vy - 2) < 0.1)
+        // Only the last ~80 ms count: a roll that sped up reads at its final speed, not the average.
+        var tracker = ScrollReleaseTracker()
+        var t = 10.0
+        for _ in 0..<30 { tracker.add(horizontal: 0, vertical: 10, at: t, wall: t); t += 0.01 }      // 1000 px/s
+        for _ in 0..<12 { tracker.add(horizontal: 0, vertical: 40, at: t, wall: t); t += 0.01 }      // 4000 px/s
+        let v = tracker.release(now: t)
+        #expect(abs((v?.vy ?? 0) - 4_000) < 100)
+    }
+
+    @Test func switchedOffMeansNoLaunch() {
+        let (tracker, last) = Self.roll(3_000)
+        let v = tracker.release(now: last)
+        #expect(ScrollGlideRules.launch(v, momentum: ScrollMomentum(enabled: false), appDisabled: false) == nil)
+        #expect(ScrollGlideRules.launch(v, momentum: ScrollMomentum(enabled: true, keepGlidingAfterBallRelease: false), appDisabled: false) == nil)
+        #expect(ScrollGlideRules.launch(v, momentum: Self.scrollOn, appDisabled: true) == nil)
+        #expect(ScrollGlideRules.launch(v, momentum: Self.scrollOn, appDisabled: false) != nil)
+        #expect(ScrollGlideRules.launch(nil, momentum: Self.scrollOn, appDisabled: false) == nil)
+    }
+
+    @Test func sensitivityMovesTheMinimumLaunchSpeed() {
+        #expect(ScrollGlideRules.minimumSpeed(sensitivity: 0) == ScrollGlideRules.slowestMinimumSpeed)
+        #expect(abs(ScrollGlideRules.minimumSpeed(sensitivity: 1) - ScrollGlideRules.fastestMinimumSpeed) < 1e-9)
+        #expect(ScrollGlideRules.minimumSpeed(sensitivity: 0.2) > ScrollGlideRules.minimumSpeed(sensitivity: 0.8))
+        #expect(ScrollGlideRules.minimumSpeed(sensitivity: -4) == ScrollGlideRules.minimumSpeed(sensitivity: 0))       // held to the slider
+        #expect(ScrollGlideRules.minimumSpeed(sensitivity: 9) == ScrollGlideRules.minimumSpeed(sensitivity: 1))
+        #expect(ScrollGlideRules.minimumSpeed(sensitivity: .nan) == ScrollGlideRules.minimumSpeed(sensitivity: MomentumTuning().sensitivity))
+        // The same 600 px/s roll launches for an eager setting and not for a demanding one.
+        let (tracker, last) = Self.roll(600)
+        let v = tracker.release(now: last)
+        var eager = ScrollMomentum(enabled: true); eager.tuning.sensitivity = 0.9
+        var hard = ScrollMomentum(enabled: true); hard.tuning.sensitivity = 0.1
+        #expect(ScrollGlideRules.launch(v, momentum: eager, appDisabled: false) != nil)
+        #expect(ScrollGlideRules.launch(v, momentum: hard, appDisabled: false) == nil)
+    }
+
+    @Test func aGlitchOrNonsenseNeverLaunches() {
+        let big = ReleaseVelocity(vx: 0, vy: ScrollGlideRules.maximumSpeed * 2, captured: false, touched: true, age: 0)
+        let nan = ReleaseVelocity(vx: .nan, vy: 5_000, captured: false, touched: true, age: 0)
+        let untouched = ReleaseVelocity(vx: 0, vy: 5_000, captured: false, touched: false, age: 0)
+        let fine = ReleaseVelocity(vx: 0, vy: 5_000, captured: false, touched: true, age: 0)
+        for v in [big, nan, untouched] { #expect(ScrollGlideRules.launch(v, momentum: Self.scrollOn, appDisabled: false) == nil) }
+        #expect(ScrollGlideRules.launch(fine, momentum: Self.scrollOn, appDisabled: false)?.vy == 5_000)
+    }
+
+    @Test func aSleepGapDropsTheHistory() {
+        var (tracker, last) = Self.roll(3_000)
+        // The wall clock moved on by a minute while the monotonic clock barely did: the Mac slept.
+        tracker.add(horizontal: 0, vertical: 30, at: last + 0.01, wall: 1_000 + last + 60)
+        #expect(tracker.release(now: last + 0.01) == nil)            // one sample is not a velocity
+        tracker.reset()
+        #expect(tracker.release(now: last) == nil)
+    }
+
+    @Test func fewerThanTwoSamplesIsNoVelocity() {
+        var tracker = ScrollReleaseTracker()
+        #expect(tracker.release(now: 1) == nil)
+        tracker.add(horizontal: 0, vertical: 50, at: 1, wall: 1)
+        #expect(tracker.release(now: 1.01) == nil)
+    }
+
+    @Test func ballGlideRunsOnlyWhereItIsSwitchedOn() {
+        #expect(!ScrollGlideRules.anyBallEnabled(in: AppConfig.default))
+        func config(_ device: DeviceKind, _ edit: (inout MomentumSettings) -> Void) -> AppConfig {
+            var m = MomentumSettings(); edit(&m)
+            var c = AppConfig.default
+            c.setDeviceSettings(DeviceSettings(momentum: m), for: device)
+            return c
+        }
+        #expect(ScrollGlideRules.anyBallEnabled(in: config(.istPro) { $0.scroll.enabled = true }))
+        #expect(!ScrollGlideRules.anyBallEnabled(in: config(.istPro) { $0.scroll.enabled = false }))
+        #expect(!ScrollGlideRules.anyBallEnabled(in: config(.istPro) { $0.scroll.enabled = true; $0.scroll.keepGlidingAfterBallRelease = false }))
+        #expect(!ScrollGlideRules.anyBallEnabled(in: config(.trackpad) { $0.scroll.enabled = true }))       // the pad's own driver
+        var shared = AppConfig.default
+        var m = MomentumSettings(); m.scroll.enabled = true
+        shared.sharedWheel.momentum = m
+        #expect(ScrollGlideRules.anyBallEnabled(in: shared))
+    }
+
+    @Test func aGlideBrakesOnARealClickButNotRightAfterLaunch() {
+        let grace = ScrollGlideRules.buttonGrace
+        #expect(ScrollGlideRules.shouldBrakeOnButton(isOurs: false, isActive: true, stopOnClick: true, sinceLaunch: grace + 0.01))
+        #expect(!ScrollGlideRules.shouldBrakeOnButton(isOurs: true, isActive: true, stopOnClick: true, sinceLaunch: 5))
+        #expect(!ScrollGlideRules.shouldBrakeOnButton(isOurs: false, isActive: false, stopOnClick: true, sinceLaunch: 5))
+        #expect(!ScrollGlideRules.shouldBrakeOnButton(isOurs: false, isActive: true, stopOnClick: false, sinceLaunch: 5))
+        // The click that let go of toggled scroll mode arrives a moment after the launch: it is not a new click.
+        #expect(!ScrollGlideRules.shouldBrakeOnButton(isOurs: false, isActive: true, stopOnClick: true, sinceLaunch: 0.02))
+        // A wheel click always brakes, a click setting notwithstanding; Perch's own scroll never does.
+        #expect(ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: true))
+        #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: true, isActive: true))
+        #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: false))
+    }
+
+    // MARK: Scroll glide stepper (phases and gesture handover)
+
+    /// Runs a stepper to the end at 120 Hz and returns every step it produced.
+    private static func run(_ stepper: inout ScrollGlideStepper) -> [ScrollGlideStepper.Step] {
+        var all: [ScrollGlideStepper.Step] = []
+        var n = 0
+        while stepper.isActive && n < 5_000 { all += stepper.tick(dt: 1.0 / 120); n += 1 }
+        return all
+    }
+
+    @Test func aPhasedGlideBeginsOnceChangesAndEndsExactlyOnce() {
+        var s = ScrollGlideStepper(tuning: MomentumTuning(), phases: true, gestureOpen: false)
+        let launched = s.launch(vx: 0, vy: 2_000)
+        #expect(launched)
+        let steps = Self.run(&s)
+        #expect(steps.first?.phase == .began)
+        #expect(steps.filter { $0.phase == .began }.count == 1)
+        #expect(steps.filter { $0.phase == .ended }.count == 1)
+        #expect(steps.last?.phase == .ended && steps.last?.vertical == 0 && steps.last?.horizontal == 0)
+        #expect(steps.dropFirst().dropLast().allSatisfy { $0.phase == .changed })
+        #expect(steps.dropLast().allSatisfy { $0.vertical > 0 && $0.horizontal == 0 })
+        #expect(steps.dropLast().map(\.vertical).reduce(0, +) > 500)
+        #expect(!s.isActive)
+        let after = s.tick(dt: 0.01)
+        let again = s.cancel()
+        #expect(after.isEmpty)
+        #expect(again == nil)                                       // already ended: nothing more to say
+    }
+
+    @Test func anOpenGestureIsContinuedNotBegunAgain() {
+        var s = ScrollGlideStepper(tuning: MomentumTuning(), phases: true, gestureOpen: true)
+        let launched = s.launch(vx: 0, vy: -2_000)
+        #expect(launched)
+        let steps = Self.run(&s)
+        #expect(!steps.contains { $0.phase == .began })
+        #expect(steps.first?.phase == .changed)
+        #expect(steps.filter { $0.phase == .ended }.count == 1 && steps.last?.phase == .ended)
+        #expect(steps.dropLast().allSatisfy { $0.vertical < 0 })
+    }
+
+    @Test func aGlideWithoutPhasesNeverSendsAny() {
+        var s = ScrollGlideStepper(tuning: MomentumTuning(), phases: false, gestureOpen: true)     // nothing to hand over without phases
+        let launched = s.launch(vx: 1_500, vy: 0)
+        #expect(launched)
+        let steps = Self.run(&s)
+        #expect(!steps.isEmpty && steps.allSatisfy { $0.phase == .none && $0.horizontal > 0 && $0.vertical == 0 })
+        var braked = ScrollGlideStepper(tuning: MomentumTuning(), phases: false, gestureOpen: false)
+        _ = braked.launch(vx: 0, vy: 1_000)
+        _ = braked.tick(dt: 0.01)
+        let end = braked.cancel()
+        #expect(end == nil)
+    }
+
+    @Test func brakingAnOpenGestureEndsItOnce() {
+        var s = ScrollGlideStepper(tuning: MomentumTuning(), phases: true, gestureOpen: true)
+        _ = s.launch(vx: 0, vy: 3_000)
+        _ = s.tick(dt: 1.0 / 120)
+        let end = s.cancel()
+        let second = s.cancel()
+        let after = s.tick(dt: 0.01)
+        #expect(end == ScrollGlideStepper.Step(horizontal: 0, vertical: 0, phase: .ended))
+        #expect(!s.isActive)
+        #expect(second == nil)
+        #expect(after.isEmpty)
+        // A glide braked before it ever moved, and was not handed a gesture, has nothing to close.
+        var fresh = ScrollGlideStepper(tuning: MomentumTuning(), phases: true, gestureOpen: false)
+        _ = fresh.launch(vx: 0, vy: 3_000)
+        let none = fresh.cancel()
+        #expect(none == nil)
+    }
+
+    @Test func aLaunchTooSlowToMatterStartsNothing() {
+        var s = ScrollGlideStepper(tuning: MomentumTuning(), phases: true, gestureOpen: true)
+        let slow = s.launch(vx: 0, vy: 1)
+        let nan = s.launch(vx: .nan, vy: 5_000)
+        #expect(!slow && !nan)
+        #expect(!s.isActive)
+    }
+
+    @Test func theGlideTravelsFurtherWithMoreGlide() {
+        func distance(_ glide: Double) -> Int {
+            var s = ScrollGlideStepper(tuning: MomentumTuning(glide: glide), phases: false, gestureOpen: false)
+            _ = s.launch(vx: 0, vy: 2_000)
+            return Self.run(&s).map(\.vertical).reduce(0, +)
+        }
+        #expect(distance(0.9) > distance(0.2) * 2)
+    }
 }

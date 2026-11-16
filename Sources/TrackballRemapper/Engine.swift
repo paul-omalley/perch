@@ -534,14 +534,26 @@ final class Engine {
     /// no screen edges to run into. The pointer is held still meanwhile by detaching
     /// it from the mouse (`refreshPointerFreeze`), so nothing integrates the movement
     /// and there is no drift or jump when scrolling ends.
-    func setScrollMode(_ on: Bool) {
+    ///
+    /// `mayGlide` is false when scroll mode is being torn down rather than released (a pause, a settings reset): no momentum glide
+    /// then.
+    func setScrollMode(_ on: Bool, mayGlide: Bool = true) {
         guard on != scrollModeActive else { return }
         scrollModeActive = on
         scrollConverter.reset()
         scrollCounts.clear()
         Log.info("scroll mode \(on ? "ON" : "OFF")")
         onFlash?(on ? "Scroll mode" : "Pointer mode")
-        if on { startScrollTimer() } else { endScrollGesture(); stopScrollTimer() }
+        if on {
+            MomentumService.scrollModeBegan(from: self)          // a glide from the last session ends
+            startScrollTimer()
+        } else {
+            // A momentum glide launched by the release takes over the open gesture and ends it; else the gesture ends here.
+            let handedOver = mayGlide && MomentumService.ballReleased(device: activeDevice, gestureOpen: scrollPhaseOpen && scrollSettings.smoothPhases,
+                                                                      phases: scrollSettings.smoothPhases, from: self)
+            if handedOver { scrollPhaseOpen = false } else { endScrollGesture() }
+            stopScrollTimer()
+        }
         refreshPointerFreeze()
     }
 
@@ -567,6 +579,7 @@ final class Engine {
                        phase: scrollPhaseOpen ? Engine.phaseChanged : Engine.phaseBegan)
             scrollPhaseOpen = true
             lastScrollOutput = now
+            MomentumService.ballScrolled(horizontal: out.horizontal, vertical: out.vertical, from: self)
         } else if scrollPhaseOpen, now - lastScrollOutput > 0.06 {
             endScrollGesture()   // the ball has stopped: close the gesture, as a trackpad would
         }
@@ -698,6 +711,7 @@ final class Engine {
         lastElecomMotion = now
         if mode == .run, enabled, gesture != nil { gestureMoved(dx: dx, dy: dy) }
         if mode == .run, enabled, scrollModeActive {
+            MomentumService.ballMovedInScrollMode(from: self)
             scrollCounts.add(dx: dx, dy: dy)
             return
         }
@@ -1322,7 +1336,7 @@ final class Engine {
         stopTimer()
         gate.reset()
         toggle.reset()
-        if scrollModeActive { setScrollMode(false) }
+        if scrollModeActive { setScrollMode(false, mayGlide: false) }
         motion.clear()
         activeTrigger = nil
         frozen = false
