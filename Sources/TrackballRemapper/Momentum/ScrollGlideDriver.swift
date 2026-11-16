@@ -194,7 +194,7 @@ final class ScrollGlideDriver: MomentumDriver {
         switch type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             if ScrollGlideRules.shouldBrakeOnButton(isOurs: ActionRunner.isOurs(event), isActive: true, stopOnClick: stopOnClick,
-                                                    sinceLaunch: MomentumClock.now() - launchedAt) { endMotion() }
+                                                    sinceLaunch: MomentumClock.now() - launchedAt, padGlide: padGlide) { endMotion() }
         case .scrollWheel:
             let nativeMomentum = event.getIntegerValueField(.scrollWheelEventScrollPhase) == 0
                 && event.getIntegerValueField(.scrollWheelEventMomentumPhase) != 0

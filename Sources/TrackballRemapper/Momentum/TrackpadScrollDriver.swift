@@ -15,9 +15,9 @@ import RemapperCore
 //     attribution never names the trackpad for scrolls (only a recognised gesture sets it), so the pad's contact frames are the
 //     attribution here, as the spec's wrong-device rule asks for cursor coast. A Magic Mouse is not read by the contact feed, so
 //     its phased scrolls are never the pad's. Anything else passes through untouched and macOS behaves as it always does.
-//   - When the gesture ends (`ended`, or the first native momentum event if that comes first) a glide is launched on the shared
-//     emitter (`ScrollGlideDriver.launch`, no device). Only if it actually started are that gesture's native momentum events
-//     dropped; a gesture too slow to glide keeps macOS's own momentum.
+//   - When the gesture's `ended` arrives a glide is launched on the shared emitter (`ScrollGlideDriver.launch`, no device). Only
+//     if it actually started are that gesture's native momentum events dropped; a gesture too slow to glide keeps macOS's own
+//     momentum, and so does one whose momentum began before its `ended` (rare; launching then would be braked by the late `ended`).
 //   - Brakes: any real scroll with a phase (a finger landing sends `mayBegin`) or any other real scroll (the emitter's own tap
 //     watch); a new finger contact on the pad (the contact feed, polled by the emitter's tick); a real button press when
 //     `stopOnClick`; pause, sleep and switching it off (the service).
@@ -140,8 +140,8 @@ final class TrackpadScrollDriver: MomentumDriver, @unchecked Sendable {
         let conditions = TrackpadScrollConditions(momentum: momentum.scroll, appDisabled: MomentumAppList.contains(frontmostApp(), in: momentum.disabledApps),
                                                   padAttributed: pad)
         switch tracker.handle(sample, conditions, now: now, wall: MomentumClock.wall()) {
-        case .pass(_, let declined):
-            // Braking on a real scroll is the emitter's own tap watch (it saw this event first).
+        case .pass(let declined):
+            // Braking a glide on a real scroll is the emitter's own tap watch (it saw this event first).
             if let declined, CursorCoastDriver.debug { Log.info("momentum: trackpad scroll left to macOS (\(declined.rawValue))") }
             return false
         case .swallow:
@@ -149,15 +149,14 @@ final class TrackpadScrollDriver: MomentumDriver, @unchecked Sendable {
                 Log.info("momentum: dropped \(tracker.swallowed) native momentum events")
             }
             return true
-        case .launch(let v, let swallowThis):
+        case .launch(let v):
             let started = launch(v)
             tracker.launchResult(started: started, at: now)
             if CursorCoastDriver.debug {
-                Log.info(started ? String(format: "momentum: trackpad glide launched at %.0f, %.0f px/s (%.0f)%@", v.vx, v.vy, v.speed,
-                                          swallowThis ? ", on the first momentum event" : "")
+                Log.info(started ? String(format: "momentum: trackpad glide launched at %.0f, %.0f px/s (%.0f)", v.vx, v.vy, v.speed)
                                  : "momentum: trackpad scroll left to macOS (\(TrackpadScrollDecline.emitterDeclined.rawValue))")
             }
-            return started && swallowThis
+            return false                            // the `ended` itself always goes through
         }
     }
 

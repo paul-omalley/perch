@@ -122,9 +122,11 @@ public enum ScrollGlideRules {
     }
 
     /// Whether a button press ends the glide: only a real press (never Perch's own), only while it glides, only if the setting
-    /// says so, and not the press that is merely the other half of the launch (`sinceLaunch` seconds).
-    public static func shouldBrakeOnButton(isOurs: Bool, isActive: Bool, stopOnClick: Bool, sinceLaunch: Double) -> Bool {
-        !isOurs && isActive && stopOnClick && sinceLaunch >= buttonGrace
+    /// says so, and not the press that is merely the other half of a ball launch (`sinceLaunch` seconds). A pad glide
+    /// (`padGlide`) has no such press, so the grace does not apply to it.
+    public static func shouldBrakeOnButton(isOurs: Bool, isActive: Bool, stopOnClick: Bool, sinceLaunch: Double,
+                                           padGlide: Bool = false) -> Bool {
+        !isOurs && isActive && stopOnClick && (padGlide || sinceLaunch >= buttonGrace)
     }
 
     /// Whether a scroll event ends the glide: any real one (a wheel click, the trackpad), whatever the click setting says. Perch's

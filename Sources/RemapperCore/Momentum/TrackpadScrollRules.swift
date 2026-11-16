@@ -138,6 +138,7 @@ public enum TrackpadScrollDecline: String, Error, Equatable, Sendable {
     case tooSlow = "too slow"
     case tooFast = "too fast to be real"
     case emitterDeclined = "the glide would not start"
+    case momentumFirst = "macOS momentum began before the gesture ended"
 }
 
 /// Follows one trackpad scroll gesture after another, and says what to do with each scroll event: let it through, launch a glide,
@@ -146,18 +147,21 @@ public enum TrackpadScrollDecline: String, Error, Equatable, Sendable {
 /// - A gesture starts with `began` (or a `changed` whose `began` was missed). Each event of it is a release-velocity sample, and
 ///   each is checked: a gesture is only eligible while every one of its events is a continuous scroll attributed to the pad, with
 ///   momentum on and the app not excluded.
-/// - It ends with `ended`, or with the first native momentum event if `ended` never came: the decision is made on whichever comes
-///   first, once. A launch is asked for there; the driver says whether the glide really started (`launchResult`), and only then
-///   are the gesture's native momentum events dropped. A decline lets them through untouched.
-/// - Every real scroll event with a phase (a finger landing, `mayBegin`, included), and any other real scroll, brakes a glide.
+/// - Only `ended` launches. The driver says whether the glide really started (`launchResult`), and only then are the gesture's
+///   native momentum events dropped; a decline lets them through untouched.
+/// - A native momentum `begin` that arrives before the gesture's `ended` leaves that gesture to macOS: its momentum goes through
+///   and the late `ended` launches nothing. (Launching there would be braked by that late `ended` while its momentum was still
+///   being dropped, so the page would stop dead.) A stray momentum `continue` or `end` mid-gesture changes nothing.
+/// - This only decides launching and dropping. Braking a running glide is the emitter's (`ScrollGlideRules.shouldBrakeOnWheel`),
+///   the single source of truth for it: any real scroll except native momentum while a pad glide runs. The tracker applies the
+///   same rule to stop dropping, so a scroll that brakes the glide never leaves its momentum dropped with nothing replacing it.
+///   (A glide that runs out, or one a click or a landing finger stopped, keeps its momentum dropped: the page was meant to stop.)
 public struct TrackpadScrollTracker: Sendable {
     public enum Decision: Equatable, Sendable {
-        /// Let the event through. `brake`: any glide should stop (a real scroll arrived). `declined`: the gesture ended here and did
-        /// not glide, and why (for the log).
-        case pass(brake: Bool, declined: TrackpadScrollDecline?)
-        /// Launch a glide at this velocity, then report back with `launchResult`. `swallowThis`: the event is the first native
-        /// momentum event, so it is dropped if (and only if) the glide started.
-        case launch(TrackpadScrollVelocity, swallowThis: Bool)
+        /// Let the event through. `declined`: the gesture ended here, or was left to macOS here, and why (for the log).
+        case pass(declined: TrackpadScrollDecline?)
+        /// Launch a glide at this velocity, then report back with `launchResult`. The event itself (an `ended`) goes through.
+        case launch(TrackpadScrollVelocity)
         /// Drop the event: a native momentum event of the gesture Perch is gliding for.
         case swallow
     }
@@ -169,9 +173,8 @@ public struct TrackpadScrollTracker: Sendable {
         /// A glide launched for the gesture: its native momentum is dropped until it ends or goes quiet. `last` is when the last
         /// event of the gesture arrived.
         case gliding(last: Double)
-        /// The decision has been asked for and the driver has not yet said whether the glide started. `swallowThis`: the deciding
-        /// event was the first native momentum event, dropped if the glide started.
-        case launching(swallowThis: Bool)
+        /// The decision has been asked for and the driver has not yet said whether the glide started.
+        case launching
     }
 
     private var state: State = .idle
@@ -194,24 +197,26 @@ public struct TrackpadScrollTracker: Sendable {
     /// One scroll event. `now` and `wall` are a monotonic clock that freezes in sleep and the wall clock (the sleep check).
     public mutating func handle(_ s: TrackpadScrollSample, _ c: TrackpadScrollConditions, now: Double, wall: Double) -> Decision {
         // Perch's own scrolls (this glide's among them) are never measured, counted or dropped.
-        if s.isOurs { return .pass(brake: false, declined: nil) }
+        if s.isOurs { return .pass(declined: nil) }
         // A decision asked for and never answered counts as a decline.
         if case .launching = state { state = .idle }
         // The momentum of a gesture that went quiet without its end is over: nothing more is dropped.
         if case .gliding(let last) = state, now - last > TrackpadScrollRules.momentumGap { state = .idle }
+        // An event that brakes the glide (the emitter's own rule, so the two always agree) also stops the dropping: nothing is
+        // dropped once a real scroll has stopped the glide that replaced it.
+        if case .gliding = state, ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: true,
+                                                                      isNativeMomentum: s.scrollPhase == 0 && s.momentumPhase != 0,
+                                                                      padGlide: true) { state = .idle }
 
         if s.scrollPhase != 0 { return phaseEvent(s, c, now: now, wall: wall) }
-        if s.momentumPhase != 0 { return momentumEvent(s, c, now: now) }
-        // A plain scroll (a wheel, say): it brakes, and leaves the gesture alone.
-        return .pass(brake: true, declined: nil)
+        if s.momentumPhase != 0 { return momentumEvent(s, now: now) }
+        return .pass(declined: nil)                 // a plain scroll (a wheel, say) leaves the gesture alone
     }
 
-    /// The driver's answer to `.launch`: whether the glide really started. Only a started glide drops native momentum (the
-    /// deciding event among them, when it was one).
+    /// The driver's answer to `.launch`: whether the glide really started. Only a started glide drops native momentum.
     public mutating func launchResult(started: Bool, at now: Double) {
-        guard case .launching(let swallowThis) = state else { return }
+        guard case .launching = state else { return }
         state = started ? .gliding(last: now) : .idle
-        if started && swallowThis { swallowed += 1 }
     }
 
     // MARK: Private
@@ -219,41 +224,42 @@ public struct TrackpadScrollTracker: Sendable {
     private mutating func phaseEvent(_ s: TrackpadScrollSample, _ c: TrackpadScrollConditions, now: Double, wall: Double) -> Decision {
         switch s.scrollPhase {
         case TrackpadScrollPhase.mayBegin:
-            // A finger landed: brake. A gesture may follow; whatever was being dropped stays dropped until it does.
-            return .pass(brake: true, declined: nil)
+            // A finger landed (the emitter brakes, and the dropping has stopped above). A gesture may follow.
+            return .pass(declined: nil)
         case TrackpadScrollPhase.began:
             startGesture(c, s)
             sample(s, now: now, wall: wall)
-            return .pass(brake: true, declined: nil)
+            return .pass(declined: nil)
         case TrackpadScrollPhase.changed:
             if case .gesture = state { note(c, s) } else { startGesture(c, s) }    // its `began` was missed
             sample(s, now: now, wall: wall)
-            return .pass(brake: true, declined: nil)
+            return .pass(declined: nil)
         case TrackpadScrollPhase.ended:
-            guard case .gesture = state else { return .pass(brake: true, declined: nil) }
+            guard case .gesture = state else { return .pass(declined: nil) }
             note(c, s)
-            return decide(c, now: now, swallowThis: false)
+            return decide(c, now: now)
         default:
             // Cancelled, or a value this does not know: the gesture is over and nothing glides.
             state = .idle
             release.reset()
-            return .pass(brake: true, declined: nil)
+            return .pass(declined: nil)
         }
     }
 
-    private mutating func momentumEvent(_ s: TrackpadScrollSample, _ c: TrackpadScrollConditions, now: Double) -> Decision {
+    private mutating func momentumEvent(_ s: TrackpadScrollSample, now: Double) -> Decision {
         switch state {
         case .gliding:
             swallowed += 1
             state = s.momentumPhase == TrackpadMomentumPhase.end ? .idle : .gliding(last: now)
             return .swallow
-        case .gesture:
-            // The momentum began before (or without) an `ended`: decide on this one.
-            note(c, s)
-            return decide(c, now: now, swallowThis: true)
+        case .gesture(let ineligible):
+            // Only a `begin` belongs to this gesture: its momentum started before its `ended`, so the gesture is macOS's.
+            guard s.momentumPhase == TrackpadMomentumPhase.begin else { return .pass(declined: nil) }
+            state = .idle
+            release.reset()
+            return .pass(declined: ineligible ?? .momentumFirst)
         case .idle, .launching:
-            // Momentum of a gesture that did not glide (or one never seen): native behaviour, and it does not brake (it is not a hand).
-            return .pass(brake: false, declined: nil)
+            return .pass(declined: nil)             // momentum of a gesture that did not glide, or one never seen
         }
     }
 
@@ -280,21 +286,21 @@ public struct TrackpadScrollTracker: Sendable {
         release.add(horizontal: s.horizontal, vertical: s.vertical, at: now, wall: wall)
     }
 
-    private mutating func decide(_ c: TrackpadScrollConditions, now: Double, swallowThis: Bool) -> Decision {
-        guard case .gesture(let ineligible) = state else { return .pass(brake: true, declined: nil) }
+    private mutating func decide(_ c: TrackpadScrollConditions, now: Double) -> Decision {
+        guard case .gesture(let ineligible) = state else { return .pass(declined: nil) }
         let velocity = release.release(now: now)
         release.reset()
         if let ineligible {
             state = .idle
-            return .pass(brake: !swallowThis, declined: ineligible)
+            return .pass(declined: ineligible)
         }
         switch TrackpadScrollRules.launch(velocity, momentum: c.momentum) {
         case .success(let v):
-            state = .launching(swallowThis: swallowThis)
-            return .launch(v, swallowThis: swallowThis)
+            state = .launching
+            return .launch(v)
         case .failure(let reason):
             state = .idle
-            return .pass(brake: !swallowThis, declined: reason)
+            return .pass(declined: reason)
         }
     }
 }
