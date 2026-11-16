@@ -47,4 +47,153 @@ import Foundation
         #expect(s.cursor.enabled == false && s.scroll.enabled == false)
         #expect(s.disabledApps.isEmpty)
     }
+
+    // MARK: Release-velocity estimator
+
+    /// Evenly spaced samples: `count` of them `step` seconds apart, moving (`stepX`, `stepY`) per sample.
+    private func samples(count: Int, from t0: Double = 0, step: Double = 0.01, x0: Double = 0, y0: Double = 0,
+                         stepX: Double, stepY: Double = 0, pinned: Bool = false,
+                         fingers: (Int) -> Bool = { _ in true }) -> [MotionSample] {
+        (0..<count).map { i in
+            MotionSample(x: pinned ? x0 : x0 + stepX * Double(i), y: pinned ? y0 : y0 + stepY * Double(i),
+                         dx: stepX, dy: stepY, time: t0 + step * Double(i), fingersDown: fingers(i))
+        }
+    }
+
+    @Test func steadyFlickGivesReleaseSpeed() throws {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 12, stepX: 100) { e.add(s) }       // 100 px per 10 ms
+        let v = try #require(e.release(now: 0.11))
+        #expect(abs(v.vx - 10_000) <= 500)
+        #expect(abs(v.vy) < 1e-6)
+        #expect(v.touched && !v.captured)
+        #expect(abs(v.age) < 0.001)
+    }
+
+    @Test func fastStartSlowEndUsesRecentMotion() throws {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 10, stepX: 100) { e.add(s) }        // fast: 10000 px/s up to x = 900 at t = 0.09
+        for s in samples(count: 12, from: 0.10, x0: 905, stepX: 5) { e.add(s) }   // then slow: 500 px/s
+        let v = try #require(e.release(now: 0.21))
+        #expect(v.vx > 400 && v.vx < 700)
+    }
+
+    @Test func stalePauseReportsLargeAge() throws {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 6, stepX: 100) { e.add(s) }         // newest sample at t = 0.05
+        let v = try #require(e.release(now: 0.30))
+        #expect(abs(v.age - 0.25) < 1e-9)
+        #expect(v.age > 0.08)                                       // beyond Coast's stale-sample cut-off
+    }
+
+    @Test func mixedContactMajorityVote() throws {
+        func touched(down: Int) throws -> Bool {
+            var e = ReleaseVelocityEstimator()
+            for s in samples(count: 6, stepX: 10, fingers: { $0 < down }) { e.add(s) }   // all six inside the window
+            return try #require(e.release(now: 0.06)).touched
+        }
+        #expect(try touched(down: 4))       // 4 of 6 under contact
+        #expect(try touched(down: 3))       // an exact tie counts as touched, as in Coast
+        #expect(try touched(down: 2) == false)
+        #expect(try touched(down: 0) == false)
+    }
+
+    @Test func pinnedPositionWithMovingDeltasIsCaptured() throws {
+        var e = ReleaseVelocityEstimator()
+        // An app has grabbed the mouse: the position never moves but the deltas keep reporting motion.
+        for s in samples(count: 12, x0: 500, y0: 300, stepX: 40, stepY: -20, pinned: true) { e.add(s) }
+        let v = try #require(e.release(now: 0.11))
+        #expect(v.captured)
+        #expect(abs(v.vx - 4_000) <= 300)
+        #expect(abs(v.vy + 2_000) <= 200)
+    }
+
+    @Test func positionAgreeingWithDeltasIsNotCaptured() throws {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 12, stepX: 40, stepY: -20) { e.add(s) }
+        let v = try #require(e.release(now: 0.11))
+        #expect(!v.captured)
+        #expect(abs(v.vx - 4_000) <= 300)
+    }
+
+    @Test func tinyDeltaMotionIsNeverCaptured() throws {
+        var e = ReleaseVelocityEstimator()
+        // Deltas under 120 px/s (Coast's 1 px per frame at 120 Hz) are noise, not a grabbed mouse.
+        for s in samples(count: 12, x0: 500, y0: 300, stepX: 0.5, pinned: true) { e.add(s) }
+        let v = try #require(e.release(now: 0.11))
+        #expect(!v.captured)
+        #expect(abs(v.vx) < 1e-9)
+    }
+
+    @Test func batchedEventsCannotInflateSpeed() throws {
+        var e = ReleaseVelocityEstimator()
+        // Event timestamps say 100 px in 10 ms, but the samples were all processed within 2 ms of each other.
+        // The larger of the two elapsed times is used, so the speed follows the event clock here.
+        for i in 0..<6 {
+            e.add(MotionSample(x: 100 * Double(i), y: 0, dx: 100, dy: 0, time: 0.01 * Double(i),
+                               fingersDown: true, processedTime: 0.0004 * Double(i)))
+        }
+        let v = try #require(e.release(now: 0.002))
+        #expect(abs(v.vx - 10_000) <= 500)
+        // And the other way round: event stamps bunched up, processing spread out.
+        var f = ReleaseVelocityEstimator()
+        for i in 0..<6 {
+            f.add(MotionSample(x: 100 * Double(i), y: 0, dx: 100, dy: 0, time: 0.0004 * Double(i),
+                               fingersDown: true, processedTime: 0.01 * Double(i)))
+        }
+        let w = try #require(f.release(now: 0.05))
+        #expect(abs(w.vx - 10_000) <= 500)
+    }
+
+    @Test func gapClearsBuffer() {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 6, stepX: 100) { e.add(s) }
+        #expect(e.release(now: 0.06) != nil)
+        e.noteGap(wallDelta: 5, monotonicDelta: 0.1)               // a 5 s wall jump against 0.1 s monotonic: a sleep
+        #expect(e.release(now: 0.06) == nil)
+    }
+
+    @Test func gapClearsBufferAfterSleep() {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 6, stepX: 100) { e.add(s) }
+        e.noteGap(wallDelta: 30, monotonicDelta: 0.01)
+        #expect(e.release(now: 0.06) == nil)
+    }
+
+    @Test func agreeingClocksKeepTheBuffer() {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 6, stepX: 100) { e.add(s) }
+        e.noteGap(wallDelta: 0.5, monotonicDelta: 0.01)            // difference 0.49: not past the 0.5 s threshold
+        e.noteGap(wallDelta: 3, monotonicDelta: 2.6)               // a long but honest pause is not a sleep
+        #expect(e.release(now: 0.06) != nil)
+    }
+
+    @Test func resetClears() {
+        var e = ReleaseVelocityEstimator()
+        for s in samples(count: 6, stepX: 100) { e.add(s) }
+        e.reset()
+        #expect(e.release(now: 0.06) == nil)
+        for s in samples(count: 3, from: 1, stepX: 100) { e.add(s) }   // and it keeps working afterwards
+        #expect(e.release(now: 1.03) != nil)
+    }
+
+    @Test func singleSampleIsNil() {
+        var e = ReleaseVelocityEstimator()
+        #expect(e.release(now: 0) == nil)
+        e.add(MotionSample(x: 0, y: 0, dx: 1, dy: 0, time: 0, fingersDown: true))
+        #expect(e.release(now: 0.01) == nil)
+    }
+
+    @Test func historyIsCappedAndTwoSamplesStillWorkOutsideTheWindow() throws {
+        var e = ReleaseVelocityEstimator(window: 0.08, historyLength: 4)
+        for s in samples(count: 40, stepX: 100) { e.add(s) }       // only the newest four are kept
+        let v = try #require(e.release(now: 0.40))
+        #expect(abs(v.vx - 10_000) <= 500)
+        // Two samples further apart than the window: the newest pair is used rather than nothing.
+        var g = ReleaseVelocityEstimator()
+        g.add(MotionSample(x: 0, y: 0, dx: 0, dy: 0, time: 0, fingersDown: true))
+        g.add(MotionSample(x: 100, y: 0, dx: 100, dy: 0, time: 0.5, fingersDown: true))
+        let w = try #require(g.release(now: 0.5))
+        #expect(abs(w.vx - 200) < 1e-6)
+    }
 }
