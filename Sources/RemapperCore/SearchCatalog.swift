@@ -121,6 +121,7 @@ public enum SearchCatalog {
         setting("pointer.slow", "Slow pointer speed", "cursorarrow.motionlines", .page("pointer"), [shared, "Pointer Speed"], ["dpi", "cpi", "sensitivity", "sniper", "precision", "pointer speed"]),
         setting("wheel.direction", "Wheel direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["natural", "reverse", "invert", "scroll direction", "traditional"]),
         setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling"], ["glide", "inertia", "acceleration"]),
+        setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Inertia scrolling"], ["momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick"], anchor: "wheel.smooth"),
         setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["trackball scroll", "scroll mode", "speed"]),
         setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", .page("wheel"), [shared, "Wheel & Scrolling", "Scroll mode"], ["reverse", "vertical", "natural"]),
         setting("automation.allow", "Allow automation", "bolt.horizontal", .page("automation"), [shared, "Automation"], ["control server", "stream deck", "shortcuts", "perch tool"]),
@@ -145,6 +146,9 @@ public enum SearchCatalog {
         // Typing Test
         setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [shared, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),
         // A device's own settings
+        // TEMPORARY anchors: the momentum rows are not on their pages yet, so these point at "wheel.smooth", a row that exists (a missing anchor only
+        // means the page opens without scrolling). The Momentum UI work swaps both for their own ids ("momentum.scroll", "momentum.cursor").
+        setting("momentum.cursor", "Cursor coast", "hand.tap", .device("trackpad", page: "trackpad"), [devices, "Trackpad", "Coast"], ["momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick"], anchor: "wheel.smooth"),
         setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages"]),
         setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", .hub("devices"), [devices, "a mouse's Buttons page"], ["per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "all apps"]),
         setting("device.firmware", "Keyboard firmware", "cpu", .hub("devices"), [devices, "a keyboard's Firmware page"], ["firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial"]),

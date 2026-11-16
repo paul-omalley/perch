@@ -816,4 +816,87 @@ import Foundation
         #expect(fw.isActive == false)
         #expect(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) == nil)
     }
+
+    // MARK: Settings table (CLI and API v2)
+
+    @Test func momentumKeysAreInTheSettingsTable() throws {
+        let registry = SettingsRegistry.standard
+        let d = MomentumSettings()
+        // Every key, with what the model holds for it at its defaults.
+        let scroll: [(String, JSONValue)] = [
+            ("scroll.enabled", .bool(d.scroll.enabled)), ("scroll.preset", .string(d.scroll.tuning.preset.rawValue)),
+            ("scroll.glide", .number(d.scroll.tuning.glide)), ("scroll.firmness", .number(d.scroll.tuning.firmness)), ("scroll.sensitivity", .number(d.scroll.tuning.sensitivity)),
+            ("scroll.keepGlidingAfterBallRelease", .bool(d.scroll.keepGlidingAfterBallRelease)), ("scroll.stopOnClick", .bool(d.scroll.stopOnClick)),
+        ]
+        let cursor: [(String, JSONValue)] = [
+            ("cursor.enabled", .bool(d.cursor.enabled)), ("cursor.preset", .string(d.cursor.tuning.preset.rawValue)),
+            ("cursor.glide", .number(d.cursor.tuning.glide)), ("cursor.firmness", .number(d.cursor.tuning.firmness)), ("cursor.sensitivity", .number(d.cursor.tuning.sensitivity)),
+            ("cursor.edge", .string(d.cursor.edge.rawValue)), ("cursor.stopOnKey", .bool(d.cursor.stopOnKey)),
+        ]
+        let keys = [("device.momentum", scroll + cursor + [("disabledApps", .array([]))]), ("sharedWheel.momentum", scroll + [("disabledApps", .array([]))])]
+        var seen = 0
+        for (prefix, fields) in keys {
+            for (field, expected) in fields {
+                let key = "\(prefix).\(field)"
+                let desc = try #require(registry.find(key), "\(key) is not in the settings table")
+                #expect(desc.platforms == ["mac"], "\(key)")
+                #expect(desc.tier == .safe, "\(key)")
+                #expect(ConfigSettings.same(desc.defaultValue, expected), "\(key): table default \(desc.defaultValue.jsonText), model default \(expected.jsonText)")
+                if field.hasSuffix("glide") || field.hasSuffix("firmness") || field.hasSuffix("sensitivity") {
+                    #expect(desc.type == .number && desc.min == 0 && desc.max == 1, "\(key) is a 0 to 1 slider")
+                }
+                if field.hasSuffix("preset") { #expect(Set(desc.enumNames) == Set(MomentumPreset.allCases.map(\.rawValue)), "\(key)") }
+                if field == "cursor.edge" { #expect(Set(desc.enumNames) == ["slide", "bounce"], "\(key)") }
+                if field == "disabledApps" { #expect(desc.type == .list && desc.itemType == .string, "\(key)") }
+                seen += 1
+            }
+        }
+        #expect(seen == 15 + 8, "device carries 15 keys and the shared wheel default 8")
+        // The shared wheel default is for the wheel and the ball: cursor coast is the trackpad's own.
+        #expect(registry.find("sharedWheel.momentum.cursor.enabled") == nil)
+    }
+
+    @Test func momentumKeysReadAndWriteThroughTheConfig() throws {
+        let registry = SettingsRegistry.standard
+        func change(_ key: String, _ value: JSONValue, device: String? = nil, in config: inout AppConfig) throws {
+            let desc = try #require(registry.find(key))
+            guard case .success(let checked) = SettingValidation.check(desc, value) else { Issue.record("\(key): \(value.jsonText) is not allowed"); return }
+            let applied = try ConfigSettings.apply([(desc, SettingRef(key, device: device), checked)], to: &config)
+            #expect(ConfigSettings.same(applied[0].value, checked), "\(key) read back \(applied[0].value.jsonText)")
+        }
+        // A trackpad's own cursor coast: the slider lands in the tuning, and the rest of the group keeps its defaults.
+        var config = AppConfig.default
+        try change("device.momentum.cursor.enabled", true, device: "trackpad", in: &config)
+        try change("device.momentum.cursor.glide", 0.8, device: "trackpad", in: &config)
+        try change("device.momentum.cursor.edge", "bounce", device: "trackpad", in: &config)
+        try change("device.momentum.cursor.preset", "silky", device: "trackpad", in: &config)
+        var expected = MomentumSettings()
+        expected.cursor.enabled = true; expected.cursor.tuning.glide = 0.8; expected.cursor.edge = .bounce; expected.cursor.tuning.preset = .silky
+        #expect(config.deviceSettings["trackpad"]?.momentum == expected)
+        // The shared wheel default.
+        try change("sharedWheel.momentum.scroll.enabled", true, in: &config)
+        try change("sharedWheel.momentum.scroll.sensitivity", 0.25, in: &config)
+        try change("sharedWheel.momentum.disabledApps", ["com.apple.Terminal"], in: &config)
+        var shared = MomentumSettings()
+        shared.scroll.enabled = true; shared.scroll.tuning.sensitivity = 0.25; shared.disabledApps = ["com.apple.Terminal"]
+        #expect(config.sharedWheel.momentum == shared)
+        // Out of range is refused before it gets near the config.
+        let glide = try #require(registry.find("device.momentum.scroll.glide"))
+        if case .success = SettingValidation.check(glide, 1.5) { Issue.record("a glide of 1.5 was accepted") }
+        // And the changed keys name what moved.
+        #expect(ConfigSettings.changedKeys(old: .default, new: config).contains("device.momentum.cursor.glide"))
+        #expect(ConfigSettings.changedKeys(old: .default, new: config).contains("sharedWheel.momentum.scroll.enabled"))
+    }
+
+    @Test func searchFindsMomentumByItsOtherNames() {
+        let index = SearchCatalog.all
+        for word in ["inertia", "coast", "flywheel", "glide", "trackball"] {
+            let ids = SearchEngine.search(word, in: index, recents: [], limit: 30).map(\.entry.id)
+            #expect(ids.contains("setting:momentum.cursor"), "\(word) does not find Cursor coast")
+            #expect(ids.contains("setting:momentum.scroll"), "\(word) does not find Inertia scrolling")
+        }
+        let cursor = SearchCatalog.settings.first { $0.id == "setting:momentum.cursor" }
+        #expect(cursor?.destination == .device("trackpad", page: "trackpad"))
+        #expect(SearchCatalog.settings.first { $0.id == "setting:momentum.scroll" }?.destination == .page("wheel"))
+    }
 }

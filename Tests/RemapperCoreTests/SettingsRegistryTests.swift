@@ -87,6 +87,8 @@ final class SettingsRegistryTests: XCTestCase {
         for child in Mirror(reflecting: value).children {
             guard let label = child.label else { continue }
             let key = prefix + "." + label
+            // Momentum's sliders sit in `tuning` in the model, but their keys are flat (device.momentum.cursor.glide).
+            if label == "tuning", let tuning = child.value as? MomentumTuning { leaves(tuning, prefix: prefix, nested: nested, into: &out); continue }
             if let inner = nested[key] { leaves(inner, prefix: key, nested: nested, into: &out) } else { out.insert(key) }
         }
     }
@@ -97,7 +99,9 @@ final class SettingsRegistryTests: XCTestCase {
         ("mirror", MirrorSettings()), ("pointerTools", PointerToolsSettings()), ("windowTools", WindowToolsSettings()), ("zoomTools", ZoomToolsSettings()),
         ("home", HomeSettings()), ("device", DeviceSettings()),
     ]
-    static let nested: [String: Any] = ["sharedWheel.smoothScroll": SmoothScrollSettings(), "device.smoothScroll": SmoothScrollSettings(), "device.trackpad": TrackpadGestureSettings()]
+    static let nested: [String: Any] = ["sharedWheel.smoothScroll": SmoothScrollSettings(), "device.smoothScroll": SmoothScrollSettings(), "device.trackpad": TrackpadGestureSettings(),
+                                  "device.momentum": MomentumSettings(), "device.momentum.cursor": CursorMomentum(), "device.momentum.scroll": ScrollMomentum(),
+                                  "sharedWheel.momentum": MomentumSettings(), "sharedWheel.momentum.cursor": CursorMomentum(), "sharedWheel.momentum.scroll": ScrollMomentum()]
 
     func testEveryFieldOfTheModelHasADescriptorOrAReason() {
         var model = Set<String>()
@@ -139,7 +143,7 @@ final class SettingsRegistryTests: XCTestCase {
         var cur: JSONValue? = base
         let path = ConfigSettings.path(d)
         for (i, p) in path.enumerated() {
-            if cur?[p] == nil, i < path.count - 1, p == "smoothScroll" || p == "trackpad" { cur = ConfigSettings.nestedDefault(p) } else { cur = cur?[p] }
+            if cur?[p] == nil, i < path.count - 1, p == "smoothScroll" || p == "trackpad" || p == "momentum" { cur = ConfigSettings.nestedDefault(p) } else { cur = cur?[p] }
         }
         var v = cur ?? .null
         if d.type == .color, let c = SettingValidation.Colour(json: v) { v = .string(c.hex) }

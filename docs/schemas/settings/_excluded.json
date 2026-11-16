@@ -7,6 +7,7 @@
   { "path": "deviceSettings", "reason": "The container of the device.* keys: reach a value with ?device=<id>." },
   { "path": "deviceOverrides", "reason": "A mouse's own copy of gate, effects, pointerSpeed and scroll: reach a value with ?device=<id> on those keys." },
   { "path": "keepAwake.schedules", "reason": "Keep Awake schedules are a list of objects with their own commands (perch keep-awake schedule ...)." },
+  { "path": "sharedWheel.momentum.cursor", "reason": "Cursor coast belongs to the trackpad, so the shared wheel default carries inertia scrolling only (sharedWheel.momentum.scroll.*)." },
   { "path": "home.quickActions", "reason": "Home quick actions are an ordered list of ids with their own commands (perch home ...)." },
   { "path": "computer.welcomeShown", "reason": "Whether the Welcome window has been dismissed. State, not a preference." },
   { "path": "computer.searchRecents", "reason": "What Search was used to open lately. State, not a preference." },

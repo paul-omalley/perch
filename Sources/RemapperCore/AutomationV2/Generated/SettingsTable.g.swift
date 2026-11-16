@@ -1421,6 +1421,153 @@ public enum SettingsTableData {
  },
  {
   "default": false,
+  "description": "Scrolling keeps gliding after a fast spin of the wheel, a roll of the trackball in scroll mode, or a flick on the trackpad. Off until switched on.",
+  "key": "sharedWheel.momentum.scroll.enabled",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Inertia scrolling",
+  "type": "bool"
+ },
+ {
+  "default": "custom",
+  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "enum": [
+   {
+    "value": "off"
+   },
+   {
+    "value": "lightBall"
+   },
+   {
+    "value": "heavyBall"
+   },
+   {
+    "value": "silky"
+   },
+   {
+    "value": "custom"
+   }
+  ],
+  "key": "sharedWheel.momentum.scroll.preset",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Inertia scrolling preset",
+  "type": "enum"
+ },
+ {
+  "default": 0.6,
+  "description": "How long scrolling keeps going after the spin or flick: 0 is no glide at all, 1 is the longest.",
+  "key": "sharedWheel.momentum.scroll.glide",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide",
+  "type": "number"
+ },
+ {
+  "default": 0.5,
+  "description": "How the scroll glide ends: 0 is a lazy tail that fades slowly, 1 is a firm stop that settles quickly.",
+  "key": "sharedWheel.momentum.scroll.firmness",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide firmness",
+  "type": "number"
+ },
+ {
+  "default": 0.7,
+  "description": "How readily a spin or flick starts a scroll glide: 0 needs a hard one, 1 starts from a gentle one.",
+  "key": "sharedWheel.momentum.scroll.sensitivity",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide sensitivity",
+  "type": "number"
+ },
+ {
+  "default": true,
+  "description": "Trackball scroll mode: when the scroll button is let go, the page keeps gliding.",
+  "key": "sharedWheel.momentum.scroll.keepGlidingAfterBallRelease",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Keep gliding after the ball scroll button is let go",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "A click ends a scroll glide. A wheel tick, a ball movement or a new finger on the trackpad always does, whatever this says.",
+  "key": "sharedWheel.momentum.scroll.stopOnClick",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Stop the scroll glide on a click",
+  "type": "bool"
+ },
+ {
+  "default": [],
+  "description": "Bundle ids of the apps where neither cursor coast nor inertia scrolling runs, for example com.apple.Terminal.",
+  "itemType": "string",
+  "key": "sharedWheel.momentum.disabledApps",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "sharedWheel",
+  "tier": "safe",
+  "title": "Apps where momentum stays out of the way",
+  "type": "list"
+ },
+ {
+  "default": false,
   "description": "Watches the keys, then shows and plays them as the two switches below say.",
   "key": "keystrokes.enabled",
   "platforms": [
@@ -4416,6 +4563,292 @@ public enum SettingsTableData {
   "tier": "safe",
   "title": "Swipe straightness",
   "type": "number"
+ },
+ {
+  "default": false,
+  "description": "After a flick on the trackpad, the pointer keeps gliding like a trackball rolling on. Off until switched on.",
+  "key": "device.momentum.cursor.enabled",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Cursor coast",
+  "type": "bool"
+ },
+ {
+  "default": "custom",
+  "description": "A named starting point for the cursor coast sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "enum": [
+   {
+    "value": "off"
+   },
+   {
+    "value": "lightBall"
+   },
+   {
+    "value": "heavyBall"
+   },
+   {
+    "value": "silky"
+   },
+   {
+    "value": "custom"
+   }
+  ],
+  "key": "device.momentum.cursor.preset",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Cursor coast preset",
+  "type": "enum"
+ },
+ {
+  "default": 0.6,
+  "description": "How long the pointer keeps going after a flick: 0 is no glide at all, 1 is the longest.",
+  "key": "device.momentum.cursor.glide",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Cursor glide",
+  "type": "number"
+ },
+ {
+  "default": 0.5,
+  "description": "How the cursor glide ends: 0 is a lazy tail that fades slowly, 1 is a firm stop that settles quickly.",
+  "key": "device.momentum.cursor.firmness",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Cursor glide firmness",
+  "type": "number"
+ },
+ {
+  "default": 0.7,
+  "description": "How readily a flick starts a cursor glide: 0 needs a hard flick, 1 starts from a gentle one.",
+  "key": "device.momentum.cursor.sensitivity",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Cursor coast sensitivity",
+  "type": "number"
+ },
+ {
+  "default": "slide",
+  "description": "What a cursor glide does at the edge of the displays: slide along the edge, or bounce back.",
+  "enum": [
+   {
+    "value": "slide"
+   },
+   {
+    "value": "bounce"
+   }
+  ],
+  "key": "device.momentum.cursor.edge",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Cursor glide at the screen edge",
+  "type": "enum"
+ },
+ {
+  "default": true,
+  "description": "A key press ends a cursor glide. A new finger on the trackpad always does, whatever this says.",
+  "key": "device.momentum.cursor.stopOnKey",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Stop the cursor glide on a key press",
+  "type": "bool"
+ },
+ {
+  "default": false,
+  "description": "Scrolling keeps gliding after a fast spin of the wheel, a roll of the trackball in scroll mode, or a flick on the trackpad. Off until switched on.",
+  "key": "device.momentum.scroll.enabled",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Inertia scrolling",
+  "type": "bool"
+ },
+ {
+  "default": "custom",
+  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "enum": [
+   {
+    "value": "off"
+   },
+   {
+    "value": "lightBall"
+   },
+   {
+    "value": "heavyBall"
+   },
+   {
+    "value": "silky"
+   },
+   {
+    "value": "custom"
+   }
+  ],
+  "key": "device.momentum.scroll.preset",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Inertia scrolling preset",
+  "type": "enum"
+ },
+ {
+  "default": 0.6,
+  "description": "How long scrolling keeps going after the spin or flick: 0 is no glide at all, 1 is the longest.",
+  "key": "device.momentum.scroll.glide",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide",
+  "type": "number"
+ },
+ {
+  "default": 0.5,
+  "description": "How the scroll glide ends: 0 is a lazy tail that fades slowly, 1 is a firm stop that settles quickly.",
+  "key": "device.momentum.scroll.firmness",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide firmness",
+  "type": "number"
+ },
+ {
+  "default": 0.7,
+  "description": "How readily a spin or flick starts a scroll glide: 0 needs a hard one, 1 starts from a gentle one.",
+  "key": "device.momentum.scroll.sensitivity",
+  "max": 1,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Scroll glide sensitivity",
+  "type": "number"
+ },
+ {
+  "default": true,
+  "description": "Trackball scroll mode: when the scroll button is let go, the page keeps gliding.",
+  "key": "device.momentum.scroll.keepGlidingAfterBallRelease",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Keep gliding after the ball scroll button is let go",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "A click ends a scroll glide. A wheel tick, a ball movement or a new finger on the trackpad always does, whatever this says.",
+  "key": "device.momentum.scroll.stopOnClick",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Stop the scroll glide on a click",
+  "type": "bool"
+ },
+ {
+  "default": [],
+  "description": "Bundle ids of the apps where neither cursor coast nor inertia scrolling runs, for example com.apple.Terminal.",
+  "itemType": "string",
+  "key": "device.momentum.disabledApps",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "safe",
+  "title": "Apps where momentum stays out of the way",
+  "type": "list"
  },
  {
   "default": "system",

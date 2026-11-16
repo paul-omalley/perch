@@ -72,11 +72,20 @@ public enum ConfigSettings {
         switch name {
         case "smoothScroll": return json(SmoothScrollSettings())
         case "trackpad": return json(TrackpadGestureSettings())
+        case "momentum": return json(MomentumSettings())
         default: return [:]
         }
     }
 
-    static func path(_ d: SettingDescriptor) -> [String] { Array(d.key.split(separator: ".").dropFirst().map(String.init)) }
+    /// The three sliders and the preset of a momentum group are one level down in the JSON (`momentum.cursor.tuning.glide`), but the key is flat
+    /// (`device.momentum.cursor.glide`), so the path steps through `tuning`.
+    static let momentumTuningFields: Set<String> = ["preset", "glide", "firmness", "sensitivity"]
+
+    static func path(_ d: SettingDescriptor) -> [String] {
+        var p = Array(d.key.split(separator: ".").dropFirst().map(String.init))
+        if let i = p.firstIndex(of: "momentum"), p.count == i + 3, ["cursor", "scroll"].contains(p[i + 1]), momentumTuningFields.contains(p[i + 2]) { p.insert("tuning", at: i + 2) }
+        return p
+    }
 
     // MARK: Reading
 
