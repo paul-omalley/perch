@@ -38,8 +38,10 @@ final class MomentumService {
     let wheel = WheelFlywheelDriver()
     /// The scroll glide emitter: a trackball's scroll mode carries on after release, and the trackpad's inertia scrolling reuses it.
     let scrollGlide = ScrollGlideDriver()
+    /// Trackpad inertia scrolling: replaces macOS's momentum after a two-finger scroll with a glide on `scrollGlide`.
+    let trackpadScroll: TrackpadScrollDriver
     /// Every driver, in the order they are applied and fed.
-    private(set) lazy var drivers: [MomentumDriver] = [cursor, wheel, scrollGlide]
+    private(set) lazy var drivers: [MomentumDriver] = [cursor, wheel, scrollGlide, trackpadScroll]
 
     /// Any driver is on. The tap hook's fast path.
     private(set) var isListening = false
@@ -54,6 +56,8 @@ final class MomentumService {
     private var wakeWork: DispatchWorkItem?
     private var watchdog: Timer?
     private var lastRebuild: Double?
+    /// Which drivers the contact feed installed in `MultitouchMonitor.onContact` goes to.
+    private var contactRoute = ContactRoute()
     /// Only the app's own service installs the pad's contact feed and runs the watchdog; a self-test instance never does, so it
     /// cannot disturb the real one.
     private let feedsFromPad: Bool
@@ -63,7 +67,10 @@ final class MomentumService {
     /// The pads take a moment to come back after waking (as `TrackpadService` allows).
     private static let wakeSettle = 1.5
 
-    init(feedsFromPad: Bool = false) { self.feedsFromPad = feedsFromPad }
+    init(feedsFromPad: Bool = false) {
+        self.feedsFromPad = feedsFromPad
+        trackpadScroll = TrackpadScrollDriver(glide: scrollGlide)
+    }
 
     /// Must run after `TrackpadService.attach`, which sets the engine's `onActiveChanged`; this chains onto it.
     func attach(store: SettingsStore, engine: Engine) {
@@ -114,6 +121,7 @@ final class MomentumService {
         cursor.frontmostApp = { [weak engine] in engine?.frontmostApp }
         wheel.frontmostApp = { [weak engine] in engine?.frontmostApp }
         scrollGlide.frontmostApp = { [weak engine] in engine?.frontmostApp }
+        trackpadScroll.frontmostApp = { [weak engine] in engine?.frontmostApp }
         cursor.slowPointerActive = { [weak engine] in engine?.isSlow ?? false }
         let previous = engine.onActiveChanged
         engine.onActiveChanged = { [weak self] in
@@ -139,11 +147,25 @@ final class MomentumService {
         for driver in drivers { driver.apply(config, allowed: allowed) }
         isListening = drivers.contains { $0.isRunning }
         guard feedsFromPad else { return }
-        let coasting = cursor.isRunning
-        if coasting != (MultitouchMonitor.shared.onContact != nil) {
-            MultitouchMonitor.shared.onContact = coasting ? cursor.contactSink : nil
+        // `onContact` is a single callback: cursor coast and trackpad scrolling share it, each fed only while it runs.
+        let route = ContactRoute(cursor: cursor.isRunning, scroll: trackpadScroll.isRunning)
+        if route != contactRoute {
+            contactRoute = route
+            MultitouchMonitor.shared.onContact = Self.contactFeed(cursor: route.cursor ? cursor.contactSink : nil,
+                                                                  scroll: route.scroll ? trackpadScroll.contactSink : nil)
         }
-        if coasting { startWatchdog() } else { stopWatchdog() }
+        if route.cursor { startWatchdog() } else { stopWatchdog() }
+    }
+
+    /// The contact feed for the drivers that want it: nil for none, the one sink as is, or both in turn. Nonisolated, so the
+    /// closure carries no actor isolation onto the multitouch queue, and it captures only the two sinks (no allocation per frame).
+    nonisolated private static func contactFeed(cursor: ((Int, Double) -> Void)?,
+                                                scroll: ((Int, Double) -> Void)?) -> ((Int, Double) -> Void)? {
+        switch (cursor, scroll) {
+        case (nil, nil): return nil
+        case (let one?, nil), (nil, let one?): return one
+        case (let a?, let b?): return { fingers, time in a(fingers, time); b(fingers, time) }
+        }
     }
 
     // MARK: Watchdog
@@ -211,6 +233,17 @@ final class MomentumService {
         MainActor.assumeIsolated { shared.ballReleased(device: device, gestureOpen: gestureOpen, phases: phases, from: engine) }
     }
 
+    /// A real scroll event, from the engine's scroll path before its other scroll handlers. True when the trackpad driver
+    /// drops it (a native momentum event of a gesture Perch is gliding for); with trackpad inertia scrolling off it returns at once.
+    nonisolated static func trackpadScroll(_ event: CGEvent, from engine: Engine) -> Bool {
+        MainActor.assumeIsolated { shared.trackpadScroll(event, from: engine) }
+    }
+
+    func trackpadScroll(_ event: CGEvent, from engine: Engine) -> Bool {
+        guard trackpadScroll.isRunning, engine === self.engine else { return false }
+        return trackpadScroll.scrollEvent(event)
+    }
+
     func ballScrolled(horizontal: Int, vertical: Int, from engine: Engine) {
         guard scrollGlide.isRunning, engine === self.engine else { return }
         scrollGlide.ballScrolled(horizontal: horizontal, vertical: vertical)
@@ -250,6 +283,12 @@ final class MomentumService {
         guard isListening, engine === self.engine, kind?.isTrackpad != true else { return }
         for driver in drivers { driver.pointerDeviceActivity() }
     }
+}
+
+/// Which drivers get the pad's contact frames.
+private struct ContactRoute: Equatable {
+    var cursor = false
+    var scroll = false
 }
 
 /// The parts of the config momentum reads, so unrelated edits do not restart anything.

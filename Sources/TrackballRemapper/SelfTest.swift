@@ -77,6 +77,7 @@ final class SelfTest {
         await momentum()
         await wheelFlywheel()
         await scrollGlide()
+        await trackpadScroll()
         await macros()
         await incomplete()
     }
@@ -240,6 +241,73 @@ final class SelfTest {
 
         service.apply(off)
         check("Scroll glide: switching it off stops it cleanly", !driver.isRunning && !service.isListening && !driver.isTicking && !driver.isActive)
+    }
+
+    /// Trackpad inertia scrolling's lifecycle and pass-through, on a service of its own: it never takes the real pad's contact feed,
+    /// so no scroll here is ever the pad's, and every event is handed to the hook directly (built, never posted). A fast gesture and
+    /// its native momentum must all go through untouched with nothing launched, Perch's own scrolls too; off, the hook does nothing.
+    private func trackpadScroll() async {
+        let off = config([])
+        var on = off
+        var settings = MomentumSettings()
+        settings.scroll.enabled = true
+        on.setDeviceSettings(DeviceSettings(momentum: settings), for: .trackpad)
+        let e = Engine(config: on)
+        let service = MomentumService()
+        service.bind(engine: e)
+        let driver = service.trackpadScroll
+        func event(phase: Int64 = 0, momentum: Int64 = 0, vertical: Int32 = 40, ours: Bool = false) -> CGEvent? {
+            guard let ev = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: vertical, wheel2: 0, wheel3: 0) else { return nil }
+            ev.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+            ev.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
+            ev.setIntegerValueField(.scrollWheelEventMomentumPhase, value: momentum)
+            if ours { ev.setIntegerValueField(.eventSourceUserData, value: ActionRunner.sourceTag) }
+            return ev
+        }
+        /// A fast two-finger scroll and its native momentum; how many of them the hook dropped.
+        func flick(ours: Bool = false) async -> Int {
+            var dropped = 0
+            func feed(_ ev: CGEvent?) { if let ev, service.trackpadScroll(ev, from: e) { dropped += 1 } }
+            feed(event(phase: TrackpadScrollPhase.mayBegin, vertical: 0, ours: ours))
+            feed(event(phase: TrackpadScrollPhase.began, ours: ours))
+            for _ in 0..<12 {
+                feed(event(phase: TrackpadScrollPhase.changed, ours: ours))
+                try? await Task.sleep(nanoseconds: 8_000_000)
+            }
+            feed(event(phase: TrackpadScrollPhase.ended, vertical: 0, ours: ours))
+            feed(event(momentum: TrackpadMomentumPhase.begin, ours: ours))
+            for _ in 0..<5 { feed(event(momentum: TrackpadMomentumPhase.continue, ours: ours)) }
+            feed(event(momentum: TrackpadMomentumPhase.end, vertical: 0, ours: ours))
+            return dropped
+        }
+
+        service.apply(off)
+        let droppedOff = await flick()
+        check("Trackpad scroll: off by default, nothing runs and nothing is dropped",
+              !driver.isRunning && !service.isListening && droppedOff == 0 && !service.scrollGlide.isActive)
+
+        service.apply(on)
+        check("Trackpad scroll: switched on, it and the glide emitter wait", driver.isRunning && service.scrollGlide.isRunning
+              && service.isListening && !service.scrollGlide.isTicking)
+        let droppedUnseen = await flick()
+        check("Trackpad scroll: a gesture the pad did not see goes through untouched, momentum and all",
+              droppedUnseen == 0 && !driver.isSwallowingMomentum && !service.scrollGlide.isActive && !service.scrollGlide.isTicking,
+              "\(droppedUnseen) dropped")
+        let droppedOurs = await flick(ours: true)
+        check("Trackpad scroll: Perch's own scrolls are never dropped", droppedOurs == 0 && !service.scrollGlide.isActive)
+        service.noteActivity(.istPro, from: e)
+        let droppedMouse = await flick()
+        check("Trackpad scroll: with a mouse in use nothing is dropped", droppedMouse == 0 && !service.scrollGlide.isActive)
+
+        e.enabled = false
+        check("Trackpad scroll: pausing Perch stops it", !driver.isRunning && !service.scrollGlide.isRunning && !service.isListening)
+        e.enabled = true
+        check("Trackpad scroll: resuming starts it again", driver.isRunning && service.scrollGlide.isRunning)
+
+        service.apply(off)
+        let droppedAfter = await flick()
+        check("Trackpad scroll: switching it off stops it cleanly", !driver.isRunning && !service.scrollGlide.isRunning
+              && !service.isListening && droppedAfter == 0)
     }
 
     // MARK: Smooth scrolling

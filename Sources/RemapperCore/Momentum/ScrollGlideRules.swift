@@ -95,7 +95,7 @@ public enum ScrollGlideRules {
         return slowestMinimumSpeed * pow(fastestMinimumSpeed / slowestMinimumSpeed, t)
     }
 
-    /// Whether any mouse or ball (the trackpad's inertia is another driver) has the ball glide on, for itself or through the shared
+    /// Whether any mouse or ball (the trackpad's inertia is `trackpadEnabled`) has the ball glide on, for itself or through the shared
     /// default. Generous on purpose: the driver stays idle, with no timer, until a release actually launches.
     public static func anyBallEnabled(in config: AppConfig) -> Bool {
         func on(_ m: MomentumSettings?) -> Bool { m.map { $0.scroll.enabled && $0.scroll.keepGlidingAfterBallRelease } ?? false }
@@ -103,6 +103,13 @@ public enum ScrollGlideRules {
         let trackpadKey = DeviceKind.trackpad.rawValue
         return config.deviceSettings.contains { $0.key != trackpadKey && on($0.value.momentum) }
     }
+
+    /// Whether the trackpad has inertia scrolling on (its own setting; the trackpad never inherits the shared wheel's).
+    public static func trackpadEnabled(in config: AppConfig) -> Bool { config.momentum(for: .trackpad).scroll.enabled }
+
+    /// Whether the scroll glide emitter should run at all: some ball has its glide on, or the trackpad has inertia scrolling on.
+    /// What a release may do is still each device's own setting, so this widening changes nothing for a ball.
+    public static func anyGlideEnabled(in config: AppConfig) -> Bool { anyBallEnabled(in: config) || trackpadEnabled(in: config) }
 
     /// The velocity to start a glide with when scroll mode ends, or nil when any rule says no. `appDisabled` is whether the app in
     /// front is on the device's momentum off list. The velocity is in the convention of `ScrollReleaseTracker`.
@@ -121,6 +128,10 @@ public enum ScrollGlideRules {
     }
 
     /// Whether a scroll event ends the glide: any real one (a wheel click, the trackpad), whatever the click setting says. Perch's
-    /// own, which includes this glide's, never does.
-    public static func shouldBrakeOnWheel(isOurs: Bool, isActive: Bool) -> Bool { !isOurs && isActive }
+    /// own, which includes this glide's, never does. Nor does a native momentum event (`isNativeMomentum`: a momentum phase and no
+    /// scroll phase) while the glide is the trackpad's (`padGlide`): that is the tail of the very gesture the glide replaced, which
+    /// the trackpad driver drops; a hand on the pad shows up as a scroll phase (a finger landing is `mayBegin`) and still brakes.
+    public static func shouldBrakeOnWheel(isOurs: Bool, isActive: Bool, isNativeMomentum: Bool = false, padGlide: Bool = false) -> Bool {
+        !isOurs && isActive && !(padGlide && isNativeMomentum)
+    }
 }

@@ -19,11 +19,11 @@ import RemapperCore
 //     ended it, pass `gestureOpen: true`: the glide continues it with `changed` and ends it, rather than beginning a second.
 //     The glide ends the gesture exactly once, however it stops (it runs out, `cancel()`, pause, sleep, switching it off).
 //   - The tuning comes from the caller (`ScrollMomentum.tuning`), as does whether a button press brakes the glide.
-// The driver must be running (`isRunning`) for `launch` to do anything: it is on while any momentum scroll feature is switched
-// on, as decided by `ScrollGlideRules.anyBallEnabled`. A trackpad driver extends that rule and calls `launch` on this same driver.
-// Task 12 (trackpad inertia scrolling) must also: brake the glide on new finger contact (the contact feed, as cursor coast does),
-// widen `ScrollGlideRules.anyBallEnabled` (or this driver's `apply`) so the driver runs for the trackpad, and call `launch` with no
-// `device` (a pad glide has no ball, so `apply` does not check a ball's settings against it).
+// The driver must be running (`isRunning`) for `launch` to do anything: it is on while any ball has its glide on or the trackpad
+// has inertia scrolling on (`ScrollGlideRules.anyGlideEnabled`). The ball's measuring runs only while a ball has it on.
+// The trackpad (`TrackpadScrollDriver`) calls `launch` with no `device`, which makes it a pad glide: switching the trackpad's
+// setting off ends it, a native momentum event (the tail of the gesture it replaced, which the pad driver drops) does not brake
+// it, and `interrupted` (a new finger contact on the pad, from the contact feed) is checked every tick and brakes it.
 // The decisions (phases, handover, ending) are `ScrollGlideStepper`'s, pure and tested; this class only owns the timer and posts.
 //
 // THE TRACKBALL
@@ -54,12 +54,18 @@ final class ScrollGlideDriver: MomentumDriver {
     var frontmostApp: () -> String? = { nil }
 
     private var running = false
+    /// Some ball has its glide on: only then is scroll-mode output measured.
+    private var ballOn = false
     private var config = AppConfig.default
     private var tracker = ScrollReleaseTracker()
     private var stepper: ScrollGlideStepper?
     private var stopOnClick = true
     /// The ball the glide was launched for, so switching that one off ends it.
     private var glideDevice: DeviceKind?
+    /// The glide is the trackpad's (launched with no device).
+    private var padGlide = false
+    /// Asked every tick of a glide; true brakes it (the trackpad's new-contact check).
+    private var interrupted: (() -> Bool)?
     /// Watches the ball's counts while a glide runs, to tell a fresh touch from a ball still turning.
     private var touch = BallTouchWatch()
     private var launchedAt = 0.0
@@ -79,17 +85,20 @@ final class ScrollGlideDriver: MomentumDriver {
 
     func apply(_ config: AppConfig, allowed: Bool) {
         self.config = config
-        guard allowed, ScrollGlideRules.anyBallEnabled(in: config) else { stop(); return }
+        guard allowed, ScrollGlideRules.anyGlideEnabled(in: config) else { stop(); return }
         if !running {
             running = true
             tracker.reset()
-            Log.info("momentum: ball scroll glide on")
+            Log.info("momentum: scroll glide on")
         }
-        // The ball in the middle of a glide has had it switched off: end it.
+        let ball = ScrollGlideRules.anyBallEnabled(in: config)
+        if ball != ballOn { ballOn = ball; tracker.reset() }
+        // The ball (or the trackpad) in the middle of a glide has had it switched off: end it.
         if stepper != nil, let glideDevice {
             let m = config.momentum(for: glideDevice).scroll
             if !m.enabled || !m.keepGlidingAfterBallRelease { endMotion() }
         }
+        if stepper != nil, padGlide, !ScrollGlideRules.trackpadEnabled(in: config) { endMotion() }
     }
 
     /// Stops and clears everything: a glide ends now, what was measured goes and the timer goes.
@@ -97,8 +106,9 @@ final class ScrollGlideDriver: MomentumDriver {
         endMotion()
         tracker.reset()
         glideDevice = nil
-        if running { Log.info("momentum: ball scroll glide off") }
+        if running { Log.info("momentum: scroll glide off") }
         running = false
+        ballOn = false
     }
 
     func brake() { endMotion() }
@@ -107,10 +117,10 @@ final class ScrollGlideDriver: MomentumDriver {
 
     /// Starts a glide at this velocity, in the convention described above, replacing any glide in flight. Returns false, and starts
     /// nothing, if the driver is not running or the speed is too slow to matter; a gesture handed over with `gestureOpen` is then
-    /// still the caller's to end.
+    /// still the caller's to end. No `device` makes it a pad glide; `interrupted` is asked every tick and true brakes it.
     @discardableResult
     func launch(vx: Double, vy: Double, phases: Bool, gestureOpen: Bool = false, tuning: MomentumTuning,
-                stopOnClick: Bool = true, device: DeviceKind? = nil) -> Bool {
+                stopOnClick: Bool = true, device: DeviceKind? = nil, interrupted: (() -> Bool)? = nil) -> Bool {
         guard running else { return false }
         endMotion()
         var next = ScrollGlideStepper(tuning: tuning, phases: phases, gestureOpen: gestureOpen)
@@ -118,6 +128,8 @@ final class ScrollGlideDriver: MomentumDriver {
         stepper = next
         self.stopOnClick = stopOnClick
         glideDevice = device
+        padGlide = device == nil
+        self.interrupted = interrupted
         launchedAt = MomentumClock.now()
         touch.launched(at: launchedAt)
         startTimer()
@@ -131,7 +143,7 @@ final class ScrollGlideDriver: MomentumDriver {
 
     /// One tick of scroll-mode output, in scroll pixels.
     func ballScrolled(horizontal: Int, vertical: Int) {
-        guard running else { return }
+        guard running, ballOn else { return }
         tracker.add(horizontal: horizontal, vertical: vertical, at: MomentumClock.now(), wall: MomentumClock.wall())
     }
 
@@ -151,7 +163,7 @@ final class ScrollGlideDriver: MomentumDriver {
     /// Scroll mode has ended with the button let go. `gestureOpen` is whether the engine has a phased gesture open, `phases` whether
     /// it sends them. True when a glide has launched and taken the gesture over, so the engine must not end it.
     func ballReleased(device: DeviceKind?, gestureOpen: Bool, phases: Bool) -> Bool {
-        guard running else { return false }
+        guard running, ballOn else { return false }
         let velocity = tracker.release(now: MomentumClock.now())
         tracker.reset()
         guard let device else { return false }
@@ -184,7 +196,10 @@ final class ScrollGlideDriver: MomentumDriver {
             if ScrollGlideRules.shouldBrakeOnButton(isOurs: ActionRunner.isOurs(event), isActive: true, stopOnClick: stopOnClick,
                                                     sinceLaunch: MomentumClock.now() - launchedAt) { endMotion() }
         case .scrollWheel:
-            if ScrollGlideRules.shouldBrakeOnWheel(isOurs: ActionRunner.isOurs(event), isActive: true) { endMotion() }
+            let nativeMomentum = event.getIntegerValueField(.scrollWheelEventScrollPhase) == 0
+                && event.getIntegerValueField(.scrollWheelEventMomentumPhase) != 0
+            if ScrollGlideRules.shouldBrakeOnWheel(isOurs: ActionRunner.isOurs(event), isActive: true,
+                                                   isNativeMomentum: nativeMomentum, padGlide: padGlide) { endMotion() }
         default:
             break
         }
@@ -206,6 +221,11 @@ final class ScrollGlideDriver: MomentumDriver {
     }
 
     private func tick() {
+        if interrupted?() == true {
+            if CursorCoastDriver.debug { Log.info("momentum: pad glide braked (a finger landed)") }
+            endMotion()
+            return
+        }
         let t = MomentumClock.now()
         let dt = min(t - lastTick, Self.longestTick)
         lastTick = t
@@ -221,6 +241,8 @@ final class ScrollGlideDriver: MomentumDriver {
         stopTimer()
         touch.reset()
         glideDevice = nil
+        padGlide = false
+        interrupted = nil
         guard var s = stepper else { return }
         stepper = nil
         if let end = s.cancel() { post(end) }

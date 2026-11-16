@@ -1423,4 +1423,285 @@ import Foundation
         }
         #expect(distance(0.9) > distance(0.2) * 2)
     }
+
+    // MARK: Trackpad inertia scrolling
+
+    private typealias Tracker = TrackpadScrollTracker
+    private static let padOn = TrackpadScrollConditions(momentum: ScrollMomentum(enabled: true), appDisabled: false, padAttributed: true)
+
+    private static func phased(_ phase: Int64, _ vertical: Int = 0, horizontal: Int = 0, continuous: Bool = true,
+                               ours: Bool = false) -> TrackpadScrollSample {
+        TrackpadScrollSample(isOurs: ours, isContinuous: continuous, scrollPhase: phase, momentumPhase: 0, horizontal: horizontal, vertical: vertical)
+    }
+    private static func momentum(_ phase: Int64, _ vertical: Int = 10) -> TrackpadScrollSample {
+        TrackpadScrollSample(isOurs: false, isContinuous: true, scrollPhase: 0, momentumPhase: phase, horizontal: 0, vertical: vertical)
+    }
+
+    /// A two-finger scroll: `began`, then `changed` every 8 ms moving `perEvent` pixels, then `ended` 8 ms after the last. Returns
+    /// the decision on `ended` and the time it was made.
+    private static func gesture(_ t: inout Tracker, perEvent: Int, events: Int = 20, from t0: Double = 10,
+                                _ c: TrackpadScrollConditions = padOn, horizontal: Bool = false) -> (Tracker.Decision, Double) {
+        var now = t0
+        func h(_ n: Int) -> Int { horizontal ? n : 0 }
+        func v(_ n: Int) -> Int { horizontal ? 0 : n }
+        _ = t.handle(phased(TrackpadScrollPhase.began, v(perEvent), horizontal: h(perEvent)), c, now: now, wall: 1_000 + now)
+        for _ in 0..<events {
+            now += 0.008
+            _ = t.handle(phased(TrackpadScrollPhase.changed, v(perEvent), horizontal: h(perEvent)), c, now: now, wall: 1_000 + now)
+        }
+        now += 0.008
+        return (t.handle(phased(TrackpadScrollPhase.ended), c, now: now, wall: 1_000 + now), now)
+    }
+
+    private static func launched(_ d: Tracker.Decision) -> TrackpadScrollVelocity? {
+        if case .launch(let v, _) = d { return v } else { return nil }
+    }
+
+    @Test func aFastTrackpadScrollLaunchesAndItsNativeMomentumIsDropped() {
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40)                          // 5000 px/s
+        let v = Self.launched(end)
+        #expect(v != nil)
+        #expect(abs((v?.vy ?? 0) - 5_000) < 300 && v?.vx == 0)
+        if case .launch(_, let swallowThis) = end { #expect(!swallowThis) }       // the `ended` itself always goes through
+        t.launchResult(started: true, at: at)
+        #expect(t.isSwallowingMomentum)
+        var now = at
+        var decisions: [Tracker.Decision] = []
+        for phase in [TrackpadMomentumPhase.begin, TrackpadMomentumPhase.continue, TrackpadMomentumPhase.continue, TrackpadMomentumPhase.end] {
+            now += 0.016
+            decisions.append(t.handle(Self.momentum(phase), Self.padOn, now: now, wall: 1_000 + now))
+        }
+        #expect(decisions.allSatisfy { $0 == .swallow })
+        #expect(t.swallowed == 4)
+        #expect(!t.isSwallowingMomentum)                                       // its `end` closes it
+        now += 0.016
+        let stray = t.handle(Self.momentum(TrackpadMomentumPhase.continue), Self.padOn, now: now, wall: 1_000 + now)
+        #expect(stray == .pass(brake: false, declined: nil))                    // nothing launched for it
+    }
+
+    @Test func theVelocityFollowsThePostScrollConvention() {
+        // The second axis is negated once, from the raw event, so a glide scrolls the way the fingers did.
+        let s = TrackpadScrollSample.fromEvent(isOurs: false, isContinuous: true, scrollPhase: 2, momentumPhase: 0, axis1: -7, axis2: 12)
+        #expect(s.vertical == -7 && s.horizontal == -12)
+        var t = Tracker()
+        let (end, _) = Self.gesture(&t, perEvent: -40, horizontal: true)
+        let v = Self.launched(end)
+        #expect((v?.vx ?? 0) < -4_000 && v?.vy == 0)
+    }
+
+    @Test func aGestureTooSlowToGlideKeepsMacOSMomentum() {
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 1)                           // 125 px/s: under every minimum
+        #expect(end == .pass(brake: true, declined: .tooSlow))
+        let first = t.handle(Self.momentum(TrackpadMomentumPhase.begin), Self.padOn, now: at + 0.01, wall: 1_000 + at + 0.01)
+        let next = t.handle(Self.momentum(TrackpadMomentumPhase.continue), Self.padOn, now: at + 0.02, wall: 1_000 + at + 0.02)
+        #expect(first == .pass(brake: false, declined: nil) && next == .pass(brake: false, declined: nil))
+        #expect(t.swallowed == 0 && !t.isSwallowingMomentum)
+    }
+
+    @Test func fingersThatStoppedBeforeLiftingDoNotGlide() {
+        var t = Tracker()
+        var now = 10.0
+        _ = t.handle(Self.phased(TrackpadScrollPhase.began, 40), Self.padOn, now: now, wall: 1_000 + now)
+        for _ in 0..<20 { now += 0.008; _ = t.handle(Self.phased(TrackpadScrollPhase.changed, 40), Self.padOn, now: now, wall: 1_000 + now) }
+        now += 0.2                                                               // held still, then lifted
+        let end = t.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: now, wall: 1_000 + now)
+        #expect(end == .pass(brake: true, declined: .stale))
+    }
+
+    @Test func aMagicMouseAWheelAnUnattributedScrollOrPerchsOwnIsNeverDropped() {
+        let notPad = TrackpadScrollConditions(momentum: ScrollMomentum(enabled: true), appDisabled: false, padAttributed: false)
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40, notPad)                  // a Magic Mouse: phased, but the pad saw nothing
+        #expect(end == .pass(brake: true, declined: .notPad))
+        let m = t.handle(Self.momentum(TrackpadMomentumPhase.begin), notPad, now: at + 0.01, wall: 1_000 + at + 0.01)
+        #expect(m == .pass(brake: false, declined: nil))
+
+        // One event of the gesture not attributed to the pad (a mouse reported mid-gesture) is enough.
+        var mixed = Tracker()
+        _ = mixed.handle(Self.phased(TrackpadScrollPhase.began, 40), Self.padOn, now: 10, wall: 1_010)
+        _ = mixed.handle(Self.phased(TrackpadScrollPhase.changed, 40), notPad, now: 10.008, wall: 1_010.008)
+        for i in 2..<20 { _ = mixed.handle(Self.phased(TrackpadScrollPhase.changed, 40), Self.padOn, now: 10 + Double(i) * 0.008, wall: 1_010 + Double(i) * 0.008) }
+        let mixedEnd = mixed.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: 10.17, wall: 1_010.17)
+        #expect(mixedEnd == .pass(brake: true, declined: .notPad))
+
+        // A line scroll (not continuous) with phases is not a trackpad's.
+        var lines = Tracker()
+        _ = lines.handle(Self.phased(TrackpadScrollPhase.began, 40, continuous: false), Self.padOn, now: 10, wall: 1_010)
+        let linesEnd = lines.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: 10.01, wall: 1_010.01)
+        #expect(linesEnd == .pass(brake: true, declined: .notContinuous))
+
+        // Perch's own events are never measured, never brake and never dropped, even mid-swallow.
+        var ours = Tracker()
+        let (oursEnd, oursAt) = Self.gesture(&ours, perEvent: 40)
+        #expect(Self.launched(oursEnd) != nil)
+        ours.launchResult(started: true, at: oursAt)
+        var own = Self.momentum(TrackpadMomentumPhase.continue); own.isOurs = true
+        #expect(ours.handle(own, Self.padOn, now: oursAt + 0.01, wall: 1_000 + oursAt + 0.01) == .pass(brake: false, declined: nil))
+        #expect(ours.handle(Self.phased(TrackpadScrollPhase.began, 40, ours: true), Self.padOn, now: oursAt + 0.02, wall: 1_000 + oursAt + 0.02)
+                == .pass(brake: false, declined: nil))
+        #expect(ours.isSwallowingMomentum)
+
+        // A plain wheel click passes and brakes.
+        let wheel = TrackpadScrollSample(isOurs: false, isContinuous: false, scrollPhase: 0, momentumPhase: 0, horizontal: 0, vertical: 1)
+        var w = Tracker()
+        #expect(w.handle(wheel, Self.padOn, now: 1, wall: 1) == .pass(brake: true, declined: nil))
+    }
+
+    @Test func nativeMomentumIsOnlyDroppedAfterAGlideReallyStarted() {
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40)
+        #expect(Self.launched(end) != nil)
+        // Before the driver answers nothing is dropped; the emitter declining keeps macOS's momentum.
+        t.launchResult(started: false, at: at)
+        #expect(!t.isSwallowingMomentum)
+        let m = t.handle(Self.momentum(TrackpadMomentumPhase.begin), Self.padOn, now: at + 0.01, wall: 1_000 + at + 0.01)
+        #expect(m == .pass(brake: false, declined: nil))
+        // An unanswered launch counts as a decline too.
+        var u = Tracker()
+        let (uEnd, uAt) = Self.gesture(&u, perEvent: 40)
+        #expect(Self.launched(uEnd) != nil)
+        let um = u.handle(Self.momentum(TrackpadMomentumPhase.begin), Self.padOn, now: uAt + 0.01, wall: 1_000 + uAt + 0.01)
+        #expect(um == .pass(brake: false, declined: nil) && u.swallowed == 0)
+    }
+
+    @Test func momentumThatBeginsBeforeTheEndedIsDecidedOnTheFirstOfTheTwo() {
+        var t = Tracker()
+        var now = 10.0
+        _ = t.handle(Self.phased(TrackpadScrollPhase.began, 40), Self.padOn, now: now, wall: 1_000 + now)
+        for _ in 0..<20 { now += 0.008; _ = t.handle(Self.phased(TrackpadScrollPhase.changed, 40), Self.padOn, now: now, wall: 1_000 + now) }
+        now += 0.008
+        let first = t.handle(Self.momentum(TrackpadMomentumPhase.begin), Self.padOn, now: now, wall: 1_000 + now)
+        guard case .launch(_, let swallowThis) = first else { Issue.record("expected a launch, got \(first)"); return }
+        #expect(swallowThis)
+        t.launchResult(started: true, at: now)
+        #expect(t.swallowed == 1 && t.isSwallowingMomentum)                     // the deciding event was dropped
+        now += 0.008
+        // The late `ended` decides nothing more (and a new gesture would have begun with `began`).
+        let late = t.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: now, wall: 1_000 + now)
+        #expect(late == .pass(brake: true, declined: nil))
+        // Declined on the first momentum event: it goes through, and does not brake (it is not a hand).
+        var slow = Tracker()
+        _ = slow.handle(Self.phased(TrackpadScrollPhase.began, 1), Self.padOn, now: 10, wall: 1_010)
+        _ = slow.handle(Self.phased(TrackpadScrollPhase.changed, 1), Self.padOn, now: 10.008, wall: 1_010.008)
+        let slowFirst = slow.handle(Self.momentum(TrackpadMomentumPhase.begin), Self.padOn, now: 10.016, wall: 1_010.016)
+        #expect(slowFirst == .pass(brake: false, declined: .tooSlow))
+    }
+
+    @Test func everyRealPhaseEventBrakesAndANewGestureStopsTheDropping() {
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40)
+        #expect(Self.launched(end) != nil)
+        t.launchResult(started: true, at: at)
+        // A finger landing (mayBegin) brakes; what was being dropped stays dropped until a gesture begins.
+        let land = t.handle(Self.phased(TrackpadScrollPhase.mayBegin), Self.padOn, now: at + 0.05, wall: 1_000 + at + 0.05)
+        #expect(land == .pass(brake: true, declined: nil))
+        #expect(t.handle(Self.momentum(TrackpadMomentumPhase.continue), Self.padOn, now: at + 0.06, wall: 1_000 + at + 0.06) == .swallow)
+        let began = t.handle(Self.phased(TrackpadScrollPhase.began, 5), Self.padOn, now: at + 0.07, wall: 1_000 + at + 0.07)
+        #expect(began == .pass(brake: true, declined: nil))
+        #expect(!t.isSwallowingMomentum)
+        #expect(t.handle(Self.phased(TrackpadScrollPhase.changed, 5), Self.padOn, now: at + 0.08, wall: 1_000 + at + 0.08) == .pass(brake: true, declined: nil))
+        // A cancelled gesture glides nothing.
+        let cancelled = t.handle(Self.phased(TrackpadScrollPhase.cancelled), Self.padOn, now: at + 0.09, wall: 1_000 + at + 0.09)
+        #expect(cancelled == .pass(brake: true, declined: nil))
+        #expect(t.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: at + 0.1, wall: 1_000 + at + 0.1) == .pass(brake: true, declined: nil))
+    }
+
+    @Test func momentumThatGoesQuietWithoutItsEndIsNoLongerDropped() {
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40)
+        #expect(Self.launched(end) != nil)
+        t.launchResult(started: true, at: at)
+        let inGap = at + TrackpadScrollRules.momentumGap - 0.01
+        #expect(t.handle(Self.momentum(TrackpadMomentumPhase.continue), Self.padOn, now: inGap, wall: 1_000 + inGap) == .swallow)
+        let late = inGap + TrackpadScrollRules.momentumGap + 0.01
+        #expect(t.handle(Self.momentum(TrackpadMomentumPhase.continue), Self.padOn, now: late, wall: 1_000 + late) == .pass(brake: false, declined: nil))
+        #expect(!t.isSwallowingMomentum)
+    }
+
+    @Test func trackpadMomentumOffOrAnExcludedAppDoesNothing() {
+        let off = TrackpadScrollConditions(momentum: ScrollMomentum(enabled: false), appDisabled: false, padAttributed: true)
+        var t = Tracker()
+        let (end, at) = Self.gesture(&t, perEvent: 40, off)
+        #expect(end == .pass(brake: true, declined: .off))
+        #expect(t.handle(Self.momentum(TrackpadMomentumPhase.begin), off, now: at + 0.01, wall: 1_000 + at + 0.01) == .pass(brake: false, declined: nil))
+        let excluded = TrackpadScrollConditions(momentum: ScrollMomentum(enabled: true), appDisabled: true, padAttributed: true)
+        var e = Tracker()
+        #expect(Self.gesture(&e, perEvent: 40, excluded).0 == .pass(brake: true, declined: .appDisabled))
+    }
+
+    @Test func aSleepInTheMiddleOfAGestureMeasuresNothing() {
+        var t = Tracker()
+        _ = t.handle(Self.phased(TrackpadScrollPhase.began, 40), Self.padOn, now: 10, wall: 1_010)
+        _ = t.handle(Self.phased(TrackpadScrollPhase.changed, 40), Self.padOn, now: 10.008, wall: 1_010.008)
+        // The wall clock jumped a minute while the monotonic clock barely moved: the Mac slept.
+        _ = t.handle(Self.phased(TrackpadScrollPhase.changed, 40), Self.padOn, now: 10.016, wall: 1_070.016)
+        let end = t.handle(Self.phased(TrackpadScrollPhase.ended), Self.padOn, now: 10.024, wall: 1_070.024)
+        #expect(end == .pass(brake: true, declined: .noVelocity))
+    }
+
+    @Test func trackpadLaunchSpeedBoundaries() {
+        let on = ScrollMomentum(enabled: true, tuning: MomentumTuning(sensitivity: 0.5))
+        let minimum = TrackpadScrollRules.minimumSpeed(sensitivity: 0.5)
+        func v(_ speed: Double, age: Double = 0.01, touched: Bool = true) -> ReleaseVelocity {
+            ReleaseVelocity(vx: 0, vy: speed, captured: false, touched: touched, age: age)
+        }
+        #expect((try? TrackpadScrollRules.launch(v(minimum), momentum: on).get()) == TrackpadScrollVelocity(vx: 0, vy: minimum))
+        #expect(TrackpadScrollRules.launch(v(minimum - 1), momentum: on) == .failure(.tooSlow))
+        #expect((try? TrackpadScrollRules.launch(v(TrackpadScrollRules.maximumSpeed), momentum: on).get()) != nil)
+        #expect(TrackpadScrollRules.launch(v(TrackpadScrollRules.maximumSpeed + 1), momentum: on) == .failure(.tooFast))
+        #expect((try? TrackpadScrollRules.launch(v(5_000, age: TrackpadScrollRules.maximumAge), momentum: on).get()) != nil)
+        #expect(TrackpadScrollRules.launch(v(5_000, age: TrackpadScrollRules.maximumAge + 0.001), momentum: on) == .failure(.stale))
+        #expect(TrackpadScrollRules.launch(v(5_000, touched: false), momentum: on) == .failure(.noVelocity))
+        #expect(TrackpadScrollRules.launch(nil, momentum: on) == .failure(.noVelocity))
+        #expect(TrackpadScrollRules.launch(ReleaseVelocity(vx: .nan, vy: 5_000, captured: false, touched: true, age: 0), momentum: on) == .failure(.noVelocity))
+        #expect(TrackpadScrollRules.launch(v(5_000), momentum: ScrollMomentum(enabled: false)) == .failure(.off))
+        // Higher sensitivity launches from a gentler flick; the slider is held to 0 through 1.
+        #expect(TrackpadScrollRules.minimumSpeed(sensitivity: 1) < TrackpadScrollRules.minimumSpeed(sensitivity: 0))
+        #expect(TrackpadScrollRules.minimumSpeed(sensitivity: 0) == TrackpadScrollRules.slowestMinimumSpeed)
+        #expect(TrackpadScrollRules.minimumSpeed(sensitivity: 9) == TrackpadScrollRules.minimumSpeed(sensitivity: 1))
+        #expect(TrackpadScrollRules.minimumSpeed(sensitivity: .nan) == TrackpadScrollRules.minimumSpeed(sensitivity: MomentumTuning().sensitivity))
+    }
+
+    @Test func aScrollIsThePadsOnlyWithFreshTwoFingerContactAndNoMouse() {
+        let window = TrackpadScrollRules.contactWindow, quiet = TrackpadScrollRules.mouseQuietPeriod
+        #expect(TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 10 - 0.01, lastMouseActivity: nil))
+        #expect(TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 10 - window, lastMouseActivity: nil))
+        #expect(!TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 10 - window - 0.001, lastMouseActivity: nil))
+        #expect(!TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: nil, lastMouseActivity: nil))       // no pad seen
+        #expect(!TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 10.5, lastMouseActivity: nil))      // clocks disagree
+        #expect(!TrackpadScrollRules.isPadScroll(now: .nan, lastTwoFingerContact: 10, lastMouseActivity: nil))
+        // A mouse or ball reporting just now: the scroll may be its own.
+        #expect(!TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 9.99, lastMouseActivity: 10 - quiet + 0.01))
+        #expect(TrackpadScrollRules.isPadScroll(now: 10, lastTwoFingerContact: 9.99, lastMouseActivity: 10 - quiet))
+    }
+
+    @Test func theGlideEmitterRunsForTheTrackpadToo() {
+        func config(_ device: DeviceKind, _ edit: (inout MomentumSettings) -> Void) -> AppConfig {
+            var m = MomentumSettings(); edit(&m)
+            var c = AppConfig.default
+            c.setDeviceSettings(DeviceSettings(momentum: m), for: device)
+            return c
+        }
+        #expect(!ScrollGlideRules.trackpadEnabled(in: AppConfig.default) && !ScrollGlideRules.anyGlideEnabled(in: AppConfig.default))
+        let pad = config(.trackpad) { $0.scroll.enabled = true }
+        #expect(ScrollGlideRules.trackpadEnabled(in: pad) && ScrollGlideRules.anyGlideEnabled(in: pad))
+        #expect(!ScrollGlideRules.anyBallEnabled(in: pad))                       // the ball rule is unchanged
+        // The trackball's own setting does not apply to the pad, and the pad does not inherit the shared wheel's.
+        #expect(ScrollGlideRules.trackpadEnabled(in: config(.trackpad) { $0.scroll.enabled = true; $0.scroll.keepGlidingAfterBallRelease = false }))
+        var shared = AppConfig.default
+        var m = MomentumSettings(); m.scroll.enabled = true
+        shared.sharedWheel.momentum = m
+        #expect(!ScrollGlideRules.trackpadEnabled(in: shared) && ScrollGlideRules.anyGlideEnabled(in: shared))
+        let ball = config(.istPro) { $0.scroll.enabled = true }
+        #expect(ScrollGlideRules.anyGlideEnabled(in: ball) && !ScrollGlideRules.trackpadEnabled(in: ball))
+    }
+
+    @Test func aPadGlideIsNotBrakedByTheMomentumItReplaced() {
+        #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: true, isNativeMomentum: true, padGlide: true))
+        #expect(ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: true, isNativeMomentum: false, padGlide: true))  // a hand
+        #expect(ScrollGlideRules.shouldBrakeOnWheel(isOurs: false, isActive: true, isNativeMomentum: true, padGlide: false))  // a ball's glide
+        #expect(!ScrollGlideRules.shouldBrakeOnWheel(isOurs: true, isActive: true, isNativeMomentum: false, padGlide: true))
+    }
 }

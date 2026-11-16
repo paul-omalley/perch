@@ -1067,6 +1067,8 @@ final class Engine {
                 if steps != 0 { s.zoomBy(steps: steps) }
                 return true
             }
+            // Trackpad inertia scrolling, where it is on, drops the native momentum of a gesture it glides for.
+            if MomentumService.trackpadScroll(event, from: self) { return true }
             reverseScrollIfWanted(event)
             let vertical = event.getIntegerValueField(.scrollWheelEventDeltaAxis1) != 0
                 || event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) != 0
