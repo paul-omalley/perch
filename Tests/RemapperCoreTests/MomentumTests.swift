@@ -941,4 +941,74 @@ import Foundation
         #expect(config.momentum(for: DeviceKind("istPro")).scroll.enabled == false)
         #expect(ConfigSettings.read(desc, in: config, device: "istPro").value == false)
     }
+
+    // MARK: Cursor coast driver rules
+
+    @Test func contactReportsTouchDownAndLiftOnlyOnTransitions() {
+        var c = CoastContact()
+        #expect(!c.fingersDown && c.lastFrame == nil)
+        #expect(c.frame(fingers: 1, at: 1.0) == .touchDown)
+        #expect(c.frame(fingers: 2, at: 1.01) == .none)
+        #expect(c.frame(fingers: 1, at: 1.02) == .none)
+        #expect(c.fingersDown)
+        #expect(c.frame(fingers: 0, at: 1.03) == .lift)
+        #expect(c.frame(fingers: 0, at: 1.04) == .none)
+        #expect(c.frame(fingers: -3, at: 1.05) == .none)      // nonsense reads as no fingers
+        #expect(c.frame(fingers: 1, at: 1.06) == .touchDown)
+        c.reset()
+        #expect(!c.fingersDown && c.lastFrame == nil)
+    }
+
+    @Test func contactIsLiveOnlyWhileFramesAreFresh() {
+        var c = CoastContact()
+        #expect(!c.isLive(now: 5))                             // never a frame: a pad that is not being read
+        _ = c.frame(fingers: 0, at: 5)
+        #expect(c.isLive(now: 5))
+        #expect(c.isLive(now: 5 + CoastContact.staleAfter - 0.01))
+        #expect(!c.isLive(now: 5 + CoastContact.staleAfter))   // gone quiet, as after a sleep
+        #expect(!c.isLive(now: 4))                             // a frame from the future is not trusted
+        #expect(!c.isLive(now: .nan))
+        _ = c.frame(fingers: 1, at: .nan)                      // a broken stamp keeps the last good one
+        #expect(c.lastFrame == 5 && c.fingersDown)
+    }
+
+    @Test func appListMatchesWholeIdsIgnoringCase() {
+        let list = ["com.valvesoftware.steam", " com.apple.Terminal "]
+        #expect(MomentumAppList.contains("com.valvesoftware.steam", in: list))
+        #expect(MomentumAppList.contains("COM.VALVESOFTWARE.STEAM", in: list))
+        #expect(MomentumAppList.contains("com.apple.terminal", in: list))
+        #expect(!MomentumAppList.contains("com.valvesoftware", in: list))
+        #expect(!MomentumAppList.contains("com.valvesoftware.steam.helper", in: list))
+        #expect(!MomentumAppList.contains(nil, in: list))
+        #expect(!MomentumAppList.contains("", in: list + [""]))
+        #expect(!MomentumAppList.contains("com.apple.Safari", in: []))
+    }
+
+    @Test func watchdogRebuildsOnlyAQuietPadUnderUnexplainedMotion() {
+        // The pointer is moving, no frames have come for a while, and no mouse has reported: the reader is dead.
+        #expect(CoastWatchdog.shouldRebuild(now: 100, lastFrame: 90, lastPointerMove: 99.5, lastMouseActivity: nil, lastRebuild: nil))
+        #expect(CoastWatchdog.shouldRebuild(now: 100, lastFrame: nil, lastPointerMove: 99.5, lastMouseActivity: 50, lastRebuild: 60))
+        // A mouse moving the pointer explains the silence: the pad is just untouched.
+        #expect(!CoastWatchdog.shouldRebuild(now: 100, lastFrame: 90, lastPointerMove: 99.5, lastMouseActivity: 99.4, lastRebuild: nil))
+        // Fresh frames: alive.
+        #expect(!CoastWatchdog.shouldRebuild(now: 100, lastFrame: 99.5, lastPointerMove: 99.5, lastMouseActivity: nil, lastRebuild: nil))
+        // The pointer is not in use: nothing to judge by.
+        #expect(!CoastWatchdog.shouldRebuild(now: 100, lastFrame: 90, lastPointerMove: 97, lastMouseActivity: nil, lastRebuild: nil))
+        #expect(!CoastWatchdog.shouldRebuild(now: 100, lastFrame: 90, lastPointerMove: nil, lastMouseActivity: nil, lastRebuild: nil))
+        // Rebuilt recently: wait before trying again.
+        #expect(!CoastWatchdog.shouldRebuild(now: 100, lastFrame: 90, lastPointerMove: 99.5, lastMouseActivity: nil, lastRebuild: 80))
+        #expect(!CoastWatchdog.shouldRebuild(now: .nan, lastFrame: 90, lastPointerMove: 99.5, lastMouseActivity: nil, lastRebuild: nil))
+    }
+
+    @Test func eventClockTellsNanosecondsFromMachTicks() {
+        let tick = 1.0 / 24_000_000                            // Apple silicon: 24 MHz mach ticks
+        let machNow: UInt64 = 24_000_000 * 1000                // 1000 s of uptime
+        #expect(CoastEventClock.secondsPerUnit(timestamp: 1_000_000_000_000, machNow: machNow, machToSeconds: tick) == 1e-9)
+        #expect(CoastEventClock.secondsPerUnit(timestamp: machNow - 10, machNow: machNow, machToSeconds: tick) == tick)
+        // Intel: a mach tick is a nanosecond, and either reading gives the same answer.
+        #expect(CoastEventClock.secondsPerUnit(timestamp: 5_000, machNow: 5_001, machToSeconds: 1e-9) == 1e-9)
+        #expect(CoastEventClock.secondsPerUnit(timestamp: 0, machNow: machNow, machToSeconds: tick) == nil)
+        #expect(CoastEventClock.secondsPerUnit(timestamp: 1, machNow: 0, machToSeconds: tick) == nil)
+        #expect(CoastEventClock.secondsPerUnit(timestamp: 1, machNow: 1, machToSeconds: .nan) == nil)
+    }
 }

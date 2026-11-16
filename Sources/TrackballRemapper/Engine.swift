@@ -146,6 +146,7 @@ final class Engine {
     func noteDevice(productID: Int) {
         lastDeviceActivity = now
         let device = DeviceKind.from(productID: productID)
+        MomentumService.pointerDeviceActivity(device, from: self)
         if device != activeDevice {
             activeDevice = device
             Log.info("active device: \(device?.title ?? String(format: "unknown 0x%04X", productID))")
@@ -157,6 +158,7 @@ final class Engine {
 
     func noteDevice(kind: DeviceKind) {
         lastDeviceActivity = now
+        MomentumService.pointerDeviceActivity(kind, from: self)
         if kind != activeDevice {
             activeDevice = kind
             Log.info("active device: \(kind.title)")
@@ -964,6 +966,7 @@ final class Engine {
 
     /// Return true to swallow the event.
     func tapEvent(type: CGEventType, event: CGEvent) -> Bool {
+        MomentumService.observe(type: type, event: event, from: self)       // watches only; it never swallows
         if ActionRunner.isOurs(event) {
             if isSlow, Engine.isMove(type) {
                 ownMovesSeen += 1

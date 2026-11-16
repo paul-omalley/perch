@@ -125,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             ConfigHistory.shared.attach(store); HealthService.shared.attach(store)
             BackupService.shared.attach(store); SyncService.shared.attach(store)
             TrackpadService.shared.attach(store: store, engine: engine)
+            MomentumService.shared.attach(store: store, engine: engine)      // after the trackpad: it chains onto onActiveChanged
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { MainActor.assumeIsolated { ConfigHistory.shared.recordMice(reason: .connected) } }
         engine.ensurePointerAttached()   // never start with a pointer left detached by a crash

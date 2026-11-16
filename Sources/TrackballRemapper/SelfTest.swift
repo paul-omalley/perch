@@ -74,6 +74,7 @@ final class SelfTest {
         await gestures()
         await pressStyles()
         await trackpad()
+        await momentum()
         await macros()
         await incomplete()
     }
@@ -82,6 +83,54 @@ final class SelfTest {
 
     private func check(_ name: String, _ ok: Bool, _ detail: String = "") {
         results.append((name, ok, ok ? "" : detail))
+    }
+
+    // MARK: Momentum
+
+    /// Cursor coast's lifecycle, on a service of its own: it never takes the real pad's contact feed, so the app's own service is
+    /// untouched, and every event is handed to it directly, so nothing is posted and the real pointer stays put. With no pad being
+    /// read a flick must not launch; switching coast off, or pausing Perch, must stop it at once.
+    private func momentum() async {
+        let off = config([])
+        var on = off
+        var settings = MomentumSettings()
+        settings.cursor.enabled = true
+        on.setDeviceSettings(DeviceSettings(momentum: settings), for: .trackpad)
+        let e = Engine(config: on)
+        let service = MomentumService()
+        service.cursor.padReaderRunning = { false }            // no pad present
+        service.bind(engine: e)
+
+        service.apply(off)
+        check("Momentum: off by default, nothing runs", !service.isListening && !service.cursor.isRunning && !service.cursor.isGliding)
+
+        service.apply(on)
+        check("Momentum: cursor coast starts when it is switched on", service.isListening && service.cursor.isRunning)
+
+        // A hard flick to the right, 4 ms apart, lifted while still moving.
+        service.cursor.contactFrame(fingers: 1)
+        for i in 0..<12 {
+            let p = CGPoint(x: 200 + Double(i) * 40, y: 300)
+            if let move = CGEvent(mouseEventSource: nil, mouseType: .mouseMoved, mouseCursorPosition: p, mouseButton: .left) {
+                move.setIntegerValueField(.mouseEventDeltaX, value: 40)
+                service.route(type: .mouseMoved, event: move, from: e)
+            }
+            try? await Task.sleep(nanoseconds: 4_000_000)
+        }
+        service.cursor.contactFrame(fingers: 0)
+        try? await Task.sleep(nanoseconds: 250_000_000)       // longer than the launch retries after a lift
+        check("Momentum: with no pad being read, a flick does not launch a glide", !service.cursor.isGliding)
+
+        e.enabled = false
+        check("Momentum: pausing Perch stops cursor coast", !service.cursor.isRunning && !service.isListening)
+        e.enabled = true
+        check("Momentum: resuming starts it again", service.cursor.isRunning)
+
+        let began = ProcessInfo.processInfo.systemUptime
+        service.apply(off)
+        let took = ProcessInfo.processInfo.systemUptime - began
+        check("Momentum: switching it off stops it cleanly and at once", !service.isListening && !service.cursor.isRunning
+              && !service.cursor.isGliding && took < 0.3, String(format: "took %.3f s", took))
     }
 
     // MARK: Smooth scrolling

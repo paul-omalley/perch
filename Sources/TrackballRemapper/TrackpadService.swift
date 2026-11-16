@@ -5,12 +5,14 @@ import RemapperCore
 
 /// Decides when the trackpads are read, and passes what they recognise to the engine.
 ///
-/// The pad is only read while it is wanted: at least one gesture is bound, Perch is not paused, and the Mac is awake (or the
-/// Trackpad page is open to test). With nothing to do, the multitouch devices are not started and nothing runs, not even a timer.
+/// The pad is only read while it is wanted: at least one gesture is bound or trackpad momentum (cursor coast or inertia scrolling)
+/// is on, Perch is not paused, and the Mac is awake (or the Trackpad page is open to test). Momentum needs the pad's contact frames
+/// to know when a finger lands and lifts. With nothing to do, the multitouch devices are not started and nothing runs, not even a timer.
 /// A Magic Trackpad that connects later is noticed by looking again every 30 seconds while the pad is wanted, and after waking.
 ///
 /// The interface is Apple's and undocumented. If it is missing, `available` is false. If Perch quit while it was starting the
-/// pad, the feature stays off until you say try again, so a macOS change that crashes it cannot trap Perch in a crash loop.
+/// pad, the feature stays off until you say try again, so a macOS change that crashes it cannot trap Perch in a crash loop. That
+/// guard covers every start, whichever feature asked for the pad, and the momentum watchdog's rebuilds go through it too.
 @MainActor
 final class TrackpadService: ObservableObject {
     static let shared = TrackpadService()
@@ -41,6 +43,8 @@ final class TrackpadService: ObservableObject {
     private var settleWork: DispatchWorkItem?
     private var wakeWork: DispatchWorkItem?
     private var bound: Set<TrackpadGesture> = []
+    /// Trackpad cursor coast or trackpad inertia scrolling is on.
+    private var momentumWantsPad = false
 
     /// Set just before the pad is started and cleared once it has run for a few seconds, so an exit in between is noticed.
     private static let pendingKey = "perch.trackpad.startedButNotSettled"
@@ -64,10 +68,12 @@ final class TrackpadService: ObservableObject {
         engine.onActiveChanged = { [weak self] in MainActor.assumeIsolated { self?.update() } }
 
         store.$config
-            .map { (bound: $0.boundTrackpadGestures, settings: $0.trackpadSettings) }
-            .removeDuplicates { $0.bound == $1.bound && $0.settings == $1.settings }
+            .map(PadInputs.init)
+            .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] value in MainActor.assumeIsolated { self?.bound = value.bound; self?.update() } }
+            .sink { [weak self] value in
+                MainActor.assumeIsolated { self?.bound = value.bound; self?.momentumWantsPad = value.momentum; self?.update() }
+            }
             .store(in: &cancellables)
 
         let workspace = NSWorkspace.shared.notificationCenter
@@ -89,6 +95,7 @@ final class TrackpadService: ObservableObject {
         }
 
         bound = store.config.boundTrackpadGestures
+        momentumWantsPad = Self.momentumWantsPad(store.config)
         refreshPresence()
         update()
     }
@@ -97,7 +104,33 @@ final class TrackpadService: ObservableObject {
 
     private var wanted: Bool {
         guard available, !turnedOffAfterCrash, !asleep else { return false }
-        return testing || (engine?.isActive == true && !bound.isEmpty)
+        return testing || (engine?.isActive == true && (!bound.isEmpty || momentumWantsPad))
+    }
+
+    nonisolated private static func momentumWantsPad(_ config: AppConfig) -> Bool {
+        let m = config.momentum(for: .trackpad)
+        return m.cursor.enabled || m.scroll.enabled
+    }
+
+    /// The parts of the config that decide whether, and how, the pad is read.
+    private struct PadInputs: Equatable {
+        var bound: Set<TrackpadGesture>
+        var settings: TrackpadGestureSettings
+        var momentum: Bool
+        init(_ config: AppConfig) {
+            bound = config.boundTrackpadGestures
+            settings = config.trackpadSettings
+            momentum = TrackpadService.momentumWantsPad(config)
+        }
+    }
+
+    /// Momentum's watchdog saw the pad go quiet while it was plainly in use (a reader that died in a long sleep): drop the pads and
+    /// start again with a fresh list, through the same crash guard as any start.
+    func rebuildReader() {
+        guard wanted, monitor.isRunning else { return }
+        Log.info("trackpad: contact frames went quiet while the pointer was in use; starting the pad again")
+        monitor.stop()
+        begin()
     }
 
     /// The Trackpad page is open: read the pad even if nothing is bound, so the Test strip works.

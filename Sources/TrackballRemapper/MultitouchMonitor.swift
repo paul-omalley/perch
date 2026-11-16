@@ -100,11 +100,19 @@ final class MultitouchMonitor {
     var onGesture: ((TrackpadGesture) -> Void)?
     /// How many fingers are on the pad and how big the biggest contact is, at most every 50 ms and whenever the count changes (main thread).
     var onReadout: ((Int, Double) -> Void)?
+    /// Every frame: the fingers touching all the pads being read, and the frame's own time. Called on the multitouch queue, not the
+    /// main thread, so the momentum brake lands at once. Whatever is set here must be tiny: no blocking, no allocation, no posting.
+    /// Nothing is called while it is nil.
+    var onContact: ((_ fingers: Int, _ time: Double) -> Void)? {
+        get { contactSink.withLockUnchecked { $0 } }
+        set { contactSink.withLockUnchecked { $0 = newValue } }
+    }
 
     private(set) var padCount = 0
     var isRunning: Bool { running.withLock { $0 } }
 
     private let running = OSAllocatedUnfairLock(initialState: false)
+    private let contactSink = OSAllocatedUnfairLock<((_ fingers: Int, _ time: Double) -> Void)?>(uncheckedState: nil)
     private let queue = DispatchQueue(label: "perch.multitouch", qos: .userInteractive)
     private var started: [MultitouchAPI.Pad] = []
     private var list: CFArray?
@@ -198,6 +206,11 @@ final class MultitouchMonitor {
         var recogniser = recognisers[key] ?? TrackpadGestureRecognizer(settings: settings)
         let events = recogniser.process(frame)
         recognisers[key] = recogniser
+        if let sink = contactSink.withLockUnchecked({ $0 }) {
+            var touching = 0
+            for r in recognisers.values { touching += r.fingerCount }
+            sink(touching, frame.time)
+        }
 
         let count = recogniser.fingerCount, largest = recogniser.largestSize
         if count != lastCount || frame.time - lastReadout >= 0.05 {
