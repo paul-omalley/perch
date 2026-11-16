@@ -210,6 +210,7 @@ final class CursorCoastDriver: MomentumDriver, @unchecked Sendable {
 
     /// A real cursor event: brake a glide in flight (the user has the pointer), then add it to the stroke.
     private func record(_ event: CGEvent) {
+        guard isRunning else { return }       // coast is off (only the wheel or scroll glide is on): leave the event unread
         let monotonic = MomentumClock.now(), wall = MomentumClock.wall()
         let location = event.location
         let dx = event.getDoubleValueField(.mouseEventDeltaX), dy = event.getDoubleValueField(.mouseEventDeltaY)

@@ -70,6 +70,8 @@ struct MomentumTuningControls: View {
 /// changes it (add, remove, no duplicates) is `MomentumAppList` in RemapperCore, where it is tested.
 struct MomentumAppListEditor: View {
     let title: String
+    /// A caption under the title, for a list that more than one setting shares.
+    var note: String?
     @Binding var apps: [String]
     @State private var running: [RunningAppChoice] = []
 
@@ -89,6 +91,7 @@ struct MomentumAppListEditor: View {
                 .fixedSize()
                 .disabled(choices.isEmpty)
             }
+            if let note { Text(note).perchFont(.caption).foregroundStyle(.perchSecondary) }
             if apps.isEmpty {
                 Text("None. It runs in every app.").perchFont(.caption).foregroundStyle(.perchSecondary)
             } else {

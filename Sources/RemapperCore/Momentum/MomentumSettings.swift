@@ -11,7 +11,7 @@ public enum MomentumEdge: String, Codable, Sendable { case slide, bounce }
 
 /// The three sliders behind a glide, each 0 to 1.
 ///
-/// - `glide`: how long it keeps going. 0 is no glide at all, 1 is the longest.
+/// - `glide`: how long it keeps going. 0 is the shortest glide (a time constant of about 0.25 s), not no glide; 1 is the longest.
 /// - `firmness`: how the glide ends. 0 is a pure lazy exponential tail that fades slowly; 1 is a firm stop that settles quickly.
 ///   (The spec called this "Weight". It is firmness because a heavier ball glides longer, which would make a Weight slider read backwards.)
 /// - `sensitivity`: how readily a flick launches a glide. 0 needs a hard flick, 1 launches from a gentle one.
@@ -43,7 +43,7 @@ public struct MomentumTuning: Codable, Equatable, Sendable {
     }
 
     /// The slider values for a named preset. These are starting values, to be tuned by feel on real hardware.
-    /// `off` has no glide, and `custom` is the plain defaults.
+    /// `off` is the shortest glide, not an off switch (the Enable toggle is that), and `custom` is the plain defaults.
     public static func preset(_ p: MomentumPreset) -> MomentumTuning {
         switch p {
         case .off:       return MomentumTuning(preset: .off, glide: 0, firmness: 0.5, sensitivity: 0.7)

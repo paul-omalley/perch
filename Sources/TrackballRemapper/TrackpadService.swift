@@ -108,8 +108,7 @@ final class TrackpadService: ObservableObject {
     }
 
     nonisolated private static func momentumWantsPad(_ config: AppConfig) -> Bool {
-        let m = config.momentum(for: .trackpad)
-        return m.cursor.enabled || m.scroll.enabled
+        MomentumPadRules.momentumWantsPad(config)
     }
 
     /// The parts of the config that decide whether, and how, the pad is read.

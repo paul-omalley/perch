@@ -103,12 +103,18 @@ final class WheelFlywheelDriver: MomentumDriver {
     }
 
     /// Every tap event. A real button press ends a glide when the settings say so; the wheel's own ticks and a reversal are the
-    /// flywheel's business, and moving the mouse never stops a page that is gliding.
+    /// flywheel's business, a real phased scroll (the trackpad) takes the page over, and moving the mouse never stops a glide.
     func tapEvent(type: CGEventType, event: CGEvent) {
         switch type {
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             guard let plan else { return }
             if WheelFlywheelRules.shouldBrakeOnButton(isOurs: ActionRunner.isOurs(event), isActive: flywheel.isActive, momentum: plan.momentum) {
+                endMotion()
+            }
+        case .scrollWheel:
+            // A real trackpad scroll takes the page over, as it does for the trackball's glide.
+            if WheelFlywheelRules.shouldBrakeOnScroll(isOurs: ActionRunner.isOurs(event), isActive: flywheel.isActive,
+                                                      scrollPhase: event.getIntegerValueField(.scrollWheelEventScrollPhase)) {
                 endMotion()
             }
         default:

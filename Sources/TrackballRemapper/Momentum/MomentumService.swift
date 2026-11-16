@@ -295,14 +295,3 @@ private struct ContactRoute: Equatable {
     var cursor = false
     var scroll = false
 }
-
-/// The parts of the config momentum reads, so unrelated edits do not restart anything.
-private struct MomentumInputs: Equatable {
-    var devices: [String: MomentumSettings]
-    var shared: MomentumSettings?
-
-    init(_ config: AppConfig) {
-        devices = config.deviceSettings.compactMapValues(\.momentum)
-        shared = config.sharedWheel.momentum
-    }
-}

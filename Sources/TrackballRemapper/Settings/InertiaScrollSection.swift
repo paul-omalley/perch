@@ -37,9 +37,9 @@ struct InertiaScrollSection: View {
             .searchAnchor("momentum.scroll")
             if enabled {
                 MomentumTuningControls(tuning: binding(\.scroll.tuning), sensitivityTitle: "Spin sensitivity",
-                                       sensitivityHelp: "How fast the wheel has to spin before the page keeps gliding on its own.")
+                                       sensitivityHelp: "How fast the wheel has to spin before the page keeps gliding on its own. Left needs a hard spin before the page keeps gliding, right starts from a gentle one.")
                 Toggle("Stop on click", isOn: binding(\.scroll.stopOnClick))
-                Text("Rolling the wheel or moving the ball always stops a glide. This also stops it when you click.")
+                Text("Rolling the wheel (or moving the ball, on a trackball) always stops a glide. This also stops it when you click.")
                     .perchFont(.caption).foregroundStyle(.perchSecondary)
                 if hasScrollMode {
                     Toggle("Keep gliding after releasing scroll mode", isOn: binding(\.scroll.keepGlidingAfterBallRelease))
@@ -50,7 +50,7 @@ struct InertiaScrollSection: View {
                 SmoothScrollTryArea()
             }
         } footer: {
-            Text("Inertia scrolling also smooths \(wheelOwner) wheel: it replaces the usual line-by-line scrolling on \(kind == nil ? "those mice" : "this mouse") with smooth pixel scrolling, and a hard spin keeps the page gliding. A mouse that already free-spins in hardware (an MX Master in free spin) is best left off. Slow, single clicks feel the same as Smooth scrolling.")
+            Text("Inertia scrolling also smooths \(wheelOwner) wheel: it replaces the usual line-by-line scrolling on \(kind == nil ? "those mice" : "this mouse") with smooth pixel scrolling, and a hard spin keeps the page gliding. A mouse that already free-spins in hardware (an MX Master in free spin) is best left off. Slow, single clicks feel the same as Smooth scrolling. With Inertia scrolling on, Smooth scrolling's Distance per click, Acceleration and Tag scrolls still set how far a spin travels, and its Glide shapes slow clicks.")
         }
     }
 }

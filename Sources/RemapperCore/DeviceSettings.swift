@@ -50,7 +50,8 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var trackpad: TrackpadGestureSettings?
     /// Cursor coast and inertia scrolling for this device. Nil means it uses the shared wheel choice (mice) or none (trackpad).
     /// Software only, so callers store nil rather than an all-default value (an all-default value would make the device count as
-    /// having chosen something).
+    /// having chosen something). The one exception: a mouse that opts out of a non-default shared value keeps an explicit all-default
+    /// record, so it does not silently follow the shared choice again (see `AppConfig.editMomentum`).
     public var momentum: MomentumSettings?
 
     public init(dpi: Int? = nil, wheelMode: WheelMode? = nil, smartShift: Bool? = nil,

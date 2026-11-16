@@ -67,4 +67,11 @@ public enum WheelFlywheelRules {
     public static func shouldBrakeOnButton(isOurs: Bool, isActive: Bool, momentum: ScrollMomentum) -> Bool {
         !isOurs && isActive && momentum.stopOnClick
     }
+
+    /// Whether a scroll event ends the glide: a real, untagged scroll that carries a scroll phase (a hand on a trackpad or Magic
+    /// Mouse), while something is moving. The mouse wheel's own clicks have no phase and are the flywheel's business (they feed
+    /// it), Perch's own never brake, and a native momentum tail (no scroll phase) is not a new hand on the pad.
+    public static func shouldBrakeOnScroll(isOurs: Bool, isActive: Bool, scrollPhase: Int64) -> Bool {
+        !isOurs && isActive && scrollPhase != 0
+    }
 }

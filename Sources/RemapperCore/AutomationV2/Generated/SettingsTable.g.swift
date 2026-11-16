@@ -1436,7 +1436,7 @@ public enum SettingsTableData {
  },
  {
   "default": "custom",
-  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall, silky or custom (the sliders were set by hand). off is not an off switch: it is the shortest glide, and the Enable setting turns the feature on or off.",
   "enum": [
    {
     "value": "off"
@@ -1468,7 +1468,7 @@ public enum SettingsTableData {
  },
  {
   "default": 0.6,
-  "description": "How long scrolling keeps going after the spin or flick: 0 is no glide at all, 1 is the longest.",
+  "description": "How long scrolling keeps going after the spin or flick: 0 is the shortest glide (about a quarter of a second), 1 is the longest. Use the Enable setting to turn it off.",
   "key": "sharedWheel.momentum.scroll.glide",
   "max": 1,
   "min": 0,
@@ -4581,7 +4581,7 @@ public enum SettingsTableData {
  },
  {
   "default": "custom",
-  "description": "A named starting point for the cursor coast sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "description": "A named starting point for the cursor coast sliders: off, lightBall, heavyBall, silky or custom (the sliders were set by hand). off is not an off switch: it is the shortest glide, and the Enable setting turns the feature on or off.",
   "enum": [
    {
     "value": "off"
@@ -4613,7 +4613,7 @@ public enum SettingsTableData {
  },
  {
   "default": 0.6,
-  "description": "How long the pointer keeps going after a flick: 0 is no glide at all, 1 is the longest.",
+  "description": "How long the pointer keeps going after a flick: 0 is the shortest glide (about a quarter of a second), 1 is the longest. Use the Enable setting to turn it off.",
   "key": "device.momentum.cursor.glide",
   "max": 1,
   "min": 0,
@@ -4720,7 +4720,7 @@ public enum SettingsTableData {
  },
  {
   "default": "custom",
-  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall or silky. custom means the sliders were set by hand.",
+  "description": "A named starting point for the inertia scrolling sliders: off, lightBall, heavyBall, silky or custom (the sliders were set by hand). off is not an off switch: it is the shortest glide, and the Enable setting turns the feature on or off.",
   "enum": [
    {
     "value": "off"
@@ -4752,7 +4752,7 @@ public enum SettingsTableData {
  },
  {
   "default": 0.6,
-  "description": "How long scrolling keeps going after the spin or flick: 0 is no glide at all, 1 is the longest.",
+  "description": "How long scrolling keeps going after the spin or flick: 0 is the shortest glide (about a quarter of a second), 1 is the longest. Use the Enable setting to turn it off.",
   "key": "device.momentum.scroll.glide",
   "max": 1,
   "min": 0,

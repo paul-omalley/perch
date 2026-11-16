@@ -82,7 +82,7 @@ File and type names, exact friction constants and preset values (tune on Paul's 
 Pure tests for everything in the pure module; driver wiring covered by self-test hooks where Perch already has them (`SelfTest.swift`); hand tests on Paul's Mac: built-in trackpad flick and stop, re-flick, a mouse never coasting, MX Master wheel flywheel, a trackball scroll-mode glide, trackpad scroll in Safari, Chrome and a native app, sleep/wake, and a mouse-capture app. Nothing ships or commits until Paul says so.
 
 ## What was built
-Everything below is on branch `momentum`, committed locally and unit-tested (full suite 1413 Swift Testing tests plus 42 XCTest cases, zero failures; `--selftest` not yet run). No part of it has been tried on real hardware, and every number below marked "untuned" is a starting guess. All of it is off until Paul switches it on.
+Everything below is on branch `momentum`, committed locally and unit-tested (full suite 1413 Swift Testing tests plus 21 XCTest cases, zero failures; `--selftest` not yet run). No part of it has been tried on real hardware, and every number below marked "untuned" is a starting guess. All of it is off until Paul switches it on.
 
 ### File map
 Pure physics and rules (`Sources/RemapperCore/Momentum/`, tested, no clock, no screen):
@@ -132,6 +132,7 @@ Settings UI (`Sources/TrackballRemapper/Settings/`): `MomentumControls.swift` (p
 - No coast runs while slow-pointer mode is on, and turning it on brakes a glide. A missed button release cannot block launches (the system's button state is the authority).
 - The Task 8 spike (a throwaway trackpad scroll prototype) was skipped. Trackpad scroll is velocity-only by default with the hidden phases switch, to be compared on hardware.
 - Unknown keys are not preserved by older builds. The design asked that older Perch builds ignore new keys without losing them, but Perch has never preserved unknown keys for any setting (smooth scroll included), so a downgrade drops momentum settings like it drops any other newer setting. Fixing that would be a project-wide change.
+- The Home demo was not extended for Momentum (the design said it could).
 - A mouse that opts out of a non-default shared Inertia choice keeps an explicit all-default record so it does not silently follow the shared one again. A mouse's first momentum edit starts from the effective (shared) value.
 
 ## Hand-test checklist for Paul

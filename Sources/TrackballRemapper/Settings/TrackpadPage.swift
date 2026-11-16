@@ -194,8 +194,11 @@ struct TrackpadPage: View {
         if !service.available { return "This Mac does not offer the interface Perch uses to read the trackpad, so gestures are not available." }
         if service.turnedOffAfterCrash { return "Perch quit while it was starting the trackpad, so it has stayed off." }
         if let problem = service.problem { return problem }
-        if store.config.boundTrackpadGestures.isEmpty { return "Nothing is set below, so Perch is not reading the pad. Give a gesture an action to start." }
-        return service.watching ? "Perch is watching the pad for the gestures you have set." : "Perch is paused."
+        if !MomentumPadRules.padWanted(store.config) { return "Nothing is set below, so Perch is not reading the pad. Give a gesture an action to start." }
+        if !service.watching { return "Perch is paused." }
+        return store.config.boundTrackpadGestures.isEmpty
+            ? "Perch is watching the pad for Coast and Inertia scrolling."
+            : "Perch is watching the pad for the gestures you have set."
     }
 
     private var testStrip: some View {
@@ -478,7 +481,7 @@ private struct CoastCard: View {
                     Toggle("Stop on key press", isOn: padMomentum(store, \.cursor.stopOnKey))
                     momentumFooter("Touching the pad always stops a glide. This also stops it when you press a key.")
                 }
-                MomentumAppListEditor(title: "Don't coast in these apps", apps: padMomentum(store, \.disabledApps))
+                MomentumAppListEditor(title: "Don't coast in these apps", note: "This one list applies to both Coast and Inertia scrolling.", apps: padMomentum(store, \.disabledApps))
                 testStrip
             }
             momentumFooter("Flick and lift: the pointer keeps gliding, and touching the trackpad stops it. Mice and trackballs are never affected.")
@@ -532,7 +535,7 @@ private struct InertiaScrollCard: View {
                     Toggle("Stop on click", isOn: padMomentum(store, \.scroll.stopOnClick))
                     momentumFooter("Touching the pad always stops a glide. This also stops it when you click.")
                 }
-                MomentumAppListEditor(title: "Don't glide in these apps", apps: padMomentum(store, \.disabledApps))
+                MomentumAppListEditor(title: "Don't glide in these apps", note: "This one list applies to both Coast and Inertia scrolling.", apps: padMomentum(store, \.disabledApps))
             }
             momentumFooter("Two-finger scrolls keep gliding with your own friction instead of macOS's. Touch the pad to stop.")
         }

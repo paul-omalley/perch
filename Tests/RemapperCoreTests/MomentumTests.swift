@@ -1138,6 +1138,69 @@ import Foundation
         #expect(!WheelFlywheelRules.shouldBrakeOnButton(isOurs: false, isActive: true, momentum: m))
     }
 
+    // MARK: Final review fixes
+
+    @Test func smoothScrollEditsReachARunningFlywheel() {
+        // With the flywheel on, a change to Smooth scrolling (per mouse or shared) changes what the service sees, so it re-applies.
+        var config = Self.wheelConfig(smooth: SmoothScrollSettings(enabled: true, distance: 1))
+        let before = MomentumInputs(config)
+        var own = config.deviceSettings(for: .mxMaster3S)
+        own.smoothScroll?.distance = 2
+        config.setDeviceSettings(own, for: .mxMaster3S)
+        #expect(MomentumInputs(config) != before)
+
+        var shared = Self.wheelConfig()
+        shared.sharedWheel.momentum = MomentumSettings(scroll: ScrollMomentum(enabled: true))
+        let sharedBefore = MomentumInputs(shared)
+        shared.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: true, acceleration: 0.9, usePhases: true)
+        #expect(MomentumInputs(shared) != sharedBefore)
+    }
+
+    @Test func smoothScrollEditsDoNothingWhileTheFlywheelIsOff() {
+        var config = AppConfig.default
+        config.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: true)
+        let before = MomentumInputs(config)
+        config.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: true, distance: 2.5, acceleration: 0.8)
+        config.setDeviceSettings(DeviceSettings(smoothScroll: SmoothScrollSettings(enabled: true)), for: .istPro)
+        #expect(MomentumInputs(config) == before)
+        // Switching the flywheel on is itself a momentum change, so it is seen.
+        config.sharedWheel.momentum = MomentumSettings(scroll: ScrollMomentum(enabled: true))
+        #expect(MomentumInputs(config) != before)
+    }
+
+    @Test func momentumInputsIgnoreUnrelatedEdits() {
+        var config = Self.wheelConfig()
+        let before = MomentumInputs(config)
+        config.setDeviceSettings(DeviceSettings(dpi: 1600, momentum: config.deviceSettings(for: .mxMaster3S).momentum), for: .mxMaster3S)
+        #expect(MomentumInputs(config) == before)
+    }
+
+    @Test func thePadIsWantedForMomentumAloneAsWellAsGestures() {
+        #expect(!MomentumPadRules.padWanted(AppConfig.default))
+        var coast = AppConfig.default
+        var m = MomentumSettings(); m.cursor.enabled = true
+        coast.setDeviceSettings(DeviceSettings(momentum: m), for: .trackpad)
+        #expect(MomentumPadRules.momentumWantsPad(coast))
+        #expect(MomentumPadRules.padWanted(coast))                 // Coast alone, no gesture bound
+        var inertia = AppConfig.default
+        var n = MomentumSettings(); n.scroll.enabled = true
+        inertia.setDeviceSettings(DeviceSettings(momentum: n), for: .trackpad)
+        #expect(MomentumPadRules.padWanted(inertia))               // Inertia scrolling alone
+        // A mouse's flywheel, or the shared wheel default, never makes Perch read the pad.
+        #expect(!MomentumPadRules.padWanted(Self.wheelConfig()))
+        var shared = AppConfig.default
+        shared.sharedWheel.momentum = n
+        #expect(!MomentumPadRules.padWanted(shared))
+    }
+
+    @Test func aRealPhasedScrollBrakesAnActiveFlywheel() {
+        #expect(WheelFlywheelRules.shouldBrakeOnScroll(isOurs: false, isActive: true, scrollPhase: 4))
+        #expect(WheelFlywheelRules.shouldBrakeOnScroll(isOurs: false, isActive: true, scrollPhase: 128))       // a finger landing (mayBegin)
+        #expect(!WheelFlywheelRules.shouldBrakeOnScroll(isOurs: false, isActive: true, scrollPhase: 0))        // a wheel click or a momentum tail
+        #expect(!WheelFlywheelRules.shouldBrakeOnScroll(isOurs: true, isActive: true, scrollPhase: 4))         // the flywheel's own phases
+        #expect(!WheelFlywheelRules.shouldBrakeOnScroll(isOurs: false, isActive: false, scrollPhase: 4))       // nothing to stop
+    }
+
     // MARK: Trackball scroll glide
 
     /// A ball rolled at a steady `speed` px/s along one axis, as `scrollTick` would report it: a whole-pixel output every
