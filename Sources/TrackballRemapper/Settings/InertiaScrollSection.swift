@@ -42,8 +42,8 @@ struct InertiaScrollSection: View {
                 Text("Rolling the wheel (or moving the ball, on a trackball) always stops a glide. This also stops it when you click.")
                     .perchFont(.caption).foregroundStyle(.perchSecondary)
                 if hasScrollMode {
-                    Toggle("Keep gliding after releasing scroll mode", isOn: binding(\.scroll.keepGlidingAfterBallRelease))
-                    Text("Let go of the scroll button while the ball is moving and the page carries on gliding.")
+                    Toggle("Keep gliding when the ball stops", isOn: binding(\.scroll.keepGlidingAfterBallRelease))
+                    Text("In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it.")
                         .perchFont(.caption).foregroundStyle(.perchSecondary)
                 }
                 MomentumAppListEditor(title: "Don't glide in these apps", apps: binding(\.disabledApps))

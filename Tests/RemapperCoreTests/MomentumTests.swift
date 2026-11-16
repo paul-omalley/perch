@@ -1299,6 +1299,60 @@ import Foundation
         #expect(ScrollGlideRules.launch(fine, momentum: Self.scrollOn, appDisabled: false)?.vy == 5_000)
     }
 
+    // MARK: Trackball scroll glide when the ball goes quiet
+
+    /// Scroll mode with the glide on at sensitivity 0.7.
+    private static var quietOn: ScrollMomentum { var m = ScrollMomentum(enabled: true); m.tuning.sensitivity = 0.7; return m }
+
+    @Test func quietLaunchesAFastRollAtItsRecentSpeed() throws {
+        // The engine asks at the first tick after 0.06 s without output, so the newest output is about 65 ms old.
+        let v = ReleaseVelocity(vx: 0, vy: 2_000, captured: false, touched: true, age: 0.065)
+        let launch = try #require(ScrollGlideRules.quietLaunch(v, momentum: Self.quietOn, appDisabled: false))
+        #expect(launch.vx == 0 && launch.vy == 2_000)
+        let diagonal = ReleaseVelocity(vx: -1_200, vy: 1_600, captured: false, touched: true, age: 0.065)
+        let d = try #require(ScrollGlideRules.quietLaunch(diagonal, momentum: Self.quietOn, appDisabled: false))
+        #expect(d.vx == -1_200 && d.vy == 1_600)
+        // A silence that is too old for a release launch still launches here, which is why the quiet launch has its own age limit.
+        let older = ReleaseVelocity(vx: 0, vy: 2_000, captured: false, touched: true, age: 0.1)
+        #expect(ScrollGlideRules.launch(older, momentum: Self.quietOn, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(older, momentum: Self.quietOn, appDisabled: false) != nil)
+    }
+
+    @Test func quietLaunchRefusesASlowRoll() {
+        let minimum = ScrollGlideRules.minimumSpeed(sensitivity: 0.7)
+        let under = ReleaseVelocity(vx: 0, vy: minimum - 1, captured: false, touched: true, age: 0.065)
+        let over = ReleaseVelocity(vx: 0, vy: minimum + 1, captured: false, touched: true, age: 0.065)
+        #expect(ScrollGlideRules.quietLaunch(under, momentum: Self.quietOn, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(over, momentum: Self.quietOn, appDisabled: false)?.vy == minimum + 1)
+    }
+
+    @Test func quietLaunchRefusesAStaleRoll() {
+        let stale = ReleaseVelocity(vx: 0, vy: 2_000, captured: false, touched: true, age: 0.2)
+        #expect(ScrollGlideRules.quietLaunch(stale, momentum: Self.quietOn, appDisabled: false) == nil)
+        let limit = ReleaseVelocity(vx: 0, vy: 2_000, captured: false, touched: true, age: ScrollGlideRules.quietMaximumAge)
+        #expect(ScrollGlideRules.quietLaunch(limit, momentum: Self.quietOn, appDisabled: false) != nil)
+        #expect(ScrollGlideRules.quietLaunch(nil, momentum: Self.quietOn, appDisabled: false) == nil)
+    }
+
+    @Test func quietLaunchRespectsDisabledAndTheKeepGlidingSetting() {
+        let v = ReleaseVelocity(vx: 0, vy: 2_000, captured: false, touched: true, age: 0.065)
+        var off = Self.quietOn; off.enabled = false
+        var noKeep = Self.quietOn; noKeep.keepGlidingAfterBallRelease = false
+        #expect(ScrollGlideRules.quietLaunch(v, momentum: off, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(v, momentum: noKeep, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(v, momentum: Self.quietOn, appDisabled: true) == nil)
+        #expect(ScrollGlideRules.quietLaunch(v, momentum: Self.quietOn, appDisabled: false) != nil)
+    }
+
+    @Test func quietLaunchRefusesAbsurdSpeed() {
+        let absurd = ReleaseVelocity(vx: 0, vy: ScrollGlideRules.maximumSpeed + 1, captured: false, touched: true, age: 0.065)
+        let top = ReleaseVelocity(vx: 0, vy: ScrollGlideRules.maximumSpeed, captured: false, touched: true, age: 0.065)
+        let nan = ReleaseVelocity(vx: .nan, vy: 2_000, captured: false, touched: true, age: 0.065)
+        #expect(ScrollGlideRules.quietLaunch(absurd, momentum: Self.quietOn, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(nan, momentum: Self.quietOn, appDisabled: false) == nil)
+        #expect(ScrollGlideRules.quietLaunch(top, momentum: Self.quietOn, appDisabled: false)?.vy == ScrollGlideRules.maximumSpeed)
+    }
+
     @Test func aSleepGapDropsTheHistory() {
         var (tracker, last) = Self.roll(3_000)
         // The wall clock moved on by a minute while the monotonic clock barely did: the Mac slept.

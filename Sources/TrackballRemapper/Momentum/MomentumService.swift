@@ -238,6 +238,13 @@ final class MomentumService: ObservableObject {
         MainActor.assumeIsolated { shared.ballReleased(device: device, gestureOpen: gestureOpen, phases: phases, from: engine) }
     }
 
+    /// The ball has gone quiet in scroll mode and the engine is about to close its scroll gesture. True when a glide has launched
+    /// and taken the gesture over, which the engine must then leave alone (the glide ends it). With momentum off it returns false
+    /// at once, and the engine closes the gesture as it always has.
+    nonisolated static func ballQuiet(device: DeviceKind?, gestureOpen: Bool, phases: Bool, from engine: Engine) -> Bool {
+        MainActor.assumeIsolated { shared.ballQuiet(device: device, gestureOpen: gestureOpen, phases: phases, from: engine) }
+    }
+
     /// A real scroll event, from the engine's scroll path before its other scroll handlers. True when the trackpad driver
     /// drops it (a native momentum event of a gesture Perch is gliding for); with trackpad inertia scrolling off it returns at once.
     nonisolated static func trackpadScroll(_ event: CGEvent, from engine: Engine) -> Bool {
@@ -267,6 +274,11 @@ final class MomentumService: ObservableObject {
     func ballReleased(device: DeviceKind?, gestureOpen: Bool, phases: Bool, from engine: Engine) -> Bool {
         guard scrollGlide.isRunning, engine === self.engine else { return false }
         return scrollGlide.ballReleased(device: device, gestureOpen: gestureOpen, phases: phases)
+    }
+
+    func ballQuiet(device: DeviceKind?, gestureOpen: Bool, phases: Bool, from engine: Engine) -> Bool {
+        guard scrollGlide.isRunning, engine === self.engine else { return false }
+        return scrollGlide.ballQuiet(device: device, gestureOpen: gestureOpen, phases: phases)
     }
 
     func slowPointerChanged(from engine: Engine) {

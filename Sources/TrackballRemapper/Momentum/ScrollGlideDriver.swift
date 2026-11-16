@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 import RemapperCore
 
-// Momentum: the scroll glide emitter, and the trackball's use of it. After the scroll button is let go the page keeps gliding at
-// the speed the ball was rolling.
+// Momentum: the scroll glide emitter, and the trackball's use of it. When a fast roll in scroll mode stops, or the scroll button
+// is let go while the ball rolls, the page keeps gliding at the speed the ball was rolling.
 //
 // THE EMITTER (shared with trackpad inertia scrolling, Task 12)
 //
@@ -29,11 +29,18 @@ import RemapperCore
 // THE TRACKBALL
 //
 // The engine reports each tick of scroll-mode output (`ballScrolled`); this keeps the last ~80 ms of it as a release velocity
-// (`ScrollReleaseTracker`). When scroll mode ends the engine asks `ballReleased`, which launches a glide if the rules
-// (`ScrollGlideRules.launch`) say so and takes over the scroll gesture the engine had open, so it is ended once, by the glide.
-// A new scroll-mode session, a fresh touch of the ball (counts after a quiet gap; a ball still turning from the release does
-// not count), a real wheel click, a real button press (if `stopOnClick`), pause, sleep and switching it off all stop the glide, so
-// it never fights a hand on the ball.
+// (`ScrollReleaseTracker`). Two moments can launch a glide, and each takes over the scroll gesture the engine had open, so it
+// is ended once, by the glide:
+//   - The ball goes quiet in scroll mode (`ballQuiet`): the engine is about to close the gesture after 0.06 s without output,
+//     and asks first. The rules are `ScrollGlideRules.quietLaunch`. This is the glide a toggled scroll mode gets, like the wheel's
+//     flywheel: roll, stop, and the page carries on.
+//   - Scroll mode ends with the button let go (`ballReleased`) while the ball still rolls (`ScrollGlideRules.launch`).
+// A launch empties the tracker, so the other moment that follows (the release after a quiet launch) finds nothing and cannot
+// launch a second time. A refusal leaves it alone.
+// New scroll-mode output (the ball rolled again: "touching the ball stops it"), a new scroll-mode session, a fresh touch of the
+// ball (counts after a quiet gap; a ball still turning from the release does not count), a real wheel click, a real button press
+// (if `stopOnClick`), pause, sleep and switching it off all stop the glide, so it never fights a hand on the ball. The engine
+// reports new output before it posts it, so the glide's `ended` goes out before the engine's own `began`.
 //
 // No timer exists until a glide launches, and it goes again when the glide is over. Nothing is measured while no ball glide is on.
 // Everything is main thread.
@@ -141,9 +148,11 @@ final class ScrollGlideDriver: MomentumDriver {
 
     // MARK: The trackball (the engine's hooks, through the service)
 
-    /// One tick of scroll-mode output, in scroll pixels.
+    /// One tick of scroll-mode output, in scroll pixels, reported before the engine posts it. The ball has rolled again, so a ball
+    /// glide stops first (with its one `ended`, ahead of the engine's own `began`); a pad glide is not the ball's to stop.
     func ballScrolled(horizontal: Int, vertical: Int) {
         guard running, ballOn else { return }
+        if stepper != nil, !padGlide { endMotion() }
         tracker.add(horizontal: horizontal, vertical: vertical, at: MomentumClock.now(), wall: MomentumClock.wall())
     }
 
@@ -180,6 +189,30 @@ final class ScrollGlideDriver: MomentumDriver {
         guard self.launch(vx: launch.vx, vy: launch.vy, phases: phases, gestureOpen: gestureOpen, tuning: scroll.tuning,
                           stopOnClick: scroll.stopOnClick, device: device) else { return false }
         if CursorCoastDriver.debug { Log.info(String(format: "momentum: ball glide launched at %.0f, %.0f px/s", launch.vx, launch.vy)) }
+        return true
+    }
+
+    /// The ball has gone quiet in scroll mode (no output for a moment) and the engine is about to close its gesture. The same
+    /// contract as `ballReleased`, with `ScrollGlideRules.quietLaunch`: true when a glide has launched and taken the gesture over.
+    func ballQuiet(device: DeviceKind?, gestureOpen: Bool, phases: Bool) -> Bool {
+        guard running, ballOn, let device else { return false }
+        let velocity = tracker.release(now: MomentumClock.now())
+        let momentum = config.momentum(for: device)
+        let scroll = momentum.scroll.clamped
+        let disabled = MomentumAppList.contains(frontmostApp(), in: momentum.disabledApps)
+        guard let launch = ScrollGlideRules.quietLaunch(velocity, momentum: scroll, appDisabled: disabled) else {
+            if CursorCoastDriver.debug, scroll.enabled, let velocity {
+                Log.info(String(format: "momentum: ball went quiet, did not glide (%.0f, %.0f px/s, age %.0f ms)",
+                                velocity.vx, velocity.vy, velocity.age * 1000))
+            }
+            return false
+        }
+        guard self.launch(vx: launch.vx, vy: launch.vy, phases: phases, gestureOpen: gestureOpen, tuning: scroll.tuning,
+                          stopOnClick: scroll.stopOnClick, device: device) else { return false }
+        tracker.reset()   // measured and used: the release that may follow must not launch this roll again
+        if CursorCoastDriver.debug {
+            Log.info(String(format: "momentum: ball went quiet, glide launched at %.0f, %.0f px/s", launch.vx, launch.vy))
+        }
         return true
     }
 

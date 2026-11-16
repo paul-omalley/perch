@@ -575,13 +575,18 @@ final class Engine {
         let d = scrollCounts.drain()
         let out = scrollConverter.convert(dx: d.dx, dy: d.dy, settings: scrollSettings)
         if out.horizontal != 0 || out.vertical != 0 {
+            // Reported first: a momentum glide this ball started ends (with its `ended`) before this output's `began`.
+            MomentumService.ballScrolled(horizontal: out.horizontal, vertical: out.vertical, from: self)
             postScroll(horizontal: out.horizontal, vertical: out.vertical,
                        phase: scrollPhaseOpen ? Engine.phaseChanged : Engine.phaseBegan)
             scrollPhaseOpen = true
             lastScrollOutput = now
-            MomentumService.ballScrolled(horizontal: out.horizontal, vertical: out.vertical, from: self)
         } else if scrollPhaseOpen, now - lastScrollOutput > 0.06 {
-            endScrollGesture()   // the ball has stopped: close the gesture, as a trackpad would
+            // The ball has stopped. A momentum glide may launch and take the gesture over (it ends it); else close the gesture,
+            // as a trackpad would.
+            let handedOver = MomentumService.ballQuiet(device: activeDevice, gestureOpen: scrollPhaseOpen && scrollSettings.smoothPhases,
+                                                       phases: scrollSettings.smoothPhases, from: self)
+            if handedOver { scrollPhaseOpen = false } else { endScrollGesture() }
         }
     }
 

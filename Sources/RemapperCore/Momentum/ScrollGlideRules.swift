@@ -1,6 +1,7 @@
 import Foundation
 
-// Momentum: the decisions behind a trackball's scroll glide, the page that keeps moving after the scroll button is let go. Pure
+// Momentum: the decisions behind a trackball's scroll glide, the page that keeps moving when a fast roll in scroll mode stops or the
+// scroll button is let go. Pure
 // rules over values the driver gathers, with no clock and no screen, so each has its own test.
 //
 // The release velocity is the speed of the ball's scroll OUTPUT (the whole pixels `ScrollConverter` produced, with the user's
@@ -76,6 +77,10 @@ public enum ScrollGlideRules {
     /// A release velocity older than this means the ball had stopped before the button was let go. Scroll mode closes its gesture
     /// after 0.06 s without output, so this allows for that plus one tick of slack. Coast's own `staleSample` is 0.08 s.
     public static let maximumAge = 0.08
+    /// The oldest the newest output may be when the ball goes quiet in scroll mode (`quietLaunch`). The engine asks after the
+    /// silence that closes the gesture, 0.06 s, at its next 8 ms tick, so this allows for that plus slack. It is larger than
+    /// `maximumAge` because here the age is the silence itself, not a pause before a release.
+    public static let quietMaximumAge = 0.12
     /// The slowest roll that launches at sensitivity 0 (a hard flick is needed), in scroll pixels per second. Untuned: it is Coast's
     /// cursor figure scaled to scrolling, where a page moves a long way for a small ball movement.
     public static let slowestMinimumSpeed = 1_500.0
@@ -114,8 +119,19 @@ public enum ScrollGlideRules {
     /// The velocity to start a glide with when scroll mode ends, or nil when any rule says no. `appDisabled` is whether the app in
     /// front is on the device's momentum off list. The velocity is in the convention of `ScrollReleaseTracker`.
     public static func launch(_ v: ReleaseVelocity?, momentum: ScrollMomentum, appDisabled: Bool) -> (vx: Double, vy: Double)? {
+        launch(v, momentum: momentum, appDisabled: appDisabled, oldest: maximumAge)
+    }
+
+    /// The velocity to start a glide with when the ball goes quiet while scroll mode is still on (the engine is about to close the
+    /// gesture), or nil when any rule says no. The same rules as `launch`, with `quietMaximumAge` as the age limit.
+    public static func quietLaunch(_ v: ReleaseVelocity?, momentum: ScrollMomentum, appDisabled: Bool) -> (vx: Double, vy: Double)? {
+        launch(v, momentum: momentum, appDisabled: appDisabled, oldest: quietMaximumAge)
+    }
+
+    private static func launch(_ v: ReleaseVelocity?, momentum: ScrollMomentum, appDisabled: Bool,
+                               oldest: Double) -> (vx: Double, vy: Double)? {
         guard momentum.enabled, momentum.keepGlidingAfterBallRelease, !appDisabled,
-              let v, v.touched, v.age <= maximumAge, v.vx.isFinite, v.vy.isFinite else { return nil }
+              let v, v.touched, v.age <= oldest, v.vx.isFinite, v.vy.isFinite else { return nil }
         let speed = hypot(v.vx, v.vy)
         guard speed >= minimumSpeed(sensitivity: momentum.tuning.sensitivity), speed <= maximumSpeed else { return nil }
         return (v.vx, v.vy)

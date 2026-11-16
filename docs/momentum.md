@@ -8,7 +8,7 @@ Paul wants his trackpad to feel like a trackball, and wheels, trackballs and tra
 ## Goals
 1. **Cursor coast (trackpads).** Flick and lift: the pointer keeps gliding under friction. Any new finger contact stops it instantly. Re-flick must work at once. Release speed (not an average) sets the launch speed. Mice and trackballs never trigger it.
 2. **Wheel flywheel (mouse wheels).** A fast spin keeps the page gliding; the glide length comes from how fast the wheel was spun. Any wheel tick, button press, or scroll in the other direction stops or reverses it at once. Replaces per-click `SmoothScroller` on mice that opt in; the old smooth scroll stays for mice that do not.
-3. **Trackball scroll.** Perch's existing scroll mode (button held, ball scrolls): on release the page keeps gliding; ball movement or a click stops it.
+3. **Trackball scroll.** Perch's existing scroll mode (button held or toggled, ball scrolls) glides like the wheel's flywheel: stop a fast roll and the page keeps gliding, and letting go of the scroll button while the ball still rolls does the same; rolling the ball again, ball movement or a click stops it.
 4. **Trackpad scroll.** Two-finger flicks coast with Paul's own friction, replacing macOS's fixed momentum; touch stops it.
 5. **One engine, one feel.** A single physics module and one set of presets drive all four, so every device feels related.
 6. **Settings and reach.** Per-device settings with presets; a Coast section on the Trackpad page; an Inertia section beside Smooth scroll on each mouse; config, sync, CLI/API v2 schema, search catalogue and Home demo all know about it.
@@ -92,7 +92,7 @@ Pure physics and rules (`Sources/RemapperCore/Momentum/`, tested, no clock, no s
 - `ReleaseVelocityEstimator.swift`: release speed from the last window of samples (a port of Coast's logic).
 - `CoastLaunchPolicy.swift` and `CoastDriverRules.swift`: when a cursor coast may launch, button reconciliation, contact freshness, the per-app off list, the watchdog rule, the event timestamp unit.
 - `WheelFlywheel.swift` and `WheelFlywheelRules.swift`: the mouse wheel flywheel (wraps `SmoothScroller`) and which clicks it takes.
-- `ScrollGlideRules.swift` and `ScrollGlideStepper.swift`: trackball scroll-mode release rules, the ball touch watch, and the phase bookkeeping for scroll glides.
+- `ScrollGlideRules.swift` and `ScrollGlideStepper.swift`: trackball scroll-mode launch rules (when the ball goes quiet in scroll mode, `quietLaunch`, and when the scroll button is let go, `launch`), the ball touch watch, and the phase bookkeeping for scroll glides.
 - `TrackpadScrollRules.swift`: the two-finger scroll state machine (attribution, launch decision, native momentum dropping).
 - `MomentumEditing.swift`: the one place the settings UI and the API read, change and store momentum (stores nothing at default).
 
@@ -115,7 +115,7 @@ Settings UI (`Sources/TrackballRemapper/Settings/`): `MomentumControls.swift` (p
 
 ### Pages
 - Trackpad page: a **Coast** card (switch, preset, Glide, Stop firmness, Flick sensitivity, edge Slide or Bounce, Stop on key press, "Don't coast in these apps", a test strip with fingers and "Last coast") and an **Inertia scrolling** card (the two-finger scroll glide: switch, preset, the three sliders, Stop on click, the app list).
-- Each mouse with a wheel, and Wheel & Scrolling for the shared default: an **Inertia scrolling** section under Smooth scrolling, with the same preset row and sliders (the sensitivity reads "Spin sensitivity"), Stop on click, "Keep gliding after releasing scroll mode" (trackballs and the shared page), the app list and a try area.
+- Each mouse with a wheel, and Wheel & Scrolling for the shared default: an **Inertia scrolling** section under Smooth scrolling, with the same preset row and sliders (the sensitivity reads "Spin sensitivity"), Stop on click, "Keep gliding when the ball stops" (trackballs and the shared page), the app list and a try area.
 - Search (Command-K): "coast" lands on the Coast card, "inertia" on the Inertia scrolling section.
 
 ### Flags
@@ -128,6 +128,7 @@ Settings UI (`Sources/TrackballRemapper/Settings/`): `MomentumControls.swift` (p
 - Trackpad scroll launches only on the gesture's `ended`. If macOS momentum begins before the `ended` (momentum first), the gesture is left to macOS entirely, so a page never dies mid-flick.
 - Inertia on a mouse also smooths that mouse's wheel: it replaces line scrolling on that mouse with smooth pixel scrolling (the flywheel wraps the smooth scroller, and works even if Smooth scrolling is off, with default smooth settings). A mouse that free-spins in hardware (an MX Master in free spin) is best left with Inertia off.
 - A trackpad scroll is attributed to the pad from the pad's own contact feed (two or more fingers within 0.25 s and no mouse or ball report within 0.25 s), because Engine never attributes scrolls to the trackpad.
+- A trackball scroll glide also launches when the ball goes quiet in scroll mode, not only when the scroll button is let go (the 2026-11-16 follow-up). The release-only design never glided in toggled scroll mode: by the time the toggle click arrived the roll was always stale (log: "ball release did not glide (0, -764 px/s, age 240 ms)"). The engine closes its scroll gesture after 0.06 s without output; just before, it asks the glide, which launches from the last 80 ms of output (age limit `quietMaximumAge` 0.12 s) and takes the gesture over. New scroll-mode output cancels a glide at once (ending its gesture before the engine begins a new one), and a launch empties the measurements, so the release that may follow cannot launch the same roll twice.
 - A trackball scroll glide is cancelled by a fresh touch of the ball (a count after a 0.12 s quiet gap), not by the counts of a ball still spinning, otherwise every launch would die at once.
 - No coast runs while slow-pointer mode is on, and turning it on brakes a glide. A missed button release cannot block launches (the system's button state is the authority).
 - The Task 8 spike (a throwaway trackpad scroll prototype) was skipped. Trackpad scroll is velocity-only by default with the hidden phases switch, to be compared on hardware.
@@ -173,7 +174,11 @@ Nothing has been tried on hardware. Before starting: run Perch with `PERCH_DEBUG
 - [ ] "Don't glide in these apps": add the frontmost app, scroll there: no glide; remove it: the glide returns.
 - [ ] Pausing Perch or sleeping stops a glide.
 
-### 3. Trackball scroll-mode glide (IST Pro, "Keep gliding after releasing scroll mode")
+### 3. Trackball scroll-mode glide (IST Pro, "Keep gliding when the ball stops")
+- [ ] Toggle mode (scroll mode toggled on, the button not held): flick the ball and take your hand off: the page keeps gliding and ends on its own. Log: "ball went quiet, glide launched at ... px/s" (or "ball went quiet, did not glide" with the speed and age). Try with Smooth scroll phases off and on.
+- [ ] Toggle mode, flick and brake the ball with your hand: decide whether gliding at the speed it had just before you stopped it feels right. If braking should mean "stop", that is a new rule (a sharp drop in speed inside the 80 ms window refuses); note it. Tune: `ScrollGlideRules.quietMaximumAge` 0.12 s, `ScrollReleaseTracker.window` 0.08 s.
+- [ ] Toggle mode, mid-glide roll the ball again: the glide stops at once and the ball scrolls normally, no jump or stutter, and in an app that uses phases (Safari, Maps) no stuck gesture. A slow roll that stops does not glide.
+- [ ] Hold mode (button held): flick and stop the ball with the button still held: the page glides. Let go of the button while it glides: it carries on, and only one glide runs (one "glide launched" line, no "ball release did not glide" line after it).
 - [ ] Hold mode: flick the ball in scroll mode, let go of the scroll button while the ball still rolls: the page keeps gliding and ends on its own. Try with Smooth scroll phases off and on. Log: "ball glide launched at ... px/s" (or "ball release did not glide" with the measured speed and age).
 - [ ] Toggle mode: the click that turns scroll mode off must not brake the glide it launched. Tune: `ScrollGlideRules.buttonGrace` 0.2 s (raise it, or identify the toggle button).
 - [ ] Release while the ball still spins, then touch it after it stops: the glide stops on that touch, not on the first residual counts. If residual counts after a hard flick leave gaps over 0.12 s, raise `BallTouchWatch.quietGap` (`ScrollGlideRules.swift`).
@@ -204,7 +209,7 @@ Phased: `defaults write <bundle id> perch.momentum.trackpadScrollPhases -bool YE
 - [ ] Wheel & Scrolling page and a mouse's page, light and dark: the Inertia scrolling section sits under Smooth scrolling, header row, switch, controls, app list and footer read well; the Preset and "Add app..." menus do not clip when narrow.
 - [ ] Switch on: defaults show (Preset Custom, Glide 0.60, Stop firmness 0.50, sensitivity 0.70, Slide, stop toggles on). Switch off again and open the config file (Perch Settings, Configuration file): no `momentum` key and no empty `trackpad` device entry is left.
 - [ ] Preset menu: Light ball, Heavy ball, Silky jump the sliders; nudging any slider flips to Custom; choosing Custom keeps the sliders. There is no Off entry.
-- [ ] A trackball shows "Keep gliding after releasing scroll mode"; a plain wheel mouse (MX Master) does not; the shared page does.
+- [ ] A trackball shows "Keep gliding when the ball stops"; a plain wheel mouse (MX Master) does not; the shared page does.
 - [ ] Shared choice on, then one mouse switched off: it stays off, the others keep following, and its config has an explicit default `momentum`.
 - [ ] The Coast test strip: dots and count follow the fingers; "Last coast: N px/s" grows with harder flicks; with Perch paused nothing launches.
 - [ ] No pad present (or no MultitouchSupport): each card shows its one-line reason and no switch.
