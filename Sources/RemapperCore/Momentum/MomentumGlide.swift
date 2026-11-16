@@ -47,6 +47,29 @@ public struct MomentumGlide: Sendable {
     /// Pixels per second.
     public var velocity: (x: Double, y: Double) { (vx, vy) }
 
+    /// The launch speed (px/s) whose glide travels `distance` pixels in total before it ends, for these tuning values. This is what
+    /// lets a driver turn "this much distance" (a wheel click's worth, say) into an impulse without the glide's drag and fade
+    /// shortening it.
+    ///
+    /// From the exact solution used by `tick`: a glide launched at `s0` travels `s0/k - (c/k^2) ln(1 + k s0 / c)` before it stops,
+    /// and an ending glide drops the last part below `minimumSpeed`, which is added back here so the whole distance is delivered.
+    /// Held to `maxSpeed`. A distance that is zero, negative or not a number gives 0.
+    public static func launchSpeed(forDistance distance: Double, tuning: MomentumTuning) -> Double {
+        guard distance.isFinite, distance > 0 else { return 0 }
+        let t = tuning.clamped
+        let k = 1 / timeConstant(glide: t.glide)
+        let c = drag(firmness: t.firmness)
+        func travel(_ s: Double) -> Double { c > 0 ? s / k - (c / (k * k)) * log1p(k * s / c) : s / k }
+        let target = distance + travel(minimumSpeed)
+        if travel(maxSpeed) <= target { return maxSpeed }
+        var lo = 0.0, hi = maxSpeed
+        for _ in 0..<60 {
+            let mid = (lo + hi) / 2
+            if travel(mid) < target { lo = mid } else { hi = mid }
+        }
+        return hi
+    }
+
     /// Starts a glide at this velocity (px/s), replacing any glide in flight. Too slow to matter (or not a number), and any glide in
     /// flight ends and none starts. Faster than `maxSpeed` is held to it, direction kept.
     public mutating func launch(vx: Double, vy: Double) {

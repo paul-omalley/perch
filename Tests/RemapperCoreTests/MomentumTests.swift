@@ -693,14 +693,51 @@ import Foundation
         #expect(WheelFlywheel.spinThreshold(sensitivity: .nan) == mid)
         #expect(WheelFlywheel.spinThreshold(sensitivity: 5) == gentle)
 
-        // 7 clicks a second (a 0.14 s gap): inertia for a gentle setting, plain smooth scrolling at the default.
-        let clicks = (0..<8).map { (Double($0) * 0.14, -1.0, 0.0) }
+        // 7 clicks a second (a 0.14 s gap), 12 clicks: a sustained spin for a gentle setting, plain smooth scrolling at the default.
+        let clicks = (0..<12).map { (Double($0) * 0.14, -1.0, 0.0) }
         var sensitive = ScrollMomentum(enabled: true)
         sensitive.tuning.sensitivity = 1
-        let engaged = runBoth(clicks: clicks, seconds: 3.0, momentum: sensitive)
-        #expect(engaged.flywheel != engaged.plain)
-        let ordinary = runBoth(clicks: clicks, seconds: 3.0, momentum: Self.inertia)
+        let ordinary = runBoth(clicks: clicks, seconds: 6.0, momentum: Self.inertia)
         #expect(ordinary.flywheel == ordinary.plain)
+        let engaged = runBoth(clicks: clicks, seconds: 6.0, momentum: sensitive)
+        func travelled(_ steps: [SmoothScroller.Step?]) -> Int { -steps.reduce(0) { $0 + ($1?.dy ?? 0) } }     // up the page is negative
+        // Real difference: the spin builds speed and carries far further than the same clicks do as plain smooth scrolling.
+        #expect(travelled(engaged.flywheel) > travelled(engaged.plain) * 3 / 2)
+    }
+
+    @Test func aShortBurstTravelsAtLeastAsFarAsPlainSmoothScrolling() {
+        // Ordinary quick flicks must not lose distance to the glide, at any gap between fast and brisk.
+        for count in [2, 3, 4, 6, 12] {
+            for gap in [0.08, 0.09, 0.10] {
+                let clicks = (0..<count).map { (Double($0) * gap, -1.0, 0.0) }
+                let r = runBoth(clicks: clicks, seconds: 12, momentum: Self.inertia)
+                let flywheel = -r.flywheel.reduce(0) { $0 + ($1?.dy ?? 0) }
+                let plain = -r.plain.reduce(0) { $0 + ($1?.dy ?? 0) }
+                // Whole pixels: a click's last fraction can round either way, so a pixel or two is not a shortfall.
+                #expect(flywheel >= plain - 2, "\(count) clicks \(gap) s apart: flywheel \(flywheel) vs plain \(plain)")
+                if count <= 3 { #expect(r.flywheel == r.plain) }          // not yet a sustained spin
+            }
+        }
+    }
+
+    @Test func launchSpeedDeliversTheRequestedDistance() {
+        let tunings = [MomentumTuning(glide: 0, firmness: 0, sensitivity: 0.7), MomentumTuning(), MomentumTuning(glide: 1, firmness: 1, sensitivity: 0.7),
+                       MomentumTuning(glide: 0.3, firmness: 0.1, sensitivity: 0.7), MomentumTuning(glide: 0.9, firmness: 0.9, sensitivity: 0.7)]
+        for tuning in tunings {
+            for distance in [6.0, 60.0, 200.0, 1500.0] {
+                var g = MomentumGlide(tuning: tuning)
+                g.launch(vx: 0, vy: -MomentumGlide.launchSpeed(forDistance: distance, tuning: tuning))
+                var total = 0, ticks = 0
+                while g.isActive, ticks < 10_000 { total += -(g.tick(dt: 1.0 / 60)?.dy ?? 0); ticks += 1 }
+                #expect(abs(Double(total) - distance) <= 3, "glide \(tuning.glide) firmness \(tuning.firmness) distance \(distance): travelled \(total)")
+            }
+        }
+        let t = MomentumTuning()
+        #expect(MomentumGlide.launchSpeed(forDistance: 0, tuning: t) == 0)
+        #expect(MomentumGlide.launchSpeed(forDistance: -5, tuning: t) == 0)
+        #expect(MomentumGlide.launchSpeed(forDistance: .nan, tuning: t) == 0)
+        #expect(MomentumGlide.launchSpeed(forDistance: 1e12, tuning: t) == MomentumGlide.maxSpeed)
+        #expect(MomentumGlide.launchSpeed(forDistance: 100, tuning: t) > MomentumGlide.launchSpeed(forDistance: 50, tuning: t))
     }
 
     @Test func oppositeClickReversesAtOnce() {
@@ -713,25 +750,32 @@ import Foundation
             now += 1.0 / 60
         }
         #expect(before < -100)
-        // One click the other way, and the very next tick already moves back: nothing of the old travel is left.
+        // One click the other way, and the very next tick already moves back, as strongly as a lone smooth scroller's turn-round.
         fw.addClick(vertical: 1, horizontal: 0, at: now, smooth: Self.smooth, momentum: Self.inertia)
+        var lone = SmoothScroller()
+        lone.addClick(vertical: 1, at: now, settings: Self.smooth)
+        let loneFirst = lone.tick(dt: 1.0 / 60, settings: Self.smooth)
         let first = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)
-        #expect((first?.dy ?? 0) > 0)
+        #expect((loneFirst?.dy ?? 0) > 3)
+        #expect((first?.dy ?? 0) >= (loneFirst?.dy ?? 0) / 2)
+        #expect((first?.dy ?? 0) > 3)
         #expect(first?.phase == .changed)          // the gesture carries on, it is not closed and reopened
         var rest: [SmoothScroller.Step] = []
-        while fw.isActive, rest.count < 2000, let s = Optional(fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia)) {
-            if let s { rest.append(s) }
+        for _ in 0..<2000 where fw.isActive {
+            if let s = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) { rest.append(s) }
         }
         #expect(rest.allSatisfy { $0.dy >= 0 })
         #expect(rest.last?.phase == .ended)
+        #expect(fw.isActive == false)
     }
 
-    @Test func oppositeClickDropsASlowQueueAlongsideAGlide() {
-        // A spin whose first (slow) click is still queued in the smooth scroller, then a click the other way: all of it goes.
+    @Test func oppositeClickDropsTheQueueAndTheGlideTogether() {
+        // A sustained spin (its first clicks still easing out in the smooth scroller, the rest in the glide), then one click the other
+        // way: none of the old travel survives.
         var fw = WheelFlywheel()
-        fw.addClick(vertical: -1, horizontal: 0, at: 0, smooth: Self.smooth, momentum: Self.inertia)
-        fw.addClick(vertical: -1, horizontal: 0, at: 0.04, smooth: Self.smooth, momentum: Self.inertia)
-        fw.addClick(vertical: 1, horizontal: 0, at: 0.08, smooth: Self.smooth, momentum: Self.inertia)
+        for i in 0..<8 { fw.addClick(vertical: -1, horizontal: 0, at: Double(i) * 0.04, smooth: Self.smooth, momentum: Self.inertia) }
+        for _ in 0..<3 { _ = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) }
+        fw.addClick(vertical: 1, horizontal: 0, at: 0.4, smooth: Self.smooth, momentum: Self.inertia)
         var steps: [SmoothScroller.Step] = []
         for _ in 0..<1200 { if let s = fw.tick(dt: 1.0 / 60, smooth: Self.smooth, momentum: Self.inertia) { steps.append(s) } }
         #expect(!steps.isEmpty && steps.allSatisfy { $0.dy >= 0 })

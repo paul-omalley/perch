@@ -4,23 +4,24 @@ import Foundation
 // as they do today, so ordinary scrolling does not change. A fast spin (clicks close together) turns into impulses on a
 // `MomentumGlide`, so the page keeps travelling after the wheel stops, and a spin that carries on keeps feeding it.
 
-// `SmoothScroller` is plain value data. The flywheel is Sendable, so the conformance is stated here rather than by editing it.
-extension SmoothScroller: Sendable {}
-
 /// The wheel flywheel. Feed it wheel clicks and the passage of time; it says what to scroll next.
 ///
 /// How the two halves share the work:
 ///
-/// - **Below the spin threshold** a click goes straight to the internal `SmoothScroller`, and `tick` hands back its steps untouched.
-///   With momentum off, or while no spin has happened, the result is identical to a lone `SmoothScroller`.
-/// - **At or above it** (and for as long as a glide is running) a click becomes a velocity impulse on the `MomentumGlide`. One click
-///   adds `impulseGain * pixels / T` px/s, where `pixels` is what the smooth scroller would travel for that click (same distance setting, same
-///   acceleration boost) and `T` is the glide's time constant, so a click travels at least as far as it does today (the gain makes up for the glide's drag).
+/// - **Below the spin threshold, or before a spin is sustained**, a click goes straight to the internal `SmoothScroller`, and `tick`
+///   hands back its steps untouched. With momentum off, or while no spin has happened, the result is identical to a lone
+///   `SmoothScroller`. A quick burst of a few clicks is not a spin: it stays plain smooth scrolling.
+/// - **Once a spin is sustained** (`sustainedClicks` clicks in a row at or above the threshold) and for as long as a glide is
+///   running, a click becomes a velocity impulse on the `MomentumGlide`. The impulse is sized so that one click travels exactly the
+///   distance the smooth scroller would give it (same distance setting, same acceleration boost), drag and fade included
+///   (`MomentumGlide.launchSpeed(forDistance:tuning:)`). Impulses add, so a long fast spin builds speed and carries further than
+///   the same clicks would today; nothing travels less.
 /// - **No double counting.** A click goes to exactly one of the two. Whatever the `SmoothScroller` already had queued from earlier
 ///   slow clicks (usually the first click of the spin) carries on easing out beside the glide, and `tick` adds the two together.
 ///   Distance is therefore neither dropped nor counted twice.
-/// - **Against the travel**: a click against the direction of travel drops the glide and the queue and answers at once. The page does
-///   not stop in between: the gesture stays open and carries on with the new direction.
+/// - **Against the travel**: a click against the direction of travel drops the glide and the queue and goes to the smooth scroller,
+///   which answers at once (a glide's own start is far too gentle for a turn-round). The page does not stop in between: the gesture
+///   stays open and carries on with the new direction, and the spin must build up again before the glide returns.
 public struct WheelFlywheel: Sendable {
     /// The spin speed (clicks per second) at which a flywheel engages, at the least and the most sensitive ends of the slider.
     /// A geometric blend between them puts the default sensitivity (0.7) at about 8.6 clicks per second, a brisk spin:
@@ -34,9 +35,9 @@ public struct WheelFlywheel: Sendable {
         return spinThresholdLeastSensitive * pow(spinThresholdMostSensitive / spinThresholdLeastSensitive, s)
     }
 
-    /// How much more a spin click is worth to the glide than the distance it would travel in a plain glide. The glide's constant drag
-    /// eats the small speeds a click adds, so without this a spin would travel less far than the same spin does today.
-    public static let impulseGain = 2.0
+    /// How many clicks in a row must be at or above the spin threshold before the glide takes over. Two quick clicks, or three, are
+    /// an ordinary quick flick and stay exactly as they are today; only a spin that keeps going becomes inertia.
+    public static let sustainedClicks = 3
 
     private var scroller = SmoothScroller()
     private var glide = MomentumGlide(tuning: MomentumTuning())
@@ -44,6 +45,7 @@ public struct WheelFlywheel: Sendable {
     private var lastClickX: TimeInterval = -.infinity
     private var lastClickY: TimeInterval = -.infinity
     private var directionX = 0.0, directionY = 0.0    // sign of the last click on each axis
+    private var fastRun = 0          // clicks in a row at or above the spin threshold
     private var engaged = false      // the glide has been used since things were last idle, so steps are merged and phased here
     private var open = false         // a began or changed step has been sent without its ended
     private var closing = false      // merged motion is done and only the closing "ended" is left to send
@@ -67,6 +69,7 @@ public struct WheelFlywheel: Sendable {
         if h != 0 { lastClickX = time; directionX = h < 0 ? -1 : 1 }
 
         guard momentum.enabled else {
+            fastRun = 0
             // Momentum off: exactly the smooth scroller. A glide left over from before is dropped; the queue and phases finish normally.
             glide.cancel()
             scroller.addClick(vertical: v, horizontal: h, at: time, settings: smooth)
@@ -75,24 +78,32 @@ public struct WheelFlywheel: Sendable {
         }
 
         let threshold = Self.spinThreshold(sensitivity: momentum.tuning.sensitivity)
-        let toGlide = glide.isActive || spin >= threshold
+        fastRun = spin >= threshold ? fastRun + 1 : 0
+        let toGlide = glide.isActive || fastRun >= Self.sustainedClicks
         if !toGlide {
             scroller.addClick(vertical: v, horizontal: h, at: time, settings: smooth)
             if engaged { closing = false }
             return
         }
 
-        // Against the travel: drop everything. The smooth scroller on its own already turns round at once, so it is only dropped
-        // here when the glide is involved.
-        if opposed { glide.cancel(); scroller.cancel() }
+        // Against the travel: drop the glide and the queue, and let the smooth scroller answer. A glide is slow to get going, so
+        // routing the turn-round through it would feel far weaker than a lone smooth scroller's.
+        if opposed {
+            glide.cancel(); scroller.cancel(); fastRun = 0
+            scroller.addClick(vertical: v, horizontal: h, at: time, settings: smooth)
+            if engaged { closing = false }
+            return
+        }
         // A new tuning applies to a new glide, never one in flight.
         let tuning = momentum.tuning.clamped
         if !glide.isActive, tuning != glideTuning { glide = MomentumGlide(tuning: tuning); glideTuning = tuning }
 
-        let t = MomentumGlide.timeConstant(glide: glideTuning.glide)
         let boost = 1 + min(max(smooth.acceleration, 0), 1) * (min(max(spin, 3), 30) - 3) / 9
         let pixels = SmoothScrollSettings.pixelsPerClick * min(max(smooth.distance, 0.1), 5) * boost
-        glide.addImpulse(vx: h * pixels * Self.impulseGain / t, vy: v * pixels * Self.impulseGain / t)
+        func speed(_ lines: Double) -> Double {
+            MomentumGlide.launchSpeed(forDistance: abs(lines) * pixels, tuning: glideTuning) * (lines < 0 ? -1 : 1)
+        }
+        glide.addImpulse(vx: speed(h), vy: speed(v))
         if glide.isActive {
             engaged = true; closing = false
         } else {
@@ -145,7 +156,7 @@ public struct WheelFlywheel: Sendable {
     public mutating func cancel() {
         scroller.cancel(); glide.cancel()
         engaged = false; open = false; closing = false
-        directionX = 0; directionY = 0
+        directionX = 0; directionY = 0; fastRun = 0
     }
 
     private mutating func finish() {

@@ -31,7 +31,7 @@ public struct SmoothScrollSettings: Codable, Equatable, Sendable {
 /// The maths of the glide, with no clock or screen: feed it clicks and the passage of time, and it says how many pixels to scroll
 /// next. Distance is conserved (a click always travels the same total), the glide eases out, a click against the direction of travel
 /// turns it round at once, and the result does not depend on how fast it is ticked.
-public struct SmoothScroller {
+public struct SmoothScroller: Sendable {
     public enum Phase: Equatable, Sendable { case began, changed, ended }
 
     public struct Step: Equatable, Sendable {
