@@ -1024,4 +1024,117 @@ import Foundation
         #expect(posted.tracked == 0 && posted.held)
         #expect(CoastButtons.reconcile(tracked: 0, systemSaysAnyDown: false) == (tracked: 0, held: false))
     }
+
+    // MARK: Wheel flywheel rules
+
+    private static func wheelConfig(device: DeviceKind = .mxMaster3S, enabled: Bool = true, smooth: SmoothScrollSettings? = nil,
+                                    disabledApps: [String] = []) -> AppConfig {
+        var settings = MomentumSettings()
+        settings.scroll.enabled = enabled
+        settings.disabledApps = disabledApps
+        var config = AppConfig.default
+        config.setDeviceSettings(DeviceSettings(smoothScroll: smooth, momentum: settings), for: device)
+        return config
+    }
+    private static let plainClick = WheelEventTraits(isOurs: false, isContinuous: false, scrollPhase: 0, momentumPhase: 0, hasModifiers: false)
+    private static func plan(_ config: AppConfig, device: DeviceKind? = .mxMaster3S, age: TimeInterval = 0.2,
+                             event: WheelEventTraits = plainClick, app: String? = nil) -> WheelFlywheelPlan? {
+        WheelFlywheelRules.plan(config: config, device: device, deviceAge: age, attributionWindow: 1.5, event: event, frontmostApp: app)
+    }
+
+    @Test func flywheelOnlyTakesAPlainWheelClick() {
+        let config = Self.wheelConfig()
+        #expect(Self.plan(config) != nil)
+        // Everything smooth scrolling leaves alone, the flywheel leaves alone too.
+        var e = Self.plainClick
+        e.isOurs = true; #expect(Self.plan(config, event: e) == nil)
+        e = Self.plainClick; e.isContinuous = true;  #expect(Self.plan(config, event: e) == nil)
+        e = Self.plainClick; e.scrollPhase = 4;      #expect(Self.plan(config, event: e) == nil)
+        e = Self.plainClick; e.momentumPhase = 2;    #expect(Self.plan(config, event: e) == nil)
+        e = Self.plainClick; e.hasModifiers = true;  #expect(Self.plan(config, event: e) == nil)
+        #expect(Self.plainClick.isPlainWheel)
+    }
+
+    @Test func flywheelAttributionFollowsTheActiveDeviceAndWindow() {
+        let config = Self.wheelConfig()
+        #expect(Self.plan(config, device: nil) == nil)                          // no mouse seen
+        #expect(Self.plan(config, age: 1.4) != nil)
+        #expect(Self.plan(config, age: 1.5) == nil)                             // the window is exclusive, as for smooth scrolling
+        #expect(Self.plan(config, age: 30) == nil)
+        #expect(Self.plan(config, device: .istPro) == nil)                      // another mouse that has not got it on
+    }
+
+    @Test func flywheelNeverTakesTheTrackpad() {
+        var settings = MomentumSettings()
+        settings.scroll.enabled = true                                          // trackpad inertia scrolling, another driver
+        var config = AppConfig.default
+        config.setDeviceSettings(DeviceSettings(momentum: settings), for: .trackpad)
+        #expect(Self.plan(config, device: .trackpad) == nil)
+        #expect(!WheelFlywheelRules.anyEnabled(in: config))
+    }
+
+    @Test func flywheelOffMeansNothingRuns() {
+        #expect(!WheelFlywheelRules.anyEnabled(in: AppConfig.default))
+        #expect(!WheelFlywheelRules.anyEnabled(in: Self.wheelConfig(enabled: false)))
+        #expect(Self.plan(Self.wheelConfig(enabled: false)) == nil)
+        #expect(WheelFlywheelRules.anyEnabled(in: Self.wheelConfig()))
+        // Switched on for the shared wheel default, so every mouse inherits it.
+        var shared = AppConfig.default
+        var m = MomentumSettings(); m.scroll.enabled = true
+        shared.sharedWheel.momentum = m
+        #expect(WheelFlywheelRules.anyEnabled(in: shared))
+        #expect(Self.plan(shared, device: .proX2Superstrike) != nil)
+        #expect(Self.plan(shared, device: .trackpad) == nil)
+    }
+
+    @Test func flywheelReplacesSmoothScrollingAndWorksWithoutIt() {
+        // No smooth scroll settings at all: the defaults stand in, and the flywheel still runs.
+        let bare = Self.plan(Self.wheelConfig())
+        #expect(bare?.smooth == SmoothScrollSettings())
+        // A mouse that has smooth scrolling set up: the flywheel uses those settings, phases included.
+        let own = SmoothScrollSettings(enabled: true, smoothness: 0.8, distance: 2, acceleration: 0.6, usePhases: true)
+        let withOwn = Self.plan(Self.wheelConfig(smooth: own))
+        #expect(withOwn?.smooth == own)
+        #expect(withOwn?.momentum.enabled == true)
+        // The shared wheel's smooth scroll applies to a mouse with none of its own.
+        var shared = Self.wheelConfig(device: .proX2Superstrike)
+        shared.sharedWheel.smoothScroll = own
+        #expect(Self.plan(shared, device: .proX2Superstrike)?.smooth == own)
+    }
+
+    @Test func flywheelHonoursTheOffList() {
+        let config = Self.wheelConfig(disabledApps: ["com.valvesoftware.steam"])
+        #expect(Self.plan(config, app: "com.valvesoftware.steam") == nil)
+        #expect(Self.plan(config, app: "COM.VALVESOFTWARE.STEAM") == nil)
+        #expect(Self.plan(config, app: "com.apple.Safari") != nil)
+        #expect(Self.plan(config, app: nil) != nil)
+    }
+
+    @Test func flywheelPlanCarriesClampedMomentum() {
+        var settings = MomentumSettings()
+        settings.scroll.enabled = true
+        settings.scroll.tuning = MomentumTuning(preset: .custom, glide: 9, firmness: -2, sensitivity: .nan)
+        var config = AppConfig.default
+        config.setDeviceSettings(DeviceSettings(momentum: settings), for: .mxMaster3S)
+        let m = Self.plan(config)?.momentum
+        #expect(m?.tuning.glide == 1 && m?.tuning.firmness == 0 && m?.tuning.sensitivity == MomentumTuning().sensitivity)
+    }
+
+    @Test func wheelClickPrefersTheFixedPointAmount() {
+        #expect(WheelFlywheelRules.lines(fixed: 1.5, whole: 1) == 1.5)          // macOS acceleration keeps its fraction
+        #expect(WheelFlywheelRules.lines(fixed: -0.25, whole: 0) == -0.25)
+        #expect(WheelFlywheelRules.lines(fixed: 0, whole: -3) == -3)
+        #expect(WheelFlywheelRules.lines(fixed: .nan, whole: 2) == 2)
+        #expect(WheelFlywheelRules.lines(fixed: 0, whole: 0) == 0)
+    }
+
+    @Test func aRealButtonPressBrakesAnActiveGlideWhenAsked() {
+        var m = ScrollMomentum(enabled: true)
+        #expect(m.stopOnClick)
+        #expect(WheelFlywheelRules.shouldBrakeOnButton(isOurs: false, isActive: true, momentum: m))
+        #expect(!WheelFlywheelRules.shouldBrakeOnButton(isOurs: true, isActive: true, momentum: m))      // Perch's own press never does
+        #expect(!WheelFlywheelRules.shouldBrakeOnButton(isOurs: false, isActive: false, momentum: m))    // nothing to stop
+        m.stopOnClick = false
+        #expect(!WheelFlywheelRules.shouldBrakeOnButton(isOurs: false, isActive: true, momentum: m))
+    }
 }

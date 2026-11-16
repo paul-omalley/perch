@@ -1060,6 +1060,8 @@ final class Engine {
                 || event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) != 0
             if vertical, now < swallowVerticalUntil { return true }
             if horizontal, now < swallowHorizontalUntil { return true }
+            // The wheel flywheel, where a mouse has it on, takes the click in place of smooth scrolling.
+            if MomentumService.wheelClick(event, device: activeDevice, deviceAge: now - lastDeviceActivity, from: self) { return true }
             return smoothScrollIfWanted(event)
 
         case .keyDown, .keyUp:

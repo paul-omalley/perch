@@ -75,6 +75,7 @@ final class SelfTest {
         await pressStyles()
         await trackpad()
         await momentum()
+        await wheelFlywheel()
         await macros()
         await incomplete()
     }
@@ -131,6 +132,57 @@ final class SelfTest {
         let took = ProcessInfo.processInfo.systemUptime - began
         check("Momentum: switching it off stops it cleanly and at once", !service.isListening && !service.cursor.isRunning
               && !service.cursor.isGliding && took < 0.3, String(format: "took %.3f s", took))
+    }
+
+    /// The wheel flywheel's lifecycle, on a service of its own. Nothing is posted: only clicks the flywheel must leave alone are
+    /// fed in, and the one it would take is never sent (it would scroll whatever is under the pointer). Off, it takes nothing and
+    /// owns no timer; on, it only waits; pausing or switching it off stops it at once.
+    private func wheelFlywheel() async {
+        func wheel(_ lines: Int32, flags: CGEventFlags = []) -> CGEvent? {
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: lines, wheel2: 0, wheel3: 0)
+            e?.flags = flags
+            return e
+        }
+        let off = config([])
+        var on = off
+        var settings = MomentumSettings()
+        settings.scroll.enabled = true
+        on.setDeviceSettings(DeviceSettings(momentum: settings), for: .proX2Superstrike)
+        let e = Engine(config: on)
+        let service = MomentumService()
+        service.bind(engine: e)
+        let driver = service.wheel
+        func offer(_ ev: CGEvent?, device: DeviceKind? = .proX2Superstrike, age: TimeInterval = 0.1) -> Bool {
+            guard let ev else { return false }
+            return service.wheelClick(ev, device: device, deviceAge: age, from: e)
+        }
+
+        service.apply(off)
+        check("Wheel flywheel: off by default, nothing runs", !driver.isRunning && !driver.isTicking && !driver.isGliding && !service.isListening)
+        check("Wheel flywheel: off, it takes no click", !offer(wheel(1)))
+
+        service.apply(on)
+        check("Wheel flywheel: switched on, it waits and owns no timer", driver.isRunning && service.isListening && !driver.isTicking && !driver.isGliding)
+        check("Wheel flywheel: a modifier held leaves the click alone", !offer(wheel(1, flags: .maskCommand)))
+        let continuous = wheel(1)
+        continuous?.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        check("Wheel flywheel: a scroll that is already smooth is left alone", !offer(continuous))
+        let ours = wheel(1)
+        ours?.setIntegerValueField(.eventSourceUserData, value: ActionRunner.sourceTag)
+        check("Wheel flywheel: Perch's own scroll is never taken", !offer(ours))
+        check("Wheel flywheel: a mouse that has not got it on is left alone", !offer(wheel(1), device: .istPro))
+        check("Wheel flywheel: the trackpad is never taken", !offer(wheel(1), device: .trackpad))
+        check("Wheel flywheel: with no mouse in use it takes nothing", !offer(wheel(1), device: nil))
+        check("Wheel flywheel: a mouse that has gone quiet takes nothing", !offer(wheel(1), age: Engine.scrollAttributionWindow + 1))
+        check("Wheel flywheel: none of that started a glide or a timer", !driver.isGliding && !driver.isTicking)
+
+        e.enabled = false
+        check("Wheel flywheel: pausing Perch stops it", !driver.isRunning && !service.isListening && !driver.isTicking)
+        e.enabled = true
+        check("Wheel flywheel: resuming starts it again", driver.isRunning)
+
+        service.apply(off)
+        check("Wheel flywheel: switching it off stops it cleanly", !driver.isRunning && !service.isListening && !driver.isTicking && !driver.isGliding)
     }
 
     // MARK: Smooth scrolling

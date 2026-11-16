@@ -35,8 +35,9 @@ final class MomentumService {
     static let shared = MomentumService(feedsFromPad: true)
 
     let cursor = CursorCoastDriver()
+    let wheel = WheelFlywheelDriver()
     /// Every driver, in the order they are applied and fed.
-    private(set) lazy var drivers: [MomentumDriver] = [cursor]
+    private(set) lazy var drivers: [MomentumDriver] = [cursor, wheel]
 
     /// Any driver is on. The tap hook's fast path.
     private(set) var isListening = false
@@ -109,6 +110,7 @@ final class MomentumService {
     func bind(engine: Engine) {
         self.engine = engine
         cursor.frontmostApp = { [weak engine] in engine?.frontmostApp }
+        wheel.frontmostApp = { [weak engine] in engine?.frontmostApp }
         cursor.slowPointerActive = { [weak engine] in engine?.isSlow ?? false }
         let previous = engine.onActiveChanged
         engine.onActiveChanged = { [weak self] in
@@ -175,6 +177,11 @@ final class MomentumService {
         MainActor.assumeIsolated { shared.noteActivity(kind, from: engine) }
     }
 
+    /// A mouse wheel click, before smooth scrolling sees it. True when the flywheel has taken it, so the original is swallowed.
+    nonisolated static func wheelClick(_ event: CGEvent, device: DeviceKind?, deviceAge: TimeInterval, from engine: Engine) -> Bool {
+        MainActor.assumeIsolated { shared.wheelClick(event, device: device, deviceAge: deviceAge, from: engine) }
+    }
+
     /// Engine's slow-pointer mode changed. A glide in flight stops when it turns on.
     nonisolated static func slowPointerChanged(from engine: Engine) {
         MainActor.assumeIsolated { shared.slowPointerChanged(from: engine) }
@@ -183,6 +190,11 @@ final class MomentumService {
     func slowPointerChanged(from engine: Engine) {
         guard isListening, engine === self.engine, engine.isSlow else { return }
         for driver in drivers { driver.brake() }
+    }
+
+    func wheelClick(_ event: CGEvent, device: DeviceKind?, deviceAge: TimeInterval, from engine: Engine) -> Bool {
+        guard wheel.isRunning, engine === self.engine else { return false }
+        return wheel.wheelClick(event, device: device, deviceAge: deviceAge)
     }
 
     func route(type: CGEventType, event: CGEvent, from engine: Engine) {
