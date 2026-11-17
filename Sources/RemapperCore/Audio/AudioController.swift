@@ -241,5 +241,10 @@ public final class AudioController {
         hardware.devices().first { $0.uid == uid }?.name ?? stash.name(uid: uid) ?? uid
     }
 
-    private static func couldNotChange(_ name: String) -> String { "Could not change \(name)" }
+    private static let couldNotChangePrefix = "Could not change "
+    private static func couldNotChange(_ name: String) -> String { couldNotChangePrefix + name }
+
+    /// Whether the text `chooseDefault` or `setMuted` returned says the change was refused or impossible, so the settings page can show its own
+    /// words for it. The two texts are made in this one file, so they cannot drift apart.
+    public static func isFailure(_ flash: String) -> Bool { flash.hasPrefix(couldNotChangePrefix) }
 }

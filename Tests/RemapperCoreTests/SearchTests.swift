@@ -186,6 +186,36 @@ import Testing
         #expect(found.count < index.count / 2)
     }
 
+    // MARK: Audio
+
+    @Test func theAudioPageIsFoundByWhatPeopleTypeForSoundAndMics() {
+        for word in ["audio", "sound", "microphone", "speakers", "output", "input", "mic", "headphones", "mute"] {
+            let found = SearchEngine.search(word, in: index, limit: 8).map(\.entry)
+            #expect(found.contains { $0.id == "page:audio" }, "\"\(word)\" does not find the Audio page")
+        }
+        #expect(titles("audio").first == "Audio")
+        let page = SearchCatalog.pages.first { $0.id == "page:audio" }
+        #expect(page?.title == "Audio")
+        #expect(page?.breadcrumb == [SearchCatalog.presenting])
+        if case .page(let name)? = page?.destination { #expect(name == "audio") } else { Issue.record("the Audio page has the wrong destination") }
+    }
+
+    @Test func theAudioSettingsOpenTheAudioPage() {
+        for (query, anchor) in [("keep muted devices muted", "audio.keepMuted"), ("show in menu", "audio.show"),
+                                ("show output and input in the menu bar", "audio.enabled")] {
+            let hit = SearchEngine.search(query, in: index, limit: 5).map(\.entry).first { $0.anchor == anchor }
+            #expect(hit != nil, "\"\(query)\" does not find \(anchor)")
+            if case .page(let name)? = hit?.destination { #expect(name == "audio") } else { Issue.record("\(anchor) does not open the Audio page") }
+            #expect(hit?.kind == .setting)
+        }
+        #expect(titles("keep muted devices muted").first == "Keep muted devices muted")
+    }
+
+    @Test func theAudioSettingKeysFindTheirRows() {
+        #expect(SearchEngine.search("audio.keepMuted", in: index).first?.entry.anchor == "audio.keepMuted")
+        #expect(SearchEngine.search("audio.enabled", in: index).first?.entry.anchor == "audio.enabled")
+    }
+
     // MARK: Settings added with the Windows parity work
 
     @Test func focusDimStyleAndBlurAreFound() {

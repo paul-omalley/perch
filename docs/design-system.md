@@ -144,7 +144,7 @@ Where it is used: the apps in a workspace, the workspaces (a "Change the order" 
 
 ## Labels and grouping
 
-- The Presenting hub's tiles sit under quiet headings (caption, semibold, secondary): **Screen tools** (Effects, Pointer tools, Find my pointer, Zoom and Draw), **Keep running** (Keep Awake, Hide Desktop, Focus Dim), **Camera and keys** (Mirror, Keystrokes), **Windows** (Always On Top, Workspaces).
+- The Presenting hub's tiles sit under quiet headings (caption, semibold, secondary): **Screen tools** (Effects, Pointer tools, Find my pointer, Zoom and Draw), **Keep running** (Keep Awake, Hide Desktop, Focus Dim), **Camera, sound and keys** (Mirror, Audio, Keystrokes), **Windows** (Always On Top, Workspaces).
 - The old "Desktop" tile is two honest names, **Hide Desktop** and **Focus Dim**, each opening the one page ("Hide Desktop and Focus Dim") at its own section.
 - The double-tap spotlight is **Find my pointer** wherever a person reads it (the page section, the hub tile, Home's tile and chip, the automation command titles, Shortcuts, the sync item's name). Technical names keep `spotlight`: command ids, the `spotlight` state feature, the `PointerToolsSettings` keys, the `global/pointerTools` item. Search still finds it by "spotlight". Reason: "Spotlight" is also macOS search, a Logitech remote and the button-held spotlight effect.
 - Flagged, not renamed: the Effects page's own "Spotlight" effect (it dims while a button is held, a different thing from Find my pointer); the shared "Pointer Speed" page, which only holds the slow pointer speed; the device pages' "Settings" beside "Shared settings" and "Perch Settings"; and the MX Master's "Haptic feedback" on its device page, which is its own motor and not the Perch setting below.

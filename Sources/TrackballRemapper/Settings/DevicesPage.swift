@@ -27,8 +27,9 @@ struct HomeView: View {
                     HubTile("Hide Desktop", "Cover the desktop icons with your wallpaper", "rectangle.dashed") { nav.openPresenting(.desktop, anchor: "desktop.hide") }
                     HubTile("Focus Dim", "Dim everything but the window you are working in", "moon") { nav.openPresenting(.desktop, anchor: "dim.toggle") }
                 }
-                HubGroup("Camera and keys") {
+                HubGroup("Camera, sound and keys") {
                     HubTile("Mirror", "Your camera in a small window over everything", "person.crop.circle") { nav.openPresenting(.mirror) }
+                    HubTile("Audio", "Switch the speaker and microphone, and keep a device muted", "speaker.wave.2") { nav.openPresenting(.audio) }
                     HubTile("Keystrokes", "Key caps on screen and keyboard sounds", "keyboard") { nav.openKeystrokes() }
                 }
                 HubGroup("Windows") {

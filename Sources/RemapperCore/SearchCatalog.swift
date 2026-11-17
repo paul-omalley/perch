@@ -25,6 +25,7 @@ public enum SearchCatalog {
         page("keepAwake", "Keep Awake", "cup.and.saucer", .page("keepAwake"), [presenting], ["stop sleep", "caffeinate", "no sleep", "awake"]),
         page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", .page("desktop"), [presenting], ["desktop icons", "dim", "focus", "hide icons"]),
         page("mirror", "Mirror", "person.crop.circle", .page("mirror"), [presenting], ["camera", "webcam", "selfie", "video"]),
+        page("audio", "Audio", "speaker.wave.2", .page("audio"), [presenting], ["sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"]),
         page("pointerTools", "Pointer tools", "cursorarrow.rays", .page("pointerTools"), [presenting], ["cursor wrap", "auto hide", "find my pointer", "mouse jump"]),
         page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [presenting], ["pin a window", "float", "picture in picture"]),
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
@@ -74,6 +75,10 @@ public enum SearchCatalog {
         setting("awake.duration", "Keep Awake default time", "timer", .page("keepAwake"), [presenting, "Keep Awake"], ["for how long", "until turned off"]),
         setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", .page("keepAwake"), [presenting, "Keep Awake"], ["display sleep", "screen saver"]),
         setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", .page("keepAwake"), [presenting, "Keep Awake"], ["low power"]),
+        // Audio
+        setting("audio.enabled", "Show Output and Input in the menu bar", "speaker.wave.2", .page("audio"), [presenting, "Audio"], ["audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled"]),
+        setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", .page("audio"), [presenting, "Audio"], ["mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted"]),
+        setting("audio.show", "Show a device in the menu", "list.bullet", .page("audio"), [presenting, "Audio"], ["show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices"]),
         // Hide Desktop and Focus Dim
         setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["clean desktop", "wallpaper"]),
         setting("dim.toggle", "Focus Dim", "moon", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["dim everything but the active window", "spotlight a window"]),

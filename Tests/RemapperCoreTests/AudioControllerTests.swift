@@ -172,6 +172,17 @@ struct AudioControllerTests {
         #expect(rig.hw.levels[Self.out("spk")]?.muted == false)
     }
 
+    @Test func theSettingsPageCanTellAFailureFromASuccess() {
+        let rig = Rig([Self.speakers], levels: [Self.out("spk"): Self.on], defaults: [.output: "spk"], settings: AudioSettings())
+        #expect(!AudioController.isFailure(rig.controller.chooseDefault(uid: "spk", scope: .output)))
+        #expect(!AudioController.isFailure(rig.controller.setMuted(true, uid: "spk", scope: .output)))
+        #expect(!AudioController.isFailure(rig.controller.setMuted(false, uid: "spk", scope: .output)))
+        // A scope the device does not have, and a device with no mute control, are refused in the same words.
+        #expect(AudioController.isFailure(rig.controller.setMuted(true, uid: "spk", scope: .input)))
+        let refusing = Rig([Self.speakers], levels: [Self.out("spk"): Self.on], settings: AudioSettings()) { hw, _ in hw.refusing = ["spk"] }
+        #expect(AudioController.isFailure(refusing.controller.setMuted(true, uid: "spk", scope: .output)))
+    }
+
     @Test func nothingIsWrittenWhenNothingIsMuted() {
         let rig = Rig([Self.speakers, Self.mic], levels: [Self.out("spk"): Self.on, Self.inp("mic"): Self.on],
                       defaults: [.output: "spk", .input: "mic"], settings: AudioSettings())
