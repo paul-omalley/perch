@@ -62,10 +62,24 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
     func setDefault(uid: String, scope: AudioScope) -> Bool {
         guard let id = Self.visibleID(uid: uid), Self.hasStreams(id, scope) else { return false }
         let system = AudioObjectID(kAudioObjectSystemObject)
-        if scope == .input { return Self.set(system, Self.address(kAudioHardwarePropertyDefaultInputDevice), id) }
-        // Alerts and sound effects follow the output, so both are moved together.
-        guard Self.set(system, Self.address(kAudioHardwarePropertyDefaultOutputDevice), id) else { return false }
-        return Self.set(system, Self.address(kAudioHardwarePropertyDefaultSystemOutputDevice), id)
+        // Alerts and sound effects follow the output when the device can take them (AudioDefaultWrite has the rule). Only the default
+        // write decides the result, so a refused system-output write is logged rather than reported as a failed switch.
+        let canBeSystemDefault: UInt32? = scope == .output
+            ? Self.get(id, Self.address(kAudioDevicePropertyDeviceCanBeDefaultSystemDevice, kAudioObjectPropertyScopeOutput)) : nil
+        var results: [AudioDefaultWrite.Target: Bool] = [:]
+        for target in AudioDefaultWrite.plan(scope: scope, canBeSystemDefault: canBeSystemDefault.map { $0 != 0 }) {
+            let selector: AudioObjectPropertySelector = switch target {
+            case .defaultOutput: kAudioHardwarePropertyDefaultOutputDevice
+            case .systemOutput: kAudioHardwarePropertyDefaultSystemOutputDevice
+            case .defaultInput: kAudioHardwarePropertyDefaultInputDevice
+            }
+            let ok = Self.set(system, Self.address(selector), id)
+            results[target] = ok
+            if target == .systemOutput, !ok { Log.info("audio: the system output (alerts) did not follow the new default output") }
+            // Nothing else is moved when the default itself was refused.
+            if target != .systemOutput, !ok { break }
+        }
+        return AudioDefaultWrite.succeeded(results)
     }
 
     func level(_ key: AudioKey) -> AudioLevel {
