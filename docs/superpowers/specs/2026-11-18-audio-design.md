@@ -39,7 +39,7 @@ Paul uses FineTune only to (1) switch the default input and output device and (2
 - **Enforcement:** a property listener on the device list, the default output and input devices, and each muted device's mute (and volume, for the fallback) property. On any change, a pure rule decides which muted devices are not muted and re-mutes them. Guard against feedback loops (ignore changes Perch itself made) and rate-limit.
 - **Input mute** uses the same mechanism on the input scope.
 - **Visibility** is a separate hidden-UIDs list from the muted list.
-- **Config shape (flat, quantised like the Momentum keys):** `audio.enabled`, `audio.keepMuted`, `audio.hiddenDevices: [UID]`, `audio.mutedDevices: [UID]`, with the settings table and API paths generated from `docs/schemas/settings/audio.json`. Store nothing at defaults.
+- **Config shape (flat, quantised like the Momentum keys):** `audio.enabled`, `audio.keepMuted`, `audio.hiddenDevices: [UID]`, `audio.mutedOutputs: [UID]`, `audio.mutedInputs: [UID]` (two lists because mute is per scope and a headset has both; the plan's ruling R-A1), with the settings table and API paths generated from `docs/schemas/settings/audio.json`. Store nothing at defaults.
 - **Menu rows:** device name with the default checked; the mute control is a second item (or a modifier-less sub-row) per device, labelled "Muted" with a checkmark. Disconnected muted devices are listed on the Audio page only.
 - **Feedback:** a toast via the existing `flash` ("Muted MacBook Pro Speakers", "Output: AirPods Pro").
 
