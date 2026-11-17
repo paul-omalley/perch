@@ -341,7 +341,7 @@ private struct DeviceCard: View {
             .background(.quaternary.opacity(hovering ? 0.9 : 0.45), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(hovering ? Color.accentColor.opacity(0.6) : .clear, lineWidth: 1.5)
+                    .strokeBorder(hovering ? Color.material(PerchRoles.accent).opacity(0.6) : .clear, lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         }

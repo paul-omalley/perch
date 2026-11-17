@@ -37,7 +37,7 @@ struct ReorderGrip: View {
         if let row {
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 13, weight: .regular))
-                .foregroundStyle(row.dragging ? Color.accentColor : Color.perchTertiary)
+                .foregroundStyle(row.dragging ? Color.material(PerchRoles.accent) : Color.perchTertiary)
                 .frame(width: 22, height: 30)
                 .contentShape(Rectangle())
                 .pointerStyle(row.dragging ? .grabActive : .grabIdle)

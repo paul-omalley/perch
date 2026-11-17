@@ -48,7 +48,7 @@ struct HapticWaveformView: View {
                 var bar = Path()
                 bar.move(to: CGPoint(x: x, y: mid - half)); bar.addLine(to: CGPoint(x: x, y: mid + half))
                 let played = progress.map { t <= $0 } ?? true
-                context.stroke(bar, with: .color(played ? Color.accentColor : Color.secondary.opacity(0.45)),
+                context.stroke(bar, with: .color(played ? context.environment.material.color(PerchRoles.accent) : Color.secondary.opacity(0.45)),
                                style: StrokeStyle(lineWidth: Self.barWidth, lineCap: .round))
             }
 
@@ -135,7 +135,7 @@ private struct HapticPatternCard: View {
             .background(.quaternary.opacity(isSelected ? 0.9 : 0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5)
+                    .strokeBorder(isSelected ? Color.material(PerchRoles.accent) : .clear, lineWidth: 1.5)
             }
             .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         }

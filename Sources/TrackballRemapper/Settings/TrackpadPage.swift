@@ -74,13 +74,13 @@ struct TrackpadIllustration: View {
             let n = g.fingerCount
             ZStack {
                 ForEach(0..<n, id: \.self) { i in
-                    Circle().fill(Color.accentColor.opacity(0.85)).frame(width: dot, height: dot)
+                    Circle().fill(Color.material(PerchRoles.accent).opacity(0.85)).frame(width: dot, height: dot)
                         .offset(x: (CGFloat(i) - CGFloat(n - 1) / 2) * dot * 1.5, y: g.group == .swipes ? 0 : 0)
                 }
                 if let d = g.swipeDirection {
                     Image(systemName: g.symbol)
                         .font(.system(size: dot * 1.5, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(Color.material(PerchRoles.accent))
                         .offset(x: d == .left ? -dot * 3.4 : (d == .right ? dot * 3.4 : 0), y: d == .up ? -dot * 2.4 : (d == .down ? dot * 2.4 : 0))
                 }
             }
@@ -89,9 +89,9 @@ struct TrackpadIllustration: View {
             let zone = CGSize(width: size.width * cornerSize, height: size.height * cornerSize)
             let right = c == .bottomRight || c == .topRight, bottom = c == .bottomLeft || c == .bottomRight
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.accentColor.opacity(0.25))
+                .fill(Color.material(PerchRoles.accent).opacity(0.25))
                 .frame(width: zone.width, height: zone.height)
-                .overlay { Circle().fill(Color.accentColor.opacity(0.85)).frame(width: dot, height: dot) }
+                .overlay { Circle().fill(Color.material(PerchRoles.accent).opacity(0.85)).frame(width: dot, height: dot) }
                 .position(x: right ? size.width - zone.width / 2 - 3 : zone.width / 2 + 3,
                           y: bottom ? size.height - zone.height / 2 - 3 : zone.height / 2 + 3)
         }
@@ -207,7 +207,7 @@ struct TrackpadPage: View {
                 Label("Test", systemImage: "hand.point.up.left").perchFont(.subheadline, .semibold)
                 HStack(spacing: 5) {
                     ForEach(0..<5, id: \.self) { i in
-                        Circle().fill(i < service.fingers ? Color.accentColor : Color.secondary.opacity(0.25)).frame(width: 11, height: 11)
+                        Circle().fill(i < service.fingers ? Color.material(PerchRoles.accent) : Color.secondary.opacity(0.25)).frame(width: 11, height: 11)
                     }
                 }
                 Text("\(service.fingers) finger\(service.fingers == 1 ? "" : "s")").perchFont(.callout).monospacedDigit()
@@ -301,9 +301,9 @@ struct TrackpadPage: View {
             Spacer()
             Text(custom == 0 ? "None set" : "\(custom) set")
                 .perchFont(.caption, .medium)
-                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.accentColor)
+                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.material(PerchRoles.accent))
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.accentColor.opacity(0.14)), in: Capsule())
+                .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.material(PerchRoles.accent).opacity(0.14)), in: Capsule())
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
     }
@@ -316,7 +316,7 @@ struct TrackpadPage: View {
             Image(systemName: g.symbol)
                 .font(.system(size: 12, weight: .semibold))
                 .frame(width: 26, height: 26)
-                .background(custom ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary), in: Circle())
+                .background(custom ? AnyShapeStyle(Color.material(PerchRoles.accent)) : AnyShapeStyle(.quaternary), in: Circle())
                 .foregroundStyle(custom ? Color.white : Color.primary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
@@ -325,7 +325,7 @@ struct TrackpadPage: View {
                 Text(custom ? summary
                      : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "Nothing · left to macOS")
                     .perchFont(.caption)
-                    .foregroundStyle(r.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.perchSecondary))
+                    .foregroundStyle(r.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.material(PerchRoles.accent) : Color.perchSecondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -498,7 +498,7 @@ private struct CoastCard: View {
                 Label("Test", systemImage: "hand.point.up.left").perchFont(.subheadline, .semibold)
                 HStack(spacing: 5) {
                     ForEach(0..<5, id: \.self) { i in
-                        Circle().fill(i < service.fingers ? Color.accentColor : Color.secondary.opacity(0.25)).frame(width: 11, height: 11)
+                        Circle().fill(i < service.fingers ? Color.material(PerchRoles.accent) : Color.secondary.opacity(0.25)).frame(width: 11, height: 11)
                     }
                 }
                 Text("\(service.fingers) finger\(service.fingers == 1 ? "" : "s")").perchFont(.callout).monospacedDigit()

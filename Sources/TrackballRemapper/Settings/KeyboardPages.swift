@@ -48,9 +48,9 @@ struct KeyboardCanvas: View {
                     ZStack {
                         KeyCap(label: label(key), selected: selected, unit: unit, highlighted: highlight?(key) ?? false, tint: tint?(key))
                         RoundedRectangle(cornerRadius: unit * 0.3, style: .continuous)
-                            .strokeBorder(style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])).foregroundStyle(Color.accentColor)
+                            .strokeBorder(style: StrokeStyle(lineWidth: 1.6, dash: [4, 3])).foregroundStyle(Color.material(PerchRoles.accent))
                     }
-                    .overlay(alignment: .top) { Text("Ball tap").font(.system(size: max(6, unit * 0.2), weight: .semibold)).foregroundStyle(Color.accentColor).offset(y: -unit * 0.28) }
+                    .overlay(alignment: .top) { Text("Ball tap").font(.system(size: max(6, unit * 0.2), weight: .semibold)).foregroundStyle(Color.material(PerchRoles.accent)).offset(y: -unit * 0.28) }
                     .frame(width: max(2, (key.w - 0.08) * unit), height: max(2, (key.h - 0.08) * unit))
                     .rotationEffect(.degrees(key.r))
                     .position(x: pad + (c.x - box.minX) * unit, y: pad + (c.y - box.minY) * unit)
@@ -92,7 +92,7 @@ private struct KeyCap: View {
             if let tint { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(tint.opacity(0.7)) }
             if highlighted { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(Color.orange.opacity(0.55)) }
             RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous)
-                .strokeBorder(highlighted ? Color.orange : (selected ? Color.accentColor : Color.primary.opacity(0.18)), lineWidth: highlighted ? 3 : (selected ? 2.5 : 0.8))
+                .strokeBorder(highlighted ? Color.orange : (selected ? Color.material(PerchRoles.accent) : Color.primary.opacity(0.18)), lineWidth: highlighted ? 3 : (selected ? 2.5 : 0.8))
             VStack(spacing: 0) {
                 Text(label?.main ?? "").font(.system(size: max(7, unit * 0.30), weight: .medium)).lineLimit(1).minimumScaleFactor(0.5)
                 if let sub = label?.sub, !sub.isEmpty {
@@ -240,8 +240,8 @@ struct LayerStrip: View {
                         Text("\(l)" + (l == live ? " ●" : "")).monospacedDigit().frame(maxWidth: .infinity, minHeight: 26)
                     }
                     .buttonStyle(.bordered)
-                    .tint(l == layer ? .accentColor : nil)
-                    .background(l == layer ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .tint(l == layer ? Color.material(PerchRoles.accent) : nil)
+                    .background(l == layer ? Color.material(PerchRoles.accent).opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .accessibilityLabel("Layer \(l)").accessibilityAddTraits(l == layer ? .isSelected : [])
                 }
             }
@@ -438,7 +438,7 @@ private struct BoardKeys: View {
                             .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.bordered)
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(current ? Color.accentColor : .clear, lineWidth: 2))
+                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(current ? Color.material(PerchRoles.accent) : .clear, lineWidth: 2))
                         .help("\(hidden.title) on layer \(layer)")
                     }
                 }

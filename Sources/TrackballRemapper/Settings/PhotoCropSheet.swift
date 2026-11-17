@@ -1,4 +1,5 @@
 import AppKit
+import RemapperCore
 import SwiftUI
 
 /// Drag a box around the mouse; only that part is kept.
@@ -26,7 +27,7 @@ struct PhotoCropSheet: View {
                                            width: selection.width * fit.width, height: selection.height * fit.height)
                             Rectangle().fill(.black.opacity(0.45)).frame(width: fit.width, height: fit.height)
                                 .reverseMask { Rectangle().frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY) }
-                            Rectangle().strokeBorder(Color.accentColor, lineWidth: 2)
+                            Rectangle().strokeBorder(Color.material(PerchRoles.accent), lineWidth: 2)
                                 .frame(width: r.width, height: r.height).position(x: r.midX, y: r.midY)
                         }
                     }

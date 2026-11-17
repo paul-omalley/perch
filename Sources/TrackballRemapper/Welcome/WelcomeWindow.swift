@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import IOKit.hid
+import RemapperCore
 import SwiftUI
 
 /// The first-run window, and the place to fix permissions later. It floats a few Liquid Glass
@@ -100,7 +101,7 @@ private struct WelcomeView: View {
                             .frame(maxWidth: 260)
                     }
                     .buttonStyle(.glassProminent)
-                    .tint(Color.accentColor.mix(with: .black, by: 0.3))   // keeps the white label legible
+                    .tint(Color.material(PerchRoles.accent).mix(with: .black, by: 0.3))   // keeps the white label legible
                     .controlSize(.large)
                     .keyboardShortcut(.defaultAction)
                     if !required {
@@ -125,9 +126,9 @@ private struct Backdrop: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.background)
-            RadialGradient(colors: [Color.accentColor.opacity(0.30), .clear],
+            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.30), .clear],
                            center: UnitPoint(x: 0.5, y: 0.0), startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Color.accentColor.opacity(0.14), .clear],
+            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.14), .clear],
                            center: UnitPoint(x: 1.0, y: 1.0), startRadius: 0, endRadius: 460)
         }
         .ignoresSafeArea()
@@ -147,7 +148,7 @@ private struct PermissionCard: View {
         HStack(spacing: 14) {
             Image(systemName: symbol)
                 .perchFont(.title2).frame(width: 34)
-                .foregroundStyle(granted ? Color.green : Color.accentColor)
+                .foregroundStyle(granted ? Color.green : Color.material(PerchRoles.accent))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(title).perchFont(.headline)
@@ -179,7 +180,7 @@ private struct LoginCard: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "power").perchFont(.title2).frame(width: 34).foregroundStyle(Color.accentColor)
+            Image(systemName: "power").perchFont(.title2).frame(width: 34).foregroundStyle(Color.material(PerchRoles.accent))
             VStack(alignment: .leading, spacing: 2) {
                 Text("Start at login").perchFont(.headline)
                 Text(error ?? (state == .needsApproval

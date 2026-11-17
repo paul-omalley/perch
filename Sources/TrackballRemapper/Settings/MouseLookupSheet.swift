@@ -61,7 +61,7 @@ struct MouseLookupApproval: View {
                             HStack(spacing: 12) {
                                 Button { chosenImage = (chosenImage == image.url) ? nil : image.url } label: {
                                     Image(systemName: chosenImage == image.url ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(chosenImage == image.url ? Color.accentColor : .perchSecondary)
+                                        .foregroundStyle(chosenImage == image.url ? Color.material(PerchRoles.accent) : .perchSecondary)
                                 }
                                 .perchPress(radius: 8, scale: false)
                                 .disabled(thumbnails[image.url] == nil)

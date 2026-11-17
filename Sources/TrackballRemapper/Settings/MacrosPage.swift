@@ -68,7 +68,7 @@ struct MacrosPage: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selectedID == m.id ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(selectedID == m.id ? Color.material(PerchRoles.accent).opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
                 .perchPress(radius: 10, scale: false)

@@ -105,7 +105,7 @@ private struct BoardMacros: View {
                     }
                     .padding(.horizontal, 12).padding(.vertical, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selected == i ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.06),
+                    .background(selected == i ? Color.material(PerchRoles.accent).opacity(0.22) : Color.primary.opacity(0.06),
                                 in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .contentShape(Rectangle())
                 }
@@ -194,7 +194,7 @@ private struct BoardMacros: View {
     private var memoryBar: some View {
         VStack(alignment: .leading, spacing: 4) {
             ProgressView(value: Double(min(bytesUsed, board.macroBufferSize)), total: Double(max(board.macroBufferSize, 1)))
-                .tint(fits ? .accentColor : .orange)
+                .tint(fits ? Color.material(PerchRoles.accent) : .orange)
             Text("\(bytesUsed) of \(board.macroBufferSize) bytes of macro memory used, shared by all \(board.macroCount) macros.")
                 .perchFont(.caption).foregroundStyle(.perchSecondary)
         }

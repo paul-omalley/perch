@@ -146,9 +146,9 @@ private struct DeviceHeader: View {
 private struct StageBackdrop: View {
     var body: some View {
         ZStack {
-            RadialGradient(colors: [Color.accentColor.opacity(0.20), .clear],
+            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.20), .clear],
                            center: UnitPoint(x: 0.5, y: 0.55), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Color.accentColor.opacity(0.10), .clear],
+            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.10), .clear],
                            center: UnitPoint(x: 0.1, y: 0.0), startRadius: 0, endRadius: 360)
         }
         .allowsHitTesting(false)
@@ -165,7 +165,7 @@ struct ControlBadge: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(customised ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.quaternary))
+            Circle().fill(customised ? AnyShapeStyle(Color.material(PerchRoles.accent)) : AnyShapeStyle(.quaternary))
             Group {
                 if let l = control.label { Text(l) }
                 else if let s = control.symbol { Image(systemName: s) }
@@ -189,9 +189,9 @@ private struct ControlListHeader: View {
             Spacer()
             Text(custom == 0 ? "All default" : "\(custom) changed")
                 .perchFont(.caption, .medium)
-                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.accentColor)
+                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.material(PerchRoles.accent))
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.accentColor.opacity(0.14)), in: Capsule())
+                .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.material(PerchRoles.accent).opacity(0.14)), in: Capsule())
         }
         .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
     }
@@ -215,7 +215,7 @@ private struct ControlListRow: View {
                 Text(custom ? summary
                      : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "\(summary) · default")
                     .perchFont(.caption)
-                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.accentColor : Color.perchSecondary))
+                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.material(PerchRoles.accent) : Color.perchSecondary))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -354,9 +354,9 @@ private struct InspectorHero: View {
                 Text(control.name).perchFont(.title3, .semibold).lineLimit(2)
                 Text(status)
                     .perchFont(.caption, .medium)
-                    .foregroundStyle(custom ? Color.accentColor : Color.perchSecondary)
+                    .foregroundStyle(custom ? Color.material(PerchRoles.accent) : Color.perchSecondary)
                     .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(custom ? AnyShapeStyle(Color.accentColor.opacity(0.14)) : AnyShapeStyle(.quaternary), in: Capsule())
+                    .background(custom ? AnyShapeStyle(Color.material(PerchRoles.accent).opacity(0.14)) : AnyShapeStyle(.quaternary), in: Capsule())
             }
             Spacer(minLength: 0)
         }

@@ -199,9 +199,9 @@ private struct SearchRow: View {
         HStack(spacing: 10) {
             Image(systemName: result.entry.symbol)
                 .font(.system(size: 14))
-                .foregroundStyle(selected ? Color.accentColor : Color.perchSecondary)
+                .foregroundStyle(selected ? Color.material(PerchRoles.accent) : Color.perchSecondary)
                 .frame(width: 26, height: 26)
-                .background(Color.accentColor.opacity(selected ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background(Color.material(PerchRoles.accent).opacity(selected ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .accessibilityHidden(true)
             Text(title).perchFont(.body).lineLimit(1)
             if !place.isEmpty {
@@ -217,7 +217,7 @@ private struct SearchRow: View {
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(selected ? Color.material(PerchRoles.accent).opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(result.entry.title)\(place.isEmpty ? "" : ", \(place)")\(result.entry.kind == .command ? ", runs a command" : "")")

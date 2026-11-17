@@ -64,7 +64,7 @@ struct MouseDiagram: View {
             VStack(alignment: .trailing, spacing: 6) {
                 Button(arranging ? "Done" : "Arrange Pins") { if arranging { commitPins() }; arranging.toggle() }
                     .buttonStyle(.borderedProminent)
-                    .tint(arranging ? .accentColor : .gray)
+                    .tint(arranging ? Color.material(PerchRoles.accent) : .gray)
                 if arranging {
                     Text("Drag each pin onto its button on the photo.")
                         .perchFont(.caption).foregroundStyle(.perchSecondary)
@@ -214,10 +214,11 @@ private struct PinView: View {
     let summary: String
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.material) private var material      // Glass.tint takes a concrete Color, so read the role from the environment
 
     private var glass: Glass {
-        if isSelected { return .regular.tint(.accentColor) }
-        if isCustom { return .regular.tint(.accentColor.opacity(0.4)) }
+        if isSelected { return .regular.tint(material.color(PerchRoles.accent)) }
+        if isCustom { return .regular.tint(material.color(PerchRoles.accent).opacity(0.4)) }
         return .regular
     }
 

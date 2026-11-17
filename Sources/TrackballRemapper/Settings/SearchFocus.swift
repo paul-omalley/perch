@@ -84,8 +84,8 @@ private struct SearchAnchorMark: ViewModifier {
             .background {
                 if focus.lit == anchor {
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.accentColor.opacity(0.16))
-                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.accentColor.opacity(0.7), lineWidth: 1.5))
+                        .fill(Color.material(PerchRoles.accent).opacity(0.16))
+                        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.material(PerchRoles.accent).opacity(0.7), lineWidth: 1.5))
                         .padding(.horizontal, -8).padding(.vertical, -4)
                         .transition(.opacity)
                         .allowsHitTesting(false)

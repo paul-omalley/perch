@@ -474,7 +474,7 @@ private struct FirstSyncSheet: View {
     private func choice(_ title: String, _ detail: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
         Button { action(); isPresented = false } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol).frame(width: 26).foregroundStyle(prominent ? Color.accentColor : .perchSecondary)
+                Image(systemName: symbol).frame(width: 26).foregroundStyle(prominent ? Color.material(PerchRoles.accent) : .perchSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).perchFont(.callout, .semibold)
                     Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)

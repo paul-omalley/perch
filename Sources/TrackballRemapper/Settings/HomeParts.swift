@@ -108,7 +108,7 @@ struct QuickActionTile: View {
             .padding(.horizontal, 12).padding(.vertical, 8)
             .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
             .background {
-                if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.accentColor) }
+                if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.material(PerchRoles.accent)) }
                 else { Color.clear.perchCardSurface(radius: 14).opacity(hovering ? 1 : 0.9) }
             }
             .overlay { if hovering && !on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.primary.opacity(0.04)) } }
@@ -170,9 +170,9 @@ struct HubRow: View {
             .accessibilityHint("Opens \(title)")
 
             HStack(alignment: .top, spacing: 14) {
-                Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Color.accentColor)
+                Image(systemName: symbol).font(.system(size: 22)).foregroundStyle(Color.material(PerchRoles.accent))
                     .frame(width: 44, height: 44)
-                    .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .background(Color.material(PerchRoles.accent).opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 VStack(alignment: .leading, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title).perchFont(.title3, .semibold)

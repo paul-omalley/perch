@@ -65,7 +65,7 @@ struct HomeLanding: View {
         return HStack(alignment: .top, spacing: 12) {
             Group {
                 if let icon = NSApp.applicationIconImage { Image(nsImage: icon).resizable().interpolation(.high) }
-                else { Image(systemName: "bird").font(.system(size: 26)).foregroundStyle(Color.accentColor) }
+                else { Image(systemName: "bird").font(.system(size: 26)).foregroundStyle(Color.material(PerchRoles.accent)) }
             }
             .frame(width: 36, height: 36)
             .accessibilityHidden(true)

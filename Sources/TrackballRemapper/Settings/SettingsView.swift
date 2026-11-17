@@ -386,7 +386,7 @@ struct SidebarView: View {
                         Text(nav.backTitle).perchFont(.callout, .medium)
                         Spacer(minLength: 0)
                     }
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Color.material(PerchRoles.accent))
                     .padding(.vertical, 2)
                 }
                 .perchPress(radius: 8)

@@ -63,7 +63,7 @@ struct HistoryPage: View {
         let count = current == nil ? nil : changes(from: snapshot).count
         return Button { selectedID = selectedID == snapshot.id ? nil : snapshot.id; report = nil } label: {
             HStack(spacing: 12) {
-                Image(systemName: symbol(snapshot.reason)).frame(width: 22).foregroundStyle(snapshot.reason.isPinned ? Color.accentColor : .perchSecondary)
+                Image(systemName: symbol(snapshot.reason)).frame(width: 22).foregroundStyle(snapshot.reason.isPinned ? Color.material(PerchRoles.accent) : .perchSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(snapshot.date.formatted(date: .abbreviated, time: .shortened)).fontWeight(.medium)
                     Text([snapshot.reason.title, snapshot.note].compactMap { $0 }.joined(separator: " · ")).perchFont(.caption).foregroundStyle(.perchSecondary)
@@ -72,7 +72,7 @@ struct HistoryPage: View {
                 if let count { Text(count == 0 ? "Same as now" : "\(count) different").perchFont(.caption).foregroundStyle(.perchSecondary) }
             }
             .padding(.horizontal, 14).padding(.vertical, 9)
-            .background(snapshot.id == selectedID ? Color.accentColor.opacity(0.12) : .clear)
+            .background(snapshot.id == selectedID ? Color.material(PerchRoles.accent).opacity(0.12) : .clear)
             .contentShape(Rectangle())
         }
         .perchPress(radius: 0, scale: false)

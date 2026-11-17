@@ -11,6 +11,7 @@ struct HealthPage: View {
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject private var health = HealthService.shared
     @ObservedObject private var service = KeyboardService.shared
+    @Environment(\.material) private var material      // chart marks take a concrete Color
     @State private var batteryDays = 7
     @State private var heatDays = 30
 
@@ -63,7 +64,7 @@ struct HealthPage: View {
                 }
                 Chart(shown, id: \.date) { s in
                     LineMark(x: .value("Time", s.date), y: .value("Charge", s.percent)).interpolationMethod(.monotone)
-                    AreaMark(x: .value("Time", s.date), y: .value("Charge", s.percent)).foregroundStyle(.linearGradient(colors: [Color.accentColor.opacity(0.25), .clear], startPoint: .top, endPoint: .bottom))
+                    AreaMark(x: .value("Time", s.date), y: .value("Charge", s.percent)).foregroundStyle(.linearGradient(colors: [material.color(PerchRoles.accent).opacity(0.25), .clear], startPoint: .top, endPoint: .bottom))
                 }
                 .chartYScale(domain: 0...100)
                 .chartYAxis { AxisMarks(values: [0, 25, 50, 75, 100]) { AxisGridLine(); AxisValueLabel("\($0.as(Int.self) ?? 0)%") } }

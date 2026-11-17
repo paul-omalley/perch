@@ -87,7 +87,7 @@ struct TypeableValue: View {
         .padding(.horizontal, 6)
         .frame(width: width ?? 92, height: Self.height)
         .background(RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: .textBackgroundColor)))
-        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accentColor, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.material(PerchRoles.accent), lineWidth: 1.5))
     }
 
     /// The orange note sits just left of the value, over whatever is there, so it never pushes anything.

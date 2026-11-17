@@ -243,6 +243,7 @@ struct TypingTestPage: View {
     @State private var focused = false
     @State private var focusToken = 0
     @State private var showAllHistory = false
+    @Environment(\.material) private var material      // an AttributedString takes a concrete Color
 
     var body: some View {
         ScrollView {
@@ -313,7 +314,7 @@ struct TypingTestPage: View {
                 let on = model.options.limit == l
                 Button { model.options.limit = l; focusToken += 1 } label: {
                     Text(l.title + suffix).monospacedDigit().frame(minWidth: 38).padding(.vertical, 5).padding(.horizontal, 6)
-                        .background(on ? Color.accentColor : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
+                        .background(on ? Color.material(PerchRoles.accent) : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
                         .foregroundStyle(on ? Color.white : Color.primary)
                 }
                 .perchPress(radius: 7)
@@ -372,7 +373,7 @@ struct TypingTestPage: View {
                 if ch == " " { piece.backgroundColor = Color.red.opacity(0.35) }
             case .untyped: piece.foregroundColor = Color.secondary.opacity(0.75)
             }
-            if index == model.session.caret { piece.backgroundColor = Color.accentColor.opacity(0.4) }
+            if index == model.session.caret { piece.backgroundColor = material.color(PerchRoles.accent).opacity(0.4) }
             out.append(piece)
         }
         return out
@@ -516,7 +517,7 @@ struct TypingKeyboard: View {
     private var maxErrors: Int { max(1, errors.values.max() ?? 1) }
 
     private func fill(_ c: Character) -> Color {
-        if let t = target, t.key == c { return Color.accentColor }
+        if let t = target, t.key == c { return Color.material(PerchRoles.accent) }
         if let e = errors[c], e > 0 { return Color.red.opacity(0.25 + 0.55 * Double(e) / Double(maxErrors)) }
         return Color.primary.opacity(0.08)
     }
@@ -540,7 +541,7 @@ struct TypingKeyboard: View {
         .accessibilityHidden(true)
     }
 
-    private var shiftKey: some View { cap("⇧", width: 46, fill: target?.shift == true ? Color.accentColor.opacity(0.55) : Color.primary.opacity(0.08), lit: target?.shift == true) }
+    private var shiftKey: some View { cap("⇧", width: 46, fill: target?.shift == true ? Color.material(PerchRoles.accent).opacity(0.55) : Color.primary.opacity(0.08), lit: target?.shift == true) }
 
     private func cap(_ label: String, width: CGFloat, fill: Color, lit: Bool) -> some View {
         Text(label).font(.system(size: 13, weight: .medium, design: .rounded))

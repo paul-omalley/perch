@@ -1,4 +1,5 @@
 import AppKit
+import RemapperCore
 import SwiftUI
 
 /// The picture Perch shows in the menu bar. A preference of this Mac, kept in the app's defaults. The monochrome ones are
@@ -183,7 +184,7 @@ struct MenuBarIconPicker: View {
                         .foregroundStyle(.primary)
                         .frame(width: 92, height: 44)
                         .background(.quaternary.opacity(awake == style ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(awake == style ? Color.accentColor : .clear, lineWidth: 2))
+                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(awake == style ? Color.material(PerchRoles.accent) : .clear, lineWidth: 2))
                         Text(style.title).perchFont(.caption).foregroundStyle(awake == style ? Color.primary : Color.perchSecondary)
                     }
                 }
@@ -209,7 +210,7 @@ struct MenuBarIconPicker: View {
                             .foregroundStyle(.primary)
                             .frame(width: 58, height: 44)
                             .background(.quaternary.opacity(chosen == icon ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(chosen == icon ? Color.accentColor : .clear, lineWidth: 2))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(chosen == icon ? Color.material(PerchRoles.accent) : .clear, lineWidth: 2))
                         Text(icon.title).perchFont(.caption).foregroundStyle(chosen == icon ? Color.primary : Color.perchSecondary)
                     }
                 }

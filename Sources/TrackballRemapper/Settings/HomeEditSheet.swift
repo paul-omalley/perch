@@ -81,7 +81,7 @@ struct QuickActionsEditSheet: View {
                 EmptyView()
             }
             .toggleStyle(.checkbox).labelsHidden()
-            Image(systemName: action.symbol).frame(width: 22).foregroundStyle(on ? Color.accentColor : .perchSecondary)
+            Image(systemName: action.symbol).frame(width: 22).foregroundStyle(on ? Color.material(PerchRoles.accent) : .perchSecondary)
             VStack(alignment: .leading, spacing: 1) {
                 Text(action.title).perchFont(.callout, .semibold).lineLimit(1)
                 Text(action.summary).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1)

@@ -148,7 +148,7 @@ struct EditWorkspaceSheet: View {
         switch state {
         case .inWorkspace: Text("In this workspace").perchFont(.caption).foregroundStyle(.perchSecondary)
         case .notOpen: Text("Not open").perchFont(.caption).foregroundStyle(.orange)
-        case .newWindow: Text("New").perchFont(.caption, .semibold).foregroundStyle(Color.accentColor)
+        case .newWindow: Text("New").perchFont(.caption, .semibold).foregroundStyle(Color.material(PerchRoles.accent))
         }
     }
 
