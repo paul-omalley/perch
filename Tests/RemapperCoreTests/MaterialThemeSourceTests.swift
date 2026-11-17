@@ -32,4 +32,25 @@ struct MaterialThemeSourceTests {
         #expect(theme.contains("static func material(_ role: MaterialRole) -> MaterialColorStyle"))
         #expect(theme.contains("environment.material.color(role)"), "the style must read the scheme from the environment it is given")
     }
+
+    @Test func everyHostingSiteInstallsTheWindowRoot() throws {
+        // A hosting view inherits no SwiftUI environment, so a root without perchWindowRoot draws in the default scheme and the
+        // system accent. Every NSHostingController or NSHostingView Perch creates must put it on its root view.
+        var sites = 0
+        for (name, text) in try appSource() {
+            if name == "MaterialSnapshot.swift" {
+                // The picture helper builds its root a line earlier, with a given scheme in place of the shared theme.
+                #expect(text.contains(".perchWindowRoot(scheme: scheme"))
+                continue
+            }
+            for line in text.split(separator: "\n") where line.contains("NSHostingController(rootView:") || line.contains("NSHostingView(rootView:") {
+                sites += 1
+                #expect(line.contains("perchWindowRoot("), "\(name): a hosting site without perchWindowRoot: \(line)")
+            }
+            if name != "InterfaceFont.swift" && name != "MaterialTheme.swift" {
+                #expect(!text.contains(".interfaceFontRoot()"), "\(name) uses interfaceFontRoot() on its own; use perchWindowRoot()")
+            }
+        }
+        #expect(sites >= 4, "found \(sites) hosting sites; the settings window panes, its toolbar item, Welcome and the sheet test window have them")
+    }
 }

@@ -1,3 +1,5 @@
+> On the Mac, the Material tokens in Sources/RemapperCore/Material supersede this document as of the material branch; it is rewritten for Material in a later task, and the classic version is kept as docs/design-system-classic.md (the Windows reference).
+
 # Perch design system (Mac first, Windows follows)
 
 This is the one place the look and feel of Perch is written down. The Mac is the reference; the Windows app should match it using these numbers (points on the Mac are device-independent pixels on Windows). The Swift lives in `Sources/TrackballRemapper/Settings/` (`Design.swift`, `Motion.swift`, `InterfaceFont.swift`, `Toast.swift`), and the values that can be tested are in `Sources/RemapperCore/DesignSystem.swift` and `ConfigUndo.swift`, with tests in `Tests/RemapperCoreTests/DesignSystemTests.swift`. The Home page rules are in `docs/home-design.md`; its token table is carried into the one below.

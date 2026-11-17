@@ -504,7 +504,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } else {
                 view = AnyView(MouseSetupSheet(store: store, detected: sample, editing: nil) {})
             }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: view.interfaceFontRoot()))
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view.perchWindowRoot()))
             window.title = "Perch Sheet Test"
             window.styleMask = [.titled, .closable]
             window.center()

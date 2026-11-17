@@ -4,6 +4,9 @@ import Foundation
 /// launched from a terminal, echoes to stdout.
 enum Log {
     static var echoToStdout = false
+    /// Off for test runs that must not touch the real log (`--material-snapshot`): nothing is written to the file, and only the
+    /// echo to the terminal, when on, still happens. Set once at launch, before anything logs.
+    nonisolated(unsafe) static var writesToFile = true
 
     private static let queue = DispatchQueue(label: "au.trackballremapper.log")
     private static let formatter: ISO8601DateFormatter = {
@@ -37,6 +40,7 @@ enum Log {
         let text = message()
         let line = "\(formatter.string(from: Date())) \(text)\n"
         if echoToStdout { FileHandle.standardOutput.write(Data(line.utf8)) }
+        guard writesToFile else { return }
         queue.async {
             _ = rotated
             if !FileManager.default.fileExists(atPath: fileURL.path) {

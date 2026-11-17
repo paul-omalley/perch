@@ -4,6 +4,9 @@ import SwiftUI
 /// sparingly: the system's own sidebar, inspector and toolbar, and the pins over the mouse.
 /// The app targets macOS 26 and later, so there is no fallback path.
 ///
+/// Material 3 Expressive has no glass: the shared helpers in Design.swift are solid surfaces now. This one container is kept
+/// only because the pins over the mouse diagram (MouseDiagram.swift) still use it; it goes when the Buttons page is restyled.
+///
 /// Apple's guidance (Adopting Liquid Glass) followed here:
 /// - prefer the system button styles over hand-built glass,
 /// - keep custom backgrounds off split views, forms and toolbars,

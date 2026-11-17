@@ -42,13 +42,15 @@ final class SettingsWindowController {
     func openPresenting(_ page: PresentingPage) { nav.openPresenting(page) }
 
     private func makeWindow(store: SettingsStore, actions: SettingsActions) -> NSWindow {
-        func host<V: View>(_ view: V) -> NSHostingController<some View> {
-            let h = NSHostingController(rootView: view.interfaceFontRoot())
+        // Every pane gets the Material theme at its root. Only the page pane fills itself with the surface colour: macOS draws the
+        // sidebar and the inspector as floating glass, which stays until the shell is rebuilt.
+        func host<V: View>(_ view: V, fillsSurface: Bool) -> NSHostingController<some View> {
+            let h = NSHostingController(rootView: view.perchWindowRoot(fillsSurface: fillsSurface))
             h.sizingOptions = []          // the window sets the size, not the SwiftUI content
             return h
         }
 
-        let sidebar = NSSplitViewItem(sidebarWithViewController: host(SidebarView(nav: nav, store: store)))
+        let sidebar = NSSplitViewItem(sidebarWithViewController: host(SidebarView(nav: nav, store: store), fillsSurface: false))
         sidebar.minimumThickness = 190
         sidebar.maximumThickness = 240
         sidebar.canCollapse = true
@@ -56,11 +58,11 @@ final class SettingsWindowController {
         sidebarItem = sidebar
 
         let content = NSSplitViewItem(viewController:
-            host(SettingsContentRoot(store: store, nav: nav, actions: actions).environment(\.playHaptic, actions.playHaptic)))
+            host(SettingsContentRoot(store: store, nav: nav, actions: actions).environment(\.playHaptic, actions.playHaptic), fillsSurface: true))
         content.minimumThickness = 400
 
         let inspector = NSSplitViewItem(inspectorWithViewController:
-            host(ControlInspector(store: store, nav: nav).environment(\.playHaptic, actions.playHaptic)))
+            host(ControlInspector(store: store, nav: nav).environment(\.playHaptic, actions.playHaptic), fillsSurface: false))
         inspector.minimumThickness = 260
         inspector.maximumThickness = 380
         inspector.isCollapsed = !(nav.device != nil && nav.page == .buttons)
@@ -189,7 +191,7 @@ private final class SettingsToolbarDelegate: NSObject, NSToolbarDelegate {
         switch itemIdentifier {
         case Self.scope:
             let item = NSToolbarItem(itemIdentifier: itemIdentifier)
-            item.view = NSHostingView(rootView: ScopeMenus(store: store).interfaceFontRoot())
+            item.view = NSHostingView(rootView: ScopeMenus(store: store).perchWindowRoot(fillsSurface: false))
             item.label = "App"
             item.visibilityPriority = .high
             scopeItem = item

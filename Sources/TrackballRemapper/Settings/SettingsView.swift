@@ -458,7 +458,7 @@ struct SettingsContentRoot: View {
         ZStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(.background)
+                .background(.material(PerchRoles.window))
                 .id(nav.screen)
                 .transition(.perchPage(nav.direction, reduceMotion: reduceMotion))
         }

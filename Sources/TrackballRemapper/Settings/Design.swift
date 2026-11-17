@@ -2,25 +2,22 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
-/// The few shared pieces of Perch's look, so every page agrees: a quiet card with a hairline edge, a pill for status, buttons that answer
-/// the press, materials that know about accessibility, and the page header. The values are written down in docs/design-system.md.
+/// The few shared pieces of Perch's look, so every page agrees: a card, a pill for status, buttons that answer the press with
+/// Material state layers and a shape morph, solid floating surfaces, and the page header. They kept their names when the Mac moved to
+/// Material 3 Expressive and now draw Material roles; which role each one uses is `PerchRoles` in RemapperCore (tested for contrast
+/// in DesignSystemTests), and every colour resolves from the window's theme (`\.material`), so a seed, light or dark, or Increase
+/// Contrast change reaches them.
 
 // MARK: - Colour
 
 extension Color {
-    private static func dynamic(_ light: DesignColour, _ dark: DesignColour) -> Color {
-        func ns(_ c: DesignColour) -> NSColor { NSColor(srgbRed: c.r, green: c.g, blue: c.b, alpha: c.a) }
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? ns(dark) : ns(light)
-        })
-    }
-
-    /// Secondary text. At least 4.5 : 1 on the window and on a card in light and dark (the system's own is about 3.7 : 1 in light).
-    static let perchSecondary = dynamic(PerchPalette.secondary(.light), PerchPalette.secondary(.dark))
-    /// The quietest text that is still meant to be read.
-    static let perchTertiary = dynamic(PerchPalette.tertiary(.light), PerchPalette.tertiary(.dark))
-    /// What a material becomes when Reduce Transparency is on.
-    static let perchSolidSurface = dynamic(PerchPalette.solidSurface(.light), PerchPalette.solidSurface(.dark))
+    /// Secondary text: Material's on-surface-variant. At least 4.5 : 1 on every surface the helpers draw, in every scheme.
+    static let perchSecondary = Color.material(PerchRoles.secondaryText)
+    /// Tertiary text. The same role as secondary (Material has one quiet text colour; `outline` is for edges, not text): a line
+    /// that should read quieter uses a smaller size or a lighter weight.
+    static let perchTertiary = Color.material(PerchRoles.tertiaryText)
+    /// A solid raised surface: Material's surface-container-high.
+    static let perchSolidSurface = Color.material(PerchRoles.solidSurface)
 }
 
 extension ShapeStyle where Self == Color {
@@ -30,54 +27,64 @@ extension ShapeStyle where Self == Color {
 
 // MARK: - Surfaces
 
-private struct CardSurface: ViewModifier {
-    var radius: CGFloat
-    @Environment(\.colorSchemeContrast) private var contrast
-    func body(content: Content) -> some View {
-        content
-            .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: radius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(.primary.opacity(contrast == .increased ? 0.35 : 0.07), lineWidth: 1))
+/// The corner a card's surface is drawn with. A pressed `perchPress` button sets it (the shape morph), so a card inside one changes
+/// shape with the press; anywhere else it is nil and the card keeps the radius its caller gave.
+private struct PerchSurfaceRadiusKey: EnvironmentKey { static let defaultValue: CGFloat? = nil }
+
+extension EnvironmentValues {
+    var perchSurfaceRadius: CGFloat? {
+        get { self[PerchSurfaceRadiusKey.self] }
+        set { self[PerchSurfaceRadiusKey.self] = newValue }
     }
 }
 
-/// A material that knows about accessibility: with Reduce Transparency on it becomes a solid surface, and with Increase Contrast on its
-/// hairline gets much stronger. Use this instead of `.background(.regularMaterial)` so a person who needs either gets it everywhere.
-/// Never lay one translucent layer over another: a material sits over solid content, not over a second material.
-private struct PerchMaterial<S: InsettableShape>: ViewModifier {
-    let material: Material
+/// A card: Material's surface-container tier, which already stands apart from the window, so it has no edge. With Increase
+/// Contrast on it gets a 1 point outline.
+private struct CardSurface: ViewModifier {
+    var radius: CGFloat
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.perchSurfaceRadius) private var pressedRadius
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: pressedRadius ?? radius, style: .continuous)
+        content
+            .background(.material(PerchRoles.card), in: shape)
+            .overlay { if contrast == .increased { shape.strokeBorder(.material(PerchRoles.strongEdge), lineWidth: 1) } }
+    }
+}
+
+/// A floating surface (a toast, the search palette, a value being typed): solid Material surface-container-high, never blurred or
+/// translucent, with a quiet outline-variant edge so it stays apart from the page under it; with Increase Contrast on the edge is the
+/// stronger outline. Reduce Transparency changes nothing, because there is nothing translucent to take away.
+private struct PerchFloatingSurface<S: InsettableShape>: ViewModifier {
     let shape: S
-    var hairline: Double
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
 
     func body(content: Content) -> some View {
         content
-            .background { if reduceTransparency { shape.fill(Color.perchSolidSurface) } else { shape.fill(material) } }
-            .overlay { shape.strokeBorder(.primary.opacity(contrast == .increased ? 0.5 : hairline), lineWidth: contrast == .increased ? 1.5 : 1) }
+            .background { shape.fill(.material(PerchRoles.floating)) }
+            .overlay {
+                shape.strokeBorder(.material(contrast == .increased ? PerchRoles.strongEdge : PerchRoles.quietEdge),
+                                   lineWidth: contrast == .increased ? 1.5 : 1)
+            }
     }
 }
 
 extension View {
-    /// The card background used across pages: a soft tone with a hairline edge. The caller sets the padding.
-    func perchCardSurface(radius: CGFloat = 16) -> some View { modifier(CardSurface(radius: radius)) }
+    /// The card background used across pages: surface-container with the large corner (16), no edge except with Increase Contrast
+    /// on. The caller sets the padding.
+    func perchCardSurface(radius: CGFloat = PerchRoles.cardCorner.radius(forHeight: 0)) -> some View { modifier(CardSurface(radius: radius)) }
     /// A padded card.
-    func perchCard(radius: CGFloat = 16) -> some View { padding(16).perchCardSurface(radius: radius) }
+    func perchCard(radius: CGFloat = PerchRoles.cardCorner.radius(forHeight: 0)) -> some View { padding(16).perchCardSurface(radius: radius) }
 
-    /// `.background(material, in: shape)` with the Reduce Transparency and Increase Contrast fallbacks.
+    /// A floating surface in `shape` (see `PerchFloatingSurface`). The name and the arguments are the old translucent material's,
+    /// kept so call sites read the same; `material` and `hairline` no longer change anything, because the surface is solid.
     func perchMaterial<S: InsettableShape>(_ material: Material = .regularMaterial, in shape: S, hairline: Double = 0.10) -> some View {
-        modifier(PerchMaterial(material: material, shape: shape, hairline: hairline))
+        modifier(PerchFloatingSurface(shape: shape))
     }
 
-    /// A sheet's own background: a material normally, a solid surface with Reduce Transparency on. It replaces the sheet's default, so
-    /// no two translucent layers sit on top of each other.
-    func perchSheetBackground() -> some View { presentationBackground { PerchSheetFill() } }
-}
-
-private struct PerchSheetFill: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    var body: some View {
-        if reduceTransparency { Rectangle().fill(Color.perchSolidSurface) } else { Rectangle().fill(.regularMaterial) }
-    }
+    /// A sheet's own background: Material's dialog container (surface-container-high), solid. It replaces the sheet's default.
+    func perchSheetBackground() -> some View { presentationBackground(.material(PerchRoles.sheet)) }
 }
 
 // MARK: - Status chip
@@ -91,11 +98,11 @@ struct StatusChip: View {
 
     private var colour: Color {
         switch tone {
-        case .neutral: return .secondary
-        case .good: return .green
+        case .neutral: return .perchSecondary
+        case .good: return .green            // Material has no success or warning role; these stay until the chip is rebuilt
         case .warning: return .orange
-        case .bad: return .red
-        case .info: return .accentColor
+        case .bad: return .material(PerchRoles.errorText)
+        case .info: return .material(PerchRoles.accent)
         }
     }
 
@@ -114,16 +121,23 @@ struct StatusChip: View {
 
 // MARK: - Press, hover and focus
 
-/// Feedback on everything tappable. The press answers on the way down, not on release: it settles to 97 percent and dims at once, then lets
-/// go with the `quick` ease out. A hover adds a faint fill, and keyboard focus draws a ring in the same shape as the control. With Reduce
-/// Motion on it only dims. Turn the hover fill off (`hover: false`) for a control that draws its own, and the scale off for a wide row.
+/// Feedback on everything tappable, in Material's terms. The press answers on the way down, not on release: a state layer of the
+/// content colour washes over the control (8 percent on hover, 10 with keyboard focus, 10 while pressed; one at a time), the control
+/// settles to 97 percent, and its shape goes one step squarer on the corner scale (`MaterialPressMorph`), springing back on release
+/// with the fast spatial spring. Keyboard focus also draws Material's focus ring: 3 points of the secondary colour, 2 points outside
+/// the control, following its corners. With Reduce Motion on there is no scale and no morph, only the state layer.
+///
+/// Turn the hover layer off (`hover: false`) for a control that draws its own, and the scale off for a wide row. The morph follows the
+/// scale unless it is set: a row that does not scale does not change shape either. A card inside the label (`perchCardSurface`)
+/// changes shape with the press; a label with its own fixed background keeps it, and only the state layer and ring follow the morph.
 struct PerchPressStyle: ButtonStyle {
     var radius: CGFloat = 12
     var hover = true
     var scale = true
+    var morph: Bool?
 
     func makeBody(configuration: Configuration) -> some View {
-        PerchPressBody(configuration: configuration, radius: radius, hover: hover, scale: scale)
+        PerchPressBody(configuration: configuration, radius: radius, hover: hover, scale: scale, morph: morph ?? scale)
     }
 }
 
@@ -132,24 +146,38 @@ private struct PerchPressBody: View {
     let radius: CGFloat
     let hover: Bool
     let scale: Bool
+    let morph: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isFocused) private var focused
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
 
     var body: some View {
-        let pressed = configuration.isPressed
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let pressed = configuration.isPressed && enabled
+        let morphing = morph && pressed && !reduceMotion
+        let corner = morphing ? MaterialPressMorph.pressedRadius(for: radius) : radius
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let layer = MaterialStateLayer.opacity(hovered: hover && hovering && enabled, focused: focused, pressed: pressed)
+        let ring = MaterialStateLayer.focusRingOffset + MaterialStateLayer.focusRingThickness
         configuration.label
+            .environment(\.perchSurfaceRadius, morph && !reduceMotion ? corner : nil)
+            .overlay { shape.fill(.material(PerchRoles.primaryText)).opacity(layer).allowsHitTesting(false) }
+            .overlay {
+                if focused {
+                    RoundedRectangle(cornerRadius: corner + ring, style: .continuous)
+                        .strokeBorder(.material(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
+                        .padding(-ring)
+                        .allowsHitTesting(false)
+                }
+            }
             .scaleEffect(pressed && scale && !reduceMotion ? 0.97 : 1)
-            .opacity(pressed ? 0.7 : 1)
-            .overlay { if hover && hovering && enabled && !pressed { shape.fill(Color.primary.opacity(0.05)).allowsHitTesting(false) } }
-            .overlay { if focused { shape.strokeBorder(Color.accentColor, lineWidth: 2).allowsHitTesting(false) } }
             .contentShape(shape)
             .onHover { hovering = $0 }
-            // Down is instant; up and hover use the quick ease out.
-            .animation(reduceMotion || pressed ? nil : PerchMotion.quick, value: pressed)
-            .animation(reduceMotion ? nil : PerchMotion.quick, value: hovering)
+            // Down is instant; the release springs back (the fast spatial spring for scale and shape), and the layer fades with the
+            // fast effects spring. With Reduce Motion the layer still fades, but nothing moves.
+            .animation(pressed ? nil : (reduceMotion ? PerchMotion.quick : PerchMotion.morph), value: pressed)
+            .animation(PerchMotion.quick, value: hovering)
+            .animation(PerchMotion.quick, value: focused)
     }
 }
 
@@ -158,9 +186,9 @@ typealias PressableStyle = PerchPressStyle
 
 extension View {
     /// `perchPress()`: press, hover and focus feedback for a button whose label is a custom surface (tile, row, chip). `radius` is the shape of
-    /// the surface, so the hover fill and the focus ring follow its corners.
-    func perchPress(radius: CGFloat = 12, hover: Bool = true, scale: Bool = true) -> some View {
-        buttonStyle(PerchPressStyle(radius: radius, hover: hover, scale: scale)).focusEffectDisabled()
+    /// the surface, so the state layer, the focus ring and the press morph follow its corners. `morph` defaults to `scale`.
+    func perchPress(radius: CGFloat = 12, hover: Bool = true, scale: Bool = true, morph: Bool? = nil) -> some View {
+        buttonStyle(PerchPressStyle(radius: radius, hover: hover, scale: scale, morph: morph)).focusEffectDisabled()
     }
 }
 
@@ -223,7 +251,7 @@ struct PageBackButton: View {
                 Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
                 Text(title).perchFont(.callout, .medium)
             }
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(.material(PerchRoles.accent))
             .padding(.horizontal, 8).padding(.vertical, 4)
         }
         .perchPress(radius: 8)
@@ -295,7 +323,7 @@ private struct PinnedPageHeader<Header: View>: ViewModifier {
                     .padding(.horizontal, side).padding(.top, 10).padding(.bottom, 10)
                     .frame(maxWidth: column, alignment: .leading)
                     .frame(maxWidth: .infinity)
-                    .background(.background)
+                    .background(.material(PerchRoles.window))
                     .overlay(alignment: .bottom) { ScrollEdgeFade(scrolled: scrolled).offset(y: 14) }
                     .zIndex(1)
             }
@@ -328,9 +356,10 @@ struct ScrollEdgeFade: View {
     var body: some View {
         Group {
             if contrast == .increased {
-                Rectangle().fill(Color.primary.opacity(0.5)).frame(height: 1)       // a plain strong line for those who asked for contrast
+                Rectangle().fill(.material(PerchRoles.strongEdge)).frame(height: 1)       // a plain strong line for those who asked for contrast
             } else {
-                LinearGradient(colors: [Color.perchSolidSurface.opacity(reduceTransparency ? 0.95 : 0.7), .clear],
+                // From the window's own surface, which is what the header is drawn on.
+                LinearGradient(colors: [Color.material(PerchRoles.window).opacity(reduceTransparency ? 0.95 : 0.7), .clear],
                                startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
                     .frame(height: 14)
             }

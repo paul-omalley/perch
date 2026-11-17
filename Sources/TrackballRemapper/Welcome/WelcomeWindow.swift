@@ -17,7 +17,8 @@ final class WelcomeWindowController {
 
     func show() {
         if window == nil {
-            let host = NSHostingController(rootView: WelcomeView(onDone: { [weak self] in self?.close() }).interfaceFontRoot())
+            // It draws its own backdrop, so it does not fill the surface.
+            let host = NSHostingController(rootView: WelcomeView(onDone: { [weak self] in self?.close() }).perchWindowRoot(fillsSurface: false))
             host.sizingOptions = []
             let w = NSWindow(contentViewController: host)
             w.title = "Welcome to Perch"

@@ -1,7 +1,8 @@
 import Foundation
 
-// The numbers behind Perch's look, kept apart from SwiftUI so they can be tested and so Windows can read the same values from
-// docs/design-system.md. The Mac's Design.swift, Motion.swift and InterfaceFont.swift build their colours, springs and type from these.
+// The numbers behind Perch's look, kept apart from SwiftUI so they can be tested. On the Mac the colours, shapes, type and springs
+// are Material 3 Expressive tokens (RemapperCore/Material); this file says which of them the shared helpers in Design.swift and
+// Motion.swift use, and holds contrast, the state layers and the back stack. The Windows app's values are docs/design-system-classic.md.
 
 // MARK: - Colour and contrast (WCAG 2.x)
 
@@ -39,63 +40,109 @@ public enum Contrast {
     public static let minimumText = 4.5
 }
 
-/// The colour tokens, light and dark. Surfaces were measured on the Mac (docs/home-design.md); the text colours are chosen to hold at least
-/// 4.5 to 1 on every surface in `surfaces`, which the system's own secondary label colour does not do in light mode (about 3.7 to 1 on a card).
-public enum PerchPalette {
-    public enum Mode: CaseIterable, Sendable { case light, dark }
+// MARK: - What the Perch helpers mean in Material
 
-    public struct Surface: Sendable {
-        public let name: String
-        public let colour: DesignColour
+/// The Material roles behind the Mac's shared look helpers (`Color.perchSecondary`, `perchCard`, `perchMaterial` and the rest in
+/// Design.swift). The helpers kept their names when the Mac moved to Material 3 Expressive; this is what each one now draws, kept
+/// here so the mapping is written down once and the contrast of every pair the app draws is tested (DesignSystemTests).
+public enum PerchRoles {
+    /// Primary text, and the default foreground of every window.
+    public static let primaryText: MaterialRole = .onSurface
+    /// Secondary text (`Color.perchSecondary`): captions, state lines, helper text.
+    public static let secondaryText: MaterialRole = .onSurfaceVariant
+    /// Tertiary text (`Color.perchTertiary`). The same role as secondary text: Material has one quiet text colour, and `outline`
+    /// is for borders, not text. A call site that needs a quieter line uses a smaller size or a lighter weight, not a fainter colour.
+    public static let tertiaryText: MaterialRole = .onSurfaceVariant
+    /// The window behind every page.
+    public static let window: MaterialRole = .surface
+    /// A card (`perchCard`, `perchCardSurface`).
+    public static let card: MaterialRole = .surfaceContainer
+    /// The corner a card has unless its caller asks for another.
+    public static let cardCorner: MaterialCorner = .large
+    /// A solid surface (`Color.perchSolidSurface`), and what a raised control or the sidebar falls back to.
+    public static let solidSurface: MaterialRole = .surfaceContainerHigh
+    /// What used to be a translucent material (`perchMaterial`): a toast, the search palette, a value being typed. Solid now.
+    public static let floating: MaterialRole = .surfaceContainerHigh
+    /// A sheet's background (`perchSheetBackground`): Material's dialog container.
+    public static let sheet: MaterialRole = .surfaceContainerHigh
+    /// The accent: links, the back button, and the tint of system controls.
+    public static let accent: MaterialRole = .primary
+    /// The keyboard focus ring.
+    public static let focusRing: MaterialRole = .secondary
+    /// The edge a card or floating surface gets with Increase Contrast on. Without it, cards have no edge.
+    public static let strongEdge: MaterialRole = .outline
+    /// The quiet edge a floating surface keeps at standard contrast, so it stays apart from the page under it.
+    public static let quietEdge: MaterialRole = .outlineVariant
+    /// Text that reports a failure.
+    public static let errorText: MaterialRole = .error
+
+    /// Every surface the helpers draw text on, so a test can hold each text colour to each of them.
+    public static let textSurfaces: [MaterialRole] = [window, card, solidSurface, floating, sheet]
+}
+
+/// Material's state layers: a wash of the content colour over a control's container while it is hovered, focused or pressed.
+///
+/// Source (read 2026-11-18): Material Web design tokens, md.sys.state.*: github.com/material-components/material-web,
+/// tokens/versions/latest/sass/_md-sys-state.scss (file last changed in commit 763a973, 2026-04-06): hover 0.08, focus 0.1,
+/// pressed 0.1, dragged 0.16. The focus indicator is _md-sys-state-focus-indicator.scss in the same folder: 3 thick, 2 outside.
+public enum MaterialStateLayer {
+    public static let hover = 0.08
+    public static let focus = 0.10
+    public static let pressed = 0.10
+    public static let dragged = 0.16
+
+    /// The focus ring's thickness and how far outside the control it sits, in points.
+    public static let focusRingThickness = 3.0
+    public static let focusRingOffset = 2.0
+
+    /// The layer for a control's state. One layer is drawn, never a stack: pressed wins over focus, and focus over hover.
+    public static func opacity(hovered: Bool, focused: Bool, pressed: Bool) -> Double {
+        if pressed { return Self.pressed }
+        if focused { return focus }
+        if hovered { return hover }
+        return 0
     }
 
-    /// The window and the card on it, and a card under the pointer (the card with primary text at 4 percent over it).
-    public static func surfaces(_ mode: Mode) -> [Surface] {
-        switch mode {
-        case .light:
-            return [Surface(name: "window", colour: DesignColour(hex: 0xFFFFFF)),
-                    Surface(name: "card", colour: DesignColour(hex: 0xF6F6F6)),
-                    Surface(name: "card hovered", colour: DesignColour(r: 0, g: 0, b: 0, a: 0.04).over(DesignColour(hex: 0xF6F6F6)))]
-        case .dark:
-            return [Surface(name: "window", colour: DesignColour(hex: 0x262220)),
-                    Surface(name: "card", colour: DesignColour(hex: 0x2D2A28)),
-                    Surface(name: "card hovered", colour: DesignColour(r: 1, g: 1, b: 1, a: 0.04).over(DesignColour(hex: 0x2D2A28)))]
-        }
+    /// What a container looks like with its state layer on: the content colour at `opacity` over it.
+    public static func layered(_ content: DesignColour, over container: DesignColour, opacity: Double) -> DesignColour {
+        DesignColour(r: content.r, g: content.g, b: content.b, a: opacity).over(container)
     }
+}
 
-    /// Secondary text: captions, state lines, helper text.
-    public static func secondary(_ mode: Mode) -> DesignColour { mode == .light ? DesignColour(hex: 0x5A5A60) : DesignColour(hex: 0xB3AFAD) }
-    /// Tertiary text: chevrons, the least important hints. Still readable, just quieter than secondary.
-    public static func tertiary(_ mode: Mode) -> DesignColour { mode == .light ? DesignColour(hex: 0x66666B) : DesignColour(hex: 0xA6A2A0) }
-    /// Primary text.
-    public static func primary(_ mode: Mode) -> DesignColour { mode == .light ? DesignColour(hex: 0x1D1D1F) : DesignColour(hex: 0xF5F3F1) }
-    /// A solid surface to fall back to when Reduce Transparency is on (a material becomes this).
-    public static func solidSurface(_ mode: Mode) -> DesignColour { mode == .light ? DesignColour(hex: 0xF2F2F2) : DesignColour(hex: 0x2A2624) }
+/// The shape a pressed surface takes. Material 3 Expressive buttons go squarer while they are held and spring back on release;
+/// this takes a corner one step down the Material corner scale (`MaterialCorner`), so a 16 point card is 12 under the finger
+/// and an 8 point chip is 4. The step is Perch's rule; the radii are all tokens on the official scale.
+public enum MaterialPressMorph {
+    /// The fixed corners of the scale, smallest first (none and full are left out: none has nowhere to go, and full is not a fixed radius).
+    static let steps: [CGFloat] = [MaterialCorner.extraSmall, .small, .medium, .large, .largeIncreased, .extraLarge,
+                                   .extraLargeIncreased, .extraExtraLarge].map { $0.radius(forHeight: 0) }
+
+    /// The corner a surface with `radius` takes while pressed: the largest step on the scale that is smaller than it, or the radius
+    /// itself when nothing on the scale is smaller.
+    public static func pressedRadius(for radius: CGFloat) -> CGFloat {
+        steps.last { $0 < radius } ?? radius
+    }
 }
 
 // MARK: - Motion
 
-/// The springs and durations. A spring is described the way Apple does: a response (seconds to reach the target) and a damping ratio
-/// (1 is critically damped, no overshoot). SwiftUI's `.spring(response:dampingFraction:)` takes them as they are.
-public struct MotionSpec: Equatable, Sendable {
-    public enum Curve: Sendable, Equatable { case spring, easeOut }
-    public let curve: Curve
-    /// Spring: response in seconds. Ease out: the duration.
-    public let seconds: Double
-    /// Spring only; 1 for an ease out.
-    public let damping: Double
-    public init(curve: Curve, seconds: Double, damping: Double = 1) { self.curve = curve; self.seconds = seconds; self.damping = damping }
-}
-
+/// Which Material spring each of Perch's motions uses. Movement and shape (a tile settling, a group opening, a page sliding, a
+/// press morph) use the spatial springs, which overshoot a little; colour and opacity (a hover, a fade, the release of a press)
+/// use the effects springs, which never overshoot. The springs themselves are `MaterialSpring` (MaterialMotion.swift, from the
+/// official Expressive motion tokens).
 public enum PerchMotionTokens {
-    /// Any change of state: a tile lit, a group opened, a row inserted, removed or moved, a sheet's content.
-    public static let state = MotionSpec(curve: .spring, seconds: 0.30, damping: 1.0)
-    /// Only after a drag released with some speed: a little overshoot because the hand threw it.
-    public static let momentum = MotionSpec(curve: .spring, seconds: 0.30, damping: 0.8)
-    /// Hover and the release of a press.
-    public static let quick = MotionSpec(curve: .easeOut, seconds: 0.12)
+    /// Any change of state that moves something: a tile lit, a group opened, a row inserted, removed or moved, a sheet's content.
+    public static let state: MaterialMotionToken = .defaultSpatial
+    /// After a drag released with some speed: the fast spatial spring, the bounciest, because the hand threw it.
+    public static let momentum: MaterialMotionToken = .fastSpatial
+    /// Hover and the release of a press: a colour or opacity change, so an effects spring.
+    public static let quick: MaterialMotionToken = .fastEffects
+    /// A colour or opacity change that is not a hover: a state layer, a fade in or out.
+    public static let effects: MaterialMotionToken = .defaultEffects
     /// Moving between pages.
-    public static let page = MotionSpec(curve: .spring, seconds: 0.35, damping: 1.0)
+    public static let page: MaterialMotionToken = .defaultSpatial
+    /// A pressed surface changing shape.
+    public static let morph: MaterialMotionToken = .fastSpatial
     /// With Reduce Motion on, movement becomes a cross-fade this long.
     public static let reducedFadeSeconds = 0.20
     /// How far the old page drifts toward the leading edge while the new one slides in, as a share of the page width.
@@ -106,34 +153,10 @@ public enum PerchMotionTokens {
     public static let minimumWorkingSeconds = 0.25
 }
 
-// MARK: - Type
-
-/// One text style: its size, its tracking and its usual weight. Tracking is in em, so the Swift side multiplies by the point size
-/// (large text is tightened, small text is opened up a little, as Apple's own faces are).
-public struct PerchTextStyle: Equatable, Sendable {
-    public let name: String
-    public let size: Double
-    public let trackingEm: Double
-    public var tracking: Double { size * trackingEm }
-}
-
-public enum PerchTypeScale {
-    /// The smallest size Perch draws text at.
-    public static let minimumSize = 12.0
-
-    public static let largeTitle = PerchTextStyle(name: "largeTitle", size: 26, trackingEm: -0.02)
-    public static let title = PerchTextStyle(name: "title", size: 22, trackingEm: -0.02)
-    public static let title2 = PerchTextStyle(name: "title2", size: 17, trackingEm: -0.015)
-    public static let title3 = PerchTextStyle(name: "title3", size: 15, trackingEm: -0.01)
-    public static let headline = PerchTextStyle(name: "headline", size: 13, trackingEm: -0.01)
-    public static let body = PerchTextStyle(name: "body", size: 13, trackingEm: 0)
-    public static let callout = PerchTextStyle(name: "callout", size: 12, trackingEm: 0)
-    public static let subheadline = PerchTextStyle(name: "subheadline", size: 12, trackingEm: 0.005)
-    public static let footnote = PerchTextStyle(name: "footnote", size: 12, trackingEm: 0.01)
-    public static let caption = PerchTextStyle(name: "caption", size: 12, trackingEm: 0.01)
-    public static let caption2 = PerchTextStyle(name: "caption2", size: 12, trackingEm: 0.01)
-
-    public static let all: [PerchTextStyle] = [largeTitle, title, title2, title3, headline, body, callout, subheadline, footnote, caption, caption2]
+extension MaterialSpring {
+    /// The spring as SwiftUI and Apple describe one: the response, in seconds, is the period of the undamped spring
+    /// (2 pi over the square root of the stiffness, for the unit mass Material's springs assume).
+    public var responseSeconds: Double { 2 * Double.pi / stiffness.squareRoot() }
 }
 
 // MARK: - Navigation

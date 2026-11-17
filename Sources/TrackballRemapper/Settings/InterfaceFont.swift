@@ -58,23 +58,6 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
 
     // MARK: Fonts
 
-    /// The Perch text style for a SwiftUI one (its name and, in the old scale, its size). Kept for the few places that still read the old scale.
-    static func perchStyle(_ style: Font.TextStyle) -> PerchTextStyle {
-        switch style {
-        case .largeTitle: return PerchTypeScale.largeTitle
-        case .title: return PerchTypeScale.title
-        case .title2: return PerchTypeScale.title2
-        case .title3: return PerchTypeScale.title3
-        case .headline: return PerchTypeScale.headline
-        case .body: return PerchTypeScale.body
-        case .callout: return PerchTypeScale.callout
-        case .subheadline: return PerchTypeScale.subheadline
-        case .footnote: return PerchTypeScale.footnote
-        case .caption: return PerchTypeScale.caption
-        default: return PerchTypeScale.caption2
-        }
-    }
-
     /// A SwiftUI text style's name, as `MaterialTypeMapping` knows it.
     static func name(of style: Font.TextStyle) -> String {
         switch style {
@@ -207,11 +190,12 @@ struct InterfaceFontPicker: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
-                    .background(.quaternary.opacity(isSelected ? 0.9 : 0.4),
+                    // Selected: Material's secondary container with a primary edge. The others: the card tier.
+                    .background(.material(isSelected ? .secondaryContainer : PerchRoles.card),
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5)
+                            .strokeBorder(.material(PerchRoles.accent), lineWidth: 1.5).opacity(isSelected ? 1 : 0)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }

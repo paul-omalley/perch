@@ -115,13 +115,14 @@ struct ColourSeedPicker: View {
                 ZStack {
                     Circle().fill(fill)
                     if isSelected {
-                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).shadow(radius: 1)
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(checkColour(on: seed))
                     }
                 }
                 .frame(width: 36, height: 36)
-                .overlay(Circle().strokeBorder(isSelected ? Color.primary : Color.perchSecondary.opacity(0.4), lineWidth: isSelected ? 2 : 1).padding(-3))
+                // Selected: a primary ring. The others: the outline-variant edge Material uses for a quiet border.
+                .overlay(Circle().strokeBorder(.material(isSelected ? PerchRoles.accent : PerchRoles.quietEdge), lineWidth: isSelected ? 2 : 1).padding(-3))
                 .padding(4)
-                Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.primary : Color.perchSecondary).lineLimit(1)
+                Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(PerchRoles.primaryText) : Color.perchSecondary).lineLimit(1)
             }
             .frame(minWidth: 72)
             .padding(.vertical, 4)
@@ -133,6 +134,15 @@ struct ColourSeedPicker: View {
         .accessibilityLabel(seed.title)
         .accessibilityHint(seed.blurb)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    /// Black or white, whichever stands out more on the swatch (white on Perch green is under 3 : 1, so a fixed white tick was hard to see).
+    private func checkColour(on seed: ColourSeed) -> Color {
+        let c = seed == .systemAccent ? (NSColor.controlAccentColor.usingColorSpace(.sRGB).map { DesignColour(r: Double($0.redComponent), g: Double($0.greenComponent), b: Double($0.blueComponent)) }
+                                         ?? seed.seedColour(systemAccent: nil))
+                                      : seed.seedColour(systemAccent: nil)
+        let white = DesignColour(hex: 0xFFFFFF), black = DesignColour(hex: 0x000000)
+        return Contrast.ratio(white, on: c) >= Contrast.ratio(black, on: c) ? .white : .black
     }
 
     private func swatchColour(_ seed: ColourSeed) -> Color {

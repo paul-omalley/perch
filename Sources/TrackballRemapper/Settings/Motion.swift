@@ -2,27 +2,34 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
-/// How Perch moves. The numbers live in RemapperCore (`PerchMotionTokens`) so they are written down once and tested; this turns them into
-/// SwiftUI animations. Springs are the default because they can be interrupted: a new value takes over from where the old one had got to,
-/// with the same velocity, so nothing ever has to finish before the next thing starts.
+/// How Perch moves: Material 3 Expressive springs. Which spring each motion uses is `PerchMotionTokens` in RemapperCore, and the
+/// springs are the official Expressive motion tokens (`MaterialSpring`): spatial springs for movement and shape, which overshoot a
+/// little and settle, and effects springs for colour and opacity, which never overshoot. Springs are the default because they can be
+/// interrupted: a new value takes over from where the old one had got to, with the same velocity.
 ///
-///     state     response 0.30 s, damping 1.0   any change of state: a tile lit, a group opened, a row inserted, removed or moved
-///     momentum  response 0.30 s, damping 0.8   only after a drag released with speed (a little overshoot, because the hand threw it)
-///     quick     ease out 0.12 s                hover, and the release of a press
-///     page      response 0.35 s, damping 1.0   moving between pages
+///     state     default spatial (stiffness 380, damping 0.8)   any change of state that moves: a tile lit, a group opened, a row moved
+///     momentum  fast spatial (800, 0.6)                        only after a drag released with speed (the hand threw it)
+///     morph     fast spatial (800, 0.6)                        a pressed surface changing shape and springing back
+///     page      default spatial (380, 0.8)                     moving between pages
+///     quick     fast effects (3800, 1.0)                       hover, and the release of a press's state layer
+///     effects   default effects (1600, 1.0)                    any other colour or opacity change
+///
+/// With Reduce Motion on, `perchAnimation`, `perchTransition` and `perchWithAnimation` take every movement away (a change just
+/// happens, or cross-fades), so nothing bounces and nothing morphs.
 enum PerchMotion {
     static let state = animation(PerchMotionTokens.state)
     static let momentum = animation(PerchMotionTokens.momentum)
     static let quick = animation(PerchMotionTokens.quick)
+    static let effects = animation(PerchMotionTokens.effects)
     static let page = animation(PerchMotionTokens.page)
+    static let morph = animation(PerchMotionTokens.morph)
     /// What replaces any movement when Reduce Motion is on: a short cross-fade.
     static let reducedFade = Animation.easeOut(duration: PerchMotionTokens.reducedFadeSeconds)
 
-    private static func animation(_ spec: MotionSpec) -> Animation {
-        switch spec.curve {
-        case .spring: return .spring(response: spec.seconds, dampingFraction: spec.damping)
-        case .easeOut: return .easeOut(duration: spec.seconds)
-        }
+    /// A Material spring as a SwiftUI animation: the same stiffness and damping, for a unit mass.
+    static func animation(_ token: MaterialMotionToken) -> Animation {
+        let spring = MaterialSpring.spring(token)
+        return .spring(Spring(mass: 1, stiffness: spring.stiffness, damping: 2 * spring.dampingRatio * spring.stiffness.squareRoot()))
     }
 }
 

@@ -14,11 +14,14 @@ import SwiftUI
 /// Contrast. The safe ways, all of which redraw by themselves:
 ///   - `.foregroundStyle(.material(.primary))`, `.background(.material(.surface))`, `.fill(.material(.error))`: a
 ///     `ShapeStyle` (`MaterialColorStyle`) that SwiftUI resolves against the view's own environment;
-///   - `@Environment(\.material) private var material` in the view, then `material.color(.primary)`.
-/// There is deliberately no helper that reads the shared theme directly. The window's root installs the theme once with
-/// `.materialTheme()`.
-///
-/// The theme exists but no existing view uses it yet: the restyle applies it window by window.
+///   - `@Environment(\.material) private var material` in the view, then `material.color(.primary)`;
+///   - `Color.material(.primary)`: a `Color` that resolves the role in the environment it is drawn in, for code that must have a
+///     `Color` (a ternary with another `Color`, `Color.perchSecondary` and the other legacy names, `LinearGradient(colors:)`).
+/// APIs that take a concrete `Color` rather than a `ShapeStyle` (for example `.shadow(color:)` and `.tint(_:)` as the window root
+/// uses it for native controls) cannot take `.material(role)`; give them `material.color(_:)` from `@Environment(\.material)`, or
+/// `Color.material(_:)`.
+/// There is deliberately no helper that reads the shared theme directly. Every SwiftUI hosting site Perch creates installs the theme
+/// at its root with `.perchWindowRoot()` (which includes `.materialTheme()`); sheets and popovers inherit it from their presenter.
 @MainActor
 final class MaterialTheme: ObservableObject {
     /// The theme every window shares.
@@ -105,7 +108,8 @@ final class MaterialTheme: ObservableObject {
 // MARK: - Reading the scheme from views
 
 private struct MaterialSchemeKey: EnvironmentKey {
-    /// What a view sees when no window has installed the theme: the default seed in light, so a preview still draws.
+    /// What a view sees when no window has installed the theme: the full Perch green scheme in light at standard contrast, so a
+    /// preview, or a hosting site that forgot `.perchWindowRoot()`, still draws every role readably (only dark and the seed are lost).
     static let defaultValue = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
 }
 
@@ -159,4 +163,62 @@ struct MaterialColorStyle: ShapeStyle {
 extension ShapeStyle where Self == MaterialColorStyle {
     /// A Material colour role, resolved in the environment of the view that draws it.
     static func material(_ role: MaterialRole) -> MaterialColorStyle { MaterialColorStyle(role) }
+}
+
+/// A Material colour role as a `Color`. Like `MaterialColorStyle` it is resolved in the environment of the view that draws it, so it
+/// follows the theme; it exists for the places that need a `Color` rather than any `ShapeStyle` (see the header). Hashable so SwiftUI
+/// can tell two of them apart.
+struct MaterialRoleColour: ShapeStyle, Hashable {
+    let role: MaterialRole
+
+    func resolve(in environment: EnvironmentValues) -> Color.Resolved {
+        environment.material.color(role).resolve(in: environment)
+    }
+}
+
+extension Color {
+    /// A Material colour role as a `Color`, resolved in the environment of the view that draws it.
+    static func material(_ role: MaterialRole) -> Color { Color(MaterialRoleColour(role: role)) }
+}
+
+// MARK: - The root of every window
+
+/// `.materialTheme()` with the shared theme, as a modifier that picks the theme up itself (the way `InterfaceFontRoot` picks up the
+/// font store), so a hosting site that is not on the main actor's static isolation can still install it.
+private struct SharedMaterialThemeRoot: ViewModifier {
+    @ObservedObject private var theme = MaterialTheme.shared
+
+    func body(content: Content) -> some View { content.environment(\.material, theme.scheme) }
+}
+
+/// What every Perch window's SwiftUI root gets from the theme: the accent of native controls (toggles, sliders, pickers, the focus
+/// of text fields) becomes Material's primary, and, where `fillsSurface`, the window behind the page is
+/// Material's surface (native forms and lists stop drawing their own grey behind it). Text keeps the system's label colours: a
+/// root foreground style would flatten the hierarchy native forms give their headers and footers (tried: footers turned
+/// primary), and the label colours are at least as strong as on-surface on every surface here.
+private struct PerchWindowStyle: ViewModifier {
+    let fillsSurface: Bool
+    @Environment(\.material) private var material
+
+    func body(content: Content) -> some View {
+        content
+            .tint(material.color(PerchRoles.accent))
+            .scrollContentBackground(fillsSurface ? .hidden : .automatic)
+            .background { if fillsSurface { Rectangle().fill(.material(PerchRoles.window)).ignoresSafeArea() } }
+    }
+}
+
+extension View {
+    /// Put at the root of every SwiftUI hosting site Perch creates (an `NSHostingController` or `NSHostingView`): the Material
+    /// theme, the window style above and the interface font. A hosting view does not inherit a SwiftUI environment from anything,
+    /// so a root without this draws in the default scheme. `fillsSurface` is off for panes macOS draws as glass itself (the
+    /// sidebar and inspector) and for content that brings its own backdrop.
+    func perchWindowRoot(fillsSurface: Bool = true) -> some View {
+        modifier(PerchWindowStyle(fillsSurface: fillsSurface)).modifier(SharedMaterialThemeRoot()).interfaceFontRoot()
+    }
+
+    /// The same root with a given scheme in place of the shared theme, for pictures of the look (`MaterialSnapshot`).
+    func perchWindowRoot(scheme: MaterialScheme, fillsSurface: Bool = true) -> some View {
+        modifier(PerchWindowStyle(fillsSurface: fillsSurface)).environment(\.material, scheme).interfaceFontRoot()
+    }
 }

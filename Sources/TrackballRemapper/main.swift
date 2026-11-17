@@ -8,6 +8,17 @@ import RemapperCore
 //   --preview vignette|magnifier  show the effect for 3 s then quit (testing)
 //   --settings  open the settings window at launch
 
+// --material-snapshot <folder>: draw Home, Keep Awake, Perch Settings and a sheet in the Material look (light and dark, widths 640 and
+// 1280, high contrast, the largest text size) into PNGs in <folder>, then exit. It runs before anything else: no engine, no event tap,
+// no config file, no log file, no window on screen (see MaterialSnapshot). Run it from the repository so it finds Roboto Flex in
+// Resources/Fonts, or the app's own copy is used (testing).
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MaterialSnapshot.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --login-item on|off|status: change or print the login item, then exit (testing).
 if let i = CommandLine.arguments.firstIndex(of: "--login-item"), i + 1 < CommandLine.arguments.count {
     switch CommandLine.arguments[i + 1] {
