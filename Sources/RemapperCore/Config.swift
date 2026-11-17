@@ -318,6 +318,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var keepAwake: KeepAwakeSettings
     public var desktop: DesktopSettings
     public var mirror: MirrorSettings
+    /// The audio device switcher and persistent mute (Mac).
+    public var audio: AudioSettings
     /// Cursor Wrap, Auto Hide Cursor, the double-tap spotlight and Mouse Jump.
     public var pointerTools: PointerToolsSettings
     /// Always On Top (a floating live copy of a window on the Mac) and its settings.
@@ -343,6 +345,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 keepAwake: KeepAwakeSettings = KeepAwakeSettings(),
                 desktop: DesktopSettings = DesktopSettings(),
                 mirror: MirrorSettings = MirrorSettings(),
+                audio: AudioSettings = AudioSettings(),
                 pointerTools: PointerToolsSettings = PointerToolsSettings(),
                 windowTools: WindowToolsSettings = WindowToolsSettings(),
                 workspaces: [Workspace] = [],
@@ -352,7 +355,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         self.pointerTools = pointerTools
         self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools
         self.keystrokes = keystrokes
-        self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror
+        self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror; self.audio = audio
         self.ring = ring
         self.sharedWheel = sharedWheel
         self.version = version; self.gate = gate; self.effects = effects
@@ -383,6 +386,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         keepAwake = try c.decodeIfPresent(KeepAwakeSettings.self, forKey: .keepAwake) ?? KeepAwakeSettings()
         desktop = try c.decodeIfPresent(DesktopSettings.self, forKey: .desktop) ?? DesktopSettings()
         mirror = try c.decodeIfPresent(MirrorSettings.self, forKey: .mirror) ?? MirrorSettings()
+        audio = (try? c.decodeIfPresent(AudioSettings.self, forKey: .audio)) ?? AudioSettings()
         pointerTools = try c.decodeIfPresent(PointerToolsSettings.self, forKey: .pointerTools) ?? PointerToolsSettings()
         windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
         workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []

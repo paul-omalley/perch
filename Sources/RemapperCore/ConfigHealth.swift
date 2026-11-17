@@ -24,6 +24,7 @@ public enum ConfigHealth {
         check("keepAwake", config.keepAwake, config.keepAwake.clamped)
         check("desktop", config.desktop, config.desktop.clamped)
         check("mirror", config.mirror, config.mirror.clamped)
+        check("audio", config.audio, config.audio.clamped)
         check("pointerTools", config.pointerTools, config.pointerTools.clamped)
         check("windowTools", config.windowTools, config.windowTools.clamped)
         check("zoomTools", config.zoomTools, config.zoomTools.clamped)
