@@ -49,6 +49,16 @@ Paul wants the whole Perch app to look like Material 3 Expressive, the Android d
 - **Feedback:** the toast becomes an M3 snackbar (with the existing Undo action); alerts and sheets become M3 dialogs.
 - **Retired:** Liquid Glass (`Glass.swift`) and the material and hairline helpers; `docs/design-system.md` is rewritten around Material tokens and the old Apple-motion principles that still apply (interruptible, undo instead of "are you sure?") are kept in it.
 
+## Calls made after the builder check (my calls, Paul can overrule)
+
+- **Font setting:** the existing interface-font picker stays. Roboto Flex is added as a choice and becomes the default for anyone on the system default; a person who picked a specific font keeps it. The M3 type scale sets sizes and weights; the font setting only sets the family. `perchFont` keeps its signature.
+- **Menu bar panel nesting:** submenus become drill-in pages inside the panel (a back arrow at the top; Escape goes back one level, then closes). No flyouts. Rows that are only lists (workspaces, break lengths, apps) become one page each.
+- **Audio ordering:** audio ships and merges to `main` first. Material execution starts after that, so the panel and the Audio page are built once, not twice.
+- **Custom or native controls:** custom Material visuals for switch, checkbox, radio, slider, buttons, chips, text fields, list items, progress, pop-up pickers (as Material menus), segmented choices (as button groups) and steppers (as an icon-button pair). Kept native underneath, restyled only on the outside: the shortcut-recording field, tables and drag-to-reorder lists (native mechanics, Material row styling), and the system file and photo panels. Rule: if a custom version cannot match native keyboard and VoiceOver behaviour, wrap the native control instead.
+- **Inspector pane:** at expanded widths and wider it becomes a supporting pane beside the content, shown only on pages that have detail to edit; at compact and medium widths the same content opens as a Material side sheet. No page depends on a permanent third pane.
+- **What counts as chrome:** restyle anything Perch draws that has controls or text: pinned-window frame strip and close control, the drawing toolbar, the break timer window, the mouse lookup and setup sheets, and the Key Tester and Typing Test pages (they are settings pages). Keep as they are: the cursor ring, keystroke key caps, vignette, focus dim, magnifier content, and the live-copy content of pinned windows.
+- **Windows reference:** the current `docs/design-system.md` is kept as `docs/design-system-classic.md` and stays the Windows reference; the new Mac reference is `docs/design-system.md`.
+
 ## Staging (within the one branch)
 
 1. Foundations: palette, shape, type, motion, size classes, tokens, tests, Appearance setting.
