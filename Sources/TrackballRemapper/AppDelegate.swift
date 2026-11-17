@@ -93,6 +93,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Launch
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MaterialFonts.register()      // Roboto Flex; if it cannot load, San Francisco is used
         DeviceRegistryStore.load()
         loadConfig()
         MainActor.assumeIsolated { HomeDemo.apply(to: store) }     // only with PERCH_DEMO_HOME: made-up devices and tools for a photograph of Home

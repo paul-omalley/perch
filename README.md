@@ -470,7 +470,8 @@ scripts/build-app.sh  scripts/install.sh  scripts/make-dev-cert.sh
   Monitoring and Screen Recording with live status, plus Start at login.
 - The app icon is an Icon Composer layered icon with light, dark and tinted appearances.
 - Appearance: System, Light or Dark (General tab).
-- **Font:** General > Font offers System, Rounded, Avenir Next, Helvetica Neue and five bundled
+- **Font:** General > Font offers Roboto Flex (Material), which is the default, System (San Francisco),
+  Rounded, Avenir Next, Helvetica Neue and five more bundled
   open-licence sans serifs (Inter, Geist, Manrope, DM Sans, Plus Jakarta Sans; see
   `Resources/Fonts/README.txt`). It applies to the settings and welcome windows. Menus and the
   toolbar are drawn by macOS and keep the system font.

@@ -3,18 +3,32 @@ import CoreText
 import RemapperCore
 import SwiftUI
 
-/// The typeface the settings window and welcome window use. The system font is the default;
-/// the rest are common sans serifs, a few of them bundled with the app (Resources/Fonts).
+/// The typeface the settings window and welcome window use. Roboto Flex, the Material face, is the default;
+/// the rest are San Francisco and common sans serifs, a few of them bundled with the app (Resources/Fonts).
+///
+/// What each saved value means is `InterfaceFontResolution` in RemapperCore. `system` is the value that has always meant "the
+/// default"; it now resolves to Roboto Flex, and people who want San Francisco choose `sanFrancisco`.
 ///
 /// Native chrome that the system draws itself (the menu bar, the window toolbar, the lists
 /// inside pop-up menus) keeps San Francisco, which is how it should be.
 enum InterfaceFont: String, CaseIterable, Identifiable {
-    case system, rounded, avenirNext, helveticaNeue, inter, geist, manrope, dmSans, jakarta
+    case system, robotoFlex, sanFrancisco, rounded, avenirNext, helveticaNeue, inter, geist, manrope, dmSans, jakarta
     var id: String { rawValue }
+
+    /// The choices the picker shows. `system` (the default) is the same face as `robotoFlex`, so it is shown as that card.
+    static var pickerChoices: [InterfaceFont] { allCases.filter { $0 != .system } }
+
+    /// The card that is selected for a saved choice: the default is shown as Roboto Flex.
+    var pickerChoice: InterfaceFont { self == .system ? .robotoFlex : self }
+
+    /// The typeface this saved value means.
+    var face: InterfaceFontFace { InterfaceFontResolution.face(forStoredValue: rawValue) }
 
     var title: String {
         switch self {
-        case .system: return "System"
+        case .system: return "Default (Roboto Flex)"
+        case .robotoFlex: return "Roboto Flex (Material)"
+        case .sanFrancisco: return "System (San Francisco)"
         case .rounded: return "Rounded"
         case .avenirNext: return "Avenir Next"
         case .helveticaNeue: return "Helvetica Neue"
@@ -28,7 +42,9 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
 
     var blurb: String {
         switch self {
-        case .system: return "San Francisco, the Mac's own"
+        case .system: return "Roboto Flex, the default"
+        case .robotoFlex: return "Material's own face, and the default"
+        case .sanFrancisco: return "The Mac's own"
         case .rounded: return "San Francisco with soft corners"
         case .avenirNext: return "Humanist and elegant"
         case .helveticaNeue: return "The classic neutral sans"
@@ -40,23 +56,9 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The family name for fonts other than the two system designs.
-    var family: String? {
-        switch self {
-        case .system, .rounded: return nil
-        case .avenirNext: return "Avenir Next"
-        case .helveticaNeue: return "Helvetica Neue"
-        case .inter: return "Inter"
-        case .geist: return "Geist"
-        case .manrope: return "Manrope"
-        case .dmSans: return "DM Sans"
-        case .jakarta: return "Plus Jakarta Sans"
-        }
-    }
-
     // MARK: Fonts
 
-    /// The Perch text style for a SwiftUI one. Sizes never go below 12 points and tracking follows the size (see `PerchTypeScale`).
+    /// The Perch text style for a SwiftUI one (its name and, in the old scale, its size). Kept for the few places that still read the old scale.
     static func perchStyle(_ style: Font.TextStyle) -> PerchTextStyle {
         switch style {
         case .largeTitle: return PerchTypeScale.largeTitle
@@ -73,33 +75,42 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
         }
     }
 
-    /// A text style in this typeface. Variable fonts open at their lightest weight, so a weight
-    /// is always set explicitly.
-    func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
-        let size = CGFloat(Self.perchStyle(style).size)
-        let natural: Font.Weight = style == .headline ? .semibold : .regular
-        switch self {
-        case .system: return .system(size: size, weight: weight ?? natural)
-        case .rounded: return .system(size: size, weight: weight ?? natural, design: .rounded)
-        default: return Font.custom(family ?? "", size: size, relativeTo: style).weight(weight ?? natural)
+    /// A SwiftUI text style's name, as `MaterialTypeMapping` knows it.
+    static func name(of style: Font.TextStyle) -> String {
+        switch style {
+        case .largeTitle: return "largeTitle"
+        case .title: return "title"
+        case .title2: return "title2"
+        case .title3: return "title3"
+        case .headline: return "headline"
+        case .body: return "body"
+        case .callout: return "callout"
+        case .subheadline: return "subheadline"
+        case .footnote: return "footnote"
+        case .caption: return "caption"
+        default: return "caption2"
         }
+    }
+
+    /// A text style in this typeface. The style maps to a Material role (largeTitle is headlineMedium, body is bodyMedium and so on:
+    /// `MaterialTypeMapping`), which sets the size and weight; a `weight` overrides the role's weight. Variable fonts open at their
+    /// lightest weight, so a weight is always set explicitly.
+    func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+        let entry = MaterialTypeMapping.role(forTextStyleNamed: Self.name(of: style))
+        return materialFont(entry.role, emphasised: entry.emphasised, weight: weight.map(Self.numericWeight))
     }
 
     /// A sample line for the picker, drawn in this typeface.
     func sample(size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        switch self {
-        case .system: return .system(size: size, weight: weight)
-        case .rounded: return .system(size: size, weight: weight, design: .rounded)
-        default: return .custom(family ?? "", size: size).weight(weight)
-        }
+        font(size: size, weight: Self.numericWeight(weight))
     }
 
     // MARK: Registration
 
-    /// Make the bundled fonts available to this process. Call once at launch.
+    /// Make the bundled fonts available to this process. Call once at launch. Roboto Flex is registered by `MaterialFonts.register()`, so it is skipped here.
     static func registerBundled() {
         let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
-        for url in urls {
+        for url in urls where url.deletingPathExtension().lastPathComponent != MaterialFonts.fileName {
             var error: Unmanaged<CFError>?
             if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) {
                 Log.info("could not register font \(url.lastPathComponent): \(error?.takeRetainedValue().localizedDescription ?? "unknown")")
@@ -121,7 +132,7 @@ final class InterfaceFontStore: ObservableObject {
     }
 
     private init() {
-        selected = Self.forced ?? InterfaceFont(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .system
+        selected = Self.forced ?? InterfaceFont(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .system   // an unknown value is the default, as it always was
     }
 }
 
@@ -155,9 +166,8 @@ private struct PerchFontModifier: ViewModifier {
     let weight: Font.Weight?
 
     func body(content: Content) -> some View {
-        content
-            .font(interfaceFont.font(style, weight: weight))
-            .tracking(CGFloat(InterfaceFont.perchStyle(style).tracking))
+        // The Material role sets size and weight only; its tracking is left at the typeface's own.
+        content.font(interfaceFont.font(style, weight: weight))
     }
 }
 
@@ -178,7 +188,8 @@ struct InterfaceFontPicker: View {
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            ForEach(InterfaceFont.allCases) { option in
+            ForEach(InterfaceFont.pickerChoices) { option in
+                let isSelected = store.selected.pickerChoice == option
                 Button { store.selected = option } label: {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Aa").font(option.sample(size: 26, weight: .semibold))
@@ -187,18 +198,18 @@ struct InterfaceFontPicker: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
-                    .background(.quaternary.opacity(store.selected == option ? 0.9 : 0.4),
+                    .background(.quaternary.opacity(isSelected ? 0.9 : 0.4),
                                 in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(store.selected == option ? Color.accentColor : .clear, lineWidth: 1.5)
+                            .strokeBorder(isSelected ? Color.accentColor : .clear, lineWidth: 1.5)
                     }
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
                 .perchPress(radius: 12)
                 .accessibilityLabel(option.title)
                 .accessibilityHint(option.blurb)
-                .accessibilityAddTraits(store.selected == option ? .isSelected : [])
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
         }
         .padding(.vertical, 4)

@@ -4958,10 +4958,19 @@ public enum SettingsTableData {
  },
  {
   "default": "system",
-  "description": "The typeface of the Perch windows.",
+  "description": "The typeface of the Perch windows. The default is Roboto Flex, the Material typeface. Choose San Francisco for the Mac's own, or one of the others.",
   "enum": [
    {
+    "label": "Default (Roboto Flex)",
     "value": "system"
+   },
+   {
+    "label": "Roboto Flex (Material)",
+    "value": "robotoFlex"
+   },
+   {
+    "label": "System (San Francisco)",
+    "value": "sanFrancisco"
    },
    {
     "value": "rounded"

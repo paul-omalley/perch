@@ -37,7 +37,19 @@ Known gap: white text on a green accent (#4BB04A) is 2.8 : 1. The quick tile kee
 
 ## Type
 
-`perchFont(style, weight)` gives a text style in the chosen interface font with its tracking. Sizes never go below 12 pt (the old 10 and 11 pt caption sizes were raised). Tracking is in em and multiplied by the size.
+`perchFont(style, weight)` gives a text style in the chosen interface font (Roboto Flex unless the person picked another). Each style maps to a Material 3 role (`MaterialTypeMapping`), which sets the size and weight; the interface font sets the family. The Material roles' own letter spacing is not applied. Sizes never go below 12 pt.
+
+| Style | Material role | Size | Weight |
+|:--|:--|:--|:--|
+| largeTitle | headlineMedium | 28 | 400 |
+| title | headlineSmall | 24 | 400 |
+| title2 | titleLarge | 22 | 400 |
+| title3 | titleMedium | 16 | 500 |
+| headline | titleSmall, emphasised | 14 | 700 |
+| body | bodyMedium | 14 | 400 |
+| callout, subheadline, footnote, caption, caption2 | bodySmall | 12 | 400 |
+
+A weight passed to `perchFont` replaces the role's weight. The table below is the older Perch scale (`PerchTypeScale`), kept in RemapperCore for reference and its tests; `perchFont` no longer reads it.
 
 | Style | Size | Tracking |
 |:--|:--|:--|
