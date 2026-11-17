@@ -52,6 +52,7 @@ public final class AudioController {
         self.hardware = hardware; self.stash = stash; self.settings = settings; self.now = now; self.after = after
         self.settingsChanged = settingsChanged
         hardware.onChange = { [weak self] in self?.enforce() }
+        forgetPendingReleasesThatAreListed()
         enforce()
     }
 

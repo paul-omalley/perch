@@ -298,4 +298,14 @@ struct AudioControllerTests {
         rig.hw.plug(Self.airPods, output: Self.off, input: Self.off)
         #expect(rig.hw.levelWrites.isEmpty)
     }
+
+    @Test func aPersistedPendingReleaseThatIsAlsoListedIsNotUnmutedAtLaunch() {
+        // The stash survives a relaunch, so a key left pending last time can be listed again by now. It must stay muted, not be given
+        // back and then muted again.
+        let rig = Rig([Self.speakers], levels: [Self.out("spk"): Self.off], settings: AudioSettings(mutedOutputs: ["spk"]),
+                      prepare: { _, stash in stash.pendingReleases = [Self.out("spk")] })
+        #expect(rig.hw.levelWrites.isEmpty)
+        #expect(rig.stash.pendingReleases.isEmpty)
+        #expect(rig.hw.levels[Self.out("spk")]?.muted == true)
+    }
 }
