@@ -1,0 +1,118 @@
+import Foundation
+@testable import RemapperCore
+
+/// A fake of the system's audio devices. It records every write, applies it to its own state, then fires `onChange` the way CoreAudio
+/// reports Perch's own writes back. A test simulates plugging, unplugging, a default change or an external unmute by changing the
+/// state with the helpers below, each of which fires `onChange`. Never touches a real device.
+final class FakeAudioHardware: AudioHardware {
+    enum Write: Equatable {
+        case setDefault(String, AudioScope)
+        case setMuted(AudioKey, Bool)
+        case setVolume(AudioKey, Float)
+    }
+
+    var connected: [AudioDevice]
+    var defaults: [AudioScope: String] = [:]
+    var levels: [AudioKey: AudioLevel] = [:]
+    /// Every write Perch asked for, in order, including refused ones.
+    private(set) var writes: [Write] = []
+    /// UIDs whose writes the system refuses.
+    var refusing: Set<String> = []
+    /// After a mute or volume write, how many reads of that key still report the old level (the system catching up late).
+    var staleReadsAfterWrite = 0
+    private var stale: [AudioKey: (level: AudioLevel, reads: Int)] = [:]
+    var onChange: (() -> Void)?
+
+    init(_ devices: [AudioDevice] = []) { connected = devices }
+
+    /// The mute and volume writes only.
+    var levelWrites: [Write] { writes.filter { if case .setDefault = $0 { return false } else { return true } } }
+
+    // MARK: AudioHardware
+
+    func devices() -> [AudioDevice] { connected }
+    func defaultUID(_ scope: AudioScope) -> String? { defaults[scope] }
+
+    func level(_ key: AudioKey) -> AudioLevel {
+        if let s = stale[key], s.reads > 0 {
+            stale[key] = (s.level, s.reads - 1)
+            return s.level
+        }
+        return levels[key] ?? AudioLevel(muted: nil, volume: nil)
+    }
+
+    func setDefault(uid: String, scope: AudioScope) -> Bool {
+        writes.append(.setDefault(uid, scope))
+        guard !refusing.contains(uid), connected.contains(where: { $0.uid == uid }) else { return false }
+        defaults[scope] = uid
+        onChange?()
+        return true
+    }
+
+    func setMuted(_ muted: Bool, key: AudioKey) -> Bool {
+        writes.append(.setMuted(key, muted))
+        guard !refusing.contains(key.uid) else { return false }
+        write(key) { $0.muted = muted }
+        return true
+    }
+
+    func setVolume(_ volume: Float, key: AudioKey) -> Bool {
+        writes.append(.setVolume(key, volume))
+        guard !refusing.contains(key.uid) else { return false }
+        write(key) { $0.volume = volume }
+        return true
+    }
+
+    private func write(_ key: AudioKey, _ change: (inout AudioLevel) -> Void) {
+        let old = levels[key] ?? AudioLevel(muted: nil, volume: nil)
+        if staleReadsAfterWrite > 0 { stale[key] = (old, staleReadsAfterWrite) }
+        var new = old
+        change(&new)
+        levels[key] = new
+        onChange?()
+    }
+
+    // MARK: Simulated changes from outside Perch
+
+    func plug(_ device: AudioDevice, output: AudioLevel? = nil, input: AudioLevel? = nil) {
+        connected.append(device)
+        if let output { levels[AudioKey(uid: device.uid, scope: .output)] = output }
+        if let input { levels[AudioKey(uid: device.uid, scope: .input)] = input }
+        onChange?()
+    }
+
+    func unplug(_ uid: String, newDefaultOutput: String? = nil) {
+        connected.removeAll { $0.uid == uid }
+        if let newDefaultOutput { defaults[.output] = newDefaultOutput }
+        onChange?()
+    }
+
+    func externally(_ key: AudioKey, _ level: AudioLevel) {
+        levels[key] = level
+        onChange?()
+    }
+
+    func externallyChangeDefault(_ uid: String, scope: AudioScope) {
+        defaults[scope] = uid
+        onChange?()
+    }
+
+    func fireChange() { onChange?() }
+}
+
+/// The non-synced store of saved volumes and last-seen names, in memory.
+final class InMemoryAudioStash: AudioStash {
+    var volumes: [AudioKey: Float] = [:]
+    var names: [String: String] = [:]
+
+    func volume(_ key: AudioKey) -> Float? { volumes[key] }
+    func setVolume(_ v: Float?, for key: AudioKey) { volumes[key] = v }
+    func name(uid: String) -> String? { names[uid] }
+    func setName(_ name: String, uid: String) { names[uid] = name }
+}
+
+/// A clock the test moves by hand.
+final class TestClock {
+    var date = Date(timeIntervalSinceReferenceDate: 800_000_000)
+    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+}
