@@ -131,6 +131,15 @@ final class InterfaceFontStore: ObservableObject {
         didSet { UserDefaults.standard.set(selected.rawValue, forKey: Self.key) }
     }
 
+    /// Run once at launch, before the store is first used: keeps an explicit "System" choice as San Francisco now the default is Roboto Flex.
+    /// See `InterfaceFontMigration`.
+    static func migrateSavedChoice(_ defaults: UserDefaults = .standard) {
+        let result = InterfaceFontMigration.migrate(stored: defaults.string(forKey: key),
+                                                    alreadyMigrated: defaults.bool(forKey: InterfaceFontMigration.flagKey))
+        if let stored = result.stored, stored != defaults.string(forKey: key) { defaults.set(stored, forKey: key) }
+        defaults.set(result.migrated, forKey: InterfaceFontMigration.flagKey)
+    }
+
     private init() {
         selected = Self.forced ?? InterfaceFont(rawValue: UserDefaults.standard.string(forKey: Self.key) ?? "") ?? .system   // an unknown value is the default, as it always was
     }

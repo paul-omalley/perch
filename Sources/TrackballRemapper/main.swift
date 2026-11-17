@@ -299,6 +299,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--font"), i + 1 < CommandLine.a
 
 // The app object and its delegate live on the main actor.
 MainActor.assumeIsolated {
+    InterfaceFontStore.migrateSavedChoice()      // before anything reads the saved font; see InterfaceFontMigration
     InterfaceFont.registerBundled()
     let app = NSApplication.shared
     let delegate = AppDelegate()

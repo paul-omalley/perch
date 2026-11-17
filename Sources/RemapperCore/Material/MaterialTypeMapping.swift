@@ -35,7 +35,7 @@ public enum MaterialTypeMapping {
 }
 
 /// The typeface an interface-font choice resolves to.
-public enum InterfaceFontFace: Equatable, Sendable {
+public enum InterfaceFontFace: Hashable, Sendable {
     /// Roboto Flex, the bundled Material face (falls back to San Francisco if the file could not be loaded).
     case robotoFlex
     /// San Francisco, the Mac's own.
@@ -73,5 +73,36 @@ public enum InterfaceFontResolution {
         case "rounded": return .sanFranciscoRounded
         case let other: return families[other].map(InterfaceFontFace.family) ?? .robotoFlex
         }
+    }
+}
+
+/// The one-time step that keeps an explicit "System" choice as San Francisco when the default becomes Roboto Flex.
+///
+/// Before Roboto Flex, `interfaceFont` was never written until `selected` was assigned: a click in the picker (even on the card that was
+/// already highlighted) or a write through the settings API. So a saved "system" means the person acted, and an absent key means the
+/// default. Once this build has run on a Mac the flag is set, and from then on "system" means "the default" again (an API write of it
+/// must not be converted). The flag is set on the first launch whatever the stored value was.
+public enum InterfaceFontMigration {
+    /// The `UserDefaults` flag that records the step has run.
+    public static let flagKey = "interfaceFontMigratedToRobotoFlexDefault"
+
+    /// The stored value and flag to leave behind. `stored` is nil when the key is absent.
+    public static func migrate(stored: String?, alreadyMigrated: Bool) -> (stored: String?, migrated: Bool) {
+        if !alreadyMigrated, stored == InterfaceFontResolution.defaultStoredValue { return ("sanFrancisco", true) }
+        return (stored, true)
+    }
+}
+
+/// What identifies one built interface font: the typeface, the size and the numeric weight. Two requests with the same key get the same font,
+/// so a font is built once. Weights are held to the weight axis (100 to 1000) and sizes to a quarter point.
+public struct MaterialFontKey: Hashable, Sendable {
+    public let face: InterfaceFontFace
+    public let quarterPoints: Int
+    public let weight: Int
+
+    public init(face: InterfaceFontFace, size: Double, weight: Int) {
+        self.face = face
+        self.quarterPoints = Int((size * 4).rounded())
+        self.weight = min(max(weight, 100), 1000)
     }
 }

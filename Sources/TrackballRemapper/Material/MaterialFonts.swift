@@ -38,6 +38,7 @@ enum MaterialFonts {
     @discardableResult
     static func register(from url: URL?) -> Bool {
         isAvailable = false
+        clearCache()      // fonts built for the old state (Roboto Flex or its San Francisco stand-in) are no longer right
         guard let url else {
             Log.info("Roboto Flex is not in the app (\(fileName).\(fileExtension)); using San Francisco")
             return false
@@ -63,6 +64,38 @@ enum MaterialFonts {
         return true
     }
 
+    // MARK: Cache
+
+    /// Fonts already built, by face, size and weight. A CTFont costs about 60 microseconds to build and `perchFont` runs it for every
+    /// text view each time a view body is evaluated, so each distinct font is built once. Only a handful of combinations exist (the type
+    /// scale's sizes and weights in one face), so it stays tiny and is never trimmed.
+    ///
+    /// Guarded by a lock, not the main actor: the builders are plain functions called from view bodies and from nonisolated helpers
+    /// (`sample`, `font(size:weight:)`), and a dictionary read under an uncontended lock is far cheaper than a font build.
+    /// The face is part of the key, so choosing another interface font needs no invalidation; `register(from:)` clears it because the
+    /// Roboto Flex entry means something different once the font is (or is no longer) available.
+    private static let cacheLock = NSLock()
+    nonisolated(unsafe) private static var cache: [MaterialFontKey: Font] = [:]
+
+    private static func clearCache() {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        cache.removeAll()
+    }
+
+    /// The font for a key, building it with `build` the first time. Building happens outside the lock (two threads may both build; the same font results).
+    static func cachedFont(_ key: MaterialFontKey, build: () -> Font) -> Font {
+        cacheLock.lock()
+        let hit = cache[key]
+        cacheLock.unlock()
+        if let hit { return hit }
+        let font = build()
+        cacheLock.lock(); cache[key] = font; cacheLock.unlock()
+        return font
+    }
+
+    /// How many fonts are cached (for tests and the log).
+    static var cachedCount: Int { cacheLock.lock(); defer { cacheLock.unlock() }; return cache.count }
+
     /// Roboto Flex at a size and a numeric weight (400 regular, 500 medium, 700 bold), or nil when it is not available.
     static func robotoFlex(size: CGFloat, weight: Int) -> Font? {
         guard isAvailable else { return nil }
@@ -87,6 +120,12 @@ extension InterfaceFont {
 
     /// A font at a size and a numeric weight in this typeface.
     func font(size: CGFloat, weight: Int) -> Font {
+        MaterialFonts.cachedFont(MaterialFontKey(face: face, size: Double(size), weight: weight)) {
+            buildFont(size: size, weight: weight)
+        }
+    }
+
+    private func buildFont(size: CGFloat, weight: Int) -> Font {
         let swiftUIWeight = Self.weight(fromNumeric: weight)
         switch face {
         case .robotoFlex:

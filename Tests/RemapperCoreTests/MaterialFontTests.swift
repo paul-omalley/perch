@@ -75,3 +75,57 @@ private let savedBeforeThisChange: [(stored: String, face: InterfaceFontFace)] =
     #expect(InterfaceFontResolution.face(forStoredValue: "robotoFlex") == .robotoFlex)
     #expect(InterfaceFontResolution.face(forStoredValue: "sanFrancisco") == .sanFrancisco)
 }
+
+// MARK: - One-shot migration of an explicit "System" choice
+
+@Test func absentChoiceStaysAbsentAndTheFlagIsSet() {
+    let result = InterfaceFontMigration.migrate(stored: nil, alreadyMigrated: false)
+    #expect(result.stored == nil)
+    #expect(result.migrated == true)
+}
+
+@Test func anExplicitSystemChoiceBecomesSanFranciscoOnce() {
+    let result = InterfaceFontMigration.migrate(stored: "system", alreadyMigrated: false)
+    #expect(result.stored == "sanFrancisco")
+    #expect(result.migrated == true)
+    // And it still means San Francisco afterwards.
+    #expect(InterfaceFontResolution.face(forStoredValue: result.stored) == .sanFrancisco)
+}
+
+@Test func anyOtherExplicitValueIsLeftAlone() {
+    for value in ["rounded", "inter", "geist", "robotoFlex", "sanFrancisco", "avenirNext", "", "comicSans"] {
+        let result = InterfaceFontMigration.migrate(stored: value, alreadyMigrated: false)
+        #expect(result.stored == value, "\(value)")
+        #expect(result.migrated == true, "\(value)")
+    }
+}
+
+@Test func afterMigrationASystemValueMeansTheDefaultAndIsLeftAlone() {
+    // A later write of "system" through the API means "the default" and must stay that.
+    let result = InterfaceFontMigration.migrate(stored: "system", alreadyMigrated: true)
+    #expect(result.stored == "system")
+    #expect(result.migrated == true)
+    #expect(InterfaceFontMigration.migrate(stored: nil, alreadyMigrated: true).stored == nil)
+}
+
+// MARK: - The built-font cache key
+
+@Test func fontCacheKeyIdentifiesFaceSizeAndWeight() {
+    let a = MaterialFontKey(face: .robotoFlex, size: 14, weight: 400)
+    #expect(a == MaterialFontKey(face: .robotoFlex, size: 14, weight: 400))
+    #expect(a != MaterialFontKey(face: .sanFrancisco, size: 14, weight: 400))
+    #expect(a != MaterialFontKey(face: .family("Inter"), size: 14, weight: 400))
+    #expect(a != MaterialFontKey(face: .robotoFlex, size: 12, weight: 400))
+    #expect(a != MaterialFontKey(face: .robotoFlex, size: 14, weight: 500))
+    #expect(MaterialFontKey(face: .family("Inter"), size: 14, weight: 400) == MaterialFontKey(face: .family("Inter"), size: 14, weight: 400))
+    #expect(Set([a, a, MaterialFontKey(face: .robotoFlex, size: 14, weight: 700)]).count == 2)
+}
+
+@Test func fontCacheKeyNormalisesWeightToTheAxisRangeAndSizeToAQuarterPoint() {
+    // Weights the font cannot have collapse onto the nearest it can, so they share one cached font.
+    #expect(MaterialFontKey(face: .robotoFlex, size: 14, weight: 20) == MaterialFontKey(face: .robotoFlex, size: 14, weight: 100))
+    #expect(MaterialFontKey(face: .robotoFlex, size: 14, weight: 5000) == MaterialFontKey(face: .robotoFlex, size: 14, weight: 1000))
+    // Sizes that differ by less than a quarter point are the same size (no cache entry per float noise).
+    #expect(MaterialFontKey(face: .robotoFlex, size: 14.01, weight: 400) == MaterialFontKey(face: .robotoFlex, size: 14, weight: 400))
+    #expect(MaterialFontKey(face: .robotoFlex, size: 14.5, weight: 400) != MaterialFontKey(face: .robotoFlex, size: 14, weight: 400))
+}
