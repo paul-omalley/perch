@@ -8,6 +8,16 @@ import SwiftUI
 /// Mac's accent colour, and Increase Contrast. `scheme` is the answer; views read it from the environment
 /// (`@Environment(\.material)`) once a window installs the theme with `.materialTheme(_:)`.
 ///
+/// HOW TO READ A COLOUR (read this before adding one to a view). Always go through the environment, never through
+/// `MaterialTheme.shared`: SwiftUI only re-evaluates a view when something it read changes, and a bare read of the shared
+/// theme's `scheme` is not tracked, so the view keeps its old colours after a switch to dark, a new seed or Increase
+/// Contrast. The safe ways, all of which redraw by themselves:
+///   - `.foregroundStyle(.material(.primary))`, `.background(.material(.surface))`, `.fill(.material(.error))`: a
+///     `ShapeStyle` (`MaterialColorStyle`) that SwiftUI resolves against the view's own environment;
+///   - `@Environment(\.material) private var material` in the view, then `material.color(.primary)`.
+/// There is deliberately no helper that reads the shared theme directly. The window's root installs the theme once with
+/// `.materialTheme()`.
+///
 /// The theme exists but no existing view uses it yet: the restyle applies it window by window.
 @MainActor
 final class MaterialTheme: ObservableObject {
@@ -130,8 +140,23 @@ extension View {
 
     /// The same, with the theme every window shares.
     @MainActor func materialTheme() -> some View { modifier(MaterialThemeRoot(theme: MaterialTheme.shared)) }
+}
 
-    /// A role's colour in the app theme's current scheme. For a one-off read; a view that must redraw when the colour
-    /// changes reads `@Environment(\.material)` and calls `color(_:)` on it instead.
-    @MainActor func materialColor(_ role: MaterialRole) -> Color { MaterialTheme.shared.scheme.color(role) }
+/// A Material colour role as a `ShapeStyle`. It reads the scheme from the environment of the view it is drawn in
+/// (`\.material`), so a view that uses it redraws on its own when the theme's scheme changes, with no
+/// `@Environment` property of its own: `.foregroundStyle(.material(.primary))`, `.background(.material(.surface))`.
+struct MaterialColorStyle: ShapeStyle {
+    let role: MaterialRole
+
+    init(_ role: MaterialRole) { self.role = role }
+
+    /// The colour this role has in a given environment. The one step `resolve(in:)` does, kept apart so it can be checked.
+    func colour(in environment: EnvironmentValues) -> Color { environment.material.color(role) }
+
+    func resolve(in environment: EnvironmentValues) -> Color { colour(in: environment) }
+}
+
+extension ShapeStyle where Self == MaterialColorStyle {
+    /// A Material colour role, resolved in the environment of the view that draws it.
+    static func material(_ role: MaterialRole) -> MaterialColorStyle { MaterialColorStyle(role) }
 }
