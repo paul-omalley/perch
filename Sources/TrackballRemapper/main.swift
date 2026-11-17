@@ -113,6 +113,11 @@ if CommandLine.arguments.contains("--camera-formats") {
     }
     RunLoop.main.run()
 }
+// --selftest-audio    print every audio device, the two defaults and each level, then quit. Read-only: it never writes (testing).
+if CommandLine.arguments.contains("--selftest-audio") {
+    print(MainActor.assumeIsolated { SelfTest.audioReport() }, terminator: "")
+    exit(0)
+}
 if CommandLine.arguments.contains("--keep-awake-check") {
     Task { @MainActor in
         await KeepAwakeCheck.run()
