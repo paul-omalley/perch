@@ -1,0 +1,137 @@
+import AppKit
+import Combine
+import RemapperCore
+import SwiftUI
+
+/// The Material colour scheme the app draws with, kept current as the things it depends on change: the colour seed
+/// setting, the light or dark look of the app (the system's, or the one Perch's own Appearance setting forces), the
+/// Mac's accent colour, and Increase Contrast. `scheme` is the answer; views read it from the environment
+/// (`@Environment(\.material)`) once a window installs the theme with `.materialTheme(_:)`.
+///
+/// The theme exists but no existing view uses it yet: the restyle applies it window by window.
+@MainActor
+final class MaterialTheme: ObservableObject {
+    /// The theme every window shares.
+    static let shared = MaterialTheme()
+
+    @Published var scheme: MaterialScheme
+
+    private var seed: ColourSeed
+    private var systemAccent: DesignColour?
+    private var dark: Bool
+    private var increaseContrast: Bool
+    private let variant: MaterialVariant
+    private var cancellables = Set<AnyCancellable>()
+    private var distributedObservers: [NSObjectProtocol] = []
+
+    init(seedStore: ColourSeedStore? = nil, variant: MaterialVariant = .vivid) {
+        let seedStore = seedStore ?? ColourSeedStore.shared
+        let app = NSApplication.shared
+        self.variant = variant
+        seed = seedStore.selected
+        systemAccent = Self.currentAccent(in: app.effectiveAppearance)
+        dark = Self.isDark(app.effectiveAppearance)
+        increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        scheme = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, variant: variant)
+
+        // `@Published` tells its subscribers before it stores the new value, so each sink uses the value it is handed.
+        seedStore.$selected.dropFirst().removeDuplicates().sink { [weak self] new in
+            MainActor.assumeIsolated { self?.seed = new; self?.refresh() }
+        }.store(in: &cancellables)
+
+        // The effective appearance changes with the system's light and dark switch and with Perch's own Appearance setting.
+        app.publisher(for: \.effectiveAppearance).dropFirst().receive(on: DispatchQueue.main).sink { [weak self] appearance in
+            MainActor.assumeIsolated { self?.dark = Self.isDark(appearance); self?.systemAccent = Self.currentAccent(in: appearance); self?.refresh() }
+        }.store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: NSColor.systemColorsDidChangeNotification).receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated { self?.accentMayHaveChanged() }
+        }.store(in: &cancellables)
+
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification)
+            .receive(on: DispatchQueue.main).sink { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                self?.refresh()
+            }
+        }.store(in: &cancellables)
+
+        // Changing the accent colour in System Settings is announced to other processes, and is the one reliable signal for it.
+        let center = DistributedNotificationCenter.default()
+        distributedObservers.append(center.addObserver(forName: Notification.Name("AppleColorPreferencesChangedNotification"), object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.accentMayHaveChanged() }
+        })
+    }
+
+    deinit {
+        for observer in distributedObservers { DistributedNotificationCenter.default().removeObserver(observer) }
+    }
+
+    private func accentMayHaveChanged() {
+        systemAccent = Self.currentAccent(in: NSApplication.shared.effectiveAppearance)
+        refresh()
+    }
+
+    private func refresh() {
+        let next = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, variant: variant)
+        if next != scheme { scheme = next }
+    }
+
+    private static func isDark(_ appearance: NSAppearance) -> Bool {
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    }
+
+    /// The Mac's accent colour as the app sees it in this appearance, or nil when it cannot be read as sRGB.
+    private static func currentAccent(in appearance: NSAppearance) -> DesignColour? {
+        var result: DesignColour?
+        appearance.performAsCurrentDrawingAppearance {
+            guard let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) else { return }
+            result = DesignColour(r: Double(c.redComponent), g: Double(c.greenComponent), b: Double(c.blueComponent))
+        }
+        return result
+    }
+}
+
+// MARK: - Reading the scheme from views
+
+private struct MaterialSchemeKey: EnvironmentKey {
+    /// What a view sees when no window has installed the theme: the default seed in light, so a preview still draws.
+    static let defaultValue = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
+}
+
+extension EnvironmentValues {
+    /// The current Material colour scheme. Install it at the root of a window with `.materialTheme(_:)`.
+    var material: MaterialScheme {
+        get { self[MaterialSchemeKey.self] }
+        set { self[MaterialSchemeKey.self] = newValue }
+    }
+}
+
+extension MaterialScheme {
+    /// A role as a SwiftUI colour.
+    func color(_ role: MaterialRole) -> Color {
+        let c = self[role]
+        return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a)
+    }
+}
+
+/// Hands the theme's scheme to everything below, and updates them all when the theme changes.
+private struct MaterialThemeRoot: ViewModifier {
+    @ObservedObject var theme: MaterialTheme
+
+    func body(content: Content) -> some View {
+        content.environment(\.material, theme.scheme)
+    }
+}
+
+extension View {
+    /// Put at the root of a window: every view below reads the scheme with `@Environment(\.material)`.
+    func materialTheme(_ theme: MaterialTheme) -> some View { modifier(MaterialThemeRoot(theme: theme)) }
+
+    /// The same, with the theme every window shares.
+    @MainActor func materialTheme() -> some View { modifier(MaterialThemeRoot(theme: MaterialTheme.shared)) }
+
+    /// A role's colour in the app theme's current scheme. For a one-off read; a view that must redraw when the colour
+    /// changes reads `@Environment(\.material)` and calls `color(_:)` on it instead.
+    @MainActor func materialColor(_ role: MaterialRole) -> Color { MaterialTheme.shared.scheme.color(role) }
+}

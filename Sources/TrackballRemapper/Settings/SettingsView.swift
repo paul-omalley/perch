@@ -1041,6 +1041,15 @@ private struct GeneralTab: View {
             }
 
             Section {
+                ColourSeedPicker()
+                    .searchAnchor("settings.colour")
+            } header: {
+                Text("Colour")
+            } footer: {
+                Text("The colour Perch's windows are built from. System accent follows the accent colour in System Settings; the others stay the same whatever the Mac uses.")
+            }
+
+            Section {
                 InterfaceFontPicker()
                     .searchAnchor("settings.font")
             } header: {

@@ -149,7 +149,7 @@
             "items": [
               "$prefix",
               {
-                "key": "computer.appearance.hapticFeedback",
+                "key": "computer.appearance.colourSeed",
                 "scope": {
                   "kind": "computer"
                 }

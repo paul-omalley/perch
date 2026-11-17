@@ -5001,6 +5001,43 @@ public enum SettingsTableData {
   "type": "enum"
  },
  {
+  "default": "perchGreen",
+  "description": "The colour the Perch windows are built from. Perch green is the Perch brand green, System accent follows the accent colour set in System Settings, and Violet, Ocean, Amber and Rose each use one fixed colour.",
+  "enum": [
+   {
+    "label": "Perch green",
+    "value": "perchGreen"
+   },
+   {
+    "label": "System accent",
+    "value": "systemAccent"
+   },
+   {
+    "value": "violet"
+   },
+   {
+    "value": "ocean"
+   },
+   {
+    "value": "amber"
+   },
+   {
+    "value": "rose"
+   }
+  ],
+  "key": "computer.appearance.colourSeed",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "computer"
+  },
+  "section": "computer",
+  "tier": "safe",
+  "title": "Colour theme",
+  "type": "enum"
+ },
+ {
   "default": true,
   "description": "Shows a Dock icon while a Perch window is open.",
   "key": "computer.appearance.showInDock",

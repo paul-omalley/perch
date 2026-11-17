@@ -5,18 +5,24 @@ import Foundation
 // Sources (read 2026-11-18):
 //   - Roles and their meaning: m3.material.io/styles/color/roles, and the role list in the Material Expressive skill's
 //     references/design-foundations.md (github.com/asimawdah/material-expressive-skill).
-//   - Palettes from the seed: material-color-utilities palettes/core_palette.ts, CorePalette.of (the non-content rule
-//     that produced the published M3 baseline scheme): primary keeps the seed hue at chroma max(48, seed chroma),
-//     secondary chroma 16, tertiary the hue turned 60 degrees at chroma 24, neutral chroma 4, neutral variant chroma 8,
-//     error hue 25 chroma 84.
+//   - Palettes from the seed, two variants (MaterialVariant):
+//       vivid: material-color-utilities palettes/core_palette.ts, CorePalette.of (the non-content rule that produced
+//       the published M3 baseline scheme): primary keeps the seed hue at chroma max(48, seed chroma), secondary
+//       chroma 16, tertiary the hue turned 60 degrees at chroma 24, neutral chroma 4, neutral variant chroma 8.
+//       tonalSpot: scheme/scheme_tonal_spot.ts, SchemeTonalSpot (the default Material You theme on Android 12 and 13),
+//       with its palettes from DynamicSchemePalettesDelegateImpl2021 in dynamiccolor/dynamic_scheme.ts: primary chroma
+//       36, secondary 16, tertiary the hue turned 60 degrees at chroma 24, neutral 6, neutral variant 8. The role
+//       tones are the same for both variants, because SchemeTonalSpot uses the default 2021 spec; only the palettes
+//       differ, and tonal spot is calmer (primary chroma 36 against 48 or more).
+//     Both variants use the error palette DynamicScheme gives every scheme: hue 25, chroma 84.
 //   - Role tones, contrast curves and container pairs: material-color-utilities dynamiccolor/color_spec_2021.ts
 //     (DynamicScheme's default spec) and the 2021 tone calculation in dynamiccolor/dynamic_color.ts
 //     (ColorCalculationDelegateImpl2021.getTone), contrast_curve.ts and tone_delta_pair.ts.
 //     Repository github.com/material-foundation/material-color-utilities, main at commit f242efc, 2026-11-16.
 //   - Contrast levels: material-color-utilities uses -1 (reduced), 0 (standard), 0.5 (medium) and 1 (high); Perch uses
 //     the last three and maps them to macOS Increase Contrast.
-// MaterialColourTests checks every role, for five seeds in all six schemes, against Google's npm package
-// @material/material-color-utilities 0.4.0, and the #6750A4 scheme against Material Web's published baseline tokens
+// MaterialColourTests checks every role, for five seeds in all six schemes and both variants, against Google's npm
+// package @material/material-color-utilities 0.4.0, and the #6750A4 scheme against Material Web's published baseline tokens
 // (tokens/versions/v0_192), which an earlier generator produced and which differ by a step or two in some channels.
 //
 // The HCT colour space and tonal palettes this builds on are in MaterialHCT.swift.
@@ -49,14 +55,26 @@ public enum MaterialContrast: Hashable, Sendable {
     }
 }
 
+/// How a seed becomes tonal palettes. Both give every role the same tone, so contrast holds the same way; they differ in
+/// how much colour the palettes carry.
+public enum MaterialVariant: String, CaseIterable, Sendable {
+    /// The CorePalette rule: the primary palette keeps the seed's own chroma (at least 48), so the accent is bold. The
+    /// look the Material baseline scheme has, and the default.
+    case vivid
+    /// Google's SchemeTonalSpot: primary chroma 36, with softer neutrals (chroma 6 and 8), so the accent is calmer.
+    case tonalSpot
+}
+
 /// A full set of colour roles generated from one seed.
 public struct MaterialScheme: Equatable, Sendable {
     private let colours: [MaterialRole: DesignColour]
 
     public subscript(_ role: MaterialRole) -> DesignColour { colours[role]! }
 
-    public static func make(seed: DesignColour, dark: Bool, contrast: MaterialContrast) -> MaterialScheme {
-        let resolver = MaterialSchemeResolver(seed: seed.argb, dark: dark, contrastLevel: contrast.level)
+    /// The scheme for a seed. Only the seed's red, green and blue count: its alpha is ignored, and a channel that is
+    /// not a number counts as zero.
+    public static func make(seed: DesignColour, dark: Bool, contrast: MaterialContrast, variant: MaterialVariant = .vivid) -> MaterialScheme {
+        let resolver = MaterialSchemeResolver(seed: seed.argb, dark: dark, contrastLevel: contrast.level, variant: variant)
         var colours: [MaterialRole: DesignColour] = [:]
         for role in MaterialRole.allCases { colours[role] = DesignColour(hex: resolver.argb(role) & 0xFF_FFFF) }
         return MaterialScheme(colours: colours)
@@ -64,9 +82,10 @@ public struct MaterialScheme: Equatable, Sendable {
 }
 
 extension DesignColour {
-    /// Opaque `0xFFRRGGBB`, each channel rounded to 8 bits.
+    /// Opaque `0xFFRRGGBB`, each channel rounded to 8 bits. The alpha is ignored; a channel that is not finite counts as
+    /// zero (converting NaN to an integer would trap).
     var argb: UInt32 {
-        func byte(_ v: Double) -> Int { Int((MaterialMaths.clamp(0, 1, v) * 255).rounded()) }
+        func byte(_ v: Double) -> Int { v.isFinite ? Int((MaterialMaths.clamp(0, 1, v) * 255).rounded()) : 0 }
         return MaterialMaths.argb(r: byte(r), g: byte(g), b: byte(b))
     }
 }
@@ -200,16 +219,23 @@ final class MaterialSchemeResolver {
     private let palettes: [MaterialPaletteName: MaterialTonalPalette]
     private var tones: [MaterialRole: Double] = [:]
 
-    init(seed: UInt32, dark: Bool, contrastLevel: Double) {
+    init(seed: UInt32, dark: Bool, contrastLevel: Double, variant: MaterialVariant = .vivid) {
         self.dark = dark
         self.contrastLevel = contrastLevel
         let hct = MaterialHct(argb: seed)
+        // Per variant: primary chroma, then neutral and neutral variant chroma. Secondary (16), tertiary (hue + 60 at 24)
+        // and error (hue 25 at 84) are the same in both.
+        let primaryChroma: Double, neutralChroma: Double, neutralVariantChroma: Double
+        switch variant {
+        case .vivid: (primaryChroma, neutralChroma, neutralVariantChroma) = (max(48, hct.chroma), 4, 8)
+        case .tonalSpot: (primaryChroma, neutralChroma, neutralVariantChroma) = (36, 6, 8)
+        }
         palettes = [
-            .primary: MaterialTonalPalette(hue: hct.hue, chroma: max(48, hct.chroma)),
+            .primary: MaterialTonalPalette(hue: hct.hue, chroma: primaryChroma),
             .secondary: MaterialTonalPalette(hue: hct.hue, chroma: 16),
             .tertiary: MaterialTonalPalette(hue: MaterialMaths.sanitizeDegrees(hct.hue + 60), chroma: 24),
-            .neutral: MaterialTonalPalette(hue: hct.hue, chroma: 4),
-            .neutralVariant: MaterialTonalPalette(hue: hct.hue, chroma: 8),
+            .neutral: MaterialTonalPalette(hue: hct.hue, chroma: neutralChroma),
+            .neutralVariant: MaterialTonalPalette(hue: hct.hue, chroma: neutralVariantChroma),
             .error: MaterialTonalPalette(hue: 25, chroma: 84),
         ]
     }

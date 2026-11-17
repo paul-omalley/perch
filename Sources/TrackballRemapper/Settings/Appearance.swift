@@ -1,4 +1,5 @@
 import AppKit
+import RemapperCore
 import SwiftUI
 
 /// Light, dark, or follow the system. It is a preference of this Mac rather than part of the
@@ -34,5 +35,125 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
         case .light: NSApp.appearance = NSAppearance(named: .aqua)
         case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
         }
+    }
+}
+
+// MARK: - Colour
+
+/// The colour the Material look is built from. A preference of this Mac, kept in the app's defaults. A value saved by a
+/// different version that this one does not know is read as Perch green.
+@MainActor
+final class ColourSeedStore: ObservableObject {
+    static let shared = ColourSeedStore()
+    private static let key = "colourSeed"
+
+    @Published var selected: ColourSeed {
+        didSet { UserDefaults.standard.set(selected.rawValue, forKey: Self.key) }
+    }
+
+    private init() {
+        selected = ColourSeed(tolerant: UserDefaults.standard.string(forKey: Self.key))
+    }
+}
+
+extension ColourSeed {
+    var title: String {
+        switch self {
+        case .perchGreen: return "Perch green"
+        case .systemAccent: return "System accent"
+        case .violet: return "Violet"
+        case .ocean: return "Ocean"
+        case .amber: return "Amber"
+        case .rose: return "Rose"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .perchGreen: return "Perch's own green"
+        case .systemAccent: return "Follows the accent colour in System Settings"
+        case .violet: return "Material's own baseline purple"
+        case .ocean: return "A deep blue"
+        case .amber: return "A warm yellow"
+        case .rose: return "A muted pink-red"
+        }
+    }
+}
+
+/// One swatch per colour choice, in a row. It is one control for the keyboard: Tab moves into it, the left and right arrows
+/// move between the swatches, and Space or Return picks the one in focus. VoiceOver reads each as a button with its name
+/// and says which one is selected.
+struct ColourSeedPicker: View {
+    @ObservedObject private var store = ColourSeedStore.shared
+    @FocusState private var focused: ColourSeed?
+    /// The accent colour for the System accent swatch, read each time the view draws so it stays current.
+    private var accent: Color { Color(nsColor: .controlAccentColor) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            ForEach(ColourSeed.allCases, id: \.self) { seed in
+                swatch(seed)
+            }
+        }
+        .padding(.vertical, 4)
+        .onKeyPress(.leftArrow) { move(-1) }
+        .onKeyPress(.rightArrow) { move(1) }
+        .onKeyPress(.space) { pickFocused() }
+        .onKeyPress(.return) { pickFocused() }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Colour theme")
+    }
+
+    private func swatch(_ seed: ColourSeed) -> some View {
+        let isSelected = store.selected == seed
+        let fill: Color = seed == .systemAccent ? accent : swatchColour(seed)
+        return Button {
+            store.selected = seed
+            focused = seed
+        } label: {
+            VStack(spacing: 6) {
+                ZStack {
+                    Circle().fill(fill)
+                    if isSelected {
+                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(.white).shadow(radius: 1)
+                    }
+                }
+                .frame(width: 36, height: 36)
+                .overlay(Circle().strokeBorder(isSelected ? Color.primary : Color.perchSecondary.opacity(0.4), lineWidth: isSelected ? 2 : 1).padding(-3))
+                .padding(4)
+                Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.primary : Color.perchSecondary).lineLimit(1)
+            }
+            .frame(minWidth: 72)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableStyle())
+        .focusable()
+        .focused($focused, equals: seed)
+        .accessibilityLabel(seed.title)
+        .accessibilityHint(seed.blurb)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func swatchColour(_ seed: ColourSeed) -> Color {
+        let c = seed.seedColour(systemAccent: nil)
+        return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1)
+    }
+
+    /// Space or Return picks the swatch in focus.
+    private func pickFocused() -> SwiftUI.KeyPress.Result {
+        guard let current = focused else { return .ignored }
+        store.selected = current
+        return .handled
+    }
+
+    /// Moves focus one swatch along, without changing the selection (Space or Return does that), and stops at the ends.
+    private func move(_ step: Int) -> SwiftUI.KeyPress.Result {
+        let all = ColourSeed.allCases
+        guard let current = focused, let at = all.firstIndex(of: current) else { return .ignored }
+        let next = at + step
+        guard all.indices.contains(next) else { return .handled }
+        focused = all[next]
+        return .handled
     }
 }

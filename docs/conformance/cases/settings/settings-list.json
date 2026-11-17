@@ -255,13 +255,13 @@
           "data": {
             "items": [
               {
+                "key": "computer.appearance.colourSeed"
+              },
+              {
                 "key": "computer.appearance.hapticFeedback"
               },
               {
                 "key": "computer.appearance.interfaceFont"
-              },
-              {
-                "key": "computer.appearance.menuBarAwakeStyle"
               }
             ],
             "next": "3"
@@ -282,10 +282,10 @@
           "data": {
             "items": [
               {
-                "key": "computer.appearance.menuBarIcon"
+                "key": "computer.appearance.menuBarAwakeStyle"
               },
               {
-                "key": "computer.appearance.mode"
+                "key": "computer.appearance.menuBarIcon"
               }
             ],
             "next": "5"

@@ -138,6 +138,7 @@ public enum SearchCatalog {
         setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", .page("perchSettings"), [shared, "Perch Settings"], ["dark mode", "light mode", "theme", "system"]),
         setting("settings.menubar", "Menu bar icon", "menubar.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["status item", "bird", "tray icon", "icon picture", "bird on mouse", "colour bird", "mouse", "trackball", "keyboard", "keep awake mark"]),
         setting("settings.dock", "Show Perch in the Dock", "dock.rectangle", .page("perchSettings"), [shared, "Perch Settings"], ["dock icon"]),
+        setting("settings.colour", "Colour theme", "paintpalette", .page("perchSettings"), [shared, "Perch Settings"], ["accent", "accent colour", "seed colour", "colour scheme", "perch green", "system accent", "violet", "ocean", "amber", "rose", "material"]),
         setting("settings.font", "Interface font", "textformat", .page("perchSettings"), [shared, "Perch Settings"], ["typeface", "text", "san francisco"]),
         setting("settings.login", "Open Perch at login", "power", .page("perchSettings"), [shared, "Perch Settings"], ["startup", "launch at login", "start with the mac"]),
         setting("settings.haptic", "Haptic feedback", "hand.tap", .page("perchSettings"), [shared, "Perch Settings"], ["vibration", "buzz", "trackpad tap", "snap"]),
