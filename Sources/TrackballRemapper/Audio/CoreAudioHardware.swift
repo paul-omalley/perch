@@ -184,37 +184,67 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
     }
 
     /// A real mute when the mute switch can be set on the main element or on every channel; else a volume control set the same way;
-    /// else nothing Perch can silence.
+    /// else nothing Perch can silence. Per-channel controls only reach channels 1 and 2, so a device with more than two channels in the
+    /// scope and no main-element control is reported as having none (the rest of its channels would keep playing); see `MuteControl.resolve`.
     static func muteControl(_ id: AudioObjectID, _ scope: AudioScope) -> MuteControl {
         let s = self.scope(scope)
-        if settableElements(id, kAudioDevicePropertyMute, s) != nil { return .mute }
-        if settableElements(id, kAudioDevicePropertyVolumeScalar, s) != nil { return .volumeOnly }
-        return .none
+        return MuteControl.resolve(mute: writeChoice(id, kAudioDevicePropertyMute, s),
+                                   volume: writeChoice(id, kAudioDevicePropertyVolumeScalar, s),
+                                   channelCount: channelCount(id, s))
+    }
+
+    /// The channels the scope carries, summed over its buffers; 0 when the system does not say (treated as stereo by `MuteControl.resolve`).
+    private static func channelCount(_ id: AudioObjectID, _ scope: AudioObjectPropertyScope) -> Int {
+        var address = address(kAudioDevicePropertyStreamConfiguration, scope)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(id, &address, 0, nil, &size) == noErr, size > 0 else { return 0 }
+        let raw = UnsafeMutableRawPointer.allocate(byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { raw.deallocate() }
+        guard AudioObjectGetPropertyData(id, &address, 0, nil, &size, raw) == noErr else { return 0 }
+        let list = UnsafeMutableAudioBufferListPointer(raw.assumingMemoryBound(to: AudioBufferList.self))
+        return list.reduce(0) { $0 + Int($1.mNumberChannels) }
     }
 
     // MARK: Property access
 
-    /// The elements a mute or volume read or write goes to: the main element when it has the property and it can be set, else the
-    /// channels (1 and 2) that have it, when there is at least one and every one of them can be set. `nil` when neither holds.
-    private static func settableElements(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
-                                         _ scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement]? {
-        if isSettable(id, address(selector, scope, kAudioObjectPropertyElementMain)) { return [kAudioObjectPropertyElementMain] }
-        let channels = channelElements.filter { element in
+    /// The channels (1 and 2) that have the property, with whether each can be set.
+    private static func channelSettability(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                           _ scope: AudioObjectPropertyScope) -> [(element: AudioObjectPropertyElement, settable: Bool)] {
+        channelElements.compactMap { element in
             var a = address(selector, scope, element)
-            return AudioObjectHasProperty(id, &a)
+            guard AudioObjectHasProperty(id, &a) else { return nil }
+            return (element, isSettable(id, a))
         }
-        guard !channels.isEmpty, channels.allSatisfy({ isSettable(id, address(selector, scope, $0)) }) else { return nil }
-        return channels
     }
 
-    /// The elements a read comes from: the main element when it has the property, else the channels that have it.
+    /// Where a write of this property goes (the decision is `AudioElementChoice.write`).
+    private static func writeChoice(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                    _ scope: AudioObjectPropertyScope) -> AudioElementChoice {
+        AudioElementChoice.write(mainSettable: isSettable(id, address(selector, scope, kAudioObjectPropertyElementMain)),
+                                 channelSettable: channelSettability(id, selector, scope).map(\.settable))
+    }
+
+    /// The elements a write goes to; `nil` when nothing can be set.
+    private static func settableElements(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
+                                         _ scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement]? {
+        switch writeChoice(id, selector, scope) {
+        case .main: [kAudioObjectPropertyElementMain]
+        case .channels: channelSettability(id, selector, scope).map(\.element)
+        case .none: nil
+        }
+    }
+
+    /// The elements a read comes from: the same ones a write goes to when there are any (so a value Perch sets is the value it reads
+    /// back), else the main element when it has the property, else the channels that have it. The decision is `AudioElementChoice.read`.
     private static func readableElements(_ id: AudioObjectID, _ selector: AudioObjectPropertySelector,
                                          _ scope: AudioObjectPropertyScope) -> [AudioObjectPropertyElement] {
         var main = address(selector, scope, kAudioObjectPropertyElementMain)
-        if AudioObjectHasProperty(id, &main) { return [kAudioObjectPropertyElementMain] }
-        return channelElements.filter { element in
-            var a = address(selector, scope, element)
-            return AudioObjectHasProperty(id, &a)
+        let channels = channelSettability(id, selector, scope)
+        switch AudioElementChoice.read(mainSettable: isSettable(id, main), mainReadable: AudioObjectHasProperty(id, &main),
+                                       channelSettable: channels.map(\.settable)) {
+        case .main: return [kAudioObjectPropertyElementMain]
+        case .channels: return channels.map(\.element)
+        case .none: return []
         }
     }
 

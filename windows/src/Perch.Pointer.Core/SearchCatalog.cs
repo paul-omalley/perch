@@ -215,6 +215,8 @@ public static class SearchCatalog
         ["settings.dock"] = "The Mac's Dock icon",
         ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",
+        ["momentum.scroll"] = "Inertia scrolling is Mac only for now",
+        ["momentum.cursor"] = "Cursor coast is Mac only for now",
         ["audio.enabled"] = "Audio switching is Mac only for now",
         ["audio.keepMuted"] = "Audio switching is Mac only for now",
         ["audio.show"] = "Audio switching is Mac only for now",

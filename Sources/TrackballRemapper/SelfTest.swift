@@ -1042,7 +1042,7 @@ final class SelfTest {
 extension SelfTest {
     /// `--selftest-audio`: what the CoreAudio layer sees, with a few sanity checks. Strictly read-only: it lists devices, the two
     /// defaults and each level, and never calls `setDefault`, `setMuted` or `setVolume`. It runs on its own, not as part of `--selftest`,
-    /// because the full self-test fires real media keys. The output names Paul's own devices, so it stays out of commits.
+    /// because the full self-test fires real media keys. The output names local hardware, so it stays out of commits.
     static func audioReport() -> String {
         let hardware = CoreAudioHardware()
         var lines: [String] = []

@@ -86,7 +86,9 @@ public final class AudioController {
         let name = displayName(uid)
         let key = AudioKey(uid: uid, scope: scope)
         let device = hardware.devices().first { $0.uid == uid }
-        if let device, !device.has(scope) || device.muteControl(for: scope) == .none { return Self.couldNotChange(name) }
+        // Only muting needs a control to write to. Unmuting a listed device that has none (or lacks the scope) just clears the list, so the
+        // page's toggle can always switch an entry off; the release path writes nothing for it.
+        if let device, muted, !device.has(scope) || device.muteControl(for: scope) == .none { return Self.couldNotChange(name) }
 
         var next = settings
         var list = scope == .output ? settings.clamped.mutedOutputs : settings.clamped.mutedInputs

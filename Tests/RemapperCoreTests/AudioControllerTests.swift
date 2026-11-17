@@ -151,7 +151,7 @@ struct AudioControllerTests {
         #expect(rig.saved.last == AudioSettings(mutedOutputs: ["hp"]))
     }
 
-    @Test func hiddenDefaultStillSwitchableFromThePageNotTheMenu() {
+    @Test func aHiddenDefaultIsNamedForTheStatusLineAndChooseDefaultStillWorksAtControllerLevel() {
         let rig = Rig([Self.speakers, Self.airPods], defaults: [.output: "hp"], settings: AudioSettings(hiddenDevices: ["hp"]))
         let model = rig.controller.menuModel()
         #expect(model.hiddenDefaultOutput == "AirPods Pro")
@@ -161,6 +161,29 @@ struct AudioControllerTests {
         #expect(rig.hw.defaultUID(.output) == "hp")
         #expect(rig.controller.chooseDefault(uid: "hp", scope: .input) == "Input: AirPods Pro")
         #expect(rig.hw.defaultUID(.input) == "hp")
+    }
+
+    @Test func unmutingAListedDeviceWithNoMuteControlClearsTheListWithoutWriting() {
+        let screen = AudioDevice(uid: "screen", name: "HDMI Monitor", hasOutput: true, hasInput: false, outputMute: .none, inputMute: .none)
+        let rig = Rig([screen], levels: [Self.out("screen"): Self.on], settings: AudioSettings(mutedOutputs: ["screen"]))
+        // The page leaves the toggle enabled for a listed entry so it can be cleared; the controller must let that through.
+        let text = rig.controller.setMuted(false, uid: "screen", scope: .output)
+        #expect(text == "Unmuted HDMI Monitor")
+        #expect(!AudioController.isFailure(text))
+        #expect(rig.saved.last == AudioSettings())
+        #expect(rig.hw.levelWrites.isEmpty)
+        // Muting it is still refused: there is nothing Perch can silence, and it must not be listed.
+        #expect(AudioController.isFailure(rig.controller.setMuted(true, uid: "screen", scope: .output)))
+        #expect(rig.saved.last == AudioSettings())
+    }
+
+    @Test func unmutingAListedScopeTheDeviceLacksClearsTheList() {
+        let rig = Rig([Self.speakers], levels: [Self.out("spk"): Self.on], settings: AudioSettings(mutedInputs: ["spk"]))
+        let text = rig.controller.setMuted(false, uid: "spk", scope: .input)
+        #expect(text == "Unmuted MacBook Pro Speakers")
+        #expect(rig.saved.last == AudioSettings())
+        #expect(rig.hw.levelWrites.isEmpty)
+        #expect(AudioController.isFailure(rig.controller.setMuted(true, uid: "spk", scope: .input)))
     }
 
     @Test func aFailedWriteReturnsTheCouldNotChangeText() {

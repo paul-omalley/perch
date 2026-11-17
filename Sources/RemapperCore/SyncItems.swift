@@ -46,7 +46,7 @@ public struct RegistryItem: Codable, Equatable, Sendable {
 ///
 /// What is left out, and why: whether the app starts at login, the permissions it holds and window positions (each Mac's own);
 /// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
-/// history snapshots (they would grow without limit); and the sync password.
+/// history snapshots (they would grow without limit); audio device lists (the hidden and muted lists name devices by UID, which is per machine); and the sync password.
 public enum SyncItems {
     public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces", "global/zoomTools", "global/home"]
 
