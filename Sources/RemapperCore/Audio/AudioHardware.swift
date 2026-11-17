@@ -28,4 +28,6 @@ public protocol AudioStash: AnyObject {
     func setVolume(_ v: Float?, for key: AudioKey)
     func name(uid: String) -> String?
     func setName(_ name: String, uid: String)
+    /// Keys the person unmuted while their device was unplugged. Each is given back once, when its device next connects.
+    var pendingReleases: Set<AudioKey> { get set }
 }

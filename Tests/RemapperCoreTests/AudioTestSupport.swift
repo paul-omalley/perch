@@ -104,6 +104,7 @@ final class FakeAudioHardware: AudioHardware {
 final class InMemoryAudioStash: AudioStash {
     var volumes: [AudioKey: Float] = [:]
     var names: [String: String] = [:]
+    var pendingReleases: Set<AudioKey> = []
 
     func volume(_ key: AudioKey) -> Float? { volumes[key] }
     func setVolume(_ v: Float?, for key: AudioKey) { volumes[key] = v }
@@ -111,8 +112,26 @@ final class InMemoryAudioStash: AudioStash {
     func setName(_ name: String, uid: String) { names[uid] = name }
 }
 
-/// A clock the test moves by hand.
+/// A clock the test moves by hand, and the scheduler it drives: work scheduled with `after` runs, in time order, when `advance` passes it.
 final class TestClock {
     var date = Date(timeIntervalSinceReferenceDate: 800_000_000)
-    func advance(_ seconds: TimeInterval) { date = date.addingTimeInterval(seconds) }
+    private var scheduled: [(at: Date, seq: Int, work: () -> Void)] = []
+    private var seq = 0
+    /// How many scheduled jobs are still waiting.
+    var pendingCount: Int { scheduled.count }
+
+    func after(_ delay: TimeInterval, _ work: @escaping () -> Void) {
+        seq += 1
+        scheduled.append((date.addingTimeInterval(delay), seq, work))
+    }
+
+    func advance(_ seconds: TimeInterval) {
+        let end = date.addingTimeInterval(seconds)
+        while let next = scheduled.filter({ $0.at <= end }).min(by: { ($0.at, $0.seq) < ($1.at, $1.seq) }) {
+            scheduled.removeAll { $0.seq == next.seq }
+            date = max(date, next.at)
+            next.work()
+        }
+        date = end
+    }
 }

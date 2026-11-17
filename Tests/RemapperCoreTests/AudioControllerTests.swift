@@ -31,6 +31,7 @@ struct AudioControllerTests {
             prepare(hw, stash)
             let clock = clock
             controller = AudioController(hardware: hw, stash: stash, settings: settings, now: { clock.date },
+                                         after: { clock.after($0, $1) },
                                          settingsChanged: { [unowned self] in self.saved.append($0) })
         }
     }
@@ -215,5 +216,86 @@ struct AudioControllerTests {
         rig.controller.apply(settings: AudioSettings(enabled: false, mutedInputs: ["mic"]))
         rig.hw.externally(Self.inp("mic"), Self.on)
         #expect(rig.hw.levelWrites.count == 3)
+    }
+
+    @Test func aLateExternalUnmuteInsideTheEchoWindowIsMutedOnceTheWindowCloses() {
+        let rig = Rig([Self.speakers], levels: [Self.out("spk"): Self.on], settings: AudioSettings(mutedOutputs: ["spk"]))
+        #expect(rig.hw.levelWrites == [.setMuted(Self.out("spk"), true)])
+        // Perch's own echo arrives, then macOS unmutes again while the window is still open.
+        rig.clock.advance(0.1)
+        rig.hw.fireChange()
+        rig.clock.advance(0.1)
+        rig.hw.externally(Self.out("spk"), Self.on)
+        #expect(rig.hw.levels[Self.out("spk")]?.muted == false)
+        // No further event comes; the re-check after the window does the work.
+        rig.clock.advance(1)
+        #expect(rig.hw.levels[Self.out("spk")]?.muted == true)
+        #expect(rig.hw.levelWrites == [.setMuted(Self.out("spk"), true), .setMuted(Self.out("spk"), true)])
+    }
+
+    @Test func skippedEchoesScheduleAtMostOneRecheck() {
+        let rig = Rig([Self.speakers, Self.mic], levels: [Self.out("spk"): Self.on, Self.inp("mic"): Self.on],
+                      settings: AudioSettings(mutedOutputs: ["spk"], mutedInputs: ["mic"]))
+        for _ in 0..<20 { rig.hw.fireChange() }
+        #expect(rig.clock.pendingCount == 1)
+    }
+
+    @Test func unmutingAnUnpluggedDeviceFinishesWhenItComesBack() {
+        let rig = Rig([Self.speakers, Self.airPods], levels: [Self.out("hp"): Self.off], settings: AudioSettings(mutedOutputs: ["hp"]))
+        rig.hw.unplug("hp")
+        rig.clock.advance(5)
+        #expect(rig.controller.setMuted(false, uid: "hp", scope: .output) == "Unmuted AirPods Pro")
+        #expect(rig.saved.last?.mutedOutputs == [])
+        #expect(rig.stash.pendingReleases == [Self.out("hp")])
+        #expect(rig.hw.levelWrites.isEmpty)
+        // macOS remembered it muted.
+        rig.hw.plug(Self.airPods, output: Self.off, input: Self.on)
+        #expect(rig.hw.levelWrites == [.setMuted(Self.out("hp"), false)])
+        #expect(rig.hw.levels[Self.out("hp")]?.muted == false)
+        #expect(rig.stash.pendingReleases.isEmpty)
+        // Done once: a later change leaves it alone.
+        rig.clock.advance(5)
+        rig.hw.externally(Self.out("hp"), Self.off)
+        #expect(rig.hw.levelWrites.count == 1)
+    }
+
+    @Test func unmutingAnUnpluggedVolumeOnlyDeviceRestoresItsVolumeWhenItComesBack() {
+        let rig = Rig([Self.tv], levels: [Self.out("tv"): AudioLevel(muted: nil, volume: 0.6)], settings: AudioSettings(mutedOutputs: ["tv"]))
+        #expect(rig.stash.volumes[Self.out("tv")] == 0.6)
+        rig.hw.unplug("tv")
+        rig.clock.advance(5)
+        _ = rig.controller.setMuted(false, uid: "tv", scope: .output)
+        #expect(rig.stash.volumes[Self.out("tv")] == 0.6)
+        rig.hw.plug(Self.tv, output: AudioLevel(muted: nil, volume: 0))
+        #expect(rig.hw.levels[Self.out("tv")]?.volume == 0.6)
+        #expect(rig.stash.volumes[Self.out("tv")] == nil)
+        #expect(rig.stash.pendingReleases.isEmpty)
+    }
+
+    @Test func configDroppingAnUnpluggedDeviceFinishesWhenItComesBack() {
+        let rig = Rig([Self.mic], levels: [Self.inp("mic"): Self.off], settings: AudioSettings(mutedInputs: ["mic"]))
+        rig.hw.unplug("mic")
+        rig.controller.apply(settings: AudioSettings())
+        #expect(rig.stash.pendingReleases == [Self.inp("mic")])
+        rig.clock.advance(5)
+        rig.hw.plug(Self.mic, input: Self.off)
+        #expect(rig.hw.levels[Self.inp("mic")]?.muted == false)
+        #expect(rig.stash.pendingReleases.isEmpty)
+    }
+
+    @Test func reMutingAnUnpluggedDeviceClearsItsPendingRelease() {
+        let rig = Rig([Self.airPods], levels: [Self.out("hp"): Self.off, Self.inp("hp"): Self.off],
+                      settings: AudioSettings(mutedOutputs: ["hp"], mutedInputs: ["hp"]))
+        rig.hw.unplug("hp")
+        _ = rig.controller.setMuted(false, uid: "hp", scope: .output)
+        _ = rig.controller.setMuted(false, uid: "hp", scope: .input)
+        #expect(rig.stash.pendingReleases == [Self.out("hp"), Self.inp("hp")])
+        _ = rig.controller.setMuted(true, uid: "hp", scope: .output)
+        #expect(rig.stash.pendingReleases == [Self.inp("hp")])
+        rig.controller.apply(settings: AudioSettings(mutedOutputs: ["hp"], mutedInputs: ["hp"]))
+        #expect(rig.stash.pendingReleases.isEmpty)
+        rig.clock.advance(5)
+        rig.hw.plug(Self.airPods, output: Self.off, input: Self.off)
+        #expect(rig.hw.levelWrites.isEmpty)
     }
 }

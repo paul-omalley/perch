@@ -33,16 +33,24 @@ public final class AudioController {
     private let stash: AudioStash
     private var settings: AudioSettings
     private let now: () -> Date
+    private let after: (TimeInterval, @escaping () -> Void) -> Void
     private let settingsChanged: (AudioSettings) -> Void
     private var echo = AudioEchoGuard()
     private var enforcing = false
     private var changedWhileEnforcing = false
+    private var recheckScheduled = false
+    /// How long after skipping an echo the re-check runs: just past the echo window, so a late change inside it is not lost.
+    private static let recheckDelay = AudioEchoGuard.window + 0.05
     /// A bound on the passes one change can cause, so a system that keeps reporting changes can never hold the main thread.
     private static let maxPasses = 4
 
     public init(hardware: AudioHardware, stash: AudioStash, settings: AudioSettings, now: @escaping () -> Date = Date.init,
+                after: @escaping (TimeInterval, @escaping () -> Void) -> Void = { delay, work in
+                    DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+                },
                 settingsChanged: @escaping (AudioSettings) -> Void) {
-        self.hardware = hardware; self.stash = stash; self.settings = settings; self.now = now; self.settingsChanged = settingsChanged
+        self.hardware = hardware; self.stash = stash; self.settings = settings; self.now = now; self.after = after
+        self.settingsChanged = settingsChanged
         hardware.onChange = { [weak self] in self?.enforce() }
         enforce()
     }
@@ -52,6 +60,7 @@ public final class AudioController {
     public func apply(settings new: AudioSettings) {
         let old = settings.clamped, next = new.clamped
         settings = new
+        forgetPendingReleasesThatAreListed()
         for (scope, before, after) in [(AudioScope.output, old.mutedOutputs, next.mutedOutputs), (.input, old.mutedInputs, next.mutedInputs)] {
             let kept = Set(after)
             for uid in before where !kept.contains(uid) { _ = release(AudioKey(uid: uid, scope: scope)) }
@@ -85,6 +94,7 @@ public final class AudioController {
         if next != settings {
             // Stored first, so a config change the callback makes comes back to apply(settings:) as no change.
             settings = next
+            forgetPendingReleasesThatAreListed()
             settingsChanged(next)
         }
 
@@ -139,25 +149,69 @@ public final class AudioController {
     private func enforcePass() {
         let devices = hardware.devices()
         for d in devices where stash.name(uid: d.uid) != d.name { stash.setName(d.name, uid: d.uid) }
+        finishPendingReleases(devices)
         guard settings.enabled, settings.keepMuted else { return }
         let s = settings.clamped
         let at = now()
         let listed: [AudioScope: Set<String>] = [.output: Set(s.mutedOutputs), .input: Set(s.mutedInputs)]
         var levels: [AudioKey: AudioLevel] = [:]
+        var skippedEcho = false
         for d in devices {
             for scope in [AudioScope.output, .input] where d.has(scope) && listed[scope]?.contains(d.uid) == true {
                 let key = AudioKey(uid: d.uid, scope: scope)
-                if echo.isEcho(key, at: at) { continue }
+                if echo.isEcho(key, at: at) { skippedEcho = true; continue }
                 levels[key] = hardware.level(key)
             }
         }
         _ = perform(AudioEnforcement.mutePlan(devices: devices, levels: levels, settings: s), levels: levels)
+        if skippedEcho { scheduleRecheck() }
+    }
+
+    /// A key skipped as an echo was not read, so a real change inside the window (macOS often touches the fallback device's mute more
+    /// than once during a switch) would be lost. One re-check, however many keys were skipped, runs once the window has closed.
+    private func scheduleRecheck() {
+        guard !recheckScheduled else { return }
+        recheckScheduled = true
+        after(Self.recheckDelay) { [weak self] in
+            guard let self else { return }
+            self.recheckScheduled = false
+            self.enforce()
+        }
+    }
+
+    /// Gives back, once, each key the person unmuted while its device was unplugged, now that the device is connected again.
+    /// This follows an explicit choice, so it runs whether or not enforcement is on.
+    private func finishPendingReleases(_ devices: [AudioDevice]) {
+        let pending = stash.pendingReleases
+        guard !pending.isEmpty else { return }
+        let connected = Set(devices.flatMap { d in [AudioScope.output, .input].filter(d.has).map { AudioKey(uid: d.uid, scope: $0) } })
+        let due = pending.intersection(connected)
+        guard !due.isEmpty else { return }
+        // Cleared before the writes, so the passes their echoes cause do not give the same key back again.
+        stash.pendingReleases = pending.subtracting(due)
+        for key in due.sorted(by: { ($0.uid, $0.scope.rawValue) < ($1.uid, $1.scope.rawValue) }) {
+            _ = release(key)
+            stash.setVolume(nil, for: key)
+        }
+    }
+
+    /// A key that is listed again is kept muted, not given back.
+    private func forgetPendingReleasesThatAreListed() {
+        let pending = stash.pendingReleases
+        guard !pending.isEmpty else { return }
+        let s = settings.clamped
+        let listed = Set(s.mutedOutputs.map { AudioKey(uid: $0, scope: .output) } + s.mutedInputs.map { AudioKey(uid: $0, scope: .input) })
+        let kept = pending.subtracting(listed)
+        if kept != pending { stash.pendingReleases = kept }
     }
 
     /// Gives a key back: a real mute is cleared, a volume-only device gets its saved volume while it is still at 0.
-    /// A device that is not connected has nothing to give back.
+    /// A device that is not connected is given back when it next connects (its saved volume is kept until then).
     private func release(_ key: AudioKey) -> Bool {
-        guard let device = hardware.devices().first(where: { $0.uid == key.uid }), device.has(key.scope) else { return true }
+        guard let device = hardware.devices().first(where: { $0.uid == key.uid }), device.has(key.scope) else {
+            stash.pendingReleases.insert(key)
+            return true
+        }
         let level = hardware.level(key)
         let ok = perform(AudioEnforcement.releasePlan(key: key, device: device, level: level, saved: stash.volume(key)), levels: [key: level])
         if ok { stash.setVolume(nil, for: key) }
