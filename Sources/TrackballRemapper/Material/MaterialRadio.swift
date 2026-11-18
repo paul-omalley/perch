@@ -72,6 +72,8 @@ struct MaterialRadioGroup<ID: Hashable>: View {
                 MaterialRadioRow(title: item.title, selected: isSelected, control: control)
             })
             .disabled(!item.isEnabled)
+            // The Button is not a Tab stop of its own (with Full Keyboard Access on it would be a second one beside this); this view is.
+            .focusable(false)
             .focusable(index == tabStop)
             .focused($focusedIndex, equals: index)
             .focusEffectDisabled()

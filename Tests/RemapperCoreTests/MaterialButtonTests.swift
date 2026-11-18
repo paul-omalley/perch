@@ -436,8 +436,9 @@ import Testing
         #expect(base.contains(".accessibilityAddTraits(model.traits.contains(.toggle) ? .isToggle : [])"))
         #expect(base.contains(".accessibilityAddTraits(model.traits.contains(.selected) ? .isSelected : [])"))
         #expect(base.contains(".accessibilityValue(value)"))
-        #expect(base.contains("focusable()"))
-        #expect(base.contains("press.key == .space || press.key == .return"))
+        #expect(base.contains(".focusable(isFocusable)"))
+        #expect(base.contains("focusable(false)"), "the Button itself is not a second Tab stop beside the control's own (Full Keyboard Access on)")
+        #expect(base.contains("press.key == .space || (press.key == .return && activatesOnReturn)"))
         #expect(base.contains(".focusEffectDisabled()"), "the chrome draws the Material focus ring, so the system's is off")
     }
 

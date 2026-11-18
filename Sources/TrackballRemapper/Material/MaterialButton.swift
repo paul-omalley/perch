@@ -56,11 +56,15 @@ struct MaterialButton: View {
     let action: () -> Void
     /// For pictures only (see `MaterialForcedState`).
     var forcedState: MaterialForcedState?
+    /// False for a button that must let Return through to a container that has its own idea of the default (a dialog's buttons): Space still
+    /// presses it, and a click does. Every other button keeps both keys.
+    var activatesOnReturn = true
 
     init(title: String, systemImage: String? = nil, style: MaterialButtonStyle = .filled, size: MaterialButtonSize = .small,
-         shape: MaterialButtonShape = .round, isDestructive: Bool = false, forcedState: MaterialForcedState? = nil, action: @escaping () -> Void) {
+         shape: MaterialButtonShape = .round, isDestructive: Bool = false, forcedState: MaterialForcedState? = nil, activatesOnReturn: Bool = true,
+         action: @escaping () -> Void) {
         self.title = title; self.systemImage = systemImage; self.style = style; self.size = size; self.shape = shape
-        self.isDestructive = isDestructive; self.forcedState = forcedState; self.action = action
+        self.isDestructive = isDestructive; self.forcedState = forcedState; self.activatesOnReturn = activatesOnReturn; self.action = action
     }
 
     @Environment(\.isEnabled) private var enabled
@@ -70,7 +74,7 @@ struct MaterialButton: View {
             MaterialButtonLabel(title: title, systemImage: systemImage, size: size)
         }
         .buttonStyle(MaterialButtonChrome(style: style, size: size, shape: shape, destructive: isDestructive, selected: nil, forced: forcedState))
-        .materialKeyboardActivation(action: action)
+        .materialKeyboardActivation(action: action, activatesOnReturn: activatesOnReturn)
         .materialAccessibility(.button(label: title, enabled: enabled))
     }
 }
@@ -263,19 +267,17 @@ extension View {
     /// Makes a custom control reachable and usable from the keyboard: it takes focus, and Space or Return activates it. The drawing
     /// of the focus ring is the control's own (the chrome draws it), so the system's is turned off.
     /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (the stepper's two buttons).
-    @ViewBuilder func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true) -> some View {
-        if isFocusable {
-            focusable()
-                .focusEffectDisabled()
-                .onKeyPress(phases: .down) { press in
-                    guard press.key == .space || press.key == .return else { return .ignored }
-                    action()
-                    return .handled
-                }
-        } else {
-            // Not a Tab stop even with Full Keyboard Access on (when a plain Button joins the key view loop by itself).
-            focusable(false)
-        }
+    func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true, activatesOnReturn: Bool = true) -> some View {
+        // Not a Tab stop of the Button's own, whichever way: with Full Keyboard Access on a plain Button joins the key view loop by itself, and
+        // would be a second stop beside this view's. A control that is part of a larger one with its own stop is not a stop at all.
+        focusable(false)
+            .focusable(isFocusable)
+            .focusEffectDisabled()
+            .onKeyPress(phases: .down) { press in
+                guard isFocusable, press.key == .space || (press.key == .return && activatesOnReturn) else { return .ignored }
+                action()
+                return .handled
+            }
     }
 
     /// Tells assistive technology what `MaterialAccessibilityModel` says: the label, that it is a button (and a toggle when it is), its on or

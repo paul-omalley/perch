@@ -11,7 +11,7 @@ import SwiftUI
 /// The same isolation rules as `MaterialSnapshot`: no engine, no event tap, no config, no UserDefaults writes, no log file, no window on
 /// screen, and the process exits when done. It reads the tree in process, so it needs no accessibility permission and talks to nothing else.
 /// A borderless window that can take keyboard focus (a plain borderless window cannot), for counting Tab stops.
-private final class KeyCapableWindow: NSWindow { override var canBecomeKey: Bool { true } }
+final class KeyCapableWindow: NSWindow { override var canBecomeKey: Bool { true } }
 
 @MainActor
 enum MaterialAccessibilityCheck {
@@ -103,20 +103,20 @@ enum MaterialAccessibilityCheck {
     // SwiftUI's accessibility nodes are plain NSObjects that answer the NSAccessibility selectors at run time without declaring the
     // Swift protocol, so they are asked through the Objective-C runtime: object results with `perform`, BOOL results through the method's
     // implementation (calling `perform` for a BOOL would read garbage).
-    private static func object(_ o: NSObject, _ name: String) -> AnyObject? {
+    static func object(_ o: NSObject, _ name: String) -> AnyObject? {
         let sel = NSSelectorFromString(name)
         guard o.responds(to: sel) else { return nil }
         return o.perform(sel)?.takeUnretainedValue()
     }
 
-    private static func flag(_ o: NSObject, _ name: String) -> Bool {
+    static func flag(_ o: NSObject, _ name: String) -> Bool {
         let sel = NSSelectorFromString(name)
         guard o.responds(to: sel) else { return false }
         typealias Getter = @convention(c) (AnyObject, Selector) -> Bool
         return unsafeBitCast(o.method(for: sel), to: Getter.self)(o, sel)
     }
 
-    private static func describe(_ element: NSObject) -> Node {
+    static func describe(_ element: NSObject) -> Node {
         Node(element: element,
              role: (object(element, "accessibilityRole") as? String) ?? "-",
              subrole: (object(element, "accessibilitySubrole") as? String) ?? "-",
@@ -128,12 +128,12 @@ enum MaterialAccessibilityCheck {
              selected: flag(element, "isAccessibilitySelected"))
     }
 
-    private static func children(_ e: NSObject) -> [NSObject] {
+    static func children(_ e: NSObject) -> [NSObject] {
         ((object(e, "accessibilityChildren") as? [Any]) ?? []).compactMap { $0 as? NSObject }
     }
 
     /// Every element under `root`, depth first, to a depth of 10 and at most 400 elements (so a surprise cannot make it loop).
-    private static func walk(_ root: NSObject) -> [Node] {
+    static func walk(_ root: NSObject) -> [Node] {
         var out: [Node] = []
         var seen = 0
         func visit(_ e: NSObject, _ depth: Int) {
@@ -148,7 +148,7 @@ enum MaterialAccessibilityCheck {
         return out
     }
 
-    private static func performPress(_ n: Node) -> Bool { flag(n.element, "accessibilityPerformPress") }
+    static func performPress(_ n: Node) -> Bool { flag(n.element, "accessibilityPerformPress") }
 
     /// How many Tab stops a view has: the key view loop is walked with `selectNextKeyView` (the call Tab makes) until it comes back to
     /// where it started, counting distinct focus targets. Offscreen the window is not key, but SwiftUI still moves its focus proxy.
@@ -175,7 +175,7 @@ enum MaterialAccessibilityCheck {
     }
 
     /// Redraws its content when the counts change (a view built from a binding to a plain object does not), as a real window's state would.
-    private struct Live<V: View>: View {
+    struct Live<V: View>: View {
         @ObservedObject var c: Counts
         let content: (Counts) -> V
         var body: some View { content(c) }
@@ -372,7 +372,7 @@ enum MaterialAccessibilityCheck {
         }
     }
 
-    private static func say(_ text: String) { print(text); fflush(stdout) }
+    static func say(_ text: String) { print(text); fflush(stdout) }
 
     static func run(fontFile: URL?) -> Int32 {
         Log.writesToFile = false
@@ -500,6 +500,7 @@ enum MaterialAccessibilityCheck {
 
         keyboardChecks(check: check)
         motionChecks(check: check)
+        failures += MaterialContainerAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

@@ -96,6 +96,8 @@ struct MaterialButtonGroup<ID: Hashable>: View {
                                           selected: toggles ? isSelected : nil, forced: forcedStates[index],
                                           connected: variant == .connected ? (index, items.count) : nil))
         .disabled(!item.isEnabled)
+        // The Button is not a Tab stop of its own (with Full Keyboard Access on it would be a second one beside this); this view is.
+        .focusable(false)
         .focusable(index == tabStop)
         .focused($focusedIndex, equals: index)
         .focusEffectDisabled()
