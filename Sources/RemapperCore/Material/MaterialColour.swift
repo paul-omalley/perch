@@ -61,7 +61,7 @@ public enum MaterialVariant: String, CaseIterable, Sendable {
     /// The CorePalette rule: the primary palette keeps the seed's own chroma (at least 48), so the accent is bold. The
     /// look the Material baseline scheme has, and the default.
     case vivid
-    /// Google's SchemeTonalSpot: primary chroma 36, with softer neutrals (chroma 6 and 8), so the accent is calmer.
+    /// Google's SchemeTonalSpot: primary chroma 36, so the accent is calmer; its neutrals carry slightly more tint than vivid's (chroma 6 against 4, and 8 for both neutral variants).
     case tonalSpot
 }
 

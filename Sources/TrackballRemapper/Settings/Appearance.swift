@@ -85,7 +85,7 @@ extension PaletteStyle {
     var blurb: String {
         switch self {
         case .vivid: return "Bold colour, the Material baseline"
-        case .soft: return "A calmer accent and softer greys"
+        case .soft: return "A calmer, less saturated accent"
         }
     }
 }

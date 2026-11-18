@@ -33,6 +33,9 @@ struct MaterialTextSizeLayoutTests {
                     #expect(height >= last, "\(style) subtitle \(subtitle) at \(step)")
                     #expect(MaterialTopAppBarMetrics.collapsedHeight(style: style, hasSubtitle: subtitle, step: step) >= 64)
                     #expect(MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: subtitle, step: step) >= 0)
+                    if style == .small {
+                        #expect(MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: subtitle, step: step) == 0, "a small bar never collapses (subtitle \(subtitle), \(step))")
+                    }
                     last = height
                 }
             }
@@ -45,6 +48,26 @@ struct MaterialTextSizeLayoutTests {
             let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: false, step: cap)
             #expect(range > MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: false), "\(style) collapses over a longer distance")
         }
+    }
+
+    @Test func aSmallBarNeverCollapsesAtAnyTextSizeWithOrWithoutASubtitle() {
+        for step in PerchTextStep.allCases {
+            for subtitle in [false, true] {
+                #expect(MaterialTopAppBarMetrics.collapseRange(style: .small, hasSubtitle: subtitle, step: step) == 0, "\(step) subtitle \(subtitle)")
+                // Its height is the same scrolled or not: the one expanded height, whatever the fraction.
+                let expanded = MaterialTopAppBarMetrics.expandedHeight(style: .small, hasSubtitle: subtitle, step: step)
+                for fraction in [0.0, 0.5, 1.0] {
+                    #expect(MaterialTopAppBarLogic.height(style: .small, hasSubtitle: subtitle, fraction: fraction, step: step) == expanded)
+                }
+            }
+        }
+        // The case the review found: a subtitle at the cap makes the row taller than 64, and still it does not shrink.
+        let cap = PerchTextStep.largestLaidOut
+        #expect(MaterialTopAppBarMetrics.expandedHeight(style: .small, hasSubtitle: true, step: cap) > 64)
+        #expect(MaterialTopAppBarMetrics.collapseRange(style: .small, hasSubtitle: true, step: cap) == 0)
+        #expect(MaterialTopAppBarMetrics.collapseRange(style: .small, hasSubtitle: true, step: .accessibility1) == 0)
+        // A small bar's colour change on scroll is still driven (fraction 1 once content moves).
+        #expect(MaterialTopAppBarLogic.collapsedFraction(scrollOffset: 10, style: .small, hasSubtitle: true, step: cap) == 1)
     }
 
     @Test func theCollapseFractionStillRunsFromZeroToOneAtEveryStep() {

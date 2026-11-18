@@ -6,7 +6,7 @@ import Foundation
 public enum PaletteStyle: String, Codable, CaseIterable, Sendable {
     /// Bold: the primary palette keeps the seed's own chroma, at least 48 (Material's baseline look). The default.
     case vivid
-    /// Calm: Google's TonalSpot, the default Material You theme on Android. Primary chroma 36 and softer neutrals.
+    /// Calm: Google's TonalSpot, the default Material You theme on Android. A less saturated accent (primary chroma 36 against at least 48); its greys carry slightly more tint of the colour (chroma 6 against 4), not less.
     case soft
 
     /// What a missing or unrecognised value means.

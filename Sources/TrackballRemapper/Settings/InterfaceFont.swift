@@ -156,7 +156,8 @@ struct InterfaceFontRoot: ViewModifier {
     }
 }
 
-/// The chosen typeface at the text size the view is asked to show (SwiftUI's `dynamicTypeSize`). Every Perch view that draws text declares
+/// The chosen typeface at the text size the view is asked to show (SwiftUI's `dynamicTypeSize`; macOS does not set it for an app, so in the running
+/// app this is the default step and the scale is a no-op until something sets it, see PerchTypeScale.swift). Every Perch view that draws text declares
 /// `@PerchTypeface private var interfaceFont` instead of reading the environment, so a view redraws on its own when the typeface or the
 /// text size changes, and every font it asks for is scaled by `PerchTypeScale`: one path, so every page follows together.
 @propertyWrapper

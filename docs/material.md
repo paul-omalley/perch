@@ -43,7 +43,7 @@ To look in the real app instead (this changes nothing the person has saved, but 
 Appearance > Palette style, `computer.appearance.paletteStyle` (Mac only; `docs/schemas/settings/computer.json`).
 
 - **Vivid** (the default): the primary palette keeps the seed's own chroma (at least 48), the look of Material's baseline scheme.
-- **Soft**: Google's TonalSpot, the default Material You theme: primary chroma 36 with softer neutrals (6 and 8), so the accent is calmer. The same role tones, so contrast holds the same way.
+- **Soft**: Google's TonalSpot, the default Material You theme: primary chroma 36, a less saturated accent; its neutrals carry slightly more tint of the colour than Vivid's (chroma 6 against 4). The same role tones, so contrast holds the same way.
 - The rule is `MaterialVariant` (`.vivid`, `.tonalSpot`) in `Sources/RemapperCore/Material/MaterialColour.swift`, checked against Google's `@material/material-color-utilities` 0.4.0 output (`MaterialColourTests`: every role, five seeds, all six schemes, both variants). `PaletteStyle` (`PaletteStyle.swift`) is the setting's value.
 - Stored like the colour theme, in the app's defaults (key `paletteStyle`), and nothing is stored while it is Vivid. A missing or unknown value is Vivid. It is also readable and writable through the settings API.
 - Contrast: every text pairing is held to 4.5 : 1 (and outlines to 3 : 1) in both styles, for every seed, light and dark, at all three contrast levels (`MaterialColourTests`, `DesignSystemTests`). One exception, found when the second style was added: the medium level, which the app never selects (Increase Contrast selects high), takes on-container text to about 4.2 : 1 under the pressed wash, so the pressed pair is held to 4.5 only at the standard and high levels.
@@ -51,14 +51,16 @@ Appearance > Palette style, `computer.appearance.paletteStyle` (Mac only; `docs/
 
 ## Text size (Dynamic Type)
 
+**Status, plainly: the scaling is inert in the running Mac app.** macOS never sets `dynamicTypeSize` for an app (it is `.large` in every real window), and Perch has no text size setting yet, so no one can make Perch's text larger today. The scaling and the layouts below run only where a size is forced: the gallery, the snapshot pictures (`--material-snapshot`, `--material-snapshot-gallery`) and the accessibility check. They are built and tested so that when a text size source exists (a Perch setting, or a bridge from a macOS preference into `.dynamicTypeSize` at `perchWindowRoot`; recorded as a follow-up, not built here) every page follows through the one `perchFont` path. Everything said below about pages laying out at a step means "in a picture drawn at that forced size".
+
 Every text size in Perch passes through `perchFont` (and the Material components' `interfaceFont.materialFont`), which read the view's `dynamicTypeSize` and scale by `PerchTypeScale` (`Sources/RemapperCore/Material/PerchTypeScale.swift`, tested in `PerchTypeScaleTests`).
 
 - The table is Apple's body text size at each Dynamic Type step over 17 (14, 15, 16, 17, 19, 21, 23, then 28, 33, 40, 47, 53): xSmall 0.82, small 0.88, medium 0.94, large (the default) 1, xLarge 1.12, xxLarge 1.24, xxxLarge 1.35, accessibility1 1.65, up to accessibility5 3.12.
 - Larger text grows less than body text (the share of the growth falls as 16 over the size), so a 28 point headline does not outgrow the window.
 - Nothing is ever below 12 points.
-- **The cap is accessibility1** (text 1.65 times the default). Any larger request is treated as accessibility1. Perch's own choice, made by drawing the gallery and the real pages at the larger steps at the narrowest window (640 points): at accessibility1 every page drawn was laid out whole. At accessibility2 and 3 the pages' own pickers (the menu bar pictures, the colour swatches, Home's tile titles) break words or cut labels. Those pages move to Material in later tasks; raise `PerchTextStep.largestLaidOut` then and re-run the capture.
+- **The cap is accessibility1** (text 1.65 times the default). Any larger request is treated as accessibility1. Perch's own choice, made by drawing the gallery and the real pages at forced larger steps at the narrowest window (640 points): in those pictures, at accessibility1 every page drawn was laid out whole. At accessibility2 and 3 the pages' own pickers (the menu bar pictures, the colour swatches, Home's tile titles) break words or cut labels. Those pages move to Material in later tasks; raise `PerchTextStep.largestLaidOut` then and re-run the capture.
 - The components grow with their text rather than clip it: text fields, the top app bar and the navigation rail (`MaterialNavigationMetrics.railWidth(textScale:)`) get taller or wider, the drawer wraps a long label to two lines, buttons and list rows already grew. Icons stay at their sizes.
-- In a window the size comes from the environment (`dynamicTypeSize`); macOS does not set it for an app, so today it is the default everywhere and the gallery and the pictures set it. A later task can expose it as a setting.
+- In a window the size comes from the environment (`dynamicTypeSize`). Nothing in the app sets it (see the status above), so in the real app the multiplier is always 1.
 
 ## Checks
 

@@ -90,7 +90,9 @@ public enum MaterialTopAppBarMetrics {
 
     /// How far a bar collapses: the distance between its expanded and collapsed heights (0 for a small bar, which does not collapse).
     public static func collapseRange(style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep = .standard) -> CGFloat {
-        max(0, expandedHeight(style: style, hasSubtitle: hasSubtitle, step: step) - collapsedHeight(style: style, hasSubtitle: false, step: step))
+        // A small bar never collapses, at any text size: its expanded height (a title, and a subtitle if it has one) is its only height.
+        guard style != .small else { return 0 }
+        return max(0, expandedHeight(style: style, hasSubtitle: hasSubtitle, step: step) - collapsedHeight(style: style, hasSubtitle: false, step: step))
     }
 
     /// The type role of the title: the collapsed one is title large; the expanded one is headline medium (medium) or display small (large).

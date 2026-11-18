@@ -1075,7 +1075,7 @@ private struct GeneralTab: View {
             } header: {
                 Text("Palette style")
             } footer: {
-                Text("Vivid keeps the colour at full strength. Soft is calmer, with a gentler accent and softer greys. It changes straight away, and works with every colour above.")
+                Text("Vivid keeps the colour at full strength. Soft is calmer, with a less saturated accent. It changes straight away, and works with every colour above.")
             }
 
             Section {

@@ -5129,7 +5129,7 @@ public enum SettingsTableData {
  },
  {
   "default": "vivid",
-  "description": "How much colour the Perch windows carry. Vivid is bold and keeps the colour theme at full strength; Soft is calmer, with a gentler accent and softer greys (Material's TonalSpot).",
+  "description": "How much colour the Perch windows carry. Vivid is bold and keeps the colour theme at full strength; Soft is calmer, with a less saturated accent (Material's TonalSpot).",
   "enum": [
    {
     "label": "Vivid",

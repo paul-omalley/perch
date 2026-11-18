@@ -1,6 +1,9 @@
 import Foundation
 
-// How Perch's text grows and shrinks with the text size the window is asked to show (SwiftUI's `dynamicTypeSize`). The Material type scale
+// How Perch's text grows and shrinks with the text size the window is asked to show (SwiftUI's `dynamicTypeSize`). NOTE: macOS never sets that
+// for an app, so today the scale only runs where a size is forced (the gallery, the pictures, the accessibility check); in the real app it is
+// always the default step. It is here so that a text size setting, when there is one, reaches every page through the one font path.
+// The Material type scale
 // (MaterialType.swift) gives every role one size; this scales that size by a step on a bounded table, so all of Perch's text, which is drawn
 // through the one `perchFont` path, follows the setting together.
 //
@@ -21,8 +24,8 @@ public enum PerchTextStep: Int, CaseIterable, Comparable, Sendable {
     public static let standard: PerchTextStep = .large
 
     /// The largest step Perch lays out. Larger requests are held to it. Perch's own choice, made by drawing the gallery
-    /// (`--material-snapshot-gallery`) and the real pages (`--material-snapshot`) at the larger steps in the narrowest window (640 points wide):
-    /// at accessibility1 (text 1.65 times the default) every page drawn was laid out whole, and the components grow to hold their text. At
+    /// (`--material-snapshot-gallery`) and the real pages (`--material-snapshot`) at forced larger steps in the narrowest window (640 points wide):
+    /// in those pictures at accessibility1 (text 1.65 times the default) every page drawn was laid out whole, and the components grow to hold their text. At
     /// accessibility2 and 3 the pages' own pickers (the menu bar pictures, the colour swatches, Home's tile titles) break words or cut labels,
     /// and those pages are the later migration tasks'. Raise it when they have been moved. See docs/material.md.
     public static let largestLaidOut: PerchTextStep = .accessibility1
