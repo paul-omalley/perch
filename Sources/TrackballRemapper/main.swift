@@ -19,6 +19,23 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot"), i + 1 < 
     exit(status)
 }
 
+// --material-snapshot-buttons <folder>: draw every button variant in every state (forced, since hover and press cannot happen offscreen) into
+// PNGs in <folder>, then exit. The same safety rules as --material-snapshot (see MaterialSnapshot).
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-buttons"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MaterialSnapshot.runButtons(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
+// --material-a11y-check: draw one of each Material button offscreen, read its accessibility tree in process and check the role, label, value,
+// enabled state and press action (see MaterialAccessibilityCheck). Same isolation as --material-snapshot; prints the findings and exits.
+if CommandLine.arguments.contains("--material-a11y-check") {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    exit(MainActor.assumeIsolated { MaterialAccessibilityCheck.run(fontFile: font) })
+}
+
 // --login-item on|off|status: change or print the login item, then exit (testing).
 if let i = CommandLine.arguments.firstIndex(of: "--login-item"), i + 1 < CommandLine.arguments.count {
     switch CommandLine.arguments[i + 1] {
