@@ -57,7 +57,12 @@ enum DevicesAccessibilityCheck {
 
     private static func nodes(_ host: NSView) -> [MaterialAccessibilityCheck.Node] { MaterialAccessibilityCheck.walk(host, limit: 6000) }
     private static func focused(_ host: NSView) -> String {
-        nodes(host).first { MaterialAccessibilityCheck.flag($0.element, "isAccessibilityFocused") }?.label ?? "-"
+        let node = nodes(host).first { MaterialAccessibilityCheck.flag($0.element, "isAccessibilityFocused") }
+        if ProcessInfo.processInfo.environment["PERCH_DEVICES_CHECK_DEBUG"] != nil, node == nil || node?.label == "-" {
+            let title = node.flatMap { $0.element.responds(to: NSSelectorFromString("accessibilityTitle")) ? $0.element.perform(NSSelectorFromString("accessibilityTitle"))?.takeUnretainedValue() as? String : nil } ?? "?"
+            MaterialAccessibilityCheck.say("    focused: \(node.map { "\($0.role)|\($0.value)|title=\(title)|help=\($0.help)" } ?? "none") fr=\(String(describing: host.window?.firstResponder))")
+        }
+        return node?.label ?? "-"
     }
 
     private static func tab(until done: (String) -> Bool, _ window: NSWindow, _ host: NSView, limit: Int = 60) -> Bool {
@@ -92,8 +97,11 @@ enum DevicesAccessibilityCheck {
         check(chosenRow?.selected == true && chosenRow?.value.contains("default") == true,
               "\(w): the chosen row says it is selected and what it does (\(chosen): \(chosenRow.map { "\($0.selected) \($0.value)" } ?? "missing"))")
         check(rows.filter(\.selected).count == 1, "\(w): only one row is selected (\(rows.filter(\.selected).map(\.label)))")
-        check(all.contains { $0.label == chosen && $0.role != "AXButton" && !$0.value.isEmpty } || width < 900,
-              "\(w): the pins name their control and what it does")
+        if width >= 900 {
+            check(all.contains { $0.label == chosen && $0.role != "AXButton" && !$0.value.isEmpty }, "\(w): the pins name their control and what it does")
+        } else {
+            MaterialAccessibilityCheck.say("  skip \(w): the pins' names (the stage is under the list at this width; checked at 1280)")
+        }
         check(all.contains { $0.label.hasPrefix("Logitech MX Master 3S") || $0.label == "Logitech MX Master 3S" }, "\(w): the device's name is read at the top of the stage")
 
         // A VoiceOver press on another row chooses it.
@@ -106,9 +114,10 @@ enum DevicesAccessibilityCheck {
         let rowStops = Set(seen.filter { names.contains($0) })
         check(rowStops.count == 1, "\(w): the control list is one Tab stop (rows reached by Tab: \(rowStops.sorted()))")
         check(seen.contains("Back to Your devices") && seen.contains("Buttons"), "\(w): Tab also reaches the top app bar's back button and the navigation (\(Set(seen).sorted().prefix(14)))")
-        // The top app bar's app picker (ScopeMenus, a native Menu in the shell's bar) is a Tab stop the walk sees unnamed ("-"); it is the shell's, not this
-        // page's, and is reported rather than checked here.
-        MaterialAccessibilityCheck.say("  info: \(w): unnamed Tab stops seen (the app picker in the top app bar): \(seen.filter { $0 == "-" }.count)")
+        let picker = nodes(host).first { $0.label == "App" }
+        check(seen.contains("App") && picker?.role == "AXButton" && picker?.value == "All Apps",
+              "\(w): Tab reaches the top app bar's app picker, a button named App whose value is the app (\(picker.map { "\($0.role) \($0.value)" } ?? "missing"))")
+        check(!seen.contains("-"), "\(w): every Tab stop on the Buttons page has a name (\(seen.filter { $0 == "-" }.count) unnamed)")
         let onList = tab(until: { names.contains($0) }, window, host)
         check(onList && focused(host) == first.name, "\(w): Tab lands on the chosen control's row (\(focused(host)))")
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 4)
@@ -164,8 +173,8 @@ enum DevicesAccessibilityCheck {
         check(all.contains { $0.role == "AXGroup" && $0.label == "Scroll wheel" }, "1280: the scroll wheel choice is a named group")
         check(all.contains { $0.label == "Report rate" }, "1280: the report rate menu is named")
         let seen = stops(window, host, count: 40)
-        check(seen.filter { $0 == "Ratchet (clicks)" || $0 == "Free spin" }.count <= 1 || Set(seen.filter { $0 == "Ratchet (clicks)" || $0 == "Free spin" }).count == 1,
-              "1280: the scroll wheel button group is one Tab stop")
+        let group = Set(seen.filter { $0 == "Ratchet (clicks)" || $0 == "Free spin" })
+        check(group.count == 1, "1280: the scroll wheel button group is reached and is one Tab stop (members reached: \(group.sorted()))")
         for name in ["SmartShift", "Reverse the thumb wheel direction", "Pointer resolution", "Report rate"] {
             check(seen.contains(name), "1280: Tab reaches \(name) (\(name))")
         }

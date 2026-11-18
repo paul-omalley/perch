@@ -11,8 +11,8 @@ import Testing
     }
 
     @Test func newDeviceCardsAreAnInvitationNotAFault() {
-        #expect(HomeAttentionTone.newDevice.container == .primaryContainer && HomeAttentionTone.newDevice.content == .onPrimaryContainer)
-        #expect(HomeAttentionTone.newDevice.buttonContainer == .onPrimaryContainer && HomeAttentionTone.newDevice.buttonLabel == .primaryContainer)
+        #expect(HomeAttentionTone.newDevice.container == .secondaryContainer && HomeAttentionTone.newDevice.content == .onSecondaryContainer)
+        #expect(HomeAttentionTone.newDevice.buttonContainer == .onSecondaryContainer && HomeAttentionTone.newDevice.buttonLabel == .secondaryContainer)
     }
 
     /// Every pair the device pages draw, for every seed, light and dark, Vivid and Soft, standard, medium and high contrast: text 4.5 : 1 (also under the

@@ -7,8 +7,8 @@ import SwiftUI
 /// general choice, so a mouse or an app only stores what it does differently.
 ///
 /// It lives in the device's top app bar (`DeviceTopBar`), on the Buttons and Gestures pages: the place, in the Material shell, for a control that
-/// changes what the whole page shows (it was in the window's toolbar before the shell replaced the toolbar). The menu itself stays native, because
-/// it has a submenu (Add App) and a file panel, which the Material menu does not do.
+/// changes what the whole page shows (it was in the window's toolbar before the shell replaced the toolbar). The button is Material; the menu it opens
+/// is AppKit's, because it has a submenu (Add App) and a file panel, which the Material menu does not do.
 struct ScopeMenus: View {
     @ObservedObject var store: SettingsStore
 
@@ -35,36 +35,51 @@ struct ScopeMenus: View {
         .accessibilityLabel("Mouse")
     }
 
+    @State private var appButton = MaterialViewBox()
+
+    /// The app picker: a tonal Material button named "App" whose value is the app chosen (VoiceOver and the Tab walk read both; the native SwiftUI Menu
+    /// exposed no name to its AppKit pop-up, Task 13 fix), which opens the same choices as an AppKit menu, so the Add App submenu and the file panel stay.
     private var appMenu: some View {
-        Menu {
-            Button { store.scope.app = nil } label: {
-                Label("All Apps", systemImage: store.scope.app == nil ? "checkmark" : "")
+        let current = store.scope.app.map(store.appName) ?? "All Apps"
+        return Button { popUpAppMenu() } label: {
+            HStack(spacing: 6) {
+                MaterialButtonLabel(title: current, systemImage: "app.dashed", size: .small)
+                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold)).padding(.trailing, 6).accessibilityHidden(true)
             }
-            if !store.profiledApps.isEmpty { Divider() }
-            ForEach(store.profiledApps, id: \.id) { app in
-                Button { store.scope.app = app.id } label: {
-                    Label(app.name, systemImage: store.scope.app == app.id ? "checkmark" : "")
-                }
-            }
-            Divider()
-            Menu("Add App") {
-                ForEach(runningApps, id: \.id) { app in
-                    Button(app.name) { store.addApp(id: app.id, name: app.name) }
-                }
-                Divider()
-                Button("Choose from Disk…") { chooseApp() }
-            }
-            if let id = store.scope.app {
-                Divider()
-                Button("Remove \(store.appName(id)) Profile", role: .destructive) { store.removeAppProfileWithUndo(id) }
-            }
-        } label: {
-            HStack(spacing: 5) { Image(systemName: "app.dashed"); Text(store.scope.app.map(store.appName) ?? "All Apps") }
         }
-        .menuStyle(.button)
+        .buttonStyle(MaterialButtonChrome(style: .tonal, size: .small, shape: .round, destructive: false, selected: nil))
+        .materialKeyboardActivation(action: popUpAppMenu)
+        .materialAccessibility(.button(label: "App"))
+        .accessibilityValue(current)
+        .background(MaterialViewReader(box: appButton).allowsHitTesting(false))
         .help("Whether these buttons apply everywhere or only in one app")
-        .accessibilityLabel("App")
         .searchAnchor("device.app-profiles")
+    }
+
+    private func popUpAppMenu() {
+        let menu = NSMenu()
+        func item(_ title: String, checked: Bool = false, _ action: @escaping () -> Void) -> NSMenuItem {
+            let it = ClosureMenuItem(title: title, action: action)
+            it.state = checked ? .on : .off
+            return it
+        }
+        menu.addItem(item("All Apps", checked: store.scope.app == nil) { store.scope.app = nil })
+        if !store.profiledApps.isEmpty { menu.addItem(.separator()) }
+        for app in store.profiledApps { menu.addItem(item(app.name, checked: store.scope.app == app.id) { store.scope.app = app.id }) }
+        menu.addItem(.separator())
+        let add = NSMenuItem(title: "Add App", action: nil, keyEquivalent: "")
+        let sub = NSMenu(title: "Add App")
+        for app in runningApps { sub.addItem(item(app.name) { store.addApp(id: app.id, name: app.name) }) }
+        sub.addItem(.separator())
+        sub.addItem(item("Choose from Disk…") { chooseApp() })
+        add.submenu = sub
+        menu.addItem(add)
+        if let id = store.scope.app {
+            menu.addItem(.separator())
+            menu.addItem(item("Remove \(store.appName(id)) Profile") { store.removeAppProfileWithUndo(id) })
+        }
+        guard let view = appButton.view else { return }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
     }
 
     private var runningApps: [(id: String, name: String)] {
@@ -87,4 +102,16 @@ struct ScopeMenus: View {
         let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
         store.addApp(id: id, name: name)
     }
+}
+
+/// An AppKit menu item that runs a closure (for the app picker's menu).
+private final class ClosureMenuItem: NSMenuItem {
+    private let run: () -> Void
+    init(title: String, action: @escaping () -> Void) {
+        run = action
+        super.init(title: title, action: #selector(fire), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError("not used") }
+    @objc private func fire() { run() }
 }

@@ -519,7 +519,7 @@ struct SliderRow: View {
             }
         }
         .onChange(of: value) { old, new in
-            if let defaultValue, HapticRules.arrivedAtDefault(old: old, new: new, default: defaultValue, tolerance: step / 2) { Haptics.fire(.snapToDefault) }
+            if HapticRules.sliderArrivedAtDefault(old: old, new: new, default: defaultValue, step: step) { Haptics.fire(.snapToDefault) }
         }
         .searchAnchor(anchor)
     }

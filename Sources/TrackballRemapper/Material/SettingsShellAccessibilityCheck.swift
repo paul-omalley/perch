@@ -17,8 +17,6 @@ enum SettingsShellAccessibilityCheck {
         var failures = 0
         func check(_ ok: Bool, _ what: String) { if !ok { failures += 1 }; MaterialAccessibilityCheck.say("  \(ok ? "ok  " : "FAIL") \(what)") }
         MaterialAccessibilityCheck.say("settings shell (Task 11; the real shell, real key events):")
-        GlassPictures.off = true
-        defer { GlassPictures.off = false }
         for width in MaterialSnapshot.shellWidths { landmarksAndRoving(width: width, check: check) }
         searchView(check: check)
         sideSheet(check: check)

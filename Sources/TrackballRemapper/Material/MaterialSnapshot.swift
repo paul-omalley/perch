@@ -230,7 +230,10 @@ enum MaterialSnapshot {
              homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty",
              // Task 13 (device pages): Home and Your devices with a new mouse found (the tonal new-device card), a device's Settings page (the MX Master 3S
              // with demo status), the IST Pro's Settings page, and the mouse set-up form (in a stand-in for its sheet).
-             homePending = "home-pending", devices, deviceSettings = "device-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup"
+             homePending = "home-pending", devices, deviceSettings = "device-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup",
+             // The shared action picker and parameter editor as the Trackpad page's gesture popover (a native form) and the Macros page's step editor
+             // (a plain stack) draw them: native, with their own titles (Task 13 fix I1).
+             sharedEditors = "shared-editors"
 
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
@@ -277,6 +280,25 @@ enum MaterialSnapshot {
             nav.openHub(.devices); nav.open(.mxMaster3S); nav.page = .settings
         case .istProSettings:
             nav.openHub(.devices); nav.open(.istPro); nav.page = .settings
+        case .sharedEditors:
+            let shell = ButtonRow(actionID: ActionCatalog.shell, target: "say hello")
+            let launch = ButtonRow(actionID: ActionCatalog.launch, target: "/Applications/Notes.app")
+            let view = VStack(alignment: .leading, spacing: 0) {
+                Form {
+                    Section {
+                        ActionPicker(row: .constant(shell), defaultID: ActionCatalog.none)
+                        ParameterEditor(row: .constant(shell), globalSlowPercent: 30)
+                    } header: { Text("Trackpad gesture popover") }
+                }
+                .formStyle(.grouped).frame(width: 420, height: 170)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Macro step editor").font(.headline)
+                    ActionPicker(row: .constant(launch), defaultID: "", title: "Action")
+                    ParameterEditor(row: .constant(launch), globalSlowPercent: 30)
+                }
+                .padding(20).frame(width: 420, alignment: .leading)
+            }
+            return (AnyView(view.frame(width: 420)), nav, store)
         case .mouseSetup:
             let sheet = MaterialSheet(title: MouseSetupSheet.title(editing: nil), kind: .centred, onClose: {}, takesFocus: false, inNativeWindow: true) {
                 MouseSetupSheet(store: store, detected: ShellScreen.pendingMouse, editing: nil) {}
@@ -320,7 +342,7 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                if screen == .mouseSetup, width != 640 { continue }       // the sheet is one size (520 wide)
+                if screen == .mouseSetup || screen == .sharedEditors, width != 640 { continue }       // drawn at their own size
                 let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings || screen == .devices ? 1500 : screen == .mouseSetup ? 650 : 800
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
@@ -333,7 +355,8 @@ enum MaterialSnapshot {
                 for variant in variants {
                     let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
-                    let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h) : variant
+                    let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h)
+                        : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 330) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }

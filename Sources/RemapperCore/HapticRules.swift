@@ -48,6 +48,13 @@ public enum HapticRules {
         abs(new - value) <= tolerance && abs(old - value) > tolerance
     }
 
+    /// A settings slider (`SliderRow`, and the Material `MaterialSliderItem`) arrived at its default: one light tap, within half a step of it, never
+    /// on every tick and never when it was already there. One rule so the native and the Material slider can't drift apart.
+    public static func sliderArrivedAtDefault(old: Double, new: Double, default value: Double?, step: Double) -> Bool {
+        guard let value else { return false }
+        return arrivedAtDefault(old: old, new: new, default: value, tolerance: step / 2)
+    }
+
     /// A typed number was not one the device has, so it was moved to the nearest that it does have.
     public static func snappedToStep(typed: Double, landed: Double, tolerance: Double = 1e-9) -> Bool {
         abs(typed - landed) > tolerance

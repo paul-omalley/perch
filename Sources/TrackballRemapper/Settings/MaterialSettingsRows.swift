@@ -136,7 +136,8 @@ struct MaterialValueItem: View {
 }
 
 /// A slider item: the headline and its typeable value on one line, the Material slider under it, the help under that. Same behaviour as `SliderRow`: the
-/// value can be clicked and typed (`TypeableValue`), a long range slides smoothly and snaps to its step, and arriving at the default gives one light tap.
+/// value can be clicked and typed (`TypeableValue`), a long range (over 100 steps) slides smoothly and snaps to its step, and, when `defaultValue` is given,
+/// arriving at it gives one light tap on a Force Touch trackpad (`HapticRules.sliderArrivedAtDefault`, the rule `SliderRow` uses; never on every tick).
 struct MaterialSliderItem: View {
     let title: String
     @Binding var value: Double
@@ -146,6 +147,8 @@ struct MaterialSliderItem: View {
     var unit: String?
     var help: String?
     var anchor: String?
+    /// What the value is when nothing has been changed (see `SliderRow.defaultValue`).
+    var defaultValue: Double?
 
     var body: some View {
         MaterialListBlock(spacing: 4) {
@@ -158,6 +161,9 @@ struct MaterialSliderItem: View {
                            in: range, step: (range.upperBound - range.lowerBound) / step > 100 ? nil : step, label: title,
                            valueLabel: { String(format: format, $0) })
             if let help { MaterialRowNote(text: help) }
+        }
+        .onChange(of: value) { old, new in
+            if HapticRules.sliderArrivedAtDefault(old: old, new: new, default: defaultValue, step: step) { Haptics.fire(.snapToDefault) }
         }
         .searchAnchor(anchor)
     }

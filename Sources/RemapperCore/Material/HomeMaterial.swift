@@ -119,14 +119,15 @@ public enum HomeGridFocus {
 /// A "needs attention" card. Perch's own: a conflict with another app sits on tertiary container, a missing permission on error container
 /// (it stops Perch working), each with its own on-container text and icon. The tone is never the only signal: each card says what is wrong in words.
 public enum HomeAttentionTone: Equatable, Sendable, CaseIterable {
-    /// `newDevice` is a mouse or keyboard Perch has just found (the pending cards, Task 13): an invitation, not a fault, so primary container.
+    /// `newDevice` is a mouse or keyboard Perch has just found (the pending cards, Task 13): an invitation, not a fault, so the secondary container: tonal,
+    /// quieter than the faults and than the lit tiles (primary container was a saturated lime in Vivid light, the loudest thing on Home; Task 13 fix I2).
     case conflict, permission, newDevice
 
     public var container: MaterialRole {
-        switch self { case .conflict: return .tertiaryContainer; case .permission: return .errorContainer; case .newDevice: return .primaryContainer }
+        switch self { case .conflict: return .tertiaryContainer; case .permission: return .errorContainer; case .newDevice: return .secondaryContainer }
     }
     public var content: MaterialRole {
-        switch self { case .conflict: return .onTertiaryContainer; case .permission: return .onErrorContainer; case .newDevice: return .onPrimaryContainer }
+        switch self { case .conflict: return .onTertiaryContainer; case .permission: return .onErrorContainer; case .newDevice: return .onSecondaryContainer }
     }
     /// The fix button belongs to its card: a filled pill in the card's own pair turned round, the on-container colour as its container and the
     /// container colour as its label (dark red on a light red card in light, light on dark red in dark; the same for tertiary). The pair is at

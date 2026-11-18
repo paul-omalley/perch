@@ -44,4 +44,14 @@ import Testing
         #expect(HapticRules.completed(wasOn: true, isOn: false))
         #expect(!HapticRules.completed(wasOn: true, isOn: true))
     }
+
+    /// The settings sliders (native and Material) tap once on arriving within half a step of the default, never while staying there or with no default.
+    @Test func settingsSlidersTapOnArrivingAtTheirDefault() {
+        #expect(HapticRules.sliderArrivedAtDefault(old: 40, new: 50, default: 50, step: 5))
+        #expect(HapticRules.sliderArrivedAtDefault(old: 40, new: 51, default: 50, step: 5))          // within half a step
+        #expect(!HapticRules.sliderArrivedAtDefault(old: 50, new: 51, default: 50, step: 5))         // already there
+        #expect(!HapticRules.sliderArrivedAtDefault(old: 40, new: 45, default: 50, step: 5))         // a step short
+        #expect(!HapticRules.sliderArrivedAtDefault(old: 40, new: 50, default: nil, step: 5))        // no default given
+        #expect(HapticRules.sliderArrivedAtDefault(old: 0.2, new: 0.30, default: 0.3, step: 0.05))
+    }
 }

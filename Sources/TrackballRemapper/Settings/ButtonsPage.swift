@@ -322,13 +322,13 @@ struct ControlInspector: View {
                     MaterialListSection(title: "What it does") {
                         MaterialListBlock(spacing: 6) {
                             Text("Action").accessibilityHidden(true)
-                            ActionPicker(row: row, defaultID: defaultID).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+                            ActionPicker(row: row, defaultID: defaultID, showsTitle: false).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if row.wrappedValue.supportsMode {
                             MaterialChoiceItem(title: "When", choices: [(ActivationMode.hold, "Hold"), (ActivationMode.toggle, "Toggle")], selection: row.mode)
                         }
                         if ParameterEditor.hasContent(row.wrappedValue.actionID) {
-                            ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList)
+                            ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList, material: true)
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
@@ -451,10 +451,12 @@ struct ActionPicker: View {
     var nested = false
     /// Choices that make no sense for this control (a trackpad gesture is over in an instant, so it cannot be held).
     var hidden: Set<String> = []
+    /// False where the row draws the title itself (the Buttons page's Material detail). The Trackpad and Macros pages keep the pop-up's own title.
+    var showsTitle = true
 
     var body: some View {
         // The native pop-up stays: the catalogue is long and grouped by kind, which the Material menu has no headings for.
-        Picker("", selection: $row.actionID) {
+        Picker(showsTitle ? title : "", selection: $row.actionID) {
             if defaultID == ActionCatalog.none {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }
@@ -475,12 +477,15 @@ struct ActionPicker: View {
     }
 }
 
-/// What an action needs filled in (a shortcut, a speed, an app, a command, words, a pattern, a macro), as one item of the detail's section.
+/// What an action needs filled in (a shortcut, a speed, an app, a command, words, a pattern, a macro). Native rows by default (the Trackpad page's
+/// form and the Macros page's step editor); `material: true` draws it as one Material list item, for the Buttons page's detail.
 struct ParameterEditor: View {
     @Binding var row: ButtonRow
     let globalSlowPercent: Double
     /// The macros there are, for the "Run a macro" choice. Left empty where a macro cannot be chosen.
     var macros: [PerchMacro] = []
+    /// The Material item (Buttons page) instead of the native rows.
+    var material = false
 
     /// Whether the action has anything to fill in (so a section does not get an empty item).
     static func hasContent(_ actionID: String) -> Bool {
@@ -489,6 +494,53 @@ struct ParameterEditor: View {
     }
 
     var body: some View {
+        if material { materialBody } else { nativeBody }
+    }
+
+    @ViewBuilder private var nativeBody: some View {
+        switch row.actionID {
+        case ActionCatalog.customShortcut:
+            LabeledContent("Shortcut") {
+                ShortcutRecorder(keyCode: $row.keyCode, modifiers: $row.modifiers)
+            }
+
+        case ActionCatalog.slowPointer:
+            let useGlobal = Binding<Bool>(
+                get: { row.speedPercent == nil },
+                set: { row.speedPercent = $0 ? nil : globalSlowPercent })
+            let percent = Binding<Double>(
+                get: { row.speedPercent ?? globalSlowPercent },
+                set: { row.speedPercent = $0 })
+            Toggle("Use the global slow speed (\(Int(globalSlowPercent))%)", isOn: useGlobal)
+            if row.speedPercent != nil {
+                SliderRow(title: "Speed for this control", value: percent, range: 5...100, step: 1, format: "%.0f%%")
+            }
+
+        case ActionCatalog.launch:
+            HStack {
+                TextField("App, file or web address", text: $row.target)
+                Button("Choose…") { chooseApp() }
+            }
+
+        case ActionCatalog.shell:
+            TextField("Shell command", text: $row.target)
+                .font(.system(.body, design: .monospaced))
+
+        case ActionCatalog.typeText:
+            TextField("Text to type", text: $row.target)
+
+        case ActionCatalog.haptic:
+            HapticPatternChooser(waveform: $row.waveform)
+
+        case ActionCatalog.macro:
+            MacroChooser(target: $row.target, macros: macros)
+
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var materialBody: some View {
         switch row.actionID {
         case ActionCatalog.customShortcut:
             MaterialListBlock(spacing: 6) {
@@ -527,7 +579,7 @@ struct ParameterEditor: View {
             }
 
         case ActionCatalog.shell:
-            MaterialListBlock { MaterialTextField(text: $row.target, label: "Shell command", style: .outlined) }
+            MaterialListBlock { MaterialTextField(text: $row.target, label: "Shell command", style: .outlined).monospaced() }
 
         case ActionCatalog.typeText:
             MaterialListBlock { MaterialTextField(text: $row.target, label: "Text to type", style: .outlined) }
@@ -610,9 +662,9 @@ private struct GestureEditor: View {
         MaterialSettingsSection(title, footer: footer) {
             MaterialListBlock(spacing: 6) {
                 Text("Action").accessibilityHidden(true)
-                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true).labelsHidden()
+                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true, showsTitle: false)
             }
-            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30) }
+            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30, material: true) }
         }
     }
 
@@ -647,9 +699,9 @@ private struct PressEditor: View {
         MaterialSettingsSection(title) {
             MaterialListBlock(spacing: 6) {
                 Text("Action").accessibilityHidden(true)
-                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true).labelsHidden()
+                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true, showsTitle: false)
             }
-            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30) }
+            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30, material: true) }
         }
     }
 
