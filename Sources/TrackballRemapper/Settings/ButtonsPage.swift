@@ -454,7 +454,7 @@ struct ActionPicker: View {
 
     var body: some View {
         // The native pop-up stays: the catalogue is long and grouped by kind, which the Material menu has no headings for.
-        Picker(title, selection: $row.actionID) {
+        Picker("", selection: $row.actionID) {
             if defaultID == ActionCatalog.none {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }

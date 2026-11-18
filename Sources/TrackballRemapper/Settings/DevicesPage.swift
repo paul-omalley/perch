@@ -406,11 +406,8 @@ private struct DeviceCard: View {
         Button(action: open) { Color.clear.frame(height: 240) }
             .buttonStyle(MaterialStatefulButtonStyle { state in DeviceCardVisual(kind: kind, store: store, state: state) })
             .materialKeyboardActivation(action: open)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(kind.title), \(DeviceCardVisual.subtitle(kind: kind, store: store))")
+            .materialAccessibility(.button(label: "\(kind.title), \(DeviceCardVisual.subtitle(kind: kind, store: store))"))
             .accessibilityHint("Opens this device's settings")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { open() }
     }
 }
 

@@ -395,6 +395,12 @@ enum MaterialAccessibilityCheck {
             say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
             return failures == 0 ? 0 : 1
         }
+        // PERCH_A11Y_ONLY=devices runs only the device pages' block (Task 13 part 1).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "devices" {
+            let failures = DevicesAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
 
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
@@ -511,6 +517,7 @@ enum MaterialAccessibilityCheck {
         failures += SettingsShellAccessibilityCheck.run()
         failures += HomeAccessibilityCheck.run()
         failures += HomeAccessibilityCheck.cardsAndSheet()
+        failures += DevicesAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()
