@@ -50,7 +50,7 @@ private struct MaterialSwitchVisual: View {
     let state: MaterialControlState
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {

@@ -41,7 +41,7 @@ struct MaterialListSection<Content: View>: View {
     }
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -152,8 +152,8 @@ private struct MaterialListRow<Leading: View, Trailing: View>: View {
     let trailing: Trailing
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let colours = MaterialListMetrics.colours(tier: position.tier, selected: selected, disabled: state.disabled)

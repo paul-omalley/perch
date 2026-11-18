@@ -39,7 +39,7 @@ struct MaterialSlider: View {
     @State private var dragging = false
     @Environment(\.isEnabled) private var enabled
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {
@@ -120,7 +120,7 @@ private struct MaterialSliderVisual: View {
     let disabled: Bool
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.layoutDirection) private var layoutDirection
 
     var body: some View {

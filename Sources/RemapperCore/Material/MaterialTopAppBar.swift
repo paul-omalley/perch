@@ -48,18 +48,49 @@ public enum MaterialTopAppBarMetrics {
     /// The rise of the container once content scrolls under it: Material's level 2.
     public static let scrolledElevation: CGFloat = 3
 
-    /// The bar's height when it is fully expanded.
-    public static func expandedHeight(style: MaterialTopAppBarStyle, hasSubtitle: Bool) -> CGFloat {
+    /// The bar's height when it is fully expanded. `step` is the text size: larger text makes the lines taller, so the bar grows to hold them
+    /// (Perch's own rule; the official numbers are the heights at the default step, which this returns exactly).
+    public static func expandedHeight(style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep = .standard) -> CGFloat {
+        let base: CGFloat
         switch style {
-        case .small: return collapsedHeight
-        case .medium: return hasSubtitle ? 136 : 112
-        case .large: return hasSubtitle ? 152 : 120
+        case .small: return collapsedHeight(style: style, hasSubtitle: hasSubtitle, step: step)
+        case .medium: base = hasSubtitle ? 136 : 112
+        case .large: base = hasSubtitle ? 152 : 120
         }
+        // The official height is the icons' bottom edge, the title and subtitle lines and the space under them, plus a few points of the
+        // spec's own. At a larger step every one of those that holds text grows by its line, and the icons' row with the small title.
+        let defaultLines = lineHeights(style: style, hasSubtitle: hasSubtitle, step: .standard)
+        let lines = lineHeights(style: style, hasSubtitle: hasSubtitle, step: step)
+        let spec = base - (iconsBottom + defaultLines + titleBottomPadding(style: style))
+        return iconsBottom(collapsed: collapsedHeight(style: style, hasSubtitle: false, step: step)) + lines + titleBottomPadding(style: style) + spec
+    }
+
+    /// The height of the collapsed bar, and of a small one: 64 at the default text size, taller when the title (and a small bar's subtitle) need it.
+    public static func collapsedHeight(style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep = .standard) -> CGFloat {
+        let title = scaledLine(.titleLarge, step: step)
+        let smallSubtitle = style == .small && hasSubtitle
+        let content = title + (smallSubtitle ? scaledLine(.labelMedium, step: step) : 0)
+        // 64 holds a 28 point title with 36 around it, or a title and a 16 point subtitle with 20 around them.
+        return max(collapsedHeight, content + (smallSubtitle ? 20 : 36))
+    }
+
+    /// Where the 40 point icons end in a collapsed row `height` tall (they are centred in it): 52 in 64.
+    public static func iconsBottom(collapsed height: CGFloat) -> CGFloat { (height + 40) / 2 }
+
+    /// A role's line height at a text size step: the official line height grown by the same ratio as its size.
+    static func scaledLine(_ role: MaterialTypeRole, step: PerchTextStep) -> CGFloat {
+        let style = MaterialTextStyle.style(role)
+        return style.lineHeight * CGFloat(PerchTypeScale.size(base: Double(style.size), step: step) / Double(style.size))
+    }
+
+    /// The expanded title's line and the expanded subtitle's, at a step.
+    private static func lineHeights(style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep) -> CGFloat {
+        scaledLine(titleRole(style: style, expanded: true), step: step) + (hasSubtitle ? scaledLine(subtitleRole(style: style, expanded: true), step: step) : 0)
     }
 
     /// How far a bar collapses: the distance between its expanded and collapsed heights (0 for a small bar, which does not collapse).
-    public static func collapseRange(style: MaterialTopAppBarStyle, hasSubtitle: Bool) -> CGFloat {
-        max(0, expandedHeight(style: style, hasSubtitle: hasSubtitle) - collapsedHeight)
+    public static func collapseRange(style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep = .standard) -> CGFloat {
+        max(0, expandedHeight(style: style, hasSubtitle: hasSubtitle, step: step) - collapsedHeight(style: style, hasSubtitle: false, step: step))
     }
 
     /// The type role of the title: the collapsed one is title large; the expanded one is headline medium (medium) or display small (large).
@@ -99,9 +130,9 @@ public enum MaterialTopAppBarLogic {
     /// How collapsed the bar is for content scrolled `scrollOffset` points (0 at rest, growing as the content moves up), from 0 (fully
     /// expanded) to 1 (fully collapsed). A negative offset (the rubber band) is 0; a small bar has no range, so it is 0 until the content moves and
     /// 1 after (which is what changes its container colour). Not a number is 0.
-    public static func collapsedFraction(scrollOffset: CGFloat, style: MaterialTopAppBarStyle, hasSubtitle: Bool) -> Double {
+    public static func collapsedFraction(scrollOffset: CGFloat, style: MaterialTopAppBarStyle, hasSubtitle: Bool, step: PerchTextStep = .standard) -> Double {
         guard scrollOffset.isFinite, scrollOffset > 0 else { return 0 }
-        let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: hasSubtitle)
+        let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: hasSubtitle, step: step)
         guard range > 0 else { return 1 }
         return min(1, Double(scrollOffset / range))
     }
@@ -113,9 +144,9 @@ public enum MaterialTopAppBarLogic {
     }
 
     /// The bar's height at a displayed fraction.
-    public static func height(style: MaterialTopAppBarStyle, hasSubtitle: Bool, fraction: Double) -> CGFloat {
-        let expanded = MaterialTopAppBarMetrics.expandedHeight(style: style, hasSubtitle: hasSubtitle)
-        let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: hasSubtitle)
+    public static func height(style: MaterialTopAppBarStyle, hasSubtitle: Bool, fraction: Double, step: PerchTextStep = .standard) -> CGFloat {
+        let expanded = MaterialTopAppBarMetrics.expandedHeight(style: style, hasSubtitle: hasSubtitle, step: step)
+        let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: hasSubtitle, step: step)
         return expanded - range * CGFloat(min(1, max(0, fraction)))
     }
 

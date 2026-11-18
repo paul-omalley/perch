@@ -58,7 +58,7 @@ struct MaterialMenu<ID: Hashable & Sendable>: View {
     }
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
@@ -185,7 +185,7 @@ struct MaterialMenuPopup<ID: Hashable & Sendable>: View {
 
     @Environment(\.material) private var material
     @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @FocusState private var focused: Bool
     @State private var highlighted: Int?
     @State private var keyboardDriven = true
@@ -302,7 +302,7 @@ private struct MaterialMenuRowVisual<ID: Hashable & Sendable>: View {
     let state: MaterialControlState
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let colours = MaterialMenuMetrics.itemColours(selected: selected)

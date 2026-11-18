@@ -67,7 +67,7 @@ private struct MaterialIconButtonChromeBody: View {
     let forced: MaterialForcedState?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isFocused) private var isFocused
     @Environment(\.materialFocused) private var materialFocused

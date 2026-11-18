@@ -62,7 +62,7 @@ struct MaterialLinearProgress: View {
     var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @MaterialReduceMotion private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
     private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 
@@ -173,7 +173,7 @@ struct MaterialCircularProgress: View {
     var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @MaterialReduceMotion private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
     private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 
@@ -268,7 +268,7 @@ struct MaterialLoadingIndicator: View {
     var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @MaterialReduceMotion private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
     private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 

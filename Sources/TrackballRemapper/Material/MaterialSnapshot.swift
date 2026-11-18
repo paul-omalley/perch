@@ -21,9 +21,15 @@ enum MaterialSnapshot {
         var width: CGFloat
         var height: CGFloat
         var largestText = false
+        /// The palette style the scheme is made with (the gallery draws both).
+        var style: PaletteStyle = .vivid
+        /// Reduce Motion on: the components draw as they do when the person has asked for no motion.
+        var reduceMotion = false
+        /// 0 means "as tall as the content is" (measured), for the gallery, whose sections have no fixed height.
+        var fitsHeight: Bool { height <= 0 }
 
         var suffix: String {
-            "\(dark ? "dark" : "light")\(contrast == .high ? "-high" : "")-\(Int(width))\(largestText ? "-largetext" : "")"
+            "\(dark ? "dark" : "light")\(contrast == .high ? "-high" : "")\(style == .soft ? "-soft" : "")\(reduceMotion ? "-reducemotion" : "")-\(Int(width))\(largestText ? "-largetext" : "")"
         }
     }
 
@@ -158,6 +164,64 @@ enum MaterialSnapshot {
         return failures == 0 ? 0 : 1
     }
 
+    /// One picture of the components gallery: a section, in a look.
+    struct GalleryShot {
+        let section: MaterialGalleryContent.Section
+        let variant: Variant
+        var fileName: String { "gallery-\(section.rawValue)-\(variant.suffix).png" }
+    }
+
+    /// The pictures of the gallery matrix, in the order they are drawn. Every section is drawn in
+    ///   - light and dark, at standard contrast and with Increase Contrast, at the default text size and the largest (Vivid);
+    ///   - the Soft palette, light and dark, at the default text size and the largest, at standard contrast;
+    ///   - Reduce Motion on, light, standard contrast, default text size.
+    /// Width is the width the gallery lays out at for the text size (`MaterialGalleryContent.layoutWidth`) plus its padding; height is measured.
+    static func galleryMatrix(sections: [MaterialGalleryContent.Section]) -> [GalleryShot] {
+        func width(largest: Bool) -> CGFloat { MaterialGalleryContent.layoutWidth(forTextSize: largest ? .accessibility5 : .large).rounded() + 48 }
+        var shots: [GalleryShot] = []
+        for section in sections {
+            for dark in [false, true] {
+                for contrast in [MaterialContrast.standard, .high] {
+                    for largest in [false, true] {
+                        shots.append(GalleryShot(section: section, variant: Variant(dark: dark, contrast: contrast, width: width(largest: largest), height: 0, largestText: largest)))
+                    }
+                }
+                for largest in [false, true] {
+                    shots.append(GalleryShot(section: section, variant: Variant(dark: dark, width: width(largest: largest), height: 0, largestText: largest, style: .soft)))
+                }
+            }
+            shots.append(GalleryShot(section: section, variant: Variant(dark: false, width: width(largest: false), height: 0, reduceMotion: true)))
+        }
+        return shots
+    }
+
+    /// Draws the components gallery (`MaterialGalleryContent`, one picture per section per look, see `galleryMatrix`) into `folder` and prints each path.
+    /// `only` names the sections to draw (all when empty). Same rules as `run`: nothing starts, nothing is read or written outside `folder`.
+    static func runGallery(into folder: URL, fontFile: URL?, only: [String]) -> Int32 {
+        Log.writesToFile = false
+        InterfaceFontStore.forced = .system
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        MaterialFonts.register(from: fontFile)
+        if let fonts = fontFile?.deletingLastPathComponent(), let files = try? FileManager.default.contentsOfDirectory(at: fonts, includingPropertiesForKeys: nil) {
+            registerFaces(in: files)
+        }
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+            print("cannot make \(folder.path): \(error.localizedDescription)")
+            return 1
+        }
+        let sections = MaterialGalleryContent.Section.allCases.filter { only.isEmpty || only.contains($0.rawValue) }
+        if sections.isEmpty { print("no section is called any of: \(only.joined(separator: ", ")); the sections are \(MaterialGalleryContent.Section.allCases.map(\.rawValue).joined(separator: ", "))"); return 1 }
+        var failures = 0
+        for shot in galleryMatrix(sections: sections) {
+            let url = folder.appendingPathComponent(shot.fileName)
+            let view = MaterialGalleryContent(section: shot.section, seed: .perchGreen).padding(24)
+            if write(view, variant: shot.variant, to: url) { print(url.path) } else { failures += 1 }
+        }
+        if !MaterialFonts.isAvailable { print("note: Roboto Flex was not loaded, so the pictures are in San Francisco") }
+        return failures == 0 ? 0 : 1
+    }
+
     /// Registers the bundled faces (.ttf and .otf) among `files`, for this process only. Roboto Flex is left to `MaterialFonts.register`.
     private static func registerFaces(in files: [URL]) {
         for url in files where InterfaceFontResolution.bundledFontExtensions.contains(url.pathExtension)
@@ -238,23 +302,32 @@ enum MaterialSnapshot {
 
     /// Draws `view` in the variant and writes it as a PNG. Returns whether it was written.
     static func write(_ view: some View, variant: Variant, sheet: Bool = false, to url: URL) -> Bool {
-        let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: variant.dark, increaseContrast: variant.contrast == .high)
-        let root = view
-            .frame(width: variant.width, height: variant.height)
+        let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: variant.dark, increaseContrast: variant.contrast == .high, style: variant.style)
+        let sized = variant.fitsHeight ? AnyView(view.frame(width: variant.width, alignment: .topLeading).fixedSize(horizontal: false, vertical: true))
+                                       : AnyView(view.frame(width: variant.width, height: variant.height))
+        let root = sized
             .environment(\.colorScheme, variant.dark ? .dark : .light)
             .environment(\._colorSchemeContrast, variant.contrast == .standard ? .standard : .increased)
+            .environment(\.materialReduceMotionOverride, variant.reduceMotion ? true : nil)
             .dynamicTypeSize(variant.largestText ? .accessibility5 : .large)
             .perchWindowRoot(scheme: scheme, fillsSurface: !sheet)
         let host = NSHostingView(rootView: root)
-        host.frame = NSRect(x: 0, y: 0, width: variant.width, height: variant.height)
+        var height = variant.height
+        host.frame = NSRect(x: 0, y: 0, width: variant.width, height: variant.fitsHeight ? 200 : height)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: appearanceName(dark: variant.dark, high: variant.contrast == .high))
         window.contentView = host
         // Let SwiftUI lay the page out and draw it; a few turns of the run loop settle anything that measures itself first.
-        for _ in 0..<6 {
+        for pass in 0..<6 {
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            if variant.fitsHeight, pass == 1 {
+                // The content's own height at this width: the window grows to it, and the rest of the passes lay it out there.
+                height = ceil(host.fittingSize.height)
+                host.frame = NSRect(x: 0, y: 0, width: variant.width, height: height)
+                window.setContentSize(host.frame.size)
+            }
         }
         defer { window.contentView = nil; window.close() }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }

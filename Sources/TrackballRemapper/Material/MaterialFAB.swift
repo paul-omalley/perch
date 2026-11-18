@@ -24,7 +24,7 @@ struct MaterialFAB: View {
     }
 
     @Environment(\.isEnabled) private var enabled
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         Button(action: action) {
@@ -67,7 +67,7 @@ private struct MaterialFABChromeBody: View {
     let forced: MaterialForcedState?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.isFocused) private var isFocused
     @Environment(\.materialFocused) private var materialFocused
     @Environment(\.materialFocusReport) private var focusReport

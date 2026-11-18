@@ -78,8 +78,8 @@ private struct MaterialChipVisual: View {
     let state: MaterialControlState
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
 

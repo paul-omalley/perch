@@ -104,6 +104,8 @@ enum NavScreen: Hashable {
     case device(DeviceKind)
     case presenting(PresentingPage)
     case effects, pointer, wheel, macros, backup, keystrokes, automation, keyTester, typingTest, perchSettings
+    /// The hidden components gallery (PERCH_GALLERY=1 or Command-Option-Shift-G): in no menu or list.
+    case gallery
 
     /// What a back button that leads here says.
     var title: String {
@@ -122,6 +124,7 @@ enum NavScreen: Hashable {
         case .keyTester: return "Key Tester"
         case .typingTest: return "Typing Test"
         case .perchSettings: return "Perch Settings"
+        case .gallery: return "Components gallery"
         }
     }
 }
@@ -148,6 +151,8 @@ final class SettingsNavigation: ObservableObject {
     static var initialWheel = false
     static var initialAutomation = false
     static var initialEffects = false
+    /// The hidden components gallery: opened at once by PERCH_GALLERY=1 (and by the screenshot code).
+    static var initialGallery = ProcessInfo.processInfo.environment["PERCH_GALLERY"] == "1"
 
     /// The window that is showing this navigation, so the menu commands (Back, Go to Home, the hubs) can reach it.
     nonisolated(unsafe) static weak var current: SettingsNavigation?
@@ -160,7 +165,7 @@ final class SettingsNavigation: ObservableObject {
     /// The page each device was on, so coming back to a device (Back from a shared page opened from its Effects page) returns to the same page.
     private var lastPages: [DeviceKind: SettingsPage] = [:]
     /// Perch's own settings (permissions, appearance, startup), opened from Home.
-    @Published var showingGeneral = SettingsNavigation.initialGeneral
+    @Published var showingGeneral = SettingsNavigation.initialGeneral || SettingsNavigation.initialGallery
     /// Backup & Sync, opened from Home. It sits inside the "general" area, so the sidebar stays folded away.
     @Published var showingBackup = SettingsNavigation.initialBackup
     /// Macros, opened from Home. Like Backup & Sync, it belongs to Perch as a whole rather than to one device.
@@ -178,6 +183,8 @@ final class SettingsNavigation: ObservableObject {
     /// The key tester (any keyboard, through macOS) and the typing test, opened from Shared settings.
     @Published var showingKeyTester = SettingsNavigation.initialKeyTester
     @Published var showingTypingTest = SettingsNavigation.initialTypingTest
+    /// The hidden components gallery (see `NavScreen.gallery`).
+    @Published var showingGallery = SettingsNavigation.initialGallery
     /// Keep Awake, Desktop (Hide Desktop and Focus Dim) or Mirror, opened from Home.
     @Published var presentingPage: PresentingPage? = SettingsNavigation.initialPresenting
     @Published var selected = Trigger(.hidBit, 3)
@@ -192,6 +199,7 @@ final class SettingsNavigation: ObservableObject {
 
     /// The screen showing now.
     var screen: NavScreen {
+        if showingGallery { return .gallery }
         if let presentingPage { return .presenting(presentingPage) }
         if showingKeyTester { return .keyTester }
         if showingTypingTest { return .typingTest }
@@ -236,9 +244,10 @@ final class SettingsNavigation: ObservableObject {
     }
 
     /// Perch-wide pages (Effects, Pointer & Scrolling, Macros, Backup & Sync) sit in the general area; one is showing at a time.
-    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false) {
+    private func openGeneralPage(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false, gallery: Bool = false) {
         move {
             device = nil
+            showingGallery = gallery
             showingAutomation = automation
             showingKeyTester = keyTester
             showingTypingTest = typingTest
@@ -262,6 +271,8 @@ final class SettingsNavigation: ObservableObject {
     func openAutomation() { openGeneralPage(automation: true) }
     func openKeyTester() { openGeneralPage(keyTester: true) }
     func openTypingTest() { openGeneralPage(typingTest: true) }
+    /// The hidden components gallery.
+    func openGallery() { openGeneralPage(gallery: true) }
     func openPresenting(_ page: PresentingPage) { openGeneralPage(presenting: page) }
     /// Perch's own settings (permissions, appearance, startup).
     func openPerchSettings() { openGeneralPage() }
@@ -309,6 +320,7 @@ final class SettingsNavigation: ObservableObject {
         showingAutomation = false
         showingKeyTester = false
         showingTypingTest = false
+        showingGallery = false
         presentingPage = nil
         showingGeneral = false
     }
@@ -339,11 +351,13 @@ final class SettingsNavigation: ObservableObject {
         case .keyTester: openGeneralPageUnrecorded(keyTester: true)
         case .typingTest: openGeneralPageUnrecorded(typingTest: true)
         case .perchSettings: openGeneralPageUnrecorded()
+        case .gallery: openGeneralPageUnrecorded(gallery: true)
         }
     }
 
-    private func openGeneralPageUnrecorded(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false) {
+    private func openGeneralPageUnrecorded(presenting: PresentingPage? = nil, effects: Bool = false, pointer: Bool = false, wheel: Bool = false, macros: Bool = false, backup: Bool = false, keystrokes: Bool = false, automation: Bool = false, keyTester: Bool = false, typingTest: Bool = false, gallery: Bool = false) {
         device = nil
+        showingGallery = gallery
         showingAutomation = automation
         showingKeyTester = keyTester
         showingTypingTest = typingTest
@@ -477,10 +491,14 @@ struct SettingsContentRoot: View {
         .perchAnimation(PerchMotion.state, value: nav.paletteOpen)
         .task { if let anchor = HomeDemo.jumpAnchor { SearchFocus.shared.jump(to: anchor) } }      // a picture of a search result arriving (PERCH_DEMO_JUMP)
         .toastHost()
+        // The hidden way to the components gallery. A button that is never seen, never focused and never read out: only its shortcut is live.
+        .background { MaterialGalleryShortcut { nav.openGallery() } }
     }
 
     @ViewBuilder private var content: some View {
-        if let page = nav.presentingPage {
+        if nav.showingGallery {
+            MaterialGalleryPage(nav: nav)
+        } else if let page = nav.presentingPage {
             switch page {
             case .keepAwake: KeepAwakePage(store: store, nav: nav)
             case .desktop: DesktopPage(store: store, nav: nav)
@@ -1049,6 +1067,15 @@ private struct GeneralTab: View {
                 Text("Colour")
             } footer: {
                 Text("The colour Perch's windows are built from. System accent follows the accent colour in System Settings; the others stay the same whatever the Mac uses.")
+            }
+
+            Section {
+                PaletteStylePicker()
+                    .searchAnchor("settings.palette")
+            } header: {
+                Text("Palette style")
+            } footer: {
+                Text("Vivid keeps the colour at full strength. Soft is calmer, with a gentler accent and softer greys. It changes straight away, and works with every colour above.")
             }
 
             Section {

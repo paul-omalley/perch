@@ -19,6 +19,9 @@ struct MaterialButtonGallery: View {
     }
 
     let page: Page
+    /// Drawn inside the components gallery page (no scroll view of its own, sized by its content).
+    var embedded = false
+    @Environment(\.galleryScale) private var galleryScale
 
     private struct Cell { let name: String; let forced: MaterialForcedState?; let disabled: Bool }
     private static let cells: [Cell] = [
@@ -36,18 +39,24 @@ struct MaterialButtonGallery: View {
     @State private var none: Set<Int> = []
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                switch page {
-                case .states: states
-                case .sizes: sizes
-                case .toggles: toggles
-                case .iconsAndFAB: iconsAndFAB
-                }
-            }
-            .padding(24)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        if embedded {
+            content
+        } else {
+            ScrollView { content }
         }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 22) {
+            switch page {
+            case .states: states
+            case .sizes: sizes
+            case .toggles: toggles
+            case .iconsAndFAB: iconsAndFAB
+            }
+        }
+        .padding(embedded ? 0 : 24)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func title(_ text: String) -> some View {
@@ -55,7 +64,7 @@ struct MaterialButtonGallery: View {
     }
 
     private func rowLabel(_ text: String) -> some View {
-        Text(text).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 66, alignment: .leading)
+        Text(text).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 66 * galleryScale, alignment: .leading)
     }
 
     // MARK: States
@@ -82,7 +91,7 @@ struct MaterialButtonGallery: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 14) {
                 rowLabel("")
-                ForEach(MaterialButtonStyle.allCases, id: \.self) { Text("\($0)".capitalized).perchFont(.caption).frame(width: 150, alignment: .leading) }
+                ForEach(MaterialButtonStyle.allCases, id: \.self) { Text("\($0)".capitalized).perchFont(.caption).frame(width: 150 * galleryScale, alignment: .leading) }
             }
             ForEach(Self.cells, id: \.name) { cell in
                 HStack(spacing: 14) {
@@ -91,7 +100,7 @@ struct MaterialButtonGallery: View {
                         MaterialButton(title: "Save", systemImage: "square.and.arrow.down", style: style, size: size, shape: shape,
                                        forcedState: cell.forced) {}
                             .disabled(cell.disabled)
-                            .frame(width: 150, alignment: .leading)
+                            .frame(width: 150 * galleryScale, alignment: .leading)
                     }
                 }
             }
@@ -124,7 +133,7 @@ struct MaterialButtonGallery: View {
                 MaterialButton(title: "Delete all of the saved workspaces and start again", systemImage: "trash", style: .tonal, size: .medium) {}
                 MaterialButton(title: "Bringen Sie alle gespeicherten Arbeitsbereiche zurück", style: .outlined, size: .large) {}
             }
-            .frame(width: 300, alignment: .leading)
+            .frame(width: 300 * galleryScale, alignment: .leading)
         }
         title("Destructive")
         HStack(spacing: 14) {

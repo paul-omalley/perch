@@ -41,9 +41,14 @@ struct MaterialTextField: View {
     @State private var floatedLabelWidth: CGFloat = 0
     @Environment(\.isEnabled) private var enabled
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// How much the text is scaled by the window's text size. The field grows by the same amount (its height, and where the label sits), so a
+    /// larger label and value never meet; at the default size every number below is Material's own.
+    private var textScale: CGFloat { CGFloat(PerchTypeScale.multiplier(for: PerchTextStep(textSize))) }
 
     var body: some View {
         let focused = forcedState?.focused ?? (isFocused && enabled)
@@ -72,15 +77,15 @@ struct MaterialTextField: View {
     // MARK: Container
 
     private func container(colours: MaterialTextFieldLogic.Colours, floats: Bool) -> some View {
-        let height = MaterialTextFieldMetrics.height
+        let height = MaterialTextFieldMetrics.height * textScale
         let side = MaterialTextFieldMetrics.sideSpace
-        let topCorner = MaterialTextFieldMetrics.corner.radius(forHeight: height)
+        let topCorner = MaterialTextFieldMetrics.corner.radius(forHeight: MaterialTextFieldMetrics.height)
         let outlined = style == .outlined
         let labelFont = interfaceFont.materialFont(MaterialTextFieldMetrics.restingLabelRole)
-        let lineHeight = MaterialTextStyle.style(MaterialTextFieldMetrics.restingLabelRole).lineHeight
+        let lineHeight = MaterialTextStyle.style(MaterialTextFieldMetrics.restingLabelRole).lineHeight * textScale
         // Where the label's top sits: resting, in the middle; floated, near the top of a filled field or on the outline of an outlined one.
         let restingTop = (height - lineHeight) / 2
-        let floatedTop: CGFloat = outlined ? -lineHeight / 2 : 6
+        let floatedTop: CGFloat = outlined ? -lineHeight / 2 : 6 * textScale
         let hasLeading = leadingSystemImage != nil
         let leadingInset = hasLeading ? MaterialTextFieldMetrics.iconSize + 16 : 0
 
@@ -108,7 +113,7 @@ struct MaterialTextField: View {
                     .focusEffectDisabled()
                     .accessibilityLabel(label)
                     .accessibilityHint(MaterialTextFieldLogic.accessibilityHint(supporting: supporting, error: error, isEnabled: enabled) ?? "")
-                    .padding(.top, outlined ? 0 : 20)
+                    .padding(.top, outlined ? 0 : 20 * textScale)
                 if let trailingSystemImage {
                     Image(systemName: trailingSystemImage).font(.system(size: 20)).foregroundStyle(material.color(colours.icon))
                         .frame(width: MaterialTextFieldMetrics.iconSize, height: MaterialTextFieldMetrics.iconSize)
@@ -161,7 +166,7 @@ struct MaterialTextField: View {
             .strokeBorder(material.color(colours.indicator), lineWidth: colours.indicatorWidth)
             .mask {
                 Rectangle().overlay(alignment: .topLeading) {
-                    Rectangle().frame(width: gap, height: 12).offset(x: side + leadingInset - 4, y: -6).blendMode(.destinationOut)
+                    Rectangle().frame(width: gap, height: 12 * textScale).offset(x: side + leadingInset - 4, y: -6 * textScale).blendMode(.destinationOut)
                 }
                 .compositingGroup()
             }

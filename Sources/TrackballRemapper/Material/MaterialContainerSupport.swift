@@ -95,7 +95,7 @@ private struct MaterialModalPresenter<Layer: View>: ViewModifier {
     let layer: () -> Layer
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @State private var viewBox = MaterialViewBox()
     @State private var focusReturn = MaterialFocusReturn()
 

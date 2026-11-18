@@ -39,7 +39,7 @@ struct MaterialStepper: View {
     @FocusState private var isFocused: Bool
     @Environment(\.isEnabled) private var enabled
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let current = MaterialStepperLogic.clamped(value, in: range, step: step)

@@ -113,15 +113,19 @@ enum MaterialFonts {
 extension InterfaceFont {
     /// The font for a Material type role in this typeface. The role sets size and weight; the typeface is this one. A `weight`
     /// overrides the role's own (a numeric weight: 400 regular, 500 medium, 700 bold). Sizes are never below 12 points.
-    func materialFont(_ role: MaterialTypeRole, emphasised: Bool = false, weight: Int? = nil) -> Font {
+    ///
+    /// `step` is the text size the view is asked to show: the size is scaled by `PerchTypeScale` (bounded, never below 12 points). The default,
+    /// `.standard`, is the role's own size. This is the one place every Material and `perchFont` text size passes through.
+    func materialFont(_ role: MaterialTypeRole, emphasised: Bool = false, weight: Int? = nil, step: PerchTextStep = .standard) -> Font {
         let style = MaterialTextStyle.style(role, emphasised: emphasised)
-        return font(size: style.size, weight: weight ?? style.weight)
+        return font(size: style.size, weight: weight ?? style.weight, step: step)
     }
 
-    /// A font at a size and a numeric weight in this typeface.
-    func font(size: CGFloat, weight: Int) -> Font {
-        MaterialFonts.cachedFont(MaterialFontKey(face: face, size: Double(size), weight: weight)) {
-            buildFont(size: size, weight: weight)
+    /// A font at a size and a numeric weight in this typeface, at a text size step (scaled by `PerchTypeScale`).
+    func font(size: CGFloat, weight: Int, step: PerchTextStep = .standard) -> Font {
+        let scaled = CGFloat(PerchTypeScale.size(base: Double(size), step: step))
+        return MaterialFonts.cachedFont(MaterialFontKey(face: face, size: Double(scaled), weight: weight)) {
+            buildFont(size: scaled, weight: weight)
         }
     }
 

@@ -81,9 +81,9 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
     /// A text style in this typeface. The style maps to a Material role (largeTitle is headlineMedium, body is bodyMedium and so on:
     /// `MaterialTypeMapping`), which sets the size and weight; a `weight` overrides the role's weight. Variable fonts open at their
     /// lightest weight, so a weight is always set explicitly.
-    func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font {
+    func font(_ style: Font.TextStyle, weight: Font.Weight? = nil, step: PerchTextStep = .standard) -> Font {
         let entry = MaterialTypeMapping.role(forTextStyleNamed: Self.name(of: style))
-        return materialFont(entry.role, emphasised: entry.emphasised, weight: weight.map(Self.numericWeight))
+        return materialFont(entry.role, emphasised: entry.emphasised, weight: weight.map(Self.numericWeight), step: step)
     }
 
     /// A sample line for the picker, drawn in this typeface.
@@ -147,17 +147,80 @@ extension EnvironmentValues {
 /// them all when the choice changes.
 struct InterfaceFontRoot: ViewModifier {
     @ObservedObject private var store = InterfaceFontStore.shared
+    @Environment(\.dynamicTypeSize) private var textSize
 
     func body(content: Content) -> some View {
         content
             .environment(\.interfaceFont, store.selected)
-            .font(store.selected.font(.body))
+            .font(store.selected.font(.body, step: PerchTextStep(textSize)))
+    }
+}
+
+/// The chosen typeface at the text size the view is asked to show (SwiftUI's `dynamicTypeSize`). Every Perch view that draws text declares
+/// `@PerchTypeface private var interfaceFont` instead of reading the environment, so a view redraws on its own when the typeface or the
+/// text size changes, and every font it asks for is scaled by `PerchTypeScale`: one path, so every page follows together.
+@propertyWrapper
+struct PerchTypeface: DynamicProperty {
+    @Environment(\.interfaceFont) private var face
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var wrappedValue: ScaledInterfaceFont { ScaledInterfaceFont(face: face, step: PerchTextStep(textSize)) }
+}
+
+/// A typeface and a text size step: the fonts it makes are the typeface's, at sizes `PerchTypeScale` scales for the step.
+struct ScaledInterfaceFont {
+    let face: InterfaceFont
+    let step: PerchTextStep
+
+    func font(_ style: Font.TextStyle, weight: Font.Weight? = nil) -> Font { face.font(style, weight: weight, step: step) }
+
+    func materialFont(_ role: MaterialTypeRole, emphasised: Bool = false, weight: Int? = nil) -> Font {
+        face.materialFont(role, emphasised: emphasised, weight: weight, step: step)
+    }
+}
+
+extension PerchTextStep {
+    /// The step for the size SwiftUI reports. A size this build does not know (a later macOS adding one) is treated as the largest known.
+    init(_ size: DynamicTypeSize) {
+        switch size {
+        case .xSmall: self = .xSmall
+        case .small: self = .small
+        case .medium: self = .medium
+        case .large: self = .large
+        case .xLarge: self = .xLarge
+        case .xxLarge: self = .xxLarge
+        case .xxxLarge: self = .xxxLarge
+        case .accessibility1: self = .accessibility1
+        case .accessibility2: self = .accessibility2
+        case .accessibility3: self = .accessibility3
+        case .accessibility4: self = .accessibility4
+        case .accessibility5: self = .accessibility5
+        @unknown default: self = .accessibility5
+        }
+    }
+
+    /// SwiftUI's name for this step, for pictures that set the text size.
+    var dynamicTypeSize: DynamicTypeSize {
+        switch self {
+        case .xSmall: return .xSmall
+        case .small: return .small
+        case .medium: return .medium
+        case .large: return .large
+        case .xLarge: return .xLarge
+        case .xxLarge: return .xxLarge
+        case .xxxLarge: return .xxxLarge
+        case .accessibility1: return .accessibility1
+        case .accessibility2: return .accessibility2
+        case .accessibility3: return .accessibility3
+        case .accessibility4: return .accessibility4
+        case .accessibility5: return .accessibility5
+        }
     }
 }
 
 /// `.perchFont(.caption, .medium)`: a text style in the chosen typeface.
 private struct PerchFontModifier: ViewModifier {
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     let style: Font.TextStyle
     let weight: Font.Weight?
 

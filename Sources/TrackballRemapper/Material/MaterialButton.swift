@@ -117,7 +117,7 @@ struct MaterialButtonLabel: View {
     let title: String
     var systemImage: String?
     let size: MaterialButtonSize
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let iconSize = MaterialButtonMetrics.iconSize(for: size)
@@ -170,7 +170,7 @@ private struct MaterialButtonChromeBody: View {
     let connected: (index: Int, count: Int)?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.isFocused) private var isFocused

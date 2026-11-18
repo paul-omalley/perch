@@ -470,7 +470,7 @@ import Testing
     @Test func reduceMotionIsHonouredByEveryAnimatedShape() throws {
         for name in ["MaterialButton.swift", "MaterialIconButton.swift"] {
             let text = try source(name)
-            #expect(text.contains("accessibilityReduceMotion") && text.contains("reduceMotion ? nil : PerchMotion.morph"), "\(name)")
+            #expect(text.contains("MaterialReduceMotion") && text.contains("reduceMotion ? nil : PerchMotion.morph"), "\(name)")
         }
     }
 }

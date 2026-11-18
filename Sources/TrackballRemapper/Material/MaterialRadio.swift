@@ -111,8 +111,8 @@ private struct MaterialRadioRow: View {
     let control: MaterialControlState
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let colours = MaterialRadioMetrics.colours(selected: selected, interaction: control.interaction, disabled: control.disabled)

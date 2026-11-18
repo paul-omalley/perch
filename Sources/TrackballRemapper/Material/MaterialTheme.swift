@@ -4,7 +4,7 @@ import RemapperCore
 import SwiftUI
 
 /// The Material colour scheme the app draws with, kept current as the things it depends on change: the colour seed
-/// setting, the light or dark look of the app (the system's, or the one Perch's own Appearance setting forces), the
+/// setting, the palette style (Vivid or Soft), the light or dark look of the app (the system's, or the one Perch's own Appearance setting forces), the
 /// Mac's accent colour, and Increase Contrast. `scheme` is the answer; views read it from the environment
 /// (`@Environment(\.material)`) once a window installs the theme with `.materialTheme(_:)`.
 ///
@@ -33,23 +33,29 @@ final class MaterialTheme: ObservableObject {
     private var systemAccent: DesignColour?
     private var dark: Bool
     private var increaseContrast: Bool
-    private let variant: MaterialVariant
+    private var style: PaletteStyle
     private var cancellables = Set<AnyCancellable>()
     private var distributedObservers: [NSObjectProtocol] = []
 
-    init(seedStore: ColourSeedStore? = nil, variant: MaterialVariant = .vivid) {
+    init(seedStore: ColourSeedStore? = nil, styleStore: PaletteStyleStore? = nil) {
         let seedStore = seedStore ?? ColourSeedStore.shared
+        let styleStore = styleStore ?? PaletteStyleStore.shared
         let app = NSApplication.shared
-        self.variant = variant
+        style = styleStore.selected
         seed = seedStore.selected
         systemAccent = Self.currentAccent(in: app.effectiveAppearance)
         dark = Self.isDark(app.effectiveAppearance)
         increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        scheme = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, variant: variant)
+        scheme = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, style: style)
 
         // `@Published` tells its subscribers before it stores the new value, so each sink uses the value it is handed.
         seedStore.$selected.dropFirst().removeDuplicates().sink { [weak self] new in
             MainActor.assumeIsolated { self?.seed = new; self?.refresh() }
+        }.store(in: &cancellables)
+
+        // The palette style changes the whole scheme at once, with no restart: every window reads the scheme from the environment.
+        styleStore.$selected.dropFirst().removeDuplicates().sink { [weak self] new in
+            MainActor.assumeIsolated { self?.style = new; self?.refresh() }
         }.store(in: &cancellables)
 
         // The effective appearance changes with the system's light and dark switch and with Perch's own Appearance setting.
@@ -86,7 +92,7 @@ final class MaterialTheme: ObservableObject {
     }
 
     private func refresh() {
-        let next = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, variant: variant)
+        let next = MaterialScheme.make(seed: seed, systemAccent: systemAccent, dark: dark, increaseContrast: increaseContrast, style: style)
         if next != scheme { scheme = next }
     }
 

@@ -104,7 +104,7 @@ private struct NavigationBadgeValue: ViewModifier {
 struct MaterialNavigationBadge: View {
     let badge: NavigationBadge
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         if let text = badge.text {
@@ -113,6 +113,7 @@ struct MaterialNavigationBadge: View {
                 .foregroundStyle(material.color(MaterialNavigationMetrics.badgeLabel))
                 .padding(.horizontal, 4)
                 .frame(minWidth: MaterialNavigationMetrics.largeBadgeSize, minHeight: MaterialNavigationMetrics.largeBadgeSize)
+                .fixedSize()      // a count is never cut to "9...", whatever the text size
                 .background(Capsule().fill(material.color(MaterialNavigationMetrics.badgeContainer)))
                 .accessibilityHidden(true)
         } else if badge.isVisible {
@@ -136,19 +137,23 @@ struct MaterialNavigationRail<ID: Hashable & Sendable, Header: View>: View {
     }
 
     @Environment(\.material) private var material
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        let scale = PerchTypeScale.multiplier(for: PerchTextStep(textSize))
+        let width = MaterialNavigationMetrics.railWidth(textScale: scale)
+        let itemHeight = MaterialNavigationMetrics.railItemHeight(textScale: scale)
         VStack(spacing: 0) {
             header.padding(.bottom, 16)
             MaterialNavigationList(items: items, selection: $selection, label: label, spacing: MaterialNavigationMetrics.railItemGap, forcedStates: forcedStates,
-                                   minimumHit: CGSize(width: MaterialNavigationMetrics.railWidth, height: MaterialNavigationMetrics.railItemHeight),
+                                   minimumHit: CGSize(width: width, height: itemHeight),
                                    sectionHeader: nil) { item, selected, state in
-                MaterialRailItem(item: item, selected: selected, state: state)
+                MaterialRailItem(item: item, selected: selected, state: state, width: width, height: itemHeight)
             }
             Spacer(minLength: 0)
         }
         .padding(.top, MaterialNavigationMetrics.railTopSpace)
-        .frame(width: MaterialNavigationMetrics.railWidth)
+        .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(material.color(MaterialNavigationMetrics.containerRole))
     }
@@ -171,15 +176,18 @@ private struct MaterialRailItem<ID: Hashable & Sendable>: View {
     let item: NavigationItem<ID>
     let selected: Bool
     let state: MaterialControlState
+    /// The rail's width and an item's height at the current text size (see `MaterialNavigationMetrics.railWidth(textScale:)`).
+    let width: CGFloat
+    let height: CGFloat
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let colours = MaterialNavigationMetrics.railColours(selected: selected, interaction: state.interaction)
         let dim = MaterialNavigationMetrics.disabledPaint
-        let width = MaterialNavigationMetrics.railIndicatorWidth, height = MaterialNavigationMetrics.railIndicatorHeight
+        let indicatorWidth = MaterialNavigationMetrics.railIndicatorWidth, indicatorHeight = MaterialNavigationMetrics.railIndicatorHeight
         VStack(spacing: MaterialNavigationMetrics.railIconLabelSpace) {
             ZStack {
                 // The pill: the chosen item's indicator, and the state layer (which is drawn over the pill's shape for every item).
@@ -196,18 +204,18 @@ private struct MaterialRailItem<ID: Hashable & Sendable>: View {
                         .offset(x: badge.text == nil ? 10 : 14, y: badge.text == nil ? -9 : -10)
                 }
                 if state.focused {
-                    MaterialFocusRing(shape: RoundedRectangle(cornerRadius: height / 2 + MaterialControlMetrics.ringPad, style: .circular))
+                    MaterialFocusRing(shape: RoundedRectangle(cornerRadius: indicatorHeight / 2 + MaterialControlMetrics.ringPad, style: .circular))
                 }
             }
-            .frame(width: width, height: height)
+            .frame(width: indicatorWidth, height: indicatorHeight)
             Text(item.title)
                 .font(interfaceFont.materialFont(MaterialNavigationMetrics.railLabelRole, emphasised: selected))
                 .foregroundStyle(state.disabled ? material.color(dim) : material.color(colours.label))
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
-                .frame(maxWidth: MaterialNavigationMetrics.railWidth - 8)
+                .frame(maxWidth: width - 8)
         }
-        .frame(width: MaterialNavigationMetrics.railWidth, height: MaterialNavigationMetrics.railItemHeight)
+        .frame(width: width, height: height)
         .animation(reduceMotion ? PerchMotion.reducedFade : PerchMotion.animation(.fastSpatial), value: selected)
         .materialEffects(.fastEffects, value: state.interaction)
     }

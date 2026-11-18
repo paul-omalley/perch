@@ -133,11 +133,11 @@ enum MaterialAccessibilityCheck {
     }
 
     /// Every element under `root`, depth first, to a depth of 10 and at most 400 elements (so a surprise cannot make it loop).
-    static func walk(_ root: NSObject) -> [Node] {
+    static func walk(_ root: NSObject, limit: Int = 400) -> [Node] {
         var out: [Node] = []
         var seen = 0
         func visit(_ e: NSObject, _ depth: Int) {
-            guard depth <= 10, seen < 400 else { return }
+            guard depth <= 10, seen < limit else { return }
             seen += 1
             for child in children(e) {
                 out.append(describe(child))
@@ -152,7 +152,7 @@ enum MaterialAccessibilityCheck {
 
     /// How many Tab stops a view has: the key view loop is walked with `selectNextKeyView` (the call Tab makes) until it comes back to
     /// where it started, counting distinct focus targets. Offscreen the window is not key, but SwiftUI still moves its focus proxy.
-    private static func tabStops<V: View>(_ view: V) -> Int {
+    static func tabStops<V: View>(_ view: V) -> Int {
         let host = NSHostingView(rootView: view.padding(20).perchWindowRoot(scheme: MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)))
         host.frame = NSRect(x: 0, y: 0, width: 420, height: 200)
         let window = KeyCapableWindow(contentRect: NSRect(x: -20000, y: -20000, width: 420, height: 200), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -501,6 +501,7 @@ enum MaterialAccessibilityCheck {
         keyboardChecks(check: check)
         motionChecks(check: check)
         failures += MaterialContainerAccessibilityCheck.run()
+        failures += MaterialGalleryAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

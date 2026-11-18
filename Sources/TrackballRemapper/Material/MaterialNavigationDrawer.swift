@@ -31,7 +31,7 @@ struct MaterialNavigationDrawer<ID: Hashable & Sendable>: View {
     }
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let drawerWidth = max(MaterialNavigationMetrics.drawerMinimumWidth, width)
@@ -64,7 +64,7 @@ struct MaterialNavigationDrawer<ID: Hashable & Sendable>: View {
                     .font(interfaceFont.materialFont(MaterialNavigationMetrics.drawerHeadlineRole))
                     .foregroundStyle(material.color(MaterialNavigationMetrics.headlineRole))
                     .padding(.leading, MaterialNavigationMetrics.drawerLeadingSpace)
-                    .frame(height: MaterialNavigationMetrics.drawerHeadlineHeight, alignment: .leading)
+                    .frame(minHeight: MaterialNavigationMetrics.drawerHeadlineHeight, alignment: .leading)
                     .accessibilityAddTraits(.isHeader)
             }
         }
@@ -80,8 +80,8 @@ private struct MaterialDrawerItem<ID: Hashable & Sendable>: View {
     let width: CGFloat
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let colours = MaterialNavigationMetrics.drawerColours(selected: selected, interaction: state.interaction)
@@ -95,13 +95,16 @@ private struct MaterialDrawerItem<ID: Hashable & Sendable>: View {
             Text(item.title)
                 .font(interfaceFont.materialFont(MaterialNavigationMetrics.drawerLabelRole))
                 .foregroundStyle(state.disabled ? material.color(dim) : material.color(colours.label))
-                .lineLimit(1)
+                .lineLimit(2)      // a long label wraps to a second line before it is cut; the row grows to hold it
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if let badge = item.badge, badge.isVisible { MaterialNavigationBadge(badge: badge) }
         }
         .padding(.leading, MaterialNavigationMetrics.drawerLeadingSpace)
         .padding(.trailing, MaterialNavigationMetrics.drawerTrailingSpace)
-        .frame(width: width, height: MaterialNavigationMetrics.drawerItemHeight)
+        .padding(.vertical, 6)
+        .frame(width: width, alignment: .leading)
+        .frame(minHeight: MaterialNavigationMetrics.drawerItemHeight)
         .background {
             shape.fill(material.color(.secondaryContainer)).opacity(selected ? 1 : 0)
             shape.fill(material.color(colours.layer)).opacity(state.layerOpacity)

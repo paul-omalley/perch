@@ -51,7 +51,7 @@ struct MaterialCheckboxVisual: View {
     let control: MaterialControlState
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let colours = MaterialCheckboxMetrics.colours(state: check, interaction: control.interaction, disabled: control.disabled, error: isError)

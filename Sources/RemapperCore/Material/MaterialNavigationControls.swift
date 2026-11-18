@@ -202,6 +202,13 @@ public enum MaterialNavigationMetrics {
     public static let largeBadgeSize: CGFloat = 16
     public static let largeBadgeRole: MaterialTypeRole = .labelSmall
 
+    /// How much wider the rail is with larger text, and how much taller each item: Perch's own rule, so a label at a large text size is not cut to
+    /// a few letters or run into the item below. The width takes 60 percent of the text's growth (a rail that grew with the text would take the
+    /// window), the item height takes the growth of its one label line (16 points at the default). `textScale` is `PerchTypeScale.multiplier`;
+    /// at 1 both are the official numbers.
+    public static func railWidth(textScale: Double) -> CGFloat { railWidth * CGFloat(1 + (max(textScale, 1) - 1) * 0.6) }
+    public static func railItemHeight(textScale: Double) -> CGFloat { railItemHeight + 16 * CGFloat(max(textScale, 1) - 1) }
+
     /// The drawer's width for the room it has: the official 360, no less than 240, and no more than `available`.
     public static func drawerWidth(available: CGFloat) -> CGFloat { max(min(drawerWidth, available), min(drawerMinimumWidth, available)) }
 

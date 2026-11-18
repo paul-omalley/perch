@@ -56,6 +56,63 @@ final class ColourSeedStore: ObservableObject {
     }
 }
 
+/// How much colour the Material look carries: Vivid or Soft. A preference of this Mac, kept in the app's defaults. While it is the default (Vivid)
+/// nothing is stored, so a Mac that never chose has no key. A value saved by a different version that this one does not know is read as Vivid.
+@MainActor
+final class PaletteStyleStore: ObservableObject {
+    static let shared = PaletteStyleStore()
+    private static let key = "paletteStyle"
+
+    @Published var selected: PaletteStyle {
+        didSet {
+            if let stored = selected.storedValue { UserDefaults.standard.set(stored, forKey: Self.key) } else { UserDefaults.standard.removeObject(forKey: Self.key) }
+        }
+    }
+
+    private init() {
+        selected = PaletteStyle(tolerant: UserDefaults.standard.string(forKey: Self.key))
+    }
+}
+
+extension PaletteStyle {
+    var title: String {
+        switch self {
+        case .vivid: return "Vivid"
+        case .soft: return "Soft"
+        }
+    }
+
+    var blurb: String {
+        switch self {
+        case .vivid: return "Bold colour, the Material baseline"
+        case .soft: return "A calmer accent and softer greys"
+        }
+    }
+}
+
+/// Vivid or Soft, as one button group (a single choice, one Tab stop, arrow keys between the two), on the saved choice. Choosing changes the
+/// whole window at once.
+struct PaletteStylePicker: View {
+    @ObservedObject private var store = PaletteStyleStore.shared
+
+    var body: some View {
+        PaletteStyleGroup(selected: Binding(get: { store.selected }, set: { store.selected = $0 }))
+    }
+}
+
+/// The two-choice group itself, on any binding, so it can be checked without touching the saved choice.
+struct PaletteStyleGroup: View {
+    @Binding var selected: PaletteStyle
+
+    var body: some View {
+        MaterialButtonGroup(label: "Palette style",
+                            items: PaletteStyle.allCases.map { MaterialButtonGroupItem(id: $0, title: $0.title) },
+                            selected: Binding(get: { selected }, set: { if let new = $0 { selected = new } }),
+                            variant: .connected, size: .small)
+            .padding(.vertical, 4)
+    }
+}
+
 extension ColourSeed {
     var title: String {
         switch self {

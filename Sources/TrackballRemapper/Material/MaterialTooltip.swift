@@ -21,7 +21,7 @@ struct MaterialTooltipBubble: View {
     var width: CGFloat?
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: MaterialTooltipMetrics.corner.radius(forHeight: MaterialTooltipMetrics.minHeight), style: .circular)

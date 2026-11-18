@@ -127,7 +127,7 @@ struct MaterialSnackbar: View {
     @State private var dismissFocused = false
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
@@ -177,7 +177,7 @@ private struct MaterialSnackbarButton: View {
     @FocusState private var focus: Bool
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         Button(action: action) { Text(title) }
@@ -236,7 +236,7 @@ private struct MaterialFocusRingInverse<S: InsettableShape>: View {
 /// Draws the centre's snackbar at the bottom of the view it is applied to.
 private struct MaterialSnackbarHost: ViewModifier {
     @ObservedObject var center: MaterialSnackbarCenter
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @MaterialReduceMotion private var reduceMotion
 
     func body(content: Content) -> some View {
         content

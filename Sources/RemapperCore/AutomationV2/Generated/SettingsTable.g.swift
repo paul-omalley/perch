@@ -5128,6 +5128,31 @@ public enum SettingsTableData {
   "type": "enum"
  },
  {
+  "default": "vivid",
+  "description": "How much colour the Perch windows carry. Vivid is bold and keeps the colour theme at full strength; Soft is calmer, with a gentler accent and softer greys (Material's TonalSpot).",
+  "enum": [
+   {
+    "label": "Vivid",
+    "value": "vivid"
+   },
+   {
+    "label": "Soft",
+    "value": "soft"
+   }
+  ],
+  "key": "computer.appearance.paletteStyle",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "computer"
+  },
+  "section": "computer",
+  "tier": "safe",
+  "title": "Palette style",
+  "type": "enum"
+ },
+ {
   "default": true,
   "description": "Shows a Dock icon while a Perch window is open.",
   "key": "computer.appearance.showInDock",

@@ -43,7 +43,7 @@ struct MaterialDialog: View {
 
     @FocusState private var focus: Slot?
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.colorSchemeContrast) private var contrast
 
     private var hasDismiss: Bool { dismiss != nil }

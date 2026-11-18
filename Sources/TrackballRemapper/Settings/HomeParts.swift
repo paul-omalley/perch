@@ -106,7 +106,7 @@ struct QuickActionTile: View {
             }
             .foregroundStyle(on ? Color.white : Color.primary)
             .padding(.horizontal, 12).padding(.vertical, 8)
-            .frame(maxWidth: .infinity, minHeight: Self.height, maxHeight: Self.height, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: Self.height, alignment: .topLeading)      // 66 at the default text size, taller when the text is larger (it was fixed, and clipped)
             .background {
                 if on { RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.material(PerchRoles.accent)) }
                 else { Color.clear.perchCardSurface(radius: 14).opacity(hovering ? 1 : 0.9) }

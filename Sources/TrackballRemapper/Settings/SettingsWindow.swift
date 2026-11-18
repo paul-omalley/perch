@@ -143,7 +143,7 @@ final class SettingsWindowController {
         toolbarDelegate?.update(inWorkspace: inWorkspace, onHome: nav.isRootHome, buttons: inWorkspace && page == .buttons,
                                 scoped: inWorkspace && (page == .buttons || page == .trackpad), in: w.toolbar)
 
-        if general { w.subtitle = nav.showingKeyTester ? "Key Tester" : nav.showingTypingTest ? "Typing Test" : nav.showingAutomation ? "Automation" : nav.presentingPage.map(\.title) ?? (nav.showingKeystrokes ? "Keystrokes" : nav.showingWheel ? "Wheel & Scrolling" : (nav.showingPointer ? "Pointer Speed" : (nav.showingEffects ? "Effects" : (nav.showingMacros ? "Macros" : (nav.showingBackup ? "Backup & Sync" : "Perch Settings"))))) }
+        if general { w.subtitle = nav.showingGallery ? "Components gallery" : nav.showingKeyTester ? "Key Tester" : nav.showingTypingTest ? "Typing Test" : nav.showingAutomation ? "Automation" : nav.presentingPage.map(\.title) ?? (nav.showingKeystrokes ? "Keystrokes" : nav.showingWheel ? "Wheel & Scrolling" : (nav.showingPointer ? "Pointer Speed" : (nav.showingEffects ? "Effects" : (nav.showingMacros ? "Macros" : (nav.showingBackup ? "Backup & Sync" : "Perch Settings"))))) }
         else if let device {
             let ball = LinkedDevices.isTrackballPage(page, in: device) ? " · \(LinkedDevices.trackballHeading)" : ""
             w.subtitle = "\(device.title)\(ball) · \(page.title)"

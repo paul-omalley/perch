@@ -41,7 +41,7 @@ struct MaterialSearchBar: View {
     }
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
+    @PerchTypeface private var interfaceFont
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isEnabled) private var enabled
     @FocusState private var fieldFocused: Bool

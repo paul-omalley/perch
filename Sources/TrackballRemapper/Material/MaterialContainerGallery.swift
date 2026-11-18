@@ -19,6 +19,10 @@ struct MaterialContainerGallery: View {
     }
 
     let page: Page
+    /// Drawn inside the components gallery page (sized by its content, no padding of its own).
+    var embedded = false
+    @Environment(\.galleryScale) private var galleryScale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     /// Exactly 40 characters, for the long-title cases.
     static let longTitle = "Keyboard shortcuts and automation macros"
@@ -40,8 +44,8 @@ struct MaterialContainerGallery: View {
             case .overlays: overlays
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(embedded ? 0 : 24)
+        .frame(maxWidth: .infinity, maxHeight: embedded ? nil : .infinity, alignment: .topLeading)
     }
 
     private func title(_ text: String) -> some View { Text(text).perchFont(.headline).padding(.top, 2) }
@@ -49,8 +53,14 @@ struct MaterialContainerGallery: View {
 
     // MARK: Top app bars and search
 
-    private func bar(_ style: MaterialTopAppBarStyle, offset: CGFloat, title: String = "Pointer", subtitle: String? = nil, motion: Bool? = nil) -> some View {
-        MaterialTopAppBar(title: title, subtitle: subtitle,
+    private func bar(_ style: MaterialTopAppBarStyle, offset rawOffset: CGFloat, title: String = "Pointer", subtitle: String? = nil, motion: Bool? = nil) -> some View {
+        // The offsets in the captions are for the default text size; at a larger one the bar collapses over a longer distance, so the same
+        // fraction of the way is shown (half way stays half way).
+        let step = PerchTextStep(textSize)
+        let defaultRange = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: subtitle != nil)
+        let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: subtitle != nil, step: step)
+        let offset = defaultRange > 0 ? rawOffset * range / defaultRange : rawOffset
+        return MaterialTopAppBar(title: title, subtitle: subtitle,
                           navigationIcon: MaterialAppBarAction(systemImage: "chevron.backward", label: "Back") {},
                           actions: [MaterialAppBarAction(systemImage: "magnifyingglass", label: "Search") {}, MaterialAppBarAction(systemImage: "ellipsis", label: "More") {}],
                           style: style, scrollOffset: offset, forcedReduceMotion: motion)
@@ -194,7 +204,7 @@ struct MaterialContainerGallery: View {
             Rectangle().fill(Color.material(MaterialScrimMetrics.role).opacity(MaterialScrimMetrics.opacity))
             over()
         }
-        .frame(width: width, height: height)
+        .frame(width: width * galleryScale, height: height * galleryScale)
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
@@ -242,26 +252,26 @@ struct MaterialContainerGallery: View {
 
         title("Menu: the button (rest, hover, focus, open, disabled) and the list")
         HStack(alignment: .top, spacing: 14) {
-            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150)
-            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150, forcedState: .hover)
-            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150, forcedState: .focus)
-            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150, forcedOpen: true)
-            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150).disabled(true)
+            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150 * galleryScale)
+            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150 * galleryScale, forcedState: .hover)
+            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150 * galleryScale, forcedState: .focus)
+            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150 * galleryScale, forcedOpen: true)
+            MaterialMenu(label: "Pointer speed", items: Self.menuItems, selection: $menuChoice, width: 150 * galleryScale).disabled(true)
         }
         HStack(alignment: .top, spacing: 14) {
-            MaterialMenu(label: "Shortcut set", items: Self.menuItems, selection: $menuLong, width: 260)
+            MaterialMenu(label: "Shortcut set", items: Self.menuItems, selection: $menuLong, width: 260 * galleryScale)
         }
         HStack(alignment: .top, spacing: 28) {
             VStack(alignment: .leading, spacing: 4) {
                 caption("chosen: Medium; keyboard highlight on Fast")
                 MaterialMenuPopup(items: Self.menuItems, selection: "medium", label: "Pointer speed", forcedHighlight: 2, forcedKeyboard: true, takesFocus: false)
-                    .frame(width: 280, height: 5 * 46 + 30)
+                    .frame(width: 280 * galleryScale, height: (5 * 46 + 30) * galleryScale)
                     .padding(MaterialMenuPopupMetrics.shadowInset)
             }
             VStack(alignment: .leading, spacing: 4) {
                 caption("pointer hover on Slow; nothing chosen")
                 MaterialMenuPopup(items: Array(Self.menuItems.prefix(3)), selection: nil, label: "Pointer speed", forcedHighlight: 0, forcedKeyboard: false, takesFocus: false)
-                    .frame(width: 220, height: 3 * 46 + 36)
+                    .frame(width: 220 * galleryScale, height: (3 * 46 + 36) * galleryScale)
                     .padding(MaterialMenuPopupMetrics.shadowInset)
             }
         }
@@ -271,22 +281,22 @@ struct MaterialContainerGallery: View {
             MaterialTooltipBubble(text: "Open settings")
             MaterialTooltipBubble(text: "Turns Keep Awake on for as long as the display stays on, and off again when you close the lid.", width: MaterialTooltipMetrics.maxWidth)
         }
-        .frame(height: 70, alignment: .topLeading)
+        .frame(height: 70 * galleryScale, alignment: .topLeading)
 
         title("Sheet: centred, side, bottom (each over its page and scrim)")
         HStack(alignment: .top, spacing: 20) {
             stage(width: 500, height: 360) {
                 MaterialSheet(title: "Edit Home tiles", kind: .centred, onClose: {}, takesFocus: false) { sheetBody }
-                    .frame(width: 440)
+                    .frame(width: 440 * galleryScale)
             }
             stage(width: 500, height: 360, alignment: .trailing) {
                 MaterialSheet(title: Self.longTitle, kind: .side, onClose: {}, takesFocus: false) { sheetBody }
-                    .frame(width: 280)
+                    .frame(width: 280 * galleryScale)
             }
         }
         stage(width: 600, height: 340, alignment: .bottom) {
             MaterialSheet(title: "Quick actions", kind: .bottom, onClose: {}, takesFocus: false) { sheetBody }
-                .frame(width: 480, height: 230)
+                .frame(width: 480 * galleryScale, height: 230 * galleryScale)
         }
     }
 

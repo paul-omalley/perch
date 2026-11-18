@@ -18,6 +18,9 @@ struct MaterialInputGallery: View {
     }
 
     let page: Page
+    /// Drawn inside the components gallery page (sized by its content, no padding of its own).
+    var embedded = false
+    @Environment(\.galleryScale) private var galleryScale
 
     private struct Cell { let name: String; let forced: MaterialForcedState?; let disabled: Bool }
     private static let cells: [Cell] = [
@@ -52,29 +55,29 @@ struct MaterialInputGallery: View {
             case .listProgress: listProgress
             }
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(embedded ? 0 : 24)
+        .frame(maxWidth: .infinity, maxHeight: embedded ? nil : .infinity, alignment: .topLeading)
     }
 
     private func title(_ text: String) -> some View { Text(text).perchFont(.headline).padding(.top, 2) }
 
     private func rowLabel(_ text: String) -> some View {
-        Text(text).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 74, alignment: .leading)
+        Text(text).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 74 * galleryScale, alignment: .leading)
     }
 
     private func header() -> some View {
         HStack(spacing: 14) {
             rowLabel("")
-            ForEach(Self.cells, id: \.name) { Text($0.name).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 150, alignment: .leading) }
+            ForEach(Self.cells, id: \.name) { Text($0.name).perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 150 * galleryScale, alignment: .leading) }
         }
     }
 
     /// One row of a control across the five states.
-    private func states<Content: View>(_ name: String, width: CGFloat = 150, @ViewBuilder _ content: @escaping (MaterialForcedState?) -> Content) -> some View {
+    private func states<Content: View>(_ name: String, width: CGFloat? = nil, @ViewBuilder _ content: @escaping (MaterialForcedState?) -> Content) -> some View {
         HStack(spacing: 14) {
             rowLabel(name)
             ForEach(Self.cells, id: \.name) { cell in
-                content(cell.forced).disabled(cell.disabled).frame(width: width, alignment: .leading)
+                content(cell.forced).disabled(cell.disabled).frame(width: width ?? 150 * galleryScale, alignment: .leading)
             }
         }
     }
@@ -116,18 +119,18 @@ struct MaterialInputGallery: View {
         title("Chips: assist, filter, input, suggestion (flat and elevated), selected and not, in every state")
         header()
         ForEach(MaterialChipKind.allCases, id: \.self) { kind in
-            states("\(kind)", width: 150) { f in
+            states("\(kind)") { f in
                 MaterialChip(kind: kind, label: kind == .input ? "Pi 5" : "Filter", systemImage: kind == .assist || kind == .suggestion ? "sparkles" : nil,
                              onRemove: kind == .input ? {} : nil, forcedState: f).allowsHitTesting(false)
             }
             if kind.canBeSelected {
-                states("\(kind) on", width: 150) { f in
+                states("\(kind) on") { f in
                     MaterialChip(kind: kind, label: kind == .input ? "Pi 5" : "Filter", isSelected: true, onRemove: kind == .input ? {} : nil, forcedState: f)
                         .allowsHitTesting(false)
                 }
             }
             if kind != .input {
-                states("\(kind) elev.", width: 150) { f in
+                states("\(kind) elev.") { f in
                     MaterialChip(kind: kind, label: kind == .filter ? "Filter" : "Raised", isElevated: true, forcedState: f).allowsHitTesting(false)
                 }
             }
@@ -142,22 +145,22 @@ struct MaterialInputGallery: View {
     @ViewBuilder private var fields: some View {
         title("Slider: every state (the label shows while held or focused), discrete with tick marks, and the five sizes")
         header()
-        states("slider", width: 150) { f in
+        states("slider") { f in
             MaterialSlider(value: $slider, in: 0...100, step: 5, label: "Volume", valueLabel: { "\(Int($0))%" }, forcedState: f)
                 .padding(.top, 40).allowsHitTesting(false)
         }
         HStack(spacing: 14) {
             rowLabel("ends")
-            MaterialSlider(value: $sliderLow, in: 0...100, label: "Low", valueLabel: { "\(Int($0))" }).frame(width: 150)
-            MaterialSlider(value: $sliderHigh, in: 0...100, label: "High", valueLabel: { "\(Int($0))" }).frame(width: 150)
-            MaterialSlider(value: $slider, in: 0...100, step: 20, label: "Discrete").frame(width: 150)
-            MaterialSlider(value: $slider, in: 0...100, step: 10, label: "Discrete, held", forcedState: .press).frame(width: 150).padding(.top, 36)
+            MaterialSlider(value: $sliderLow, in: 0...100, label: "Low", valueLabel: { "\(Int($0))" }).frame(width: 150 * galleryScale)
+            MaterialSlider(value: $sliderHigh, in: 0...100, label: "High", valueLabel: { "\(Int($0))" }).frame(width: 150 * galleryScale)
+            MaterialSlider(value: $slider, in: 0...100, step: 20, label: "Discrete").frame(width: 150 * galleryScale)
+            MaterialSlider(value: $slider, in: 0...100, step: 10, label: "Discrete, held", forcedState: .press).frame(width: 150 * galleryScale).padding(.top, 36)
         }
         ForEach([MaterialSliderSize.small, .medium, .large, .extraLarge], id: \.self) { size in
             HStack(spacing: 14) {
                 rowLabel("\(size)")
-                MaterialSlider(value: $slider, in: 0...100, label: "Size", size: size).frame(width: 300)
-                MaterialSlider(value: $slider, in: 0...100, label: "Size held", size: size, forcedState: .press).frame(width: 300).padding(.top, 34)
+                MaterialSlider(value: $slider, in: 0...100, label: "Size", size: size).frame(width: 300 * galleryScale)
+                MaterialSlider(value: $slider, in: 0...100, label: "Size held", size: size, forcedState: .press).frame(width: 300 * galleryScale).padding(.top, 34)
             }
         }
 
@@ -172,29 +175,29 @@ struct MaterialInputGallery: View {
 
         title("Text field, filled: every state, then an error, a supporting line, icons, and a value")
         header()
-        states("filled", width: 150) { f in
+        states("filled") { f in
             MaterialTextField(text: $empty, label: "Name", style: .filled, forcedState: f)
         }
         HStack(alignment: .top, spacing: 14) {
             rowLabel("filled")
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", style: .filled).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", error: "Cannot be empty", style: .filled).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", error: "Cannot be empty", style: .filled, forcedState: .focus).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Read only", style: .filled).disabled(true).frame(width: 150)
-            MaterialTextField(text: $empty, label: "Search", style: .filled, leadingSystemImage: "magnifyingglass", trailingSystemImage: "xmark.circle.fill").frame(width: 150)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", style: .filled).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", error: "Cannot be empty", style: .filled).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", error: "Cannot be empty", style: .filled, forcedState: .focus).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Read only", style: .filled).disabled(true).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $empty, label: "Search", style: .filled, leadingSystemImage: "magnifyingglass", trailingSystemImage: "xmark.circle.fill").frame(width: 150 * galleryScale)
         }
         title("Text field, outlined")
         header()
-        states("outlined", width: 150) { f in
+        states("outlined") { f in
             MaterialTextField(text: $empty, label: "Name", style: .outlined, forcedState: f)
         }
         HStack(alignment: .top, spacing: 14) {
             rowLabel("outlined")
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", style: .outlined).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", error: "Cannot be empty", style: .outlined).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", error: "Cannot be empty", style: .outlined, forcedState: .focus).frame(width: 150)
-            MaterialTextField(text: $typed, label: "Hostname", supporting: "Read only", style: .outlined).disabled(true).frame(width: 150)
-            MaterialTextField(text: $empty, label: "Search", style: .outlined, leadingSystemImage: "magnifyingglass").frame(width: 150)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", style: .outlined).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Letters and digits", error: "Cannot be empty", style: .outlined).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", error: "Cannot be empty", style: .outlined, forcedState: .focus).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $typed, label: "Hostname", supporting: "Read only", style: .outlined).disabled(true).frame(width: 150 * galleryScale)
+            MaterialTextField(text: $empty, label: "Search", style: .outlined, leadingSystemImage: "magnifyingglass").frame(width: 150 * galleryScale)
         }
     }
 
@@ -212,7 +215,7 @@ struct MaterialInputGallery: View {
                     MaterialListItem(headline: "Focus Dim", action: { selectedRow = 2 }, leading: { MaterialListIcon(systemImage: "moon") })
                     MaterialListItem(headline: "Hide Desktop", supporting: "Not available here", action: {}, leading: { MaterialListIcon(systemImage: "rectangle.on.rectangle") }).disabled(true)
                 }
-                .frame(width: 300)
+                .frame(width: 300 * galleryScale)
             }
         }
         title("List item states: default, hover, focus, pressed")
@@ -222,7 +225,7 @@ struct MaterialInputGallery: View {
                     MaterialListItem(headline: cell.name, supporting: "Supporting text", action: {}, forcedState: cell.forced, leading: { MaterialListIcon(systemImage: "gearshape") })
                     MaterialListItem(headline: cell.name, action: {}, forcedState: cell.forced)
                 }
-                .frame(width: 215)
+                .frame(width: 215 * galleryScale)
             }
         }
 
@@ -231,19 +234,19 @@ struct MaterialInputGallery: View {
             ForEach([0.0, 0.25, 0.6, 1.0], id: \.self) { v in
                 HStack(spacing: 20) {
                     rowLabel("\(Int(v * 100))%")
-                    MaterialLinearProgress(value: v).frame(width: 220)
-                    MaterialLinearProgress(value: v, thickness: .thick).frame(width: 220)
-                    MaterialLinearProgress(value: v, wavy: true, fixedMilliseconds: 0).frame(width: 220)
-                    MaterialLinearProgress(value: v, wavy: true, thickness: .thick, fixedMilliseconds: 130).frame(width: 220)
+                    MaterialLinearProgress(value: v).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: v, thickness: .thick).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: v, wavy: true, fixedMilliseconds: 0).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: v, wavy: true, thickness: .thick, fixedMilliseconds: 130).frame(width: 220 * galleryScale)
                 }
             }
             ForEach([0.0, 450.0, 1100.0], id: \.self) { ms in
                 HStack(spacing: 20) {
                     rowLabel("\(Int(ms)) ms")
-                    MaterialLinearProgress(value: nil, fixedMilliseconds: ms).frame(width: 220)
-                    MaterialLinearProgress(value: nil, thickness: .thick, fixedMilliseconds: ms).frame(width: 220)
-                    MaterialLinearProgress(value: nil, wavy: true, fixedMilliseconds: ms).frame(width: 220)
-                    MaterialLinearProgress(value: 0.5).disabled(true).frame(width: 220)
+                    MaterialLinearProgress(value: nil, fixedMilliseconds: ms).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: nil, thickness: .thick, fixedMilliseconds: ms).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: nil, wavy: true, fixedMilliseconds: ms).frame(width: 220 * galleryScale)
+                    MaterialLinearProgress(value: 0.5).disabled(true).frame(width: 220 * galleryScale)
                 }
             }
         }

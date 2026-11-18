@@ -102,6 +102,7 @@ enum ComputerSettings {
         case "computer.appearance.menuBarAwakeStyle": return .string(AwakeIconStyle.saved.rawValue)
         case "computer.appearance.interfaceFont": return .string(InterfaceFontStore.shared.selected.rawValue)
         case "computer.appearance.colourSeed": return .string(ColourSeedStore.shared.selected.rawValue)
+        case "computer.appearance.paletteStyle": return .string(PaletteStyleStore.shared.selected.rawValue)
         case "computer.appearance.showInDock": return .bool(DockPresence.enabled)
         case "computer.appearance.hapticFeedback": return .bool(Haptics.enabled)
         case "computer.automation.enabled": return .bool(AutomationService.enabled)
@@ -139,6 +140,7 @@ enum ComputerSettings {
         case "computer.appearance.menuBarAwakeStyle": if let s, let v = AwakeIconStyle(rawValue: s) { AwakeIconStyle.saved = v; return nil }
         case "computer.appearance.interfaceFont": if let s, let v = InterfaceFont(rawValue: s) { InterfaceFontStore.shared.selected = v; return nil }
         case "computer.appearance.colourSeed": if let s, let v = ColourSeed(rawValue: s) { ColourSeedStore.shared.selected = v; return nil }
+        case "computer.appearance.paletteStyle": if let s, let v = PaletteStyle(rawValue: s) { PaletteStyleStore.shared.selected = v; return nil }
         case "computer.appearance.showInDock": if let b { DockPresence.enabled = b; return nil }
         case "computer.appearance.hapticFeedback": if let b { Haptics.enabled = b; return nil }
         case "computer.sync.enabled": if let b { SyncService.shared.setEnabled(b, runNow: false); return nil }

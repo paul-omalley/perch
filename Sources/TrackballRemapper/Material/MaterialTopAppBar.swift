@@ -32,15 +32,18 @@ struct MaterialTopAppBar: View {
     }
 
     @Environment(\.material) private var material
-    @Environment(\.interfaceFont) private var interfaceFont
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var systemReduceMotion
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let reduceMotion = forcedReduceMotion ?? systemReduceMotion
+        let step = PerchTextStep(textSize)
+        let rowHeight = MaterialTopAppBarMetrics.collapsedHeight(style: style, hasSubtitle: subtitle != nil, step: step)
         let hasSubtitle = subtitle != nil
-        let raw = MaterialTopAppBarLogic.collapsedFraction(scrollOffset: scrollOffset, style: style, hasSubtitle: hasSubtitle)
+        let raw = MaterialTopAppBarLogic.collapsedFraction(scrollOffset: scrollOffset, style: style, hasSubtitle: hasSubtitle, step: step)
         let fraction = MaterialTopAppBarLogic.displayedFraction(raw, reduceMotion: reduceMotion)
-        let height = MaterialTopAppBarLogic.height(style: style, hasSubtitle: hasSubtitle, fraction: fraction)
+        let height = MaterialTopAppBarLogic.height(style: style, hasSubtitle: hasSubtitle, fraction: fraction, step: step)
         let container = MaterialTopAppBarLogic.containerColour(in: material, fraction: fraction)
         let collapsing = style != .small
         let collapsedOpacity = collapsing ? MaterialTopAppBarLogic.collapsedTitleOpacity(fraction: fraction) : 1
@@ -52,10 +55,10 @@ struct MaterialTopAppBar: View {
                 .fill(Color(.sRGB, red: container.r, green: container.g, blue: container.b, opacity: container.a))
                 .materialElevation(MaterialTopAppBarLogic.elevation(fraction: fraction))
             if collapsing {
-                expandedTitle(role: MaterialTopAppBarMetrics.titleRole(style: style, expanded: true), opacity: expandedOpacity, height: height)
+                expandedTitle(role: MaterialTopAppBarMetrics.titleRole(style: style, expanded: true), opacity: expandedOpacity, height: height, iconsBottom: MaterialTopAppBarMetrics.iconsBottom(collapsed: MaterialTopAppBarMetrics.collapsedHeight(style: style, hasSubtitle: false, step: step)))
                     .accessibilityHidden(collapsedAccessible)
             }
-            topRow(opacity: collapsedOpacity, titleAccessible: collapsedAccessible)
+            topRow(opacity: collapsedOpacity, titleAccessible: collapsedAccessible, height: rowHeight)
         }
         .frame(height: height)
         .frame(maxWidth: .infinity)
@@ -64,7 +67,7 @@ struct MaterialTopAppBar: View {
     }
 
     // The 64 point row: navigation icon, the small title and its subtitle, the actions.
-    private func topRow(opacity: Double, titleAccessible: Bool) -> some View {
+    private func topRow(opacity: Double, titleAccessible: Bool, height: CGFloat) -> some View {
         HStack(spacing: 0) {
             if let navigationIcon {
                 MaterialIconButton(systemImage: navigationIcon.systemImage, label: navigationIcon.label, style: .standard, size: .small, action: navigationIcon.action)
@@ -96,11 +99,11 @@ struct MaterialTopAppBar: View {
             }
             .padding(.trailing, MaterialTopAppBarMetrics.horizontalPadding)
         }
-        .frame(height: MaterialTopAppBarMetrics.collapsedHeight)
+        .frame(height: height)
     }
 
     // The big title, pinned to the bottom of the bar, under the icons.
-    private func expandedTitle(role: MaterialTypeRole, opacity: Double, height: CGFloat) -> some View {
+    private func expandedTitle(role: MaterialTypeRole, opacity: Double, height: CGFloat, iconsBottom: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Spacer(minLength: 0)
             Text(title)
@@ -121,7 +124,7 @@ struct MaterialTopAppBar: View {
         .padding(.bottom, MaterialTopAppBarMetrics.titleBottomPadding(style: style))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         // Clipped above the icons' bottom edge: as the bar collapses the title rises, and must not ride over the navigation icon or the small title.
-        .mask { VStack(spacing: 0) { Color.clear.frame(height: MaterialTopAppBarMetrics.iconsBottom); Rectangle() } }
+        .mask { VStack(spacing: 0) { Color.clear.frame(height: iconsBottom); Rectangle() } }
         .opacity(opacity)
     }
 }

@@ -115,3 +115,26 @@ extension View {
         animation(PerchMotion.animation(token), value: value)
     }
 }
+
+// MARK: - Reduce Motion, readable and forceable
+
+private struct MaterialReduceMotionOverrideKey: EnvironmentKey { static let defaultValue: Bool? = nil }
+
+extension EnvironmentValues {
+    /// Reduce Motion as a picture asks for it. SwiftUI's own `accessibilityReduceMotion` is read only, so a picture of the look with Reduce
+    /// Motion on (`MaterialSnapshot`) sets this; nothing in the app does. nil means "what the system says".
+    var materialReduceMotionOverride: Bool? {
+        get { self[MaterialReduceMotionOverrideKey.self] }
+        set { self[MaterialReduceMotionOverrideKey.self] = newValue }
+    }
+}
+
+/// Whether the component should drop its bounce, morph and movement: the system's Reduce Motion setting, or the override a picture sets. Every
+/// Material component reads this instead of `accessibilityReduceMotion`.
+@propertyWrapper
+struct MaterialReduceMotion: DynamicProperty {
+    @Environment(\.accessibilityReduceMotion) private var system
+    @Environment(\.materialReduceMotionOverride) private var forced
+
+    var wrappedValue: Bool { forced ?? system }
+}

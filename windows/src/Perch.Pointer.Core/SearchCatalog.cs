@@ -214,6 +214,7 @@ public static class SearchCatalog
         ["settings.permissions"] = "Windows has no Accessibility, Input Monitoring or Screen Recording permissions to grant",
         ["settings.dock"] = "The Mac's Dock icon",
         ["settings.colour"] = "The Material colour theme is the Mac's; Windows keeps its own look",
+        ["settings.palette"] = "The Material palette style (vivid or soft) is the Mac's; Windows keeps its own look",
         ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",
         ["momentum.scroll"] = "Inertia scrolling is Mac only for now",
