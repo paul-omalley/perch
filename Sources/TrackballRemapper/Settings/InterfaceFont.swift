@@ -4,7 +4,8 @@ import RemapperCore
 import SwiftUI
 
 /// The typeface the settings window and welcome window use. Roboto Flex, the Material face, is the default;
-/// the rest are San Francisco and common sans serifs, a few of them bundled with the app (Resources/Fonts).
+/// the rest are San Francisco and common sans serifs, a few of them bundled with the app (Resources/Fonts). Allo is bundled as static weights (Regular, Medium, SemiBold, Bold);
+/// see docs/third-party/allo-NOTICE.txt.
 ///
 /// What each saved value means is `InterfaceFontResolution` in RemapperCore. `system` is the value that has always meant "the
 /// default"; it now resolves to Roboto Flex, and people who want San Francisco choose `sanFrancisco`.
@@ -12,7 +13,7 @@ import SwiftUI
 /// Native chrome that the system draws itself (the menu bar, the window toolbar, the lists
 /// inside pop-up menus) keeps San Francisco, which is how it should be.
 enum InterfaceFont: String, CaseIterable, Identifiable {
-    case system, robotoFlex, sanFrancisco, rounded, avenirNext, helveticaNeue, inter, geist, manrope, dmSans, jakarta
+    case system, robotoFlex, sanFrancisco, rounded, avenirNext, helveticaNeue, inter, geist, manrope, dmSans, jakarta, allo
     var id: String { rawValue }
 
     /// The choices the picker shows. `system` (the default) is the same face as `robotoFlex`, so it is shown as that card.
@@ -37,6 +38,7 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
         case .manrope: return "Manrope"
         case .dmSans: return "DM Sans"
         case .jakarta: return "Plus Jakarta Sans"
+        case .allo: return "Allo"
         }
     }
 
@@ -53,6 +55,7 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
         case .manrope: return "Geometric and warm"
         case .dmSans: return "Clean, low-contrast geometric"
         case .jakarta: return "Contemporary and friendly"
+        case .allo: return "Warm and friendly, Inter-based"
         }
     }
 
@@ -92,7 +95,8 @@ enum InterfaceFont: String, CaseIterable, Identifiable {
 
     /// Make the bundled fonts available to this process. Call once at launch. Roboto Flex is registered by `MaterialFonts.register()`, so it is skipped here.
     static func registerBundled() {
-        let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
+        // The variable faces are .ttf; Allo is a set of static .otf files (one per weight).
+        let urls = InterfaceFontResolution.bundledFontExtensions.flatMap { Bundle.main.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? [] }
         for url in urls where url.deletingPathExtension().lastPathComponent != MaterialFonts.fileName {
             var error: Unmanaged<CFError>?
             if !CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) {

@@ -52,9 +52,7 @@ enum MaterialSnapshot {
         // The other bundled faces, so the font picker's samples are drawn in themselves (from the same folder as Roboto Flex).
         if let folder = fontFile?.deletingLastPathComponent(),
            let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) {
-            for url in files where url.pathExtension == "ttf" && url.deletingPathExtension().lastPathComponent != MaterialFonts.fileName {
-                CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
-            }
+            registerFaces(in: files)
         }
         do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
             print("cannot make \(folder.path): \(error.localizedDescription)")
@@ -160,6 +158,67 @@ enum MaterialSnapshot {
         return failures == 0 ? 0 : 1
     }
 
+    /// Registers the bundled faces (.ttf and .otf) among `files`, for this process only. Roboto Flex is left to `MaterialFonts.register`.
+    private static func registerFaces(in files: [URL]) {
+        for url in files where InterfaceFontResolution.bundledFontExtensions.contains(url.pathExtension)
+            && url.deletingPathExtension().lastPathComponent != MaterialFonts.fileName {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
+    /// Draws a sample line in each of Allo's weights, and in San Francisco and Inter beside it for comparison, into `folder`, light and dark, and
+    /// prints which font file each Allo weight resolves to (so a fall back to another face shows up in the output, not only in the picture).
+    /// Same rules as `run`: nothing starts, nothing is read or written outside `folder`. The font files come from `fontFile`'s folder
+    /// (Resources/Fonts), registered for this process only.
+    static func runFonts(into folder: URL, fontFile: URL?) -> Int32 {
+        Log.writesToFile = false
+        InterfaceFontStore.forced = .system
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        MaterialFonts.register(from: fontFile)
+        guard let fontsFolder = fontFile?.deletingLastPathComponent(),
+              let files = try? FileManager.default.contentsOfDirectory(at: fontsFolder, includingPropertiesForKeys: nil) else {
+            print("cannot find Resources/Fonts (run this from the repository)")
+            return 1
+        }
+        registerFaces(in: files)
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+            print("cannot make \(folder.path): \(error.localizedDescription)")
+            return 1
+        }
+        // Which file does each bundled Allo weight come from? Created from the bundled file's own descriptor, then looked up by name.
+        var failures = 0
+        for name in InterfaceFontResolution.bundledFiles["allo"] ?? [] {
+            let url = fontsFolder.appendingPathComponent(name)
+            let descriptors = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor] ?? []
+            guard let descriptor = descriptors.first else { print("NOT LOADABLE \(name)"); failures += 1; continue }
+            let font = CTFontCreateWithFontDescriptor(descriptor, 14, nil)
+            print("\(name): \(CTFontCopyPostScriptName(font)) family \(CTFontCopyFamilyName(font))")
+        }
+        for weight in [400, 500, 600, 700] {
+            let font = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes([
+                kCTFontFamilyNameAttribute: "Allo", kCTFontTraitsAttribute: [kCTFontWeightTrait: weightTrait(weight)],
+            ] as CFDictionary), 14, nil)
+            print("family Allo at \(weight) resolves to \(CTFontCopyPostScriptName(font) as String)")
+        }
+        for dark in [false, true] {
+            let variant = Variant(dark: dark, width: 900, height: 620)
+            let url = folder.appendingPathComponent("allo-sample-\(variant.suffix).png")
+            if write(FontSampleSheet(), variant: variant, to: url) { print(url.path) } else { failures += 1 }
+        }
+        return failures == 0 ? 0 : 1
+    }
+
+    /// CoreText's weight trait (-1 to 1) for a numeric weight, the nearest of its named steps.
+    private static func weightTrait(_ weight: Int) -> CGFloat {
+        switch weight {
+        case ..<450: return NSFont.Weight.regular.rawValue
+        case ..<550: return NSFont.Weight.medium.rawValue
+        case ..<650: return NSFont.Weight.semibold.rawValue
+        default: return NSFont.Weight.bold.rawValue
+        }
+    }
+
     private static func view(for subject: Subject) -> AnyView {
         let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
         SettingsNavigation.initialGeneral = subject == .appearance
@@ -214,5 +273,32 @@ enum MaterialSnapshot {
         case (false, true): return .accessibilityHighContrastAqua
         case (true, true): return .accessibilityHighContrastDarkAqua
         }
+    }
+}
+
+
+/// One sample sheet for `MaterialSnapshot.runFonts`: Allo at each weight the app uses, over the same lines in San Francisco and Inter.
+private struct FontSampleSheet: View {
+    private let faces: [(title: String, font: InterfaceFont)] = [("Allo", .allo), ("Inter", .inter), ("San Francisco", .sanFrancisco)]
+    private let weights: [(name: String, value: Int)] = [("Regular 400", 400), ("Medium 500", 500), ("SemiBold 600", 600), ("Bold 700", 700)]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            ForEach(faces, id: \.title) { face in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(face.title).font(InterfaceFont.sanFrancisco.font(size: 12, weight: 600)).foregroundStyle(.material(.onSurfaceVariant))
+                    ForEach(weights, id: \.value) { weight in
+                        Text("Pointer speed, Keep Awake & Quick Actions 0123456789 (\(weight.name))")
+                            .font(face.font.font(size: 20, weight: weight.value))
+                            .foregroundStyle(.material(.onSurface))
+                    }
+                }
+            }
+            Text("Aa Gg Rr 1 7 a l I  Hamburgefonstiv")
+                .font(InterfaceFont.allo.font(size: 40, weight: 500)).foregroundStyle(.material(.onSurface))
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(.material(.surface))
     }
 }

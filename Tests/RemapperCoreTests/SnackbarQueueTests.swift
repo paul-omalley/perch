@@ -272,6 +272,65 @@ private final class Counter: @unchecked Sendable { var n = 0 }
         #expect(q.advance(to: 201).count == 1 && q.current == nil)
     }
 
+    @Test func theHoldStartsClearWheneverADifferentSnackbarShows() {
+        // Focus is on Undo of "a" (held), then each way the one showing can change without its view saying focus left.
+        func heldQueue(_ q: inout SnackbarQueue, _ hold: inout SnackbarHold) {
+            q.enqueue(item("a", action: .undo {}), now: 0)
+            q.enqueue(item("b"), now: 0)
+            hold.setFocusInside(true); q.setHeld(hold.isHeld, now: 1)
+        }
+        func change(_ run: (inout SnackbarQueue) -> Void) -> (SnackbarQueue, SnackbarHold) {
+            var q = SnackbarQueue(), hold = SnackbarHold()
+            heldQueue(&q, &hold)
+            let before = q.current?.serial
+            run(&q)
+            hold.showingChanged(from: before, to: q.current?.serial)
+            return (q, hold)
+        }
+        // The queued one takes over when the held one is dismissed, acted on, removed, cleared or interrupted by present.
+        for (name, run) in [("dismiss", { (q: inout SnackbarQueue) in q.dismissCurrent(now: 2) }),
+                            ("action", { (q: inout SnackbarQueue) in _ = q.performAction(now: 2) }),
+                            ("remove", { (q: inout SnackbarQueue) in q.remove(id: "a", now: 2) }),
+                            ("present", { (q: inout SnackbarQueue) in q.present(item("urgent"), now: 2) }),
+                            ("same id", { (q: inout SnackbarQueue) in q.enqueue(item("a", "again"), now: 2) })] as [(String, (inout SnackbarQueue) -> Void)] {
+            let (q, hold) = change(run)
+            #expect(!hold.isHeld && !hold.focusInside && !hold.pointerInside, "\(name): the new snackbar is not held by the old one's focus")
+            #expect(q.current?.pausedAt == nil, "\(name): and its clock is running")
+        }
+        // The queue emptied: nothing is held either.
+        let (_, cleared) = change { $0.removeAll(now: 2) }
+        #expect(!cleared.isHeld, "the queue emptied")
+        // The same snackbar still showing keeps its hold (a redraw, a hover callback).
+        var q = SnackbarQueue(), hold = SnackbarHold()
+        heldQueue(&q, &hold)
+        let serial = q.current?.serial
+        hold.setPointerInside(true); q.setHeld(hold.isHeld, now: 2)
+        hold.showingChanged(from: serial, to: q.current?.serial)
+        #expect(hold.isHeld && hold.focusInside && hold.pointerInside)
+        // Nothing showing before and after: nothing to clear and nothing breaks.
+        var idle = SnackbarHold()
+        idle.showingChanged(from: nil, to: nil)
+        #expect(!idle.isHeld)
+    }
+
+    @Test func aSnackbarThatReplacesAHeldOneCanTimeOutAfterAHover() {
+        // The reported bug end to end with the queue and hold: focus on Undo of "a", "b" takes over, then a hover on "b" starts and ends.
+        var q = SnackbarQueue()
+        var hold = SnackbarHold()
+        q.enqueue(item("a", action: .undo {}), now: 0)
+        q.enqueue(item("b"), now: 0)
+        hold.setFocusInside(true); q.setHeld(hold.isHeld, now: 1)
+        let before = q.current?.serial
+        q.dismissCurrent(now: 2)                                   // Escape on "a": the view goes, no focus-left callback
+        hold.showingChanged(from: before, to: q.current?.serial)
+        #expect(q.current?.item.id == "b")
+        hold.setPointerInside(true); q.setHeld(hold.isHeld, now: 3)
+        hold.setPointerInside(false); q.setHeld(hold.isHeld, now: 4)
+        #expect(!hold.isHeld, "without the reset focusInside would still be true here")
+        #expect(q.current?.pausedAt == nil)
+        #expect(q.advance(to: 100).count == 1 && q.current == nil, "b times out")
+    }
+
     // MARK: Words
 
     @Test func theAnnouncementSaysHowLongAnUndoLasts() {

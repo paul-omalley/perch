@@ -5073,6 +5073,9 @@ public static class SettingsTableData
    },
    {
     "value": "jakarta"
+   },
+   {
+    "value": "allo"
    }
   ],
   "key": "computer.appearance.interfaceFont",

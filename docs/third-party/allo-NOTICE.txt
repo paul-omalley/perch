@@ -1,0 +1,25 @@
+Allo (bundled typeface)
+=======================
+
+Files: Resources/Fonts/Allo-Regular.otf, Allo-Medium.otf, Allo-SemiBold.otf, Allo-Bold.otf
+       (Light, Thin, Black, the Oblique styles and AlloMono are not bundled; Perch does not use them.)
+
+Copyright, as recorded in the font's own name table:
+
+  Copyright 2026 Josh Puckett https://joshpuckett.me. Portions Copyright (c) 2016 The Inter Project Authors https://github.com/rsms/inter
+
+Licence status
+--------------
+
+- No licence file shipped with the font.
+- Paul (the owner of Perch) states that Allo is open source and free for personal use. That statement is the only licence information
+  this repository has for Allo's own code and design.
+- The Inter portion is under the SIL Open Font License 1.1 (https://openfontlicense.org), the same licence as Inter itself.
+
+Restriction
+-----------
+
+Do not redistribute Allo outside the private Perch repository (a public repository, a release build that other people download,
+a package or a store listing) without checking its licence first. If the licence turns out not to allow redistribution, delete the four
+Allo-*.otf files from Resources/Fonts, remove the "allo" choice (InterfaceFont, InterfaceFontResolution, docs/schemas/settings/computer.json),
+and anyone who had chosen it falls back to the default (Roboto Flex): an unknown saved value is the default.

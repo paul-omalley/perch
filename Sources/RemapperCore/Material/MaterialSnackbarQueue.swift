@@ -253,6 +253,13 @@ public struct SnackbarHold: Equatable, Sendable {
     public mutating func setPointerInside(_ inside: Bool) { pointerInside = inside }
     public mutating func setFocusInside(_ inside: Bool) { focusInside = inside }
     public mutating func reset() { pointerInside = false; focusInside = false }
+
+    /// Call after every change to the queue with the serial of the snackbar that was showing before it and the one showing after. When they differ
+    /// (a queued snackbar took over, a same-id message or `present` replaced it, it left, or the queue went from empty to one) the old view is gone
+    /// without telling anyone that the pointer or focus left it, so what it was holding must not carry over: the hold starts clear.
+    public mutating func showingChanged(from before: Int?, to after: Int?) {
+        if before != after { reset() }
+    }
 }
 
 public extension SnackbarQueue {

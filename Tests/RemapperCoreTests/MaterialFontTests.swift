@@ -55,10 +55,25 @@ private let savedBeforeThisChange: [(stored: String, face: InterfaceFontFace)] =
     ("jakarta", .family("Plus Jakarta Sans")),
 ]
 
+/// Added after those. Existing saved values above keep their meaning; this one is new.
+private let addedChoices: [(stored: String, face: InterfaceFontFace)] = [
+    ("allo", .family("Allo")),
+]
+
 @Test func savedExplicitChoicesKeepTheirFace() {
     for row in savedBeforeThisChange {
         #expect(InterfaceFontResolution.face(forStoredValue: row.stored) == row.face, "\(row.stored)")
     }
+}
+
+@Test func theBundledAlloChoiceResolvesToItsFamily() {
+    for row in addedChoices {
+        #expect(InterfaceFontResolution.face(forStoredValue: row.stored) == row.face, "\(row.stored)")
+    }
+    // Choosing it moves nothing else: the families table is the old ones plus Allo.
+    #expect(Set(InterfaceFontResolution.families.keys) == Set((savedBeforeThisChange.map(\.stored) + addedChoices.map(\.stored)).filter { $0 != "rounded" }))
+    // It is a cache key of its own, distinct from Inter (which it is based on).
+    #expect(MaterialFontKey(face: .family("Allo"), size: 14, weight: 500) != MaterialFontKey(face: .family("Inter"), size: 14, weight: 500))
 }
 
 @Test func theStoredDefaultNowResolvesToRobotoFlex() {
@@ -93,7 +108,7 @@ private let savedBeforeThisChange: [(stored: String, face: InterfaceFontFace)] =
 }
 
 @Test func anyOtherExplicitValueIsLeftAlone() {
-    for value in ["rounded", "inter", "geist", "robotoFlex", "sanFrancisco", "avenirNext", "", "comicSans"] {
+    for value in ["rounded", "inter", "geist", "robotoFlex", "sanFrancisco", "avenirNext", "allo", "", "comicSans"] {
         let result = InterfaceFontMigration.migrate(stored: value, alreadyMigrated: false)
         #expect(result.stored == value, "\(value)")
         #expect(result.migrated == true, "\(value)")
@@ -128,4 +143,41 @@ private let savedBeforeThisChange: [(stored: String, face: InterfaceFontFace)] =
     // Sizes that differ by less than a quarter point are the same size (no cache entry per float noise).
     #expect(MaterialFontKey(face: .robotoFlex, size: 14.01, weight: 400) == MaterialFontKey(face: .robotoFlex, size: 14, weight: 400))
     #expect(MaterialFontKey(face: .robotoFlex, size: 14.5, weight: 400) != MaterialFontKey(face: .robotoFlex, size: 14, weight: 400))
+}
+
+// MARK: - The picker, the schema and the bundled files agree
+
+private let repositoryRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+@Test func everyBundledChoiceIsInTheSettingsSchemaAndTheOtherWayRound() throws {
+    // The values `computer.appearance.interfaceFont` accepts are the ones the picker lists (InterfaceFont's cases) and the resolution knows:
+    // the four that are not a bundled or named family, plus every family.
+    let url = repositoryRoot.appendingPathComponent("docs/schemas/settings/computer.json")
+    let rows = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [[String: Any]] ?? []
+    let row = try #require(rows.first { $0["key"] as? String == "computer.appearance.interfaceFont" })
+    let listed = Set((row["enum"] as? [[String: Any]] ?? []).compactMap { $0["value"] as? String })
+    let expected = Set(["system", "robotoFlex", "sanFrancisco", "rounded"]).union(InterfaceFontResolution.families.keys)
+    #expect(listed == expected)
+    #expect(listed.contains("allo"))
+    // The picker's own source lists Allo with a title and a blurb.
+    let picker = try String(contentsOf: repositoryRoot.appendingPathComponent("Sources/TrackballRemapper/Settings/InterfaceFont.swift"), encoding: .utf8)
+    #expect(picker.contains("case .allo: return \"Allo\""))
+    #expect(picker.contains("jakarta, allo"))
+}
+
+@Test func everyBundledFontFileIsInResourcesFontsAndHasItsFamilyName() throws {
+    let folder = repositoryRoot.appendingPathComponent("Resources/Fonts")
+    for (stored, files) in InterfaceFontResolution.bundledFiles {
+        #expect(InterfaceFontResolution.families[stored] != nil, "\(stored) is a family choice")
+        for name in files {
+            let url = folder.appendingPathComponent(name)
+            #expect(FileManager.default.fileExists(atPath: url.path), "\(name) is missing from Resources/Fonts")
+            #expect(InterfaceFontResolution.bundledFontExtensions.contains(url.pathExtension), "\(name) has an extension the launch code registers")
+        }
+    }
+    // Allo ships as the four static weights the type scale and picker use (400, 500, 600, 700).
+    #expect(InterfaceFontResolution.bundledFiles["allo"] == ["Allo-Regular.otf", "Allo-Medium.otf", "Allo-SemiBold.otf", "Allo-Bold.otf"])
+    // Its licence note travels with it.
+    let notice = try String(contentsOf: repositoryRoot.appendingPathComponent("docs/third-party/allo-NOTICE.txt"), encoding: .utf8)
+    #expect(notice.contains("Josh Puckett") && notice.contains("SIL Open Font License 1.1") && notice.contains("Do not redistribute"))
 }

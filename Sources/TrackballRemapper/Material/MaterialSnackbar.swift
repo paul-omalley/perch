@@ -75,10 +75,11 @@ final class MaterialSnackbarCenter: ObservableObject {
 
     private func mutate(_ change: (inout SnackbarQueue, TimeInterval) -> [SnackbarOutcome]) {
         let before = queue.current?.serial
-        if before == nil { hold.reset() }
         queue.assistiveTechnology = assistiveTechnologyRunning()
         let outcomes = change(&queue, clock())
         current = queue.current
+        // A different snackbar is on screen (or none): the old view went without its pointer or focus callbacks, so its hold must not outlive it.
+        hold.showingChanged(from: before, to: queue.current?.serial)
         for outcome in outcomes { onOutcome(outcome) }
         if let showing = queue.current, showing.serial != before {
             let text = showing.item.announcement(assistiveTechnology: queue.assistiveTechnology)

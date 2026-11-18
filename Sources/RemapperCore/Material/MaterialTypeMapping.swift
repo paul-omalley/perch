@@ -64,7 +64,23 @@ public enum InterfaceFontResolution {
         "manrope": "Manrope",
         "dmSans": "DM Sans",
         "jakarta": "Plus Jakarta Sans",
+        "allo": "Allo",
     ]
+
+    /// The font files each bundled family ships in Resources/Fonts (the variable faces are one file; Allo is static, one file per weight).
+    /// Allo's four are the weights the type scale and the picker ask for: Regular (400), Medium (500), SemiBold (600) and Bold (700).
+    /// Perch never asks for italic, so there is no Oblique; the Mono family is not used.
+    public static let bundledFiles: [String: [String]] = [
+        "inter": ["Inter.ttf"],
+        "geist": ["Geist.ttf"],
+        "manrope": ["Manrope.ttf"],
+        "dmSans": ["DMSans.ttf"],
+        "jakarta": ["PlusJakartaSans.ttf"],
+        "allo": ["Allo-Regular.otf", "Allo-Medium.otf", "Allo-SemiBold.otf", "Allo-Bold.otf"],
+    ]
+
+    /// The file extensions of the bundled fonts, so the launch code and the build script pick up each kind.
+    public static let bundledFontExtensions = ["ttf", "otf"]
 
     public static func face(forStoredValue value: String?) -> InterfaceFontFace {
         switch value ?? defaultStoredValue {

@@ -46,6 +46,15 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-containers"
     exit(status)
 }
 
+// --material-snapshot-fonts <folder>: draw a sample sheet of the bundled Allo weights (beside San Francisco and Inter), light and dark, into PNGs in <folder>,
+// print which font file each weight comes from, then exit. The same safety rules as --material-snapshot (see MaterialSnapshot).
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-fonts"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MaterialSnapshot.runFonts(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --material-a11y-check: draw one of each Material button offscreen, read its accessibility tree in process and check the role, label, value,
 // enabled state and press action (see MaterialAccessibilityCheck). Same isolation as --material-snapshot; prints the findings and exits.
 if CommandLine.arguments.contains("--material-a11y-check") {
@@ -343,7 +352,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--scope-app"), i + 1 < CommandL
     SettingsStore.initialScope.app = CommandLine.arguments[i + 1]
 }
 
-// --font system|rounded|avenirNext|helveticaNeue|inter|geist|manrope|dmSans|jakarta: show one font (testing).
+// --font system|rounded|avenirNext|helveticaNeue|inter|geist|manrope|dmSans|jakarta|allo: show one font (testing).
 if let i = CommandLine.arguments.firstIndex(of: "--font"), i + 1 < CommandLine.arguments.count {
     InterfaceFontStore.forced = InterfaceFont(rawValue: CommandLine.arguments[i + 1])
 }

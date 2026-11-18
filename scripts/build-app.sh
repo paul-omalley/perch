@@ -79,7 +79,7 @@ if [ -d Resources/KeyboardSounds ]; then
 fi
 
 # Typefaces for the interface font choice (open licence; see Resources/Fonts/README.txt).
-for font in Resources/Fonts/*.ttf; do
+for font in Resources/Fonts/*.ttf Resources/Fonts/*.otf; do
   [ -e "$font" ] && cp "$font" "$APP/Contents/Resources/"
 done
 
