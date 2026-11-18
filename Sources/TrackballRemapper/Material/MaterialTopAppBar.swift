@@ -24,11 +24,13 @@ struct MaterialTopAppBar: View {
     var scrollOffset: CGFloat = 0
     /// For pictures and the checks only: Reduce Motion forced on or off in place of the system's.
     var forcedReduceMotion: Bool?
+    /// Controls that are not icon buttons (a menu with a text label, such as the Buttons page's app picker), drawn before the icon actions.
+    var trailingContent: AnyView?
 
     init(title: String, subtitle: String? = nil, navigationIcon: MaterialAppBarAction? = nil, actions: [MaterialAppBarAction] = [],
-         style: MaterialTopAppBarStyle = .small, scrollOffset: CGFloat = 0, forcedReduceMotion: Bool? = nil) {
+         style: MaterialTopAppBarStyle = .small, scrollOffset: CGFloat = 0, forcedReduceMotion: Bool? = nil, trailingContent: AnyView? = nil) {
         self.title = title; self.subtitle = subtitle; self.navigationIcon = navigationIcon; self.actions = actions
-        self.style = style; self.scrollOffset = scrollOffset; self.forcedReduceMotion = forcedReduceMotion
+        self.style = style; self.scrollOffset = scrollOffset; self.forcedReduceMotion = forcedReduceMotion; self.trailingContent = trailingContent
     }
 
     @Environment(\.material) private var material
@@ -92,6 +94,7 @@ struct MaterialTopAppBar: View {
             .accessibilityHidden(!titleAccessible)
             Spacer(minLength: 8)
             HStack(spacing: 0) {
+                if let trailingContent { trailingContent.padding(.trailing, actions.isEmpty ? 8 : 4) }
                 ForEach(actions) { action in
                     MaterialIconButton(systemImage: action.systemImage, label: action.label, style: .standard, size: .small, action: action.action)
                         .disabled(!action.isEnabled)

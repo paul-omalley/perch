@@ -222,6 +222,81 @@ enum MaterialSnapshot {
         return failures == 0 ? 0 : 1
     }
 
+    /// The screens `--material-snapshot-shell` draws: the real shell (`SettingsShell`) with demo data, at each width.
+    enum ShellScreen: String, CaseIterable {
+        case home, presenting = "hub-presenting", keepAwake = "keep-awake", keepAwakeScrolled = "keep-awake-scrolled", buttons, buttonsSheet = "buttons-sidesheet",
+             buttonsPaneHidden = "buttons-pane-hidden", search, gallery
+    }
+
+    /// The widths every shell screen is drawn at: the least window (640, medium: the rail), 900 (expanded: the expanded rail and, on the Buttons page,
+    /// the supporting pane), 1280 (large: the drawer) and 1700 (extra large).
+    static let shellWidths: [CGFloat] = [640, 900, 1280, 1700]
+
+    /// Builds the shell on one screen with a throwaway store: the MX Master 3S connected (with a battery), the default buttons, nothing saved.
+    static func shellView(_ screen: ShellScreen, width: CGFloat) -> AnyView { shellFixture(screen, width: width).view }
+
+    /// The shell on one screen with its navigation and store, for the pictures and for the shell's keyboard check.
+    static func shellFixture(_ screen: ShellScreen, width: CGFloat) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
+        let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
+        store.connectedDevices = [.mxMaster3S, .istPro]
+        store.logitechStatuses = [LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82)]
+        SettingsNavigation.initialGeneral = false
+        SettingsNavigation.initialPresenting = nil
+        SettingsNavigation.initialGallery = false
+        let nav = SettingsNavigation()
+        SearchPaletteHost.pictureQuery = nil
+        switch screen {
+        case .home: break
+        case .presenting: nav.openHub(.presenting)
+        case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
+        case .buttons, .buttonsSheet, .buttonsPaneHidden:
+            nav.openHub(.devices)
+            nav.open(.mxMaster3S)
+            nav.page = .buttons
+            store.scope = BindingScope(device: .mxMaster3S)
+            nav.selected = store.layout.controls.dropFirst(3).first?.trigger ?? nav.selected
+            nav.detailOpen = screen == .buttonsSheet
+            nav.paneHidden = screen == .buttonsPaneHidden
+        case .search:
+            nav.openHub(.shared)
+            SearchPaletteHost.pictureQuery = "zoom"
+            nav.paletteOpen = true
+        case .gallery: nav.openGallery()
+        }
+        return (AnyView(SettingsShell(store: store, nav: nav, actions: inertActions, initialWidth: width)), nav, store)
+    }
+
+    /// Draws the real shell (`shellView`) at every width in `shellWidths`, light and dark, and Increase Contrast at 640 and 1280, into `folder`, and prints
+    /// each path. A screen ending in -scrolled has its page's scroll view moved 220 points down before it is drawn, so the top app bar is seen collapsed.
+    /// Same rules as `run`: nothing starts, nothing is read or written outside `folder`.
+    static func runShell(into folder: URL, fontFile: URL?, only: [String]) -> Int32 {
+        Log.writesToFile = false
+        InterfaceFontStore.forced = .system
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        MaterialFonts.register(from: fontFile)
+        GlassPictures.off = true          // Liquid Glass draws a white haze offscreen (the mouse diagram's pins); see GlassGroup
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+            print("cannot make \(folder.path): \(error.localizedDescription)")
+            return 1
+        }
+        let screens = ShellScreen.allCases.filter { only.isEmpty || only.contains($0.rawValue) }
+        var failures = 0
+        for screen in screens {
+            for width in shellWidths {
+                var variants = [Variant(dark: false, width: width, height: 800), Variant(dark: true, width: width, height: 800)]
+                if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: 800)) }
+                for variant in variants {
+                    let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
+                    let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
+                    if write(shellView(screen, width: width), variant: variant, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
+                }
+            }
+        }
+        if !MaterialFonts.isAvailable { print("note: Roboto Flex was not loaded, so the pictures are in San Francisco") }
+        return failures == 0 ? 0 : 1
+    }
+
     /// Registers the bundled faces (.ttf and .otf) among `files`, for this process only. Roboto Flex is left to `MaterialFonts.register`.
     private static func registerFaces(in files: [URL]) {
         for url in files where InterfaceFontResolution.bundledFontExtensions.contains(url.pathExtension)
@@ -306,7 +381,7 @@ enum MaterialSnapshot {
         testSlowPointer: {}, openConfigFile: {}, revealConfigFile: {}, resetToDefaults: {})
 
     /// Draws `view` in the variant and writes it as a PNG. Returns whether it was written.
-    static func write(_ view: some View, variant: Variant, sheet: Bool = false, to url: URL) -> Bool {
+    static func write(_ view: some View, variant: Variant, sheet: Bool = false, scrollBy: CGFloat = 0, to url: URL) -> Bool {
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: variant.dark, increaseContrast: variant.contrast == .high, style: variant.style)
         let sized = variant.fitsHeight ? AnyView(view.frame(width: variant.width, alignment: .topLeading).fixedSize(horizontal: false, vertical: true))
                                        : AnyView(view.frame(width: variant.width, height: variant.height))
@@ -327,6 +402,12 @@ enum MaterialSnapshot {
         for pass in 0..<6 {
             host.layoutSubtreeIfNeeded()
             RunLoop.main.run(until: Date().addingTimeInterval(0.08))
+            if scrollBy > 0, pass == 2, let scroller = largestScrollView(in: host) {
+                // The page's own scroll view (the biggest one), moved down as a person scrolling would, so what follows the scroll (the top app bar) is drawn at it.
+                let clip = scroller.contentView
+                clip.scroll(to: NSPoint(x: clip.bounds.origin.x, y: clip.bounds.origin.y + (scroller.documentView?.isFlipped == false ? -scrollBy : scrollBy)))
+                scroller.reflectScrolledClipView(clip)
+            }
             if variant.fitsHeight, pass == 1 {
                 // The content's own height at this width: the window grows to it, and the rest of the passes lay it out there.
                 height = ceil(host.fittingSize.height)
@@ -346,6 +427,14 @@ enum MaterialSnapshot {
             print("cannot write \(url.path): \(error.localizedDescription)")
             return false
         }
+    }
+
+    /// The widest scroll view under `view` that is not the navigation (the page's own).
+    private static func largestScrollView(in view: NSView) -> NSScrollView? {
+        var found: [NSScrollView] = []
+        func walk(_ v: NSView) { if let s = v as? NSScrollView { found.append(s) }; v.subviews.forEach(walk) }
+        walk(view)
+        return found.max { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }
     }
 
     private static func appearanceName(dark: Bool, high: Bool) -> NSAppearance.Name {

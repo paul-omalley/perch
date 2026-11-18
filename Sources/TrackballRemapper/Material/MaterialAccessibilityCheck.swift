@@ -502,6 +502,7 @@ enum MaterialAccessibilityCheck {
         motionChecks(check: check)
         failures += MaterialContainerAccessibilityCheck.run()
         failures += MaterialGalleryAccessibilityCheck.run()
+        failures += SettingsShellAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

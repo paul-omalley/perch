@@ -35,9 +35,9 @@ struct MacrosPage: View {
                 }
             }
             .padding(.horizontal, 28).padding(.vertical, 18)
-            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
-        .pageHeader("Macros", detail: "Lists of keys, text, waits and clicks that a button, wheel notch or gesture can play.", nav: nav, column: 1156, side: 56) {
+        .pageHeader("Macros", detail: "Lists of keys, text, waits and clicks that a button, wheel notch or gesture can play.", nav: nav, column: ShellLayout.headerColumn(for: .wide, side: 28), side: 56) {
             Button(role: .destructive) { player.stopAll() } label: { Label("Stop All Macros", systemImage: "stop.circle") }
                 .disabled(player.running.isEmpty)
                 .help("Stops every macro that is playing and lets go of every key and button it holds")

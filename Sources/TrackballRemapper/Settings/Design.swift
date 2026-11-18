@@ -263,79 +263,166 @@ struct PageBack {
     let action: () -> Void
 }
 
-/// The top of every page, and the only header there is: the back button (named for the parent), the title once as a large title, one line
-/// on what the page is for, and any actions on the right. There is no second "Home" button and no wordmark. A device's workspace has its
-/// back button at the top of its sidebar instead, built from the same `PageBackButton`.
+/// The top of every page, and the only header there is: a Material 3 Expressive medium flexible top app bar. A 64 point row holds the back
+/// button (an arrow, named for where it goes: "Back to Home"), the small title once the bar has collapsed, and the page's actions; under it the
+/// title is large, with one line on what the page is for (wrapping, never cut), and both fold up into the row as the page scrolls. A device's
+/// workspace pages have the small bar the shell draws instead (`DeviceTopBar`), built from the same icon button.
+///
+/// How it collapses without moving the page twice: the bar sits in a top inset of the page's scroll view that is always as tall as the expanded bar
+/// (`PinnedPageHeader`), so the scroll offset never feeds back into the inset. The bar itself is drawn shorter as the content scrolls (by exactly
+/// the distance scrolled, up to its expanded part), and what scrolls under the empty part of the inset shows through, so the content's top edge and
+/// the bar's bottom edge move together until the bar is collapsed; after that the content goes under the 64 point row. The fractions, fades, colours
+/// and Reduce Motion rule are Material's (`MaterialTopAppBarLogic`, RemapperCore): with Reduce Motion on the bar is expanded or collapsed, switching
+/// half way, and the two titles swap instead of cross-fading. VoiceOver reads one title as the heading (the big one, then the small one past half way).
 struct PageHeader<Trailing: View>: View {
     let title: String
     var detail: String?
     @ObservedObject var nav: SettingsNavigation
     var back: PageBack?
     @ViewBuilder var trailing: Trailing
+    /// How far the page has scrolled up (0 at rest).
+    var scrollOffset: CGFloat = 0
+    /// The widest the bar's rows get, and their side padding, so the titles line up with the page's column under them.
+    var column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20)
+    var side: CGFloat = 20
+    /// The height of the part that folds away (the large title, the detail and the space under them), measured at this width.
+    @Binding var expandedPart: CGFloat
+    /// For pictures and the checks only: Reduce Motion forced on or off in place of the system's.
+    var forcedReduceMotion: Bool?
 
-    init(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title; self.detail = detail; self.nav = nav; self.back = back; self.trailing = trailing()
+    init(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil, scrollOffset: CGFloat = 0,
+         column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20), side: CGFloat = 20, expandedPart: Binding<CGFloat> = .constant(0),
+         forcedReduceMotion: Bool? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title; self.detail = detail; self.nav = nav; self.back = back; self.scrollOffset = scrollOffset
+        self.column = column; self.side = side; _expandedPart = expandedPart; self.forcedReduceMotion = forcedReduceMotion; self.trailing = trailing()
     }
 
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var systemReduceMotion
+
+    private var backTitle: String { back?.title ?? nav.backTitle }
+    private func goBack() { if let back { back.action() } else { nav.back() } }
+
     var body: some View {
+        let reduceMotion = forcedReduceMotion ?? systemReduceMotion
+        let range = max(expandedPart, 1)
+        let raw = scrollOffset.isFinite && scrollOffset > 0 ? min(1, Double(scrollOffset / range)) : 0
+        let fraction = MaterialTopAppBarLogic.displayedFraction(raw, reduceMotion: reduceMotion)
+        let shown = expandedPart * CGFloat(1 - fraction)
+        let container = MaterialTopAppBarLogic.containerColour(in: material, fraction: fraction)
+        let collapsedAccessible = MaterialTopAppBarLogic.collapsedTitleIsAccessible(fraction: fraction)
+        VStack(alignment: .leading, spacing: 0) {
+            topRow(titleOpacity: MaterialTopAppBarLogic.collapsedTitleOpacity(fraction: fraction), titleAccessible: collapsedAccessible)
+            expandedBlock
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if abs(expandedPart - $0) > 0.5 { expandedPart = $0 } }
+                .frame(height: shown, alignment: .bottom)
+                .clipped()
+                .opacity(MaterialTopAppBarLogic.expandedTitleOpacity(fraction: fraction))
+                .accessibilityHidden(collapsedAccessible)
+        }
+        .padding(.horizontal, max(0, side - 16))
+        .frame(maxWidth: column, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .background {
+            Rectangle()
+                .fill(Color(.sRGB, red: container.r, green: container.g, blue: container.b, opacity: container.a))
+                .materialElevation(MaterialTopAppBarLogic.elevation(fraction: fraction))
+                .ignoresSafeArea(edges: .top)
+        }
+        .animation(nil, value: fraction)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The 64 point row: the back button, the small title, the page's actions.
+    private func topRow(titleOpacity: Double, titleAccessible: Bool) -> some View {
+        HStack(spacing: 4) {
+            MaterialIconButton(systemImage: "arrow.left", label: "Back to \(backTitle)", style: .standard, size: .small, action: goBack)
+                .help("Back to \(backTitle)   \u{2318}[")
+            Text(title)
+                .font(interfaceFont.materialFont(MaterialTopAppBarMetrics.titleRole(style: .medium, expanded: false)))
+                .foregroundStyle(.material(MaterialTopAppBarMetrics.titleRole))
+                .lineLimit(1)
+                .padding(.leading, 8)
+                .opacity(titleOpacity)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityHidden(!titleAccessible)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.trailing, 12)
+        .frame(height: MaterialTopAppBarMetrics.collapsedHeight)
+    }
+
+    /// The large title and the line on what the page is for, at the bottom of the bar.
+    private var expandedBlock: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Group {
-                if let back { PageBackButton(back.title, action: back.action) } else { PageBackButton(nav: nav) }
-            }
-            .padding(.leading, -8)
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).perchFont(.largeTitle, .bold).accessibilityAddTraits(.isHeader)
-                    if let detail {
-                        Text(detail).perchFont(.callout).foregroundStyle(Color.perchSecondary).fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 8)
-                trailing
+            Text(title)
+                .font(interfaceFont.materialFont(MaterialTopAppBarMetrics.titleRole(style: .medium, expanded: true)))
+                .foregroundStyle(.material(MaterialTopAppBarMetrics.titleRole))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let detail {
+                Text(detail)
+                    .font(interfaceFont.materialFont(MaterialTopAppBarMetrics.subtitleRole(style: .medium, expanded: true)))
+                    .foregroundStyle(.material(MaterialTopAppBarMetrics.subtitleRole))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
+        .padding(.leading, 16)
+        .padding(.trailing, 16)
+        .padding(.top, 4)
+        .padding(.bottom, MaterialTopAppBarMetrics.mediumTitleBottomPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
 extension PageHeader where Trailing == EmptyView {
-    init(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil) {
-        self.init(title, detail: detail, nav: nav, back: back) { EmptyView() }
+    init(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil, scrollOffset: CGFloat = 0,
+         column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20), side: CGFloat = 20, expandedPart: Binding<CGFloat> = .constant(0),
+         forcedReduceMotion: Bool? = nil) {
+        self.init(title, detail: detail, nav: nav, back: back, scrollOffset: scrollOffset, column: column, side: side, expandedPart: expandedPart,
+                  forcedReduceMotion: forcedReduceMotion) { EmptyView() }
     }
 }
 
-/// A page header pinned above scrolling content. Content scrolls under it and fades out along its lower edge, which appears only once
-/// something has scrolled under (no hairline). `column` is the widest the page's content gets, and `side` its padding, so the header lines
-/// up with the cards below it.
-private struct PinnedPageHeader<Header: View>: ViewModifier {
-    let header: Header
+/// A page header pinned above scrolling content (see `PageHeader` for how it collapses). `column` is the widest the page's content gets, and `side`
+/// its padding, so the header lines up with the cards below it.
+private struct PinnedPageHeader<Trailing: View>: ViewModifier {
+    let title: String
+    let detail: String?
+    @ObservedObject var nav: SettingsNavigation
+    let back: PageBack?
     let column: CGFloat
     let side: CGFloat
-    @State private var scrolled = false
+    let trailing: Trailing
+    @State private var offset: CGFloat = 0
+    /// Measured by the header; a first guess for one line of detail until it is.
+    @State private var expandedPart: CGFloat = 92
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 1 } action: { _, now in scrolled = now }
+            .materialTracksScrollOffset($offset)
             .safeAreaInset(edge: .top, spacing: 0) {
-                header
-                    .padding(.horizontal, side).padding(.top, 10).padding(.bottom, 10)
-                    .frame(maxWidth: column, alignment: .leading)
-                    .frame(maxWidth: .infinity)
-                    .background(.material(PerchRoles.window))
-                    .overlay(alignment: .bottom) { ScrollEdgeFade(scrolled: scrolled).offset(y: 14) }
+                // Always as tall as the expanded bar (see `PageHeader`); the bar inside is drawn shorter as the page scrolls, and only the bar takes clicks.
+                PageHeader(title, detail: detail, nav: nav, back: back, scrollOffset: offset, column: column, side: side, expandedPart: $expandedPart) { trailing }
+                    .frame(height: MaterialTopAppBarMetrics.collapsedHeight + expandedPart, alignment: .top)
                     .zIndex(1)
             }
     }
 }
 
 extension View {
-    /// Puts the page's one header (back button, large title, a line of purpose, actions) above it, pinned. See `PageHeader`.
+    /// Puts the page's one header (back button, large title, a line of purpose, actions) above it, pinned, as a collapsing top app bar. See `PageHeader`.
     func pageHeader<Trailing: View>(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil,
-                                    column: CGFloat = 744, side: CGFloat = 20, @ViewBuilder trailing: () -> Trailing) -> some View {
-        modifier(PinnedPageHeader(header: PageHeader(title, detail: detail, nav: nav, back: back, trailing: trailing), column: column, side: side))
+                                    column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20), side: CGFloat = 20, @ViewBuilder trailing: () -> Trailing) -> some View {
+        modifier(PinnedPageHeader(title: title, detail: detail, nav: nav, back: back, column: column, side: side, trailing: trailing()))
     }
 
-    func pageHeader(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil, column: CGFloat = 744, side: CGFloat = 20) -> some View {
-        modifier(PinnedPageHeader(header: PageHeader(title, detail: detail, nav: nav, back: back), column: column, side: side))
+    func pageHeader(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil,
+                    column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20), side: CGFloat = 20) -> some View {
+        modifier(PinnedPageHeader(title: title, detail: detail, nav: nav, back: back, column: column, side: side, trailing: EmptyView()))
     }
 }
 
@@ -374,21 +461,4 @@ func plainAgo(_ date: Date, now: Date = Date()) -> String {
     if seconds < 45 { return "just now" }
     let f = RelativeDateTimeFormatter(); f.unitsStyle = .full; f.dateTimeStyle = .named
     return f.localizedString(for: date, relativeTo: now)
-}
-
-// MARK: - The vibrant sidebar
-
-/// The device sidebar's backdrop. On macOS 26 the split view already draws its sidebar as floating Liquid Glass, which is the vibrant material;
-/// putting an NSVisualEffectView behind the list as well made two translucent layers (tried, and photographed: square corners and a band
-/// under the toolbar), so the system's material is used as it is. This only steps in for the people who asked for less: with Reduce
-/// Transparency or Increase Contrast on, the sidebar becomes a solid surface in the same rounded shape.
-struct VibrantSidebarBackground: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        if reduceTransparency || contrast == .increased {
-            RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.perchSolidSurface).padding(2)
-        }
-    }
 }

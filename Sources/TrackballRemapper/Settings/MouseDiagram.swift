@@ -227,7 +227,7 @@ private struct PinView: View {
             .font(.system(size: size * 0.43, weight: .semibold))
             .foregroundStyle(isSelected ? Color.white : Color.primary)
             .frame(width: size, height: size)
-            .glassEffect(glass, in: .circle)
+            .glassEffect(GlassPictures.off ? .identity : glass, in: .circle)
             .scaleEffect(isSelected ? 1.15 : 1)
             .perchAnimation(PerchMotion.state, value: isSelected)
             .allowsHitTesting(false)

@@ -57,6 +57,18 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-gallery"), 
     exit(status)
 }
 
+// --material-snapshot-shell <folder> [screen ...]: draw the real settings shell (rail, expanded rail or drawer; top app bar; supporting pane or side sheet;
+// the Command-K search view) with demo data at widths 640, 900, 1280 and 1700, light and dark (and Increase Contrast at 640 and 1280), into PNGs in <folder>,
+// then exit. The screens are home, hub-presenting, keep-awake, keep-awake-scrolled, buttons, buttons-sidesheet, buttons-pane-hidden, search and gallery.
+// The same safety rules as --material-snapshot (see MaterialSnapshot): no engine, no config file, no log, no window on screen.
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-shell"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let only = Array(CommandLine.arguments.dropFirst(i + 2))
+    let status = MainActor.assumeIsolated { MaterialSnapshot.runShell(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font, only: only) }
+    exit(status)
+}
+
 // --material-snapshot-dialogs <folder>: draw the dialogs, alert panel, sheets and snackbars as the app shows them (confirm, destructive, notice, long text, a text input,
 // the Home and photo crop sheets, snackbars with and without Undo), light and dark, into PNGs in <folder>, then exit. The same safety rules as --material-snapshot.
 if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-dialogs"), i + 1 < CommandLine.arguments.count {

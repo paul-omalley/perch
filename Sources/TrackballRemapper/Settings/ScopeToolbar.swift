@@ -6,8 +6,9 @@ import SwiftUI
 /// Choose which mouse and which app the buttons are for. Everything is inherited from the more
 /// general choice, so a mouse or an app only stores what it does differently.
 ///
-/// These live in the window's toolbar, where macOS 26 draws them as Liquid Glass and where
-/// Apple's own apps keep controls that change what the whole window shows.
+/// It lives in the device's top app bar (`DeviceTopBar`), on the Buttons and Gestures pages: the place, in the Material shell, for a control that
+/// changes what the whole page shows (it was in the window's toolbar before the shell replaced the toolbar). The menu itself stays native, because
+/// it has a submenu (Add App) and a file panel, which the Material menu does not do.
 struct ScopeMenus: View {
     @ObservedObject var store: SettingsStore
 

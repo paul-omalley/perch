@@ -26,6 +26,9 @@ struct MaterialNavigationList<ID: Hashable & Sendable, Visual: View>: View {
     let minimumHit: CGSize
     /// What stands before each run of items from one section (the drawer's headline and divider); nil draws none.
     var sectionHeader: ((NavigationSection<ID>, Int) -> AnyView)?
+    /// Called when the item already chosen is chosen again (a click, Return or Space on it): the shell uses it to go back to the top of that
+    /// destination, as a reselected navigation item does in Material. nil does nothing, the rule `NavigationSelection.choose` gives.
+    var onReselect: ((ID) -> Void)?
     let visual: (NavigationItem<ID>, Bool, MaterialControlState) -> Visual
 
     @FocusState private var focusedID: ID?
@@ -57,7 +60,10 @@ struct MaterialNavigationList<ID: Hashable & Sendable, Visual: View>: View {
 
     private func row(_ item: NavigationItem<ID>, tabStop: ID?) -> some View {
         let selected = item.id == selection
-        let choose = { if let chosen = NavigationSelection.choose(item.id, selection: selection, in: items) { selection = chosen } }
+        let choose = {
+            if let chosen = NavigationSelection.choose(item.id, selection: selection, in: items) { selection = chosen }
+            else if item.id == selection, item.isEnabled { onReselect?(item.id) }
+        }
         return Button(action: choose) { Color.clear.frame(width: minimumHit.width, height: minimumHit.height) }
             .buttonStyle(MaterialStatefulButtonStyle(forced: forcedStates[item.id], minimumHit: minimumHit) { state in
                 visual(item, selected, state)
@@ -129,11 +135,13 @@ struct MaterialNavigationRail<ID: Hashable & Sendable, Header: View>: View {
     @Binding var selection: ID?
     var label = "Main navigation"
     var forcedStates: [ID: MaterialForcedState] = [:]
+    /// See `MaterialNavigationList.onReselect`.
+    var onReselect: ((ID) -> Void)?
     let header: Header
 
     init(items: [NavigationItem<ID>], selection: Binding<ID?>, label: String = "Main navigation", forcedStates: [ID: MaterialForcedState] = [:],
-         @ViewBuilder header: () -> Header) {
-        self.items = items; _selection = selection; self.label = label; self.forcedStates = forcedStates; self.header = header()
+         onReselect: ((ID) -> Void)? = nil, @ViewBuilder header: () -> Header) {
+        self.items = items; _selection = selection; self.label = label; self.forcedStates = forcedStates; self.onReselect = onReselect; self.header = header()
     }
 
     @Environment(\.material) private var material
@@ -147,7 +155,7 @@ struct MaterialNavigationRail<ID: Hashable & Sendable, Header: View>: View {
             header.padding(.bottom, 16)
             MaterialNavigationList(items: items, selection: $selection, label: label, spacing: MaterialNavigationMetrics.railItemGap, forcedStates: forcedStates,
                                    minimumHit: CGSize(width: width, height: itemHeight),
-                                   sectionHeader: nil) { item, selected, state in
+                                   sectionHeader: nil, onReselect: onReselect) { item, selected, state in
                 MaterialRailItem(item: item, selected: selected, state: state, width: width, height: itemHeight)
             }
             Spacer(minLength: 0)

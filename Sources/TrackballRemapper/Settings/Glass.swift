@@ -18,6 +18,12 @@ struct GlassGroup<Content: View>: View {
     @ViewBuilder var content: () -> Content
 
     var body: some View {
-        GlassEffectContainer(spacing: spacing) { content() }
+        if GlassPictures.off { content() } else { GlassEffectContainer(spacing: spacing) { content() } }
     }
+}
+
+/// For pictures only (`--material-snapshot-shell`): Liquid Glass needs the window server to draw, and in a window that is never on screen it draws
+/// a white haze over the whole page, so the pictures leave it out (here and on the mouse diagram's pins). Never set in the app.
+enum GlassPictures {
+    nonisolated(unsafe) static var off = false
 }

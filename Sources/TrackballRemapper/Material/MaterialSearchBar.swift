@@ -128,11 +128,16 @@ struct MaterialSearchView<Results: View, Footer: View>: View {
     var onCancel: () -> Void = {}
     /// For pictures only: the field takes no focus.
     var takesFocus = true
+    /// See `MaterialSearchField.trapsTab`.
+    var trapsTab = false
+    /// The id of a result to keep in view (the one the arrow keys have reached); the results scroll to it when it changes.
+    var scrollTarget: AnyHashable?
     @ViewBuilder let results: () -> Results
     @ViewBuilder let footer: () -> Footer
 
     @Environment(\.material) private var material
     @Environment(\.colorSchemeContrast) private var contrast
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: MaterialSearchMetrics.viewCorner.radius(forHeight: 0), style: .circular)
@@ -143,7 +148,7 @@ struct MaterialSearchView<Results: View, Footer: View>: View {
                     .foregroundStyle(material.color(MaterialSearchMetrics.leadingIcon))
                     .frame(width: MaterialSearchMetrics.iconSize, height: MaterialSearchMetrics.iconSize)
                     .accessibilityHidden(true)
-                MaterialSearchField(text: $query, placeholder: placeholder, label: label, takesFocus: takesFocus,
+                MaterialSearchField(text: $query, placeholder: placeholder, label: label, takesFocus: takesFocus, trapsTab: trapsTab,
                                     inputColour: material.color(MaterialSearchMetrics.input), placeholderColour: material.color(MaterialSearchMetrics.supporting),
                                     up: onMoveUp, down: onMoveDown, enter: onSubmit, escape: onCancel)
                     .frame(height: 24)
@@ -157,9 +162,15 @@ struct MaterialSearchView<Results: View, Footer: View>: View {
 
             Rectangle().fill(material.color(MaterialSearchMetrics.divider)).frame(height: MaterialSearchMetrics.viewDividerWidth).accessibilityHidden(true)
 
-            ScrollView { results() }
-                .frame(maxHeight: resultsMaxHeight)
-                .fixedSize(horizontal: false, vertical: true)
+            ScrollViewReader { proxy in
+                ScrollView { results() }
+                    .frame(maxHeight: resultsMaxHeight)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onChange(of: scrollTarget) { _, target in
+                        guard let target else { return }
+                        withAnimation(reduceMotion ? nil : PerchMotion.quick) { proxy.scrollTo(target) }
+                    }
+            }
 
             footer()
         }
@@ -189,6 +200,9 @@ struct MaterialSearchField: NSViewRepresentable {
     let placeholder: String
     let label: String
     var takesFocus = true
+    /// Keeps Tab and Shift-Tab in the field: the Command-K search view is an overlay in a window that holds the rest of the shell, and nothing behind
+    /// it may take focus while it is open (the field is its only stop; Escape closes it).
+    var trapsTab = false
     let inputColour: Color
     let placeholderColour: Color
     let up: () -> Void
@@ -234,6 +248,7 @@ struct MaterialSearchField: NSViewRepresentable {
             case #selector(NSResponder.moveDown(_:)): parent.down(); return true
             case #selector(NSResponder.insertNewline(_:)): parent.enter(); return true
             case #selector(NSResponder.cancelOperation(_:)): parent.escape(); return true
+            case #selector(NSResponder.insertTab(_:)), #selector(NSResponder.insertBacktab(_:)): return parent.trapsTab
             default: return false
             }
         }

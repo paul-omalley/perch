@@ -17,10 +17,12 @@ struct MaterialNavigationDrawer<ID: Hashable & Sendable>: View {
     /// The drawer's width: 360 by default (the official one), no less than 240 and no more than the room.
     var width: CGFloat = MaterialNavigationMetrics.drawerWidth
     var forcedStates: [ID: MaterialForcedState] = [:]
+    /// See `MaterialNavigationList.onReselect`.
+    var onReselect: ((ID) -> Void)?
 
     init(items: [NavigationItem<ID>], selection: Binding<ID?>, label: String = "Main navigation", width: CGFloat = MaterialNavigationMetrics.drawerWidth,
-         forcedStates: [ID: MaterialForcedState] = [:]) {
-        self.items = items; _selection = selection; self.label = label; self.width = width; self.forcedStates = forcedStates
+         forcedStates: [ID: MaterialForcedState] = [:], onReselect: ((ID) -> Void)? = nil) {
+        self.items = items; _selection = selection; self.label = label; self.width = width; self.forcedStates = forcedStates; self.onReselect = onReselect
     }
 
     /// For a page that always has a destination chosen.
@@ -39,7 +41,8 @@ struct MaterialNavigationDrawer<ID: Hashable & Sendable>: View {
         VStack(spacing: 0) {
             MaterialNavigationList(items: items, selection: $selection, label: label, spacing: 0, forcedStates: forcedStates,
                                    minimumHit: CGSize(width: indicator, height: MaterialNavigationMetrics.drawerItemHeight),
-                                   sectionHeader: { section, index in AnyView(sectionHeader(section, index: index, indicator: indicator)) }) { item, selected, state in
+                                   sectionHeader: { section, index in AnyView(sectionHeader(section, index: index, indicator: indicator)) },
+                                   onReselect: onReselect) { item, selected, state in
                 MaterialDrawerItem(item: item, selected: selected, state: state, width: indicator)
             }
             Spacer(minLength: 0)

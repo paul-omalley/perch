@@ -17,11 +17,10 @@ import SwiftUI
 // Focus starts on the Close button unless the content takes it first (`startsOnClose: false`), and goes back to where it was when the sheet closes.
 // VoiceOver: a modal group named by its title, whose title is a heading; the page behind is hidden. Reduce Motion: it fades in without sliding.
 //
-// In Perch's settings window a sheet is shown in a NATIVE sheet window with this as its content (`inNativeWindow`, used through `materialNativeSheet`),
-// not as the overlay above: the window is a split view of three panes, and an overlay in one of them would leave the sidebar, the toolbar and the other
-// pane within reach of the pointer, Tab and VoiceOver. A native sheet is window-modal. The window then supplies the shape and the shadow, so the sheet
-// fills it edge to edge and draws neither; the title, the Close button, Escape and the focus trap are the same. (The adaptive shell, which replaces the
-// split view, can switch `materialNativeSheet` to the overlay in one place.)
+// A page's form sheets are shown in a NATIVE sheet window with this as its content (`inNativeWindow`, used through `materialNativeSheet`): a native sheet
+// is window-modal and needs no focus guards. The window then supplies the shape and the shadow, so the sheet fills it edge to edge and draws neither; the
+// title, the Close button and Escape are the same. The settings shell (one SwiftUI root) uses the overlay above for the chosen control's side sheet, where
+// the guards keep Tab and Shift-Tab inside it (checked with the real shell by `--material-a11y-check`).
 
 struct MaterialSheet<Content: View>: View {
     let title: String

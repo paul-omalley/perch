@@ -78,7 +78,7 @@ private struct BoardMatrixTester: View {
                 }
             }
             .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
         .task {
             // Ask only while this page is on screen; the task ends, and the asking with it, when the page goes.

@@ -129,9 +129,8 @@ enum NavScreen: Hashable {
     }
 }
 
-/// Where the window is, shared by the sidebar, the content pane and the inspector (three separate
-/// native panes). The window opens on Home, with the quick actions and the three hubs. Choosing
-/// one opens it; the back button on every page, Command-[ and the house in the toolbar lead back.
+/// Where the window is, shared by the shell's navigation, the page and its detail (`SettingsShell`). The window opens on Home, with the quick
+/// actions and the three hubs. Choosing one opens it; the back button on every page's top app bar, Command-[ and Home in the navigation lead back.
 ///
 /// Every move to a new screen records the one it left on a back stack (`NavigationBackStack`), so Back returns to where you were rather than
 /// to a fixed parent, and the button can say where that is ("Presenting", "Home", "Your devices").
@@ -192,6 +191,10 @@ final class SettingsNavigation: ObservableObject {
     @Published var hub: HomeHub? = SettingsNavigation.initialHub
     /// Whether the search palette (Command-K) is showing over the window.
     @Published var paletteOpen = HomeDemo.openSearch
+    /// Whether the chosen control's detail is open as a side sheet (a narrow window's Buttons page).
+    @Published var detailOpen = false
+    /// Whether the person has put the supporting pane away (a wide window's Buttons page); it stays away until they show it again.
+    @Published var paneHidden = false
     /// Where Back goes, newest last.
     @Published private(set) var backStack = NavigationBackStack<NavScreen>()
     /// Which way the last move went, read while the screens slide so the one leaving and the one arriving agree (see `PageTransition`).
@@ -384,88 +387,15 @@ enum HomeHub: String {
     var title: String { switch self { case .presenting: return "Presenting"; case .shared: return "Shared settings"; case .devices: return "Your devices" } }
 }
 
-/// The sidebar of a device's workspace: a way back, the device, and its pages.
-struct SidebarView: View {
-    @ObservedObject var nav: SettingsNavigation
-    @ObservedObject var store: SettingsStore
-
-    var body: some View {
-        List(selection: Binding<SettingsPage?>(
-            get: { nav.device == nil ? nil : nav.page },
-            set: { if let p = $0 { nav.page = p } })) {
-            Section {
-                // The same back button every page has, named for where it goes.
-                Button { nav.back() } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
-                        Text(nav.backTitle).perchFont(.callout, .medium)
-                        Spacer(minLength: 0)
-                    }
-                    .foregroundStyle(Color.material(PerchRoles.accent))
-                    .padding(.vertical, 2)
-                }
-                .perchPress(radius: 8)
-                .help("Back to \(nav.backTitle)   \u{2318}[")
-                .accessibilityLabel("Back to \(nav.backTitle)")
-            }
-            if let kind = nav.device {
-                Section {
-                    SidebarDeviceCard(kind: kind, store: store)
-                        .listRowSeparator(.hidden)
-                }
-                ForEach(Array(SettingsPage.sections(for: kind).enumerated()), id: \.offset) { _, section in
-                    Section(section.heading ?? kind.title) {
-                        ForEach(section.pages) { p in
-                            Label(p.title, systemImage: p.symbol).tag(p)
-                        }
-                    }
-                }
-            }
-        }
-        .listStyle(.sidebar)
-        .background { VibrantSidebarBackground() }
-    }
-}
-
-/// The device whose workspace is open: its picture, and whether it is connected.
-private struct SidebarDeviceCard: View {
-    let kind: DeviceKind
-    @ObservedObject var store: SettingsStore
-
-    private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
-    private var connected: Bool { store.isConnected(kind) }
-    @ObservedObject private var trackpad = TrackpadService.shared
-    @ObservedObject private var keyboardService = KeyboardService.shared
-
-    var body: some View {
-        VStack(spacing: 6) {
-            DevicePicture(kind: kind).frame(height: 96)
-            if kind.isTrackpad {
-                TrackpadStatusChip(service: trackpad)
-            } else {
-                HStack(spacing: 5) {
-                    Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                    Text(status?.connection ?? (keyboardService.wirelessTransport(for: kind).map { "Connected over \($0). Plug in to change keys." } ?? (connected ? "Connected" : "Not connected")))
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
-                    if let pct = status?.batteryPercent {
-                        Text("· \(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.perchSecondary)
-                    }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// The middle pane: Home, a device's pages, or Perch's own settings. Moving between screens slides: the new one arrives from the trailing
-/// edge, the old one drifts away, and going back runs the same path in reverse (a cross-fade with Reduce Motion on). The sidebar and the
-/// toolbar stay where they are. It is a spring, so a second move can start before the first has finished.
+/// The shell's content column: Home, a device's pages (under the device's top app bar), or Perch's own settings. Moving between screens slides:
+/// the new one arrives from the trailing edge, the old one drifts away, and going back runs the same path in reverse (a cross-fade with Reduce Motion
+/// on). The navigation stays where it is. It is a spring, so a second move can start before the first has finished.
 struct SettingsContentRoot: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
     let actions: SettingsActions
+    /// Where the page's detail goes at the window's width (the shell works it out), for the device bar's detail button.
+    var detail: MaterialInspectorPresentation?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 800
 
@@ -481,18 +411,7 @@ struct SettingsContentRoot: View {
         .environment(\.perchPageWidth, width)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .animation(reduceMotion ? PerchMotion.reducedFade : PerchMotion.page, value: nav.screen)
-        .overlay {
-            if nav.paletteOpen {
-                SearchPaletteHost(store: store, nav: nav)
-                    .perchTransition(.opacity.combined(with: .scale(scale: 0.98, anchor: .top)))
-                    .zIndex(2)
-            }
-        }
-        .perchAnimation(PerchMotion.state, value: nav.paletteOpen)
         .task { if let anchor = HomeDemo.jumpAnchor { SearchFocus.shared.jump(to: anchor) } }      // a picture of a search result arriving (PERCH_DEMO_JUMP)
-        .toastHost()
-        // The hidden way to the components gallery. A button that is never seen, never focused and never read out: only its shortcut is live.
-        .background { MaterialGalleryShortcut { nav.openGallery() } }
     }
 
     @ViewBuilder private var content: some View {
@@ -530,26 +449,34 @@ struct SettingsContentRoot: View {
         } else if nav.showingGeneral {
             GeneralTab(actions: actions, nav: nav)
         } else if let device = nav.device {
-            // On a keyboard with a trackball the mouse pages are for the ball's own mouse kind.
-            let kind = LinkedDevices.target(of: nav.page, in: device)
-            switch nav.page {
-            case .settings: DeviceSettingsPage(kind: kind, store: store, actions: actions)
-            case .buttons: ButtonsContent(store: store, nav: nav)
-            case .effects: EffectsTab(kind: kind, store: store, nav: nav, actions: actions)
-            case .keys: KeyboardKeysPage(kind: kind, store: store)
-            case .macros: KeyboardMacrosPage(kind: kind)
-            case .menus: KeyboardMenusPage(kind: kind)
-            case .vialSettings: VialSettingsPage(kind: kind)
-            case .dynamicEntries: VialDynamicPage(kind: kind)
-            case .vialAdvanced: VialAdvancedPage(kind: kind)
-            case .keyTester: MatrixTesterPage(kind: kind)
-            case .history, .trackballHistory: HistoryPage(kind: kind, store: store)
-            case .trackpad: TrackpadPage(store: store)
-            case .health, .trackballHealth: HealthPage(kind: kind, store: store, nav: nav)
-            case .firmware: FirmwarePage(kind: kind, store: store, nav: nav)
+            VStack(spacing: 0) {
+                DeviceTopBar(kind: device, nav: nav, store: store, detail: detail)
+                devicePage(device)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         } else {
             HomeView(store: store, nav: nav)
+        }
+    }
+
+    /// One of a device's pages. On a keyboard with a trackball the mouse pages are for the ball's own mouse kind.
+    @ViewBuilder private func devicePage(_ device: DeviceKind) -> some View {
+        let kind = LinkedDevices.target(of: nav.page, in: device)
+        switch nav.page {
+        case .settings: DeviceSettingsPage(kind: kind, store: store, actions: actions)
+        case .buttons: ButtonsContent(store: store, nav: nav)
+        case .effects: EffectsTab(kind: kind, store: store, nav: nav, actions: actions)
+        case .keys: KeyboardKeysPage(kind: kind, store: store)
+        case .macros: KeyboardMacrosPage(kind: kind)
+        case .menus: KeyboardMenusPage(kind: kind)
+        case .vialSettings: VialSettingsPage(kind: kind)
+        case .dynamicEntries: VialDynamicPage(kind: kind)
+        case .vialAdvanced: VialAdvancedPage(kind: kind)
+        case .keyTester: MatrixTesterPage(kind: kind)
+        case .history, .trackballHistory: HistoryPage(kind: kind, store: store)
+        case .trackpad: TrackpadPage(store: store)
+        case .health, .trackballHealth: HealthPage(kind: kind, store: store, nav: nav)
+        case .firmware: FirmwarePage(kind: kind, store: store, nav: nav)
         }
     }
 }

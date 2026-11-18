@@ -328,7 +328,7 @@ private struct LastKnownKeys: View {
                     .perchCardSurface()
             }
             .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
     }
 }
@@ -402,7 +402,7 @@ private struct BoardKeys: View {
                 }
             }
             .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
         .onAppear {
             if let live = board.liveDefaultLayer, !openedOnLive { layer = live; openedOnLive = true }

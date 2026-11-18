@@ -104,10 +104,10 @@ struct HomeView: View {
             .onAppear { TrackpadService.shared.refreshPresence() }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)
-            .frame(maxWidth: 980, alignment: .leading)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .hub), alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .pageHeader("Your devices", detail: "Choose a device to change its settings, buttons and effects.", nav: nav, column: 1036, side: 56)
+        .pageHeader("Your devices", detail: "Choose a device to change its settings, buttons and effects.", nav: nav, column: ShellLayout.headerColumn(for: .hub, side: 28), side: 56)
     }
 
     /// A titled grid of cards. Devices move between "Connected" and "Not Connected" as they are plugged in or removed.
@@ -138,10 +138,10 @@ private struct HubPage<Content: View>: View {
             }
             .padding(.horizontal, 28)
             .padding(.vertical, 24)
-            .frame(maxWidth: 980, alignment: .leading)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .hub), alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .pageHeader(title, detail: detail, nav: nav, column: 1036, side: 56)
+        .pageHeader(title, detail: detail, nav: nav, column: ShellLayout.headerColumn(for: .hub, side: 28), side: 56)
     }
 }
 

@@ -35,10 +35,10 @@ struct BackupSyncPage: View {
                 travelsCard
             }
             .padding(.horizontal, 28).padding(.vertical, 18)
-            .frame(maxWidth: 820, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .backup), alignment: .leading).frame(maxWidth: .infinity)
         }
         .searchScroll()
-        .pageHeader("Backup & Sync", detail: "A backup is a file you keep. Sync keeps your Macs and PCs in step.", nav: nav, column: 876, side: 50)
+        .pageHeader("Backup & Sync", detail: "A backup is a file you keep. Sync keeps your Macs and PCs in step.", nav: nav, column: ShellLayout.headerColumn(for: .backup, side: 28), side: 50)
         .onAppear { backup.refresh() }
         .onReceive(sync.$status) { s in
             if s == .needsChoice { showChoice = true }

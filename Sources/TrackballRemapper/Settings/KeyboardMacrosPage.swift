@@ -73,7 +73,7 @@ private struct BoardMacros: View {
                 }
             }
             .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(maxWidth: 1100, alignment: .leading).frame(maxWidth: .infinity)
+            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
         .onGeometryChange(for: Bool.self) { $0.size.width < 780 } action: { stacked = $0 }
         .onAppear(perform: syncFromBoard)

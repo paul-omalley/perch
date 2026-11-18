@@ -2,12 +2,19 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
-/// Command-K: a panel over the settings window to find any page, setting, command, workspace or device. Type to narrow it; the arrow keys move
-/// through the results, Return goes, Esc closes. The matching and ranking are pure and tested (`SearchEngine`); this is only the look and the keys.
+/// Command-K: the Material 3 Expressive search view over the settings window, to find any page, setting, command, workspace or device. Type to
+/// narrow it; the arrow keys move through the results, Return goes, Esc closes. It is `MaterialSearchView` (the docked view: its field, divider and
+/// container) holding the palette's own rows, empty state and key hints. The matching and ranking are pure and tested (`SearchEngine`); this is only
+/// the look and the keys.
+///
+/// Keyboard: the field is the only Tab stop and keeps focus (Tab and Shift-Tab stay in it), because the view is drawn over the whole shell and nothing
+/// behind it may take focus while it is open. VoiceOver: a modal group; the results are buttons that say which is selected.
 struct SearchPalette: View {
     let entries: [SearchEntry]
     /// What was in the field when it opened (the pictures use it).
     var initialQuery = ""
+    /// False for pictures: the field takes no focus.
+    var takesFocus = true
     let choose: (SearchEntry) -> Void
     let close: () -> Void
 
@@ -16,7 +23,7 @@ struct SearchPalette: View {
     @State private var recents: [String] = []
     /// The matches for the words typed, worked out when they change (not on every redraw).
     @State private var results: [SearchResult] = []
-    @Environment(\.colorSchemeContrast) private var contrast
+    @PerchTypeface private var interfaceFont
 
     private var searching: Bool { !SearchText.words(query).isEmpty }
 
@@ -52,13 +59,23 @@ struct SearchPalette: View {
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .top) {
-                Color.black.opacity(0.24)
+                Rectangle()
+                    .fill(.material(MaterialScrimMetrics.role).opacity(MaterialScrimMetrics.opacity))
+                    .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture(perform: close)
                     .accessibilityHidden(true)
-                panel
-                    .frame(width: max(320, min(600, proxy.size.width - 32)))
-                    .padding(.top, min(72, max(16, proxy.size.height * 0.1)))
+                MaterialSearchView(query: $query, placeholder: "Search settings, actions and devices", label: "Search",
+                                   resultsMaxHeight: max(160, min(352, proxy.size.height - 220)),
+                                   onMoveUp: { move(-1) }, onMoveDown: { move(1) }, onSubmit: activate, onCancel: close,
+                                   takesFocus: takesFocus, trapsTab: true,
+                                   scrollTarget: ordered.indices.contains(selected) ? AnyHashable(ordered[selected].id) : nil) {
+                    if ordered.isEmpty { emptyState } else { list }
+                } footer: {
+                    footer
+                }
+                .frame(width: max(320, min(640, proxy.size.width - 32)))
+                .padding(.top, min(72, max(16, proxy.size.height * 0.1)))
             }
         }
         .onAppear {
@@ -70,93 +87,70 @@ struct SearchPalette: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    private var panel: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").font(.system(size: 16, weight: .regular)).foregroundStyle(Color.perchSecondary).accessibilityHidden(true)
-                PaletteTextField(text: $query, placeholder: "Search settings, actions and devices",
-                                 up: { move(-1) }, down: { move(1) }, enter: activate, escape: close)
-                    .frame(height: 24)
-                    .accessibilityLabel("Search")
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.perchTertiary) }
-                        .buttonStyle(.plain).perchPress(radius: 10).accessibilityLabel("Clear the search")
-                }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 13)
-
-            Divider().opacity(contrast == .increased ? 1 : 0.6)
-
-            if ordered.isEmpty { emptyState } else { list }
-
-            Divider().opacity(contrast == .increased ? 1 : 0.6)
-            footer
-        }
-        .perchMaterial(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous), hairline: 0.12)
-        .shadow(color: .black.opacity(0.28), radius: 24, y: 10)
-    }
-
     private var list: some View {
-        ScrollViewReader { scroll in
-            ScrollView {
-                LazyVStack(spacing: 2) {
-                    ForEach(rows) { row in
-                        switch row {
-                        case .header(let title):
-                            Text(title).perchFont(.caption, .semibold).foregroundStyle(Color.perchSecondary)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 10).padding(.top, 8).padding(.bottom, 2)
-                                .accessibilityAddTraits(.isHeader)
-                        case .result(let r):
-                            let isSelected = ordered.indices.contains(selected) && ordered[selected].id == r.id
-                            SearchRow(result: r, selected: isSelected)
-                                .id(r.id)
-                                .onTapGesture { selected = ordered.firstIndex { $0.id == r.id } ?? 0; activate() }
-                                // Only a real movement of the pointer takes the selection, so a list scrolling under a resting pointer does not.
-                                .onContinuousHover { phase in
-                                    if case .active = phase, let i = ordered.firstIndex(where: { $0.id == r.id }), i != selected { selected = i }
-                                }
+        LazyVStack(spacing: 2) {
+            ForEach(rows) { row in
+                switch row {
+                case .header(let title):
+                    Text(title)
+                        .font(interfaceFont.materialFont(.titleSmall))
+                        .foregroundStyle(.material(.onSurfaceVariant))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.top, 10).padding(.bottom, 4)
+                        .accessibilityAddTraits(.isHeader)
+                case .result(let r):
+                    let isSelected = ordered.indices.contains(selected) && ordered[selected].id == r.id
+                    SearchRow(result: r, selected: isSelected)
+                        .id(r.id)
+                        .onTapGesture { selected = ordered.firstIndex { $0.id == r.id } ?? 0; activate() }
+                        // Only a real movement of the pointer takes the selection, so a list scrolling under a resting pointer does not.
+                        .onContinuousHover { phase in
+                            if case .active = phase, let i = ordered.firstIndex(where: { $0.id == r.id }), i != selected { selected = i }
                         }
-                    }
                 }
-                .padding(8)
-            }
-            .frame(maxHeight: 352)
-            .onChange(of: selected) { _, now in
-                if ordered.indices.contains(now) { withAnimation(PerchMotion.quick) { scroll.scrollTo(ordered[now].id) } }
             }
         }
+        .padding(8)
     }
 
     private var emptyState: some View {
         VStack(spacing: 4) {
-            Text("Nothing found for \u{201C}\(query)\u{201D}").perchFont(.headline)
-            Text("Try a different word, such as zoom, dpi, camera or sleep.").perchFont(.callout).foregroundStyle(Color.perchSecondary)
+            Text("Nothing found for \u{201C}\(query)\u{201D}")
+                .font(interfaceFont.materialFont(.titleMedium))
+                .foregroundStyle(.material(.onSurface))
+            Text("Try a different word, such as zoom, dpi, camera or sleep.")
+                .font(interfaceFont.materialFont(.bodyMedium))
+                .foregroundStyle(.material(.onSurfaceVariant))
         }
-        .frame(maxWidth: .infinity).padding(.vertical, 30)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity).padding(.vertical, 30).padding(.horizontal, 16)
         .accessibilityElement(children: .combine)
     }
 
     private var footer: some View {
-        HStack(spacing: 14) {
-            hint("\u{2191}\u{2193}", "to move")
-            hint("\u{21A9}", "to open")
-            hint("esc", "to close")
-            Spacer()
-            Text("\u{2318}K").perchFont(.caption).foregroundStyle(Color.perchTertiary)
+        VStack(spacing: 0) {
+            Rectangle().fill(.material(MaterialSearchMetrics.divider)).frame(height: MaterialSearchMetrics.viewDividerWidth)
+            HStack(spacing: 14) {
+                hint("\u{2191}\u{2193}", "to move")
+                hint("\u{21A9}", "to open")
+                hint("esc", "to close")
+                Spacer()
+                Text("\u{2318}K").font(interfaceFont.materialFont(.labelMedium)).foregroundStyle(.material(.onSurfaceVariant))
+            }
+            .padding(.horizontal, 16).padding(.vertical, 10)
         }
-        .padding(.horizontal, 16).padding(.vertical, 8)
         .accessibilityHidden(true)
     }
 
     private func hint(_ key: String, _ words: String) -> some View {
         HStack(spacing: 5) {
-            Text(key).perchFont(.caption, .semibold)
-                .padding(.horizontal, 5).padding(.vertical, 1)
-                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            Text(words)
+            Text(key)
+                .font(interfaceFont.materialFont(.labelMedium, emphasised: true))
+                .padding(.horizontal, 6).padding(.vertical, 1)
+                .background(.material(.surfaceContainerHighest), in: RoundedRectangle(cornerRadius: MaterialCorner.extraSmall.radius(forHeight: 0), style: .continuous))
+            Text(words).font(interfaceFont.materialFont(.labelMedium))
         }
-        .perchFont(.caption).foregroundStyle(Color.perchSecondary)
+        .foregroundStyle(.material(.onSurfaceVariant))
     }
 
     // MARK: Keys
@@ -173,10 +167,12 @@ struct SearchPalette: View {
     }
 }
 
-/// One result: its symbol, its name with what matched in bold, where it lives in grey, and what choosing it does.
+/// One result, as a Material list row: its symbol, its name with what matched in bold, where it lives, and what choosing it does. The selected one
+/// (the arrow keys' or the pointer's) sits on the secondary container.
 private struct SearchRow: View {
     let result: SearchResult
     let selected: Bool
+    @PerchTypeface private var interfaceFont
 
     private var title: AttributedString {
         var text = AttributedString(result.entry.title)
@@ -196,86 +192,37 @@ private struct SearchRow: View {
     }
 
     var body: some View {
-        HStack(spacing: 10) {
+        let text: MaterialRole = selected ? .onSecondaryContainer : .onSurface
+        let quiet: MaterialRole = selected ? .onSecondaryContainer : .onSurfaceVariant
+        let shape = RoundedRectangle(cornerRadius: MaterialCorner.medium.radius(forHeight: 0), style: .continuous)
+        HStack(spacing: 12) {
             Image(systemName: result.entry.symbol)
-                .font(.system(size: 14))
-                .foregroundStyle(selected ? Color.material(PerchRoles.accent) : Color.perchSecondary)
-                .frame(width: 26, height: 26)
-                .background(Color.material(PerchRoles.accent).opacity(selected ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .font(.system(size: 15))
+                .foregroundStyle(.material(selected ? .onPrimaryContainer : .onSurfaceVariant))
+                .frame(width: 32, height: 32)
+                .background(.material(selected ? .primaryContainer : .surfaceContainerHighest), in: Circle())
                 .accessibilityHidden(true)
-            Text(title).perchFont(.body).lineLimit(1)
-            if !place.isEmpty {
-                Text(place).perchFont(.callout).foregroundStyle(Color.perchSecondary).lineLimit(1).truncationMode(.tail).layoutPriority(-1)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(interfaceFont.materialFont(.bodyLarge)).foregroundStyle(.material(text)).lineLimit(1)
+                if !place.isEmpty {
+                    Text(place).font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(quiet)).lineLimit(1).truncationMode(.tail)
+                }
             }
             Spacer(minLength: 6)
             if result.entry.kind == .command {
-                Text("Runs").perchFont(.caption).foregroundStyle(Color.perchSecondary)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.07), in: Capsule())
+                Text("Runs").font(interfaceFont.materialFont(.labelMedium)).foregroundStyle(.material(quiet))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .overlay(Capsule().strokeBorder(.material(.outline), lineWidth: 1))
             }
-            if selected { Image(systemName: "return").font(.system(size: 11, weight: .medium)).foregroundStyle(Color.perchSecondary).accessibilityHidden(true) }
+            if selected { Image(systemName: "return").font(.system(size: 12, weight: .medium)).foregroundStyle(.material(quiet)).accessibilityHidden(true) }
         }
-        .padding(.horizontal, 8).padding(.vertical, 6)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(selected ? Color.material(PerchRoles.accent).opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.horizontal, 10).padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .background { if selected { shape.fill(.material(.secondaryContainer)) } }
+        .contentShape(shape)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(result.entry.title)\(place.isEmpty ? "" : ", \(place)")\(result.entry.kind == .command ? ", runs a command" : "")")
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-// MARK: - The field
-
-/// A text field that hands the arrow keys, Return and Escape to the palette instead of acting on them itself, so the list can be driven
-/// without leaving the keyboard. (SwiftUI's own field does not give those keys up reliably, so this is an AppKit field.)
-private struct PaletteTextField: NSViewRepresentable {
-    @Binding var text: String
-    let placeholder: String
-    let up: () -> Void
-    let down: () -> Void
-    let enter: () -> Void
-    let escape: () -> Void
-
-    func makeNSView(context: Context) -> NSTextField {
-        let field = NSTextField()
-        field.isBordered = false
-        field.drawsBackground = false
-        field.focusRingType = .none
-        field.font = .systemFont(ofSize: 17)
-        field.placeholderString = placeholder
-        field.cell?.sendsActionOnEndEditing = false
-        field.lineBreakMode = .byTruncatingTail
-        field.delegate = context.coordinator
-        field.setAccessibilityLabel("Search")
-        DispatchQueue.main.async { field.window?.makeFirstResponder(field) }       // type straight away
-        return field
-    }
-
-    func updateNSView(_ field: NSTextField, context: Context) {
-        context.coordinator.parent = self
-        if field.stringValue != text { field.stringValue = text }
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    final class Coordinator: NSObject, NSTextFieldDelegate {
-        var parent: PaletteTextField
-        init(_ parent: PaletteTextField) { self.parent = parent }
-
-        func controlTextDidChange(_ note: Notification) {
-            if let field = note.object as? NSTextField { parent.text = field.stringValue }
-        }
-
-        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
-            switch selector {
-            case #selector(NSResponder.moveUp(_:)): parent.up(); return true
-            case #selector(NSResponder.moveDown(_:)): parent.down(); return true
-            case #selector(NSResponder.insertNewline(_:)): parent.enter(); return true
-            case #selector(NSResponder.cancelOperation(_:)): parent.escape(); return true
-            default: return false
-            }
-        }
     }
 }
 
@@ -287,15 +234,19 @@ extension SettingsNavigation {
     @MainActor func togglePalette() { paletteOpen ? closePalette() : openPalette() }
 }
 
-/// The palette over a page: it builds the index when it opens, runs a command or goes to a place when one is chosen, and puts the choice
+/// The palette over the shell: it builds the index when it opens, runs a command or goes to a place when one is chosen, and puts the choice
 /// among the recent ones.
 struct SearchPaletteHost: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
+    /// False for pictures: the field takes no focus.
+    var takesFocus = true
+    /// For pictures only (`--material-snapshot-shell`): what is typed in the field when it opens.
+    nonisolated(unsafe) static var pictureQuery: String?
     @State private var entries: [SearchEntry] = []
 
     var body: some View {
-        SearchPalette(entries: entries, initialQuery: HomeDemo.searchQuery ?? "", choose: choose, close: { nav.closePalette() })
+        SearchPalette(entries: entries, initialQuery: HomeDemo.searchQuery ?? Self.pictureQuery ?? "", takesFocus: takesFocus, choose: choose, close: { nav.closePalette() })
             .onAppear { entries = SearchIndex.build(store: store) }
     }
 
