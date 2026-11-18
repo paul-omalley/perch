@@ -49,7 +49,7 @@ struct MaterialTextField: View {
         let focused = forcedState?.focused ?? (isFocused && enabled)
         let hovered = (forcedState?.hovered ?? hovering) && enabled
         let visual = MaterialTextFieldLogic.visual(isEnabled: enabled, error: error, isFocused: focused, isHovered: hovered)
-        let colours = MaterialTextFieldLogic.colours(style: style, visual: visual, increasedContrast: contrast == .increased)
+        let colours = MaterialTextFieldLogic.colours(style: style, visual: visual, increasedContrast: contrast == .increased, scheme: material)
         let floats = MaterialTextFieldLogic.labelFloats(isFocused: focused, text: text)
         let line = MaterialTextFieldLogic.supportingLine(supporting: supporting, error: error, isEnabled: enabled)
 

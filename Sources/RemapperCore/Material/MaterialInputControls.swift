@@ -297,8 +297,24 @@ public enum MaterialTextFieldLogic {
         supportingLine(supporting: supporting, error: error, isEnabled: isEnabled)?.text
     }
 
-    /// The colour of text that reports an error (the label and the message): Perch's call, see MaterialSelectionControls.swift.
-    public static func errorTextRole(increasedContrast: Bool) -> MaterialRole { MaterialButtonRoles.destructiveLabel(increasedContrast: increasedContrast) }
+    /// Every background error text can sit on: the page surfaces the supporting text is on, a filled field's container, and that container
+    /// with the hover wash over it.
+    static let errorTextBackgrounds: [(MaterialRole, hover: Bool)] =
+        PerchRoles.textSurfaces.map { ($0, false) } + [(.surfaceContainerHighest, false), (.surfaceContainerHighest, true)]
+
+    /// The colour of text that reports an error (the label and the message). Material uses `error`, so that is used wherever it clears 4.5 : 1
+    /// on every background above in the given scheme (it does in the dark schemes, so an error there stays visibly red). Where `error` falls
+    /// short (some light schemes, with the hover wash over a filled field's container) it is `MaterialButtonRoles.destructiveLabel` instead,
+    /// as for the destructive buttons (on-error-container, or `error` with Increase Contrast). With no scheme to measure, the fallback.
+    /// Perch's call: Material has no such fallback, see MaterialSelectionControls.swift.
+    public static func errorTextRole(in scheme: MaterialScheme? = nil, increasedContrast: Bool) -> MaterialRole {
+        guard let scheme else { return MaterialButtonRoles.destructiveLabel(increasedContrast: increasedContrast) }
+        let clears = errorTextBackgrounds.allSatisfy { background, hover in
+            let base = hover ? MaterialStateLayer.layered(scheme[.onSurface], over: scheme[background], opacity: MaterialStateLayer.hover) : scheme[background]
+            return Contrast.ratio(scheme[.error], on: base) >= Contrast.minimumText
+        }
+        return clears ? .error : MaterialButtonRoles.destructiveLabel(increasedContrast: increasedContrast)
+    }
 
     public struct Colours: Equatable, Sendable {
         /// The filled field's container; nil for the outlined style.
@@ -316,7 +332,7 @@ public enum MaterialTextFieldLogic {
         public let caret: MaterialRole
     }
 
-    public static func colours(style: MaterialTextFieldStyle, visual: Visual, increasedContrast: Bool = false) -> Colours {
+    public static func colours(style: MaterialTextFieldStyle, visual: Visual, increasedContrast: Bool = false, scheme: MaterialScheme? = nil) -> Colours {
         let filled = style == .filled
         let rest: CGFloat = 1
         if visual.isDisabled {
@@ -330,7 +346,7 @@ public enum MaterialTextFieldLogic {
         let container: MaterialPaint? = filled ? MaterialPaint(.surfaceContainerHighest) : nil
         let layer: MaterialPaint? = filled && hovered ? MaterialPaint(.onSurface, MaterialStateLayer.hover) : nil
         if visual.isError {
-            let text = errorTextRole(increasedContrast: increasedContrast)
+            let text = errorTextRole(in: scheme, increasedContrast: increasedContrast)
             return Colours(container: container, hoverLayer: layer, indicator: MaterialPaint(.error), indicatorWidth: width,
                            label: MaterialPaint(text), input: MaterialPaint(.onSurface), placeholder: MaterialPaint(.onSurfaceVariant),
                            supporting: MaterialPaint(text), icon: MaterialPaint(.error), caret: .error)

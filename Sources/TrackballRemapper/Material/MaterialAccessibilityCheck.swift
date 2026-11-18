@@ -261,6 +261,46 @@ enum MaterialAccessibilityCheck {
         check(node("Syncing")?.valueDescription == "in progress" && node("Loading profile")?.valueDescription == "in progress", "indeterminate progress says \"in progress\"")
     }
 
+    /// Reduce Motion: draws each indeterminate indicator live (its real clock, not a fixed time) with Reduce Motion forced on, and again after
+    /// 0.8 seconds (half a pulse), and checks the picture changed (the fade runs) while a determinate indicator's did not. Also that with Reduce Motion
+    /// off the indicators move.
+    private static func motionChecks(check: (Bool, String) -> Void) {
+        say("Reduce Motion (live pictures of each indicator, 0.8 seconds apart):")
+        func picture<V: View>(_ view: V, wait: TimeInterval) -> (Data, Data)? {
+            let host = NSHostingView(rootView: view.padding(10).perchWindowRoot(scheme: MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)))
+            host.frame = NSRect(x: 0, y: 0, width: 120, height: 80)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            func shot() -> Data? {
+                host.layoutSubtreeIfNeeded()
+                guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+                host.cacheDisplay(in: host.bounds, to: rep)
+                return rep.representation(using: .png, properties: [:])
+            }
+            for _ in 0..<3 { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            let a = shot()
+            RunLoop.main.run(until: Date().addingTimeInterval(wait))
+            let b = shot()
+            window.contentView = nil
+            window.close()
+            if let a, let b { return (a, b) }
+            return nil
+        }
+        func changes<V: View>(_ name: String, _ view: V, expect: Bool, why: String) {
+            guard let (a, b) = picture(view, wait: 0.8) else { check(false, "\(name): could not draw"); return }
+            check((a != b) == expect, "\(name): \(why) (picture \(a != b ? "changed" : "did not change"))")
+        }
+        changes("linear, no value, Reduce Motion", MaterialLinearProgress(value: nil, forcedReduceMotion: true).frame(width: 100), expect: true, why: "pulses")
+        changes("linear wavy, no value, Reduce Motion", MaterialLinearProgress(value: nil, wavy: true, forcedReduceMotion: true).frame(width: 100), expect: true, why: "pulses")
+        changes("circular, no value, Reduce Motion", MaterialCircularProgress(value: nil, forcedReduceMotion: true), expect: true, why: "pulses")
+        changes("loading indicator, Reduce Motion", MaterialLoadingIndicator(forcedReduceMotion: true), expect: true, why: "pulses")
+        changes("linear 40%, Reduce Motion", MaterialLinearProgress(value: 0.4, forcedReduceMotion: true).frame(width: 100), expect: false, why: "does not move")
+        changes("linear 40% wavy, Reduce Motion", MaterialLinearProgress(value: 0.4, wavy: true, forcedReduceMotion: true).frame(width: 100), expect: false, why: "wave is still")
+        changes("linear, no value, motion allowed", MaterialLinearProgress(value: nil, forcedReduceMotion: false).frame(width: 100), expect: true, why: "moves")
+        changes("loading indicator, motion allowed", MaterialLoadingIndicator(forcedReduceMotion: false), expect: true, why: "morphs")
+    }
+
     /// Sends real key events to the focused control in a key window and reads the model back: Space and Return toggle, arrow keys adjust.
     private static func keyboardChecks(check: (Bool, String) -> Void) {
         say("keyboard (real key events sent to the focused control in a key window):")
@@ -340,6 +380,9 @@ enum MaterialAccessibilityCheck {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         MaterialFonts.register(from: fontFile)
+        // The Tab stop counts below depend on System Settings > Keyboard > Keyboard navigation (Full Keyboard Access), which this check never changes
+        // (the setting cannot be turned on from inside a process). The counts are meant to hold either way; run it with the setting on to prove that.
+        say("Full Keyboard Access (Keyboard navigation) as this process sees it: \(NSApp.isFullKeyboardAccessEnabled ? "ON" : "OFF")")
 
         // SwiftUI builds its accessibility tree only once an assistive client is attached. Asking the app, in process, for the same
         // "manual accessibility" switch Electron and Chromium flip (the app's own AXManualAccessibility and AXEnhancedUserInterface
@@ -456,6 +499,7 @@ enum MaterialAccessibilityCheck {
         say("  info: a native SwiftUI Button is \(native) Tab stop(s) in the same window (it follows the system's Full Keyboard Access setting)")
 
         keyboardChecks(check: check)
+        motionChecks(check: check)
 
         window.contentView = nil
         window.close()

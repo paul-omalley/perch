@@ -14,8 +14,9 @@ import SwiftUI
 //   - Indeterminate linear: two bars that chase each other on the official 1750 ms timeline; indeterminate circular: the official 6000 ms
 //     rotation with an arc that grows from 10 to 87 percent and back.
 //   - Loading indicator: seven shapes, a morph every 650 ms on a stiffness 200, damping 0.6 spring, a whole turn every 4.7 seconds.
-// Reduce Motion: nothing travels, spins or morphs. A wave is drawn still, an indeterminate bar or ring is a still partial bar or ring that pulses
-// in opacity (a fade, not movement), and the loading indicator is its first shape, still, pulsing the same way.
+// Reduce Motion: nothing travels, spins or morphs. A wave is drawn still; an indeterminate bar or ring is a still partial bar or ring, and the
+// loading indicator its first shape, each pulsing in opacity from 100 down to 45 percent and back every 1.6 seconds (15 redraws a second, a fade
+// and not movement), so they still show that work is going on. `MaterialProgressMetrics.clockMode` decides this and is tested.
 // VoiceOver: each stands in for the system's own progress indicator (`accessibilityRepresentation`), so it is announced as a progress indicator
 // with the label and "42 percent", or, with no value, "in progress".
 // Nothing redraws while a still one is on screen: only wavy and indeterminate ones run a timeline.
@@ -23,25 +24,28 @@ import SwiftUI
 /// A time source for a moving indicator: milliseconds since it appeared, or a fixed time for a picture.
 private struct MaterialProgressClock<Content: View>: View {
     var fixedMilliseconds: Double?
-    let runs: Bool
+    let mode: MaterialProgressMetrics.ClockMode
     @ViewBuilder let content: (Double) -> Content
     @State private var start = Date()
 
     var body: some View {
         if let fixedMilliseconds {
             content(fixedMilliseconds)
-        } else if runs {
-            TimelineView(.animation) { timeline in content(timeline.date.timeIntervalSince(start) * 1000) }
         } else {
-            content(0)
+            switch mode {
+            case .still: content(0)
+            case .animating: TimelineView(.animation) { timeline in content(timeline.date.timeIntervalSince(start) * 1000) }
+            case .pulsing:
+                TimelineView(.periodic(from: start, by: MaterialProgressMetrics.pulseIntervalSeconds)) { timeline in
+                    content(timeline.date.timeIntervalSince(start) * 1000)
+                }
+            }
         }
     }
 }
 
 /// How bright a still indeterminate indicator is `milliseconds` in, for Reduce Motion: a slow fade between 45 and 100 percent.
-private func materialPulse(_ milliseconds: Double) -> Double {
-    0.725 + 0.275 * cos(milliseconds / 1600 * 2 * Double.pi)
-}
+private func materialPulse(_ milliseconds: Double) -> Double { MaterialProgressMetrics.pulseOpacity(atMilliseconds: milliseconds) }
 
 // MARK: - Linear
 
@@ -54,15 +58,18 @@ struct MaterialLinearProgress: View {
     var label = "Progress"
     /// For pictures only: the time, in milliseconds, to draw a moving indicator at.
     var fixedMilliseconds: Double?
+    /// For pictures and the accessibility check only: pretend Reduce Motion is on or off (nil follows the system).
+    var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
+    private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 
     var body: some View {
         let height = MaterialProgressMetrics.linearHeight(wavy: wavy, thickness: thickness)
         let indeterminate = value == nil
-        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, runs: (indeterminate || wavy) && !reduceMotion) { ms in
+        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, mode: MaterialProgressMetrics.clockMode(indeterminate: indeterminate, wavy: wavy, reduceMotion: reduceMotion)) { ms in
             Canvas { context, size in
                 draw(into: &context, size: size, milliseconds: ms)
             }
@@ -162,14 +169,17 @@ struct MaterialCircularProgress: View {
     var thickness: MaterialProgressThickness = .thin
     var label = "Progress"
     var fixedMilliseconds: Double?
+    /// For pictures and the accessibility check only: pretend Reduce Motion is on or off (nil follows the system).
+    var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
+    private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 
     var body: some View {
         let size = MaterialProgressMetrics.circularSize(wavy: wavy, thickness: thickness)
-        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, runs: (value == nil || wavy) && !reduceMotion) { ms in
+        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, mode: MaterialProgressMetrics.clockMode(indeterminate: value == nil, wavy: wavy, reduceMotion: reduceMotion)) { ms in
             Canvas { context, canvas in
                 draw(into: &context, size: canvas, milliseconds: ms)
             }
@@ -254,14 +264,17 @@ struct MaterialLoadingIndicator: View {
     var contained = false
     var label = "Loading"
     var fixedMilliseconds: Double?
+    /// For pictures and the accessibility check only: pretend Reduce Motion is on or off (nil follows the system).
+    var forcedReduceMotion: Bool?
 
     @Environment(\.material) private var material
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.isEnabled) private var enabled
+    private var reduceMotion: Bool { forcedReduceMotion ?? systemReduceMotion }
 
     var body: some View {
         let side = MaterialProgressMetrics.loadingContainerSize
-        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, runs: !reduceMotion) { ms in
+        MaterialProgressClock(fixedMilliseconds: fixedMilliseconds, mode: MaterialProgressMetrics.clockMode(indeterminate: true, wavy: false, reduceMotion: reduceMotion)) { ms in
             Canvas { context, size in draw(into: &context, size: size, milliseconds: ms) }
         }
         .frame(width: side, height: side)

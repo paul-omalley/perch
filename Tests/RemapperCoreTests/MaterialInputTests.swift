@@ -166,7 +166,7 @@ import Testing
         #expect(MaterialStepperLogic.decremented(40, in: r, step: 1) == 9)
         // A value between steps still moves the way the button says.
         #expect(MaterialStepperLogic.incremented(3.4, in: r, step: 1) == 4)
-        #expect(MaterialStepperLogic.decremented(3.6, in: r, step: 1) == 3 || MaterialStepperLogic.decremented(3.6, in: r, step: 1) == 3.0)
+        #expect(MaterialStepperLogic.decremented(3.6, in: r, step: 1) == 3)
         // Fractional steps stay clean.
         var v = 0.0
         for _ in 0..<7 { v = MaterialStepperLogic.incremented(v, in: 0.0...1.0, step: 0.1) }
@@ -253,7 +253,7 @@ import Testing
                 for error in [nil, "Required"] {
                     for (focused, hovered) in [(false, false), (false, true), (true, false)] {
                         let colours = MaterialTextFieldLogic.colours(
-                            style: style, visual: MaterialTextFieldLogic.visual(isEnabled: true, error: error, isFocused: focused, isHovered: hovered), increasedContrast: high)
+                            style: style, visual: MaterialTextFieldLogic.visual(isEnabled: true, error: error, isFocused: focused, isHovered: hovered), increasedContrast: high, scheme: s)
                         let label = "\(style)\(error == nil ? "" : " error")\(focused ? " focus" : "")\(hovered ? " hover" : ""), \(name)"
                         // Inside a filled field the text sits on its container (with the hover wash); an outlined field has no container.
                         if style == .filled {
@@ -279,6 +279,47 @@ import Testing
                 }
             }
         }
+    }
+
+    @Test func errorTextIsErrorColouredWhereverErrorIsReadable() {
+        // `error` is used in every scheme where it clears 4.5 : 1 on every background error text sits on; the fallback only where it does not.
+        var usedError = 0, usedFallback = 0
+        for (name, s) in Self.schemes {
+            let high = name.hasSuffix("high")
+            let role = MaterialTextFieldLogic.errorTextRole(in: s, increasedContrast: high)
+            let errorClears = MaterialTextFieldLogic.errorTextBackgrounds.allSatisfy { background, hover in
+                let base = hover ? MaterialStateLayer.layered(s[.onSurface], over: s[background], opacity: MaterialStateLayer.hover) : s[background]
+                return Contrast.ratio(s[.error], on: base) >= Contrast.minimumText
+            }
+            #expect((role == .error) == errorClears, "\(name): the role is error exactly when error is readable (\(role))")
+            if role == .error { usedError += 1 } else { usedFallback += 1 }
+            // Whichever it picked is readable everywhere.
+            for (background, hover) in MaterialTextFieldLogic.errorTextBackgrounds {
+                let base = hover ? MaterialStateLayer.layered(s[.onSurface], over: s[background], opacity: MaterialStateLayer.hover) : s[background]
+                #expect(Contrast.ratio(s[role], on: base) >= Contrast.minimumText, "error text (\(role)) on \(background) hover \(hover), \(name)")
+            }
+            if !errorClears { #expect(role == MaterialButtonRoles.destructiveLabel(increasedContrast: high), "\(name): the fallback is the destructive label") }
+        }
+        #expect(usedError > 0, "the error colour is used in most schemes (\(usedError) of \(usedError + usedFallback))")
+    }
+
+    @Test func errorTextIsErrorInTheDarkSchemesAndInHighContrast() {
+        // The dark standard schemes and every high contrast scheme keep the error colour; only light standard schemes can need the fallback.
+        for (name, s) in Self.schemes where name.contains("dark") || name.hasSuffix("high") {
+            #expect(MaterialTextFieldLogic.errorTextRole(in: s, increasedContrast: name.hasSuffix("high")) == .error, "\(name)")
+        }
+        // And what the field draws with is that role, for the label and the message, in both styles.
+        for (name, s) in Self.schemes {
+            let role = MaterialTextFieldLogic.errorTextRole(in: s, increasedContrast: name.hasSuffix("high"))
+            for style in MaterialTextFieldStyle.allCases {
+                let c = MaterialTextFieldLogic.colours(style: style, visual: MaterialTextFieldLogic.visual(isEnabled: true, error: "Bad", isFocused: false, isHovered: false),
+                                                       increasedContrast: name.hasSuffix("high"), scheme: s)
+                #expect(c.label.role == role && c.supporting.role == role, "\(style), \(name)")
+                #expect(c.indicator.role == .error)
+            }
+        }
+        // With no scheme to measure the destructive label is used (the earlier behaviour).
+        #expect(MaterialTextFieldLogic.errorTextRole(increasedContrast: false) == .onErrorContainer && MaterialTextFieldLogic.errorTextRole(increasedContrast: true) == .error)
     }
 
     // MARK: Switch
@@ -555,6 +596,28 @@ import Testing
         let m = MaterialProgressMetrics.self
         #expect(2 * m.linearWaveAmplitude + m.linearThickness(.thin) == m.linearHeight(wavy: true, thickness: .thin))
         #expect(2 * m.linearWaveAmplitude + m.linearThickness(.thick) <= m.linearHeight(wavy: true, thickness: .thick))
+    }
+
+    @Test func reduceMotionIndeterminateIndicatorsPulseAndNothingElseMoves() {
+        typealias M = MaterialProgressMetrics
+        // Reduce Motion on: an indicator with no value is driven (pulsing), so its opacity really changes over time; a wave is still; a determinate one is still.
+        #expect(M.clockMode(indeterminate: true, wavy: false, reduceMotion: true) == .pulsing)
+        #expect(M.clockMode(indeterminate: true, wavy: true, reduceMotion: true) == .pulsing)
+        #expect(M.clockMode(indeterminate: false, wavy: true, reduceMotion: true) == .still)
+        #expect(M.clockMode(indeterminate: false, wavy: false, reduceMotion: true) == .still)
+        // Reduce Motion off: the official motion.
+        #expect(M.clockMode(indeterminate: true, wavy: false, reduceMotion: false) == .animating)
+        #expect(M.clockMode(indeterminate: false, wavy: true, reduceMotion: false) == .animating)
+        #expect(M.clockMode(indeterminate: false, wavy: false, reduceMotion: false) == .still)
+        // The pulse is a fade: 1 down to the minimum and back, every period, never outside that range, and it is not constant.
+        #expect(M.pulseOpacity(atMilliseconds: 0) == 1)
+        #expect(abs(M.pulseOpacity(atMilliseconds: M.pulsePeriodMilliseconds / 2) - M.pulseMinimumOpacity) < 1e-9)
+        #expect(abs(M.pulseOpacity(atMilliseconds: M.pulsePeriodMilliseconds) - 1) < 1e-9)
+        let samples = stride(from: 0.0, to: 3 * M.pulsePeriodMilliseconds, by: 1000 * M.pulseIntervalSeconds).map(M.pulseOpacity(atMilliseconds:))
+        #expect(samples.allSatisfy { $0 >= M.pulseMinimumOpacity - 1e-9 && $0 <= 1 + 1e-9 })
+        #expect(Set(samples.map { ($0 * 1000).rounded() }).count > 10, "it takes many different values across a period")
+        #expect(M.pulseOpacity(atMilliseconds: .nan) == 1)
+        #expect(M.pulseIntervalSeconds > 0 && M.pulseIntervalSeconds <= 1.0 / 10, "redrawn often enough to look smooth")
     }
 
     @Test func progressColoursAndSpokenValue() {

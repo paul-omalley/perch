@@ -91,6 +91,39 @@ public enum MaterialProgressMetrics {
         contained ? LoadingColours(container: .primaryContainer, indicator: .onPrimaryContainer) : LoadingColours(container: nil, indicator: .primary)
     }
 
+    // MARK: Reduce Motion
+
+    /// How a progress indicator is driven in time.
+    public enum ClockMode: Equatable, Sendable {
+        /// Drawn once, never redrawn (a determinate indicator; a wave with Reduce Motion on).
+        case still
+        /// Redrawn every frame: the official indeterminate motion, or a travelling wave.
+        case animating
+        /// Redrawn `pulseIntervalSeconds` apart so its opacity can fade in and out; nothing moves (Reduce Motion with no value).
+        case pulsing
+    }
+
+    /// What drives an indicator. With Reduce Motion on, an indicator with no value pulses in opacity (a fade is not movement, and without
+    /// any change a still partial bar would read as stuck progress), and a wave is still.
+    public static func clockMode(indeterminate: Bool, wavy: Bool, reduceMotion: Bool) -> ClockMode {
+        if indeterminate { return reduceMotion ? .pulsing : .animating }
+        return wavy && !reduceMotion ? .animating : .still
+    }
+
+    /// How often a pulsing indicator is redrawn: 15 times a second is smooth enough for a 1.6 second fade and cheap.
+    public static let pulseIntervalSeconds = 1.0 / 15
+    /// The length of one fade out and back, in milliseconds (Perch's own).
+    public static let pulsePeriodMilliseconds = 1600.0
+    /// The least opacity of the pulse (Perch's own); the most is 1.
+    public static let pulseMinimumOpacity = 0.45
+
+    /// The opacity of a pulsing indicator `milliseconds` in: 1 at the start, down to `pulseMinimumOpacity` half a period later, and back.
+    public static func pulseOpacity(atMilliseconds milliseconds: Double) -> Double {
+        let t = milliseconds.isFinite ? milliseconds : 0
+        let mid = (1 + pulseMinimumOpacity) / 2, half = (1 - pulseMinimumOpacity) / 2
+        return mid + half * cos(t / pulsePeriodMilliseconds * 2 * Double.pi)
+    }
+
     /// What VoiceOver says for a progress value: "42 percent", or "in progress" when there is no value.
     public static func accessibilityValue(fraction: Double?) -> String {
         guard let fraction, fraction.isFinite else { return "in progress" }

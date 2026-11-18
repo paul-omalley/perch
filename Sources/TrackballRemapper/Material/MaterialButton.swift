@@ -273,7 +273,8 @@ extension View {
                     return .handled
                 }
         } else {
-            self
+            // Not a Tab stop even with Full Keyboard Access on (when a plain Button joins the key view loop by itself).
+            focusable(false)
         }
     }
 
