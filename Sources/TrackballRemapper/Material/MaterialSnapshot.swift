@@ -233,7 +233,11 @@ enum MaterialSnapshot {
              homePending = "home-pending", devices, deviceSettings = "device-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup",
              // The shared action picker and parameter editor as the Trackpad page's gesture popover (a native form) and the Macros page's step editor
              // (a plain stack) draw them: native, with their own titles (Task 13 fix I1).
-             sharedEditors = "shared-editors"
+             sharedEditors = "shared-editors",
+             // Task 13 part 2 (pointer pages): Wheel & Scrolling (smooth scrolling and inertia switched on, so every item shows), Pointer Speed, the shared
+             // Effects page, a device's Effects page (with its slow pointer), the cursor ring's page (with its pinned preview) and the magnifier's, the
+             // Trackpad page (demo state: watching, two fingers, Coast on, one gesture set; the real pad is never read), and the haptic pattern grid.
+             wheel, pointer, effects, effectsDevice = "effects-device", effectsRing = "effects-ring", effectsMagnifier = "effects-magnifier", trackpad, haptics
 
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
@@ -258,6 +262,8 @@ enum MaterialSnapshot {
         let nav = SettingsNavigation()
         SearchPaletteHost.pictureQuery = nil
         HomeDemo.pictures = nil
+        EffectsTab.initialPage = nil
+        TrackpadPictures.active = false
         switch screen {
         case .home: break
         case .homeDemo, .homePaused:
@@ -281,16 +287,16 @@ enum MaterialSnapshot {
         case .istProSettings:
             nav.openHub(.devices); nav.open(.istPro); nav.page = .settings
         case .sharedEditors:
-            let shell = ButtonRow(actionID: ActionCatalog.shell, target: "say hello")
             let launch = ButtonRow(actionID: ActionCatalog.launch, target: "/Applications/Notes.app")
+            store.config.setRow(ButtonRow(actionID: ActionCatalog.shell, target: "say hello"), for: TrackpadGesture.threeFingerTap.trigger, in: BindingScope(device: .trackpad))
+            store.scope = BindingScope(device: .trackpad)
             let view = VStack(alignment: .leading, spacing: 0) {
-                Form {
-                    Section {
-                        ActionPicker(row: .constant(shell), defaultID: ActionCatalog.none)
-                        ParameterEditor(row: .constant(shell), globalSlowPercent: 30)
-                    } header: { Text("Trackpad gesture popover") }
+                // The Trackpad page's gesture editor is Material now (Task 13 part 2); the Macros page's step editor is still native.
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Trackpad gesture editor (Material)").font(.headline)
+                    TrackpadGestureEditor(gesture: .threeFingerTap, store: store)
                 }
-                .formStyle(.grouped).frame(width: 420, height: 170)
+                .padding(20).frame(width: 420, alignment: .leading)
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Macro step editor").font(.headline)
                     ActionPicker(row: .constant(launch), defaultID: "", title: "Action")
@@ -299,6 +305,33 @@ enum MaterialSnapshot {
                 .padding(20).frame(width: 420, alignment: .leading)
             }
             return (AnyView(view.frame(width: 420)), nav, store)
+        case .wheel:
+            store.config.sharedWheel.smoothScroll = SmoothScrollSettings(enabled: true)
+            store.config.editMomentum(for: nil) { $0.scroll.enabled = true }
+            nav.openHub(.shared); nav.openWheel()
+        case .pointer: nav.openHub(.shared); nav.openPointer()
+        case .effects, .effectsRing, .effectsMagnifier:
+            EffectsTab.initialPage = screen == .effectsRing ? .ring : (screen == .effectsMagnifier ? .magnifier : nil)
+            nav.openHub(.shared); nav.openEffects()
+        case .effectsDevice:
+            nav.openHub(.devices); nav.open(.mxMaster3S); nav.page = .effects
+        case .trackpad:
+            TrackpadPictures.active = true
+            store.connectedDevices.insert(.trackpad)
+            store.config.setRow(ButtonRow(actionID: ActionCatalog.launch, target: "/Applications/Notes.app"), for: TrackpadGesture.threeFingerTap.trigger, in: BindingScope(device: .trackpad))
+            store.config.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
+            store.scope = BindingScope(device: .trackpad)
+            nav.openHub(.devices); nav.open(.trackpad); nav.page = .trackpad
+        case .haptics:
+            let view = ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("Haptic patterns (the chosen one is Soft thud)").font(.headline)
+                    HapticPatternGrid(selection: 3) { _ in }
+                    HapticPatternChooser(waveform: .constant(3))
+                }
+                .padding(20)
+            }
+            return (AnyView(view.frame(width: 520)), nav, store)
         case .mouseSetup:
             let sheet = MaterialSheet(title: MouseSetupSheet.title(editing: nil), kind: .centred, onClose: {}, takesFocus: false, inNativeWindow: true) {
                 MouseSetupSheet(store: store, detected: ShellScreen.pendingMouse, editing: nil) {}
@@ -342,9 +375,11 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                if screen == .mouseSetup || screen == .sharedEditors, width != 640 { continue }       // drawn at their own size
+                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics, width != 640 { continue }       // drawn at their own size
                 let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
-                    : screen == .deviceSettings || screen == .devices ? 1500 : screen == .mouseSetup ? 650 : 800
+                    : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
+                    : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
+                    : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
                 if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
                 // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
@@ -356,7 +391,8 @@ enum MaterialSnapshot {
                     let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
                     let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h)
-                        : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 330) : variant
+                        : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 560)
+                        : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }

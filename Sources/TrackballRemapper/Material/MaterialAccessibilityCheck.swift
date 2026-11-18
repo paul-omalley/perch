@@ -402,6 +402,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=pointer runs only the pointer pages' block (Task 13 part 2).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "pointer" {
+            let failures = PointerAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
@@ -518,6 +525,7 @@ enum MaterialAccessibilityCheck {
         failures += HomeAccessibilityCheck.run()
         failures += HomeAccessibilityCheck.cardsAndSheet()
         failures += DevicesAccessibilityCheck.run()
+        failures += PointerAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()
