@@ -96,7 +96,7 @@ struct MaterialTopAppBar: View {
             HStack(spacing: 0) {
                 if let trailingContent { trailingContent.padding(.trailing, actions.isEmpty ? 8 : 4) }
                 ForEach(actions) { action in
-                    MaterialIconButton(systemImage: action.systemImage, label: action.label, style: .standard, size: .small, action: action.action)
+                    MaterialIconButton(systemImage: action.systemImage, label: action.label, style: .standard, size: .small, focus: action.focus, action: action.action)
                         .disabled(!action.isEnabled)
                 }
             }

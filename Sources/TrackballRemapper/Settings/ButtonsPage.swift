@@ -36,6 +36,9 @@ struct ButtonsContent: View {
                     .tag(c.trigger)
             }
             .listStyle(.inset)
+            // The list is an AppKit outline view, which stays in the window's key view loop even when disabled; while the chosen control's side sheet
+            // shows over the page (a narrow window), it leaves the loop so Tab stays in the sheet (Task 11 fix round 1, found by the shell check).
+            .modifier(OutOfKeyLoop(active: nav.detailOpen))
         }
     }
 
@@ -390,6 +393,8 @@ struct ActionPicker: View {
             }
         }
         .pickerStyle(.menu)
+        // The form's row title is drawn beside the pop-up but is not its accessibility label (VoiceOver and the shell check found the pop-up unnamed).
+        .accessibilityLabel(title)
     }
 }
 
@@ -563,5 +568,13 @@ private struct PressEditor: View {
         } header: {
             Text("Press Settings")
         }
+    }
+}
+
+/// Takes a view out of the keyboard's Tab loop while `active`, and leaves it exactly as it was otherwise (no extra focus wrapper).
+private struct OutOfKeyLoop: ViewModifier {
+    let active: Bool
+    func body(content: Content) -> some View {
+        if active { content.focusable(false) } else { content }
     }
 }

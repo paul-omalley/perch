@@ -239,9 +239,11 @@ struct MaterialAppBarAction: Identifiable {
     let systemImage: String
     let label: String
     var isEnabled = true
+    /// The caller's focus state for this action's button (see `MaterialIconButton.focus`).
+    var focus: FocusState<Bool>.Binding?
     let action: () -> Void
 
-    init(id: String? = nil, systemImage: String, label: String, isEnabled: Bool = true, action: @escaping () -> Void) {
-        self.id = id ?? label; self.systemImage = systemImage; self.label = label; self.isEnabled = isEnabled; self.action = action
+    init(id: String? = nil, systemImage: String, label: String, isEnabled: Bool = true, focus: FocusState<Bool>.Binding? = nil, action: @escaping () -> Void) {
+        self.id = id ?? label; self.systemImage = systemImage; self.label = label; self.isEnabled = isEnabled; self.focus = focus; self.action = action
     }
 }

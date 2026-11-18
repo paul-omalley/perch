@@ -229,14 +229,14 @@ enum MaterialSnapshot {
     }
 
     /// The widths every shell screen is drawn at: the least window (640, medium: the rail), 900 (expanded: the expanded rail and, on the Buttons page,
-    /// the supporting pane), 1280 (large: the drawer) and 1700 (extra large).
+    /// the supporting pane), 1280 (large: still the expanded rail, with the pane) and 1700 (extra large: the drawer).
     static let shellWidths: [CGFloat] = [640, 900, 1280, 1700]
 
     /// Builds the shell on one screen with a throwaway store: the MX Master 3S connected (with a battery), the default buttons, nothing saved.
     static func shellView(_ screen: ShellScreen, width: CGFloat) -> AnyView { shellFixture(screen, width: width).view }
 
     /// The shell on one screen with its navigation and store, for the pictures and for the shell's keyboard check.
-    static func shellFixture(_ screen: ShellScreen, width: CGFloat) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
+    static func shellFixture(_ screen: ShellScreen, width: CGFloat, actions: SettingsActions = inertActions) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
         let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
         store.connectedDevices = [.mxMaster3S, .istPro]
         store.logitechStatuses = [LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82)]
@@ -263,7 +263,7 @@ enum MaterialSnapshot {
             nav.paletteOpen = true
         case .gallery: nav.openGallery()
         }
-        return (AnyView(SettingsShell(store: store, nav: nav, actions: inertActions, initialWidth: width)), nav, store)
+        return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
     }
 
     /// Draws the real shell (`shellView`) at every width in `shellWidths`, light and dark, and Increase Contrast at 640 and 1280, into `folder`, and prints

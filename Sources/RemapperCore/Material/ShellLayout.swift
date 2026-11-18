@@ -9,9 +9,10 @@ import CoreGraphics
 //   - Which navigation shows: the design spec (docs/superpowers/specs/2026-11-18-material-expressive-design.md, Navigation) says a navigation
 //     rail at compact and medium and a drawer (or an expanded rail with labels) from expanded up. Material 3 Expressive's own guidance gives the
 //     expanded navigation rail (labels beside the icons, 220 to 360 wide) as the standard drawer's replacement in a resizable window. Perch's
-//     call, made from the pictures at 900: at expanded (840 to 1199) the EXPANDED RAIL, drawn by the drawer component at its least width (240),
-//     because a 360 drawer and a supporting pane would leave the Buttons page 200 points; at large and extra large (1200 up) the full drawer
-//     (360, the official width). Both forms carry the labels and the groups' headlines. Compact and medium (below 840) are the rail (96, icons
+//     call, made from the pictures at 900 and 1280: at expanded and large (840 to 1599) the EXPANDED RAIL, drawn by the drawer component at its
+//     least width (240), because a 360 drawer beside a supporting pane leaves the Buttons page 200 points at 900 and 560 at 1280 (under the 640 it
+//     needs to keep its picture beside its list); at extra large (1600 up) the full drawer (360, the official width). Both forms carry the labels
+//     and the groups' headlines. Compact and medium (below 840) are the rail (96, icons
 //     with their labels under them). A compact window cannot happen in the settings window (its least width is 640, medium), but the rule covers it.
 //   - The content columns are the ones docs/design-system-classic.md records ("Page column": form pages about 704 wide, centred; hub pages 980;
 //     Backup & Sync 820; Macros and the other wide tables 1100). The pinned page header lines up with the column and its sides.

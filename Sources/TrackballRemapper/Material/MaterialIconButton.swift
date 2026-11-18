@@ -21,12 +21,14 @@ struct MaterialIconButton: View {
     var forcedState: MaterialForcedState?
     /// False for a button that is one half of a larger control with its own Tab stop (the stepper): it is still clicked, but Tab skips it.
     var isFocusable = true
+    /// The caller's focus state, so it can give this button keyboard focus (the shell gives it back to the button that opened a side sheet).
+    var focus: FocusState<Bool>.Binding?
 
     init(systemImage: String, label: String, style: MaterialIconButtonStyle = .standard, size: MaterialButtonSize = .small,
          width: MaterialIconButtonMetrics.Width = .standard, shape: MaterialButtonShape = .round,
-         forcedState: MaterialForcedState? = nil, isFocusable: Bool = true, action: @escaping () -> Void) {
+         forcedState: MaterialForcedState? = nil, isFocusable: Bool = true, focus: FocusState<Bool>.Binding? = nil, action: @escaping () -> Void) {
         self.systemImage = systemImage; self.label = label; self.style = style; self.size = size; self.width = width; self.shape = shape
-        self.forcedState = forcedState; self.isFocusable = isFocusable; self.action = action
+        self.forcedState = forcedState; self.isFocusable = isFocusable; self.focus = focus; self.action = action
     }
 
     @Environment(\.isEnabled) private var enabled
@@ -41,7 +43,7 @@ struct MaterialIconButton: View {
         }
         .buttonStyle(MaterialIconButtonChrome(style: style, size: size, width: width, shape: shape, forced: forcedState))
         .help(label)
-        .materialKeyboardActivation(action: action, isFocusable: isFocusable)
+        .materialKeyboardActivation(action: action, isFocusable: isFocusable, focus: focus)
         .materialAccessibility(.button(label: label, enabled: enabled))
     }
 }

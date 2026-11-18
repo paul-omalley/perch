@@ -32,6 +32,11 @@ struct MaterialSheet<Content: View>: View {
     var takesFocus = true
     /// True when a native sheet window is the container: no shape, shadow or edge of its own (see the note at the top).
     var inNativeWindow = false
+    /// False when the caller keeps everything behind the sheet out of the window's key view loop itself (the settings shell disables its page while the side
+    /// sheet shows): then the window's own Tab loop goes round the sheet, native controls included, and the guards are left out. The guards move only
+    /// SwiftUI's focus, so they skip a native control inside the sheet (a form's pop-up button) and cannot stop Tab reaching a native control behind it
+    /// (found by the shell check, Task 11 fix round 1).
+    var trapsFocus = true
     @ViewBuilder let content: () -> Content
 
     private enum Slot: Hashable { case startGuard, close, endGuard }
@@ -123,7 +128,7 @@ struct MaterialSheet<Content: View>: View {
     /// The invisible stops that send Tab back to Close in an overlay sheet. Left out in a native window (`inNativeWindow`), where the window's own loop goes round
     /// (see `MaterialDialog.guardView`).
     @ViewBuilder private func guardView(_ slot: Slot) -> some View {
-        if !inNativeWindow {
+        if !inNativeWindow && trapsFocus {
             Color.clear.frame(width: 1, height: 1)
                 .allowsHitTesting(false)
                 .focusable()
@@ -140,13 +145,14 @@ private struct MaterialSheetPlacement<Content: View>: View {
     let kind: MaterialSheetKind
     let width: CGFloat?
     let startsOnClose: Bool
+    var trapsFocus = true
     let close: () -> Void
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         GeometryReader { proxy in
             let w = MaterialSheetMetrics.width(kind: kind, requested: width, available: proxy.size.width)
-            let sheet = MaterialSheet(title: title, kind: kind, onClose: close, startsOnClose: startsOnClose, content: content)
+            let sheet = MaterialSheet(title: title, kind: kind, onClose: close, startsOnClose: startsOnClose, trapsFocus: trapsFocus, content: content)
             switch kind {
             case .side:
                 HStack(spacing: 0) { Spacer(minLength: 0); sheet.frame(width: w) }
@@ -166,7 +172,7 @@ extension View {
     /// hidden from VoiceOver, Escape and the Close button closing it, and keyboard focus given back when it closes. Apply it to the content at the root
     /// of a window.
     func materialSheet<Content: View>(isPresented: Binding<Bool>, kind: MaterialSheetKind = .centred, title: String, width: CGFloat? = nil,
-                                      startsOnClose: Bool = true, @ViewBuilder content: @escaping () -> Content) -> some View {
+                                      startsOnClose: Bool = true, trapsFocus: Bool = true, @ViewBuilder content: @escaping () -> Content) -> some View {
         materialModal(isPresented: isPresented, dismissesOnScrimClick: true, transition: { reduceMotion in
             if reduceMotion { return .opacity }
             switch kind {
@@ -175,7 +181,7 @@ extension View {
             case .centred: return .scale(scale: 0.92).combined(with: .opacity)
             }
         }) {
-            MaterialSheetPlacement(title: title, kind: kind, width: width, startsOnClose: startsOnClose, close: { isPresented.wrappedValue = false }, content: content)
+            MaterialSheetPlacement(title: title, kind: kind, width: width, startsOnClose: startsOnClose, trapsFocus: trapsFocus, close: { isPresented.wrappedValue = false }, content: content)
         }
     }
 }

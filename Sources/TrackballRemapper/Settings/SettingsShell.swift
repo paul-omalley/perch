@@ -7,7 +7,7 @@ import SwiftUI
 //   [navigation] [content: the page with its top app bar] [supporting pane, only where the page has detail, from expanded up]
 //
 // The navigation is a rail (icons with labels under them) at compact and medium widths, the expanded rail (labels beside the icons, the groups'
-// headlines) at expanded, and the full drawer at large and extra large; which one, and every width, is `ShellLayout` (RemapperCore, tested). It holds
+// headlines) at expanded and large, and the full drawer at extra large; which one, and every width, is `ShellLayout` (RemapperCore, tested). It holds
 // the four places Home has (Home, Presenting, Shared settings, Your devices) and, inside a device's workspace, that device's pages in their groups,
 // as the old sidebar did. Above it sits Search (Command-K). The page's own top app bar (title, back button, actions; it collapses as the page scrolls)
 // is `PageHeader` for Perch's pages and `DeviceTopBar` for a device's.
@@ -95,6 +95,7 @@ struct SettingsShell: View {
         let mode = ShellLayout.mode(forWidth: width)
         let detail = ShellLayout.detail(forWidth: width, pageHasDetail: nav.pageHasDetail)
         let scale = PerchTypeScale.multiplier(for: PerchTextStep(textSize))
+        let sheetShowing = nav.detailOpen && detail == .sideSheet
         HStack(spacing: 0) {
             ShellNavigationColumn(store: store, nav: nav, mode: mode, width: ShellLayout.navigationWidth(for: mode, textScale: scale))
             SettingsContentRoot(store: store, nav: nav, actions: actions, detail: detail)
@@ -108,16 +109,22 @@ struct SettingsShell: View {
             }
         }
         .animation(reduceMotion ? PerchMotion.reducedFade : PerchMotion.animation(.defaultSpatial), value: detail == .supportingPane && !nav.paneHidden)
+        // While the side sheet shows, the shell behind it is out of the window's key view loop (disabled), so Tab goes round the sheet alone, native
+        // controls and all; the sheet then needs no focus guards (see `MaterialSheet.trapsFocus`). Focus goes back to the opener when it closes.
+        .disabled(sheetShowing)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { new in if new > 0, measured != new { measured = new } }
-        .environment(\.playHaptic, actions.playHaptic)
-        .materialSheet(isPresented: Binding(get: { nav.detailOpen && detail == .sideSheet }, set: { nav.detailOpen = $0 }),
-                       kind: .side, title: ControlInspector.title(store: store, nav: nav)) {
+        .materialSheet(isPresented: Binding(get: { sheetShowing }, set: { nav.detailOpen = $0 }),
+                       kind: .side, title: ControlInspector.title(store: store, nav: nav), trapsFocus: false) {
             ControlInspector(store: store, nav: nav)
+                .background { ShellEnvironmentProbe(place: "side sheet") }
         }
         .modifier(ShellSearchOverlay(store: store, nav: nav))
         .toastHost()
         // The hidden way to the components gallery. A button that is never seen, never focused and never read out: only its shortcut is live.
         .background { MaterialGalleryShortcut { nav.openGallery() } }
+        // Outermost, so the side sheet and the search view (overlays added by the modifiers above, outside the HStack) get the real closure too: the
+        // inspector's haptic pattern previews play through it (review I1: inside, the sheet got the default that does nothing).
+        .environment(\.playHaptic, actions.playHaptic)
         // The side sheet belongs to a narrow window and to the Buttons page: it goes when either does (the pane takes over in a wide window).
         .onChange(of: detail) { _, now in if now != .sideSheet, nav.detailOpen { nav.detailOpen = false } }
         .onChange(of: nav.pageHasDetail) { _, has in if !has, nav.detailOpen { nav.detailOpen = false } }
@@ -177,6 +184,8 @@ struct ShellDeviceCard: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
     @ObservedObject private var trackpad = TrackpadService.shared
+    /// Observed so "Connected over Bluetooth" follows the keyboard's transport live (the old sidebar card did the same; review minor 2).
+    @ObservedObject private var keyboards = KeyboardService.shared
     @PerchTypeface private var interfaceFont
 
     var body: some View {
@@ -206,6 +215,10 @@ struct DeviceTopBar: View {
     @ObservedObject var nav: SettingsNavigation
     @ObservedObject var store: SettingsStore
     let detail: MaterialInspectorPresentation?
+    /// Observed so the subtitle's connection follows a keyboard's transport live (see `ShellDeviceCard`).
+    @ObservedObject private var keyboards = KeyboardService.shared
+    /// The detail button's focus: the side sheet disables the shell behind it, which drops SwiftUI's focus, so when the sheet closes focus is put back here.
+    @FocusState private var detailFocused: Bool
 
     /// "Connected · 80%", "Not connected", "Connected over Bluetooth. Plug in to change keys."
     static func status(kind: DeviceKind, store: SettingsStore) -> String {
@@ -226,12 +239,17 @@ struct DeviceTopBar: View {
             actions: detailAction.map { [$0] } ?? [],
             style: .small,
             trailingContent: scoped ? AnyView(ScopeMenus(store: store)) : nil)
+            .onChange(of: nav.detailOpen) { was, now in
+                guard was, !now, detail == .sideSheet else { return }
+                // A moment after the shell is enabled again, and once more in case the first is too early.
+                for delay in [0.08, 0.25] { DispatchQueue.main.asyncAfter(deadline: .now() + delay) { if !nav.detailOpen { detailFocused = true } } }
+            }
     }
 
     private var detailAction: MaterialAppBarAction? {
         switch detail {
         case .sideSheet?:
-            return MaterialAppBarAction(id: "detail", systemImage: "sidebar.right", label: "Edit the chosen control") { nav.detailOpen = true }
+            return MaterialAppBarAction(id: "detail", systemImage: "sidebar.right", label: "Edit the chosen control", focus: $detailFocused) { nav.detailOpen = true }
         case .supportingPane?:
             return MaterialAppBarAction(id: "detail", systemImage: "sidebar.right", label: nav.paneHidden ? "Show the control's details" : "Hide the control's details") {
                 nav.paneHidden.toggle()
@@ -265,6 +283,7 @@ struct ShellSupportingPane: View {
             .padding(.leading, 20).padding(.trailing, 8)
             .frame(minHeight: MaterialSheetMetrics.headerHeight)
             ControlInspector(store: store, nav: nav)
+                .background { ShellEnvironmentProbe(place: "supporting pane") }
         }
         .background(shape.fill(.material(MaterialSheetMetrics.container(kind: .side))))
         .clipShape(shape)
@@ -309,5 +328,18 @@ extension ControlInspector {
     /// The detail's title: the chosen control's name.
     @MainActor static func title(store: SettingsStore, nav: SettingsNavigation) -> String {
         store.layout.controls.first { $0.trigger == nav.selected }?.name ?? "Control"
+    }
+}
+
+/// For the shell check only: reads the environment where the inspector is drawn and hands it to `ShellEnvironmentProbe.inspect`, so the check can prove
+/// the side sheet and the pane get the real haptic closure. Draws nothing; `inspect` is nil in the app, so it does nothing there.
+struct ShellEnvironmentProbe: View {
+    let place: String
+    nonisolated(unsafe) static var inspect: ((String, EnvironmentValues) -> Void)?
+    @Environment(\.self) private var environment
+
+    var body: some View {
+        Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
+            .onAppear { Self.inspect?(place, environment) }
     }
 }
