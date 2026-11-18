@@ -38,94 +38,85 @@ struct MouseSetupSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Form {
-                Section {
-                    TextField("Name", text: $name)
-                    LabeledContent("Made by", value: maker.isEmpty ? "Unknown" : maker)
-                    LabeledContent("USB ID", value: String(format: "%04X:%04X", vendor, product))
-                    Stepper("Buttons: \(buttons)", value: $buttons, in: 2...16)
-                        .onChange(of: buttons) { _, n in
-                            if buttonNames.count < n { buttonNames += Array(repeating: "", count: n - buttonNames.count) }
-                            else if buttonNames.count > n { buttonNames.removeLast(buttonNames.count - n) }
-                        }
-                } header: {
-                    Text(editing == nil ? "New mouse" : "Mouse details")
-                } footer: {
-                    Text("Perch read this from the mouse itself (\(source)). If the button count is wrong, fix it here. Rename it however you like.")
-                }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    MaterialSettingsSection(editing == nil ? "New mouse" : "Mouse details",
+                                            footer: "Perch read this from the mouse itself (\(source)). If the button count is wrong, fix it here. Rename it however you like.") {
+                        MaterialListBlock { MaterialTextField(text: $name, label: "Name", style: .outlined) }
+                        MaterialValueItem(title: "Made by", value: maker.isEmpty ? "Unknown" : maker)
+                        MaterialValueItem(title: "USB ID", value: String(format: "%04X:%04X", vendor, product))
+                        MaterialListItem(headline: "Buttons", leading: { EmptyView() }, trailing: {
+                            MaterialStepper(value: $buttons, in: 2...16, label: "Buttons", valueLabel: { "\($0)" })
+                        })
+                    }
+                    .onChange(of: buttons) { _, n in
+                        if buttonNames.count < n { buttonNames += Array(repeating: "", count: n - buttonNames.count) }
+                        else if buttonNames.count > n { buttonNames.removeLast(buttonNames.count - n) }
+                    }
 
-                Section {
-                    if method != .none {
-                        HStack {
-                            Button { Task { await lookUp() } } label: {
-                                Label(lookingUp ? "Searching…" : "Look This Up Online", systemImage: "magnifyingglass")
+                    MaterialSettingsSection("Find it online", footer: footerText) {
+                        MaterialListBlock(spacing: 10) {
+                            if method != .none {
+                                HStack(spacing: 8) {
+                                    MaterialButton(title: lookingUp ? "Searching…" : "Look This Up Online", systemImage: "magnifyingglass", style: .tonal) { Task { await lookUp() } }
+                                        .disabled(lookingUp || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                                    if lookingUp { MaterialCircularProgress().frame(width: 24, height: 24) }
+                                    Spacer()
+                                    if method == .apiKey {
+                                        MaterialButton(title: "Remove Key", style: .text, isDestructive: true) { APIKeyStore.remove(); method = MouseLookupClient.availableMethod() }
+                                    }
+                                }
+                            } else {
+                                MaterialRowNote(text: "Claude Code isn't installed on this Mac, so there's no sign-in to use.")
                             }
-                            .disabled(lookingUp || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                            if lookingUp { ProgressView().controlSize(.small) }
-                            Spacer()
-                            if method == .apiKey {
-                                Button("Remove Key") { APIKeyStore.remove(); method = MouseLookupClient.availableMethod() }.buttonStyle(.link)
+                            if method != .apiKey, !showKeyField {
+                                MaterialButton(title: method == .none ? "Use an API key instead…" : "Use an API key as a fallback…", style: .text) { showKeyField = true }
                             }
+                            if showKeyField || (method == .none && !keyField.isEmpty) {
+                                SecureField("Anthropic API key", text: $keyField).textFieldStyle(.roundedBorder)
+                                MaterialButton(title: "Save Key to Keychain", systemImage: "key", style: .tonal) {
+                                    if APIKeyStore.save(keyField) { keyField = ""; showKeyField = false; method = MouseLookupClient.availableMethod() }
+                                }
+                                .disabled(keyField.trimmingCharacters(in: .whitespaces).isEmpty)
+                            }
+                            if let lookupError { MaterialRowNote(text: lookupError, warning: true) }
                         }
-                    } else {
-                        Label("Claude Code isn't installed on this Mac, so there's no sign-in to use.", systemImage: "info.circle")
-                            .foregroundStyle(.perchSecondary).perchFont(.caption)
                     }
-                    if method != .apiKey, !showKeyField {
-                        Button(method == .none ? "Use an API key instead…" : "Use an API key as a fallback…") { showKeyField = true }
-                            .buttonStyle(.link).perchFont(.caption)
-                    }
-                    if showKeyField || (method == .none && !keyField.isEmpty) {
-                        SecureField("Anthropic API key", text: $keyField)
-                        Button("Save Key to Keychain") {
-                            if APIKeyStore.save(keyField) { keyField = ""; showKeyField = false; method = MouseLookupClient.availableMethod() }
-                        }
-                        .disabled(keyField.trimmingCharacters(in: .whitespaces).isEmpty)
-                    }
-                    if let lookupError { Text(lookupError).foregroundStyle(.orange).perchFont(.caption) }
-                } header: {
-                    Text("Find it online")
-                } footer: {
-                    Text(footerText)
-                }
 
-                Section {
-                    HStack(alignment: .center, spacing: 16) {
-                        photoPreview.frame(width: 120, height: 100)
-                        VStack(alignment: .leading, spacing: 8) {
-                            Button("Choose a Photo…", action: choosePhoto)
-                            Button("Paste from Clipboard", action: pastePhoto)
-                                .disabled(NSPasteboard.general.canReadObject(forClasses: [NSImage.self], options: nil) == false)
-                            if photo != nil || existingPhoto != nil {
-                                Button("Crop Photo…") { cropping = currentPhotoData() }
-                                Button("Remove Photo", role: .destructive) { photo = nil; existingPhoto = nil }
+                    MaterialSettingsSection("Photo", footer: "Drop an image here, choose a file, or paste one. Without a photo Perch draws a generic mouse.") {
+                        MaterialListBlock {
+                            HStack(alignment: .center, spacing: 16) {
+                                photoPreview.frame(width: 120, height: 100)
+                                    .background(.material(.surfaceContainerLowest), in: RoundedRectangle(cornerRadius: MaterialCorner.medium.radius(forHeight: 0), style: .continuous))
+                                VStack(alignment: .leading, spacing: 8) {
+                                    MaterialButton(title: "Choose a Photo…", systemImage: "photo", style: .tonal, action: choosePhoto)
+                                    MaterialButton(title: "Paste from Clipboard", systemImage: "doc.on.clipboard", style: .text, action: pastePhoto)
+                                        .disabled(NSPasteboard.general.canReadObject(forClasses: [NSImage.self], options: nil) == false)
+                                    if photo != nil || existingPhoto != nil {
+                                        MaterialButton(title: "Crop Photo…", systemImage: "crop", style: .text) { cropping = currentPhotoData() }
+                                        MaterialButton(title: "Remove Photo", systemImage: "trash", style: .text, isDestructive: true) { photo = nil; existingPhoto = nil }
+                                    }
+                                }
+                                Spacer()
                             }
                         }
-                        Spacer()
+                        .dropDestination(for: URL.self) { urls, _ in
+                            guard let url = urls.first, let data = try? Data(contentsOf: url) else { return false }
+                            photo = PhotoPrep.prepared(data, mainViewOnly: false); return true
+                        }
                     }
-                    .dropDestination(for: URL.self) { urls, _ in
-                        guard let url = urls.first, let data = try? Data(contentsOf: url) else { return false }
-                        photo = PhotoPrep.prepared(data, mainViewOnly: false); return true
-                    }
-                } header: {
-                    Text("Photo")
-                } footer: {
-                    Text("Drop an image here, choose a file, or paste one. Without a photo Perch draws a generic mouse.")
-                }
 
-                Section {
-                    ForEach(buttonNames.indices, id: \.self) { i in
-                        TextField("Button \(i + 1)", text: $buttonNames[i], prompt: Text(defaultName(i + 1)))
+                    MaterialSettingsSection("Button names", footer: "Buttons are numbered the way the mouse reports them: 1 left, 2 right, 3 middle, then the side buttons. Leave one blank to use the usual name.") {
+                        MaterialListBlock(spacing: 10) {
+                            ForEach(buttonNames.indices, id: \.self) { i in
+                                MaterialTextField(text: $buttonNames[i], label: "Button \(i + 1)", style: .outlined, placeholder: defaultName(i + 1))
+                            }
+                        }
                     }
-                } header: {
-                    Text("Button names")
-                } footer: {
-                    Text("Buttons are numbered the way the mouse reports them: 1 left, 2 right, 3 middle, then the side buttons. Leave one blank to use the usual name.")
                 }
+                .padding(20)
             }
-            .formStyle(.grouped)
 
-            Divider()
             HStack {
                 MaterialButton(title: "Cancel", style: .text, action: done)
                 Spacer()
@@ -134,6 +125,7 @@ struct MouseSetupSheet: View {
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(16)
+            .background(.material(.surfaceContainerLow))
         }
         .frame(width: 520, height: 580)       // the sheet around it adds the 64 point title row
         .onAppear(perform: load)
@@ -201,7 +193,7 @@ struct MouseSetupSheet: View {
         } else if let existingPhoto, let image = NSImage(contentsOf: DeviceRegistryStore.artURL(for: existingPhoto)) {
             Image(nsImage: image).resizable().scaledToFit()
         } else {
-            Image(systemName: "computermouse").font(.system(size: 44)).foregroundStyle(.perchSecondary)
+            Image(systemName: "computermouse").font(.system(size: 44)).foregroundStyle(.material(.onSurfaceVariant))
         }
     }
 

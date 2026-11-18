@@ -2,6 +2,11 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
+// The Buttons page in Material 3 Expressive (Task 13): the mouse on a stage (a rounded card on the low container with a soft wash of the primary
+// colour behind the artwork, its pins solid badges), the controls as a roving list beside it (one Tab stop; the arrows choose; the chosen one is the
+// selected item, secondary container, large corners), and the chosen control's detail in the shell's supporting pane or side sheet as Material
+// sections. The colour goes where it means something: a changed control's badge (primary container), the chosen pin (primary), the selected row.
+
 // MARK: - Content pane: the mouse and a list of its controls
 
 struct ButtonsContent: View {
@@ -17,28 +22,22 @@ struct ButtonsContent: View {
             DeviceHeader(name: layout.name, summary: store.headerSummary,
                          connected: store.connectedDevices.contains(store.scope.device ?? .istPro))
             if store.optionsPlusRunning, layout.isLogitech { OptionsPlusWarning() }
-            if store.mouseAssistantRunning, (store.scope.device ?? .istPro).isElecom { MouseAssistantWarning() }
+            if store.mouseAssistantRunning, (store.scope.device ?? .istPro).isElecom {
+                ConflictCard(text: "ELECOM Mouse Assistant is running. It takes the same buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). To stop it coming back, turn it off under System Settings > General > Login Items & Extensions > Allow in the Background.",
+                             actionTitle: "Quit Mouse Assistant") { MouseAssistant.quit() }
+            }
             MouseDiagram(layout: layout, store: store, selected: nav.selected)
         }
         .padding(compact ? 16 : 24)
         .frame(maxWidth: .infinity)
-        // The stage runs up under the toolbar, so its glass has something to refract.
-        .background { StageBackdrop().ignoresSafeArea() }
+        .background { StageBackdrop() }
+        .padding(compact ? 12 : 16)
     }
 
     private func controlList(_ layout: DeviceLayout) -> some View {
-        VStack(spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
             ControlListHeader(layout: layout, store: store)
-            List(layout.controls, selection: Binding<Trigger?>(
-                get: { nav.selected },
-                set: { if let t = $0 { nav.selected = t } })) { c in
-                ControlListRow(control: c, store: store)
-                    .tag(c.trigger)
-            }
-            .listStyle(.inset)
-            // The list is an AppKit outline view, which stays in the window's key view loop even when disabled; while the chosen control's side sheet
-            // shows over the page (a narrow window), it leaves the loop so Tab stays in the sheet (Task 11 fix round 1, found by the shell check).
-            .modifier(OutOfKeyLoop(active: nav.detailOpen))
+            ControlList(controls: layout.controls, store: store, nav: nav, scrolls: !compact)
         }
     }
 
@@ -49,16 +48,14 @@ struct ButtonsContent: View {
                 // A narrow window: the picture on top (it keeps its size), the list under it, and the page scrolls.
                 ScrollView {
                     VStack(spacing: 0) {
-                        stage(layout).frame(height: 420)
-                        Divider()
-                        controlList(layout).frame(height: CGFloat(layout.controls.count) * 46 + 64)
+                        stage(layout).frame(height: 440)
+                        controlList(layout).padding(.horizontal, 12).padding(.bottom, 16)
                     }
                 }
             } else {
                 HStack(spacing: 0) {
                     stage(layout)
-                    Divider()
-                    controlList(layout).frame(width: 300)
+                    controlList(layout).frame(width: 320).padding(.trailing, 12)
                 }
             }
         }
@@ -77,38 +74,14 @@ struct ButtonsContent: View {
     }
 }
 
-/// Logi Options+ and Perch cannot both run the Logitech buttons.
-private struct MouseAssistantWarning: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("ELECOM Mouse Assistant is running", systemImage: "exclamationmark.triangle.fill")
-                .perchFont(.callout, .semibold)
-                .foregroundStyle(.orange)
-            Text("It takes the same buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run your ELECOM mouse.")
-                .perchFont(.callout)
-                .foregroundStyle(.perchSecondary)
-            Button("Quit Mouse Assistant") { MouseAssistant.quit() }
-            Text("To stop it coming back, turn it off under System Settings > General > Login Items & Extensions > Allow in the Background.")
-                .perchFont(.caption)
-                .foregroundStyle(.perchSecondary)
-        }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
-    }
-}
-
+/// Logi Options+ and Perch cannot both run the Logitech buttons. Home's tonal attention card (the conflict tone), with how to stop it under a disclosure.
 private struct OptionsPlusWarning: View {
     @State private var showHow = false
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("Logi Options+ is running", systemImage: "exclamationmark.triangle.fill")
-                .perchFont(.callout, .semibold)
-                .foregroundStyle(.orange)
-            Text("It takes over the same buttons, so each press would do both its action and Perch's. Quit it to let Perch run your Logitech devices.")
-                .perchFont(.callout)
-                .foregroundStyle(.perchSecondary)
+        VStack(alignment: .leading, spacing: 8) {
+            ConflictCard(text: "Logi Options+ is running. It takes over the same buttons, so each press would do both its action and Perch's. Quit it to let Perch run your Logitech devices.")
             DisclosureGroup("How to stop it", isExpanded: $showHow) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Quit it for now, in Terminal:")
@@ -116,14 +89,13 @@ private struct OptionsPlusWarning: View {
                         .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                     Text("To stop it starting at every login, turn off Logi Options+ under System Settings > General > Login Items & Extensions.")
                 }
-                .perchFont(.caption)
-                .foregroundStyle(.perchSecondary)
+                .font(interfaceFont.materialFont(.bodySmall))
+                .foregroundStyle(.material(.onSurfaceVariant))
             }
-            .perchFont(.callout)
+            .font(interfaceFont.materialFont(.labelLarge))
+            .foregroundStyle(.material(.onSurface))
+            .padding(.horizontal, 8)
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -131,50 +103,55 @@ private struct DeviceHeader: View {
     let name: String
     let summary: String
     let connected: Bool
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(name).perchFont(.title2, .semibold)
+        VStack(alignment: .leading, spacing: 4) {
+            Text(name)
+                .font(interfaceFont.materialFont(.headlineSmall))
+                .foregroundStyle(.material(.onSurface))
+                .accessibilityAddTraits(.isHeader)
             HStack(spacing: 6) {
-                Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                Text(summary).perchFont(.callout).foregroundStyle(.perchSecondary)
+                Circle().fill(.material(connected ? DeviceMaterialMetrics.connectedDot : DeviceMaterialMetrics.awayDot)).frame(width: 8, height: 8)
+                Text(summary).font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant))
             }
             .accessibilityElement(children: .combine)
         }
     }
 }
 
-/// A soft wash of the accent colour behind the picture. It gives the glass pins, the toolbar
-/// and the sidebar a little colour to bend, and ties the stage to the system accent.
+/// The stage under the mouse: a rounded card on the low container, with a soft wash of the primary container behind where the artwork stands, so the
+/// page has its colour without the colour sitting on any text.
 private struct StageBackdrop: View {
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DeviceMaterialMetrics.stageCorner.radius(forHeight: 0), style: .continuous)
         ZStack {
-            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.20), .clear],
-                           center: UnitPoint(x: 0.5, y: 0.55), startRadius: 0, endRadius: 560)
-            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.10), .clear],
-                           center: UnitPoint(x: 0.1, y: 0.0), startRadius: 0, endRadius: 360)
+            shape.fill(.material(DeviceMaterialMetrics.stage))
+            RadialGradient(colors: [Color.material(.primaryContainer).opacity(0.85), Color.material(.primaryContainer).opacity(0)],
+                           center: UnitPoint(x: 0.5, y: 0.62), startRadius: 0, endRadius: 340)
+                .clipShape(shape)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
 
-/// The number or symbol that names a control, here and on its pin. It fills with the accent
-/// colour once the control has been changed from its default.
+/// The number or symbol that names a control, here and on its pin: the standard tone while it is its default, primary container once changed.
 struct ControlBadge: View {
     let control: ControlSpec
     let customised: Bool
     var size: CGFloat = 26
 
     var body: some View {
+        let tone: ControlBadgeTone = customised ? .changed : .standard
         ZStack {
-            Circle().fill(customised ? AnyShapeStyle(Color.material(PerchRoles.accent)) : AnyShapeStyle(.quaternary))
+            Circle().fill(.material(tone.container))
             Group {
                 if let l = control.label { Text(l) }
                 else if let s = control.symbol { Image(systemName: s) }
             }
-            .font(.system(size: size * 0.46, weight: .semibold))
-            .foregroundStyle(customised ? Color.white : Color.primary)
+            .font(.system(size: size * 0.42, weight: .semibold))
+            .foregroundStyle(.material(tone.content))
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -184,25 +161,99 @@ struct ControlBadge: View {
 private struct ControlListHeader: View {
     let layout: DeviceLayout
     @ObservedObject var store: SettingsStore
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let custom = layout.controls.filter { store.config.isCustomised($0.trigger, in: store.scope) }.count
+        let chip = custom == 0 ? DeviceMaterialMetrics.defaultChip : DeviceMaterialMetrics.changedChip
         HStack {
-            Text("\(layout.controls.count) controls").perchFont(.subheadline, .semibold)
+            Text("\(layout.controls.count) controls")
+                .font(interfaceFont.materialFont(.titleMedium)).foregroundStyle(.material(.onSurface))
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Text(custom == 0 ? "All default" : "\(custom) changed")
-                .perchFont(.caption, .medium)
-                .foregroundStyle(custom == 0 ? Color.perchSecondary : Color.material(PerchRoles.accent))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(custom == 0 ? AnyShapeStyle(.quaternary) : AnyShapeStyle(Color.material(PerchRoles.accent).opacity(0.14)), in: Capsule())
+                .font(interfaceFont.materialFont(.labelLarge))
+                .foregroundStyle(.material(chip.label))
+                .padding(.horizontal, 12).frame(minHeight: 32)
+                .background(.material(chip.container), in: Capsule())
         }
-        .padding(.horizontal, 16).padding(.top, 14).padding(.bottom, 6)
+        .padding(.horizontal, 8).padding(.top, 20).padding(.bottom, 12)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The controls as a Material list that is ONE Tab stop: the chosen control holds it (and its focus ring), Up and Down (and Home, End) choose the next,
+/// a click chooses, as the native list did. VoiceOver reads each row as a button with the control's name, what it does, and whether it is chosen; its
+/// press chooses it.
+private struct ControlList: View {
+    let controls: [ControlSpec]
+    @ObservedObject var store: SettingsStore
+    @ObservedObject var nav: SettingsNavigation
+    let scrolls: Bool
+    @FocusState private var focused: Trigger?
+
+    private var selectedIndex: Int { controls.firstIndex { $0.trigger == nav.selected } ?? 0 }
+
+    private func choose(_ index: Int, focus: Bool) {
+        guard controls.indices.contains(index) else { return }
+        nav.selected = controls[index].trigger
+        if focus { DispatchQueue.main.async { focused = controls[index].trigger } }
+    }
+
+    private var rows: some View {
+        VStack(spacing: MaterialListMetrics.segmentedGap) {
+            ForEach(Array(controls.enumerated()), id: \.element.id) { index, control in
+                ControlListRow(control: control, store: store, isSelected: control.trigger == nav.selected,
+                               isFocused: focused == control.trigger, index: index, count: controls.count)
+                    .id(control.trigger)
+                    .contentShape(Rectangle())
+                    .onTapGesture { choose(index, focus: true) }
+                    // Only the chosen row is a Tab stop; while the side sheet shows over the page, none is (Tab stays in the sheet).
+                    .focusable(control.trigger == nav.selected && !nav.detailOpen)
+                    .focused($focused, equals: control.trigger)
+                    .focusEffectDisabled()
+                    .accessibilityAction { choose(index, focus: false) }
+            }
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow, .home, .end]) { press in
+            let from = selectedIndex
+            let to: Int
+            switch press.key {
+            case .upArrow: to = max(from - 1, 0)
+            case .downArrow: to = min(from + 1, controls.count - 1)
+            case .home: to = 0
+            default: to = controls.count - 1
+            }
+            choose(to, focus: true)
+            return .handled
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Controls")
+    }
+
+    var body: some View {
+        if scrolls {
+            ScrollViewReader { proxy in
+                ScrollView { rows.padding(.bottom, 16) }
+                    .onChange(of: nav.selected) { _, now in withAnimation(nil) { proxy.scrollTo(now) } }
+            }
+        } else {
+            rows
+        }
     }
 }
 
 private struct ControlListRow: View {
     let control: ControlSpec
     @ObservedObject var store: SettingsStore
+    let isSelected: Bool
+    let isFocused: Bool
+    let index: Int
+    let count: Int
+    @State private var hovering = false
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         let scope = store.scope
@@ -210,21 +261,41 @@ private struct ControlListRow: View {
         let custom = store.config.isCustomised(control.trigger, in: scope)
         let source = store.config.inheritedSource(for: control.trigger, in: scope)
         let summary = row.summary(macros: store.config.macroList)
-        HStack(spacing: 10) {
-            ControlBadge(control: control, customised: custom, size: 26)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(control.name).perchFont(.body)
-                Text(custom ? summary
-                     : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "\(summary) · default")
-                    .perchFont(.caption)
-                    .foregroundStyle(row.macroIsMissing(in: store.config.macroList) ? Color.orange : (custom ? Color.material(PerchRoles.accent) : Color.perchSecondary))
-                    .lineLimit(1)
+        let missing = row.macroIsMissing(in: store.config.macroList)
+        let line = custom ? summary : source.map { "\(summary) · from \(store.name(of: $0))" } ?? "\(summary) · default"
+        let colours = MaterialListMetrics.colours(tier: .standard, selected: isSelected, disabled: false)
+        let corners = MaterialListMetrics.corners(index: index, count: count, selected: isSelected)
+        let h = MaterialListMetrics.minimumHeight(lines: 2)
+        let top = corners.top.radius(forHeight: h), bottom = corners.bottom.radius(forHeight: h)
+        let shape = UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top))
+        HStack(spacing: 14) {
+            ControlBadge(control: control, customised: custom, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(control.name).font(interfaceFont.materialFont(.bodyLarge)).foregroundStyle(material.color(colours.headline))
+                HStack(spacing: 4) {
+                    if missing { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(isSelected ? material.color(colours.supporting) : material.color(DeviceMaterialMetrics.warningText)) }
+                    Text(line).lineLimit(1).foregroundStyle(material.color(colours.supporting))
+                }
+                .font(interfaceFont.materialFont(.bodyMedium))
             }
             Spacer(minLength: 0)
         }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: h, alignment: .leading)
+        .background(shape.fill(material.color(colours.container)))
+        .overlay { shape.fill(material.color(colours.layer)).opacity(MaterialStateLayer.opacity(hovered: hovering, focused: isFocused, pressed: false)).allowsHitTesting(false) }
+        .overlay {
+            if isFocused {
+                shape.inset(by: MaterialStateLayer.focusRingOffset)
+                    .strokeBorder(material.color(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
+            }
+        }
+        .onHover { hovering = $0 }
+        .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: isSelected)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(control.name)
+        .accessibilityValue(missing ? "\(line). The macro is missing" : line)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -241,53 +312,51 @@ struct ControlInspector: View {
         let trigger = control.trigger
         let row = store.row(for: trigger)
         let defaultID = ControlDefaults.actionID(for: trigger)
+        let customised = store.config.isCustomised(trigger, in: store.scope)
 
-        Form {
-            Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
                 InspectorHero(control: control, store: store)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 0, trailing: 0))
 
-            Section {
-                ActionPicker(row: row, defaultID: defaultID)
-
-                if row.wrappedValue.supportsMode {
-                    Picker("When", selection: row.mode) {
-                        Text("Hold").tag(ActivationMode.hold)
-                        Text("Toggle").tag(ActivationMode.toggle)
+                VStack(alignment: .leading, spacing: 8) {
+                    MaterialListSection(title: "What it does") {
+                        MaterialListBlock(spacing: 6) {
+                            Text("Action").accessibilityHidden(true)
+                            ActionPicker(row: row, defaultID: defaultID).labelsHidden().frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        if row.wrappedValue.supportsMode {
+                            MaterialChoiceItem(title: "When", choices: [(ActivationMode.hold, "Hold"), (ActivationMode.toggle, "Toggle")], selection: row.mode)
+                        }
+                        if ParameterEditor.hasContent(row.wrappedValue.actionID) {
+                            ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList)
+                        }
                     }
-                    .pickerStyle(.segmented)
+                    VStack(alignment: .leading, spacing: 6) {
+                        if let hint = hint(for: row.wrappedValue, trigger: trigger) { MaterialRowNote(text: hint) }
+                        if control.isCritical && customised {
+                            MaterialRowNote(text: "This replaces \(control.name.lowercased()) on this mouse. Keep another way to click.", warning: true)
+                        }
+                    }
+                    .padding(.horizontal, MaterialListMetrics.leadingSpace)
                 }
 
-                ParameterEditor(row: row, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList)
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
-                    if let hint = hint(for: row.wrappedValue, trigger: trigger) { Text(hint) }
-                    if control.isCritical && store.config.isCustomised(trigger, in: store.scope) {
-                        Label("This replaces \(control.name.lowercased()) on this mouse. Keep another way to click.",
-                              systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(.orange)
-                    }
+                if row.wrappedValue.actionID == ActionCatalog.gesture {
+                    GestureEditor(row: row)
                 }
-            }
+                if row.wrappedValue.actionID == ActionCatalog.press {
+                    PressEditor(row: row)
+                }
 
-            if row.wrappedValue.actionID == ActionCatalog.gesture {
-                GestureEditor(row: row)
-            }
-            if row.wrappedValue.actionID == ActionCatalog.press {
-                PressEditor(row: row)
-            }
-
-            if store.config.isCustomised(trigger, in: store.scope) {
-                Section {
-                    Button(store.scope.app == nil ? "Restore Default" : "Use What It Inherits") {
+                if customised {
+                    MaterialButton(title: store.scope.app == nil ? "Restore Default" : "Use What It Inherits", systemImage: "arrow.uturn.backward", style: .tonal) {
                         store.config.clearOwn(trigger, in: store.scope)
                     }
                 }
             }
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
-        .formStyle(.grouped)
     }
 
     private func hint(for row: ButtonRow, trigger: Trigger) -> String? {
@@ -298,13 +367,13 @@ struct ControlInspector: View {
             return "This is the standard behaviour. Choose something else to remap it."
         }
         if row.actionID == ActionCatalog.customShortcut && row.keyCode == nil {
-            return "Record a shortcut below. Until you do, this button does nothing."
+            return "Record a shortcut above. Until you do, this button does nothing."
         }
         if [ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText].contains(row.actionID) && row.target.isEmpty {
-            return "Fill in the field below. Until you do, this button does nothing."
+            return "Fill in the field above. Until you do, this button does nothing."
         }
         if row.actionID == ActionCatalog.macro && row.target.isEmpty {
-            return "Choose a macro below. Until you do, this button does nothing."
+            return "Choose a macro above. Until you do, this button does nothing."
         }
         if control.isWheel {
             return "Each notch runs the action once, and the page no longer scrolls for this direction."
@@ -324,7 +393,7 @@ struct ControlInspector: View {
         case ActionCatalog.press:
             return "A quick press does one thing. Holding the button for the time below does another, as soon as that time is up."
         case ActionCatalog.haptic:
-            return "Buzzes the Spotlight 2 with the chosen pattern. Pick one below, or try them all on the Devices page."
+            return "Buzzes the Spotlight 2 with the chosen pattern. Pick one above, or try them all on the Devices page."
         case ActionCatalog.shell:
             return "Runs with /bin/zsh as you, each time the button is pressed."
         case ActionCatalog.typeText:
@@ -339,10 +408,12 @@ struct ControlInspector: View {
     }
 }
 
-/// The top of the inspector: which control this is, and whether it has been changed.
+/// The top of the detail: the control's badge, large, and whether it has been changed (the pane's title already names it). The badge is primary container
+/// once the control is changed, so the detail says it as the list and the pin do.
 private struct InspectorHero: View {
     let control: ControlSpec
     @ObservedObject var store: SettingsStore
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         let scope = store.scope
@@ -350,20 +421,25 @@ private struct InspectorHero: View {
         let source = store.config.inheritedSource(for: control.trigger, in: scope)
         let status: String = custom ? "Changed for \(store.name(of: scope))"
             : source.map { "From \(store.name(of: $0))" } ?? "Default"
+        let summary = store.config.row(for: control.trigger, in: scope).summary(macros: store.config.macroList)
+        let chip = custom ? DeviceMaterialMetrics.changedChip : DeviceMaterialMetrics.defaultChip
 
-        HStack(spacing: 12) {
-            ControlBadge(control: control, customised: custom, size: 44)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(control.name).perchFont(.title3, .semibold).lineLimit(2)
+        HStack(spacing: 16) {
+            ControlBadge(control: control, customised: custom, size: 64)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(summary).font(interfaceFont.materialFont(.titleMedium)).foregroundStyle(.material(.onSurface)).lineLimit(2)
                 Text(status)
-                    .perchFont(.caption, .medium)
-                    .foregroundStyle(custom ? Color.material(PerchRoles.accent) : Color.perchSecondary)
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(custom ? AnyShapeStyle(Color.material(PerchRoles.accent).opacity(0.14)) : AnyShapeStyle(.quaternary), in: Capsule())
+                    .font(interfaceFont.materialFont(.labelLarge))
+                    .foregroundStyle(.material(chip.label))
+                    .padding(.horizontal, 12).frame(minHeight: 28)
+                    .background(.material(chip.container), in: Capsule())
             }
             Spacer(minLength: 0)
         }
+        .padding(.top, 8)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(control.name), \(status)")
+        .accessibilityValue(summary)
     }
 }
 
@@ -377,6 +453,7 @@ struct ActionPicker: View {
     var hidden: Set<String> = []
 
     var body: some View {
+        // The native pop-up stays: the catalogue is long and grouped by kind, which the Material menu has no headings for.
         Picker(title, selection: $row.actionID) {
             if defaultID == ActionCatalog.none {
                 Text("Nothing (default)").tag(ActionCatalog.none)
@@ -398,16 +475,24 @@ struct ActionPicker: View {
     }
 }
 
+/// What an action needs filled in (a shortcut, a speed, an app, a command, words, a pattern, a macro), as one item of the detail's section.
 struct ParameterEditor: View {
     @Binding var row: ButtonRow
     let globalSlowPercent: Double
     /// The macros there are, for the "Run a macro" choice. Left empty where a macro cannot be chosen.
     var macros: [PerchMacro] = []
 
+    /// Whether the action has anything to fill in (so a section does not get an empty item).
+    static func hasContent(_ actionID: String) -> Bool {
+        [ActionCatalog.customShortcut, ActionCatalog.slowPointer, ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText,
+         ActionCatalog.haptic, ActionCatalog.macro].contains(actionID)
+    }
+
     var body: some View {
         switch row.actionID {
         case ActionCatalog.customShortcut:
-            LabeledContent("Shortcut") {
+            MaterialListBlock(spacing: 6) {
+                Text("Shortcut").accessibilityHidden(true)
                 ShortcutRecorder(keyCode: $row.keyCode, modifiers: $row.modifiers)
             }
 
@@ -418,29 +503,40 @@ struct ParameterEditor: View {
             let percent = Binding<Double>(
                 get: { row.speedPercent ?? globalSlowPercent },
                 set: { row.speedPercent = $0 })
-            Toggle("Use the global slow speed (\(Int(globalSlowPercent))%)", isOn: useGlobal)
-            if row.speedPercent != nil {
-                SliderRow(title: "Speed for this control", value: percent, range: 5...100, step: 1, format: "%.0f%%")
+            MaterialListBlock(spacing: 10) {
+                let title = "Use the global slow speed (\(Int(globalSlowPercent))%)"
+                HStack {
+                    Text(title).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    MaterialSwitch(isOn: useGlobal, label: title)
+                }
+                if row.speedPercent != nil {
+                    HStack {
+                        Text("Speed for this control")
+                        Spacer()
+                        TypeableValue(title: "Speed for this control", value: percent.wrappedValue, range: 5...100, step: 1, format: "%.0f%%") { percent.wrappedValue = $0 }
+                    }
+                    MaterialSlider(value: percent, in: 5...100, step: 1, label: "Speed for this control", valueLabel: { String(format: "%.0f%%", $0) })
+                }
             }
 
         case ActionCatalog.launch:
-            HStack {
-                TextField("App, file or web address", text: $row.target)
-                Button("Choose…") { chooseApp() }
+            MaterialListBlock(spacing: 8) {
+                MaterialTextField(text: $row.target, label: "App, file or web address", style: .outlined)
+                MaterialButton(title: "Choose…", systemImage: "folder", style: .tonal) { chooseApp() }
             }
 
         case ActionCatalog.shell:
-            TextField("Shell command", text: $row.target)
-                .font(.system(.body, design: .monospaced))
+            MaterialListBlock { MaterialTextField(text: $row.target, label: "Shell command", style: .outlined) }
 
         case ActionCatalog.typeText:
-            TextField("Text to type", text: $row.target)
+            MaterialListBlock { MaterialTextField(text: $row.target, label: "Text to type", style: .outlined) }
 
         case ActionCatalog.haptic:
-            HapticPatternChooser(waveform: $row.waveform)
+            MaterialListBlock { HapticPatternChooser(waveform: $row.waveform) }
 
         case ActionCatalog.macro:
-            MacroChooser(target: $row.target, macros: macros)
+            MaterialListBlock { MacroChooser(target: $row.target, macros: macros) }
 
         default:
             EmptyView()
@@ -498,6 +594,7 @@ extension ButtonRow {
 }
 
 
+
 // MARK: - Gesture button
 
 /// Hold the button and swipe the ball: four directions plus a plain press, as on Logi's
@@ -509,35 +606,28 @@ private struct GestureEditor: View {
         Binding(get: { row.gesture.row(key) }, set: { row.gesture.actions[key] = $0 })
     }
 
-    var body: some View {
-        Section {
-            ActionPicker(row: action(GestureSpec.tapKey), defaultID: ActionCatalog.none, title: "Action", nested: true)
-            ParameterEditor(row: action(GestureSpec.tapKey), globalSlowPercent: 30)
-        } header: {
-            Text("Press Without Swiping")
-        } footer: {
-            Text("What a quick press does. Choose Back or Forward here to keep the button's normal job.")
-        }
-
-        ForEach(GestureDirection.allCases, id: \.self) { d in
-            Section("Swipe \(d.arrow) \(d.title)") {
-                ActionPicker(row: action(d.rawValue), defaultID: ActionCatalog.none, title: "Action", nested: true)
-                ParameterEditor(row: action(d.rawValue), globalSlowPercent: 30)
+    @ViewBuilder private func step(_ title: String, _ key: String, footer: String? = nil) -> some View {
+        MaterialSettingsSection(title, footer: footer) {
+            MaterialListBlock(spacing: 6) {
+                Text("Action").accessibilityHidden(true)
+                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true).labelsHidden()
             }
+            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30) }
         }
+    }
 
-        Section {
-            SliderRow(title: "Distance for a swipe", value: $row.gesture.threshold, range: 30...400, step: 5,
-                      format: "%.0f counts",
-                      help: "How far the ball must roll. Lower is easier to trigger.")
-            Toggle("Hold the pointer still while swiping", isOn: $row.gesture.freezePointer)
-            Toggle("Show the trail and what will happen", isOn: $row.gesture.showFeedback)
-        } header: {
-            Text("Gesture Settings")
-        } footer: {
-            Text(row.gesture.showFeedback
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            step("Press without swiping", GestureSpec.tapKey, footer: "What a quick press does. Choose Back or Forward here to keep the button's normal job.")
+            ForEach(GestureDirection.allCases, id: \.self) { d in step("Swipe \(d.arrow) \(d.title)", d.rawValue) }
+            MaterialSettingsSection("Gesture settings", footer: row.gesture.showFeedback
                  ? "The swipe is previewed and runs when you let go. Rolling out and straight back cancels it."
-                 : "The action runs the moment the swipe is long enough, without waiting for you to let go.")
+                 : "The action runs the moment the swipe is long enough, without waiting for you to let go.") {
+                MaterialSliderItem(title: "Distance for a swipe", value: $row.gesture.threshold, range: 30...400, step: 5,
+                                   format: "%.0f counts", help: "How far the ball must roll. Lower is easier to trigger.")
+                MaterialSwitchItem("Hold the pointer still while swiping", isOn: $row.gesture.freezePointer)
+                MaterialSwitchItem("Show the trail and what will happen", isOn: $row.gesture.showFeedback)
+            }
         }
     }
 }
@@ -553,28 +643,24 @@ private struct PressEditor: View {
         Binding(get: { row.press.row(key) }, set: { row.press.actions[key] = $0 })
     }
 
-    var body: some View {
-        Section("Short Press") {
-            ActionPicker(row: action(PressSpec.shortKey), defaultID: ActionCatalog.none, title: "Action", nested: true)
-            ParameterEditor(row: action(PressSpec.shortKey), globalSlowPercent: 30)
-        }
-        Section("Long Press") {
-            ActionPicker(row: action(PressSpec.longKey), defaultID: ActionCatalog.none, title: "Action", nested: true)
-            ParameterEditor(row: action(PressSpec.longKey), globalSlowPercent: 30)
-        }
-        Section {
-            SliderRow(title: "Hold for", value: $row.press.longPressSeconds, range: 0.2...1.5, step: 0.05,
-                      format: "%.2f s", help: "How long the button must be held to count as a long press.")
-        } header: {
-            Text("Press Settings")
+    @ViewBuilder private func step(_ title: String, _ key: String) -> some View {
+        MaterialSettingsSection(title) {
+            MaterialListBlock(spacing: 6) {
+                Text("Action").accessibilityHidden(true)
+                ActionPicker(row: action(key), defaultID: ActionCatalog.none, title: "Action", nested: true).labelsHidden()
+            }
+            if ParameterEditor.hasContent(action(key).wrappedValue.actionID) { ParameterEditor(row: action(key), globalSlowPercent: 30) }
         }
     }
-}
 
-/// Takes a view out of the keyboard's Tab loop while `active`, and leaves it exactly as it was otherwise (no extra focus wrapper).
-private struct OutOfKeyLoop: ViewModifier {
-    let active: Bool
-    func body(content: Content) -> some View {
-        if active { content.focusable(false) } else { content }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            step("Short press", PressSpec.shortKey)
+            step("Long press", PressSpec.longKey)
+            MaterialSettingsSection("Press settings") {
+                MaterialSliderItem(title: "Hold for", value: $row.press.longPressSeconds, range: 0.2...1.5, step: 0.05,
+                                   format: "%.2f s", help: "How long the button must be held to count as a long press.")
+            }
+        }
     }
 }

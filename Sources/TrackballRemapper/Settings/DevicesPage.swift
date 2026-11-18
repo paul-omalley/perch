@@ -62,17 +62,12 @@ struct HomeView: View {
 
     private var landing: some View { HomeLanding(store: store, nav: nav) }
 
-    /// A new mouse or keyboard Perch has found: shown on Home so it is not missed.
+    /// A new mouse or keyboard Perch has found: shown here and on Home so it is not missed (tonal cards, Home's attention card treatment).
     @ViewBuilder private var newDeviceBanners: some View {
-        if !store.pendingMice.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("New mouse found").perchFont(.headline)
+        if !store.pendingMice.isEmpty || !keyboards.unknown.isEmpty {
+            HubSectionTitle("New devices found")
+            VStack(spacing: 12) {
                 ForEach(store.pendingMice, id: \.self) { mouse in PendingMouseCard(mouse: mouse, store: store) }
-            }
-        }
-        if !keyboards.unknown.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                Text("New keyboard found").perchFont(.headline)
                 ForEach(keyboards.unknown) { board in PendingKeyboardCard(board: board) }
             }
         }
@@ -82,23 +77,22 @@ struct HomeView: View {
 
     private var devicesHub: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                ConflictBanners(store: store, kind: nil)
+            VStack(alignment: .leading, spacing: 16) {
+                VStack(spacing: 12) { ConflictBanners(store: store, kind: nil) }
                 newDeviceBanners
-
-                if store.ignoredCount > 0 {
-                    Button("\(store.ignoredCount) ignored device\(store.ignoredCount == 1 ? "" : "s"): offer again") { store.showIgnoredAgain() }
-                        .buttonStyle(.link).perchFont(.caption)
-                }
 
                 // The trackpad is always listed, so "no devices" is about everything else.
                 if store.knownDevices.allSatisfy(\.isTrackpad) && store.pendingMice.isEmpty && keyboards.unknown.isEmpty {
-                    ContentUnavailableView("No Mice or Keyboards Found", systemImage: "computermouse",
-                                           description: Text("Plug in a receiver or switch a device on. Perch finds ELECOM trackballs and Logitech devices on a Lightspeed or Bolt receiver, or Bluetooth."))
-                        .padding(.vertical, 24)
+                    DevicesEmptyState()
                 }
                 if !connected.isEmpty { section("Connected", connected) }
-                if !away.isEmpty { section("Not Connected", away) }
+                if !away.isEmpty { section("Not connected", away) }
+
+                if store.ignoredCount > 0 {
+                    MaterialButton(title: "Offer \(store.ignoredCount) ignored device\(store.ignoredCount == 1 ? "" : "s") again", systemImage: "arrow.uturn.backward", style: .text) {
+                        store.showIgnoredAgain()
+                    }
+                }
             }
             .perchAnimation(PerchMotion.state, value: store.connectedDevices)
             .onAppear { TrackpadService.shared.refreshPresence() }
@@ -110,10 +104,10 @@ struct HomeView: View {
         .pageHeader("Your devices", detail: "Choose a device to change its settings, buttons and effects.", nav: nav, column: ShellLayout.headerColumn(for: .hub, side: 28), side: 56)
     }
 
-    /// A titled grid of cards. Devices move between "Connected" and "Not Connected" as they are plugged in or removed.
+    /// A titled grid of cards. Devices move between "Connected" and "Not connected" as they are plugged in or removed.
     private func section(_ title: String, _ kinds: [DeviceKind]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).perchFont(.headline).foregroundStyle(.perchSecondary)
+        VStack(alignment: .leading, spacing: 12) {
+            HubSectionTitle(title)
             LazyVGrid(columns: columns, alignment: .leading, spacing: 16) {
                 ForEach(kinds, id: \.self) { kind in
                     DeviceCard(kind: kind, store: store) { nav.open(kind) }
@@ -121,6 +115,41 @@ struct HomeView: View {
                 }
             }
         }
+        .padding(.top, 12)
+    }
+}
+
+/// A section's title on a hub page: title medium, on surface, a heading for VoiceOver.
+private struct HubSectionTitle: View {
+    let title: String
+    @PerchTypeface private var interfaceFont
+    init(_ title: String) { self.title = title }
+    var body: some View {
+        Text(title).font(interfaceFont.materialFont(.titleMedium)).foregroundStyle(.material(.onSurface))
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, 8)
+    }
+}
+
+/// No mice or keyboards yet: a calm card that says what Perch looks for.
+private struct DevicesEmptyState: View {
+    @PerchTypeface private var interfaceFont
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "computermouse").font(.system(size: 36, weight: .regular))
+                .foregroundStyle(.material(.onPrimaryContainer))
+                .frame(width: 72, height: 72)
+                .background(.material(.primaryContainer), in: Circle())
+                .accessibilityHidden(true)
+            Text("No mice or keyboards found").font(interfaceFont.materialFont(.titleLarge)).foregroundStyle(.material(.onSurface))
+            Text("Plug in a receiver or switch a device on. Perch finds ELECOM trackballs and Logitech devices on a Lightspeed or Bolt receiver, or Bluetooth.")
+                .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant))
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(28)
+        .frame(maxWidth: .infinity)
+        .background(.material(.surfaceContainerLow), in: RoundedRectangle(cornerRadius: DeviceMaterialMetrics.cardCorner.radius(forHeight: 0), style: .continuous))
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -133,7 +162,7 @@ private struct HubPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 28) {
                 content
             }
             .padding(.horizontal, 28)
@@ -149,18 +178,23 @@ private struct HubPage<Content: View>: View {
 private struct HubGroup<Content: View>: View {
     let title: String?
     @ViewBuilder var content: Content
+    @PerchTypeface private var interfaceFont
 
     init(_ title: String?, @ViewBuilder content: () -> Content) { self.title = title; self.content = content() }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let title { Text(title).perchFont(.caption, .semibold).foregroundStyle(Color.perchSecondary).accessibilityAddTraits(.isHeader) }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 460), spacing: 14)], alignment: .leading, spacing: 14) { content }
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                Text(title).font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(.material(.onSurfaceVariant))
+                    .padding(.horizontal, 4).accessibilityAddTraits(.isHeader)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 260, maximum: 460), spacing: 12)], alignment: .leading, spacing: 12) { content }
         }
     }
 }
 
-/// A tile on a hub page.
+/// A tile on a hub page: a card on the standard container (large corners) with its symbol in a primary container shape that turns from a rounded
+/// square to a circle under the pointer, focus or a press (Home's hub cards do the same), a state layer, and the focus ring.
 private struct HubTile: View {
     let title: String
     let detail: String
@@ -172,22 +206,126 @@ private struct HubTile: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: symbol).font(.title3).frame(width: 28).foregroundStyle(.tint)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).perchFont(.callout, .semibold)
-                    Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
+        Button(action: action) { Color.clear.frame(height: 84) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in HubTileVisual(title: title, detail: detail, symbol: symbol, state: state) })
+            .materialKeyboardActivation(action: action)
+            .materialAccessibility(.button(label: "\(title). \(detail)"))
+    }
+}
+
+private struct HubTileVisual: View {
+    let title: String
+    let detail: String
+    let symbol: String
+    let state: MaterialControlState
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: MaterialCorner.large.radius(forHeight: 0), style: .continuous)
+        let active = state.hovered || state.focused || state.pressed
+        let iconCorner = HomeHubMetrics.iconCorner(active: active, reduceMotion: reduceMotion).radius(forHeight: 44)
+        HStack(spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 20, weight: .medium))
+                .foregroundStyle(material.color(HomeHubMetrics.icon))
+                .frame(width: 44, height: 44)
+                .background(material.color(HomeHubMetrics.iconContainer), in: RoundedRectangle(cornerRadius: iconCorner, style: .continuous))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(interfaceFont.materialFont(.titleSmall)).foregroundStyle(material.color(.onSurface))
+                Text(detail).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant))
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 12).fill(Color.primary.opacity(0.05)))
-            .contentShape(RoundedRectangle(cornerRadius: 12))
+            Spacer(minLength: 0)
         }
-        .perchPress(radius: 12)
-        .accessibilityLabel("\(title). \(detail)")
+        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity, minHeight: 84, maxHeight: 84, alignment: .leading)
+        .background(material.color(.surfaceContainer), in: shape)
+        .overlay { shape.fill(material.color(.onSurface)).opacity(state.layerOpacity).allowsHitTesting(false) }
+        .overlay { if state.focused { MaterialFocusRing(shape: RoundedRectangle(cornerRadius: MaterialCorner.large.radius(forHeight: 0) + MaterialControlMetrics.ringPad, style: .continuous)) } }
+        .animation(reduceMotion ? nil : PerchMotion.morph, value: active)
+        .materialEffects(.fastEffects, value: state.interaction)
+    }
+}
+
+/// A device Perch has just found, on Home and on Your devices: Home's tonal attention card in the new device tone (primary container, 28 corners), its
+/// symbol, name and what Perch knows, the main step as the card's own filled button and the others as text buttons in the card's colours. Wide: the
+/// buttons sit beside the words; narrow (under 560, as Home's cards): under them.
+struct PendingDeviceCard<Buttons: View>: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    var busy = false
+    @ViewBuilder var buttons: Buttons
+    @Environment(\.material) private var material
+    @Environment(\.colorSchemeContrast) private var contrast
+    @PerchTypeface private var interfaceFont
+    @State private var width: CGFloat = 0
+
+    var body: some View {
+        let tone = HomeAttentionTone.newDevice
+        let shape = RoundedRectangle(cornerRadius: HomeAttentionTone.corner.radius(forHeight: 0), style: .continuous)
+        let words = HStack(alignment: .top, spacing: 14) {
+            Image(systemName: symbol).font(.system(size: 22, weight: .medium)).frame(width: 28, height: 26).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(interfaceFont.materialFont(.titleMedium))
+                Text(detail).font(interfaceFont.materialFont(.bodyMedium)).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+        .foregroundStyle(material.color(tone.content))
+        let row = HStack(spacing: 4) {
+            if busy { ProgressView().controlSize(.small).tint(material.color(tone.content)).padding(.trailing, 6) }
+            buttons
+        }.fixedSize()
+        Group {
+            if width == 0 || width >= 560 {
+                HStack(alignment: .center, spacing: 16) { words; row }
+            } else {
+                VStack(alignment: .leading, spacing: 12) { words; HStack { Spacer(); row } }
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .padding(.leading, 20).padding(.trailing, 16).padding(.vertical, 16)
+        .background(material.color(tone.container), in: shape)
+        .overlay { if contrast == .increased { shape.strokeBorder(material.color(.outline), lineWidth: 1) } }
+        .accessibilityElement(children: .contain)
+    }
+}
+
+/// A text button in a pending card's own colours (the card's content colour, a state layer of it, the focus ring): the card's lesser steps.
+struct CardTextButton: View {
+    let title: String
+    var tone: HomeAttentionTone = .newDevice
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Color.clear.frame(width: 1, height: MaterialButtonMetrics.height(for: .small)) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in CardTextVisual(title: title, tone: tone, state: state) })
+            .materialKeyboardActivation(action: action)
+            .materialAccessibility(.button(label: title))
+    }
+}
+
+private struct CardTextVisual: View {
+    let title: String
+    let tone: HomeAttentionTone
+    let state: MaterialControlState
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+
+    var body: some View {
+        let height = MaterialButtonMetrics.height(for: .small)
+        let shape = Capsule()
+        Text(title)
+            .font(interfaceFont.materialFont(MaterialButtonMetrics.textRole(for: .small)))
+            .foregroundStyle(material.color(state.disabled ? .onSurface : tone.content).opacity(state.disabled ? 0.38 : 1))
+            .padding(.horizontal, 12)
+            .frame(minHeight: height)
+            .overlay { shape.fill(material.color(tone.content)).opacity(state.layerOpacity).allowsHitTesting(false) }
+            .overlay { if state.focused { MaterialFocusRing(shape: Capsule()) } }
+            .materialEffects(.fastEffects, value: state.interaction)
     }
 }
 
@@ -198,27 +336,12 @@ struct PendingKeyboardCard: View {
     @State private var message: String?
 
     var body: some View {
-        let info = HStack(spacing: 14) {
-            Image(systemName: "keyboard").font(.system(size: 30)).foregroundStyle(.perchSecondary).frame(width: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(board.name).perchFont(.headline)
-                Text(message ?? "Perch needs this keyboard's VIA definition to show and change its keys.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        let buttons = HStack {
-            if searching { ProgressView().controlSize(.small) }
-            Button("Choose File…") { chooseFile() }.disabled(searching)
-            Button("Find Online") { findOnline() }.buttonStyle(.borderedProminent).disabled(searching)
+        PendingDeviceCard(symbol: "keyboard", title: board.name,
+                          detail: message ?? "Perch needs this keyboard's VIA definition to show and change its keys.", busy: searching) {
+            CardTextButton(title: "Choose File…") { chooseFile() }.disabled(searching)
+            AttentionFixButton(title: "Find Online", tone: .newDevice) { findOnline() }.disabled(searching)
                 .help("Looks for it in VIA's public list of keyboards (github.com/the-via/keyboards).")
         }
-        // Wide: one line. Narrow: the buttons go under the words.
-        return ViewThatFits(in: .horizontal) {
-            HStack { info; Spacer(); buttons }
-            VStack(alignment: .leading, spacing: 10) { info; HStack { Spacer(); buttons } }
-        }
-        .padding(14)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     private func findOnline() {
@@ -258,86 +381,100 @@ struct PendingMouseCard: View {
     @State private var settingUp = false
 
     var body: some View {
-        let info = HStack(spacing: 14) {
-            Image(systemName: "computermouse").font(.system(size: 30)).foregroundStyle(.perchSecondary).frame(width: 44)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(mouse.name).perchFont(.headline)
-                Text("\(mouse.maker.isEmpty ? "Unknown maker" : mouse.maker) · \(mouse.buttonCount) buttons\(mouse.hasScrollWheel ? " · scroll wheel" : "") · \(mouse.transport)")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        let buttons = HStack {
-            Button("Ignore") { store.ignore(mouse) }
+        PendingDeviceCard(symbol: "computermouse", title: mouse.name,
+                          detail: "\(mouse.maker.isEmpty ? "Unknown maker" : mouse.maker) · \(mouse.buttonCount) buttons\(mouse.hasScrollWheel ? " · scroll wheel" : "") · \(mouse.transport)") {
+            CardTextButton(title: "Ignore") { store.ignore(mouse) }
                 .help("This isn't a mouse for Perch to manage (a keyboard with mouse keys, for example). It won't be offered again.")
-            Button("Not Now") { store.dismissedMice.insert(mouse.kind) }
-            Button("Set Up…") { settingUp = true }.buttonStyle(.borderedProminent)
+            CardTextButton(title: "Not Now") { store.dismissedMice.insert(mouse.kind) }
+            AttentionFixButton(title: "Set Up…", tone: .newDevice) { settingUp = true }
         }
-        return ViewThatFits(in: .horizontal) {
-            HStack { info; Spacer(); buttons }
-            VStack(alignment: .leading, spacing: 10) { info; HStack { Spacer(); buttons } }
-        }
-        .padding(14)
-        .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .materialNativeSheet(isPresented: $settingUp, title: MouseSetupSheet.title(editing: nil)) {
             MouseSetupSheet(store: store, detected: mouse, editing: nil) { settingUp = false }
         }
     }
 }
 
+/// A device on Your devices: a card on the standard container (extra large corners) with the product picture on a lower panel, its name, and how it is
+/// connected (a primary dot, or the outline colour when away; the words say which), its battery (in error under 20 percent, with the number). The whole
+/// card is one button: hover and focus outline it in primary, a press washes it.
 private struct DeviceCard: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
     let open: () -> Void
-    @State private var hovering = false
 
+    var body: some View {
+        Button(action: open) { Color.clear.frame(height: 240) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in DeviceCardVisual(kind: kind, store: store, state: state) })
+            .materialKeyboardActivation(action: open)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(kind.title), \(DeviceCardVisual.subtitle(kind: kind, store: store))")
+            .accessibilityHint("Opens this device's settings")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
+    }
+}
+
+private struct DeviceCardVisual: View {
+    let kind: DeviceKind
+    @ObservedObject var store: SettingsStore
+    let state: MaterialControlState
     @ObservedObject private var trackpad = TrackpadService.shared
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
+
     private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
     private var connected: Bool { store.isConnected(kind) }
 
-    var body: some View {
-        Button(action: open) {
-            VStack(spacing: 12) {
-                DevicePicture(kind: kind)
-                    .frame(height: 150)
-                    .opacity(connected ? 1 : 0.45)
-                VStack(spacing: 4) {
-                    Text(kind.title).perchFont(.headline)
-                    if kind.isTrackpad {
-                        TrackpadStatusChip(service: trackpad)
-                    } else {
-                        HStack(spacing: 6) {
-                            Circle().fill(connected ? Color.green : Color.secondary.opacity(0.5)).frame(width: 7, height: 7)
-                            Text(subtitle).perchFont(.caption).foregroundStyle(.perchSecondary)
-                            if let pct = status?.batteryPercent {
-                                Text("·").foregroundStyle(.perchTertiary)
-                                Image(systemName: (status?.charging ?? false) ? "battery.100percent.bolt" : "battery.50percent")
-                                    .foregroundStyle(pct < 20 ? Color.red : Color.perchSecondary)
-                                Text("\(pct)%").perchFont(.caption).monospacedDigit().foregroundStyle(.perchSecondary)
-                            }
-                        }
-                    }
-                }
-            }
-            .padding(16)
-            .frame(maxWidth: .infinity, minHeight: 232)
-            .background(.quaternary.opacity(hovering ? 0.9 : 0.45), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(hovering ? Color.material(PerchRoles.accent).opacity(0.6) : .clear, lineWidth: 1.5)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-        }
-        .perchPress(radius: 20, hover: false)
-        .onHover { hovering = $0 }
-        .perchAnimation(PerchMotion.quick, value: hovering)
-        .accessibilityLabel("\(kind.title), \(subtitle)")
-        .accessibilityHint("Opens this device's settings")
+    @MainActor static func subtitle(kind: DeviceKind, store: SettingsStore) -> String {
+        if let status = store.logitechStatuses.first(where: { $0.kind == kind }) { return status.connection + (status.batteryPercent.map { ", battery \($0) percent" } ?? "") }
+        if let t = KeyboardService.shared.wirelessTransport(for: kind) { return "Connected over \(t)" }
+        return store.isConnected(kind) ? "Connected" : "Not connected"
     }
 
-    private var subtitle: String {
-        if let status { return status.connection }
-        if let t = KeyboardService.shared.wirelessTransport(for: kind) { return "Connected over \(t)" }
-        return connected ? "Connected" : "Not connected"
+    var body: some View {
+        let corner = DeviceMaterialMetrics.cardCorner.radius(forHeight: 0)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        let active = state.hovered || state.focused
+        VStack(spacing: 12) {
+            DevicePicture(kind: kind)
+                .frame(height: 140)
+                .opacity(connected ? 1 : 0.5)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 10)
+                .background(material.color(.surfaceContainerLow), in: RoundedRectangle(cornerRadius: corner - 10, style: .continuous))
+                .scaleEffect(active && !reduceMotion ? 1.02 : 1)
+            VStack(spacing: 4) {
+                Text(kind.title).font(interfaceFont.materialFont(.titleMedium)).foregroundStyle(material.color(.onSurface)).lineLimit(1)
+                if kind.isTrackpad {
+                    TrackpadStatusChip(service: trackpad)
+                } else {
+                    HStack(spacing: 6) {
+                        Circle().fill(material.color(connected ? DeviceMaterialMetrics.connectedDot : DeviceMaterialMetrics.awayDot)).frame(width: 8, height: 8)
+                        Text(status?.connection ?? Self.subtitle(kind: kind, store: store)).foregroundStyle(material.color(.onSurfaceVariant))
+                        if let pct = status?.batteryPercent {
+                            let low = pct < 20 && !(status?.charging ?? false)
+                            Image(systemName: (status?.charging ?? false) ? "battery.100percent.bolt" : "battery.50percent")
+                                .foregroundStyle(material.color(low ? DeviceMaterialMetrics.lowBattery : .onSurfaceVariant))
+                            Text("\(pct)%").monospacedDigit().foregroundStyle(material.color(low ? DeviceMaterialMetrics.lowBattery : .onSurfaceVariant))
+                        }
+                    }
+                    .font(interfaceFont.materialFont(.bodySmall))
+                    .lineLimit(1)
+                }
+            }
+        }
+        .padding(10)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, minHeight: 240)
+        .background(material.color(DeviceMaterialMetrics.cardTier.role), in: shape)
+        .overlay { shape.fill(material.color(.onSurface)).opacity(state.pressed ? state.layerOpacity : 0).allowsHitTesting(false) }
+        .overlay {
+            shape.strokeBorder(material.color(DeviceMaterialMetrics.cardHoverOutline), lineWidth: state.focused ? MaterialStateLayer.focusRingThickness : 2)
+                .opacity(active ? 1 : 0)
+        }
+        .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: active)
+        .materialEffects(.fastEffects, value: state.interaction)
     }
 }
 
@@ -352,15 +489,17 @@ struct DevicePicture: View {
             KeyboardGlyph(kind: kind)
         } else if let image = VendorArt.cropped(for: DeviceLayout.layout(for: kind)) {
             Image(nsImage: image).resizable().scaledToFit()
-                .shadow(color: .black.opacity(0.18), radius: 10, y: 6)
+                .materialElevation(6)
         } else {
-            Image(systemName: kind.symbol).font(.system(size: 54)).foregroundStyle(.perchSecondary)
+            Image(systemName: kind.symbol).font(.system(size: 54)).foregroundStyle(.material(.onSurfaceVariant))
         }
     }
 }
 
 // MARK: - One device's settings
 
+/// A device's Settings page in Material sections. The four wheel sections (direction, smooth scrolling, inertia, ball scroll) are shared with the Wheel page
+/// and move to Material with it (Task 13 part 2); until then they sit in a native form island at the end (`NativeFormIsland`).
 struct DeviceSettingsPage: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
@@ -369,7 +508,7 @@ struct DeviceSettingsPage: View {
     private var status: LogitechDeviceStatus? { store.logitechStatuses.first { $0.kind == kind } }
 
     var body: some View {
-        Form {
+        MaterialSettingsPage {
             ConflictBanners(store: store, kind: kind)
 
             if !kind.isBuiltIn { RegisteredMouseSection(kind: kind, store: store) }
@@ -377,36 +516,33 @@ struct DeviceSettingsPage: View {
             if let status {
                 LogitechDeviceSection(store: store, status: status, actions: actions)
             } else if kind.isLogitech {
-                Section {
-                    Label("Not connected. Press a button or move it to wake it, or plug in its receiver.", systemImage: "moon.zzz")
-                        .foregroundStyle(.perchSecondary)
-                } header: {
-                    Text(kind.title)
+                MaterialSettingsSection(kind.title) {
+                    MaterialListItem(headline: "Not connected", supporting: "Press a button or move it to wake it, or plug in its receiver.", leading: {
+                        MaterialListIcon(systemImage: "moon.zzz")
+                    })
                 }
-            } else if !kind.isBuiltIn {
-                EmptyView()
-            } else {
-                Section {
-                    Label(store.connectedDevices.contains(kind)
-                          ? (store.deviceSummary == "No ELECOM device found" ? "Connected" : store.deviceSummary)
-                          : "Not connected", systemImage: kind.symbol)
-                } header: {
-                    Text("ELECOM \(kind.title)")
-                } footer: {
-                    Text("ELECOM's pointer speed and buttons are set by the mouse itself and Perch's Buttons page. The settings below are Perch's.")
+            } else if kind.isBuiltIn {
+                MaterialSettingsSection("ELECOM \(kind.title)", footer: "ELECOM's pointer speed and buttons are set by the mouse itself and Perch's Buttons page. The settings below are Perch's.") {
+                    MaterialListItem(headline: store.connectedDevices.contains(kind)
+                                     ? (store.deviceSummary == "No ELECOM device found" ? "Connected" : store.deviceSummary)
+                                     : "Not connected", leading: {
+                        MaterialListIcon(systemImage: kind.symbol)
+                    })
                 }
             }
 
             if kind == .istPro { IstProResolutionSection(store: store, actions: actions) }
             else if !kind.isLogitech, kind.isBuiltIn { ElecomResolutionNote(kind: kind) }
 
-            if kind.hasScrollWheel { ScrollDirectionSection(kind: kind, store: store) }
-            if kind.hasScrollWheel { SmoothScrollSection(kind: kind, store: store) }
-            if kind.hasScrollWheel { InertiaScrollSection(kind: kind, store: store) }
-            if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
+            if kind.hasScrollWheel || kind.isTrackball {
+                NativeFormIsland {
+                    if kind.hasScrollWheel { ScrollDirectionSection(kind: kind, store: store) }
+                    if kind.hasScrollWheel { SmoothScrollSection(kind: kind, store: store) }
+                    if kind.hasScrollWheel { InertiaScrollSection(kind: kind, store: store) }
+                    if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
+                }
+            }
         }
-        .formStyle(.grouped)
-        .searchScroll()
     }
 }
 
@@ -420,25 +556,23 @@ private struct RegisteredMouseSection: View {
     private var isKeyboardTrackball: Bool { LinkedDevices.keyboard(of: kind) != nil }
 
     var body: some View {
-        Section {
-            Label(store.connectedDevices.contains(kind) ? "Connected" : "Not connected", systemImage: "computermouse")
-            if let t = traits {
-                LabeledContent("Made by", value: t.maker.isEmpty ? "Unknown" : t.maker)
-                LabeledContent("USB ID", value: String(format: "%04X:%04X", t.vendorID, t.productID))
-                LabeledContent("Buttons", value: "\(t.buttonCount)")
-                LabeledContent("Details from", value: t.source)
-            }
-            HStack {
-                Button("Edit Details…") { editing = true }
-                // A keyboard's trackball is set up with its keyboard, so forgetting it would only set it up again.
-                if !isKeyboardTrackball { Button("Forget This Mouse", role: .destructive) { store.forgetWithUndo(kind) } }
-            }
-        } header: {
-            Text(kind.title)
-        } footer: {
-            Text(isKeyboardTrackball
+        MaterialSettingsSection(kind.title, footer: isKeyboardTrackball
                  ? "This is the trackball of the keyboard, set up with it. Buttons, scroll direction and pointer speed work on it; settings stored inside the keyboard are on its Keys page."
-                 : "Perch knows this mouse from what it reports over USB. Buttons, scroll direction and pointer speed work on it; settings stored inside the mouse (resolution, onboard profiles) are not available for it.")
+                 : "Perch knows this mouse from what it reports over USB. Buttons, scroll direction and pointer speed work on it; settings stored inside the mouse (resolution, onboard profiles) are not available for it.") {
+            MaterialListItem(headline: store.connectedDevices.contains(kind) ? "Connected" : "Not connected", leading: { MaterialListIcon(systemImage: "computermouse") })
+            if let t = traits {
+                MaterialValueItem(title: "Made by", value: t.maker.isEmpty ? "Unknown" : t.maker)
+                MaterialValueItem(title: "USB ID", value: String(format: "%04X:%04X", t.vendorID, t.productID))
+                MaterialValueItem(title: "Buttons", value: "\(t.buttonCount)")
+                MaterialValueItem(title: "Details from", value: t.source)
+            }
+            MaterialActionsBlock {
+                MaterialButton(title: "Edit Details…", systemImage: "pencil", style: .tonal) { editing = true }
+                // A keyboard's trackball is set up with its keyboard, so forgetting it would only set it up again.
+                if !isKeyboardTrackball {
+                    MaterialButton(title: "Forget This Mouse", systemImage: "trash", style: .text, isDestructive: true) { store.forgetWithUndo(kind) }
+                }
+            }
         }
         .materialNativeSheet(isPresented: $editing, title: MouseSetupSheet.title(editing: kind)) {
             MouseSetupSheet(store: store, detected: nil, editing: kind) { editing = false }
@@ -470,24 +604,31 @@ private struct IstProResolutionSection: View {
     }
 
     var body: some View {
-        Section {
+        MaterialSettingsSection("Resolution", footer: "The button on the mouse cycles through these three. They are stored in the mouse, so they stay when Perch is closed. The mouse can't be asked what it currently has, so the values shown are what Perch last set (or ELECOM's defaults). Report rate is not changed yet.") {
             ForEach(0..<ElecomIstPro.stageCount, id: \.self) { i in
-                ChoiceSliderRow(title: "Stage \(i + 1)", choices: ElecomIstPro.cpiChoices, value: stage(i), format: "%d CPI", anchor: i == 0 ? "device.dpi" : nil)
+                MaterialChoiceSliderItem(title: "Stage \(i + 1)", choices: ElecomIstPro.cpiChoices, value: stage(i), format: "%d CPI", anchor: i == 0 ? "device.dpi" : nil)
             }
-            Text(statusText).perchFont(.caption).foregroundStyle(store.elecomStatus.message == nil ? Color.perchSecondary : Color.orange)
-            HStack {
-                Button("Send to the Mouse Again") { actions.sendResolution() }
-                    .disabled(store.elecomStatus.routes.isEmpty)
-                Button("Reset to 500 / 1000 / 1500") {
-                    var settings = store.config.deviceSettings(for: .istPro)
-                    settings.cpiStages = ElecomIstPro.defaultStages
-                    store.config.setDeviceSettings(settings, for: .istPro)
+            MaterialListBlock(spacing: 12) {
+                MaterialRowNote(text: statusText, warning: store.elecomStatus.message != nil)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { sendButton; resetButton }
+                    VStack(alignment: .leading, spacing: 8) { sendButton; resetButton }
                 }
             }
-        } header: {
-            Text("Resolution")
-        } footer: {
-            Text("The button on the mouse cycles through these three. They are stored in the mouse, so they stay when Perch is closed. The mouse can't be asked what it currently has, so the values shown are what Perch last set (or ELECOM's defaults). Report rate is not changed yet.")
+        }
+    }
+
+    /// The section's main action: send the stages to the mouse (filled; disabled while the mouse can't be reached, and the words above say why).
+    private var sendButton: some View {
+        MaterialButton(title: "Send to the Mouse Again", systemImage: "arrow.up.circle", style: .filled) { actions.sendResolution() }
+            .disabled(store.elecomStatus.routes.isEmpty)
+    }
+
+    private var resetButton: some View {
+        MaterialButton(title: "Reset to 500 / 1000 / 1500", style: .text) {
+            var settings = store.config.deviceSettings(for: .istPro)
+            settings.cpiStages = ElecomIstPro.defaultStages
+            store.config.setDeviceSettings(settings, for: .istPro)
         }
     }
 
@@ -509,25 +650,18 @@ private struct ElecomResolutionNote: View {
     let kind: DeviceKind
 
     var body: some View {
-        Section {
-            switch kind {
-            case .istPro:
-                Label("Three resolution settings, each from 100 to 12,000 CPI, switched with the button on the mouse. Report rate 125 to 1000 Hz (125 Hz over Bluetooth).",
-                      systemImage: "scope")
-            default:
-                Label("ELECOM Mouse Assistant lists no adjustable resolution for the HUGE: it uses the switch on the mouse itself.",
-                      systemImage: "scope")
-            }
-        } header: {
-            Text("Resolution")
-        } footer: {
-            Text("This is what ELECOM Mouse Assistant says the mouse offers. Perch cannot change it yet, so use Mouse Assistant for that.")
+        MaterialSettingsSection("Resolution", footer: "This is what ELECOM Mouse Assistant says the mouse offers. Perch cannot change it yet, so use Mouse Assistant for that.") {
+            MaterialListItem(headline: kind == .istPro
+                             ? "Three resolution settings, each from 100 to 12,000 CPI, switched with the button on the mouse. Report rate 125 to 1000 Hz (125 Hz over Bluetooth)."
+                             : "ELECOM Mouse Assistant lists no adjustable resolution for the HUGE: it uses the switch on the mouse itself.", leading: {
+                MaterialListIcon(systemImage: "scope")
+            })
         }
     }
 }
 
 /// Warnings about other software that also runs a device: Options+ for Logitech devices, G HUB
-/// for gaming mice, Mouse Assistant for ELECOM ones. `kind` nil shows whichever matter.
+/// for gaming mice, Mouse Assistant for ELECOM ones. `kind` nil shows whichever matter. Home's tonal attention cards (the conflict tone).
 private struct ConflictBanners: View {
     @ObservedObject var store: SettingsStore
     let kind: DeviceKind?
@@ -539,23 +673,14 @@ private struct ConflictBanners: View {
 
     var body: some View {
         if store.optionsPlusRunning, relevant({ $0.isLogitech && !$0.usesStandardButtons }) {
-            banner("Logi Options+ is running. It also manages Logitech devices, so settings changed here may be overwritten and button presses may do two things. Quit it to let Perch run them.")
+            ConflictCard(text: "Logi Options+ is running. It also manages Logitech devices, so settings changed here may be overwritten and button presses may do two things. Quit it to let Perch run them.")
         }
         if store.mouseAssistantRunning, relevant({ $0.isElecom }) {
-            Section {
-                Label("ELECOM Mouse Assistant is running. It also takes your ELECOM mouse's buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run the mouse.",
-                      systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
-                Button("Quit Mouse Assistant") { MouseAssistant.quit() }
-            }
+            ConflictCard(text: "ELECOM Mouse Assistant is running. It also takes your ELECOM mouse's buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run the mouse.",
+                         actionTitle: "Quit Mouse Assistant") { MouseAssistant.quit() }
         }
         if store.gHubRunning, relevant({ $0.usesStandardButtons && $0.isLogitech }) {
-            banner("Logitech G HUB is running. It also manages gaming mice, so settings changed here may be overwritten. Quit it to let Perch run them.")
-        }
-    }
-
-    private func banner(_ text: String) -> some View {
-        Section {
-            Label(text, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+            ConflictCard(text: "Logitech G HUB is running. It also manages gaming mice, so settings changed here may be overwritten. Quit it to let Perch run them.")
         }
     }
 }
@@ -744,16 +869,13 @@ private struct LogitechDeviceSection: View {
     }
 
     private var patternsSection: some View {
-        Section {
-            HapticPatternGrid(selection: pickedPattern) { id in
-                pickedPattern = id
-                actions.playHaptic(id)
+        MaterialSettingsSection("\(status.name) haptic patterns", footer: "Click a pattern to feel it on the device. The shapes are a sketch of each one, not a measurement. Bind any of them to a button with the Haptic pulse action.") {
+            MaterialListBlock {
+                HapticPatternGrid(selection: pickedPattern) { id in
+                    pickedPattern = id
+                    actions.playHaptic(id)
+                }
             }
-            .padding(.vertical, 4)
-        } header: {
-            Text("\(status.name) haptic patterns")
-        } footer: {
-            Text("Click a pattern to feel it on the device. The shapes are a sketch of each one, not a measurement. Bind any of them to a button with the Haptic pulse action.")
         }
     }
 
@@ -780,52 +902,40 @@ private struct LogitechDeviceSection: View {
     }
 
     private var triggersSection: some View {
-        Section {
+        MaterialSettingsSection("\(status.name) triggers", footer: "The left and right buttons use hall-effect sensors, so their feel is adjustable. These apply while Perch is in charge of the mouse.") {
             ForEach(Array(status.analogButtons.indices), id: \.self) { i in
-                VStack(alignment: .leading, spacing: 10) {
-                    Text(i == 0 ? "Left button" : "Right button").font(.headline)
-                    SliderRow(title: "Actuation point", value: trigger(\.triggerActuation, i, currents: status.analogButtons.map(\.actuation)),
-                              range: 1...Double(status.analogMax.actuation), step: 1, format: "%.0f",
-                              help: "How far the button must go down to click. 1 is a hair trigger, \(status.analogMax.actuation) is deep.")
-                    SliderRow(title: "Rapid trigger", value: trigger(\.triggerRapid, i, currents: status.analogButtons.map(\.rapidTrigger)),
-                              range: 1...Double(status.analogMax.rapidTrigger), step: 1, format: "%.0f",
-                              help: "How little you let up before it can click again. 1 is the quickest.")
-                    SliderRow(title: "Click haptics", value: trigger(\.triggerHaptics, i, currents: status.analogButtons.map(\.haptics)),
-                              range: 0...Double(status.analogMax.haptics), step: 1, format: "%.0f",
-                              help: "The strength of the buzz in each click. 0 turns it off.")
+                MaterialListBlock(spacing: 12) {
+                    Text(i == 0 ? "Left button" : "Right button").fontWeight(.semibold).accessibilityAddTraits(.isHeader)
+                    TriggerSlider(title: "Actuation point", value: trigger(\.triggerActuation, i, currents: status.analogButtons.map(\.actuation)),
+                                  range: 1...Double(status.analogMax.actuation),
+                                  help: "How far the button must go down to click. 1 is a hair trigger, \(status.analogMax.actuation) is deep.")
+                    TriggerSlider(title: "Rapid trigger", value: trigger(\.triggerRapid, i, currents: status.analogButtons.map(\.rapidTrigger)),
+                                  range: 1...Double(status.analogMax.rapidTrigger), help: "How little you let up before it can click again. 1 is the quickest.")
+                    TriggerSlider(title: "Click haptics", value: trigger(\.triggerHaptics, i, currents: status.analogButtons.map(\.haptics)),
+                                  range: 0...Double(status.analogMax.haptics), help: "The strength of the buzz in each click. 0 turns it off.")
                 }
-                .padding(.vertical, 4)
             }
-        } header: {
-            Text("\(status.name) triggers")
-        } footer: {
-            Text("The left and right buttons use hall-effect sensors, so their feel is adjustable. These apply while Perch is in charge of the mouse.")
         }
     }
 
     private var onboardSection: some View {
-        Section {
-            let onMouse = setting(\.runOnMouse, fallback: status.runsOnboard ?? false)
-            Toggle("Run from the mouse's own memory", isOn: onMouse)
-            Text(onMouse.wrappedValue
+        let onMouse = setting(\.runOnMouse, fallback: status.runsOnboard ?? false)
+        return MaterialSettingsSection("Run without Perch", footer: "Only things a mouse can do alone (mouse buttons, keyboard shortcuts, media keys) can be saved. Anything else keeps its normal job on the mouse. A copy of the mouse's current profile is saved first, and the write is checked afterwards.") {
+            MaterialSwitchItem("Run from the mouse's own memory", supporting: onMouse.wrappedValue
                  ? "The mouse follows the profile stored in it, so it works the same with Perch closed, or on a different computer. Perch's buttons, resolution and trigger settings are not used while this is on."
-                 : "Perch is in charge: it sets the mouse up each time it connects, and runs your button actions. Turn this on to make the mouse work on its own.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-
+                 : "Perch is in charge: it sets the mouse up each time it connects, and runs your button actions. Turn this on to make the mouse work on its own.",
+                               isOn: onMouse)
             if status.onboardFormat == 8 {
-                Button("Save These Buttons to the Mouse…") { confirmSave = true }
-                    .disabled(saving)
-                    .materialNativeDialog(isPresented: $confirmSave, .confirmation("Save to the mouse?", message: savePreview.joined(separator: "\n"),
-                                                                               confirmTitle: "Save to \(status.name)") { save() })
-                ForEach(saveResult, id: \.self) { Text($0).perchFont(.caption).foregroundStyle(.perchSecondary) }
+                MaterialListBlock(spacing: 8) {
+                    MaterialButton(title: "Save These Buttons to the Mouse…", systemImage: "square.and.arrow.down", style: .filled) { confirmSave = true }
+                        .disabled(saving)
+                        .materialNativeDialog(isPresented: $confirmSave, .confirmation("Save to the mouse?", message: savePreview.joined(separator: "\n"),
+                                                                                   confirmTitle: "Save to \(status.name)") { save() })
+                    ForEach(saveResult, id: \.self) { MaterialRowNote(text: $0) }
+                }
             } else if let format = status.onboardFormat {
-                Text("This mouse stores its profile in format \(format), which Perch cannot write yet.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialListItem(headline: "This mouse stores its profile in format \(format), which Perch cannot write yet.")
             }
-        } header: {
-            Text("Run without Perch")
-        } footer: {
-            Text("Only things a mouse can do alone (mouse buttons, keyboard shortcuts, media keys) can be saved. Anything else keeps its normal job on the mouse. A copy of the mouse's current profile is saved first, and the write is checked afterwards.")
         }
     }
 
@@ -861,89 +971,99 @@ private struct LogitechDeviceSection: View {
     }
 
     private var mainSection: some View {
-        Section {
-            HStack {
-                Label(status.connection, systemImage: status.connection == "Bluetooth" ? "dot.radiowaves.left.and.right" : "wifi")
-                Spacer()
+        MaterialSettingsSection(status.name, footer: kind != nil ? "Settings you change here are applied whenever the device connects. Anything you leave alone stays as the device has it." : nil) {
+            MaterialListItem(headline: status.connection, leading: {
+                MaterialListIcon(systemImage: status.connection == "Bluetooth" ? "dot.radiowaves.left.and.right" : "wifi")
+            }, trailing: {
                 if let pct = status.batteryPercent { BatteryView(percent: pct, charging: status.charging) }
-            }
+            })
 
             if status.hasDPI {
                 let dpi = setting(\.dpi, fallback: status.dpi ?? 1000)
                 if status.dpiChoices.isEmpty {
-                    SliderRow(title: "Pointer resolution",
-                              value: Binding(get: { Double(dpi.wrappedValue) }, set: { dpi.wrappedValue = Int($0) }),
-                              range: Double(status.dpiMin)...Double(status.dpiMax), step: Double(status.dpiStep),
-                              format: "%.0f DPI",
-                              help: "How far the pointer moves for each bit of hand movement.",
-                              anchor: "device.dpi")
+                    MaterialSliderItem(title: "Pointer resolution",
+                                       value: Binding(get: { Double(dpi.wrappedValue) }, set: { dpi.wrappedValue = Int($0) }),
+                                       range: Double(status.dpiMin)...Double(status.dpiMax), step: Double(status.dpiStep),
+                                       format: "%.0f DPI", help: "How far the pointer moves for each bit of hand movement.", anchor: "device.dpi")
                 } else {
-                    ChoiceSliderRow(title: "Pointer resolution", choices: status.dpiChoices, value: dpi, format: "%d DPI",
-                                    help: "How far the pointer moves for each bit of hand movement. The slider moves through the \(status.dpiChoices.count) settings this mouse supports.",
-                                    anchor: "device.dpi")
+                    MaterialChoiceSliderItem(title: "Pointer resolution", choices: status.dpiChoices, value: dpi, format: "%d DPI",
+                                             help: "How far the pointer moves for each bit of hand movement. The slider moves through the \(status.dpiChoices.count) settings this mouse supports.",
+                                             anchor: "device.dpi")
                 }
             }
 
             if status.hasSmartShift {
                 let mode = setting(\.wheelMode, fallback: status.wheelMode ?? .ratchet)
-                Picker("Scroll wheel", selection: mode) {
-                    Text("Ratchet (clicks)").tag(DeviceSettings.WheelMode.ratchet)
-                    Text("Free spin").tag(DeviceSettings.WheelMode.freeSpin)
-                }
-                .pickerStyle(.segmented)
+                MaterialChoiceItem(title: "Scroll wheel", choices: [(DeviceSettings.WheelMode.ratchet, "Ratchet (clicks)"), (.freeSpin, "Free spin")], selection: mode)
                 if mode.wrappedValue == .ratchet {
                     let smart = setting(\.smartShift, fallback: (status.smartShiftThreshold ?? 10) != 255)
-                    Toggle("SmartShift: a fast flick switches to free spin", isOn: smart)
+                    MaterialSwitchItem("SmartShift", supporting: "A fast flick switches to free spin", isOn: smart)
                     if smart.wrappedValue {
-                        SliderRow(title: "SmartShift sensitivity",
-                                  value: Binding(get: { Double(setting(\.smartShiftThreshold, fallback: min(status.smartShiftThreshold ?? 10, 50)).wrappedValue) },
-                                                 set: { setting(\.smartShiftThreshold, fallback: 10).wrappedValue = Int($0) }),
-                                  range: 1...50, step: 1, format: "%.0f",
-                                  help: "Lower switches to free spin on a gentler flick.")
+                        MaterialSliderItem(title: "SmartShift sensitivity",
+                                           value: Binding(get: { Double(setting(\.smartShiftThreshold, fallback: min(status.smartShiftThreshold ?? 10, 50)).wrappedValue) },
+                                                          set: { setting(\.smartShiftThreshold, fallback: 10).wrappedValue = Int($0) }),
+                                           range: 1...50, step: 1, format: "%.0f", help: "Lower switches to free spin on a gentler flick.")
                     }
                 }
             }
-            if status.hasHiResWheel {
-            }
             if status.hasThumbWheel {
-                Toggle("Reverse the thumb wheel direction", isOn: setting(\.invertThumbWheel, fallback: status.invertThumbWheel ?? false))
+                MaterialSwitchItem("Reverse the thumb wheel direction", isOn: setting(\.invertThumbWheel, fallback: status.invertThumbWheel ?? false))
             }
 
             if status.hasHaptics {
-                Toggle("Haptic feedback", isOn: setting(\.hapticsEnabled, fallback: status.hapticsEnabled ?? true))
-                SliderRow(title: "Haptic strength",
-                          value: Binding(get: { Double(setting(\.hapticLevel, fallback: status.hapticLevel ?? 60).wrappedValue) },
-                                         set: { setting(\.hapticLevel, fallback: 60).wrappedValue = Int($0) }),
-                          range: 0...100, step: 5, format: "%.0f%%")
+                MaterialSwitchItem("Haptic feedback", isOn: setting(\.hapticsEnabled, fallback: status.hapticsEnabled ?? true))
+                MaterialSliderItem(title: "Haptic strength",
+                                   value: Binding(get: { Double(setting(\.hapticLevel, fallback: status.hapticLevel ?? 60).wrappedValue) },
+                                                  set: { setting(\.hapticLevel, fallback: 60).wrappedValue = Int($0) }),
+                                   range: 0...100, step: 5, format: "%.0f%%")
             }
 
             if status.hasReportRate {
                 let wanted = setting(\.reportRate, fallback: status.reportRateIndex ?? 3)
                 // Show what the mouse says it is doing, so a change it refuses is visible rather than silent.
-                Picker("Report rate", selection: Binding(get: { status.reportRateIndex ?? wanted.wrappedValue }, set: { wanted.wrappedValue = $0 })) {
-                    ForEach(status.reportRateChoices, id: \.self) { Text(SettingsText.hertz($0)).tag($0) }
-                }
-                if let chosen = kind.flatMap({ store.config.deviceSettings(for: $0).reportRate }), let actual = status.reportRateIndex, chosen != actual {
-                    Label("The mouse is still reporting at \(SettingsText.hertz(actual)). It has not accepted \(SettingsText.hertz(chosen)) from Perch.",
-                          systemImage: "exclamationmark.triangle.fill")
-                        .perchFont(.caption).foregroundStyle(.orange)
-                } else {
-                    Text("How often the mouse reports its movement. Higher is smoother and uses more battery.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialListBlock(spacing: 8) {
+                    HStack {
+                        Text("Report rate")
+                        Spacer()
+                        MaterialMenu(label: "Report rate", items: status.reportRateChoices.map { MaterialMenuItem(id: $0, title: SettingsText.hertz($0)) },
+                                     selection: Binding(get: { status.reportRateIndex ?? wanted.wrappedValue }, set: { wanted.wrappedValue = $0 }))
+                            .fixedSize()
+                    }
+                    if let chosen = kind.flatMap({ store.config.deviceSettings(for: $0).reportRate }), let actual = status.reportRateIndex, chosen != actual {
+                        MaterialRowNote(text: "The mouse is still reporting at \(SettingsText.hertz(actual)). It has not accepted \(SettingsText.hertz(chosen)) from Perch.", warning: true)
+                    } else {
+                        MaterialRowNote(text: "How often the mouse reports its movement. Higher is smoother and uses more battery.")
+                    }
                 }
             }
 
             if let kind, !store.config.deviceSettings(for: kind).isEmpty {
-                Button("Stop Managing These Settings") {
-                    store.config.setDeviceSettings(DeviceSettings(), for: kind)
+                MaterialActionsBlock {
+                    MaterialButton(title: "Stop Managing These Settings", systemImage: "arrow.uturn.backward", style: .text) {
+                        store.config.setDeviceSettings(DeviceSettings(), for: kind)
+                    }
                 }
             }
-        } header: {
-            Label(status.name, systemImage: kind?.symbol ?? "computermouse")
-        } footer: {
-            if kind != nil {
-                Text("Settings you change here are applied whenever the device connects. Anything you leave alone stays as the device has it.")
+        }
+    }
+}
+
+/// A trigger's slider inside its button's block: the name and the typeable value, the Material slider, the help.
+private struct TriggerSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let help: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                Spacer()
+                TypeableValue(title: title, value: value, range: range, step: 1, format: "%.0f") { value = $0 }
             }
+            MaterialSlider(value: $value, in: range, step: 1, label: title, valueLabel: { String(format: "%.0f", $0) })
+            MaterialRowNote(text: help)
         }
     }
 }
@@ -965,8 +1085,9 @@ private struct BatteryView: View {
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: charging ? "battery.100percent.bolt" : symbol)
-                .foregroundStyle(percent < 20 && !charging ? Color.red : Color.perchSecondary)
+                .foregroundStyle(.material(percent < 20 && !charging ? DeviceMaterialMetrics.lowBattery : .onSurfaceVariant))
             Text("\(percent)%").monospacedDigit()
+                .foregroundStyle(.material(percent < 20 && !charging ? DeviceMaterialMetrics.lowBattery : .onSurfaceVariant))
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Battery")

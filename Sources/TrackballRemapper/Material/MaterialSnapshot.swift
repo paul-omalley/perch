@@ -227,9 +227,14 @@ enum MaterialSnapshot {
         case home, presenting = "hub-presenting", keepAwake = "keep-awake", keepAwakeScrolled = "keep-awake-scrolled", buttons, buttonsSheet = "buttons-sidesheet",
              buttonsPaneHidden = "buttons-pane-hidden", search, gallery,
              // Home with the demo data (`HomeDemo.pictures`): many devices, tiles lit, two attention cards; paused; and no quick actions chosen.
-             homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty"
+             homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty",
+             // Task 13 (device pages): Home and Your devices with a new mouse found (the tonal new-device card), a device's Settings page (the MX Master 3S
+             // with demo status), the IST Pro's Settings page, and the mouse set-up form (in a stand-in for its sheet).
+             homePending = "home-pending", devices, deviceSettings = "device-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup"
 
-        var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty }
+        var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
+        /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
+        static let pendingMouse = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6, hasScrollWheel: true, transport: "USB")
     }
 
     /// The widths every shell screen is drawn at: the least window (640, medium: the rail), 900 (expanded: the expanded rail and, on the Buttons page,
@@ -256,6 +261,27 @@ enum MaterialSnapshot {
             HomeDemo.pictures = HomeDemo.Pictures(attention: screen == .homeDemo, paused: screen == .homePaused)
             HomeDemo.apply(to: store)
         case .homeEmpty: store.config.home.quickActions = []
+        case .homePending: store.detectedMice = [ShellScreen.pendingMouse]
+        case .devices:
+            HomeDemo.pictures = HomeDemo.Pictures(attention: false, paused: false)
+            HomeDemo.apply(to: store)
+            store.detectedMice = [ShellScreen.pendingMouse]
+            nav.openHub(.devices)
+        case .deviceSettings:
+            var mx = LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82)
+            mx.hasDPI = true; mx.dpi = 1600
+            mx.hasSmartShift = true; mx.wheelMode = .ratchet; mx.smartShiftThreshold = 12
+            mx.hasThumbWheel = true; mx.invertThumbWheel = false
+            mx.hasReportRate = true; mx.reportRateIndex = 3; mx.reportRateChoices = [0, 1, 2, 3]
+            store.logitechStatuses = [mx]
+            nav.openHub(.devices); nav.open(.mxMaster3S); nav.page = .settings
+        case .istProSettings:
+            nav.openHub(.devices); nav.open(.istPro); nav.page = .settings
+        case .mouseSetup:
+            let sheet = MaterialSheet(title: MouseSetupSheet.title(editing: nil), kind: .centred, onClose: {}, takesFocus: false, inNativeWindow: true) {
+                MouseSetupSheet(store: store, detected: ShellScreen.pendingMouse, editing: nil) {}
+            }.background(.material(MaterialSheetMetrics.container(kind: .centred)))
+            return (AnyView(sheet.frame(width: 520)), nav, store)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -284,7 +310,7 @@ enum MaterialSnapshot {
         _ = NSApplication.shared
         NSApp.setActivationPolicy(.prohibited)
         MaterialFonts.register(from: fontFile)
-        GlassPictures.off = true          // Liquid Glass draws a white haze offscreen (the mouse diagram's pins); see GlassGroup
+        VendorArt.useRepositoryArt()      // the real device artwork from Resources/VendorArt (a debug build has no bundle)
         do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
             print("cannot make \(folder.path): \(error.localizedDescription)")
             return 1
@@ -294,7 +320,9 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500) : 800
+                if screen == .mouseSetup, width != 640 { continue }       // the sheet is one size (520 wide)
+                let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
+                    : screen == .deviceSettings || screen == .devices ? 1500 : screen == .mouseSetup ? 650 : 800
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
                 if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
                 // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
@@ -305,7 +333,8 @@ enum MaterialSnapshot {
                 for variant in variants {
                     let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
-                    if write(shellView(screen, width: width), variant: variant, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
+                    let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h) : variant
+                    if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }
             }

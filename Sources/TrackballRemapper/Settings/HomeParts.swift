@@ -267,7 +267,7 @@ struct AttentionCard: View {
 
 /// The button on an attention card: a small filled Material button (40 tall, a pill that goes to the small corner while pressed, the label large
 /// role, state layers, the focus ring, Space and Return) drawn in its card's own colours turned round, so it belongs to the card.
-private struct AttentionFixButton: View {
+struct AttentionFixButton: View {
     let title: String
     let tone: HomeAttentionTone
     let action: () -> Void

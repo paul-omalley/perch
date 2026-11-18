@@ -5,10 +5,25 @@ import SwiftUI
 /// Loads ELECOM's device images from the app bundle. They are copied there by the build
 /// script from the installed Mouse Assistant, for this personal app only.
 enum VendorArt {
+    /// Where else to look when the bundle has no copy: the repository's `Resources/VendorArt`. Set only by the offscreen pictures and the accessibility
+    /// check (`VendorArt.useRepositoryArt()`), because a debug build (`swift build`) has no app bundle, so without it the pictures fell back to the generic
+    /// drawing and the pins' places on the real artwork could not be seen. Empty in the app.
+    nonisolated(unsafe) static var pictureFolders: [URL] = []
+
+    /// For pictures and checks run from the repository: find the device art in `Resources/VendorArt` beside the working directory.
+    static func useRepositoryArt() {
+        let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/VendorArt")
+        if FileManager.default.fileExists(atPath: folder.path) { pictureFolders = [folder] }
+    }
+
     static func image(named name: String) -> NSImage? {
         if name.hasPrefix("/") { return NSImage(contentsOfFile: name) }
         if name.isEmpty { return nil }
-        return Bundle.main.url(forResource: name, withExtension: "png").flatMap { NSImage(contentsOf: $0) }
+        if let bundled = Bundle.main.url(forResource: name, withExtension: "png").flatMap({ NSImage(contentsOf: $0) }) { return bundled }
+        for folder in pictureFolders {
+            if let image = NSImage(contentsOf: folder.appendingPathComponent("\(name).png")) { return image }
+        }
+        return nil
     }
 
     private static var croppedCache: [String: NSImage] = [:]
@@ -29,8 +44,7 @@ enum VendorArt {
     }
 }
 
-/// The mouse with a pin on every control. The artwork is content; the pins are the
-/// controls floating above it, which is the one place Liquid Glass belongs here.
+/// The mouse with a pin on every control. The artwork is content (it keeps its own look); the pins are Material badges over it.
 struct MouseDiagram: View {
     let layout: DeviceLayout
     @ObservedObject var store: SettingsStore
@@ -58,16 +72,16 @@ struct MouseDiagram: View {
         }
     }
 
-    /// For a mouse with a photo of its own: drag the pins onto the right spots, then press Done.
+    /// For a mouse with a photo of its own: drag the pins onto the right spots, then press Done. Arranging is the stage's one action while it is on,
+    /// so Done is filled; Arrange Pins is tonal (a secondary action on a page whose work is in the list).
     @ViewBuilder private var arrangeControls: some View {
         if layout.arrangeableKind != nil {
             VStack(alignment: .trailing, spacing: 6) {
-                Button(arranging ? "Done" : "Arrange Pins") { if arranging { commitPins() }; arranging.toggle() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(arranging ? Color.material(PerchRoles.accent) : .gray)
+                MaterialButton(title: arranging ? "Done" : "Arrange Pins", systemImage: arranging ? "checkmark" : "hand.draw",
+                               style: arranging ? .filled : .tonal) { if arranging { commitPins() }; arranging.toggle() }
                 if arranging {
                     Text("Drag each pin onto its button on the photo.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                        .perchFont(.caption).foregroundStyle(.material(.onSurfaceVariant))
                         .multilineTextAlignment(.trailing).frame(maxWidth: 180)
                 }
             }
@@ -102,7 +116,7 @@ struct MouseDiagram: View {
                 .offset(x: -crop.minX * imgW * scale, y: -crop.minY * imgH * scale)
                 .frame(width: frameW, height: frameH, alignment: .topLeading)
                 .clipped()
-                .shadow(color: .black.opacity(0.18), radius: 18, y: 10)
+                .materialElevation(12)     // the artwork stands on the stage
                 // The picture is drawn larger than its cropped frame, and clipping does not
                 // clip hit testing, so left alone it sat over the menus above it and took their clicks.
                 .allowsHitTesting(false)
@@ -158,18 +172,21 @@ struct MouseDiagram: View {
                     path.move(to: pin(c))
                     path.addLine(to: target(c))
                 }
-                .stroke(.white.opacity(0.9), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
-                .shadow(color: .black.opacity(0.5), radius: 1)
+                .stroke(.material(DeviceMaterialMetrics.pinRing), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Path { path in
+                    path.move(to: pin(c))
+                    path.addLine(to: target(c))
+                }
+                .stroke(.material(DeviceMaterialMetrics.calloutLine), style: StrokeStyle(lineWidth: 1.2, lineCap: .round))
                 Circle()
-                    .fill(.white)
-                    .frame(width: 5, height: 5)
-                    .shadow(color: .black.opacity(0.5), radius: 1.5)
+                    .fill(.material(DeviceMaterialMetrics.calloutLine))
+                    .overlay { Circle().strokeBorder(.material(DeviceMaterialMetrics.pinRing), lineWidth: 1.5) }
+                    .frame(width: 7, height: 7)
                     .position(target(c))
             }
             .allowsHitTesting(false)
 
-            // Spacing 0: pins stay separate. A larger value makes neighbouring glass melt together.
-            GlassGroup(spacing: 0) {
+            ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
                     ForEach(layout.controls.filter(\.showsPin)) { c in
                       ZStack(alignment: .topLeading) {
@@ -206,6 +223,9 @@ extension MouseDiagram {
 /// A marker on the picture. It only shows state: the list beside the picture is where a
 /// control is chosen, and the pin for the chosen one lights up. Pins take no clicks, so they
 /// can never get in the way of the controls around them.
+///
+/// Material (Task 13): a solid badge in the control's tone (standard, changed, or the chosen one in primary and a little larger), ringed in the surface
+/// colour so it stands off a dark or a light photo, with a soft shadow. (They were Liquid Glass, which Material has no place for.)
 private struct PinView: View {
     let control: ControlSpec
     let size: CGFloat
@@ -213,23 +233,20 @@ private struct PinView: View {
     let isCustom: Bool     // has something other than its default
     let summary: String
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.material) private var material      // Glass.tint takes a concrete Color, so read the role from the environment
+    @MaterialReduceMotion private var reduceMotion
 
-    private var glass: Glass {
-        if isSelected { return .regular.tint(material.color(PerchRoles.accent)) }
-        if isCustom { return .regular.tint(material.color(PerchRoles.accent).opacity(0.4)) }
-        return .regular
-    }
+    private var tone: ControlBadgeTone { isSelected ? .selected : (isCustom ? .changed : .standard) }
 
     var body: some View {
         glyph
             .font(.system(size: size * 0.43, weight: .semibold))
-            .foregroundStyle(isSelected ? Color.white : Color.primary)
+            .foregroundStyle(.material(tone.content))
             .frame(width: size, height: size)
-            .glassEffect(GlassPictures.off ? .identity : glass, in: .circle)
-            .scaleEffect(isSelected ? 1.15 : 1)
-            .perchAnimation(PerchMotion.state, value: isSelected)
+            .background(Circle().fill(.material(tone.container)))
+            .overlay { Circle().strokeBorder(.material(DeviceMaterialMetrics.pinRing), lineWidth: DeviceMaterialMetrics.pinRingWidth) }
+            .materialElevation(isSelected ? 6 : 1)
+            .scaleEffect(isSelected ? DeviceMaterialMetrics.selectedPinScale : 1)
+            .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: isSelected)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(control.name)

@@ -118,11 +118,16 @@ public enum HomeGridFocus {
 
 /// A "needs attention" card. Perch's own: a conflict with another app sits on tertiary container, a missing permission on error container
 /// (it stops Perch working), each with its own on-container text and icon. The tone is never the only signal: each card says what is wrong in words.
-public enum HomeAttentionTone: Equatable, Sendable {
-    case conflict, permission
+public enum HomeAttentionTone: Equatable, Sendable, CaseIterable {
+    /// `newDevice` is a mouse or keyboard Perch has just found (the pending cards, Task 13): an invitation, not a fault, so primary container.
+    case conflict, permission, newDevice
 
-    public var container: MaterialRole { self == .conflict ? .tertiaryContainer : .errorContainer }
-    public var content: MaterialRole { self == .conflict ? .onTertiaryContainer : .onErrorContainer }
+    public var container: MaterialRole {
+        switch self { case .conflict: return .tertiaryContainer; case .permission: return .errorContainer; case .newDevice: return .primaryContainer }
+    }
+    public var content: MaterialRole {
+        switch self { case .conflict: return .onTertiaryContainer; case .permission: return .onErrorContainer; case .newDevice: return .onPrimaryContainer }
+    }
     /// The fix button belongs to its card: a filled pill in the card's own pair turned round, the on-container colour as its container and the
     /// container colour as its label (dark red on a light red card in light, light on dark red in dark; the same for tertiary). The pair is at
     /// least 4.5 : 1 both ways at every contrast level, so the label reads and the button stands off the card. Perch's own (review fix: a green
@@ -191,8 +196,9 @@ public enum HomeContrastPairs {
             let r = HomeTileMetrics.roles(kind)
             pairs += [Pair(text: r.title, container: r.container, layer: r.layer), Pair(text: r.line, container: r.container, layer: r.layer)]
         }
-        for tone in [HomeAttentionTone.conflict, .permission] {
-            pairs.append(Pair(text: tone.content, container: tone.container, layer: nil))
+        for tone in HomeAttentionTone.allCases {
+            // The card's words, also under a text button's pressed wash (the pending cards' Not Now and Ignore are text buttons in the card's colours).
+            pairs.append(Pair(text: tone.content, container: tone.container, layer: tone.content))
             pairs.append(Pair(text: tone.buttonLabel, container: tone.buttonContainer, layer: tone.buttonLabel))
         }
         let hub = HomeHubMetrics.tier.role
@@ -209,6 +215,7 @@ public enum HomeContrastPairs {
         // The fix button's edge against its card.
         (HomeAttentionTone.conflict.buttonContainer, HomeAttentionTone.conflict.container),
         (HomeAttentionTone.permission.buttonContainer, HomeAttentionTone.permission.container),
+        (HomeAttentionTone.newDevice.buttonContainer, HomeAttentionTone.newDevice.container),
         (HomeHubMetrics.icon, HomeHubMetrics.iconContainer), (HomeTileMetrics.playMark, HomeTileMetrics.playMarkContainer),
         (HomeHubMetrics.connectedDot, HomeHubMetrics.tier.role), (HomeHubMetrics.chipIcon, HomeHubMetrics.tier.role),
         (HomeTileMetrics.offIcon, HomeTileMetrics.roles(.off).container),
