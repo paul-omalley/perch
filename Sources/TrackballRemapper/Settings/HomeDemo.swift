@@ -7,8 +7,14 @@ import RemapperCore
 /// adds sample "needs attention" cards. Nothing here runs unless the variable is set.
 enum HomeDemo {
     private static let env = ProcessInfo.processInfo.environment
-    static var active: Bool { env["PERCH_DEMO_HOME"] != nil }
-    static var showAttention: Bool { active && env["PERCH_DEMO_ATTENTION"] != nil }
+
+    /// The same demo switched on inside the process, for the offscreen pictures and the accessibility check (`MaterialSnapshot.shellFixture`'s
+    /// home-* screens) only: they cannot set environment variables. Nil in the app. `paused` shows Perch paused.
+    struct Pictures { var attention = true; var paused = false }
+    nonisolated(unsafe) static var pictures: Pictures?
+
+    static var active: Bool { env["PERCH_DEMO_HOME"] != nil || pictures != nil }
+    static var showAttention: Bool { (env["PERCH_DEMO_HOME"] != nil && env["PERCH_DEMO_ATTENTION"] != nil) || pictures?.attention == true }
     /// `PERCH_DEMO_EDIT=1` opens the Edit sheet at once.
     static var openEdit: Bool { active && env["PERCH_DEMO_EDIT"] != nil }
 
@@ -72,7 +78,12 @@ enum HomeDemo {
 
     /// The automation state with several tools lit: Keep Awake until a set time, and a few more.
     @MainActor static func patched(_ state: AutomationState?) -> AutomationState? {
-        guard active, var s = state else { return state }
+        guard active else { return state }
+        // Offscreen there is no engine to ask, so the pictures start from everything off.
+        guard var s = state ?? (pictures == nil ? nil : AutomationState(version: "demo", platform: "mac", paused: false,
+            features: .init(keepAwake: .init(on: false), focusDim: .init(on: false), hideDesktop: .init(on: false), mirror: .init(on: false),
+                            keystrokes: .init(on: false), cursorRing: .init(on: false)), settings: [:])) else { return state }
+        if pictures?.paused == true { s.paused = true }
         let iso = ISO8601DateFormatter(); iso.timeZone = .current
         let five = Calendar.current.date(bySettingHour: 17, minute: 0, second: 0, of: Date()) ?? Date().addingTimeInterval(7_200)
         s.features.keepAwake = .init(on: true, detail: "until 5:00 pm", endsAt: iso.string(from: five > Date() ? five : five.addingTimeInterval(86_400)))

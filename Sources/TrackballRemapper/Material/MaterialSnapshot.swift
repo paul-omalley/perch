@@ -225,7 +225,11 @@ enum MaterialSnapshot {
     /// The screens `--material-snapshot-shell` draws: the real shell (`SettingsShell`) with demo data, at each width.
     enum ShellScreen: String, CaseIterable {
         case home, presenting = "hub-presenting", keepAwake = "keep-awake", keepAwakeScrolled = "keep-awake-scrolled", buttons, buttonsSheet = "buttons-sidesheet",
-             buttonsPaneHidden = "buttons-pane-hidden", search, gallery
+             buttonsPaneHidden = "buttons-pane-hidden", search, gallery,
+             // Home with the demo data (`HomeDemo.pictures`): many devices, tiles lit, two attention cards; paused; and no quick actions chosen.
+             homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty"
+
+        var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty }
     }
 
     /// The widths every shell screen is drawn at: the least window (640, medium: the rail), 900 (expanded: the expanded rail and, on the Buttons page,
@@ -245,8 +249,13 @@ enum MaterialSnapshot {
         SettingsNavigation.initialGallery = false
         let nav = SettingsNavigation()
         SearchPaletteHost.pictureQuery = nil
+        HomeDemo.pictures = nil
         switch screen {
         case .home: break
+        case .homeDemo, .homePaused:
+            HomeDemo.pictures = HomeDemo.Pictures(attention: screen == .homeDemo, paused: screen == .homePaused)
+            HomeDemo.apply(to: store)
+        case .homeEmpty: store.config.home.quickActions = []
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -284,12 +293,20 @@ enum MaterialSnapshot {
         var failures = 0
         for screen in screens {
             for width in shellWidths {
-                var variants = [Variant(dark: false, width: width, height: 800), Variant(dark: true, width: width, height: 800)]
-                if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: 800)) }
+                // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
+                let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500) : 800
+                var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
+                if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
+                // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
+                if screen.isHome, width == 900 || width == 1280 {
+                    variants += [Variant(dark: false, width: width, height: h, style: .soft), Variant(dark: true, width: width, height: h, style: .soft)]
+                }
+                if screen.isHome, width == 1280 { variants.append(Variant(dark: true, contrast: .high, width: width, height: h)) }
                 for variant in variants {
                     let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
                     if write(shellView(screen, width: width), variant: variant, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
+                    HomeDemo.pictures = nil
                 }
             }
         }

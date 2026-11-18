@@ -6,6 +6,8 @@ import SwiftUI
 struct QuickActionsEditSheet: View {
     @ObservedObject var store: SettingsStore
     let done: () -> Void
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
 
     private var workspaces: [Workspace] { store.config.workspaces }
     private var chosen: [HomeAction] { HomeCatalog.tiles(store.config.home, workspaces: workspaces) }
@@ -15,7 +17,7 @@ struct QuickActionsEditSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             Text("Tick what you want on Home. Drag the handle on a ticked one to put them in order.")
-                .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
+                .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 24).padding(.bottom, 10)
 
@@ -23,7 +25,7 @@ struct QuickActionsEditSheet: View {
                 VStack(alignment: .leading, spacing: 6) {
                     sectionHeader("On Home")
                     if chosen.isEmpty {
-                        Text("Nothing yet. Tick an action below.").perchFont(.callout).foregroundStyle(.perchSecondary).padding(.horizontal, 20).padding(.vertical, 6)
+                        Text("Nothing yet. Tick an action below.").font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).padding(.horizontal, 20).padding(.vertical, 6)
                     } else {
                         // Drag the handle to put them in order. The settings move once, when the row is let go.
                         ReorderableColumn(items: chosen, spacing: 0, dividers: true, label: "quick", name: { $0.title },
@@ -65,7 +67,7 @@ struct QuickActionsEditSheet: View {
     }
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title).perchFont(.caption, .semibold).foregroundStyle(Color.perchSecondary)
+        Text(title).font(interfaceFont.materialFont(MaterialListMetrics.sectionTitleRole)).foregroundStyle(material.color(.onSurfaceVariant))
             .padding(.horizontal, 20).padding(.top, 4)
             .accessibilityAddTraits(.isHeader)
     }
@@ -73,19 +75,20 @@ struct QuickActionsEditSheet: View {
     private func row(_ action: HomeAction, on: Bool) -> some View {
         HStack(spacing: 10) {
             if on { ReorderGrip() }
-            Toggle(isOn: Binding(get: { on }, set: { store.config.home.set(action.id, on: $0) })) {
-                EmptyView()
-            }
-            .toggleStyle(.checkbox).labelsHidden()
-            Image(systemName: action.symbol).frame(width: 22).foregroundStyle(on ? Color.material(PerchRoles.accent) : .perchSecondary)
+            // The Material checkbox (a native check box underneath for VoiceOver); the drag handle and the order stay native.
+            MaterialCheckbox(isOn: Binding(get: { on }, set: { store.config.home.set(action.id, on: $0) }), label: action.title)
+            Image(systemName: action.symbol).font(.system(size: 18)).frame(width: 24).foregroundStyle(material.color(on ? .primary : .onSurfaceVariant))
             VStack(alignment: .leading, spacing: 1) {
-                Text(action.title).perchFont(.callout, .semibold).lineLimit(1)
-                Text(action.summary).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1)
+                Text(action.title).font(interfaceFont.materialFont(.bodyLarge)).foregroundStyle(material.color(.onSurface)).lineLimit(1)
+                Text(action.summary).font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).lineLimit(1)
             }
             Spacer(minLength: 0)
-            if action.kind == .act { Text("Runs").perchFont(.caption).foregroundStyle(.perchTertiary) }
+            if action.kind == .act {
+                Label("Runs", systemImage: "play.fill").labelStyle(.titleAndIcon).font(interfaceFont.materialFont(.labelMedium))
+                    .foregroundStyle(material.color(.onSurfaceVariant))
+            }
         }
-        .padding(.horizontal, 10).padding(.vertical, 6)
+        .padding(.horizontal, 10).padding(.vertical, 4)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(action.title), \(on ? "on Home" : "not on Home")")

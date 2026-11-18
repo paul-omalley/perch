@@ -389,6 +389,12 @@ enum MaterialAccessibilityCheck {
         // attributes) turns it on for this process only; nothing outside it is contacted.
         NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXManualAccessibility"))
         NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+        // PERCH_A11Y_ONLY=home runs only Home's block (for working on Home; the full check is still the one to run before a commit).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "home" {
+            let failures = HomeAccessibilityCheck.run() + HomeAccessibilityCheck.cardsAndSheet()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
 
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
@@ -503,6 +509,8 @@ enum MaterialAccessibilityCheck {
         failures += MaterialContainerAccessibilityCheck.run()
         failures += MaterialGalleryAccessibilityCheck.run()
         failures += SettingsShellAccessibilityCheck.run()
+        failures += HomeAccessibilityCheck.run()
+        failures += HomeAccessibilityCheck.cardsAndSheet()
 
         window.contentView = nil
         window.close()

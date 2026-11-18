@@ -44,3 +44,16 @@ Built and measured on the Mac (2026-10-24). Sizes are points; Windows should use
 | Window size | minimum 640 x 520 (was 1100 x 640); opens 1280 x 800. Below 930 wide the Buttons inspector folds away; below 640 content the Buttons page and Trackpad page stack their two halves; the Macros pages stack under 780 |
 | Sheet (Edit) | 440 x 560 ideal, 400 x 420 minimum; checkboxes, drag to reorder the ticked group, "Reset to the usual set", Done |
 | Footer | caption, tertiary: "Perch <version>" and a "What is new" link to the releases page |
+
+## Material 3 Expressive (Mac, 2026-11-18)
+The Mac's Home moved to Material 3 Expressive and is where the app spends its expressive size, shape and colour (the Windows app still follows the Tokens table above until it moves too). The numbers and roles are `HomeMaterial.swift` in RemapperCore (tested in `HomeMaterialTests`, every text pair at 4.5 : 1 for every seed, Vivid and Soft, light and dark, standard and high contrast, also under the pressed state layer).
+
+| Part | Material |
+|:--|:--|
+| Header | the bird (app icon; a primary-container circle with the bird symbol in a build without a bundle) and "Perch" in title large, primary; Pause Perch as a tonal small button (filled "Resume Perch" with a play symbol while paused); a greeting by the hour ("Good morning", "Good afternoon", "Good evening") in display small, emphasised; the live line in body large, on-surface-variant, "Paused" in bold tertiary |
+| Search | the Material search bar as a button (opens Command-K) |
+| Attention | tonal cards, extra large corners (28): a conflict on tertiary container, a missing permission on error container, the words in the on-container colour, the fix as a filled small button (under the words below 560 wide) |
+| Quick tiles | large filled toggle buttons (`MaterialButtonChrome`, size large, square): off rests square (28) on surface container, on swaps to a pill in primary with the symbol filled and a tick before the state line; pressed corner large (16) with the fast spatial spring; action tiles look like off tiles with a play mark on primary container and are never lit. At least 112 tall, padding 22/18/18, symbol 26 (primary when off), title title medium (emphasised when on), state line label large. Grid: as many across as fit at 156 (at most 6), 12 apart, rows as tall as their tallest tile. Reduce Motion: no morph on press, no symbol bounce |
+| Hub cards | one segmented list (2 apart, large outer corners, extra small inner) on surface container; a 56 leading shape on primary container that turns from a rounded square (16) into a circle under the pointer, focus or a press; title large emphasised; assist-style chips (32 tall, 8 corner, outline-variant edge) with a primary dot for connected and the battery in error under 20 percent, always with its percentage |
+| Section titles | headline small, emphasised, headings for VoiceOver; 32 between sections |
+| Keyboard | every control one Tab stop with the Material focus ring; the tile grid and each card's chips are one stop each with roving focus (arrows, Up and Down by a row in the grid, Home, End; Space or Return runs) |
