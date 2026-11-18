@@ -47,11 +47,14 @@ enum PresentingPictures {
     static var sampleWindows = false
     /// The Workspaces page opens with "Change the order" unfolded.
     static var orderOpen = false
+    /// The menus on the page, by the name of the button that opens them: what the menu holds and what choosing an item does. A menu is a system `NSMenu`, which
+    /// runs its own event loop when opened, so the accessibility check calls the page's `choose` with each id instead.
+    static var menus: [String: (entries: () -> [ActionMenuEntry], choose: (String) -> Void)] = [:]
 
     static func reset() {
         active = false; recorded = []
         screenRecording = nil; accessibility = nil; keepAwake = nil; openApps = nil; desktop = nil; mirror = nil; pins = nil; pinMessage = nil
-        workspace = nil; soundPacks = nil; audioRows = nil; audioAvailable = nil; sampleWindows = false; orderOpen = false
+        workspace = nil; soundPacks = nil; audioRows = nil; audioAvailable = nil; sampleWindows = false; orderOpen = false; menus = [:]
     }
 
     /// Runs `real`, or only writes `name` down while pictures are being made.
@@ -92,6 +95,8 @@ struct MaterialActionMenuButton: View {
                 MaterialIconButton(systemImage: systemImage, label: label, style: .standard, size: .small) { popUp() }
             }
         }
+        .accessibilityHint("Opens a menu")
+        .onAppear { if PresentingPictures.active { PresentingPictures.menus[label] = (entries, choose) } }
         .background(MaterialViewReader(box: anchor).allowsHitTesting(false))
         .fixedSize()
     }
@@ -203,9 +208,9 @@ struct MaterialShortcutRecorder: View {
     var body: some View {
         let description = KeyNames.description(keyCode: keyCode, modifiers: modifiers)
         HStack(spacing: 8) {
+            // The name holds the visible words (what a voice control user says), after what the shortcut is for.
             MaterialButton(title: recording ? "Press a key combination…" : description, style: .tonal, size: .small) { recording ? stop() : start() }
-                .accessibilityLabel(name)
-                .accessibilityValue(recording ? "Press a key combination" : description)
+                .accessibilityLabel(recording ? "\(name), press a key combination" : "\(name), \(description)")
             if keyCode != nil && !recording {
                 MaterialButton(title: "Clear", style: .text, size: .small) { keyCode = nil; modifiers = [] }
                     .accessibilityLabel("Clear \(name)")

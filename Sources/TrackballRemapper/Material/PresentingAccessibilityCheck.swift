@@ -25,7 +25,7 @@ enum PresentingAccessibilityCheck {
         // PERCH_A11Y_PAGE=awake,audio (names below) runs only those parts, while working on a page.
         let only = ProcessInfo.processInfo.environment["PERCH_A11Y_PAGE"].map { Set($0.split(separator: ",").map(String.init)) }
         func part(_ name: String, _ body: () -> Void) { if only == nil || only!.contains(name) { body() } }
-        part("awake") { keepAwake(check: check) }
+        part("awake") { keepAwake(check: check); keepAwakeFocus(check: check) }
         part("desktop") { desktop(check: check) }
         part("mirror") { mirror(check: check) }
         part("pointer") { pointerTools(check: check) }
@@ -35,7 +35,7 @@ enum PresentingAccessibilityCheck {
         part("workspaces") { workspaces(check: check) }
         part("sheets") { workspaceSheets(check: check) }
         part("audio") { audio(check: check) }
-        part("menus") { menus(check: check) }
+        part("menus") { menus(check: check); menuPaths(check: check) }
         part("rings") { focusRings(check: check) }
         part("motion") { motionAndContrast(check: check) }
         PresentingPictures.reset()
@@ -44,8 +44,10 @@ enum PresentingAccessibilityCheck {
 
     // MARK: Helpers (as SystemPagesAccessibilityCheck)
 
-    private static func window(_ view: AnyView, width: CGFloat, height: CGFloat, root: (AnyView) -> AnyView = { $0 }) -> (NSWindow, NSHostingView<AnyView>) {
-        let host = NSHostingView(rootView: root(AnyView(view.perchWindowRoot(scheme: scheme))))
+    private static let highScheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: true)
+
+    private static func window(_ view: AnyView, width: CGFloat, height: CGFloat, high: Bool = false, root: (AnyView) -> AnyView = { $0 }) -> (NSWindow, NSHostingView<AnyView>) {
+        let host = NSHostingView(rootView: root(AnyView(view.perchWindowRoot(scheme: high ? highScheme : scheme))))
         host.frame = NSRect(x: 0, y: 0, width: width, height: height)
         let window = KeyCapableWindow(contentRect: NSRect(x: -20000, y: -20000, width: width, height: height), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -83,16 +85,8 @@ enum PresentingAccessibilityCheck {
         let hit = MaterialAccessibilityCheck.walk(host, limit: 12000).first { MaterialAccessibilityCheck.flag($0.element, "isAccessibilityFocused") }
         let debug = ProcessInfo.processInfo.environment["PERCH_A11Y_DEBUG"] != nil
         if debug, let hit, hit.label == "-" { MaterialAccessibilityCheck.say("  debug: focused node \(hit.role)|\(hit.subrole)|\(hit.value)|\(hit.help)") }
-        // A native control SwiftUI wraps in an unnamed group (the colour well): the first responder's own name, or the name of the first thing inside it.
-        if hit == nil || hit?.label == "-" {
-            var view = host.window?.firstResponder as? NSView
-            for _ in 0..<4 {
-                guard let v = view else { break }
-                if let name = v.accessibilityLabel(), !name.isEmpty { return name }
-                if let child = v.accessibilityChildren()?.compactMap({ ($0 as? NSObject).flatMap { MaterialAccessibilityCheck.object($0, "accessibilityLabel") as? String } }).first(where: { !$0.isEmpty }) { return child }
-                view = v.superview
-            }
-        }
+        // The one native control SwiftUI wraps in an unnamed group is the colour well: when it holds keyboard focus, its own name. Any other unnamed focus fails.
+        if hit == nil || hit?.label == "-", let well = host.window?.firstResponder as? NSColorWell, let name = well.accessibilityLabel(), !name.isEmpty { return name }
         if let hit { return hit.label }
         if debug { MaterialAccessibilityCheck.say("  debug: first responder \(String(describing: host.window?.firstResponder))") }
         return "-"
@@ -105,14 +99,14 @@ enum PresentingAccessibilityCheck {
         }
         return done(focused(host))
     }
-    /// One full turn of Tab: the names of the stops in order, until the first comes round again.
+    /// One full turn of Tab: the names of the stops in order. It ends when the first three stops come round again together (a name can repeat in a page, "Shortcut"
+    /// or "Opacity", and so can a pair; three in a row is the turn), or at `limit`.
     private static func cycle(_ window: NSWindow, _ host: NSView, limit: Int = 90) -> [String] {
         var seen: [String] = []
         for _ in 0..<limit {
             tab(window); settle(host, 1, 0.04)
-            let now = focused(host)
-            if let first = seen.first, now == first, seen.count > 2 { break }
-            seen.append(now)
+            seen.append(focused(host))
+            if seen.count > 6, Array(seen.suffix(3)) == Array(seen.prefix(3)) { seen.removeLast(3); break }
         }
         return seen
     }
@@ -126,11 +120,11 @@ enum PresentingAccessibilityCheck {
         return n.value == "1" || n.value.lowercased() == "on" || n.value.lowercased() == "true"
     }
 
-    private static func fixture(_ screen: MaterialSnapshot.ShellScreen, width: CGFloat = 900, height: CGFloat = 2600,
+    private static func fixture(_ screen: MaterialSnapshot.ShellScreen, width: CGFloat = 900, height: CGFloat = 2600, high: Bool = false,
                                 root: (AnyView) -> AnyView = { $0 }) -> (window: NSWindow, host: NSHostingView<AnyView>, store: SettingsStore, nav: SettingsNavigation) {
         PresentingPictures.recorded = []
         let f = MaterialSnapshot.shellFixture(screen, width: width)
-        let (w, h) = window(f.view, width: width, height: height, root: root)
+        let (w, h) = window(f.view, width: width, height: height, high: high, root: root)
         return (w, h, f.store, f.nav)
     }
 
@@ -212,9 +206,40 @@ enum PresentingAccessibilityCheck {
             return nil
         }
         guard let field = find(host), window.makeFirstResponder(field), let editor = field.currentEditor() as? NSTextView else { return false }
+        editor.selectAll(nil)
         editor.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
         settle(host, 4)
         return true
+    }
+
+    /// WCAG 2.5.3 (Label in Name): the words a button shows must be in its accessible name, so a person who says what they see (Voice Control) reaches it.
+    /// For each button and checkbox, the static texts drawn inside its frame are the words it shows; `normalised` ignores case and the punctuation a label
+    /// drops ("Choose…" and "Choose how to start" agree). Returns how many controls had visible words (so the check cannot pass by looking at nothing).
+    @discardableResult
+    private static func labelsHoldVisibleWords(_ all: [Node], what: String, minimum: Int, check: Check) -> Int {
+        var examined = 0
+        var bad: [String] = []
+        for control in all where control.role == "AXButton" {
+            // An icon button's identifier is its symbol's name (it shows no words); a MaterialButton's is its title.
+            guard let shown = MaterialAccessibilityCheck.object(control.element, "accessibilityIdentifier") as? String, !shown.isEmpty,
+                  NSImage(systemSymbolName: shown, accessibilityDescription: nil) == nil else { continue }
+            examined += 1
+            if !normalised(control.label).contains(normalised(shown)) { bad.append("\(control.label) shows \"\(shown)\"") }
+        }
+        check(bad.isEmpty, "\(what): every button's name holds the words it shows, Label in Name (\(bad.isEmpty ? "\(examined) examined" : bad.joined(separator: "; ")))")
+        check(examined >= minimum, "\(what): and the check looked at the buttons' words (\(examined) of at least \(minimum))")
+        return examined
+    }
+
+    /// Case and the punctuation a label drops ("Choose…", "Choose how to start") do not count.
+    private static func normalised(_ t: String) -> String { t.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.split(separator: " ").joined(separator: " ") }
+
+    /// Switches and checkboxes show their words beside them (the item's headline), not inside: for these the words are given.
+    private static func namesHoldWords(_ all: [Node], _ pairs: [(shown: String, role: (Node) -> Bool)], what: String, check: Check) {
+        for (shown, role) in pairs {
+            let found = all.filter(role)
+            check(!found.isEmpty && found.allSatisfy { normalised($0.label).contains(normalised(shown)) }, "\(what): every control that shows \"\(shown)\" has a name that holds it (\(found.count): \(found.prefix(2).map(\.label)))")
+        }
     }
 
     // MARK: Keep Awake
@@ -227,16 +252,17 @@ enum PresentingAccessibilityCheck {
         for n in names { check(all.contains { $0.label == n && isSwitch($0) }, "keep awake: \(n) is a named switch") }
         check(says(all, "Keeping the Mac awake until 15:30, 42 min left"), "keep awake: the time left is read out with the switch")
         check(switchIsOn(all, "Keep the Mac awake") == true, "keep awake: the master switch says it is on")
-        check(all.contains { $0.label == "Weekdays 09:00 to 17:00" && isSwitch($0) } || all.contains { $0.label.hasPrefix("Weekdays") && isSwitch($0) }, "keep awake: each schedule is a named switch (\(all.filter { isSwitch($0) }.map(\.label)))")
-        check(all.filter { $0.role == "AXButton" && $0.label == "Delete this schedule" }.count == 2, "keep awake: each schedule has a Delete button")
-        check(button(all, "Start Keep Awake") != nil && button(all, "Add") != nil, "keep awake: Start Keep Awake and Add are named buttons")
+        check(all.contains { $0.label == "Weekdays 09:00 to 17:00" && isSwitch($0) } && all.contains { $0.label == "Weekends 10:00 to 12:00" && isSwitch($0) }, "keep awake: each schedule is a named switch (\(all.filter { isSwitch($0) }.map(\.label)))")
+        check(button(all, "Delete the schedule Weekdays 09:00 to 17:00") != nil && button(all, "Delete the schedule Weekends 10:00 to 12:00") != nil, "keep awake: each schedule has a Delete button named for it (\(all.filter { $0.label.hasPrefix("Delete") }.map(\.label)))")
+        check(button(all, "Choose how to start Keep Awake") != nil && button(all, "Add") != nil, "keep awake: Choose how to start Keep Awake and Add are named buttons")
         check(button(all, "Add")?.enabled == false, "keep awake: Add is held back while nothing is typed")
         check(all.contains { $0.label == "Low battery is" && $0.role == "AXSlider" && ($0.value + $0.valueDescription).contains("20") }, "keep awake: the low battery slider is adjustable and says 20%")
         check(all.contains { $0.label == "Keep it on for" }, "keep awake: the duration menu is named")
-        check(button(all, "Shortcut to turn it on and off") != nil, "keep awake: the shortcut recorder is a named button (\(all.filter { $0.label.hasPrefix("Shortcut") }.map { $0.role + ":" + $0.label + "=" + $0.value }))")
+        check(button(all, "Shortcut to turn it on and off, Not set") != nil, "keep awake: the shortcut recorder is a named button (\(all.filter { $0.label.hasPrefix("Shortcut") }.map { $0.role + ":" + $0.label + "=" + $0.value }))")
         check(all.contains { $0.label.hasPrefix("Add a schedule") }, "keep awake: the schedule field is named")
+        labelsHoldVisibleWords(all, what: "keep awake", minimum: 3, check: check)
         let seen = cycle(window, host)
-        tabStops(seen, names: names + ["Start Keep Awake", "Keep it on for", "Shortcut to turn it on and off", "Low battery is"], what: "keep awake", check: check)
+        tabStops(seen, names: names + ["Choose how to start Keep Awake", "Keep it on for", "Shortcut to turn it on and off, Not set", "Low battery is"], what: "keep awake", check: check)
         // Real keys: Space on the master switch asks to turn it off (into the recorder); Return on another.
         tab(until: { $0 == "Keep the Mac awake" }, window, host)
         space(window); settle(host, 3)
@@ -255,9 +281,9 @@ enum PresentingAccessibilityCheck {
         } else { check(false, "keep awake: the schedule field can be typed in") }
         // Delete is undoable and works from the keyboard.
         let count = store.config.keepAwake.schedules.count
-        tab(until: { $0 == "Delete this schedule" }, window, host)
+        tab(until: { $0 == "Delete the schedule Weekdays 09:00 to 17:00" }, window, host)
         space(window); settle(host, 5)
-        check(store.config.keepAwake.schedules.count == count - 1, "keep awake: Space on Delete this schedule removes one (\(count) to \(store.config.keepAwake.schedules.count))")
+        check(store.config.keepAwake.schedules.count == count - 1, "keep awake: Space on Delete the schedule removes one (\(count) to \(store.config.keepAwake.schedules.count))")
         // The off state: nothing running says nothing about time.
         let (w2, h2, _, _) = fixture(.awakeOff)
         defer { w2.contentView = nil; w2.close() }
@@ -266,19 +292,38 @@ enum PresentingAccessibilityCheck {
         check(says(off, "No schedules. Add one to have Keep Awake turn itself on and off"), "keep awake off: with no schedules the page says how to add one")
     }
 
+    /// The master switch is the same control whether Keep Awake is on or off: when its state changes under it (Space, or a timed run ending while it has
+    /// focus) keyboard focus must stay on it. The made-up state is flipped and the page told to draw again, as the service's change would.
+    private static func keepAwakeFocus(check: Check) {
+        let (window, host, store, _) = fixture(.awake)
+        defer { window.contentView = nil; window.close() }
+        let name = "Keep the Mac awake"
+        tab(until: { $0 == name }, window, host)
+        for (n, on) in [(1, false), (2, true), (3, false)] {
+            PresentingPictures.keepAwake = .init(isOn: on, status: on ? "until 15:30, 42 min left" : "")
+            store.config.keepAwake.defaultMinutes = 15 * (n + 1)          // a change the page draws again for
+            settle(host, 25, 0.1)
+            check(focused(host) == name, "keep awake: keyboard focus is still on the master switch after it turns \(on ? "on" : "off") under it (\(focused(host)))")
+            check(switchIsOn(nodes(host), name) == on, "keep awake: and it says it is \(on ? "on" : "off")")
+        }
+        space(window); settle(host, 3)
+        check(recorded("awake.") >= 1 && focused(host) == name, "keep awake: Space on the master switch runs it and focus stays on it (\(focused(host)))")
+    }
+
     // MARK: Hide Desktop and Focus Dim
 
     private static func desktop(check: Check) {
         let (window, host, _, _) = fixture(.desktop)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "desktop", minimum: 1, check: check)
         for n in ["Hide the desktop icons", "Dim everything but the active window", "Fade from one window to the next", "Ignore system prompts and background helpers"] {
             check(all.contains { $0.label == n && isSwitch($0) }, "desktop: \(n) is a named switch")
         }
         check(switchIsOn(all, "Hide the desktop icons") == true && switchIsOn(all, "Dim everything but the active window") == true, "desktop: the two switches say they are on")
         check(all.contains { $0.label == "How dark" && $0.role == "AXSlider" }, "desktop: How dark is an adjustable slider")
         for n in ["Keep bright", "What it does to the rest", "Dimming colour"] { check(control(all, n) != nil, "desktop: \(n) is named (\(control(all, n)?.role ?? "-"))") }
-        check(all.filter { $0.role == "AXButton" && $0.label == "Shortcut" }.count == 2, "desktop: both shortcut recorders are named buttons")
+        check(all.filter { $0.role == "AXButton" && $0.label == "Shortcut, Not set" }.count == 2, "desktop: both shortcut recorders are named buttons")
         let seen = cycle(window, host)
         tabStops(seen, names: ["Hide the desktop icons", "Dim everything but the active window", "How dark", "Keep bright"], what: "desktop", check: check)
         tab(until: { $0 == "Hide the desktop icons" }, window, host)
@@ -295,17 +340,18 @@ enum PresentingAccessibilityCheck {
         let (window, host, store, _) = fixture(.mirror, height: 3000)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "mirror", minimum: 2, check: check)
         check(all.contains { $0.label == "Show the Mirror" && isSwitch($0) } && switchIsOn(all, "Show the Mirror") == true, "mirror: Show the Mirror is a named switch that is on")
         for n in ["Camera", "Quality", "Frame rate", "Proportions", "Position", "On"] { check(control(all, n) != nil, "mirror: \(n) is named") }
         check(all.contains { $0.role == "AXGroup" && $0.label == "Shape" }, "mirror: Shape is a named group of buttons (\(all.filter { $0.label == "Shape" }.map(\.role)))")
-        check(button(all, "Video effects (background blur, Studio Light)") != nil, "mirror: Video effects is a named button")
-        check(says(all, "1920 x 1080 at 30 fps") || says(all, "The camera reports"), "mirror: what the camera reports is read out")
+        check(button(all, "Open Video effects (background blur, Studio Light)") != nil, "mirror: Video effects is a named button")
+        check(says(all, "The camera reports 1920 x 1080 at 30 fps"), "mirror: what the camera reports is read out")
         for n in ["Brightness", "Contrast", "Colour", "Size", "Border", "Opacity", "Faded to"] { check(all.contains { $0.label == n && $0.role == "AXSlider" }, "mirror: \(n) is an adjustable slider") }
         let seen = cycle(window, host)
         let shape = ["Square", "Squircle", "Diamond", "Ellipse"]
         check(Set(seen.filter { shape.contains($0) }).count == 1, "mirror: the shape buttons are ONE Tab stop (\(Set(seen.filter { shape.contains($0) }).sorted()))")
-        tabStops(seen, names: ["Show the Mirror", "Camera", "Brightness", "Video effects (background blur, Studio Light)"], what: "mirror", check: check)
-        tab(until: { $0 == "Video effects (background blur, Studio Light)" }, window, host)
+        tabStops(seen, names: ["Show the Mirror", "Camera", "Brightness", "Open Video effects (background blur, Studio Light)"], what: "mirror", check: check)
+        tab(until: { $0 == "Open Video effects (background blur, Studio Light)" }, window, host)
         space(window); settle(host, 3)
         check(recorded("mirror.videoEffects") == 1, "mirror: Space on Video effects runs it (recorded, nothing opens)")
         tab(until: { $0 == "Show the Mirror" }, window, host)
@@ -326,6 +372,7 @@ enum PresentingAccessibilityCheck {
         let (window, host, _, _) = fixture(.pointerTools, height: 3000)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "pointerTools", minimum: 2, check: check)
         let switches = ["Wrap the pointer around the edges of the screens", "Left and right", "Top and bottom", "Hide the pointer when it is not moving", "Hide it as soon as I type",
                         "Tap a key twice to find the pointer", "Jump the pointer from a map of your displays", "Show a picture of each display"]
         for n in switches { check(all.contains { $0.label == n && isSwitch($0) }, "pointer tools: \(n) is a named switch") }
@@ -348,6 +395,7 @@ enum PresentingAccessibilityCheck {
         let (window, host, _, _) = fixture(.pin)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "alwaysOnTop", minimum: 3, check: check)
         check(button(all, "Pin the front window") != nil, "always on top: Pin the front window is a named button")
         for n in ["Unpin Keynote: Quarterly review", "Unpin Safari", "Unpin all"] { check(button(all, n) != nil, "always on top: \(n) is a named button") }
         check(all.contains { $0.label == "Opacity" && $0.role == "AXSlider" }, "always on top: Opacity is an adjustable slider")
@@ -381,12 +429,14 @@ enum PresentingAccessibilityCheck {
         let (window, host, _, _) = fixture(.zoom, height: 3600)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "zoomDraw", minimum: 3, check: check)
         for n in ["Try zoom", "Try draw", "Start a break"] { check(button(all, n) != nil, "zoom: \(n) is a named button") }
-        for n in ["Zoom", "Draw", "Break timer"] { check(button(all, n) != nil, "zoom: the \(n) shortcut recorder is a named button") }
+        for n in ["Zoom, Not set", "Draw, Not set", "Break timer, Not set"] { check(button(all, n) != nil, "zoom: the \(n) shortcut recorder is a named button") }
         for n in ["Start at", "Pen width", "Highlighter strength", "Text size", "Length"] { check(all.contains { $0.label == n && $0.role == "AXSlider" }, "zoom: \(n) is an adjustable slider") }
         check(control(all, "Pen colour") != nil && control(all, "Background") != nil, "zoom: Pen colour and Background are named")
         check(button(all, "Play the sound") != nil && control(all, "Sound") != nil, "zoom: the break sound has a menu and a Play button, both named")
-        check(says(all, "Mouse Pans the zoomed picture") || says(all, "Pans the zoomed picture"), "zoom: the key reference reads each key with what it does (\(all.filter { $0.label.contains("Pans the zoomed") }.map(\.label).first ?? "-"))")
+        check(all.contains { $0.role == "AXStaticText" && $0.value == "Mouse, Pans the zoomed picture. The point you point at stays under the pointer." }, "zoom: the key reference reads each key with what it does (the first)")
+        check(all.contains { $0.role == "AXStaticText" && $0.value == "Esc or right click, Leave drawing (back to the zoom if it began there), then leave." }, "zoom: and the last")
         check(says(all, "Esc or right click"), "zoom: the last key is in the reference")
         let seen = cycle(window, host)
         tabStops(seen, names: ["Try zoom", "Try draw", "Start a break", "Start at", "Play the sound"], what: "zoom", check: check)
@@ -410,6 +460,7 @@ enum PresentingAccessibilityCheck {
         let (window, host, store, _) = fixture(.keystrokes, height: 3200)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
+        labelsHoldVisibleWords(all, what: "keystrokes", minimum: 2, check: check)
         for n in ["Keystrokes", "Show the keys on screen", "Play keyboard sounds", "Play the sound of a key coming back up", "Typewriter bell on Return"] {
             check(all.contains { $0.label == n && isSwitch($0) }, "keystrokes: \(n) is a named switch")
         }
@@ -427,8 +478,9 @@ enum PresentingAccessibilityCheck {
         enter(window); settle(host, 3)
         check(recorded("keys.bell") == 1, "keystrokes: Return on Ring the bell runs it (recorded)")
         tab(until: { $0 == "Typewriter bell on Return" }, window, host)
+        let bellWas = store.config.keystrokes.returnBell
         space(window); settle(host, 4)
-        check(store.config.keystrokes.returnBell != KeystrokeSettings().returnBell || store.config.keystrokes.returnBell == true, "keystrokes: Space on a switch changes the setting in memory")
+        check(bellWas == false && store.config.keystrokes.returnBell == true, "keystrokes: Space on a switch changes the setting in memory (\(bellWas) to \(store.config.keystrokes.returnBell))")
     }
 
     // MARK: Workspaces
@@ -437,30 +489,32 @@ enum PresentingAccessibilityCheck {
         let (window, host, store, _) = fixture(.workspaces, height: 3000)
         defer { window.contentView = nil; window.close() }
         var all = nodes(host)
+        labelsHoldVisibleWords(all, what: "workspaces", minimum: 4, check: check)
+        namesHoldWords(all, [("Open it if closed", { isSwitch($0) && $0.label.hasPrefix("Open") })], what: "workspaces", check: check)
         check(button(all, "Capture open windows…") != nil, "workspaces: Capture open windows is a named button")
         for name in ["Conference talk", "Coding", "Video call"] {
             check(button(all, "Run \(name)") != nil, "workspaces: Run \(name) is a named button")
             check(button(all, "More for \(name)") != nil, "workspaces: More for \(name) is a named button")
         }
         check(button(all, "Run Coding")?.enabled == true, "workspaces: Run is available when nothing runs and the workspace has apps")
-        check(all.contains { $0.label == "Open Keynote if it is closed" && isSwitch($0) }, "workspaces: each app's Open it if closed is a named checkbox")
-        check(switchIsOn(all, "Open Notes if it is closed") == false, "workspaces: the app that is only opened when asked says its checkbox is off")
+        check(all.contains { $0.label == "Open it if closed, Keynote" && isSwitch($0) }, "workspaces: each app's Open it if closed is a named checkbox")
+        check(switchIsOn(all, "Open it if closed, Notes") == false, "workspaces: the app that is only opened when asked says its checkbox is off")
         check(button(all, "Remove Xcode") != nil && button(all, "More for Xcode") != nil, "workspaces: each app has a Remove and a More button, named for it")
         check(button(all, "Where Keynote goes: Fills the display on Studio Display") != nil, "workspaces: where an app goes is a named button saying where (\(all.filter { $0.label.hasPrefix("Where Keynote") }.map(\.label)))")
         check(says(all, "This item has no Mac app, so it is skipped here."), "workspaces: an item from another platform says it is skipped")
         check(says(all, "Only a window whose title contains"), "workspaces: a title rule is read out")
-        check(all.contains { $0.role == "AXButton" && $0.label == "Change the order" && $0.value.contains("Hidden") || $0.label == "Change the order" }, "workspaces: Change the order is a disclosure button")
+        check(all.contains { $0.role == "AXButton" && $0.label == "Change the order" && $0.value.contains("Hidden") }, "workspaces: Change the order is a disclosure button")
         let seen = cycle(window, host)
-        tabStops(seen, names: ["Capture open windows…", "Run Conference talk", "More for Coding", "Remove Xcode", "Open Keynote if it is closed", "Change the order"], what: "workspaces", check: check)
+        tabStops(seen, names: ["Capture open windows…", "Run Conference talk", "More for Coding", "Remove Xcode", "Open it if closed, Keynote", "Change the order"], what: "workspaces", check: check)
         // Space on Run runs it (into the recorder); Run is an act and never turns on.
         tab(until: { $0 == "Run Coding" }, window, host)
         space(window); settle(host, 3)
         check(recorded("workspace.run demo-2") == 1, "workspaces: Space on Run Coding runs it (recorded, no window moves)")
         check(button(nodes(host), "Run Coding")?.selected != true, "workspaces: Run is an act: it is never lit or selected")
         // The checkbox changes the setting; Remove is undoable and removes.
-        tab(until: { $0 == "Open Keynote if it is closed" }, window, host)
+        tab(until: { $0 == "Open it if closed, Keynote" }, window, host)
         space(window); settle(host, 4)
-        check(store.config.workspaces[0].items[0].launchIfClosed == false, "workspaces: Space on Open Keynote if it is closed changes it in memory")
+        check(store.config.workspaces[0].items[0].launchIfClosed == false, "workspaces: Space on Open it if closed, Keynote changes it in memory")
         let before = store.config.workspaces[1].items.count
         tab(until: { $0 == "Remove Terminal" }, window, host)
         space(window); settle(host, 4)
@@ -481,7 +535,7 @@ enum PresentingAccessibilityCheck {
         defer { w2.contentView = nil; w2.close() }
         let ordered = nodes(h2)
         check(ordered.contains { $0.label == "Change the order" && ($0.value.contains("Shown")) }, "workspaces order: the disclosure says the list is shown (\(ordered.filter { $0.label == "Change the order" }.map(\.value)))")
-        check(says(ordered, "3 apps") || says(ordered, "4 apps"), "workspaces order: each workspace's size is read out in the list")
+        check(says(ordered, "4 apps") && says(ordered, "2 apps"), "workspaces order: each workspace's size is read out in the list")
 
         let (w3, h3, _, _) = fixture(.workspacesRunning, height: 3000)
         defer { w3.contentView = nil; w3.close() }
@@ -523,11 +577,19 @@ enum PresentingAccessibilityCheck {
             let (window, host, store, _) = fixture(.workspaceAdd, width: 560, height: 700)
             defer { window.contentView = nil; window.close() }
             let all = nodes(host)
-            check(all.contains { $0.label == "Calendar, Calendar" || $0.label == "Calendar" }, "add apps sheet: the window that is not in the workspace is a named checkbox (\(all.filter { isSwitch($0) }.map(\.label)))")
-            check(button(all, "Add")?.enabled == false || button(all, "Add") != nil, "add apps sheet: Add is a named button")
-            let seen = cycle(window, host)
-            check(!seen.contains("-"), "add apps sheet: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed)")
-            _ = store
+            let boxes = ["Notes, Shopping list", "Terminal, zsh", "Calendar"]
+            for n in boxes { check(all.contains { $0.label == n && isSwitch($0) }, "add apps sheet: \(n) is a named checkbox (\(all.filter { isSwitch($0) }.map(\.label)))") }
+            check(all.filter { isSwitch($0) }.count == 3, "add apps sheet: only the windows the workspace does not have are listed (\(all.filter { isSwitch($0) }.count))")
+            check(button(all, "Add")?.enabled == false, "add apps sheet: Add is a named button and is held back while nothing is ticked")
+            labelsHoldVisibleWords(all, what: "add apps sheet", minimum: 3, check: check)
+            tabStops(cycle(window, host), names: boxes + ["Refresh", "Cancel"], what: "add apps sheet", check: check)
+            let before = store.config.workspaces[0].items.count
+            tab(until: { $0 == "Calendar" }, window, host)
+            space(window); settle(host, 4)
+            check(switchIsOn(nodes(host), "Calendar") == true && button(nodes(host), "Add 1 app")?.enabled == true, "add apps sheet: Space ticks a window and Add says how many (\(nodes(host).filter { $0.role == "AXButton" && $0.label.hasPrefix("Add") }.map(\.label)))")
+            tab(until: { $0 == "Add 1 app" }, window, host)
+            space(window); settle(host, 4)
+            check(store.config.workspaces[0].items.count == before + 1 && store.config.workspaces[0].items.last?.appName == "Calendar", "add apps sheet: Space on Add adds the ticked app to the workspace (\(before) to \(store.config.workspaces[0].items.count))")
         }
         do {
             let (window, host, _, _) = fixture(.workspaceRedesign, width: 560, height: 900)
@@ -560,30 +622,31 @@ enum PresentingAccessibilityCheck {
         let (window, host, store, _) = fixture(.audio, height: 2400)
         defer { window.contentView = nil; window.close() }
         var all = nodes(host)
+        namesHoldWords(all, [("Show in menu", { isSwitch($0) && $0.label.hasPrefix("Show") && $0.label != "Show Output and Input in the menu bar" }), ("Mute output", { isSwitch($0) && $0.label.hasPrefix("Mute output") }), ("Mute input", { isSwitch($0) && $0.label.hasPrefix("Mute input") })], what: "audio", check: check)
         for n in ["Show Output and Input in the menu bar", "Keep muted devices muted"] { check(all.contains { $0.label == n && isSwitch($0) }, "audio: \(n) is a named switch") }
-        for n in ["Show MacBook Pro Speakers in the menu", "Show AirPods Max in the menu", "Show Zoom Audio Device in the menu"] { check(all.contains { $0.label == n && isSwitch($0) }, "audio: \(n) is a named switch") }
-        check(switchIsOn(all, "Show Zoom Audio Device in the menu") == false, "audio: a hidden device's switch says it is off")
-        for n in ["Mute output for MacBook Pro Speakers", "Mute output for Studio Display", "Mute input for AirPods Max", "Mute output for AirPods Max"] {
+        for n in ["Show in menu, MacBook Pro Speakers", "Show in menu, AirPods Max", "Show in menu, Zoom Audio Device"] { check(all.contains { $0.label == n && isSwitch($0) }, "audio: \(n) is a named switch") }
+        check(switchIsOn(all, "Show in menu, Zoom Audio Device") == false, "audio: a hidden device's switch says it is off")
+        for n in ["Mute output, MacBook Pro Speakers", "Mute output, Studio Display", "Mute input, AirPods Max", "Mute output, AirPods Max"] {
             check(all.contains { $0.label == n && isSwitch($0) }, "audio: \(n) is a named switch")
         }
-        check(switchIsOn(all, "Mute output for Studio Display") == true, "audio: a muted device's switch says it is on")
-        check(all.first { $0.label == "Mute output for Studio Display" }?.help.contains("0") == true || says(all, "Muting sets the volume to 0"), "audio: a device with only a volume says muting sets it to 0")
-        check(all.contains { $0.label == "Mute output for Zoom Audio Device" && !$0.enabled }, "audio: a device with no mute control has its mute switch held back")
+        check(switchIsOn(all, "Mute output, Studio Display") == true, "audio: a muted device's switch says it is on")
+        check(says(all, "Muting sets the volume to 0"), "audio: a device with only a volume says muting sets it to 0")
+        check(all.contains { $0.label == "Mute output, Zoom Audio Device" && !$0.enabled }, "audio: a device with no mute control has its mute switch held back")
         check(says(all, "This device has no mute control"), "audio: and says why")
         check(button(all, "Forget Soundcore Q30") != nil, "audio: a remembered device has a named Forget button")
         check(says(all, "Output muted, Hidden from the menu"), "audio: what is remembered about it is read out")
         let seen = cycle(window, host)
-        tabStops(seen, names: ["Show Output and Input in the menu bar", "Show MacBook Pro Speakers in the menu", "Mute output for MacBook Pro Speakers", "Forget Soundcore Q30"], what: "audio", check: check)
+        tabStops(seen, names: ["Show Output and Input in the menu bar", "Show in menu, MacBook Pro Speakers", "Mute output, MacBook Pro Speakers", "Forget Soundcore Q30"], what: "audio", check: check)
         // Mute goes through the controller path: here the made-up rows change in memory and the page says so; the switch keeps its state.
-        tab(until: { $0 == "Mute output for MacBook Pro Speakers" }, window, host)
+        tab(until: { $0 == "Mute output, MacBook Pro Speakers" }, window, host)
         space(window); settle(host, 5)
         all = nodes(host)
-        check(recorded("audio.mute output true speakers") == 1 && switchIsOn(all, "Mute output for MacBook Pro Speakers") == true, "audio: Space on a mute switch mutes that device only (recorded; \(PresentingPictures.recorded))")
-        check(switchIsOn(all, "Mute input for AirPods Max") == false, "audio: and not the others")
-        tab(until: { $0 == "Show MacBook Pro Speakers in the menu" }, window, host)
+        check(recorded("audio.mute output true speakers") == 1 && switchIsOn(all, "Mute output, MacBook Pro Speakers") == true, "audio: Space on a mute switch mutes that device only (recorded; \(PresentingPictures.recorded))")
+        check(switchIsOn(all, "Mute input, AirPods Max") == false, "audio: and not the others")
+        tab(until: { $0 == "Show in menu, MacBook Pro Speakers" }, window, host)
         space(window); settle(host, 5)
         all = nodes(host)
-        check(store.config.audio.hiddenDevices.contains("speakers") && switchIsOn(all, "Show MacBook Pro Speakers in the menu") == false, "audio: Space on Show in menu hides it, and the setting persists in the config (\(store.config.audio.hiddenDevices))")
+        check(store.config.audio.hiddenDevices.contains("speakers") && switchIsOn(all, "Show in menu, MacBook Pro Speakers") == false, "audio: Space on Show in menu hides it, and the setting persists in the config (\(store.config.audio.hiddenDevices))")
         tab(until: { $0 == "Forget Soundcore Q30" }, window, host)
         space(window); settle(host, 5)
         check(recorded("audio.forget soundcore") == 1 && button(nodes(host), "Forget Soundcore Q30") == nil, "audio: Space on Forget removes the remembered device")
@@ -614,6 +677,92 @@ enum PresentingAccessibilityCheck {
         check(chosen == ["x"], "menus: choosing an item hands its id to the page")
     }
 
+    /// Choosing an item of each menu a page opens, for every id the menu holds: the page's `choose` is called as the menu would call it (the `NSMenu` itself runs an
+    /// event loop when opened, so it is not), and what it does is read back: the recorder, the in-memory store, a sheet opening, a field appearing, and Delete
+    /// followed by the snackbar's Undo putting everything back.
+    private static func menuPaths(check: Check) {
+        ToastCenter.shared.undoFeedback = {}        // an Undo taps the trackpad; a check does not
+        do {
+            let (window, host, _, _) = fixture(.awake)
+            defer { window.contentView = nil; window.close() }
+            guard let start = PresentingPictures.menus["Choose how to start Keep Awake"] else { check(false, "menu paths: Keep Awake's Start menu registered itself"); return }
+            let ids = start.entries().flattenedIDs()
+            check(ids.count == KeepAwakeSettings.durationChoices.count + 1 + 3 + 1, "menu paths: Start it holds every duration, a time, the three open apps and until off (\(ids.count))")
+            var want: [String] = []
+            for id in ids {
+                switch KeepAwakeStartChoice(id: id) {
+                case .minutes(let m): want.append("awake.on \(m)")
+                case .untilTime: want.append("awake.until")
+                case .whileOpen(let i): want.append("awake.app \(["Keynote", "Slack", "Zoom"][i])")
+                case .untilOff: want.append("awake.on forever")
+                case nil: want.append("?")
+                }
+                start.choose(id)
+            }
+            settle(host, 3)
+            check(PresentingPictures.recorded == want, "menu paths: choosing each Start it item does what it says, in the recorder (\(PresentingPictures.recorded.count) of \(want.count))")
+        }
+        do {
+            let (window, host, store, _) = fixture(.workspaces, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            guard let menu = PresentingPictures.menus["More for Coding"] else { check(false, "menu paths: a workspace's menu registered itself"); return }
+            check(menu.entries().flattenedIDs() == ["add", "addApp", "redesign", "update", "rename", "duplicate", "delete"], "menu paths: a workspace's menu holds all seven ways")
+            menu.choose("update"); settle(host, 3)
+            check(recorded("workspace.update demo-2") == 1, "menu paths: Update positions runs it for that workspace (recorded)")
+            for id in ["add", "addApp", "redesign"] {
+                menu.choose(id); settle(host, 12, 0.1)
+                if let sheet = window.attachedSheet {
+                    let inSheet = MaterialAccessibilityCheck.walk(sheet.contentView!, limit: 800)
+                    check(inSheet.contains { $0.label == "Cancel" }, "menu paths: \(id) opens its sheet, which has Cancel")
+                    escape(sheet); settle(host, 12, 0.1)
+                    check(window.attachedSheet == nil, "menu paths: Escape closes the \(id) sheet")
+                } else { check(false, "menu paths: \(id) opens its sheet (none opened)") }
+            }
+            menu.choose("rename"); settle(host, 8, 0.1)
+            check(nodes(host).contains { $0.label == "Name" && $0.role != "AXStaticText" }, "menu paths: Rename turns the name into a field")
+            if type("Coding 2", intoFieldNamed: "Name", window: window, host: host) {
+                enter(window); settle(host, 6, 0.1)
+                check(store.config.workspaces[1].name == "Coding 2", "menu paths: typing a name and Return keeps it (\(store.config.workspaces[1].name))")
+            } else { check(false, "menu paths: the name field can be typed in") }
+            let count = store.config.workspaces.count
+            menu.choose("duplicate"); settle(host, 6, 0.1)
+            check(store.config.workspaces.count == count + 1 && says(nodes(host), "Duplicated as"), "menu paths: Duplicate adds a copy and says so (\(count) to \(store.config.workspaces.count))")
+            let before = store.config.workspaces
+            menu.choose("delete"); settle(host, 6, 0.1)
+            check(store.config.workspaces.count == before.count - 1 && !store.config.workspaces.contains { $0.id == "demo-2" }, "menu paths: Delete removes that workspace (\(before.count) to \(store.config.workspaces.count))")
+            ToastCenter.shared.snackbars.performAction(); settle(host, 6, 0.1)
+            check(store.config.workspaces == before, "menu paths: the snackbar's Undo puts the workspace back exactly as it was, in its place")
+        }
+        do {
+            let (window, host, store, _) = fixture(.workspaces, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            guard let keynote = PresentingPictures.menus["More for Keynote"], let notes = PresentingPictures.menus["More for Notes"] else { check(false, "menu paths: an app's menu registered itself"); return }
+            check(keynote.entries().flattenedIDs() == ["title", "minimised", "numbers"] && notes.entries().flattenedIDs() == ["title", "anyWindow", "minimised", "numbers"], "menu paths: an app's menu offers Any window only when it has a title rule")
+            keynote.choose("minimised"); settle(host, 4)
+            check(store.config.workspaces[0].items[0].minimised == true, "menu paths: Minimise it after placing sets it")
+            keynote.choose("numbers"); settle(host, 6, 0.1)
+            check(nodes(host).contains { $0.label == "Left %" } && nodes(host).contains { $0.label == "Height %" }, "menu paths: Exact position shows the four numbers")
+            keynote.choose("title"); settle(host, 6, 0.1)
+            check(nodes(host).contains { $0.label == "Only a window whose title contains" && $0.role != "AXStaticText" }, "menu paths: Only a window with a title shows its field")
+            notes.choose("anyWindow"); settle(host, 4)
+            check(store.config.workspaces[0].items[3].titleContains == nil, "menu paths: Any window of the app clears the title rule")
+            guard let place = PresentingPictures.menus.first(where: { $0.key.hasPrefix("Where Keynote goes:") })?.value else { check(false, "menu paths: the place menu registered itself"); return }
+            let ids = place.entries().flattenedIDs()
+            let presets = WorkspacePreset.allCases
+            check(presets.allSatisfy { ids.contains("preset:\($0.rawValue)") } && ids.contains("none"), "menu paths: the place menu holds every layout and Only open it")
+            for preset in presets {
+                place.choose("preset:\(preset.rawValue)")
+                check(store.config.workspaces[0].items[0].frame == preset.frame, "menu paths: \(preset.title) places the window there (\(String(describing: store.config.workspaces[0].items[0].frame)))")
+            }
+            place.choose("none")
+            check(store.config.workspaces[0].items[0].frame == nil, "menu paths: Only open it, do not place it takes the place away")
+            if let d = WindowList.displays().first, ids.contains("display:\(d.index)") {
+                place.choose("display:\(d.index)")
+                check(store.config.workspaces[0].items[0].display?.index == d.index, "menu paths: On a display moves it there")
+            }
+        }
+    }
+
     // MARK: Focus rings
 
     /// The probe must be able to FAIL: a control that takes keyboard focus and draws no ring (a plain native button with its focus effect off) moves almost
@@ -636,21 +785,21 @@ enum PresentingAccessibilityCheck {
         do {
             let (window, host, _, _) = fixture(.awake)
             defer { window.contentView = nil; window.close() }
-            for n in ["Keep the Mac awake", "Start Keep Awake", "Delete this schedule", "Keep it on for", "Shortcut to turn it on and off", "Low battery is"] {
+            for n in ["Keep the Mac awake", "Choose how to start Keep Awake", "Delete the schedule Weekdays 09:00 to 17:00", "Keep it on for", "Shortcut to turn it on and off, Not set", "Low battery is"] {
                 ringDrawn(n, in: window, host: host, what: "keep awake", check: check)
             }
         }
         do {
             let (window, host, _, _) = fixture(.workspaces, height: 3000)
             defer { window.contentView = nil; window.close() }
-            for n in ["Capture open windows…", "Run Coding", "More for Coding", "Open Keynote if it is closed", "Remove Xcode", "Change the order"] {
+            for n in ["Capture open windows…", "Run Coding", "More for Coding", "Open it if closed, Keynote", "Remove Xcode", "Change the order"] {
                 ringDrawn(n, in: window, host: host, what: "workspaces", check: check)
             }
         }
         do {
             let (window, host, _, _) = fixture(.audio, height: 2400)
             defer { window.contentView = nil; window.close() }
-            for n in ["Show MacBook Pro Speakers in the menu", "Mute output for MacBook Pro Speakers", "Forget Soundcore Q30"] {
+            for n in ["Show in menu, MacBook Pro Speakers", "Mute output, MacBook Pro Speakers", "Forget Soundcore Q30"] {
                 ringDrawn(n, in: window, host: host, what: "audio", check: check)
             }
         }
@@ -664,13 +813,19 @@ enum PresentingAccessibilityCheck {
     // MARK: Reduce Motion and Increase Contrast
 
     private static func motionAndContrast(check: Check) {
+        // Increase Contrast for real: the window's colour scheme is the HIGH contrast scheme (as the real window makes it when the setting is on) as well as the
+        // environment value, and Reduce Motion is forced on.
+        check(highScheme[.onSurfaceVariant] != scheme[.onSurfaceVariant] || highScheme[.outline] != scheme[.outline], "contrast: the scheme these pages are drawn with here is the high contrast one")
         for (screen, label) in [(MaterialSnapshot.ShellScreen.awake, "keep awake"), (.workspaces, "workspaces"), (.audio, "audio"), (.mirror, "mirror"), (.zoom, "zoom")] {
-            let (window, host, _, _) = fixture(screen, height: 3200) { view in
+            let (window, host, _, _) = fixture(screen, height: 3200, high: true) { view in
                 AnyView(view.environment(\.materialReduceMotionOverride, true).environment(\._colorSchemeContrast, .increased))
             }
             defer { window.contentView = nil; window.close() }
             let seen = cycle(window, host, limit: 70)
-            check(!seen.contains("-") && !nodes(host).isEmpty && seen.count > 6, "\(label), Reduce Motion and Increase Contrast: lays out, and every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed of \(seen.count))")
+            check(!seen.contains("-") && !nodes(host).isEmpty && seen.count > 6, "\(label), Reduce Motion and Increase Contrast (high scheme): lays out, and every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed of \(seen.count))")
+            labelsHoldVisibleWords(nodes(host), what: "\(label) (high contrast)", minimum: 0, check: check)
+            if screen == .awake { ringDrawn("Keep the Mac awake", in: window, host: host, what: "keep awake (high contrast)", check: check) }
+            if screen == .workspaces { ringDrawn("Run Coding", in: window, host: host, what: "workspaces (high contrast)", check: check) }
         }
     }
 }

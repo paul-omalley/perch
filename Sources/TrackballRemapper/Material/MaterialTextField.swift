@@ -80,7 +80,7 @@ struct MaterialTextField: View {
         }
         .onHover { hovering = $0 && enabled }
         .onChange(of: isFocused) { _, now in focusChanged?(now) }
-        .onAppear { if autofocus { isFocused = true } }
+        .onAppear { if autofocus { DispatchQueue.main.async { isFocused = true } } }
         .materialEffects(.fastEffects, value: visual.interaction)
         .materialEffects(.fastEffects, value: visual.isError)
     }

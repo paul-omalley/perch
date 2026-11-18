@@ -240,7 +240,7 @@ private struct ItemRow: View {
                 ChipFlow(spacing: 8, lineSpacing: 4) {
                     placeMenu(item)
                     HStack(spacing: 4) {
-                        MaterialCheckbox(isOn: binding(\.launchIfClosed, fallback: true), label: "Open \(name) if it is closed")
+                        MaterialCheckbox(isOn: binding(\.launchIfClosed, fallback: true), label: "Open it if closed, \(name)")
                         Text("Open it if closed").font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant))
                             .onTapGesture { binding(\.launchIfClosed, fallback: true).wrappedValue.toggle() }
                             .accessibilityHidden(true)
@@ -287,7 +287,7 @@ private struct ItemRow: View {
         let displays = WindowList.displays()
         let current = WorkspaceLayout.display(for: item.display, in: displays)
         let words = place(item) + (item.minimised ? ", then minimised" : "")
-        return MaterialActionMenuButton(look: .tonal(title: words, systemImage: nil), label: "Where \(item.appName) goes: \(place(item))", entries: {
+        return MaterialActionMenuButton(look: .tonal(title: words, systemImage: nil), label: "Where \(item.appName) goes: \(words)", entries: {
             WorkspacePlaceMenu.entries(preset: WorkspacePreset.matching(item.frame), hasFrame: item.frame != nil, displays: displays, currentDisplayIndex: current?.display.index,
                                        currentIsFallback: current?.fallback ?? false, hasDisplayRef: item.display != nil)
         }) { id in

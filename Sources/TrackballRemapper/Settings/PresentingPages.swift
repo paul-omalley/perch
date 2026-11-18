@@ -32,7 +32,7 @@ struct KeepAwakePage: View {
                 masterSwitch
                 if let message { MaterialNoteItem(text: message) }
                 MaterialListItem(headline: "Start it", supporting: "For a set time, until a clock time, or while an app is open.", trailing: {
-                    MaterialActionMenuButton(look: .tonal(title: "Choose…", systemImage: nil), label: "Start Keep Awake", entries: startEntries, choose: startChosen)
+                    MaterialActionMenuButton(look: .tonal(title: "Choose…", systemImage: nil), label: "Choose how to start Keep Awake", entries: startEntries, choose: startChosen)
                 })
             }
 
@@ -47,7 +47,7 @@ struct KeepAwakePage: View {
                             MaterialSwitch(isOn: Binding(get: { store.config.keepAwake.schedules.indices.contains(index) ? store.config.keepAwake.schedules[index].enabled : false },
                                                          set: { if store.config.keepAwake.schedules.indices.contains(index) { store.config.keepAwake.schedules[index].enabled = $0 } }),
                                            label: schedule.summary)
-                            MaterialIconButton(systemImage: "trash", label: "Delete this schedule") {
+                            MaterialIconButton(systemImage: "trash", label: "Delete the schedule \(schedule.summary)") {
                                 store.undoable("Deleted the schedule") { ConfigEdits.deleteKeepAwakeSchedule(at: index, in: &$0) }
                             }
                         }
@@ -88,17 +88,14 @@ struct KeepAwakePage: View {
         .pageHeader("Keep Awake", detail: "Stop the Mac sleeping for a set time, until a clock time, or while an app is open.", nav: nav)
     }
 
-    /// The switch: while it is on, its words say how long it has left (counting down every second).
-    @ViewBuilder private var masterSwitch: some View {
+    /// The switch: always the same item, so keyboard focus stays on it when it turns on or off under it (a click, or a timed run ending). While Keep Awake is
+    /// on, its words say how long it has left, counting down every second; off, it says nothing.
+    private var masterSwitch: some View {
         let toggle = Binding(get: { isOn }, set: { on in
             if on { PresentingPictures.perform("awake.on") { service.turnOn() } } else { PresentingPictures.perform("awake.off") { service.turnOff() } }
         })
-        if isOn {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                MaterialSwitchItem("Keep the Mac awake", supporting: "Keeping the Mac awake \(PresentingPictures.keepAwake?.status ?? service.statusText())", isOn: toggle, anchor: "awake.toggle")
-            }
-        } else {
-            MaterialSwitchItem("Keep the Mac awake", isOn: toggle, anchor: "awake.toggle")
+        return TimelineView(.periodic(from: .now, by: 1)) { _ in
+            MaterialSwitchItem("Keep the Mac awake", supporting: isOn ? "Keeping the Mac awake \(PresentingPictures.keepAwake?.status ?? service.statusText())" : nil, isOn: toggle, anchor: "awake.toggle")
         }
     }
 
@@ -228,7 +225,7 @@ struct MirrorPage: View {
                     MaterialButton(title: "Open", style: .tonal, size: .small) {
                         PresentingPictures.perform("mirror.videoEffects") { AVCaptureDevice.showSystemUserInterface(.videoEffects) }
                     }
-                    .accessibilityLabel("Video effects (background blur, Studio Light)")
+                    .accessibilityLabel("Open Video effects (background blur, Studio Light)")
                 }
             }
 

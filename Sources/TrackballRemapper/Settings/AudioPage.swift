@@ -74,7 +74,7 @@ struct AudioPage: View {
             MaterialListItem(headline: "Show in menu",
                              supporting: row.isHidden ? "Hidden from the menu. If it is the device in use, the menu still says so on a line of its own." : nil,
                              leading: { MaterialListIcon(systemImage: Self.symbol(row)) }, trailing: {
-                MaterialSwitch(isOn: Binding(get: { !row.isHidden }, set: { setHidden(!$0, uid: row.uid) }), label: "Show \(row.name) in the menu")
+                MaterialSwitch(isOn: Binding(get: { !row.isHidden }, set: { setHidden(!$0, uid: row.uid) }), label: "Show in menu, \(row.name)")
                     .help("Leave this device out of the Output and Input menus when this is off")
             })
             .searchAnchor(first ? "audio.show" : nil)
@@ -96,7 +96,7 @@ struct AudioPage: View {
             }
         }()
         MaterialListItem(headline: title, supporting: supporting, trailing: {
-            MaterialSwitch(isOn: Binding(get: { muted }, set: { setMuted($0, row, scope) }), label: "\(title) for \(row.name)")
+            MaterialSwitch(isOn: Binding(get: { muted }, set: { setMuted($0, row, scope) }), label: "\(title), \(row.name)")
                 .disabled(control == .none && !muted)
                 .accessibilityHint(control == .none ? "This device has no mute control" : (control == .volumeOnly ? "Muting sets the volume to 0" : ""))
         })

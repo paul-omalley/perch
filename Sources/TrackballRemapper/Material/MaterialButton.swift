@@ -76,6 +76,8 @@ struct MaterialButton: View {
         .buttonStyle(MaterialButtonChrome(style: style, size: size, shape: shape, destructive: isDestructive, selected: nil, forced: forcedState))
         .materialKeyboardActivation(action: action, activatesOnReturn: activatesOnReturn)
         .materialAccessibility(.button(label: title, enabled: enabled))
+        // The words the button shows, for checks: a page may give the button a longer accessible name, which must still hold these (Label in Name).
+        .accessibilityIdentifier(title)
     }
 }
 

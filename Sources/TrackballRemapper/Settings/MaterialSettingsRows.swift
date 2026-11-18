@@ -343,6 +343,7 @@ struct MaterialPresetMenuButton: View {
         MaterialButton(title: title, systemImage: systemImage, style: .tonal, size: .extraSmall) { popUp() }
             .background(MaterialViewReader(box: anchor).allowsHitTesting(false))
             .accessibilityLabel(label ?? title)
+            .accessibilityHint("Opens a menu")
             .disabled(choices.isEmpty)
             .fixedSize()
     }
