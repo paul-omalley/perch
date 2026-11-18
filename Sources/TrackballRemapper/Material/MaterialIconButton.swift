@@ -19,12 +19,14 @@ struct MaterialIconButton: View {
     let action: () -> Void
     /// For pictures only (see `MaterialForcedState`).
     var forcedState: MaterialForcedState?
+    /// False for a button that is one half of a larger control with its own Tab stop (the stepper): it is still clicked, but Tab skips it.
+    var isFocusable = true
 
     init(systemImage: String, label: String, style: MaterialIconButtonStyle = .standard, size: MaterialButtonSize = .small,
          width: MaterialIconButtonMetrics.Width = .standard, shape: MaterialButtonShape = .round,
-         forcedState: MaterialForcedState? = nil, action: @escaping () -> Void) {
+         forcedState: MaterialForcedState? = nil, isFocusable: Bool = true, action: @escaping () -> Void) {
         self.systemImage = systemImage; self.label = label; self.style = style; self.size = size; self.width = width; self.shape = shape
-        self.forcedState = forcedState; self.action = action
+        self.forcedState = forcedState; self.isFocusable = isFocusable; self.action = action
     }
 
     @Environment(\.isEnabled) private var enabled
@@ -39,7 +41,7 @@ struct MaterialIconButton: View {
         }
         .buttonStyle(MaterialIconButtonChrome(style: style, size: size, width: width, shape: shape, forced: forcedState))
         .help(label)
-        .materialKeyboardActivation(action: action)
+        .materialKeyboardActivation(action: action, isFocusable: isFocusable)
         .materialAccessibility(.button(label: label, enabled: enabled))
     }
 }

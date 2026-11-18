@@ -262,14 +262,19 @@ private struct MaterialButtonChromeBody: View {
 extension View {
     /// Makes a custom control reachable and usable from the keyboard: it takes focus, and Space or Return activates it. The drawing
     /// of the focus ring is the control's own (the chrome draws it), so the system's is turned off.
-    func materialKeyboardActivation(action: @escaping () -> Void) -> some View {
-        focusable()
-            .focusEffectDisabled()
-            .onKeyPress(phases: .down) { press in
-                guard press.key == .space || press.key == .return else { return .ignored }
-                action()
-                return .handled
-            }
+    /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (the stepper's two buttons).
+    @ViewBuilder func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true) -> some View {
+        if isFocusable {
+            focusable()
+                .focusEffectDisabled()
+                .onKeyPress(phases: .down) { press in
+                    guard press.key == .space || press.key == .return else { return .ignored }
+                    action()
+                    return .handled
+                }
+        } else {
+            self
+        }
     }
 
     /// Tells assistive technology what `MaterialAccessibilityModel` says: the label, that it is a button (and a toggle when it is), its on or

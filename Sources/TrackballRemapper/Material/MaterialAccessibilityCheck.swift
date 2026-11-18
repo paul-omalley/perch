@@ -26,6 +26,23 @@ enum MaterialAccessibilityCheck {
         @Published var italicOn = false
         @Published var single: Set<Int> = [1]
         @Published var multi: Set<Int> = [0]
+        // Selection, input, list and progress components (Task 7).
+        @Published var switchOn = true
+        @Published var lockedSwitchOn = false
+        @Published var check = MaterialCheckState.off
+        @Published var mixed = MaterialCheckState.mixed
+        @Published var radio: Int? = 1
+        @Published var slider = 40.0
+        @Published var lockedSlider = 40.0
+        @Published var stepper = 3.0
+        @Published var text = "pi5"
+        @Published var assist = 0
+        @Published var filterOn = true
+        @Published var inputPressed = 0
+        @Published var inputRemoved = 0
+        @Published var suggestion = 0
+        @Published var row = 0
+        @Published var selectedRow = 0
     }
 
     private struct Root: View {
@@ -44,6 +61,34 @@ enum MaterialAccessibilityCheck {
                                     selection: Binding(get: { c.single }, set: { c.single = $0 }), mode: .single)
                 MaterialButtonGroup(label: "Days", items: [.init(id: 0, title: "Mon"), .init(id: 1, title: "Tue")],
                                     selection: Binding(get: { c.multi }, set: { c.multi = $0 }), mode: .multiple)
+                Group {
+                    MaterialSwitch(isOn: Binding(get: { c.switchOn }, set: { c.switchOn = $0 }), label: "Sync over Wi-Fi")
+                    MaterialSwitch(isOn: Binding(get: { c.lockedSwitchOn }, set: { c.lockedSwitchOn = $0 }), label: "Locked switch").disabled(true)
+                    MaterialCheckbox(state: Binding(get: { c.check }, set: { c.check = $0 }), label: "Launch at login")
+                    MaterialCheckbox(state: Binding(get: { c.mixed }, set: { c.mixed = $0 }), label: "Select all")
+                    MaterialRadioGroup(label: "Pointer speed", items: [.init(id: 0, title: "Slow"), .init(id: 1, title: "Medium"), .init(id: 2, title: "Fast"),
+                                                                       .init(id: 3, title: "Turbo", isEnabled: false)],
+                                       selection: Binding(get: { c.radio }, set: { c.radio = $0 }))
+                    MaterialSlider(value: Binding(get: { c.slider }, set: { c.slider = $0 }), in: 0...100, step: 5, label: "Volume", valueLabel: { "\(Int($0)) percent" })
+                        .frame(width: 240)
+                    MaterialSlider(value: Binding(get: { c.lockedSlider }, set: { c.lockedSlider = $0 }), in: 0...100, step: 5, label: "Locked volume").frame(width: 240).disabled(true)
+                    MaterialStepper(value: Binding(get: { c.stepper }, set: { c.stepper = $0 }), in: 0...10, label: "Copies")
+                    HStack {
+                        MaterialChip(kind: .assist, label: "Open settings", action: { c.assist += 1 })
+                        MaterialChip(kind: .filter, label: "Only favourites", isSelected: c.filterOn, action: { c.filterOn.toggle() })
+                        MaterialChip(kind: .input, label: "Pi 5 tag", onRemove: { c.inputRemoved += 1 }, action: { c.inputPressed += 1 })
+                        MaterialChip(kind: .suggestion, label: "Try Keep Awake", action: { c.suggestion += 1 })
+                    }
+                    MaterialTextField(text: Binding(get: { c.text }, set: { c.text = $0 }), label: "Hostname", supporting: "Letters and digits", error: "Cannot be empty")
+                        .frame(width: 240)
+                    MaterialListSection(title: "Features") {
+                        MaterialListItem(headline: "Keep Awake row", supporting: "Stops sleeping", action: { c.row += 1 })
+                        MaterialListItem(headline: "Mirror row", isSelected: c.selectedRow == 1, action: { c.selectedRow = 1 })
+                    }
+                    MaterialLinearProgress(value: 0.42, label: "Upload").frame(width: 240)
+                    MaterialCircularProgress(value: nil, label: "Syncing")
+                    MaterialLoadingIndicator(label: "Loading profile")
+                }
             }
             .padding(20)
         }
@@ -52,7 +97,7 @@ enum MaterialAccessibilityCheck {
     /// What one accessibility element says.
     struct Node {
         let element: NSObject
-        let role: String, subrole: String, label: String, value: String, enabled: Bool, selected: Bool
+        let role: String, subrole: String, label: String, value: String, valueDescription: String, help: String, enabled: Bool, selected: Bool
     }
 
     // SwiftUI's accessibility nodes are plain NSObjects that answer the NSAccessibility selectors at run time without declaring the
@@ -77,6 +122,8 @@ enum MaterialAccessibilityCheck {
              subrole: (object(element, "accessibilitySubrole") as? String) ?? "-",
              label: (object(element, "accessibilityLabel") as? String) ?? "-",
              value: object(element, "accessibilityValue").map { "\($0)" } ?? "-",
+             valueDescription: (object(element, "accessibilityValueDescription") as? String) ?? "-",
+             help: (object(element, "accessibilityHelp") as? String) ?? "-",
              enabled: flag(element, "isAccessibilityEnabled"),
              selected: flag(element, "isAccessibilitySelected"))
     }
@@ -127,6 +174,164 @@ enum MaterialAccessibilityCheck {
         return seen.count
     }
 
+    /// Redraws its content when the counts change (a view built from a binding to a plain object does not), as a real window's state would.
+    private struct Live<V: View>: View {
+        @ObservedObject var c: Counts
+        let content: (Counts) -> V
+        var body: some View { content(c) }
+    }
+
+    private static func performIncrement(_ n: Node) -> Bool { flag(n.element, "accessibilityPerformIncrement") }
+    private static func performDecrement(_ n: Node) -> Bool { flag(n.element, "accessibilityPerformDecrement") }
+
+
+    // MARK: Selection, input, list and progress components
+
+    /// Role, label, value, enabled state and the press or adjust action of every Task 7 component, read from the accessibility tree.
+    private static func inputChecks(host: NSView, counts c: Counts, nodes: () -> [Node], settle: () -> Void, check: (Bool, String) -> Void) {
+        func node(_ label: String, role: String? = nil) -> Node? { nodes().first { $0.label == label && (role == nil || $0.role == role) } }
+        func one(_ label: String) { check(nodes().filter { $0.label == label }.count == 1, "exactly one element is labelled \"\(label)\"") }
+        let on = ["1", "on", "On"], off = ["0", "off", "Off"]
+
+        say("switch, checkbox and radio group:")
+        for l in ["Sync over Wi-Fi", "Locked switch", "Launch at login", "Select all", "Pointer speed", "Slow", "Medium", "Fast", "Turbo"] { one(l) }
+        check(node("Sync over Wi-Fi")?.role == NSAccessibility.Role.checkBox.rawValue, "switch role is a native toggle (\(node("Sync over Wi-Fi")?.role ?? "-") / \(node("Sync over Wi-Fi")?.subrole ?? "-"))")
+        check(on.contains(node("Sync over Wi-Fi")?.value ?? ""), "switch (on) says on (\(node("Sync over Wi-Fi")?.value ?? "-"))")
+        check(node("Sync over Wi-Fi")?.enabled == true && node("Locked switch")?.enabled == false, "an enabled switch is enabled, a disabled one is not")
+        if let n = node("Sync over Wi-Fi") { _ = performPress(n); settle(); check(c.switchOn == false, "press switch: model is now \(c.switchOn) (wanted false)") }
+        check(off.contains(node("Sync over Wi-Fi")?.value ?? "x"), "switch now says off (\(node("Sync over Wi-Fi")?.value ?? "-"))")
+        if let n = node("Locked switch") { _ = performPress(n); settle(); check(c.lockedSwitchOn == false, "press disabled switch: unchanged") }
+        check(off.contains(node("Launch at login")?.value ?? "x") && node("Launch at login")?.role == NSAccessibility.Role.checkBox.rawValue, "checkbox (off) is a check box that says off")
+        check(node("Select all")?.valueDescription == "mixed", "mixed checkbox says mixed (\(node("Select all")?.valueDescription ?? "-"))")
+        if let n = node("Launch at login") { _ = performPress(n); settle(); check(c.check == .on, "press checkbox: off becomes on (\(c.check))") }
+        if let n = node("Select all") { _ = performPress(n); settle(); check(c.mixed == .on, "press mixed checkbox: mixed becomes on (\(c.mixed))") }
+        check(nodes().contains { $0.role == NSAccessibility.Role.radioGroup.rawValue && $0.label.contains("Pointer speed") }, "the radio group is a labelled radio group")
+        check(["Slow", "Medium", "Fast", "Turbo"].allSatisfy { node($0)?.role == NSAccessibility.Role.radioButton.rawValue }, "every radio member is a radio button")
+        check(node("Medium")?.selected == true && node("Slow")?.selected == false, "\"Medium\" is the selected radio, \"Slow\" is not")
+        check(node("Turbo")?.enabled == false && node("Fast")?.enabled == true, "the disabled radio member is not enabled")
+        if let n = node("Fast") { _ = performPress(n); settle(); check(c.radio == 2, "press \"Fast\": selection is now \(String(describing: c.radio)) (wanted 2)") }
+        check(node("Fast")?.selected == true && node("Medium")?.selected == false, "\"Fast\" now reports selected, \"Medium\" does not")
+        if let n = node("Turbo") { _ = performPress(n); settle(); check(c.radio == 2, "press the disabled \"Turbo\": selection unchanged") }
+
+        say("slider and stepper (adjustable):")
+        for l in ["Volume", "Locked volume", "Copies"] { one(l) }
+        check(node("Volume")?.role == NSAccessibility.Role.slider.rawValue, "slider role is a slider")
+        check(node("Volume")?.valueDescription == "40 percent", "slider says its valueLabel text (\(node("Volume")?.valueDescription ?? "-"))")
+        check(node("Volume")?.enabled == true && node("Locked volume")?.enabled == false, "an enabled slider is enabled, a disabled one is not")
+        if let n = node("Volume") {
+            let fired = performIncrement(n); settle()
+            check(c.slider == 45, "increment: performIncrement returned \(fired), value is \(c.slider) (wanted 45, one step)")
+            if let again = node("Volume") { _ = performDecrement(again); _ = performDecrement(again); settle() }
+            check(c.slider == 35, "decrement twice: value is \(c.slider) (wanted 35)")
+        }
+        if let n = node("Locked volume") { _ = performIncrement(n); settle(); check(c.lockedSlider == 40, "increment on the disabled slider: unchanged") }
+        check(node("Copies")?.role == NSAccessibility.Role.incrementor.rawValue, "stepper role is an incrementor (\(node("Copies")?.role ?? "-"))")
+        if let n = node("Copies") {
+            _ = performIncrement(n); settle()
+            check(c.stepper == 4, "stepper increment: value is \(c.stepper) (wanted 4)")
+            if let again = node("Copies") { _ = performDecrement(again); _ = performDecrement(again); settle() }
+            check(c.stepper == 2, "stepper decrement twice: value is \(c.stepper) (wanted 2)")
+        }
+
+        say("chips, text field, list and progress:")
+        for l in ["Open settings", "Only favourites", "Pi 5 tag", "Try Keep Awake", "Hostname", "Keep Awake row", "Mirror row", "Upload", "Syncing", "Loading profile"] { one(l) }
+        for l in ["Open settings", "Pi 5 tag", "Try Keep Awake", "Keep Awake row", "Mirror row"] {
+            check(node(l)?.role == NSAccessibility.Role.button.rawValue, "\"\(l)\" is a button")
+        }
+        check(node("Only favourites")?.role == NSAccessibility.Role.checkBox.rawValue && on.contains(node("Only favourites")?.value ?? ""), "the filter chip is a toggle that says on")
+        if let n = node("Open settings") { _ = performPress(n); settle(); check(c.assist == 1, "press assist chip: ran once (\(c.assist))") }
+        if let n = node("Try Keep Awake") { _ = performPress(n); settle(); check(c.suggestion == 1, "press suggestion chip: ran once (\(c.suggestion))") }
+        if let n = node("Pi 5 tag") { _ = performPress(n); settle(); check(c.inputPressed == 1, "press input chip: ran once (\(c.inputPressed))") }
+        if let n = node("Only favourites") { _ = performPress(n); settle(); check(c.filterOn == false, "press filter chip: now off (\(c.filterOn))") }
+        check(on.contains(node("Only favourites")?.value ?? "x") == false, "the filter chip now says off")
+        if let n = node("Pi 5 tag") {
+            let actions = (object(n.element, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []
+            check(actions.contains { $0.name == "Remove" }, "the input chip offers a \"Remove\" action (\(actions.map(\.name)))")
+            _ = actions.first { $0.name == "Remove" }?.handler?(); settle()
+            check(c.inputRemoved == 1, "the \"Remove\" action ran the remove closure once (\(c.inputRemoved))")
+        }
+        check(node("Hostname")?.role == NSAccessibility.Role.textField.rawValue && node("Hostname")?.value == "pi5", "text field is a text field with its text as value")
+        check(node("Hostname")?.help == "Cannot be empty", "text field hint is the error (\(node("Hostname")?.help ?? "-"))")
+        check(node("Hostname")?.enabled == true, "text field is enabled")
+        if let n = node("Keep Awake row") { _ = performPress(n); settle(); check(c.row == 1, "press list item: ran once (\(c.row))"); check(n.value == "Stops sleeping", "list item value is its supporting text (\(n.value))") }
+        if let n = node("Mirror row") { _ = performPress(n); settle(); check(c.selectedRow == 1, "press the second list item: selected (\(c.selectedRow))") }
+        check(node("Mirror row")?.selected == true && node("Keep Awake row")?.selected == false, "the chosen list item reports selected")
+        check(nodes().contains { $0.role == "AXHeading" && $0.label == "Features" }, "the section title is a heading")
+        check(node("Upload")?.role == NSAccessibility.Role.progressIndicator.rawValue && node("Upload")?.valueDescription == "42 percent", "linear progress says \"42 percent\" (\(node("Upload")?.valueDescription ?? "-"))")
+        check(node("Syncing")?.valueDescription == "in progress" && node("Loading profile")?.valueDescription == "in progress", "indeterminate progress says \"in progress\"")
+    }
+
+    /// Sends real key events to the focused control in a key window and reads the model back: Space and Return toggle, arrow keys adjust.
+    private static func keyboardChecks(check: (Bool, String) -> Void) {
+        say("keyboard (real key events sent to the focused control in a key window):")
+        func key(_ window: NSWindow, _ chars: String, _ code: UInt16, function: Bool = false) {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: function ? [.function, .numericPad] : [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: window.windowNumber, context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) {
+                    window.sendEvent(e)
+                }
+                RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+            }
+        }
+        func arrow(_ f: Int) -> String { String(UnicodeScalar(UInt32(f))!) }
+        let up = arrow(NSUpArrowFunctionKey), down = arrow(NSDownArrowFunctionKey), left = arrow(NSLeftArrowFunctionKey), right = arrow(NSRightArrowFunctionKey)
+        func withFocus<V: View>(_ view: V, _ body: (NSWindow) -> Void) {
+            let host = NSHostingView(rootView: view.padding(20).perchWindowRoot(scheme: MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)))
+            host.frame = NSRect(x: 0, y: 0, width: 420, height: 240)
+            let window = KeyCapableWindow(contentRect: NSRect(x: -20000, y: -20000, width: 420, height: 240), styleMask: [.borderless], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = host
+            window.makeKeyAndOrderFront(nil)
+            for _ in 0..<5 { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.08)) }
+            window.selectNextKeyView(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.12))
+            body(window)
+            window.contentView = nil
+            window.close()
+        }
+        let box = Counts()
+        box.slider = 50; box.stepper = 5; box.radio = 0
+        withFocus(Live(c: box) { box in MaterialSwitch(isOn: Binding(get: { box.boldOn }, set: { box.boldOn = $0 }), label: "Switch") }) { w in
+            let start = box.boldOn
+            key(w, " ", 49); check(box.boldOn != start, "Space toggles a switch (\(start) to \(box.boldOn))")
+            let mid = box.boldOn
+            key(w, "\r", 36); check(box.boldOn != mid, "Return toggles a switch (\(mid) to \(box.boldOn))")
+        }
+        withFocus(Live(c: box) { box in MaterialCheckbox(state: Binding(get: { box.check }, set: { box.check = $0 }), label: "Box") }) { w in
+            key(w, " ", 49); check(box.check == .on, "Space checks a checkbox (\(box.check))")
+            key(w, "\r", 36); check(box.check == .off, "Return unchecks it (\(box.check))")
+        }
+        withFocus(Live(c: box) { box in MaterialSlider(value: Binding(get: { box.slider }, set: { box.slider = $0 }), in: 0...100, step: 5, label: "Slider").frame(width: 200) }) { w in
+            key(w, right, 124, function: true); check(box.slider == 55, "Right arrow steps a slider up (\(box.slider))")
+            key(w, up, 126, function: true); check(box.slider == 60, "Up arrow steps it up (\(box.slider))")
+            key(w, left, 123, function: true); check(box.slider == 55, "Left arrow steps it down (\(box.slider))")
+            key(w, down, 125, function: true); check(box.slider == 50, "Down arrow steps it down (\(box.slider))")
+            key(w, arrow(NSPageUpFunctionKey), 116, function: true); check(box.slider == 100, "Page Up moves ten steps (\(box.slider))")
+            key(w, arrow(NSHomeFunctionKey), 115, function: true); check(box.slider == 0, "Home goes to the minimum (\(box.slider))")
+            key(w, arrow(NSEndFunctionKey), 119, function: true); check(box.slider == 100, "End goes to the maximum (\(box.slider))")
+        }
+        withFocus(Live(c: box) { box in MaterialStepper(value: Binding(get: { box.stepper }, set: { box.stepper = $0 }), in: 0...10, label: "Stepper") }) { w in
+            key(w, up, 126, function: true); check(box.stepper == 6, "Up arrow increases a stepper (\(box.stepper))")
+            key(w, down, 125, function: true); key(w, down, 125, function: true); check(box.stepper == 4, "Down arrow decreases it (\(box.stepper))")
+        }
+        withFocus(Live(c: box) { box in MaterialRadioGroup(label: "Group", items: [.init(id: 0, title: "A"), .init(id: 1, title: "B"), .init(id: 2, title: "C", isEnabled: false)],
+                                     selection: Binding(get: { box.radio }, set: { box.radio = $0 })) }) { w in
+            key(w, down, 125, function: true); check(box.radio == 1, "Down arrow selects the next radio (\(String(describing: box.radio)))")
+            key(w, down, 125, function: true); check(box.radio == 0, "Down arrow skips the disabled member and wraps (\(String(describing: box.radio)))")
+            key(w, up, 126, function: true); check(box.radio == 1, "Up arrow wraps back, skipping the disabled one (\(String(describing: box.radio)))")
+        }
+        withFocus(MaterialChip(kind: .filter, label: "Chip", isSelected: false, action: { box.assist += 1 })) { w in
+            let before = box.assist
+            key(w, " ", 49); key(w, "\r", 36)
+            check(box.assist == before + 2, "Space and Return each activate a chip (\(box.assist - before) of 2)")
+        }
+        withFocus(MaterialListItem(headline: "Row", action: { box.row += 1 })) { w in
+            let before = box.row
+            key(w, " ", 49); key(w, "\r", 36)
+            check(box.row == before + 2, "Space and Return each activate a list item (\(box.row - before) of 2)")
+        }
+    }
+
     private static func say(_ text: String) { print(text); fflush(stdout) }
 
     static func run(fontFile: URL?) -> Int32 {
@@ -145,8 +350,8 @@ enum MaterialAccessibilityCheck {
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
-        host.frame = NSRect(x: 0, y: 0, width: 420, height: 520)
-        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 420, height: 520), styleMask: [.borderless], backing: .buffered, defer: false)
+        host.frame = NSRect(x: 0, y: 0, width: 480, height: 1500)
+        let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 480, height: 1500), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
         func settle() { for _ in 0..<5 { host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.08)) } }
@@ -156,8 +361,8 @@ enum MaterialAccessibilityCheck {
         func check(_ ok: Bool, _ what: String) { if !ok { failures += 1 }; say("  \(ok ? "ok  " : "FAIL") \(what)") }
 
         let nodes = walk(host)
-        say("accessibility elements found (role | subrole | label | value | enabled | selected):")
-        for n in nodes { say("  \(n.role) | \(n.subrole) | \(n.label) | \(n.value) | enabled=\(n.enabled) | selected=\(n.selected)") }
+        say("accessibility elements found (role | subrole | label | value | value description | help | enabled | selected):")
+        for n in nodes { say("  \(n.role) | \(n.subrole) | \(n.label) | \(n.value) | \(n.valueDescription) | \(n.help) | enabled=\(n.enabled) | selected=\(n.selected)") }
 
         func node(_ label: String) -> Node? { nodes.first { $0.label == label } }
         let controls = ["Save changes", "Discard", "Delete all", "Bold", "Italic", "Settings", "New workspace", "Day", "Week", "Month", "Mon", "Tue"]
@@ -227,6 +432,8 @@ enum MaterialAccessibilityCheck {
             check(counts.single == [0], "press \"Month\" (disabled): the selection is unchanged (\(counts.single.sorted()))")
         }
 
+        inputChecks(host: host, counts: counts, nodes: { walk(host) }, settle: settle, check: check)
+
         say("Tab stops (key view loop walked with selectNextKeyView, as Tab does):")
         let one = tabStops(MaterialButton(title: "Save changes", style: .filled) {})
         check(one == 1, "one MaterialButton is \(one) Tab stop (wanted 1)")
@@ -236,8 +443,19 @@ enum MaterialAccessibilityCheck {
         let toggles = tabStops(HStack { MaterialToggleButton(isOn: .constant(true), title: "Bold"); MaterialIconButton(systemImage: "gearshape", label: "Settings") {}
                                         MaterialFAB(systemImage: "plus", label: "New") {} })
         check(toggles == 3, "a toggle, an icon button and a FAB are \(toggles) Tab stops (wanted 3)")
+        let stepper = tabStops(MaterialStepper(value: .constant(3), in: 0...10, label: "Copies"))
+        check(stepper == 1, "a stepper (two buttons) is \(stepper) Tab stop (wanted 1)")
+        let radios = tabStops(MaterialRadioGroup(label: "Pointer", items: [.init(id: 0, title: "A"), .init(id: 1, title: "B"), .init(id: 2, title: "C")], selection: .constant(1)))
+        check(radios == 1, "a three member radio group is \(radios) Tab stop (wanted 1: roving focus)")
+        let sliderStops = tabStops(MaterialSlider(value: .constant(3), in: 0...10, step: 1, label: "Level").frame(width: 200))
+        check(sliderStops == 1, "a slider is \(sliderStops) Tab stop (wanted 1)")
+        let selection = tabStops(HStack { MaterialSwitch(isOn: .constant(true), label: "Switch"); MaterialCheckbox(isOn: .constant(false), label: "Box")
+                                          MaterialChip(kind: .input, label: "Tag", onRemove: {}) })
+        check(selection == 3, "a switch, a checkbox and an input chip (with its remove button) are \(selection) Tab stops (wanted 3)")
         let native = tabStops(Button("Native control") {})
         say("  info: a native SwiftUI Button is \(native) Tab stop(s) in the same window (it follows the system's Full Keyboard Access setting)")
+
+        keyboardChecks(check: check)
 
         window.contentView = nil
         window.close()

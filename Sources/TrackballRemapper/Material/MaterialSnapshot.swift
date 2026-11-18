@@ -108,6 +108,32 @@ enum MaterialSnapshot {
         return failures == 0 ? 0 : 1
     }
 
+    /// Draws the selection, input, list and progress pages (`MaterialInputGallery`) into `folder`: light and dark, at standard contrast and with
+    /// Increase Contrast, one picture per page. Same rules as `run`: nothing starts, nothing is read or written outside `folder`.
+    static func runInputs(into folder: URL, fontFile: URL?) -> Int32 {
+        Log.writesToFile = false
+        InterfaceFontStore.forced = .system
+        _ = NSApplication.shared
+        NSApp.setActivationPolicy(.prohibited)
+        MaterialFonts.register(from: fontFile)
+        do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
+            print("cannot make \(folder.path): \(error.localizedDescription)")
+            return 1
+        }
+        var failures = 0
+        for page in MaterialInputGallery.Page.allCases {
+            for dark in [false, true] {
+                for contrast in [MaterialContrast.standard, .high] {
+                    let variant = Variant(dark: dark, contrast: contrast, width: 1100, height: page.height)
+                    let url = folder.appendingPathComponent("\(page.rawValue)-\(variant.suffix).png")
+                    if write(MaterialInputGallery(page: page), variant: variant, to: url) { print(url.path) } else { failures += 1 }
+                }
+            }
+        }
+        if !MaterialFonts.isAvailable { print("note: Roboto Flex was not loaded, so the pictures are in San Francisco") }
+        return failures == 0 ? 0 : 1
+    }
+
     private static func view(for subject: Subject) -> AnyView {
         let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
         SettingsNavigation.initialGeneral = subject == .appearance

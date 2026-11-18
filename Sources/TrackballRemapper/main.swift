@@ -28,6 +28,15 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-buttons"), 
     exit(status)
 }
 
+// --material-snapshot-inputs <folder>: draw every selection, input, list and progress component in every state (forced, since hover and press
+// cannot happen offscreen) into PNGs in <folder>, then exit. The same safety rules as --material-snapshot (see MaterialSnapshot).
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-inputs"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MaterialSnapshot.runInputs(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --material-a11y-check: draw one of each Material button offscreen, read its accessibility tree in process and check the role, label, value,
 // enabled state and press action (see MaterialAccessibilityCheck). Same isolation as --material-snapshot; prints the findings and exits.
 if CommandLine.arguments.contains("--material-a11y-check") {
