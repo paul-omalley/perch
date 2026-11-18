@@ -149,13 +149,19 @@ struct MaterialSliderItem: View {
     var anchor: String?
     /// What the value is when nothing has been changed (see `SliderRow.defaultValue`).
     var defaultValue: Double?
+    /// Named values (the cursor ring's sizes, weights, glows, zooms): a Presets menu beside the value, as the native row had.
+    var presets: [(name: String, value: Double)] = []
 
     var body: some View {
         MaterialListBlock(spacing: 4) {
-            HStack {
+            HStack(spacing: 8) {
                 Text(title)
                 Spacer()
                 TypeableValue(title: title, value: value, range: range, step: step, format: format, unit: unit) { value = $0 }
+                if !presets.isEmpty {
+                    MaterialPresetMenuButton(title: "Presets", label: "\(title) presets",
+                                             choices: presets.map { (name: $0.name, checked: abs($0.value - value) < step / 2) }) { value = presets[$0].value }
+                }
             }
             MaterialSlider(value: Binding(get: { value }, set: { value = (($0 - range.lowerBound) / step).rounded() * step + range.lowerBound }),
                            in: range, step: (range.upperBound - range.lowerBound) / step > 100 ? nil : step, label: title,
@@ -265,20 +271,107 @@ struct ConflictCard: View {
     }
 }
 
-/// Bridges the four wheel sections (scroll direction, smooth scrolling, inertia and ball scroll), which belong with the shared Wheel page and move to Material
-/// with it (Task 13 part 2), onto a Material page until then: a native grouped form, its own background hidden, as tall as its rows (it does not scroll by
-/// itself; the page does). Remove it when those sections are Material.
-struct NativeFormIsland<Content: View>: View {
-    @ViewBuilder var content: Content
-    @State private var height: CGFloat = 200
+/// A row that shows or hides the items after it ("Advanced", "Timing and sensitivity"), in place of a native disclosure group: a list item that is a
+/// button, its chevron turning as it opens. VoiceOver hears it as a button whose value says whether it is open.
+struct MaterialDisclosureItem: View {
+    let title: String
+    var supporting: String?
+    @Binding var isExpanded: Bool
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
-        Form { content }
-            .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .scrollDisabled(true)
-            .onScrollGeometryChange(for: CGFloat.self, of: { $0.contentSize.height }) { _, new in if new > 0, abs(new - height) > 0.5 { height = new } }
-            .frame(height: height)
-            .padding(.horizontal, -20)      // the grouped form's own inset, so its cards line up with the Material sections
+        MaterialListItem(headline: title, supporting: supporting, action: {
+            if reduceMotion { isExpanded.toggle() } else { withAnimation(PerchMotion.animation(.fastSpatial)) { isExpanded.toggle() } }
+        }, trailing: {
+            Image(systemName: "chevron.down")
+                .font(.system(size: 14, weight: .semibold))
+                .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                .accessibilityHidden(true)
+        })
+        .accessibilityValue(isExpanded ? "Shown" : "Hidden")
+        .accessibilityHint(isExpanded ? "Hides the settings under it" : "Shows the settings under it")
     }
+}
+
+/// Words on their own as an item of a section (what a native form's caption row was): the supporting colour, on the item surface.
+struct MaterialNoteItem: View {
+    let text: String
+    var warning = false
+    var body: some View { MaterialListBlock { MaterialRowNote(text: text, warning: warning) } }
+}
+
+/// One choice of a few with long titles, as a Material radio group under the headline (what a native radio group picker was): one Tab stop, the arrows choose.
+struct MaterialRadioChoiceItem<ID: Hashable>: View {
+    let title: String
+    let choices: [(id: ID, title: String)]
+    @Binding var selection: ID
+    var note: String?
+
+    var body: some View {
+        MaterialListBlock(spacing: 4) {
+            Text(title).accessibilityHidden(true)
+            MaterialRadioGroup(label: title, items: choices.map { MaterialRadioItem(id: $0.id, title: $0.title) },
+                               selection: Binding(get: { selection }, set: { if let s = $0 { selection = s } }))
+                .accessibilityLabel(title)
+            if let note { MaterialRowNote(text: note) }
+        }
+    }
+}
+
+/// A colour item: the headline and the system colour well at the end (Material has no colour picker; the well opens the system's colour panel), named by
+/// the headline.
+struct MaterialColourItem: View {
+    let title: String
+    @Binding var colour: Color
+
+    var body: some View {
+        MaterialListItem(headline: title, trailing: {
+            ColorPicker(title, selection: $colour, supportsOpacity: false)
+                .labelsHidden()
+                .accessibilityLabel(title)
+        })
+    }
+}
+
+/// A small tonal button that opens a menu of choices (a slider's presets, the running apps to add): the system's menu, so it reads and works as one,
+/// with a check beside the choice that is the current value. `choose` gets the index of the choice.
+struct MaterialPresetMenuButton: View {
+    let title: String
+    /// What VoiceOver calls the button when the title alone does not say what for ("Size presets").
+    var label: String?
+    var systemImage: String = "chevron.down"
+    let choices: [(name: String, checked: Bool)]
+    let choose: (Int) -> Void
+    @State private var anchor = MaterialViewBox()
+
+    var body: some View {
+        MaterialButton(title: title, systemImage: systemImage, style: .tonal, size: .extraSmall) { popUp() }
+            .background(MaterialViewReader(box: anchor).allowsHitTesting(false))
+            .accessibilityLabel(label ?? title)
+            .disabled(choices.isEmpty)
+            .fixedSize()
+    }
+
+    private func popUp() {
+        guard let view = anchor.view else { return }
+        let menu = NSMenu()
+        for (i, choice) in choices.enumerated() {
+            let item = ClosureMenuItem(title: choice.name) { choose(i) }
+            item.state = choice.checked ? .on : .off
+            menu.addItem(item)
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: view.isFlipped ? view.bounds.maxY + 4 : -4), in: view)
+    }
+}
+
+/// An AppKit menu item that runs a closure.
+private final class ClosureMenuItem: NSMenuItem {
+    private let run: () -> Void
+    init(title: String, action: @escaping () -> Void) {
+        run = action
+        super.init(title: title, action: #selector(fire), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError("not used") }
+    @objc private func fire() { run() }
 }

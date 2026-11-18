@@ -53,10 +53,17 @@ struct MaterialListSection<Content: View>: View {
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
             }
+            // An environment value set on a resolved subview (`Group(subviews:)`) never reaches the view inside it, so the items cannot be told their
+            // own index (every item read the default, one item alone, and no section was segmented; found in Task 13 part 2). Instead every item is
+            // told it sits inside a section (a value set on the content before it is split does reach each item), draws the small inner corners
+            // (or large all round when selected), and the section rounds the two outer ends by clipping the first and the last item.
             VStack(spacing: MaterialListMetrics.segmentedGap) {
-                Group(subviews: content) { subviews in
+                Group(subviews: content.environment(\.materialListPosition, MaterialListPosition(index: 1, count: 3, tier: tier))) { subviews in
                     ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
-                        subview.environment(\.materialListPosition, MaterialListPosition(index: index, count: subviews.count, tier: tier))
+                        let outer = MaterialCorner.large.radius(forHeight: MaterialListMetrics.minimumHeight(lines: 1))
+                        let top = index == 0 ? outer : 0, bottom = index == subviews.count - 1 ? outer : 0
+                        subview.clipShape(UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top),
+                                                                  style: .circular))
                     }
                 }
             }

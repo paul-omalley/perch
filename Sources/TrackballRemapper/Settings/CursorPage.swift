@@ -3,6 +3,7 @@ import RemapperCore
 import SwiftUI
 
 /// The cursor ring: a ring around the pointer that reacts to clicks, and a magnifier that opens while a key is held. It is one setting for the whole Mac.
+/// Material sections on the Effects page; the live preview is pinned at the foot of the page (`RingPreviewDock`).
 struct CursorRingSections: View {
     @ObservedObject var store: SettingsStore
 
@@ -20,111 +21,76 @@ struct CursorRingSections: View {
         Binding(get: { store.config.ring[keyPath: keyPath] * 100 }, set: { store.config.ring[keyPath: keyPath] = $0 / 100 })
     }
 
-    private func presetMenu(_ title: String, _ presets: [(name: String, value: Double)], _ keyPath: WritableKeyPath<RingSettings, Double>) -> some View {
-        Menu(title) {
-            ForEach(presets, id: \.name) { p in Button(p.name) { store.config.ring[keyPath: keyPath] = p.value } }
-        }
-        .menuStyle(.borderlessButton).fixedSize()
-    }
-
     var body: some View {
-        Group {
-            Section {
-                Text("The preview at the foot of this page is the real ring and changes as you do. Move the pointer over it and click with each button to see how the ring reacts; left alone, it presses by itself now and then.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
-                Toggle("Show the ring around the pointer at all times", isOn: binding(\.alwaysOn))
-                    .searchAnchor("ring.always-on")
-                Text(ring.alwaysOn ? "The ring is on all the time, so it is not one of the effects that take turns when you double press. Turn this off to put it back in the cycle." : "Off: the ring only appears when it is the effect you have chosen. Turn this on to keep it permanently, as a separate thing from the effects.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
-                LabeledContent("Shortcut to turn it on and off") {
+        MaterialSettingsSection("Cursor ring (the same on every device)") {
+            MaterialNoteItem(text: "The preview at the foot of this page is the real ring and changes as you do. Move the pointer over it and click with each button to see how the ring reacts; left alone, it presses by itself now and then.")
+            MaterialSwitchItem("Show the ring around the pointer at all times",
+                               supporting: ring.alwaysOn ? "The ring is on all the time, so it is not one of the effects that take turns when you double press. Turn this off to put it back in the cycle." : "Off: the ring only appears when it is the effect you have chosen. Turn this on to keep it permanently, as a separate thing from the effects.",
+                               isOn: binding(\.alwaysOn), anchor: "ring.always-on")
+            MaterialListBlock(spacing: 8) {
+                HStack {
+                    Text("Shortcut to turn it on and off").fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 12)
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
-                Text("It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
-            } header: {
-                Text("Cursor Ring (the same on every device)")
+                MaterialRowNote(text: "It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
             }
+        }
 
-            Section("Ring look") {
-                Picker("Shape", selection: binding(\.shape)) {
-                    Text("Square").tag(RingShape.square); Text("Squircle").tag(RingShape.squircle)
-                    Text("Rhombus").tag(RingShape.rhombus); Text("Ellipse").tag(RingShape.circle)
-                }
-                .pickerStyle(.segmented)
-                Picker("Line", selection: binding(\.style)) {
-                    Text("Solid").tag(RingStyle.solid); Text("Dashed").tag(RingStyle.dashed)
-                }
-                .pickerStyle(.segmented)
-                HStack { SliderRow(title: "Size", value: binding(\.diameter), range: 20...160, step: 1, format: "%.0f pt", anchor: "ring.size", defaultValue: RingSettings().diameter); presetMenu("Presets", RingSettings.sizePresets, \.diameter) }
-                HStack { SliderRow(title: "Border weight", value: binding(\.thickness), range: 1...24, step: 0.5, format: "%.1f pt", anchor: "ring.thickness", defaultValue: RingSettings().thickness); presetMenu("Presets", RingSettings.weightPresets, \.thickness) }
-                HStack { SliderRow(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt", unit: "pt", anchor: "ring.glow", defaultValue: RingSettings().glow); presetMenu("Presets", RingSettings.glowPresets, \.glow) }
-                SliderRow(title: "Opacity", value: percent(\.opacity), range: 10...100, step: 5, format: "%.0f%%", defaultValue: RingSettings().opacity * 100)
-                SliderRow(title: "Tint inside the ring", value: percent(\.fill), range: 0...50, step: 1, format: "%.0f%%")
+        MaterialSettingsSection("Ring look") {
+            MaterialChoiceItem(title: "Shape", choices: [(RingShape.square, "Square"), (.squircle, "Squircle"), (.rhombus, "Rhombus"), (.circle, "Ellipse")],
+                               selection: binding(\.shape))
+            MaterialChoiceItem(title: "Line", choices: [(RingStyle.solid, "Solid"), (.dashed, "Dashed")], selection: binding(\.style))
+            MaterialSliderItem(title: "Size", value: binding(\.diameter), range: 20...160, step: 1, format: "%.0f pt", anchor: "ring.size",
+                               defaultValue: RingSettings().diameter, presets: RingSettings.sizePresets)
+            MaterialSliderItem(title: "Border weight", value: binding(\.thickness), range: 1...24, step: 0.5, format: "%.1f pt", anchor: "ring.thickness",
+                               defaultValue: RingSettings().thickness, presets: RingSettings.weightPresets)
+            MaterialSliderItem(title: "Glow", value: binding(\.glow), range: 0...40, step: 1, format: ring.glow == 0 ? "none" : "%.0f pt", unit: "pt", anchor: "ring.glow",
+                               defaultValue: RingSettings().glow, presets: RingSettings.glowPresets)
+            MaterialSliderItem(title: "Opacity", value: percent(\.opacity), range: 10...100, step: 5, format: "%.0f%%", defaultValue: RingSettings().opacity * 100)
+            MaterialSliderItem(title: "Tint inside the ring", value: percent(\.fill), range: 0...50, step: 1, format: "%.0f%%")
+        }
+
+        MaterialSettingsSection("Ring colour") {
+            MaterialSwitchItem("Use the system accent colour", isOn: binding(\.useAccent), anchor: "ring.colour")
+            if !ring.useAccent { MaterialColourItem(title: "Ring colour", colour: colour(\.color)) }
+            MaterialSwitchItem("A different colour for the left button", isOn: binding(\.leftClickColorEnabled))
+            if ring.leftClickColorEnabled { MaterialColourItem(title: "Left button colour", colour: colour(\.leftClickColor)) }
+            MaterialSwitchItem("A different colour for the right button", isOn: binding(\.rightClickColorEnabled))
+            if ring.rightClickColorEnabled { MaterialColourItem(title: "Right button colour", colour: colour(\.rightClickColor)) }
+        }
+
+        MaterialSettingsSection("Ring clicks") {
+            MaterialChoiceItem(title: "When a button is down", choices: [(ClickBehavior.shrink, "Shrink"), (.grow, "Grow"), (.none, "Nothing")],
+                               selection: binding(\.clickBehavior), anchor: "ring.clicks")
+            if ring.clickBehavior == .shrink {
+                MaterialSliderItem(title: "Shrinks to", value: percent(\.pressedScale), range: 40...100, step: 5, format: "%.0f%%")
             }
+            MaterialSwitchItem("Tilt in 3D", supporting: "The left side dips for the left button, the right side for the right.", isOn: binding(\.clickUsesPerspective))
+            MaterialSwitchItem("Send out a ripple when a button is let go", isOn: binding(\.ripple))
+        }
 
-            Section("Ring colour") {
-                Toggle("Use the system accent colour", isOn: binding(\.useAccent))
-                    .searchAnchor("ring.colour")
-                if !ring.useAccent { ColorPicker("Ring colour", selection: colour(\.color), supportsOpacity: false) }
-                Toggle("A different colour for the left button", isOn: binding(\.leftClickColorEnabled))
-                if ring.leftClickColorEnabled { ColorPicker("Left button colour", selection: colour(\.leftClickColor), supportsOpacity: false) }
-                Toggle("A different colour for the right button", isOn: binding(\.rightClickColorEnabled))
-                if ring.rightClickColorEnabled { ColorPicker("Right button colour", selection: colour(\.rightClickColor), supportsOpacity: false) }
-            }
-
-            Section("Ring clicks") {
-                Picker("When a button is down", selection: binding(\.clickBehavior)) {
-                    Text("Shrink").tag(ClickBehavior.shrink); Text("Grow").tag(ClickBehavior.grow); Text("Nothing").tag(ClickBehavior.none)
-                }
-                .pickerStyle(.segmented)
-                .searchAnchor("ring.clicks")
-                if ring.clickBehavior == .shrink {
-                    SliderRow(title: "Shrinks to", value: percent(\.pressedScale), range: 40...100, step: 5, format: "%.0f%%")
-                }
-                Toggle("Tilt in 3D: the left side dips for the left button, the right side for the right", isOn: binding(\.clickUsesPerspective))
-                Toggle("Send out a ripple when a button is let go", isOn: binding(\.ripple))
-            }
-
-            Section("Showing and hiding the ring") {
-                Picker("Hide the ring", selection: binding(\.hide)) {
-                    Text("Never").tag(HideBehavior.never); Text("When the pointer rests").tag(HideBehavior.whenResting)
-                    Text("While the pointer moves").tag(HideBehavior.whenMoving)
-                }
+        MaterialSettingsSection("Showing and hiding the ring") {
+            MaterialMenuChoiceItem(title: "Hide the ring", choices: [(HideBehavior.never, "Never"), (.whenResting, "When the pointer rests"), (.whenMoving, "While the pointer moves")],
+                                   selection: binding(\.hide))
                 .searchAnchor("ring.hide")
-                Picker("Beg for attention while the pointer rests", selection: binding(\.attention)) {
-                    Text("Never").tag(AttentionBehavior.never); Text("Sometimes").tag(AttentionBehavior.sometimes); Text("Often").tag(AttentionBehavior.often)
-                }
-                Picker("When it appears", selection: binding(\.pulse)) {
-                    Text("Pulse").tag(PulseBehavior.animated); Text("Just appear").tag(PulseBehavior.still)
-                }
-                .pickerStyle(.segmented)
-            }
+            MaterialMenuChoiceItem(title: "Beg for attention while the pointer rests",
+                                   choices: [(AttentionBehavior.never, "Never"), (.sometimes, "Sometimes"), (.often, "Often")], selection: binding(\.attention))
+            MaterialChoiceItem(title: "When it appears", choices: [(PulseBehavior.animated, "Pulse"), (.still, "Just appear")], selection: binding(\.pulse))
+        }
 
-            Section {
-                Toggle("Magnify while a key is held", isOn: binding(\.magnifierEnabled))
-                    .searchAnchor("ring.magnifier")
-                if ring.magnifierEnabled {
-                    Picker("Hold", selection: binding(\.magnifierKey)) {
-                        ForEach(MagnifierKey.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Text("Any mouse button or key can open it too: in a device's Buttons page, choose \"Cursor ring magnifier\" for it, held or as a toggle. The cursor ring effect (Effects tab) opens this same lens.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
-                    HStack { SliderRow(title: "Lens size", value: binding(\.magnifierLength), range: 120...700, step: 10, format: "%.0f pt"); presetMenu("Presets", [("Small", 200), ("Medium", 310), ("Large", 440)], \.magnifierLength) }
-                    HStack { SliderRow(title: "Zoom", value: binding(\.magnifierScale), range: 1.25...8, step: 0.25, format: "%.2fx"); presetMenu("Presets", RingSettings.scalePresets, \.magnifierScale) }
-                    Picker("Picture", selection: binding(\.magnifierQuality)) {
-                        Text("Crisp (sharp pixels)").tag(MagnifierQuality.crisp); Text("Smooth").tag(MagnifierQuality.smooth)
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Scroll wheel or two-finger scroll changes the zoom", selection: binding(\.magnifierScrollZoom)) {
-                        Text("Never").tag(ScrollZoomMode.off)
-                        Text("Only while Shift is held").tag(ScrollZoomMode.withShift)
-                        Text("Whenever the lens is open").tag(ScrollZoomMode.whileOpen)
-                    }
-                }
-            } header: {
-                Text("Cursor ring magnifier")
-            } footer: {
-                Text("Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose), and needs Screen Recording permission. With scroll set to \"Only while Shift is held\", an ordinary two-finger scroll still scrolls the page.")
+        MaterialSettingsSection("Cursor ring magnifier", footer: "Hold the key and a lens opens that magnifies the screen under the pointer; let go and it closes. It opens only while the ring is on (shown at all times, or running as the effect you chose), and needs Screen Recording permission. With scroll set to \"Only while Shift is held\", an ordinary two-finger scroll still scrolls the page.") {
+            MaterialSwitchItem("Magnify while a key is held", isOn: binding(\.magnifierEnabled), anchor: "ring.magnifier")
+            if ring.magnifierEnabled {
+                MaterialMenuChoiceItem(title: "Hold", choices: MagnifierKey.allCases.map { ($0, $0.title) }, selection: binding(\.magnifierKey))
+                MaterialNoteItem(text: "Any mouse button or key can open it too: in a device's Buttons page, choose \"Cursor ring magnifier\" for it, held or as a toggle. The cursor ring effect (Effects tab) opens this same lens.")
+                MaterialSliderItem(title: "Lens size", value: binding(\.magnifierLength), range: 120...700, step: 10, format: "%.0f pt",
+                                   presets: [("Small", 200), ("Medium", 310), ("Large", 440)])
+                MaterialSliderItem(title: "Zoom", value: binding(\.magnifierScale), range: 1.25...8, step: 0.25, format: "%.2fx", presets: RingSettings.scalePresets)
+                MaterialChoiceItem(title: "Picture", choices: [(MagnifierQuality.crisp, "Crisp (sharp pixels)"), (.smooth, "Smooth")], selection: binding(\.magnifierQuality))
+                MaterialMenuChoiceItem(title: "Scroll wheel or two-finger scroll changes the zoom",
+                                       choices: [(ScrollZoomMode.off, "Never"), (.withShift, "Only while Shift is held"), (.whileOpen, "Whenever the lens is open")],
+                                       selection: binding(\.magnifierScrollZoom))
             }
         }
     }

@@ -19,26 +19,19 @@ extension MomentumPreset {
     }
 }
 
-/// The preset menu: Light ball, Heavy ball, Silky or Custom (the enable switch is the only off switch). Choosing a named preset sets the three sliders to its values.
+/// The preset menu: Light ball, Heavy ball, Silky or Custom (the enable switch is the only off switch). Choosing a named preset sets the three sliders to its
+/// values. A Material menu at the end of its item.
 struct MomentumPresetPicker: View {
     @Binding var tuning: MomentumTuning
 
     var body: some View {
-        HStack {
-            Text("Preset")
-            Spacer(minLength: 12)
-            Picker("Preset", selection: Binding(get: { tuning.displayedPreset }, set: { tuning.choose($0) })) {
-                ForEach(MomentumPreset.choices, id: \.self) { Text($0.title).tag($0) }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
-        }
+        MaterialMenuChoiceItem(title: "Preset", choices: MomentumPreset.choices.map { ($0, $0.title) },
+                               selection: Binding(get: { tuning.displayedPreset }, set: { tuning.choose($0) }))
     }
 }
 
-/// The preset menu and the three sliders. `sensitivityTitle` is "Flick sensitivity" for the trackpad and "Spin sensitivity" for a
-/// wheel, because that is what the hand is doing.
+/// The preset menu and the three sliders, as four items of the section they are in. `sensitivityTitle` is "Flick sensitivity" for the trackpad and
+/// "Spin sensitivity" for a wheel, because that is what the hand is doing.
 struct MomentumTuningControls: View {
     @Binding var tuning: MomentumTuning
     let sensitivityTitle: String
@@ -50,24 +43,22 @@ struct MomentumTuningControls: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            MomentumPresetPicker(tuning: $tuning)
-            SliderRow(title: "Glide", value: slider(\.glide), range: 0...1, step: 0.05, format: "%.2f",
-                      help: "Left is short and snappy; right is long and floaty.",
-                      defaultValue: MomentumTuning().glide)
-            SliderRow(title: "Stop firmness", value: slider(\.firmness), range: 0...1, step: 0.05, format: "%.2f",
-                      help: "How firmly the glide comes to rest. Left is a lazy tail, right is a firm stop.",
-                      defaultValue: MomentumTuning().firmness)
-            SliderRow(title: sensitivityTitle, value: slider(\.sensitivity), range: 0...1, step: 0.05, format: "%.2f",
-                      help: sensitivityHelp,
-                      defaultValue: MomentumTuning().sensitivity)
-        }
+        MomentumPresetPicker(tuning: $tuning)
+        MaterialSliderItem(title: "Glide", value: slider(\.glide), range: 0...1, step: 0.05, format: "%.2f",
+                           help: "Left is short and snappy; right is long and floaty.",
+                           defaultValue: MomentumTuning().glide)
+        MaterialSliderItem(title: "Stop firmness", value: slider(\.firmness), range: 0...1, step: 0.05, format: "%.2f",
+                           help: "How firmly the glide comes to rest. Left is a lazy tail, right is a firm stop.",
+                           defaultValue: MomentumTuning().firmness)
+        MaterialSliderItem(title: sensitivityTitle, value: slider(\.sensitivity), range: 0...1, step: 0.05, format: "%.2f",
+                           help: sensitivityHelp,
+                           defaultValue: MomentumTuning().sensitivity)
     }
 }
 
-/// The apps where momentum stays out of the way: the bundle ids on the list, a remove button for each, and a menu that adds one of
-/// the apps running now. The list is `MomentumSettings.disabledApps`, one list for Coast and Inertia scrolling together. What
-/// changes it (add, remove, no duplicates) is `MomentumAppList` in RemapperCore, where it is tested.
+/// The apps where momentum stays out of the way, as items of the section they are in: a header item with an Add App button (a menu of the apps running
+/// now), then each app on the list with its remove button. The list is `MomentumSettings.disabledApps`, one list for Coast and Inertia scrolling together.
+/// What changes it (add, remove, no duplicates) is `MomentumAppList` in RemapperCore, where it is tested.
 struct MomentumAppListEditor: View {
     let title: String
     /// A caption under the title, for a list that more than one setting shares.
@@ -78,44 +69,27 @@ struct MomentumAppListEditor: View {
     private var choices: [RunningAppChoice] { MomentumAppList.choices(running: running, excluding: apps) }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                Spacer(minLength: 12)
-                Menu("Add app\u{2026}") {
-                    ForEach(choices, id: \.bundleID) { app in
-                        Button(app.name) { apps = MomentumAppList.adding(app.bundleID, to: apps) }
-                    }
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .disabled(choices.isEmpty)
+        MaterialListItem(headline: title, supporting: note ?? (apps.isEmpty ? "None. It runs in every app." : nil), trailing: {
+            MaterialPresetMenuButton(title: "Add App\u{2026}", label: "Add an app to \(title.prefix(1).lowercased() + title.dropFirst())", systemImage: "plus",
+                                     choices: choices.map { (name: $0.name, checked: false) }) { i in
+                if choices.indices.contains(i) { apps = MomentumAppList.adding(choices[i].bundleID, to: apps) }
             }
-            if let note { Text(note).perchFont(.caption).foregroundStyle(.perchSecondary) }
-            if apps.isEmpty {
-                Text("None. It runs in every app.").perchFont(.caption).foregroundStyle(.perchSecondary)
-            } else {
-                ForEach(apps, id: \.self) { id in
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            let name = Self.appName(for: id)
-                            Text(name ?? id)
-                            if name != nil { Text(id).perchFont(.caption).foregroundStyle(.perchTertiary) }
-                        }
-                        Spacer(minLength: 8)
-                        Button { apps = MomentumAppList.removing(id, from: apps) } label: {
-                            Image(systemName: "minus.circle.fill").foregroundStyle(.perchSecondary)
-                        }
-                        .buttonStyle(.borderless)
-                        .help("Stop leaving out \(Self.appName(for: id) ?? id)")
-                        .accessibilityLabel("Remove \(Self.appName(for: id) ?? id)")
-                    }
-                }
-            }
-        }
+        })
         .onAppear(perform: refresh)
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in refresh() }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didTerminateApplicationNotification)) { _ in refresh() }
+        if note != nil, apps.isEmpty {
+            MaterialNoteItem(text: "None. It runs in every app.")
+        }
+        ForEach(apps, id: \.self) { id in
+            let name = Self.appName(for: id)
+            MaterialListItem(headline: name ?? id, supporting: name == nil ? nil : id, leading: {
+                MaterialListIcon(systemImage: "app.dashed")
+            }, trailing: {
+                MaterialIconButton(systemImage: "minus.circle", label: "Remove \(name ?? id)") { apps = MomentumAppList.removing(id, from: apps) }
+                    .help("Stop leaving out \(name ?? id)")
+            })
+        }
     }
 
     /// The regular apps (the ones with a Dock icon) running now.

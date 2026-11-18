@@ -122,7 +122,7 @@ private struct DeviceHeader: View {
 
 /// The stage under the mouse: a rounded card on the low container, with a soft wash of the primary container behind where the artwork stands, so the
 /// page has its colour without the colour sitting on any text.
-private struct StageBackdrop: View {
+struct StageBackdrop: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: DeviceMaterialMetrics.stageCorner.radius(forHeight: 0), style: .continuous)
         ZStack {

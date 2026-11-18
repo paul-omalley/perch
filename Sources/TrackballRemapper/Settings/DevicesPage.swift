@@ -495,8 +495,8 @@ struct DevicePicture: View {
 
 // MARK: - One device's settings
 
-/// A device's Settings page in Material sections. The four wheel sections (direction, smooth scrolling, inertia, ball scroll) are shared with the Wheel page
-/// and move to Material with it (Task 13 part 2); until then they sit in a native form island at the end (`NativeFormIsland`).
+/// A device's Settings page in Material sections. The four wheel sections at the end (direction, smooth scrolling, inertia, ball scroll) are the ones the
+/// Wheel & Scrolling page shows for every mouse, here for this one.
 struct DeviceSettingsPage: View {
     let kind: DeviceKind
     @ObservedObject var store: SettingsStore
@@ -531,14 +531,10 @@ struct DeviceSettingsPage: View {
             if kind == .istPro { IstProResolutionSection(store: store, actions: actions) }
             else if !kind.isLogitech, kind.isBuiltIn { ElecomResolutionNote(kind: kind) }
 
-            if kind.hasScrollWheel || kind.isTrackball {
-                NativeFormIsland {
-                    if kind.hasScrollWheel { ScrollDirectionSection(kind: kind, store: store) }
-                    if kind.hasScrollWheel { SmoothScrollSection(kind: kind, store: store) }
-                    if kind.hasScrollWheel { InertiaScrollSection(kind: kind, store: store) }
-                    if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
-                }
-            }
+            if kind.hasScrollWheel { ScrollDirectionSection(kind: kind, store: store) }
+            if kind.hasScrollWheel { SmoothScrollSection(kind: kind, store: store) }
+            if kind.hasScrollWheel { InertiaScrollSection(kind: kind, store: store) }
+            if kind.isTrackball { ScrollModeSection(kind: kind, store: store) }
         }
     }
 }
@@ -712,52 +708,61 @@ struct SmoothScrollSection: View {
         Binding(get: { current[keyPath: keyPath] }, set: { new in update { $0[keyPath: keyPath] = new } })
     }
 
+    /// The Advanced items (Tag scrolls like a trackpad) are folded away until asked for, as the native disclosure was.
+    @State private var advanced = false
+
     var body: some View {
-        Section {
-            Toggle("Smooth scrolling", isOn: binding(\.enabled))
-                .searchAnchor("wheel.smooth")
+        MaterialSettingsSection("Smooth scrolling", footer: "Turns each click of the wheel into a smooth glide, so any mouse can feel like an MX Master in free spin. Leave it off for a mouse that already scrolls smoothly. It only touches a plain wheel: trackpads, Magic Mouse, and scrolling with Shift, Control, Option or Command held are left alone.") {
+            MaterialSwitchItem("Smooth scrolling", supporting: "Each click of the wheel glides out.", isOn: binding(\.enabled), anchor: "wheel.smooth")
             if current.enabled {
-                SliderRow(title: "Glide", value: binding(\.smoothness), range: 0...1, step: 0.05, format: "%.2f",
-                          help: "Left is quick and snappy; right keeps gliding after the click, like a free-spinning wheel.")
-                SliderRow(title: "Distance per click", value: binding(\.distance), range: SmoothScrollSettings.distanceRange, step: 0.1, format: "%.1fx",
-                          help: "1.0x is about 60 pixels a click.")
-                SliderRow(title: "Acceleration", value: binding(\.acceleration), range: 0...1, step: 0.05, format: "%.2f",
-                          help: "How much further a fast spin of the wheel travels.")
-                DisclosureGroup("Advanced") {
-                    Toggle("Tag scrolls like a trackpad", isOn: binding(\.usePhases))
-                    Text("Lets Safari and other apps rubber-band at the ends. Some web pages (Chrome on Threads and Google Photos) react badly to it, so it is off unless you want it.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialSliderItem(title: "Glide", value: binding(\.smoothness), range: 0...1, step: 0.05, format: "%.2f",
+                                   help: "Left is quick and snappy; right keeps gliding after the click, like a free-spinning wheel.")
+                MaterialSliderItem(title: "Distance per click", value: binding(\.distance), range: SmoothScrollSettings.distanceRange, step: 0.1, format: "%.1fx",
+                                   help: "1.0x is about 60 pixels a click.")
+                MaterialSliderItem(title: "Acceleration", value: binding(\.acceleration), range: 0...1, step: 0.05, format: "%.2f",
+                                   help: "How much further a fast spin of the wheel travels.")
+                MaterialDisclosureItem(title: "Advanced", isExpanded: $advanced)
+                if advanced {
+                    MaterialSwitchItem("Tag scrolls like a trackpad",
+                                       supporting: "Lets Safari and other apps rubber-band at the ends. Some web pages (Chrome on Threads and Google Photos) react badly to it, so it is off unless you want it.",
+                                       isOn: binding(\.usePhases))
                 }
-                SmoothScrollTryArea()
+                MaterialListBlock { SmoothScrollTryArea() }
             }
-        } header: {
-            Text("Smooth scrolling")
-        } footer: {
-            Text("Turns each click of the wheel into a smooth glide, so any mouse can feel like an MX Master in free spin. Leave it off for a mouse that already scrolls smoothly. It only touches a plain wheel: trackpads, Magic Mouse, and scrolling with Shift, Control, Option or Command held are left alone.")
         }
     }
 }
 
-/// A short list to scroll with the mouse being set up, so the settings can be felt as they are changed.
+/// A short list to scroll with the mouse being set up, so the settings can be felt as they are changed: the lowest container, every other line on the high
+/// one (PointerMaterialMetrics), inside the item it sits in.
 struct SmoothScrollTryArea: View {
+    @PerchTypeface private var interfaceFont
+    @Environment(\.material) private var material
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Try it: scroll here with this mouse").perchFont(.caption).foregroundStyle(.perchSecondary)
+        let shape = RoundedRectangle(cornerRadius: PointerMaterialMetrics.tryAreaCorner.radius(forHeight: 150), style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Try it: scroll here with this mouse", systemImage: "scroll")
+                .font(interfaceFont.materialFont(.labelLarge))
+                .foregroundStyle(material.color(.onSurfaceVariant))
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(1...60, id: \.self) { i in
                         HStack {
-                            Text("Line \(i)")
+                            Text("Line \(i)").foregroundStyle(material.color(.onSurface))
                             Spacer()
-                            Text(String(repeating: "\u{2022}", count: i % 7 + 1)).foregroundStyle(.perchTertiary)
+                            Text(String(repeating: "\u{2022}", count: i % 7 + 1)).foregroundStyle(material.color(.onSurfaceVariant))
                         }
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(i % 2 == 0 ? Color.clear : Color.primary.opacity(0.04))
+                        .font(interfaceFont.materialFont(.bodyMedium))
+                        .padding(.horizontal, 14).padding(.vertical, 7)
+                        .background(material.color(i % 2 == 0 ? PointerMaterialMetrics.tryArea : PointerMaterialMetrics.tryAreaStripe))
                     }
                 }
             }
             .frame(height: 150)
-            .perchCardSurface(radius: 10)
+            .background(shape.fill(material.color(PointerMaterialMetrics.tryArea)))
+            .clipShape(shape)
+            .accessibilityLabel("A list to scroll, to try the settings")
         }
     }
 }
@@ -794,19 +799,10 @@ struct ScrollDirectionSection: View {
     }
 
     var body: some View {
-        Section {
-            Picker("Wheel direction", selection: preference) {
-                Text("Follow macOS").tag(ScrollDirectionPreference.followSystem)
-                Text("Natural").tag(ScrollDirectionPreference.natural)
-                Text("Traditional").tag(ScrollDirectionPreference.traditional)
-            }
-            .pickerStyle(.segmented)
-            .searchAnchor("wheel.direction")
-            Text(meaning).perchFont(.caption).foregroundStyle(.perchSecondary)
-        } header: {
-            Text("Scroll direction")
-        } footer: {
-            Text(macOSNote)
+        MaterialSettingsSection("Scroll direction", footer: macOSNote) {
+            MaterialChoiceItem(title: "Wheel direction",
+                               choices: [(ScrollDirectionPreference.followSystem, "Follow macOS"), (.natural, "Natural"), (.traditional, "Traditional")],
+                               selection: preference, note: meaning, anchor: "wheel.direction")
         }
     }
 

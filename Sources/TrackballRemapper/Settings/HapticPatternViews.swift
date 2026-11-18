@@ -17,17 +17,20 @@ extension EnvironmentValues {
 
 // MARK: - The graphic
 
-/// A schematic of one pattern: bursts of vibration along a time line, in the style of an audio
-/// waveform. Taller means stronger. `progress` (0...1) sweeps a playhead across it while it plays.
+/// A schematic of one pattern: bursts of vibration along a time line, in the style of an audio waveform. Taller means stronger. `progress` (0...1) sweeps a
+/// playhead across it while it plays; what is still to play is drawn thinner (and, on a card at rest, in the outline colour). Colours are roles
+/// (`PointerMaterialMetrics`): the chosen card draws it in its own content colour.
 struct HapticWaveformView: View {
     let pattern: HapticPattern
     var progress: Double?
+    var selected = false
 
     private static let barWidth: CGFloat = 2
     private static let barGap: CGFloat = 1.5
 
     var body: some View {
         Canvas { context, size in
+            let scheme = context.environment.material
             let mid = size.height / 2
             let step = Self.barWidth + Self.barGap
             let bars = max(1, Int(size.width / step))
@@ -35,7 +38,7 @@ struct HapticWaveformView: View {
             // The time line.
             var line = Path()
             line.move(to: CGPoint(x: 0, y: mid)); line.addLine(to: CGPoint(x: size.width, y: mid))
-            context.stroke(line, with: .color(.secondary.opacity(0.25)), lineWidth: 0.5)
+            context.stroke(line, with: .color(scheme.color(PointerMaterialMetrics.waveformTimeline)), lineWidth: 1)
 
             for i in 0..<bars {
                 let t = (Double(i) + 0.5) / Double(bars)
@@ -48,15 +51,15 @@ struct HapticWaveformView: View {
                 var bar = Path()
                 bar.move(to: CGPoint(x: x, y: mid - half)); bar.addLine(to: CGPoint(x: x, y: mid + half))
                 let played = progress.map { t <= $0 } ?? true
-                context.stroke(bar, with: .color(played ? context.environment.material.color(PerchRoles.accent) : Color.secondary.opacity(0.45)),
-                               style: StrokeStyle(lineWidth: Self.barWidth, lineCap: .round))
+                let role = played ? PointerMaterialMetrics.waveformPlayed(selected: selected) : PointerMaterialMetrics.waveformPending(selected: selected)
+                context.stroke(bar, with: .color(scheme.color(role)), style: StrokeStyle(lineWidth: played ? Self.barWidth : 1, lineCap: .round))
             }
 
             if let progress {
                 var head = Path()
                 let x = size.width * min(max(progress, 0), 1)
                 head.move(to: CGPoint(x: x, y: 0)); head.addLine(to: CGPoint(x: x, y: size.height))
-                context.stroke(head, with: .color(.primary.opacity(0.5)), lineWidth: 1)
+                context.stroke(head, with: .color(scheme.color(PointerMaterialMetrics.hapticCardText(selected: selected))), lineWidth: 1.5)
             }
         }
         .accessibilityHidden(true)
@@ -82,110 +85,194 @@ struct HapticWaveformView: View {
 
 // MARK: - The picker grid
 
-/// Every pattern, grouped by purpose, as a grid of cards. Clicking a card selects it and plays it.
+/// Every pattern, grouped by purpose, as a grid of cards. The grid is ONE Tab stop (roving focus, as the navigation is): Tab lands on the chosen
+/// pattern (or the first), the arrows move the focus through the grid without choosing (Up and Down keep the column, `HapticGridNavigation`), Space or
+/// Return chooses the focused card and plays it, a click chooses and plays. VoiceOver: a group named Haptic patterns of buttons, the chosen one selected.
 struct HapticPatternGrid: View {
     var selection: Int?
     var onPick: (Int) -> Void
 
-    private let columns = [GridItem(.adaptive(minimum: 128, maximum: 180), spacing: 10)]
+    private static let minimum: CGFloat = 128
+    private static let spacing: CGFloat = 10
+    private let columns = [GridItem(.adaptive(minimum: HapticPatternGrid.minimum, maximum: 180), spacing: HapticPatternGrid.spacing)]
+
+    /// Every pattern in the order the grid shows them, and the group sizes, for the arrows.
+    private static let groups: [[HapticPattern]] = HapticPattern.Category.allCases.map { HapticPattern.patterns(in: $0) }
+    private static let order: [HapticPattern] = groups.flatMap { $0 }
+
+    @FocusState private var focused: Int?
+    /// The card that holds the grid's Tab stop: the last one the focus was on, else the chosen one, else the first.
+    @State private var roving: Int?
+    @State private var width: CGFloat = 460
+    @PerchTypeface private var interfaceFont
+
+    private var tabStop: Int { roving ?? selection ?? Self.order.first?.id ?? 0 }
+
+    private func step(_ move: HapticGridNavigation.Move) -> SwiftUI.KeyPress.Result {
+        let from = Self.order.firstIndex { $0.id == (focused ?? tabStop) } ?? 0
+        let cols = HapticGridNavigation.columns(width: width, minimum: Self.minimum, spacing: Self.spacing)
+        let to = HapticGridNavigation.move(move, from: from, groups: Self.groups.map(\.count), columns: cols)
+        let id = Self.order[to].id
+        roving = id
+        DispatchQueue.main.async { focused = id }
+        return .handled
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             ForEach(HapticPattern.Category.allCases, id: \.self) { category in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(category.title).perchFont(.subheadline, .semibold).foregroundStyle(.perchSecondary)
-                    LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(category.title)
+                        .font(interfaceFont.materialFont(.titleSmall))
+                        .foregroundStyle(.material(.onSurfaceVariant))
+                        .accessibilityAddTraits(.isHeader)
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: Self.spacing) {
                         ForEach(HapticPattern.patterns(in: category)) { pattern in
-                            HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id) { onPick(pattern.id) }
+                            HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id, isFocused: focused == pattern.id) {
+                                roving = pattern.id
+                                onPick(pattern.id)
+                            }
+                            .focusable(pattern.id == tabStop)
+                            .focused($focused, equals: pattern.id)
+                            .focusEffectDisabled()
+                            .onKeyPress(keys: [.space, .return]) { _ in roving = pattern.id; onPick(pattern.id); return .handled }
                         }
                     }
                 }
             }
         }
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end]) { press in
+            switch press.key {
+            case .leftArrow: return step(.left)
+            case .rightArrow: return step(.right)
+            case .upArrow: return step(.up)
+            case .downArrow: return step(.down)
+            case .home: return step(.home)
+            default: return step(.end)
+            }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Haptic patterns")
     }
 }
 
+/// One pattern: its waveform, name and number on a card. At rest the high container; chosen, the selected state (secondary container, larger corners).
+/// Hover and press wash it; the grid's focus draws the ring. Choosing it sweeps a playhead across the waveform while the pattern plays (still drawn with
+/// Reduce Motion, which only drops the corner morph and the press bounce).
 private struct HapticPatternCard: View {
     let pattern: HapticPattern
     let isSelected: Bool
+    let isFocused: Bool
     let action: () -> Void
 
     @State private var playStart: Date?
     private static let duration = 1.4
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
 
     var body: some View {
         Button {
             playStart = Date()
             action()
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                TimelineView(.animation(paused: playStart == nil)) { timeline in
-                    HapticWaveformView(pattern: pattern,
-                                       progress: playStart.map { min(1, timeline.date.timeIntervalSince($0) / Self.duration) })
-                }
-                .frame(height: 34)
-                HStack(spacing: 4) {
-                    Text(pattern.title).perchFont(.callout).lineLimit(1)
-                    Spacer(minLength: 0)
-                    Text("\(pattern.id)").perchFont(.caption).monospacedDigit().foregroundStyle(.perchTertiary)
-                }
+        } label: { Color.clear.frame(height: 72) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in visual(state) })
+            .focusable(false)
+            .help("\(pattern.suits)\n(Logitech's name: \(pattern.logiName))")
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(pattern.title), pattern \(pattern.id)")
+            .accessibilityHint(pattern.suits)
+            .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .task(id: playStart) {
+                guard playStart != nil else { return }
+                try? await Task.sleep(for: .seconds(Self.duration + 0.1))
+                playStart = nil
             }
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.quaternary.opacity(isSelected ? 0.9 : 0.4), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(isSelected ? Color.material(PerchRoles.accent) : .clear, lineWidth: 1.5)
+    }
+
+    private func visual(_ state: MaterialControlState) -> some View {
+        let corner = (isSelected ? PointerMaterialMetrics.hapticCardSelectedCorner : PointerMaterialMetrics.hapticCardCorner).radius(forHeight: 72)
+        let shape = RoundedRectangle(cornerRadius: state.pressed && !reduceMotion ? corner * 0.6 : corner, style: .continuous)
+        let focused = isFocused || state.focused
+        return VStack(alignment: .leading, spacing: 6) {
+            TimelineView(.animation(paused: playStart == nil)) { timeline in
+                HapticWaveformView(pattern: pattern, progress: playStart.map { min(1, timeline.date.timeIntervalSince($0) / Self.duration) }, selected: isSelected)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(height: 30)
+            HStack(spacing: 4) {
+                if isSelected { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)) }
+                Text(pattern.title).font(interfaceFont.materialFont(.labelLarge)).lineLimit(1)
+                Spacer(minLength: 0)
+                Text("\(pattern.id)").font(interfaceFont.materialFont(.labelSmall)).monospacedDigit()
+                    .foregroundStyle(material.color(PointerMaterialMetrics.hapticCardQuiet(selected: isSelected)))
+            }
+            .foregroundStyle(material.color(PointerMaterialMetrics.hapticCardText(selected: isSelected)))
         }
-        .perchPress(radius: 10)
-        .help("\(pattern.suits)\n(Logitech's name: \(pattern.logiName))")
-        .accessibilityLabel("\(pattern.title), pattern \(pattern.id)")
-        .accessibilityHint(pattern.suits)
-        .task(id: playStart) {
-            guard playStart != nil else { return }
-            try? await Task.sleep(for: .seconds(Self.duration + 0.1))
-            playStart = nil
-        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(shape.fill(material.color(isSelected ? PointerMaterialMetrics.hapticCardSelected : PointerMaterialMetrics.hapticCard)))
+        .overlay { shape.fill(material.color(isSelected ? .onSecondaryContainer : .onSurface)).opacity(MaterialStateLayer.opacity(hovered: state.hovered, focused: focused, pressed: state.pressed)).allowsHitTesting(false) }
+        .overlay { if focused { MaterialFocusRing(shape: RoundedRectangle(cornerRadius: corner + MaterialControlMetrics.ringPad, style: .continuous)) } }
+        .contentShape(shape)
+        .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: isSelected)
+        .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: state.pressed)
     }
 }
 
 // MARK: - The choice inside a button's action
 
-/// The pattern chosen for a Haptic pulse action: its graphic and name, opening the full grid.
+/// The pattern chosen for a Haptic pulse action: its graphic and name in a Material field-like button, opening the full grid in a popover on the
+/// Material surface. Choosing a card there sets it and plays it on the connected haptic device.
 struct HapticPatternChooser: View {
     @Binding var waveform: Int
     @Environment(\.playHaptic) private var playHaptic
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
     @State private var showing = false
 
     private var pattern: HapticPattern? { HapticPattern.named(waveform) }
 
     var body: some View {
-        Button { showing.toggle() } label: {
-            HStack(spacing: 10) {
+        Button { showing.toggle() } label: { Color.clear.frame(height: 56) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in visual(state) })
+            .materialKeyboardActivation(action: { showing.toggle() })
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("Pattern")
+            .accessibilityValue(pattern.map { "\($0.title). \($0.suits)" } ?? "Pattern \(waveform)")
+            .accessibilityHint("Opens the patterns")
+            .accessibilityAddTraits(.isButton)
+            .popover(isPresented: $showing, arrowEdge: .bottom) {
+                ScrollView {
+                    HapticPatternGrid(selection: waveform) { id in
+                        waveform = id
+                        playHaptic(id)
+                    }
+                    .padding(16)
+                }
+                .frame(width: 480, height: 440)
+                .background(material.color(.surfaceContainer))
+            }
+    }
+
+    private func visual(_ state: MaterialControlState) -> some View {
+        let shape = RoundedRectangle(cornerRadius: MaterialCorner.large.radius(forHeight: 56), style: .continuous)
+        return HStack(spacing: 12) {
+            if let pattern { HapticWaveformView(pattern: pattern).frame(width: 64, height: 26) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text(pattern?.title ?? "Pattern \(waveform)").font(interfaceFont.materialFont(.bodyLarge)).foregroundStyle(material.color(.onSurface))
                 if let pattern {
-                    HapticWaveformView(pattern: pattern).frame(width: 64, height: 24)
+                    Text(pattern.suits).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)).lineLimit(2)
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(pattern?.title ?? "Pattern \(waveform)")
-                    if let pattern { Text(pattern.suits).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(2) }
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.up.chevron.down").perchFont(.caption).foregroundStyle(.perchSecondary)
             }
-            .contentShape(Rectangle())
+            Spacer(minLength: 0)
+            Image(systemName: "chevron.up.chevron.down").font(.system(size: 12, weight: .semibold)).foregroundStyle(material.color(.onSurfaceVariant))
         }
-        .perchPress(radius: 10)
-        .popover(isPresented: $showing, arrowEdge: .bottom) {
-            ScrollView {
-                HapticPatternGrid(selection: waveform) { id in
-                    waveform = id
-                    playHaptic(id)
-                }
-                .padding(14)
-            }
-            .frame(width: 460, height: 420)
-        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .background(shape.fill(material.color(.surfaceContainerHighest)))
+        .overlay { shape.fill(material.color(.onSurface)).opacity(state.layerOpacity).allowsHitTesting(false) }
+        .overlay { if state.focused { MaterialFocusRing(shape: RoundedRectangle(cornerRadius: MaterialCorner.large.radius(forHeight: 56) + MaterialControlMetrics.ringPad, style: .continuous)) } }
+        .contentShape(shape)
     }
 }

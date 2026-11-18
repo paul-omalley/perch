@@ -31,41 +31,27 @@ struct InertiaScrollSection: View {
     }
 
     var body: some View {
-        Section {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Inertia scrolling").perchFont(.headline)
-                    Text("A hard spin keeps the page gliding.").perchFont(.callout).foregroundStyle(.perchSecondary)
-                }
-                Spacer(minLength: 8)
-                Toggle("Inertia scrolling", isOn: binding(\.scroll.enabled)).labelsHidden().toggleStyle(.switch)
-            }
-            .searchAnchor("momentum.scroll")
+        MaterialSettingsSection("Inertia scrolling", footer: "Inertia scrolling also smooths \(wheelOwner) wheel: it replaces the usual line-by-line scrolling on \(kind == nil ? "those mice" : "this mouse") with smooth pixel scrolling, and a hard spin keeps the page gliding. A mouse that already free-spins in hardware (an MX Master in free spin) is best left off. Slow, single clicks feel the same as Smooth scrolling. With Inertia scrolling on, Smooth scrolling's Distance per click, Acceleration and Tag scrolls still set how far a spin travels, and its Glide shapes slow clicks.") {
+            MaterialSwitchItem("Inertia scrolling", supporting: "A hard spin keeps the page gliding.", isOn: binding(\.scroll.enabled), anchor: "momentum.scroll")
             if kind == nil {
                 // The one switch that carries these settings over to the trackpad. Coast stays the trackpad's own, and the trackpad's
                 // own values are kept (just not used) while this is on.
-                VStack(alignment: .leading, spacing: 4) {
-                    Toggle("Also use these on the trackpad", isOn: onTrackpad)
-                    Text("The trackpad's Inertia scrolling then uses these settings. Coast stays separate. Turn it off to give the trackpad its own settings.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
-                }
+                MaterialSwitchItem("Also use these on the trackpad",
+                                   supporting: "The trackpad's Inertia scrolling then uses these settings. Coast stays separate. Turn it off to give the trackpad its own settings.",
+                                   isOn: onTrackpad)
             }
             if enabled {
                 MomentumTuningControls(tuning: binding(\.scroll.tuning), sensitivityTitle: "Spin sensitivity",
                                        sensitivityHelp: "How fast the wheel has to spin before the page keeps gliding on its own. Left needs a hard spin before the page keeps gliding, right starts from a gentle one.")
-                Toggle("Stop on click", isOn: binding(\.scroll.stopOnClick))
-                Text("Rolling the wheel (or moving the ball, on a trackball) always stops a glide. This also stops it when you click.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialSwitchItem("Stop on click", supporting: "Rolling the wheel (or moving the ball, on a trackball) always stops a glide. This also stops it when you click.",
+                                   isOn: binding(\.scroll.stopOnClick))
                 if hasScrollMode {
-                    Toggle("Keep gliding when the ball stops", isOn: binding(\.scroll.keepGlidingAfterBallRelease))
-                    Text("In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it.")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
+                    MaterialSwitchItem("Keep gliding when the ball stops", supporting: "In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it.",
+                                       isOn: binding(\.scroll.keepGlidingAfterBallRelease))
                 }
                 MomentumAppListEditor(title: "Don't glide in these apps", apps: binding(\.disabledApps))
-                SmoothScrollTryArea()
+                MaterialListBlock { SmoothScrollTryArea() }
             }
-        } footer: {
-            Text("Inertia scrolling also smooths \(wheelOwner) wheel: it replaces the usual line-by-line scrolling on \(kind == nil ? "those mice" : "this mouse") with smooth pixel scrolling, and a hard spin keeps the page gliding. A mouse that already free-spins in hardware (an MX Master in free spin) is best left off. Slow, single clicks feel the same as Smooth scrolling. With Inertia scrolling on, Smooth scrolling's Distance per click, Acceleration and Tag scrolls still set how far a spin travels, and its Glide shapes slow clicks.")
         }
     }
 }
