@@ -704,6 +704,10 @@ Running a workspace goes item by item off the main thread: open an app that is c
 
 Key caps on screen (Retro, Flat or Glass; all keys or only shortcuts; any or every screen) and Klack-style keyboard sounds (several packs, each key always sounds the same, stereo spread, key-up sounds, volume). A listen-only event tap: nothing typed is kept, and nothing is shown or heard while a password field has the keyboard. The sound packs are decoded from an installed Klack by `scripts/import-klack-sounds.py` and stay in the private repository. Turning Keystrokes on brings key caps and sounds back if both had been switched off on their own (if only one is on, the other stays off). **Typewriter bell on Return** (off by default, Klack's "ding on return key"): Return and Enter ring a typewriter bell instead of the usual key sound; the recordings are `ding-down.wav` and `ding-up.wav` in `Resources/KeyboardSounds`, shared by every pack. Settings: Home, Presenting, Keystrokes.
 
+## Audio
+
+The menu bar has Output Device and Input Device submenus to switch the default speaker and microphone, a Mute line per device that Perch keeps muted (for example the MacBook speakers after you unplug your headphones), and an Audio page under Presenting to hide devices and forget remembered ones; see `docs/audio.md` (built and unit-tested, not yet tried on real hardware).
+
 ## Presenting tools
 
 Each has a Home tile, a settings page, a menu bar item and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`; Always On Top has `toggleAlwaysOnTop`). None is saved as on: Perch never starts with the Mac held awake or the desktop hidden.

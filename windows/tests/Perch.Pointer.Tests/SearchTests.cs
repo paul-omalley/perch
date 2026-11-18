@@ -167,7 +167,10 @@ public class SearchTests
         Assert.Equal(ours.Except(macSettings).OrderBy(x => x), SearchCatalog.WindowsOnlySettings.Keys.OrderBy(x => x));
         Assert.All(SearchCatalog.WindowsOnlySettings, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), kv.Key + " has no reason"));
         Assert.Equal(macSettings.Except(ours).OrderBy(x => x), SearchCatalog.MacOnlySettings.Keys.OrderBy(x => x));
-        Assert.Equal(macPages.OrderBy(x => x), SearchCatalog.Pages.Select(p => p.Id["page:".Length..]).OrderBy(x => x));
+        // The Mac's pages are ours plus exactly the documented Mac-only ones.
+        Assert.Equal(macPages.OrderBy(x => x), SearchCatalog.Pages.Select(p => p.Id["page:".Length..]).Concat(SearchCatalog.MacOnlyPages.Keys).OrderBy(x => x));
+        Assert.All(SearchCatalog.MacOnlyPages, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), kv.Key + " has no reason"));
+        Assert.All(SearchCatalog.MacOnlySettings, kv => Assert.False(string.IsNullOrWhiteSpace(kv.Value), kv.Key + " has no reason"));
         // Titles are the Mac's too, except where the Mac's says Mac.
         foreach (var page in SearchCatalog.Pages)
             Assert.Contains($"\"{page.Title}\"", swift);

@@ -1037,6 +1037,59 @@ final class SelfTest {
     }
 }
 
+// MARK: Audio (read-only)
+
+extension SelfTest {
+    /// `--selftest-audio`: what the CoreAudio layer sees, with a few sanity checks. Strictly read-only: it lists devices, the two
+    /// defaults and each level, and never calls `setDefault`, `setMuted` or `setVolume`. It runs on its own, not as part of `--selftest`,
+    /// because the full self-test fires real media keys. The output names local hardware, so it stays out of commits.
+    static func audioReport() -> String {
+        let hardware = CoreAudioHardware()
+        var lines: [String] = []
+        var failures = 0
+        func check(_ name: String, _ ok: Bool) {
+            if !ok { failures += 1 }
+            lines.append("\(ok ? "PASS" : "FAIL")  \(name)")
+        }
+        func describe(_ m: MuteControl) -> String {
+            switch m { case .mute: "mute"; case .volumeOnly: "volume only"; case .none: "none" }
+        }
+        func describe(_ l: AudioLevel) -> String {
+            let muted = l.muted.map { $0 ? "muted" : "not muted" } ?? "mute unknown"
+            let volume = l.volume.map { String(format: "volume %.2f", $0) } ?? "volume unknown"
+            return "\(muted), \(volume)"
+        }
+
+        let devices = hardware.devices()
+        let defaultOutput = hardware.defaultUID(.output), defaultInput = hardware.defaultUID(.input)
+        lines.append("Devices: \(devices.count)")
+        for d in devices {
+            let scopes = [d.hasOutput ? "output" : nil, d.hasInput ? "input" : nil].compactMap { $0 }.joined(separator: " + ")
+            lines.append("- \(d.name)  [\(d.uid)]  \(scopes)")
+            for scope in [AudioScope.output, .input] where d.has(scope) {
+                let level = hardware.level(AudioKey(uid: d.uid, scope: scope))
+                lines.append("    \(scope.rawValue): control \(describe(d.muteControl(for: scope))); \(describe(level))")
+            }
+        }
+        func named(_ uid: String?) -> String {
+            guard let uid else { return "none" }
+            return devices.first { $0.uid == uid }.map { "\($0.name) [\(uid)]" } ?? "[\(uid)] (not listed)"
+        }
+        lines.append("Default output: \(named(defaultOutput))")
+        lines.append("Default input: \(named(defaultInput))")
+
+        check("every device has a UID", devices.allSatisfy { !$0.uid.isEmpty })
+        check("UIDs are unique", Set(devices.map(\.uid)).count == devices.count)
+        check("every device has an output or an input", devices.allSatisfy { $0.hasOutput || $0.hasInput })
+        check("a scope a device lacks has no mute control",
+              devices.allSatisfy { ($0.hasOutput || $0.outputMute == .none) && ($0.hasInput || $0.inputMute == .none) })
+        check("the default output is a listed output", defaultOutput.map { u in devices.contains { $0.uid == u && $0.hasOutput } } ?? true)
+        check("the default input is a listed input", defaultInput.map { u in devices.contains { $0.uid == u && $0.hasInput } } ?? true)
+        lines.append("\n\(failures == 0 ? "All checks passed" : "\(failures) checks failed"). Nothing was written.")
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
+
 /// Takes the self-test's synthetic clicks and keys so nothing else receives them, and
 /// swallows them quietly (no error beep).
 private final class AbsorbingWindow: NSWindow {

@@ -216,6 +216,17 @@ public static class SearchCatalog
         ["settings.colour"] = "The Material colour theme is the Mac's; Windows keeps its own look",
         ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",
+        ["momentum.scroll"] = "Inertia scrolling is Mac only for now",
+        ["momentum.cursor"] = "Cursor coast is Mac only for now",
+        ["audio.enabled"] = "Audio switching is Mac only for now",
+        ["audio.keepMuted"] = "Audio switching is Mac only for now",
+        ["audio.show"] = "Audio switching is Mac only for now",
+    };
+
+    /// <summary>The Mac pages Windows does not have, with why (a test holds this list to the Mac's page ids).</summary>
+    public static readonly IReadOnlyDictionary<string, string> MacOnlyPages = new Dictionary<string, string>
+    {
+        ["audio"] = "Audio switching is Mac only for now",
     };
 
     /// <summary>The settings entries only Windows has (the Mac has no row for them), with why. A test holds this list to the Mac's ids the other way round.</summary>

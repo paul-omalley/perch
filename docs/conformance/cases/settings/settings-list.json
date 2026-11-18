@@ -246,7 +246,7 @@
       "name": "paging",
       "request": {
         "method": "GET",
-        "path": "/v2/settings?limit=3"
+        "path": "/v2/settings?prefix=computer.appearance&limit=3"
       },
       "expect": {
         "status": 200,
@@ -273,7 +273,7 @@
       "name": "the next page",
       "request": {
         "method": "GET",
-        "path": "/v2/settings?limit=2&cursor=3"
+        "path": "/v2/settings?prefix=computer.appearance&limit=2&cursor=3"
       },
       "expect": {
         "status": 200,

@@ -96,7 +96,7 @@ final class SettingsRegistryTests: XCTestCase {
     static let modelSections: [(String, Any)] = [
         ("gate", GateConfig()), ("pointerSpeed", PointerSpeedSettings()), ("scroll", ScrollSettings()), ("effects", EffectSettings()), ("ring", RingSettings()),
         ("sharedWheel", SharedWheelSettings()), ("keystrokes", KeystrokeSettings()), ("keepAwake", KeepAwakeSettings()), ("desktop", DesktopSettings()),
-        ("mirror", MirrorSettings()), ("pointerTools", PointerToolsSettings()), ("windowTools", WindowToolsSettings()), ("zoomTools", ZoomToolsSettings()),
+        ("mirror", MirrorSettings()), ("audio", AudioSettings()), ("pointerTools", PointerToolsSettings()), ("windowTools", WindowToolsSettings()), ("zoomTools", ZoomToolsSettings()),
         ("home", HomeSettings()), ("device", DeviceSettings()),
     ]
     static let nested: [String: Any] = ["sharedWheel.smoothScroll": SmoothScrollSettings(), "device.smoothScroll": SmoothScrollSettings(), "device.trackpad": TrackpadGestureSettings(),
@@ -137,7 +137,7 @@ final class SettingsRegistryTests: XCTestCase {
         case "gate": base = json(GateConfig()); case "pointerSpeed": base = json(PointerSpeedSettings()); case "scroll": base = json(ScrollSettings())
         case "effects": base = json(EffectSettings()); case "ring": base = json(RingSettings()); case "sharedWheel": base = json(SharedWheelSettings())
         case "keystrokes": base = json(KeystrokeSettings()); case "keepAwake": base = json(KeepAwakeSettings()); case "desktop": base = json(DesktopSettings())
-        case "mirror": base = json(MirrorSettings()); case "pointerTools": base = json(PointerToolsSettings()); case "windowTools": base = json(WindowToolsSettings())
+        case "mirror": base = json(MirrorSettings()); case "audio": base = json(AudioSettings()); case "pointerTools": base = json(PointerToolsSettings()); case "windowTools": base = json(WindowToolsSettings())
         case "zoomTools": base = json(ZoomToolsSettings()); case "device": base = json(DeviceSettings()); default: return d.defaultValue
         }
         var cur: JSONValue? = base

@@ -79,4 +79,22 @@ final class SettingsModuleTests: XCTestCase {
             XCTAssertEqual(rig.request("GET", "/v2/settings/\(s.key)").json?["data"]?["key"]?.asString, d.key)
         }
     }
+
+    func testAudioKeysAreReadableAndWritableThroughTheSettingsApi() throws {
+        let (rig, _) = rig()
+        for key in ["audio.enabled", "audio.keepMuted", "audio.hiddenDevices", "audio.mutedOutputs", "audio.mutedInputs"] {
+            let d = try XCTUnwrap(SettingsRegistry.standard.find(key), key)
+            XCTAssertEqual(d.platforms, ["mac"], key)
+            XCTAssertEqual(d.tier, .safe, key)
+        }
+        let put = rig.request("PUT", "/v2/settings/audio.mutedOutputs", body: ["value": ["uid-1"]])
+        XCTAssertEqual(put.status, 200)
+        let got = rig.request("GET", "/v2/settings/audio.mutedOutputs")
+        XCTAssertEqual(got.status, 200)
+        XCTAssertEqual(got.json?["data"]?["value"], ["uid-1"])
+        XCTAssertEqual(rig.request("GET", "/v2/settings/audio.mutedInputs").json?["data"]?["value"], [])
+        let bad = rig.request("PUT", "/v2/settings/audio.mutedOutputs", body: ["value": "uid-1"])
+        XCTAssertTrue((400..<500).contains(bad.status), "a non-list is refused, got \(bad.status)")
+        XCTAssertEqual(rig.request("GET", "/v2/settings/audio.mutedOutputs").json?["data"]?["value"], ["uid-1"], "a refused write changes nothing")
+    }
 }

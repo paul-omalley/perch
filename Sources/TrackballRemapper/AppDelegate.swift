@@ -109,6 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
         KeystrokeService.shared.apply(config.keystrokes)
         applyPresenting(config)
+        AudioRuntime.controller = AudioController(hardware: CoreAudioHardware(), stash: UserDefaultsAudioStash(), settings: config.audio,
+                                                  settingsChanged: { [weak self] in self?.config.audio = $0 })
         GlobalHotKey.keepAwake.onPress = { KeepAwakeService.shared.toggle() }
         GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }
         GlobalHotKey.focusDim.onPress = { DesktopService.shared.toggleDim() }
@@ -1132,6 +1134,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         awakeMenu.addItem(item(KeepAwakeService.shared.isOn ? "Turn off" : "Until turned off", #selector(toggleKeepAwake)))
         awake.submenu = awakeMenu
         items.append(awake)
+        items.append(contentsOf: audioItems())
         let hide = item("Hide Desktop", #selector(toggleHideDesktop), symbol: "rectangle.dashed")
         hide.state = DesktopService.shared.desktopHidden ? .on : .off
         items.append(hide)
@@ -1142,6 +1145,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         mirror.state = MirrorService.shared.isOn ? .on : .off
         items.append(mirror)
         return items
+    }
+
+    /// The Output Device and Input Device submenus, rebuilt with the menu so the checkmarks match the system.
+    private func audioItems() -> [NSMenuItem] {
+        guard let audio = AudioRuntime.controller,
+              let parents = AudioMenu.items(model: audio.menuModel(),
+                                            onChoose: { [weak self] uid, scope in self?.flash(AudioRuntime.controller?.chooseDefault(uid: uid, scope: scope) ?? "") },
+                                            onMute: { [weak self] uid, scope, muted in self?.flash(AudioRuntime.controller?.setMuted(muted, uid: uid, scope: scope) ?? "") })
+        else { return [] }
+        return [parents.output, parents.input]
     }
 
     /// What is left: status, the slow pointer trial, effect previews, probe mode and the config and log shortcuts.
@@ -1268,6 +1281,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         PointerToolsService.shared.apply(cfg.pointerTools)
         AlwaysOnTopService.shared.apply(cfg.windowTools)
         ZoomToolsService.shared.apply(cfg.zoomTools)
+        AudioRuntime.controller?.apply(settings: cfg.audio)
     }
 
     /// Opens Settings on the Workspaces page.
