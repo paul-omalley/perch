@@ -45,9 +45,11 @@ struct MaterialDialogSpec {
 
     func dialog(onFinish: (() -> Void)? = nil, inNativeWindow: Bool, accessory: AnyView? = nil, startsOnButtons: Bool = true,
                 forcedFocus: MaterialDialogButton? = nil, takesFocus: Bool = true) -> MaterialDialog {
+        // `trapsFocus: false` always: a dialog made from a spec is in a window of its own (a native sheet or the alert panel), whose own Tab loop goes round
+        // (see `MaterialDialog.trapsFocus`). `inNativeWindow` is only about the chrome: true for a sheet (the system draws it), false for the panel (the dialog does).
         MaterialDialog(title: title, message: message, systemImage: systemImage, confirm: confirm, dismiss: dismiss, isDestructive: isDestructive,
                        onFinish: onFinish, forcedFocus: forcedFocus, takesFocus: takesFocus, accessory: accessory, inNativeWindow: inNativeWindow,
-                       startsOnButtons: startsOnButtons)
+                       startsOnButtons: startsOnButtons, trapsFocus: false)
     }
 }
 

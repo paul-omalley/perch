@@ -38,6 +38,7 @@ struct MaterialSheet<Content: View>: View {
     private enum Slot: Hashable { case startGuard, close, endGuard }
 
     @FocusState private var focus: Slot?
+    @State private var viewBox = MaterialViewBox()
     @Environment(\.material) private var material
     @PerchTypeface private var interfaceFont
     @Environment(\.colorSchemeContrast) private var contrast
@@ -85,12 +86,39 @@ struct MaterialSheet<Content: View>: View {
             let target = MaterialFocusTrap.redirect(from: slot == .startGuard ? .startGuard : .endGuard, elementCount: nil)
             if target != nil { DispatchQueue.main.async { focus = .close } }
         }
+        .background(MaterialViewReader(box: viewBox).allowsHitTesting(false))
         .onAppear {
             guard takesFocus, startsOnClose else { return }
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { if focus == nil { focus = .close } }
+            if inNativeWindow {
+                // A form that has a text field opens with the cursor in it (the key picker's search, the connection address, a name), as a native sheet does; the
+                // first version always started on Close, so typing went nowhere and Return on a form whose Save was disabled pressed Close and lost the input
+                // (review I4). A sheet with no text field (a list of choices) still starts on Close.
+                focusFirstFieldOrClose(attempt: 0)
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { if focus == nil { focus = .close } }
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title)
+    }
+
+    /// Puts the cursor in the sheet's first editable text field once SwiftUI has made it (a few tries, since the sheet's window and fields arrive a moment
+    /// after `onAppear`); with none, Close takes focus.
+    private func focusFirstFieldOrClose(attempt: Int) {
+        func firstField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.isEditable, !field.isHidden { return field }
+            for sub in view.subviews { if let found = firstField(in: sub) { return found } }
+            return nil
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + (attempt == 0 ? 0.1 : 0.06)) {
+            if let window = viewBox.window, let content = window.contentView, let field = firstField(in: content) {
+                if !(window.firstResponder is NSText) { window.makeFirstResponder(field) }
+            } else if attempt < 4 {
+                focusFirstFieldOrClose(attempt: attempt + 1)
+            } else if focus == nil {
+                focus = .close
+            }
+        }
     }
 
     /// The invisible stops that send Tab back to Close in an overlay sheet. Left out in a native window (`inNativeWindow`), where the window's own loop goes round

@@ -116,9 +116,13 @@ public enum MaterialDialogMetrics {
         min(max(content, minWidth), maxWidth, max(available - 2 * 24, min(minWidth, available)))
     }
 
-    /// Perch's own: the most height a dialog's message takes before it scrolls inside the dialog (a keyboard layout change lists every key it
-    /// touches, which is longer than a screen). 13 lines of body medium (20 points each), so a dialog stays well inside the 640 point window.
-    public static let maxMessageHeight: CGFloat = 260
+    /// Perch's own: the least height a dialog's message is allowed before it scrolls inside the dialog (13 lines of body medium, 20 points each).
+    public static let minMessageHeight: CGFloat = 260
+    /// Perch's own: the most height a dialog's message takes before it scrolls: 60 percent of the screen's usable height (never under `minMessageHeight`), so the
+    /// title and the buttons stay on the screen with it. The first version capped it at 260 for every dialog, which hid the end of the keyboard-layout question
+    /// (14 changed keys, then the warning), the one question whose whole point is that nothing is a surprise (review I3). That question is 22 lines, 440 points,
+    /// and fits a screen as short as 740 points of usable height.
+    public static func maxMessageHeight(screenHeight: CGFloat) -> CGFloat { max(minMessageHeight, (screenHeight * 0.6).rounded()) }
     /// Body medium's line height and a rough count of its characters across the widest dialog's text (560 less 2 x 24 padding is 512 points;
     /// 7 points a character). An estimate is enough here: it only decides whether the message gets a scroll view.
     private static let messageLineHeight: CGFloat = 20
@@ -130,9 +134,33 @@ public enum MaterialDialogMetrics {
             .reduce(0) { $0 + max(1, Int((Double($1.count) / Double(messageCharactersPerLine)).rounded(.up))) }
     }
 
-    /// Whether a message is long enough to need a scroll view (its estimated height passes `maxMessageHeight`).
-    public static func scrollsMessage(_ message: String) -> Bool {
-        CGFloat(estimatedMessageLines(message)) * messageLineHeight > maxMessageHeight
+    /// Whether a message is long enough to need a scroll view on a screen whose usable height is `screenHeight` (its estimated height passes the cap).
+    public static func scrollsMessage(_ message: String, screenHeight: CGFloat) -> Bool {
+        CGFloat(estimatedMessageLines(message)) * messageLineHeight > maxMessageHeight(screenHeight: screenHeight)
+    }
+}
+
+/// Where the keyboard moves a dialog's scrolling message (a long message is a Tab stop and answers these keys itself).
+public enum MaterialDialogScroll {
+    public enum Key: Hashable, Sendable { case down, up, pageDown, pageUp, home, end }
+
+    /// One line is 20 points (body medium); a page is the viewport less one line, so the line it ended on is the first of the next page.
+    public static let lineHeight: CGFloat = 20
+
+    /// The new scroll offset (top of the viewport in the content, 0 at the top) after `key`, kept inside the content.
+    public static func target(_ key: Key, offset: CGFloat, viewport: CGFloat, content: CGFloat) -> CGFloat {
+        let last = max(0, content - viewport)
+        let page = max(lineHeight, viewport - lineHeight)
+        let wanted: CGFloat
+        switch key {
+        case .down: wanted = offset + lineHeight
+        case .up: wanted = offset - lineHeight
+        case .pageDown: wanted = offset + page
+        case .pageUp: wanted = offset - page
+        case .home: wanted = 0
+        case .end: wanted = last
+        }
+        return min(max(0, wanted), last)
     }
 }
 

@@ -335,7 +335,11 @@ enum MaterialSnapshot {
             }
         }
         defer { window.contentView = nil; window.close() }
-        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return false }
+        // True 2x (retina): a bitmap twice as many pixels across as the view has points, whose own size stays in points. (`bitmapImageRepForCachingDisplay` on a window
+        // that is never on a screen gives 1x, so the pictures of Tasks 6 to 10 were 1x although the reports said 2x.)
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(host.bounds.width) * 2, pixelsHigh: Int(host.bounds.height) * 2, bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0) else { return false }
+        rep.size = host.bounds.size
         host.cacheDisplay(in: host.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { return false }
         do { try png.write(to: url); return true } catch {

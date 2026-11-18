@@ -351,4 +351,10 @@ private final class Counter: @unchecked Sendable { var n = 0 }
         #expect(M.container == .inverseSurface && M.message == .inverseOnSurface && M.action == .inversePrimary)
         #expect(M.messageRole == .bodyMedium && M.actionTextRole == .labelLarge)
     }
+
+    @Test func anActionCalledUndoIsAnUndoWhateverWayItWasOffered() {
+        #expect(SnackbarAction.isUndoTitle("Undo"))
+        #expect(SnackbarAction(title: "Undo", isUndo: true) {}.isUndo && SnackbarAction.undo {}.title == "Undo")
+        #expect(!SnackbarAction.isUndoTitle("Show") && !SnackbarAction.isUndoTitle("undo") && !SnackbarAction.isUndoTitle(nil))
+    }
 }

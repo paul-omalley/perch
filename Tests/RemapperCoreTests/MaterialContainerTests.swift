@@ -173,20 +173,40 @@ import Testing
         #expect(M.width(content: 400, available: 200) == 200, "never wider than the window")
     }
 
-    @Test func aLongDialogMessageScrollsAndAShortOneDoesNot() {
+    @Test func aDialogMessageScrollsOnlyWhenItWouldNotFitTheScreen() {
         typealias M = MaterialDialogMetrics
-        #expect(M.maxMessageHeight == 260, "13 lines of body medium")
-        #expect(!M.scrollsMessage("This replaces your button bindings and every setting with the defaults."))
-        #expect(!M.scrollsMessage(""), "no message, nothing to scroll")
+        #expect(M.minMessageHeight == 260, "13 lines of body medium")
+        #expect(M.maxMessageHeight(screenHeight: 900) == 540 && M.maxMessageHeight(screenHeight: 1200) == 720, "60 percent of the screen")
+        #expect(M.maxMessageHeight(screenHeight: 300) == 260, "never under 13 lines")
+        #expect(!M.scrollsMessage("This replaces your button bindings and every setting with the defaults.", screenHeight: 800))
+        #expect(!M.scrollsMessage("", screenHeight: 800), "no message, nothing to scroll")
         // The firmware dialog's message is the longest one written by hand: about 520 characters, 8 lines.
         let firmware = String(repeating: "Do not unplug the keyboard until it finishes. ", count: 11)
-        #expect(!M.scrollsMessage(firmware))
-        // A keyboard layout change lists one line per key (14 of them), then a note and a warning.
-        let layout = (1...14).map { "Layer 2, row \($0) column 2: Win to Opt" }.joined(separator: "\n") + "\n\u{2026}and 6 more.\n\n" + String(repeating: "The two sets differ in more than the modifier keys. ", count: 4)
-        #expect(M.estimatedMessageLines(layout) > 13)
-        #expect(M.scrollsMessage(layout))
+        #expect(!M.scrollsMessage(firmware, screenHeight: 800))
+        // The keyboard-layout question lists one line per changed key (up to 14), then a note and a long warning: 22 lines. It must NOT scroll on a 13 inch
+        // MacBook Air (about 875 points usable) or even on a 740 point one; the first version hid its end behind a 260 point cap (review I3).
+        let keyLines = (1...14).map { "Layer \($0 % 2 + 2), row \($0) column 2: \($0 % 2 == 0 ? "Win" : "Opt") to \($0 % 2 == 0 ? "\u{2325} Opt" : "Win")" }
+        let layout = "24 keys on the Windows layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.\n\n"
+            + keyLines.joined(separator: "\n") + "\n\u{2026}and 10 more.\n\nThe two sets differ in more than the modifier keys (macros, the function row and so on), and this copy replaces all of it."
+        #expect(M.estimatedMessageLines(layout) >= 20 && M.estimatedMessageLines(layout) <= 24)
+        #expect(!M.scrollsMessage(layout, screenHeight: 875) && !M.scrollsMessage(layout, screenHeight: 740))
+        // A message far past a screen still scrolls.
+        let huge = (1...80).map { "Layer 2, row \($0) column 2: Win to Opt" }.joined(separator: "\n")
+        #expect(M.scrollsMessage(huge, screenHeight: 875))
         #expect(M.estimatedMessageLines("one\ntwo\n\nthree") == 4, "a blank line is a line")
         #expect(M.estimatedMessageLines(String(repeating: "x", count: 71)) == 2, "one character past a line wraps")
+    }
+
+    @Test func theKeysMoveALongMessageByLinesAndPagesAndStayInsideIt() {
+        typealias S = MaterialDialogScroll
+        // A 1000 point message in a 400 point viewport: the last offset is 600.
+        func at(_ k: S.Key, _ offset: CGFloat) -> CGFloat { S.target(k, offset: offset, viewport: 400, content: 1000) }
+        #expect(at(.down, 0) == 20 && at(.up, 20) == 0 && at(.up, 0) == 0, "a line, never above the top")
+        #expect(at(.pageDown, 0) == 380 && at(.pageUp, 380) == 0, "a page is the viewport less a line")
+        #expect(at(.pageDown, 500) == 600 && at(.down, 600) == 600, "never past the end")
+        #expect(at(.home, 333) == 0 && at(.end, 0) == 600)
+        #expect(S.target(.end, offset: 0, viewport: 400, content: 300) == 0, "content that fits has nowhere to go")
+        #expect(S.target(.pageDown, offset: 0, viewport: 10, content: 1000) == 20, "a tiny viewport still moves a line")
     }
 
     @Test func escapeCancelsReturnPressesTheDefaultAndSpacePressesTheFocusedButton() {

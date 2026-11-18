@@ -59,6 +59,10 @@ public struct SnackbarAction: Sendable {
         self.title = title; self.isUndo = isUndo; self.handler = handler
     }
 
+    /// Whether an action called `title` is an Undo and earns the Undo tap. Decided by the title, as Perch's toast always did, so a toast offered with
+    /// `show(actionTitle: "Undo")` (a restored backup, a sync) counts the same as one offered with `offerUndo`.
+    public static func isUndoTitle(_ title: String?) -> Bool { title == "Undo" }
+
     /// An Undo action.
     public static func undo(_ handler: @escaping @Sendable () -> Void) -> SnackbarAction { SnackbarAction(title: "Undo", isUndo: true, handler: handler) }
 }

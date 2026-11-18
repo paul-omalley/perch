@@ -27,7 +27,9 @@ private struct MaterialDialogWidthLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         guard let content = subviews.first else { return .zero }
         let natural = content.sizeThatFits(.unspecified).width
-        let width = MaterialDialogMetrics.width(content: natural, available: proposal.width ?? .infinity)
+        // Never under the minimum width, whatever is proposed: a window asks for the content's MINIMUM size with a proposal of zero, and a dialog squeezed to
+        // zero wide wraps every word onto its own line (a 11 thousand point tall panel; found by the long-message check).
+        let width = max(MaterialDialogMetrics.minWidth, MaterialDialogMetrics.width(content: natural, available: proposal.width ?? .infinity))
         return CGSize(width: width, height: content.sizeThatFits(ProposedViewSize(width: width, height: nil)).height)
     }
 
@@ -38,6 +40,40 @@ private struct MaterialDialogWidthLayout: Layout {
 
 private struct MaterialDialogWidth: ViewModifier {
     func body(content: Content) -> some View { MaterialDialogWidthLayout { content } }
+}
+
+/// A message that is longer than the screen allows: a scroll view with its bar showing, a Tab stop, and the keys that move it (Up, Down, Page Up, Page Down, Home,
+/// End), written out here because a focusable SwiftUI scroll view does not scroll on its own keys (found by sending them in the check).
+private struct MaterialDialogScrollingMessage<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+    @State private var position = ScrollPosition(edge: .top)
+    @State private var metrics = (offset: CGFloat(0), viewport: CGFloat(0), content: CGFloat(0))
+
+    var body: some View {
+        ScrollView { content() }
+            .scrollPosition($position)
+            .scrollIndicators(.visible)
+            .onScrollGeometryChange(for: ScrollMetrics.self, of: { ScrollMetrics(offset: $0.contentOffset.y, viewport: $0.containerSize.height, content: $0.contentSize.height) }) { _, new in
+                metrics = (new.offset, new.viewport, new.content)
+            }
+            .focusable()
+            .onKeyPress(keys: [.downArrow, .upArrow, .pageDown, .pageUp, .home, .end], phases: .down) { press in
+                let key: MaterialDialogScroll.Key
+                switch press.key {
+                case .downArrow: key = .down
+                case .upArrow: key = .up
+                case .pageDown: key = .pageDown
+                case .pageUp: key = .pageUp
+                case .home: key = .home
+                default: key = .end
+                }
+                position.scrollTo(y: MaterialDialogScroll.target(key, offset: metrics.offset, viewport: metrics.viewport, content: metrics.content))
+                return .handled
+            }
+            .accessibilityLabel("Message")
+    }
+
+    private struct ScrollMetrics: Equatable { let offset: CGFloat, viewport: CGFloat, content: CGFloat }
 }
 
 struct MaterialDialogAction {
@@ -63,17 +99,22 @@ struct MaterialDialog: View {
     /// Something between the message and the buttons: a text field for a name or a time (`MaterialAlert`). It does not take focus here; the presenter says
     /// which control starts focused.
     var accessory: AnyView?
-    /// True when a native window (a sheet or a panel) is the dialog's container: no shape, no shadow, no Increase Contrast edge of its own.
+    /// True when a native SHEET window supplies the container: no shape, no shadow, no Increase Contrast edge of its own. (A panel that holds only the dialog,
+    /// `MaterialAlert`, draws its own shape and shadow, so it leaves this false.)
     var inNativeWindow = false
+    /// Whether the dialog keeps Tab inside itself with invisible guard stops. Right for the overlay, where a page behind shares the key loop; WRONG in a window
+    /// that holds only the dialog (a native sheet or the alert panel), where the window's own loop goes round (the text field, Cancel, confirm) and the guards
+    /// sent Tab the wrong way at the ends. Apart from `inNativeWindow` on purpose: the panel wants its own chrome and no guards.
+    var trapsFocus = true
     /// With an accessory, whether the buttons are the focus on appearing (false leaves focus on the accessory, which asked for it).
     var startsOnButtons = true
 
     init(title: String, message: String? = nil, systemImage: String? = nil, confirm: MaterialDialogAction, dismiss: MaterialDialogAction? = nil,
          isDestructive: Bool = false, onFinish: (() -> Void)? = nil, forcedFocus: MaterialDialogButton? = nil, takesFocus: Bool = true,
-         accessory: AnyView? = nil, inNativeWindow: Bool = false, startsOnButtons: Bool = true) {
+         accessory: AnyView? = nil, inNativeWindow: Bool = false, startsOnButtons: Bool = true, trapsFocus: Bool = true) {
         self.title = title; self.message = message; self.systemImage = systemImage; self.confirm = confirm; self.dismiss = dismiss
         self.isDestructive = isDestructive; self.onFinish = onFinish; self.forcedFocus = forcedFocus; self.takesFocus = takesFocus
-        self.accessory = accessory; self.inNativeWindow = inNativeWindow; self.startsOnButtons = startsOnButtons
+        self.accessory = accessory; self.inNativeWindow = inNativeWindow; self.startsOnButtons = startsOnButtons; self.trapsFocus = trapsFocus
     }
 
     private enum Slot: Hashable { case startGuard, dismiss, confirm, endGuard }
@@ -163,9 +204,12 @@ struct MaterialDialog: View {
             .foregroundStyle(material.color(MaterialDialogMetrics.message))
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-        if MaterialDialogMetrics.scrollsMessage(message) {
-            ScrollView { text }
-                .frame(height: MaterialDialogMetrics.maxMessageHeight)
+        let screenHeight = NSScreen.main?.visibleFrame.height ?? 800
+        if MaterialDialogMetrics.scrollsMessage(message, screenHeight: screenHeight) {
+            // Only a message longer than 60 percent of the screen scrolls. It then shows its scroll bar and is a Tab stop, so the keyboard can read the rest
+            // (arrow keys and Page Down scroll a focused scroll view).
+            MaterialDialogScrollingMessage { text }
+                .frame(height: MaterialDialogMetrics.maxMessageHeight(screenHeight: screenHeight))
         } else {
             text
         }
@@ -201,12 +245,12 @@ struct MaterialDialog: View {
         return buttons[index] == .confirm ? .confirm : .dismiss
     }
 
-    /// The invisible stops that keep Tab inside an overlay dialog. In a native window (`inNativeWindow`) they are left out: the window holds nothing else, so
+    /// The invisible stops that keep Tab inside an overlay dialog. In a window that holds only the dialog (`trapsFocus` false: a native sheet, the alert panel) they are left out: the window holds nothing else, so
     /// the system's own loop already goes round the buttons, and with the guards in it the loop went the wrong way round at the ends (found by pressing Tab
     /// sixteen times in a real sheet: forward from the last button landed on the start guard, which sent focus back to the last button, so Tab never
     /// reached Cancel again).
     @ViewBuilder private func guardView(_ slot: Slot) -> some View {
-        if !inNativeWindow {
+        if trapsFocus {
             Color.clear.frame(width: 1, height: 1).allowsHitTesting(false)
                 .focusable()
                 .focusEffectDisabled()

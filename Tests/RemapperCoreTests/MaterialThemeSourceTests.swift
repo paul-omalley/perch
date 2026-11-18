@@ -53,4 +53,17 @@ struct MaterialThemeSourceTests {
         }
         #expect(sites >= 4, "found \(sites) hosting sites; the settings window panes, its toolbar item, Welcome and the sheet test window have them")
     }
+
+    @Test func theUndoTapIsFiredForAnyToastWhoseActionIsCalledUndo() throws {
+        // The old toast fired Haptics.fire(.undo) whenever actionTitle == "Undo". Two callers offer their Undo through show(), not offerUndo: restoring a backup
+        // and a sync. Task 10's first version lost the tap for them (the review's I2). The rule is `SnackbarAction.isUndoTitle`, and ToastCenter must use it.
+        let toast = try #require(try appSource().first { $0.name == "Toast.swift" }?.text)
+        #expect(toast.contains("isUndo: SnackbarAction.isUndoTitle(actionTitle)"), "ToastCenter.show must decide Undo by the action's title")
+        #expect(toast.contains("if isUndo { self?.undoFeedback() }") && toast.contains("Haptics.fire(.undo)"))
+        let sources = try appSource()
+        for name in ["BackupSyncPage.swift", "SyncService.swift"] {
+            let text = try #require(sources.first { $0.name == name }?.text)
+            #expect(text.contains("actionTitle: \"Undo\""), "\(name) offers its Undo through show(actionTitle: \"Undo\"), the case the rule has to cover")
+        }
+    }
 }

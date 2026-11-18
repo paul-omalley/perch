@@ -28,7 +28,9 @@ enum MaterialDialogMigrationCheck {
         dialogWidthChecks(check: check)
         nativeDialogChecks(check: check)
         nativeSheetChecks(check: check)
+        formSheetChecks(check: check)
         alertPanelChecks(check: check)
+        longMessageChecks(check: check)
         return failures
     }
 
@@ -53,9 +55,9 @@ enum MaterialDialogMigrationCheck {
         return (window, host)
     }
 
-    private static func key(_ window: NSWindow, _ chars: String, _ code: UInt16) {
+    private static func key(_ window: NSWindow, _ chars: String, _ code: UInt16, shift: Bool = false, function: Bool = false) {
         for type in [NSEvent.EventType.keyDown, .keyUp] {
-            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: shift ? [.shift] : (function ? [.function, .numericPad] : []), timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
                                         context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) {
                 window.sendEvent(e)
             }
@@ -114,6 +116,12 @@ enum MaterialDialogMigrationCheck {
         toasts.show("Opened", actionTitle: "Show") {}
         center.performAction()
         check(taps == 1, "an action that is not an Undo gets no tap (\(taps))")
+        // The restore-a-backup and sync toasts offer their Undo through `show(actionTitle: "Undo")` (BackupSyncPage, SyncService): it is an Undo too.
+        var restored = 0
+        toasts.show("Restored", symbol: "arrow.uturn.backward.circle", actionTitle: "Undo") { restored += 1 }
+        check(center.current?.item.action?.isUndo == true && timeout(center) == 6, "show(actionTitle: \"Undo\") is an Undo of 6 s (\(timeout(center) ?? -1))")
+        center.performAction()
+        check(restored == 1 && taps == 2, "using it runs it once and gives the Undo tap (\(restored), taps \(taps))")
         now = 100
         toasts.show("Timed")
         now = 102.4; center.checkTimeouts()
@@ -204,6 +212,7 @@ enum MaterialDialogMigrationCheck {
             let nodes = tree(sheetHost)
             let name = destructive ? "destructive" : "plain"
             check(true, "\(name): a native sheet window is attached, so the parent window is modal to it")
+            check(sheet.frame.width >= 280 && sheet.frame.width <= 600 && sheet.frame.height > 100 && sheet.frame.height < 400, "\(name): the sheet window is dialog sized (\(Int(sheet.frame.width)) x \(Int(sheet.frame.height)))")
             check(nodes.contains { $0.label == "Reset all settings and buttons?" && $0.role != "AXHeading" } && nodes.contains { $0.role == "AXHeading" && $0.label == "Reset all settings and buttons?" },
                   "\(name): the dialog is a group named for its title, whose title is a heading")
             check(nodes.first { $0.label == "Reset" }?.role == NSAccessibility.Role.button.rawValue && nodes.first { $0.label == "Cancel" }?.role == NSAccessibility.Role.button.rawValue,
@@ -299,6 +308,74 @@ enum MaterialDialogMigrationCheck {
         window.contentView = nil; window.close()
     }
 
+    // MARK: A form sheet with a text field
+
+    private final class FormModel: ObservableObject { @Published var name = "" }
+
+    private struct FormHost: View {
+        @ObservedObject var state: State
+        @ObservedObject var model: FormModel
+        var body: some View {
+            VStack { MaterialButton(title: "Opener", style: .tonal) { state.opener += 1 } }
+                .frame(width: 420, height: 300)
+                .materialNativeSheet(isPresented: Binding(get: { state.open }, set: { if !$0 { state.closed += 1 }; state.open = $0 }), title: "Capture open windows") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        TextField("Name", text: $model.name).textFieldStyle(.roundedBorder)
+                        HStack {
+                            Spacer()
+                            MaterialButton(title: "Cancel", style: .text) { state.cancelled += 1; state.open = false }.keyboardShortcut(.cancelAction)
+                            MaterialButton(title: "Save workspace", style: .filled) { state.done += 1; state.open = false }
+                                .keyboardShortcut(.defaultAction).disabled(model.name.isEmpty)
+                        }
+                    }
+                    .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 420)
+                }
+        }
+    }
+
+    /// A key sent the way the app sends it: key equivalents (a default button's Return) first, then the responder chain.
+    private static func appKey(_ window: NSWindow, _ chars: String, _ code: UInt16) {
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                        context: nil, characters: chars, charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) {
+                if type == .keyDown, window.performKeyEquivalent(with: e) { RunLoop.main.run(until: Date().addingTimeInterval(0.06)); continue }
+                window.sendEvent(e)
+            }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.06))
+        }
+    }
+
+    private static func formSheetChecks(check: (Bool, String) -> Void) {
+        MaterialAccessibilityCheck.say("a form sheet with a text field (the key picker's search, the connection address and the Name fields work the same way):")
+        let s = State()
+        let model = FormModel()
+        let (window, host) = keyWindow(FormHost(state: s, model: model))
+        window.selectNextKeyView(nil); settle(host, 2)
+        s.open = true; settle(host, 14, 0.1)
+        guard let sheet = window.attachedSheet else {
+            check(false, "a native sheet is attached (none was)")
+            window.contentView = nil; window.close(); return
+        }
+        check((sheet.firstResponder as? NSText)?.delegate is NSTextField, "it opens with the cursor in the Name field, not on Close (\(String(describing: sheet.firstResponder).prefix(40)))")
+        check(!focusedLabels(sheet.contentView).contains("Close"), "and Close does not have keyboard focus")
+        appKey(sheet, returnKey.0, returnKey.1); settle(host, 6, 0.1)
+        check(window.attachedSheet != nil && s.done == 0 && s.closed == 0, "Return with the default button disabled does nothing: the sheet stays (done \(s.done), closed \(s.closed))")
+        (sheet.firstResponder as? NSTextView)?.insertText("Coding", replacementRange: NSRange(location: NSNotFound, length: 0))
+        settle(host, 4, 0.1)
+        check(model.name == "Coding", "typing goes straight into the field (\"\(model.name)\")")
+        appKey(sheet, returnKey.0, returnKey.1); settle(host, 10, 0.1)
+        check(s.done == 1 && window.attachedSheet == nil && model.name == "Coding", "Return with it enabled runs the default button once and closes (done \(s.done))")
+        let before = s.opener
+        key(window, space.0, space.1); settle(host, 4)
+        check(s.opener == before + 1, "focus is back on the page's button afterwards")
+        s.open = true; settle(host, 14, 0.1)
+        if let again = window.attachedSheet {
+            key(again, escape.0, escape.1); settle(host, 10, 0.1)
+            check(window.attachedSheet == nil && !s.open, "Escape with the cursor in the field closes the sheet")
+        } else { check(false, "reopened") }
+        window.contentView = nil; window.close()
+    }
+
     // MARK: The alert panel
 
     private static func alertPanelChecks(check: (Bool, String) -> Void) {
@@ -320,6 +397,28 @@ enum MaterialDialogMigrationCheck {
         check(nodes.first { $0.label == "Until" }?.role == NSAccessibility.Role.textField.rawValue, "the field is a text field with its label (\(nodes.first { $0.label == "Until" }?.role ?? "-"))")
         check(nodes.first { $0.label == "Cancel" }?.role == NSAccessibility.Role.button.rawValue && nodes.first { $0.label == "Keep Awake" }?.role == NSAccessibility.Role.button.rawValue, "Cancel and Keep Awake are buttons")
         check((panel.firstResponder as? NSText)?.delegate is NSTextField, "it opens with the cursor in the field, as NSAlert's did for this question")
+        // Tab and Shift-Tab in a window that holds only the dialog and a field: round the field, Cancel and the confirm button, both ways, never stuck, never out.
+        // (The alert used to keep the overlay's focus guards, which sent forward Tab back to the last control: review I1.)
+        var presses: [[String]] = []
+        func focusNow() -> String {
+            if panel.firstResponder is NSText { return "field" }
+            return focusedLabels(panel.contentView).first { $0 == "Cancel" || $0 == "Keep Awake" } ?? "-"
+        }
+        // Tab as a person presses it: in the text field the field's editor takes the key; on a button the window moves to the next key view (the call Tab makes).
+        func tab(back: Bool) {
+            if panel.firstResponder is NSText { key(panel, back ? "\u{19}" : "\t", 48, shift: back) }
+            else { if back { panel.selectPreviousKeyView(nil) } else { panel.selectNextKeyView(nil) }; RunLoop.main.run(until: Date().addingTimeInterval(0.1)) }
+        }
+        for _ in 0..<9 { tab(back: false); presses.append([focusNow()]) }
+        let forward = presses.map { $0[0] }
+        for _ in 0..<9 { tab(back: true); presses.append([focusNow()]) }
+        let backward = presses.dropFirst(9).map { $0[0] }
+        check(Set(forward) == ["field", "Cancel", "Keep Awake"], "with a field: forward Tab visits the field, Cancel and Keep Awake and nothing else (\(forward))")
+        check(forward.prefix(3) == ["Cancel", "Keep Awake", "field"] || forward.prefix(3) == ["Cancel", "Keep Awake", "-"], "and goes round in order, wrapping from the last button back to the field (\(forward.prefix(4)))")
+        check(Set(backward) == ["field", "Cancel", "Keep Awake"] && backward.first == "Keep Awake", "Shift-Tab goes the other way round the same three (\(backward.prefix(4)))")
+        check(zip(presses, presses.dropFirst()).allSatisfy { $0 != $1 }, "one Tab stop per control: no press leaves focus where it was")
+        for _ in 0..<6 where !(panel.firstResponder is NSText) { tab(back: false) }
+        check(panel.firstResponder is NSText, "Tab comes back round to the text field")
         (panel.firstResponder as? NSTextView)?.insertText("5pm", replacementRange: NSRange(location: NSNotFound, length: 0))
         settle(panel.contentView, 3)
         check(field.text == "5pm", "typing reaches the field's text (\(field.text))")
@@ -375,5 +474,62 @@ enum MaterialDialogMigrationCheck {
         let cancelled = MaterialAlert.run(ask)
         check(panelFound2 && !cancelled, "run(...) returns no on Escape (\(cancelled))")
         check(NSApp.windows.first(where: { $0 is MaterialAlertPanel && $0.isVisible }) == nil, "no alert panel is left open")
+    }
+
+    // MARK: A long message
+
+    private static func scrollViews(in view: NSView) -> [NSScrollView] {
+        var out: [NSScrollView] = []
+        if let s = view as? NSScrollView { out.append(s) }
+        for sub in view.subviews { out += scrollViews(in: sub) }
+        return out
+    }
+
+    private static func longMessageChecks(check: (Bool, String) -> Void) {
+        MaterialAccessibilityCheck.say("a long dialog message (the keyboard layout question lists every key it will change):")
+        MaterialAlert.originOverride = NSPoint(x: -20000, y: -20000)
+        defer { MaterialAlert.originOverride = nil }
+        let screen = NSScreen.main?.visibleFrame.height ?? 800
+        let mirror = MaterialDialogSpec.confirmation("Make the Windows layers match the Mac ones?", message: MaterialDialogSnapshots.longMirrorMessage, confirmTitle: "Change 24") {}
+        let s = MaterialAlert.present(mirror, scheme: scheme) { _ in }
+        settle(s.panel.contentView, 8, 0.1)
+        let nodes = tree(s.panel.contentView)
+        let frame = s.panel.frame
+        let outside = nodes.filter { n in
+            guard let f = screenFrame(n), f.width > 0, f.height > 0, n.role != NSAccessibility.Role.group.rawValue else { return false }
+            return f.minY < frame.minY - 1 || f.maxY > frame.maxY + 1
+        }
+        check(scrollViews(in: s.panel.contentView!).isEmpty, "the layer-copy question (22 lines) is not in a scroll view on this \(Int(screen)) point screen: the whole message and its warning are shown")
+        check(outside.isEmpty && frame.height < screen, "every element is inside the panel and the panel (\(Int(frame.height))) fits the screen (\(Int(screen))) (outside: \(outside.map(\.label)))")
+        check(nodes.contains { $0.value.contains("The two sets differ") || $0.label.contains("The two sets differ") }, "the warning at the end of the message is in the tree")
+        s.end(false)
+
+        // A message far past a screen still scrolls, shows its bar, is a Tab stop, and the keyboard scrolls it.
+        let huge = MaterialDialogSpec.confirmation("Change all of these?", message: (1...120).map { "Layer 2, row \($0) column 2: Win to Opt" }.joined(separator: "\n"), confirmTitle: "Change 120") {}
+        let h = MaterialAlert.present(huge, scheme: scheme) { _ in }
+        settle(h.panel.contentView, 8, 0.1)
+        let scrollers = scrollViews(in: h.panel.contentView!)
+        check(scrollers.count == 1 && scrollers.first?.hasVerticalScroller == true && h.panel.frame.height < screen, "a message past the cap scrolls inside the dialog, which still fits the screen (\(Int(h.panel.frame.height)) of \(Int(screen)))")
+        // Tab goes round three stops: the scrolling message (it has no accessibility focus flag of its own: the key view is on it and no button is flagged), Cancel and
+        // the confirm button.
+        var stops: [String] = []
+        for _ in 0..<4 { h.panel.selectNextKeyView(nil); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); stops.append(focusedLabels(h.panel.contentView).first { $0 == "Cancel" || $0 == "Change 120" } ?? "message") }
+        check(Set(stops) == ["message", "Cancel", "Change 120"], "Tab reaches the scrolling message as a stop of its own, among the two buttons (\(stops))")
+        while !(stops.last == "message") { h.panel.selectNextKeyView(nil); RunLoop.main.run(until: Date().addingTimeInterval(0.1)); stops.append(focusedLabels(h.panel.contentView).first { $0 == "Cancel" || $0 == "Change 120" } ?? "message"); if stops.count > 12 { break } }
+        let before = scrollers.first?.contentView.bounds.origin.y ?? 0
+        key(h.panel, String(UnicodeScalar(UInt32(NSPageDownFunctionKey))!), 121, function: true)
+        settle(h.panel.contentView, 4, 0.1)
+        var after = scrollers.first?.contentView.bounds.origin.y ?? 0
+        var how = "Page Down"
+        if after == before {
+            key(h.panel, String(UnicodeScalar(UInt32(NSDownArrowFunctionKey))!), 125, function: true); settle(h.panel.contentView, 4, 0.1)
+            after = scrollers.first?.contentView.bounds.origin.y ?? 0; how = "Down arrow"
+        }
+        if after == before {
+            key(h.panel, " ", 49); settle(h.panel.contentView, 4, 0.1)
+            after = scrollers.first?.contentView.bounds.origin.y ?? 0; how = "Space"
+        }
+        check(after != before, "the keyboard scrolls it (\(how): offset \(Int(before)) to \(Int(after)))")
+        h.end(false)
     }
 }

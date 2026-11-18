@@ -22,7 +22,9 @@ final class ToastCenter {
     init(snackbars: MaterialSnackbarCenter? = nil) { self.snackbars = snackbars ?? MaterialSnackbarCenter() }
 
     func show(_ text: String, symbol: String = "checkmark.circle", actionTitle: String? = nil, action: (() -> Void)? = nil) {
-        present(text, symbol: symbol, actionTitle: actionTitle, isUndo: false, action: action, seconds: action == nil ? 2.5 : 6.0)
+        // Any action called "Undo" is an Undo and earns its tap, however the toast was offered (a restored backup and a sync offer theirs through `show`, with 6 s;
+        // the old toast fired the tap on `actionTitle == "Undo"`).
+        present(text, symbol: symbol, actionTitle: actionTitle, isUndo: SnackbarAction.isUndoTitle(actionTitle), action: action, seconds: action == nil ? 2.5 : 6.0)
     }
 
     /// "Deleted Coding" with an Undo button for ten seconds. `undo` must put everything back exactly as it was. A newer toast replaces this one,
