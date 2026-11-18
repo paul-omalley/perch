@@ -413,7 +413,7 @@ private struct BoardKeys: View {
             }
         }
         .onChange(of: board.liveDefaultLayer) { _, live in if let live, !openedOnLive { layer = live; openedOnLive = true } }
-        .sheet(isPresented: $picking) {
+        .materialNativeSheet(isPresented: $picking, title: selected.map { "Layer \(layer), \(KeyboardBoard.placeName(row: $0.row, col: $0.col))" } ?? "Choose a key") {
             if let selected, let code = selectedCode {
                 KeycodePicker(board: board, layer: layer, row: selected.row, col: selected.col, current: code) { picking = false }
             }
@@ -495,11 +495,9 @@ private struct BoardKeys: View {
     private func confirmMirror(from source: Int) {
         let changes = board.mirrorPlan(from: source)
         let from = source == 0 ? "Mac" : "Windows", to = source == 0 ? "Windows" : "Mac"
-        let alert = NSAlert()
         if changes.isEmpty {
-            alert.messageText = "The \(to) layers already match"
-            alert.informativeText = "Nothing needs changing."
-            alert.runModal(); return
+            MaterialAlert.run(.notice("The \(to) layers already match", message: "Nothing needs changing."))
+            return
         }
         // Each change as "Layer 2, row 5 column 2: Win to ⌥ Opt", so nothing is a surprise.
         let lines = changes.prefix(14).map { c -> String in
@@ -508,11 +506,9 @@ private struct BoardKeys: View {
         }
         let more = changes.count > lines.count ? "\n…and \(changes.count - lines.count) more." : ""
         let warning = changes.count > 20 ? "\n\nThe two sets differ in more than the modifier keys (macros, the function row and so on), and this copy replaces all of it. Editing keys together, one at a time, changes only what you pick." : ""
-        alert.messageText = "Make the \(to) layers match the \(from) ones?"
-        alert.informativeText = "\(changes.count) key\(changes.count == 1 ? "" : "s") on the \(to) layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.\n\n" + lines.joined(separator: "\n") + more + warning
-        alert.addButton(withTitle: "Change \(changes.count)")
-        alert.addButton(withTitle: "Cancel")
-        if alert.runModal() == .alertFirstButtonReturn { board.applyMirror(from: source) }
+        let question = "\(changes.count) key\(changes.count == 1 ? "" : "s") on the \(to) layers will change. A backup is saved first and one Undo takes the whole copy back. Keys that only exist on one system are left alone.\n\n" + lines.joined(separator: "\n") + more + warning
+        // A long message: the dialog scrolls it (see MaterialDialogMetrics.scrollsMessage), so the buttons stay on screen.
+        if MaterialAlert.run(.confirmation("Make the \(to) layers match the \(from) ones?", message: question, confirmTitle: "Change \(changes.count)") {}) { board.applyMirror(from: source) }
     }
 
     /// What turning each knob does. A knob's push is one of the keys above; its two turns are chosen here.
@@ -648,14 +644,10 @@ private struct BoardKeys: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.json]
         guard panel.runModal() == .OK, let url = panel.url, let data = try? Data(contentsOf: url) else { return }
-        let alert = NSAlert()
-        alert.messageText = "Load \(url.lastPathComponent) onto \(kind.title)?"
-        alert.informativeText = "This changes the keyboard's keys to match the file. Perch saves a backup of how they are now first. "
+        let warning = "This changes the keyboard's keys to match the file. Perch saves a backup of how they are now first. "
             + (includeMacros ? "The keyboard's macros will be replaced too." : "Its macros are left alone.")
             + (board.nativeActions.isEmpty ? "" : " A layout file has no native actions, so the keys that hold one keep it unless the file puts a different key there.")
-        alert.addButton(withTitle: "Load")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        guard MaterialAlert.run(.confirmation("Load \(url.lastPathComponent) onto \(kind.title)?", message: warning, confirmTitle: "Load") {}) else { return }
         board.applyLayout(data, includeMacros: includeMacros) { result in
             switch result {
             case .success(let text): message = text
@@ -691,8 +683,7 @@ struct KeycodePicker: View {
     let row: Int
     let col: Int
     let current: UInt16
-    /// When set, the chosen code goes here instead of onto a key (for the fields of a tap dance, combo and so on), and `title` heads the sheet.
-    var title: String?
+    /// When set, the chosen code goes here instead of onto a key (for the fields of a tap dance, combo and so on). The sheet it is in is titled by its caller.
     var onPick: ((UInt16) -> Void)?
     /// For a field that can hold a native action (a combo's output, a tap dance field): where it goes and what it holds now. Without these, a picker for a
     /// field of a dynamic entry offers keycodes only.
@@ -737,12 +728,12 @@ struct KeycodePicker: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            // The heading ("Layer 2, row 5 column 2", or the field of an entry) is the title of the sheet this is shown in.
             HStack {
-                Text(title ?? "Layer \(layer), \(KeyboardBoard.placeName(row: row, col: col))").perchFont(.headline)
-                Spacer()
                 Text("Now: \(nativeNow?.label(naming: board.namingForLayer(layer)).main ?? board.label(current, layer: layer).main)").foregroundStyle(.perchSecondary)
+                Spacer()
             }
-            .padding(16)
+            .padding(.horizontal, 24).padding(.bottom, 8)
             if showsNative {
                 Picker("Tab", selection: $tab) { ForEach(Tab.allCases) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented).labelsHidden().padding(.horizontal, 16).padding(.bottom, 8)
@@ -782,11 +773,11 @@ struct KeycodePicker: View {
                     Button("Use") { if let v = parsedHex { apply(v, raw: true) } }.disabled(parsedHex == nil)
                 }
                 Spacer()
-                Button("Cancel", action: done).keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Cancel", style: .text, action: done).keyboardShortcut(.cancelAction)
             }
             .padding(16)
         }
-        .frame(width: 640, height: 620)
+        .frame(width: 640, height: 560)       // the sheet around it adds the 64 point title row
     }
 
     private var filtered: [QMKKeycode.Group] {

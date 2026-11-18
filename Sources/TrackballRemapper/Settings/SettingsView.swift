@@ -1127,11 +1127,10 @@ private struct GeneralTab: View {
                 .searchAnchor("settings.config")
                 Button("Reset everything to defaults…", role: .destructive) { confirmReset = true }
                     .searchAnchor("settings.reset")
-                    .confirmationDialog("Reset all settings and buttons?", isPresented: $confirmReset) {
-                        Button("Reset", role: .destructive) { actions.resetToDefaults() }
-                    } message: {
-                        Text("This replaces your button bindings and every setting with the defaults.")
-                    }
+                    .materialNativeDialog(isPresented: $confirmReset, .confirmation(
+                        "Reset all settings and buttons?",
+                        message: "This replaces your button bindings and every setting with the defaults.",
+                        confirmTitle: "Reset", isDestructive: true) { actions.resetToDefaults() })
             }
         }
         .formStyle(.grouped)

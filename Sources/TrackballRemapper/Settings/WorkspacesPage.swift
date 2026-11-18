@@ -74,13 +74,13 @@ struct WorkspacesPage: View {
         .perchAnimation(PerchMotion.state, value: store.config.workspaces.map { [$0.id] + $0.items.map(\.id).sorted() })
         .searchScroll()
         .pageHeader("Workspaces", detail: "A named set of apps and where their windows go. Running one never closes or quits anything.", nav: nav)
-        .sheet(isPresented: $capturing) { CaptureSheet(store: store, isPresented: $capturing).perchSheetBackground() }
-        .sheet(item: $editRequest) { request in
+        .materialNativeSheet(isPresented: $capturing, title: "Capture open windows") { CaptureSheet(store: store, isPresented: $capturing) }
+        .materialNativeSheet(item: $editRequest, title: { $0.sheetTitle(in: store.config) }) { request in
             switch request.kind {
             case .add, .redesign:
-                EditWorkspaceSheet(store: store, workspaceID: request.workspaceID, mode: request.kind == .add ? .add : .redesign) { done in notice = done ?? notice; editRequest = nil }.perchSheetBackground()
+                EditWorkspaceSheet(store: store, workspaceID: request.workspaceID, mode: request.kind == .add ? .add : .redesign) { done in notice = done ?? notice; editRequest = nil }
             case .addApp:
-                AddAppSheet(store: store, workspaceID: request.workspaceID) { done in notice = done ?? notice; editRequest = nil }.perchSheetBackground()
+                AddAppSheet(store: store, workspaceID: request.workspaceID) { done in notice = done ?? notice; editRequest = nil }
             }
         }
         .onAppear {
@@ -321,7 +321,6 @@ private struct CaptureSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Capture open windows").perchFont(.title2, .bold)
             Text("Choose the windows to keep. Perch saves each app and where its window is now.").perchFont(.callout).foregroundStyle(.perchSecondary)
             if !Permissions.screenRecording {
                 Label("Without Screen Recording permission macOS hides window titles, so windows are listed by app only.", systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary)
@@ -350,13 +349,13 @@ private struct CaptureSheet: View {
                 .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
             }
             HStack {
-                Button("Refresh") { load() }
+                MaterialButton(title: "Refresh", style: .text) { load() }
                 Spacer()
-                Button("Cancel", role: .cancel) { isPresented = false }.keyboardShortcut(.cancelAction)
-                Button("Save workspace") { save() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(chosen.isEmpty)
+                MaterialButton(title: "Cancel", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Save workspace", style: .filled) { save() }.keyboardShortcut(.defaultAction).disabled(chosen.isEmpty)
             }
         }
-        .padding(22)
+        .padding(.horizontal, 24).padding(.bottom, 20)
         .frame(width: 520)
         .onAppear {
             name = WorkspaceNames.suggested(existing: store.config.workspaces)

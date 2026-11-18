@@ -297,7 +297,7 @@ struct PendingMouseCard: View {
         }
         .padding(14)
         .background(.quaternary.opacity(0.45), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .sheet(isPresented: $settingUp) {
+        .materialNativeSheet(isPresented: $settingUp, title: MouseSetupSheet.title(editing: nil)) {
             MouseSetupSheet(store: store, detected: mouse, editing: nil) { settingUp = false }
         }
     }
@@ -459,7 +459,7 @@ private struct RegisteredMouseSection: View {
                  ? "This is the trackball of the keyboard, set up with it. Buttons, scroll direction and pointer speed work on it; settings stored inside the keyboard are on its Keys page."
                  : "Perch knows this mouse from what it reports over USB. Buttons, scroll direction and pointer speed work on it; settings stored inside the mouse (resolution, onboard profiles) are not available for it.")
         }
-        .sheet(isPresented: $editing) {
+        .materialNativeSheet(isPresented: $editing, title: MouseSetupSheet.title(editing: kind)) {
             MouseSetupSheet(store: store, detected: nil, editing: kind) { editing = false }
         }
     }
@@ -834,12 +834,8 @@ private struct LogitechDeviceSection: View {
             if status.onboardFormat == 8 {
                 Button("Save These Buttons to the Mouse…") { confirmSave = true }
                     .disabled(saving)
-                    .confirmationDialog("Save to the mouse?", isPresented: $confirmSave, titleVisibility: .visible) {
-                        Button("Save to \(status.name)") { save() }
-                        Button("Cancel", role: .cancel) {}
-                    } message: {
-                        Text(savePreview.joined(separator: "\n"))
-                    }
+                    .materialNativeDialog(isPresented: $confirmSave, .confirmation("Save to the mouse?", message: savePreview.joined(separator: "\n"),
+                                                                               confirmTitle: "Save to \(status.name)") { save() })
                 ForEach(saveResult, id: \.self) { Text($0).perchFont(.caption).foregroundStyle(.perchSecondary) }
             } else if let format = status.onboardFormat {
                 Text("This mouse stores its profile in format \(format), which Perch cannot write yet.")

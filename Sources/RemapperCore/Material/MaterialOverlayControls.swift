@@ -115,6 +115,25 @@ public enum MaterialDialogMetrics {
     public static func width(content: CGFloat, available: CGFloat) -> CGFloat {
         min(max(content, minWidth), maxWidth, max(available - 2 * 24, min(minWidth, available)))
     }
+
+    /// Perch's own: the most height a dialog's message takes before it scrolls inside the dialog (a keyboard layout change lists every key it
+    /// touches, which is longer than a screen). 13 lines of body medium (20 points each), so a dialog stays well inside the 640 point window.
+    public static let maxMessageHeight: CGFloat = 260
+    /// Body medium's line height and a rough count of its characters across the widest dialog's text (560 less 2 x 24 padding is 512 points;
+    /// 7 points a character). An estimate is enough here: it only decides whether the message gets a scroll view.
+    private static let messageLineHeight: CGFloat = 20
+    private static let messageCharactersPerLine = 70
+
+    /// How many lines a message takes at the widest dialog: each paragraph at least one line, long ones wrapping.
+    public static func estimatedMessageLines(_ message: String) -> Int {
+        message.split(separator: "\n", omittingEmptySubsequences: false)
+            .reduce(0) { $0 + max(1, Int((Double($1.count) / Double(messageCharactersPerLine)).rounded(.up))) }
+    }
+
+    /// Whether a message is long enough to need a scroll view (its estimated height passes `maxMessageHeight`).
+    public static func scrollsMessage(_ message: String) -> Bool {
+        CGFloat(estimatedMessageLines(message)) * messageLineHeight > maxMessageHeight
+    }
 }
 
 /// The keys a dialog answers.

@@ -15,7 +15,6 @@ struct PhotoCropSheet: View {
 
     var body: some View {
         VStack(spacing: 12) {
-            Text("Drag a box around the mouse").perchFont(.headline)
             Text("Only that part is kept. Drag again to redo it.").perchFont(.caption).foregroundStyle(.perchSecondary)
             if let image {
                 GeometryReader { geo in
@@ -44,16 +43,16 @@ struct PhotoCropSheet: View {
                 .frame(minHeight: 340)
             }
             HStack {
-                Button("Cancel") { done(nil) }
+                MaterialButton(title: "Cancel", style: .text) { done(nil) }
                 Spacer()
-                Button("Use Whole Photo") { done(data) }
-                Button("Use This Crop") { done(cropped()) }
+                MaterialButton(title: "Use Whole Photo", style: .tonal) { done(data) }
+                MaterialButton(title: "Use This Crop", style: .filled) { done(cropped()) }
                     .keyboardShortcut(.defaultAction)
                     .disabled(selection.map { $0.width < 0.03 || $0.height < 0.03 } ?? true)
             }
         }
-        .padding(18)
-        .frame(width: 520, height: 520)
+        .padding(.horizontal, 24).padding(.bottom, 20)
+        .frame(width: 520, height: 470)       // the sheet around it adds the 64 point title row
     }
 
     private func clamp(_ p: CGPoint) -> CGPoint { CGPoint(x: min(max(p.x, 0), 1), y: min(max(p.y, 0), 1)) }

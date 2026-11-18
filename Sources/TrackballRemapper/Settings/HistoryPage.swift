@@ -51,12 +51,10 @@ struct HistoryPage: View {
             .padding(.horizontal, 28).padding(.vertical, 22)
             .frame(maxWidth: 900, alignment: .leading).frame(maxWidth: .infinity)
         }
-        .confirmationDialog("Put \(kind.title) back the way it was?", isPresented: $confirming, titleVisibility: .visible) {
-            Button("Restore", role: .destructive) { restoreSelected() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Perch saves how it is now first, so you can undo this from here. It then reads everything back from the device to check.")
-        }
+        .materialNativeDialog(isPresented: $confirming, .confirmation(
+            "Put \(kind.title) back the way it was?",
+            message: "Perch saves how it is now first, so you can undo this from here. It then reads everything back from the device to check.",
+            confirmTitle: "Restore", isDestructive: true) { restoreSelected() })
     }
 
     private func row(_ snapshot: DeviceSnapshot) -> some View {
@@ -137,15 +135,9 @@ struct HistoryPage: View {
     }
 
     private func saveByHand() {
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        field.placeholderString = "A name for it, if you like"
-        let alert = NSAlert()
-        alert.messageText = "Save a snapshot of \(kind.title)?"
-        alert.informativeText = "It is kept until you delete it."
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Save")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        history.saveByHand(kind, note: field.stringValue)
+        let field = MaterialAlertField(label: "Name", placeholder: "A name for it, if you like")
+        let spec = MaterialDialogSpec.confirmation("Save a snapshot of \(kind.title)?", message: "It is kept until you delete it.", confirmTitle: "Save") {}
+        guard MaterialAlert.run(spec, field: field) else { return }
+        history.saveByHand(kind, note: field.text)
     }
 }

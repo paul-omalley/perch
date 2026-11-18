@@ -224,7 +224,7 @@ private struct BoardVialDynamic: View {
             if board.dynamicEntries[kindNow] == nil { board.loadDynamicEntries(kindNow) }
             if kindNow == .combo { board.loadComboLayers() }
         }
-        .sheet(item: $editing) { slot in
+        .materialNativeSheet(item: $editing, title: { "\($0.kind.title): slot \($0.index)" }) { slot in
             DynamicEntryEditor(board: board, kind: slot.kind, index: slot.index) { editing = nil }
         }
         .task {
@@ -387,11 +387,10 @@ private struct DynamicEntryEditor: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("\(kind.title): slot \(index)").perchFont(.headline)
-                Spacer()
                 Text(board.dynamicSummary(kind, index: index, entry: draft.entry)).foregroundStyle(.perchSecondary).lineLimit(1)
+                Spacer()
             }
-            .padding(16)
+            .padding(.horizontal, 24).padding(.bottom, 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(fields.indices, id: \.self) { i in
@@ -437,18 +436,19 @@ private struct DynamicEntryEditor: View {
             HStack {
                 if board.writesAreLocked { Label("Unlock the keyboard first", systemImage: "lock").foregroundStyle(.orange) }
                 Spacer()
-                Button("Clear this slot", role: .destructive) { board.clearDynamicEntry(kind, index: index); done() }
+                MaterialButton(title: "Clear this slot", style: .text, isDestructive: true) { board.clearDynamicEntry(kind, index: index); done() }
                     .disabled(board.writesAreLocked || (original.isEmpty && original.bytes.allSatisfy { $0 == 0 } && board.dynamicSlotIsEmpty(kind, index: index)))
-                Button("Cancel", action: done).keyboardShortcut(.cancelAction)
-                Button("Save") { save() }
-                    .buttonStyle(.borderedProminent).disabled(board.writesAreLocked || !changed)
+                MaterialButton(title: "Cancel", style: .text, action: done).keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Save", style: .filled) { save() }
+                    .disabled(board.writesAreLocked || !changed)
             }
             .padding(16)
         }
-        .frame(width: 600, height: kind == .keyOverride ? 700 : 460)
-        .sheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } })) {
+        .frame(width: 600, height: kind == .keyOverride ? 640 : 400)       // the sheet around it adds the 64 point title row
+        .materialNativeSheet(isPresented: Binding(get: { pickingField != nil }, set: { if !$0 { pickingField = nil } }),
+                             title: pickingField.map { "\(kind.title), slot \(index): \(fields[$0])" } ?? "Choose a key") {
             if let field = pickingField {
-                KeycodePicker(board: board, layer: 0, row: 0, col: 0, current: draft.codes[field], title: "\(kind.title), slot \(index): \(fields[field])",
+                KeycodePicker(board: board, layer: 0, row: 0, col: 0, current: draft.codes[field],
                               onPick: { draft.codes[field] = $0; draft.natives[field] = nil; if target(field) != nil { draft.plain.insert(field) } },
                               nativeTarget: target(field), currentNative: nativeNow(field),
                               onPickNative: { draft.natives[field] = $0; draft.plain.remove(field) }) { pickingField = nil }

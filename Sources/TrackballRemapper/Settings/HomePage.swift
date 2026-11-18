@@ -31,7 +31,7 @@ struct HomeLanding: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onAppear { TrackpadService.shared.refreshPresence() }
-        .sheet(isPresented: $editing) { QuickActionsEditSheet(store: store) { editing = false } }
+        .materialNativeSheet(isPresented: $editing, title: "Quick actions") { QuickActionsEditSheet(store: store) { editing = false } }
     }
 
     private func content(_ state: AutomationState?) -> some View {

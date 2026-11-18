@@ -113,16 +113,16 @@ struct MouseLookupApproval: View {
 
             Divider()
             HStack {
-                Button("Cancel", action: cancel)
+                MaterialButton(title: "Cancel", style: .text, action: cancel)
                 Spacer()
-                Button("Use These") {
+                MaterialButton(title: "Use These", style: .filled) {
                     apply(useName ? result.name : nil, preparedPhoto(), useButtons ? result.buttonNames : nil)
                 }
                 .keyboardShortcut(.defaultAction)
             }
             .padding(16)
         }
-        .frame(width: 560, height: 680)
+        .frame(width: 560, height: 620)       // the sheet around it adds the 64 point title row
     }
 
     @ViewBuilder private func thumbnail(for url: URL) -> some View {

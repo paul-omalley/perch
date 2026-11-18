@@ -173,6 +173,22 @@ import Testing
         #expect(M.width(content: 400, available: 200) == 200, "never wider than the window")
     }
 
+    @Test func aLongDialogMessageScrollsAndAShortOneDoesNot() {
+        typealias M = MaterialDialogMetrics
+        #expect(M.maxMessageHeight == 260, "13 lines of body medium")
+        #expect(!M.scrollsMessage("This replaces your button bindings and every setting with the defaults."))
+        #expect(!M.scrollsMessage(""), "no message, nothing to scroll")
+        // The firmware dialog's message is the longest one written by hand: about 520 characters, 8 lines.
+        let firmware = String(repeating: "Do not unplug the keyboard until it finishes. ", count: 11)
+        #expect(!M.scrollsMessage(firmware))
+        // A keyboard layout change lists one line per key (14 of them), then a note and a warning.
+        let layout = (1...14).map { "Layer 2, row \($0) column 2: Win to Opt" }.joined(separator: "\n") + "\n\u{2026}and 6 more.\n\n" + String(repeating: "The two sets differ in more than the modifier keys. ", count: 4)
+        #expect(M.estimatedMessageLines(layout) > 13)
+        #expect(M.scrollsMessage(layout))
+        #expect(M.estimatedMessageLines("one\ntwo\n\nthree") == 4, "a blank line is a line")
+        #expect(M.estimatedMessageLines(String(repeating: "x", count: 71)) == 2, "one character past a line wraps")
+    }
+
     @Test func escapeCancelsReturnPressesTheDefaultAndSpacePressesTheFocusedButton() {
         typealias L = MaterialDialogLogic
         #expect(L.outcome(for: .escape, focused: .confirm, isDestructive: false, hasDismiss: true) == .press(.dismiss))

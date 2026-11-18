@@ -289,13 +289,18 @@ enum MaterialSnapshot {
         SettingsNavigation.initialPresenting = subject == .keepAwake ? .keepAwake : nil
         let nav = SettingsNavigation()
         switch subject {
-        case .sheet: return AnyView(QuickActionsEditSheet(store: store) {}.background(.material(PerchRoles.sheet)))
+        case .sheet:
+            // The Home sheet as the app shows it (Task 10): the real form inside a Material sheet, on the sheet container. (The native sheet window's own
+            // corners and shadow are not drawn here; the dialogs picture, --material-snapshot-dialogs, stands them in.)
+            return AnyView(MaterialSheet(title: "Quick actions", kind: .centred, onClose: {}, takesFocus: false, inNativeWindow: true) {
+                QuickActionsEditSheet(store: store) {}
+            }.background(.material(MaterialSheetMetrics.container(kind: .centred))))
         default: return AnyView(SettingsContentRoot(store: store, nav: nav, actions: inertActions))
         }
     }
 
     /// Actions that do nothing, so no button in a picture can reach the engine or a device.
-    private static let inertActions = SettingsActions(
+    static let inertActions = SettingsActions(
         preview: { _ in }, playHaptic: { _ in }, sendResolution: {},
         saveOnboard: { _, _ in LogitechService.OnboardOutcome(succeeded: false, lines: []) },
         testSlowPointer: {}, openConfigFile: {}, revealConfigFile: {}, resetToDefaults: {})

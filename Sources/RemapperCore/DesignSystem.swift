@@ -63,7 +63,7 @@ public enum PerchRoles {
     public static let solidSurface: MaterialRole = .surfaceContainerHigh
     /// What used to be a translucent material (`perchMaterial`): a toast, the search palette, a value being typed. Solid now.
     public static let floating: MaterialRole = .surfaceContainerHigh
-    /// A sheet's background (`perchSheetBackground`): Material's dialog container.
+    /// A sheet's background: Material's dialog container (what `materialNativeSheet` paints a native sheet window with).
     public static let sheet: MaterialRole = .surfaceContainerHigh
     /// The accent: links, the back button, and the tint of system controls.
     public static let accent: MaterialRole = .primary

@@ -3,7 +3,7 @@ import RemapperCore
 import SwiftUI
 
 // The Material 3 Expressive sheet: a raised container with a title and a Close button over a scrim, that holds a page's detail or a form. It replaces
-// the native `.sheet` plus `presentationBackground(...)` Perch uses now (`perchSheetBackground`): the container, its corners, its elevation and its
+// the native `.sheet` plus `presentationBackground(...)` Perch used before (the retired `perchSheetBackground`): the container, its corners, its elevation and its
 // scrim are drawn here, so a sheet looks like the rest of the app and can also be a SIDE sheet (the inspector at compact and medium widths,
 // `MaterialInspectorPresentation`) or a BOTTOM sheet. Sizes, corners and colours are in RemapperCore (MaterialOverlayControls.swift).
 //
@@ -16,6 +16,12 @@ import SwiftUI
 // control, because the sheet's content is arbitrary and does not say how many controls it has. Escape closes. A sheet has no default button.
 // Focus starts on the Close button unless the content takes it first (`startsOnClose: false`), and goes back to where it was when the sheet closes.
 // VoiceOver: a modal group named by its title, whose title is a heading; the page behind is hidden. Reduce Motion: it fades in without sliding.
+//
+// In Perch's settings window a sheet is shown in a NATIVE sheet window with this as its content (`inNativeWindow`, used through `materialNativeSheet`),
+// not as the overlay above: the window is a split view of three panes, and an overlay in one of them would leave the sidebar, the toolbar and the other
+// pane within reach of the pointer, Tab and VoiceOver. A native sheet is window-modal. The window then supplies the shape and the shadow, so the sheet
+// fills it edge to edge and draws neither; the title, the Close button, Escape and the focus trap are the same. (The adaptive shell, which replaces the
+// split view, can switch `materialNativeSheet` to the overlay in one place.)
 
 struct MaterialSheet<Content: View>: View {
     let title: String
@@ -25,6 +31,8 @@ struct MaterialSheet<Content: View>: View {
     var startsOnClose = true
     /// For pictures only: no focus is taken.
     var takesFocus = true
+    /// True when a native sheet window is the container: no shape, shadow or edge of its own (see the note at the top).
+    var inNativeWindow = false
     @ViewBuilder let content: () -> Content
 
     private enum Slot: Hashable { case startGuard, close, endGuard }
@@ -36,7 +44,7 @@ struct MaterialSheet<Content: View>: View {
 
     var body: some View {
         let corners = MaterialSheetMetrics.corners(kind: kind)
-        let radius = { (c: MaterialCorner) in c.radius(forHeight: 0) }
+        let radius = { (c: MaterialCorner) in inNativeWindow ? 0 : c.radius(forHeight: 0) }
         let shape = UnevenRoundedRectangle(cornerRadii: .init(topLeading: radius(corners.topLeading), bottomLeading: radius(corners.bottomLeading),
                                                               bottomTrailing: radius(corners.bottomTrailing), topTrailing: radius(corners.topTrailing)), style: .circular)
         VStack(alignment: .leading, spacing: 0) {
@@ -68,8 +76,8 @@ struct MaterialSheet<Content: View>: View {
         }
         .background(shape.fill(material.color(MaterialSheetMetrics.container(kind: kind))))
         .clipShape(shape)
-        .overlay { if contrast == .increased { shape.strokeBorder(material.color(PerchRoles.strongEdge), lineWidth: 1.5) } }
-        .materialElevation(MaterialSheetMetrics.elevation(kind: kind))
+        .overlay { if contrast == .increased && !inNativeWindow { shape.strokeBorder(material.color(PerchRoles.strongEdge), lineWidth: 1.5) } }
+        .materialElevation(inNativeWindow ? 0 : MaterialSheetMetrics.elevation(kind: kind))
         .onKeyPress(.escape) { onClose(); return .handled }
         .onChange(of: focus) { _, slot in
             // Past either end of the sheet goes to the Close button, the one control the sheet knows it has.
@@ -85,13 +93,17 @@ struct MaterialSheet<Content: View>: View {
         .accessibilityLabel(title)
     }
 
-    private func guardView(_ slot: Slot) -> some View {
-        Color.clear.frame(width: 1, height: 1)
-            .allowsHitTesting(false)
-            .focusable()
-            .focusEffectDisabled()
-            .focused($focus, equals: slot)
-            .accessibilityHidden(true)
+    /// The invisible stops that send Tab back to Close in an overlay sheet. Left out in a native window (`inNativeWindow`), where the window's own loop goes round
+    /// (see `MaterialDialog.guardView`).
+    @ViewBuilder private func guardView(_ slot: Slot) -> some View {
+        if !inNativeWindow {
+            Color.clear.frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .focusable()
+                .focusEffectDisabled()
+                .focused($focus, equals: slot)
+                .accessibilityHidden(true)
+        }
     }
 }
 

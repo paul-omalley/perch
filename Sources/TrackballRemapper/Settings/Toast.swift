@@ -4,89 +4,55 @@ import SwiftUI
 /// A short message that floats at the bottom of the window and goes away by itself: for "Backed up", "Synced", "Restored", with an
 /// optional action while it is there. Two and a half seconds, or six when there is something to tap. A deletion that can be taken back
 /// stays for ten seconds with an Undo button (`offerUndo`), which is how Perch avoids "are you sure?" for anything it can restore exactly.
+///
+/// Since Task 10 the toast is a Material snackbar: `ToastCenter` keeps the API every caller already uses (`show`, `offerUndo`, `dismiss`) and hands each message to
+/// a `MaterialSnackbarCenter`, which owns the queue, the clock (stopped while the pointer or keyboard focus is on it), the VoiceOver announcement and the
+/// Undo action; `toastHost()` draws it. Perch's own calls, kept from the toast: a newer message REPLACES the one showing (`present`, not `enqueue`: "the change
+/// stays and the chance to undo it goes", the same as Mail or Finder), and each keeps the length it had: 2.5 s, 6 s with an action, 10 s for an Undo.
+/// With VoiceOver running the snackbar stays at least twice as long and never under 10 seconds (`SnackbarDuration.timeout`), which the old toast did not do.
 @MainActor
-final class ToastCenter: ObservableObject {
+final class ToastCenter {
     static let shared = ToastCenter()
 
-    struct Toast: Identifiable, Equatable {
-        let id = UUID()
-        var text: String
-        var symbol: String
-        var actionTitle: String?
-        var action: (() -> Void)?
-        var seconds: Double
-        static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
-    }
+    /// The snackbar queue every `toastHost()` draws.
+    let snackbars: MaterialSnackbarCenter
+    /// What an Undo that has just run gives back: the light tap Perch always gave (`Haptics`). Replaced in checks, which must not tap the trackpad.
+    var undoFeedback: @MainActor () -> Void = { Haptics.fire(.undo) }
 
-    @Published private(set) var current: Toast?
-    private var hide: Task<Void, Never>?
+    init(snackbars: MaterialSnackbarCenter? = nil) { self.snackbars = snackbars ?? MaterialSnackbarCenter() }
 
     func show(_ text: String, symbol: String = "checkmark.circle", actionTitle: String? = nil, action: (() -> Void)? = nil) {
-        present(Toast(text: text, symbol: symbol, actionTitle: actionTitle, action: action, seconds: action == nil ? 2.5 : 6.0))
+        present(text, symbol: symbol, actionTitle: actionTitle, isUndo: false, action: action, seconds: action == nil ? 2.5 : 6.0)
     }
 
     /// "Deleted Coding" with an Undo button for ten seconds. `undo` must put everything back exactly as it was. A newer toast replaces this one,
     /// so the change stays and the chance to undo it goes; that is the same as Mail or Finder.
     func offerUndo(_ text: String, symbol: String = "trash", undo: @escaping () -> Void) {
-        present(Toast(text: text, symbol: symbol, actionTitle: "Undo", action: undo, seconds: PerchMotionTokens.undoSeconds))
+        present(text, symbol: symbol, actionTitle: "Undo", isUndo: true, action: undo, seconds: PerchMotionTokens.undoSeconds)
     }
 
-    private func present(_ toast: Toast) {
-        current = toast
-        hide?.cancel()
-        hide = Task { [weak self] in
-            try? await Task.sleep(nanoseconds: UInt64(toast.seconds * 1_000_000_000))
-            guard !Task.isCancelled else { return }
-            if self?.current == toast { self?.current = nil }
-        }
-    }
-
-    func dismiss() { current = nil }
-
-    /// The toast's button was pressed (or its accessibility action used): do what it offers, and give the tap an undo earns.
-    func perform(_ toast: Toast) {
-        if let action = toast.action {
-            action()
-            if toast.actionTitle == "Undo" { Haptics.fire(.undo) }
-        }
-        dismiss()
-    }
-}
-
-private struct ToastHost: ViewModifier {
-    @ObservedObject private var center = ToastCenter.shared
-
-    func body(content: Content) -> some View {
-        content.overlay(alignment: .bottom) {
-            if let toast = center.current {
-                HStack(spacing: 10) {
-                    Image(systemName: toast.symbol).foregroundStyle(Color.perchSecondary)
-                    Text(toast.text).lineLimit(2)
-                    if let title = toast.actionTitle, let action = toast.action {
-                        Button(title) { center.perform(toast) }.buttonStyle(.borderless).fontWeight(.semibold)
-                    }
-                }
-                .perchFont(.callout)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .perchMaterial(.regularMaterial, in: Capsule())
-                .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
-                .padding(.bottom, 22)
-                .perchTransition(.perchEdge(.bottom))
-                .id(toast.id)
-                .accessibilityElement(children: .combine)
-                .accessibilityAction(named: toast.actionTitle ?? "Dismiss") { center.perform(toast) }
-                .onAppear {
-                    let said = toast.actionTitle == "Undo" ? "\(toast.text). Undo is available for \(Int(toast.seconds)) seconds." : toast.text
-                    NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: said])
+    private func present(_ text: String, symbol: String, actionTitle: String?, isUndo: Bool, action: (() -> Void)?, seconds: Double) {
+        var snackbarAction: SnackbarAction?
+        if let actionTitle, let action {
+            // The action runs on the main actor (the snackbar centre calls it from a button), then an undo earns its tap.
+            nonisolated(unsafe) let run = action
+            snackbarAction = SnackbarAction(title: actionTitle, isUndo: isUndo) { [weak self] in
+                MainActor.assumeIsolated {
+                    run()
+                    if isUndo { self?.undoFeedback() }
                 }
             }
         }
-        .perchAnimation(PerchMotion.state, value: center.current)
+        // A fresh id for every message, so none is mistaken for a repeat of the one before it and each starts its own clock.
+        snackbars.present(SnackbarItem(id: UUID().uuidString, message: text, systemImage: symbol, action: snackbarAction, duration: .seconds(seconds)))
     }
+
+    func dismiss() { snackbars.dismiss() }
 }
 
 extension View {
-    func toastHost() -> some View { modifier(ToastHost()) }
+    /// Draws the toasts (Material snackbars) at the bottom of this view. Apply it to the content at the root of a window or a sheet.
+    func toastHost() -> some View { materialSnackbarHost(ToastCenter.shared.snackbars) }
 }
 
 extension SettingsStore {

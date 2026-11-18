@@ -1,7 +1,8 @@
 import RemapperCore
 import SwiftUI
 
-/// Choose which quick actions Home shows and in what order. Everything saves as it changes; Done just closes it.
+/// Choose which quick actions Home shows and in what order. Everything saves as it changes; Done just closes it. Shown by `materialNativeSheet` (title
+/// "Quick actions", the Close button and Escape come from the Material sheet around it).
 struct QuickActionsEditSheet: View {
     @ObservedObject var store: SettingsStore
     let done: () -> Void
@@ -13,13 +14,10 @@ struct QuickActionsEditSheet: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Quick actions").perchFont(.title3, .semibold)
-                Text("Tick what you want on Home. Drag the handle on a ticked one to put them in order.")
-                    .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 10)
+            Text("Tick what you want on Home. Drag the handle on a ticked one to put them in order.")
+                .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24).padding(.bottom, 10)
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
@@ -55,17 +53,15 @@ struct QuickActionsEditSheet: View {
 
             Divider()
             HStack {
-                Button("Reset to the usual set") { store.undoable("Quick actions put back to the usual set", symbol: "arrow.counterclockwise") { ConfigEdits.resetQuickActions(in: &$0) } }
+                MaterialButton(title: "Reset to the usual set", style: .text) { store.undoable("Quick actions put back to the usual set", symbol: "arrow.counterclockwise") { ConfigEdits.resetQuickActions(in: &$0) } }
                     .disabled(store.config.home == HomeSettings())
                 Spacer()
-                Button("Done", action: done).keyboardShortcut(.defaultAction)
+                MaterialButton(title: "Done", style: .filled, action: done).keyboardShortcut(.defaultAction)
             }
             .padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .frame(minWidth: 400, idealWidth: 440, minHeight: 420, idealHeight: 560)
+        .frame(minWidth: 400, idealWidth: 440, minHeight: 360, idealHeight: 500)       // the sheet around it adds the 64 point title row
         .toastHost()                 // the sheet covers the window's own, so Undo has to be reachable here
-        .perchSheetBackground()
-        .onExitCommand(perform: done)       // Esc closes it
     }
 
     private func sectionHeader(_ title: String) -> some View {

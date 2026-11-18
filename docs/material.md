@@ -34,9 +34,28 @@ The sections are `palette typography buttons selection fields lists bars navigat
 
 The matrix drawn: every section in light and dark, at standard contrast and with Increase Contrast, at the default and the largest text size (Vivid); the Soft palette in light and dark at both text sizes; and Reduce Motion on in light. Images are 2x (retina). Taller sections are tall pictures: crop or scale them to read them.
 
-The older flags draw the same views on their own and still work: `--material-snapshot` (Home, Keep Awake, Perch Settings and a sheet, as real pages), `--material-snapshot-buttons`, `-inputs`, `-containers`, `-fonts`. Never use `--snapshot-settings`.
+The older flags draw the same views on their own and still work: `--material-snapshot` (Home, Keep Awake, Perch Settings and a sheet, as real pages), `--material-snapshot-buttons`, `-inputs`, `-containers`, `-fonts`, and `--material-snapshot-dialogs <folder>` (the dialogs, sheets and snackbars as the app shows them, below). Never use `--snapshot-settings`.
 
 To look in the real app instead (this changes nothing the person has saved, but the window follows the Mac's own settings): set `PERCH_GALLERY=1`, then in System Settings change Appearance (light or dark), Accessibility > Display > Increase contrast, and Reduce motion; and in Perch's Appearance page choose a colour and a palette style. The palette style and colour change every open window at once, with no restart.
+
+## Dialogs, sheets and snackbars (Mac)
+
+Every question, form and message Perch shows in its own windows is Material. What changed is the content; where it is presented stayed native, on purpose.
+
+| What | How it is shown | Look |
+|---|---|---|
+| A confirmation or a notice a page asks (Disconnect, Reset, Write the firmware, "That didn't work") | `materialNativeDialog(isPresented:_:)` or `(item:_:)`: a SwiftUI `.sheet` | `MaterialDialog` (`inNativeWindow`): headline, message, one or two text buttons; a destructive confirm is drawn in the error colour and Cancel is the default |
+| A form (Home's Quick actions, mouse set-up, workspace sheets, sync sheets, the key picker) | `materialNativeSheet(isPresented:title:content:)` or `(item:title:content:)`: a SwiftUI `.sheet` | `MaterialSheet` (`inNativeWindow`): title row with a Close button, then the page's own form; the form's footer buttons are `MaterialButton`s |
+| A question asked from code with no view (Keep Awake "until when?", a name for a snapshot, the keyboard layout confirmations) | `MaterialAlert.run(spec, field:)`: a small borderless panel run modally (what `NSAlert.runModal` was); `present` is the non-blocking form the checks use | `MaterialDialog` with an optional text field (`MaterialAlertField`) |
+| A toast ("Backed up", "Deleted Coding", Undo) | `ToastCenter.shared.show / offerUndo` as before; `toastHost()` draws it | `MaterialSnackbar` driven by a `MaterialSnackbarCenter` |
+
+Why a native sheet and not the in-window overlay (`.materialDialog`, `.materialSheet`): the settings window is a split view of three panes (sidebar, page, inspector), each its own SwiftUI root. An overlay covers only the pane it is applied to, so the sidebar, toolbar, Command-K and the other pane would stay within reach of the pointer, Tab and VoiceOver while a "Write this firmware?" question is open. A native sheet is window-modal, holds keyboard focus and VoiceOver inside it, answers Escape itself and gives focus back. The two `materialNative...` functions in `MaterialNativePresentation.swift` are the only place that would change when the adaptive shell (one SwiftUI root) arrives, if the overlays are then wanted. In a native window the system draws the corners and the shadow, so the Material container fills the window and draws neither (`inNativeWindow`), and its focus guards are left out (the window's own Tab loop goes round; with the guards it went the wrong way at the ends).
+
+Kept native: file and folder panels (`NSOpenPanel`, `NSSavePanel`), the photo picker and the system's permission prompts. Popovers (the macro and gesture editors, the haptic pattern picker) are not dialogs and move with their pages.
+
+What the toast kept: a newer message replaces the one showing; 2.5 s, 6 s with an action, 10 s for an Undo; the Undo tap (`Haptics`); the same words for VoiceOver. What it gained from the snackbar: the clock stops while the pointer or keyboard focus is on it, and with VoiceOver running it stays twice as long (never under 10 s).
+
+Capture: `.build/debug/TrackballRemapper --material-snapshot-dialogs <folder>` draws a confirm, a destructive confirm (also with Increase Contrast), a notice, a long message that scrolls, the largest text size, the alert panel with a text field (and with its error), the Home and photo crop sheets, a sheet with long text, and snackbars (Undo, plain, with an action, long text, Increase Contrast), light and dark. The system's own sheet window cannot be drawn offscreen, so the sheets are shown in a stand-in with 26 point corners and a shadow; the content is the real thing. Checks: `--material-a11y-check` presents the real dialog and sheet in real native sheets (offscreen), presses Escape, Return, Tab and Space, and drives the alert panel and the toast API (see `MaterialDialogMigrationCheck`).
 
 ## Palette style: Vivid or Soft
 

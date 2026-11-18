@@ -13,6 +13,16 @@ struct WorkspaceEditRequest: Identifiable {
     let workspaceID: String
     let kind: Kind
     var id: String { "\(workspaceID)-\(kind.rawValue)" }
+
+    /// The sheet's heading (the Material sheet's title): what it does and to which workspace.
+    func sheetTitle(in config: AppConfig) -> String {
+        let name = config.workspaces.first { $0.id == workspaceID }?.name ?? "this workspace"
+        switch kind {
+        case .add: return "Add apps to \(name)"
+        case .redesign: return "Redesign \(name)"
+        case .addApp: return "Add an app that is not open"
+        }
+    }
 }
 
 /// Test hooks for looking at the sheets without touching real windows: `--workspace-sheet add|redesign|addapp` opens one on the first workspace,
@@ -89,7 +99,6 @@ struct EditWorkspaceSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(mode == .add ? "Add apps to \(workspace?.name ?? "this workspace")" : "Redesign \(workspace?.name ?? "this workspace")").perchFont(.title2, .bold)
             Text(mode == .add
                  ? "These windows are open now and not in the workspace. Tick the ones to add; each is saved with its display and where it is now. What is already in the workspace is not touched."
                  : "Every open window is listed. Tick what the workspace should have. A ticked window already in the workspace keeps its settings and takes the window's display and place now; an unticked one is removed. Apps that are not open are listed too and stay unless you untick them.")
@@ -116,15 +125,15 @@ struct EditWorkspaceSheet: View {
             }
             if let preview, mode == .redesign { Text(preview.summary).perchFont(.caption).foregroundStyle(.perchSecondary) }
             HStack {
-                Button("Refresh") { load(keepChoices: true) }
+                MaterialButton(title: "Refresh", style: .text) { load(keepChoices: true) }
                 Spacer()
-                Button("Cancel", role: .cancel) { onClose(nil) }.keyboardShortcut(.cancelAction)
-                Button(mode == .add ? addTitle : "Save changes") { save() }
-                    .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                MaterialButton(title: "Cancel", style: .text) { onClose(nil) }.keyboardShortcut(.cancelAction)
+                MaterialButton(title: mode == .add ? addTitle : "Save changes", style: .filled) { save() }
+                    .keyboardShortcut(.defaultAction)
                     .disabled(mode == .add ? ticked.isEmpty : (preview?.summary == "Nothing changed"))
             }
         }
-        .padding(22)
+        .padding(.horizontal, 24).padding(.bottom, 20)
         .frame(width: 560)
         .onAppear { name = workspace?.name ?? ""; load(keepChoices: false); WorkspaceSheetTest.snapshotSheet() }
     }
@@ -206,7 +215,6 @@ struct AddAppSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Add an app that is not open").perchFont(.title2, .bold)
             Text("Choose the app, then where its window goes. Perch opens it when it runs the workspace if it is closed.").perchFont(.callout).foregroundStyle(.perchSecondary)
             HStack {
                 Button("Choose app…") { choose() }
@@ -233,11 +241,11 @@ struct AddAppSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { onClose(nil) }.keyboardShortcut(.cancelAction)
-                Button("Add") { add() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(bundleID.isEmpty)
+                MaterialButton(title: "Cancel", style: .text) { onClose(nil) }.keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Add", style: .filled) { add() }.keyboardShortcut(.defaultAction).disabled(bundleID.isEmpty)
             }
         }
-        .padding(22)
+        .padding(.horizontal, 24).padding(.bottom, 20)
         .frame(width: 480)
         .onAppear {
             displayIndex = displays.first(where: \.isMain)?.index ?? 0

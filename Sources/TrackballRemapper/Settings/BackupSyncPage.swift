@@ -4,6 +4,9 @@ import SwiftUI
 
 extension BackupInspection: Identifiable { var id: URL { file } }
 
+/// The words of the "That didn't work" dialog, as a value, so the dialog keeps its text while it fades out.
+private struct ProblemBox: Identifiable { let text: String; var id: String { text } }
+
 /// Backups and sync, on one page: a backup is a file you keep (in your Google Drive by default); sync keeps two or more Macs in step
 /// through a WebDAV folder you run yourself. Neither ever writes to a keyboard on its own.
 struct BackupSyncPage: View {
@@ -41,13 +44,14 @@ struct BackupSyncPage: View {
             if s == .needsChoice { showChoice = true }
             if s == .conflicts { showConflicts = true }
         }
-        .sheet(isPresented: $showConnection) { ConnectionSheet(isPresented: $showConnection) }
-        .sheet(isPresented: $showChoice) { FirstSyncSheet(isPresented: $showChoice) }
-        .sheet(isPresented: $showConflicts) { ConflictSheet(isPresented: $showConflicts) }
-        .sheet(item: $inspection) { item in RestoreSheet(inspection: item, store: store, onClose: { inspection = nil }) }
-        .alert("That didn't work", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {
-            Button("OK") { problem = nil }
-        } message: { Text(problem ?? "") }
+        .materialNativeSheet(isPresented: $showConnection, title: "Connect to your WebDAV folder") { ConnectionSheet(isPresented: $showConnection) }
+        .materialNativeSheet(isPresented: $showChoice, title: "A synced copy already exists") { FirstSyncSheet(isPresented: $showChoice) }
+        .materialNativeSheet(isPresented: $showConflicts, title: "Pick which version to keep") { ConflictSheet(isPresented: $showConflicts) }
+        .materialNativeSheet(item: $inspection, title: { _ in "Restore this backup?" }) { item in RestoreSheet(inspection: item, store: store, onClose: { inspection = nil }) }
+        // An error, with one button: it was an alert and is a one-button Material dialog (the words are the same).
+        .materialNativeDialog(item: Binding(get: { problem.map(ProblemBox.init) }, set: { if $0 == nil { problem = nil } })) { box in
+            .notice("That didn't work", message: box.text, systemImage: "exclamationmark.triangle") { problem = nil }
+        }
     }
 
     // MARK: Status
@@ -233,9 +237,10 @@ struct BackupSyncPage: View {
                     AsyncActionButton("Sync now", systemImage: "arrow.triangle.2.circlepath") { await sync.syncNow() }
                         .disabled(!sync.settings.enabled || sync.status == .syncing)
                     Button("Disconnect…", role: .destructive) { confirmDisconnect = true }
-                        .confirmationDialog("Disconnect from the synced copy?", isPresented: $confirmDisconnect) {
-                            Button("Disconnect", role: .destructive) { sync.disconnect() }
-                        } message: { Text("This Mac forgets the server and the password. The copy on the server and the settings on this Mac are not changed.") }
+                        .materialNativeDialog(isPresented: $confirmDisconnect, .confirmation(
+                            "Disconnect from the synced copy?",
+                            message: "This Mac forgets the server and the password. The copy on the server and the settings on this Mac are not changed.",
+                            confirmTitle: "Disconnect", isDestructive: true) { sync.disconnect() })
                     if case .failed = sync.status { Text("Automatic tries slow down after a failure; Sync now always tries.").perchFont(.caption).foregroundStyle(.perchSecondary) }
                 }
                 if case .failed(let message) = sync.status, message.contains("changed while Perch was working") {
@@ -366,7 +371,6 @@ private struct ConnectionSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Connect to your WebDAV folder").perchFont(.title2, .bold)
             Text("Use the folder address from your own server. Perch keeps a single file called state.json in it. The address must be https (plain http is only allowed for this Mac).")
                 .perchFont(.caption).foregroundStyle(.perchSecondary)
             Form {
@@ -404,17 +408,17 @@ private struct ConnectionSheet: View {
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Cancel") { isPresented = false }.keyboardShortcut(.cancelAction)
-                Button("Save and turn on sync") {
+                MaterialButton(title: "Cancel", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Save and turn on sync", style: .filled) {
                     sync.saveConnection(folder: address, username: user, headers: headers, password: password, conditionalWrites: report?.supportsConditionalWrites ?? true)
                     sync.setEnabled(true)
                     isPresented = false
                 }
-                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .keyboardShortcut(.defaultAction)
                 .disabled(report?.ok != true)
             }
         }
-        .padding(24).frame(width: 560, height: 560)
+        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 560, height: 500)       // the sheet around it adds the 64 point title row
         .onAppear {
             address = sync.settings.folder
             user = sync.settings.username
@@ -423,19 +427,18 @@ private struct ConnectionSheet: View {
         .onChange(of: address) { report = nil }
         .onChange(of: user) { report = nil }
         .onChange(of: password) { report = nil }
-        .sheet(isPresented: $showDiagnostics) {
+        .materialNativeSheet(isPresented: $showDiagnostics, title: "Connection details") {
             VStack(alignment: .leading, spacing: 12) {
-                Text("Connection details").perchFont(.title2, .bold)
                 Text("For support. The password is never in here.").perchFont(.caption).foregroundStyle(.perchSecondary)
                 ScrollView { Text(report?.diagnostics ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                     .padding(8).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
                 HStack {
-                    Button("Copy") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report?.diagnostics ?? "", forType: .string) }
+                    MaterialButton(title: "Copy", style: .text) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report?.diagnostics ?? "", forType: .string) }
                     Spacer()
-                    Button("Done") { showDiagnostics = false }.keyboardShortcut(.defaultAction)
+                    MaterialButton(title: "Done", style: .filled) { showDiagnostics = false }.keyboardShortcut(.defaultAction)
                 }
             }
-            .padding(24).frame(width: 560, height: 420)
+            .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 560, height: 360)
         }
     }
 
@@ -456,7 +459,6 @@ private struct FirstSyncSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("A synced copy already exists").perchFont(.title2, .bold)
             if let first = sync.firstSync {
                 Text("The server has \(first.remote.items) items, last written by \(first.remote.writerName) \(plainAgo(first.remote.updatedAt)). This Mac has \(first.local). Nothing has been changed on either side yet. Which should Perch use?")
                     .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
@@ -465,9 +467,9 @@ private struct FirstSyncSheet: View {
             choice("Use the synced copy", "This Mac takes the synced settings. Your current ones are saved to History first, so you can go back.", symbol: "square.and.arrow.down") { sync.chooseFirst(.useSyncedCopy) }
             choice("Use this Mac", "Replace the synced copy with this Mac's settings.", symbol: "square.and.arrow.up") { sync.chooseFirst(.useThisMac) }
             Spacer(minLength: 0)
-            HStack { Spacer(); Button("Decide later") { isPresented = false }.keyboardShortcut(.cancelAction) }
+            HStack { Spacer(); MaterialButton(title: "Decide later", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction) }
         }
-        .padding(24).frame(width: 520, height: 420)
+        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 520, height: 400)
         .onReceive(sync.$status) { if $0 != .needsChoice, $0 != .syncing { isPresented = false } }
     }
 
@@ -497,7 +499,6 @@ private struct ConflictSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Pick which version to keep").perchFont(.title2, .bold)
             Text("These were changed on this Mac and on another. Nothing has been sent or changed yet.").perchFont(.caption).foregroundStyle(.perchSecondary)
             ScrollView {
                 VStack(spacing: 10) {
@@ -517,15 +518,15 @@ private struct ConflictSheet: View {
                 }
             }
             HStack {
-                Button("Keep all of this Mac's") { for c in sync.conflicts { picks[c.key] = .mine } }.buttonStyle(.link)
-                Button("Use all synced") { for c in sync.conflicts { picks[c.key] = .theirs } }.buttonStyle(.link)
+                MaterialButton(title: "Keep all of this Mac's", style: .text) { for c in sync.conflicts { picks[c.key] = .mine } }
+                MaterialButton(title: "Use all synced", style: .text) { for c in sync.conflicts { picks[c.key] = .theirs } }
                 Spacer()
-                Button("Later") { isPresented = false }.keyboardShortcut(.cancelAction)
-                Button("Apply choices") { sync.resolve(picks.compactMapValues { $0 }); isPresented = false }
-                    .buttonStyle(.borderedProminent).disabled(sync.conflicts.contains { picks[$0.key] == nil })
+                MaterialButton(title: "Later", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Apply choices", style: .filled) { sync.resolve(picks.compactMapValues { $0 }); isPresented = false }
+                    .disabled(sync.conflicts.contains { picks[$0.key] == nil })
             }
         }
-        .padding(24).frame(width: 640, height: 520)
+        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 640, height: 460)
         .onReceive(sync.$status) { if $0 != .conflicts, $0 != .syncing { isPresented = false } }
     }
 
@@ -553,7 +554,6 @@ private struct RestoreSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Restore this backup?").perchFont(.title2, .bold)
             Text("Made on \(bundle.host) · \(bundle.createdAt.formatted(date: .abbreviated, time: .shortened)) · Perch \(bundle.appVersion)")
                 .perchFont(.caption).foregroundStyle(.perchSecondary)
             if preview.isEmpty {
@@ -596,11 +596,11 @@ private struct RestoreSheet: View {
             Spacer(minLength: 0)
             HStack {
                 Spacer()
-                Button("Cancel", action: onClose).keyboardShortcut(.cancelAction)
-                Button("Restore") { restore() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction).disabled(preview.isEmpty && passphrase.isEmpty)
+                MaterialButton(title: "Cancel", style: .text, action: onClose).keyboardShortcut(.cancelAction)
+                MaterialButton(title: "Restore", style: .filled) { restore() }.keyboardShortcut(.defaultAction).disabled(preview.isEmpty && passphrase.isEmpty)
             }
         }
-        .padding(24).frame(width: 600, height: 560)
+        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 600, height: 500)
         .task { macroAccess = BackupService.shared.macroAccess(for: bundle) }
     }
 

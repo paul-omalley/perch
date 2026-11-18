@@ -35,18 +35,14 @@ struct FirmwarePage: View {
         .onChange(of: keyboards.boards.count) { if let board { fw.refresh(board) } }
         .onChange(of: fw.file?.sha256) { understood = false }
         .onChange(of: fw.updateMode?.serial) { isMine = false }
-        .confirmationDialog("Put \(kind.title) into update mode?", isPresented: $confirmEnter, titleVisibility: .visible) {
-            Button("Save a Snapshot and Enter Update Mode", role: .destructive) { if let board { fw.enterUpdateMode(board) } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("The keyboard stops working as a keyboard until it is updated or unplugged and plugged in again. Perch saves a snapshot of your keys and settings first.")
-        }
-        .confirmationDialog("Write this firmware to \(kind.title)?", isPresented: $confirmFlash, titleVisibility: .visible) {
-            Button("Write the Firmware", role: .destructive) { fw.flash() }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This replaces the firmware in the device in update mode (\(fw.updateMode.map { "\($0.flashBytes / 1024) KB flash, serial \($0.serial.isEmpty ? "none" : $0.serial)" } ?? "unknown")) with \(fw.file?.name ?? "the file"). Perch has saved a copy of the old firmware first. Do not unplug the keyboard until it finishes. If it goes wrong, put the keyboard back into update mode (hold Esc while plugging it in, or press the reset button under the space bar) and write again.")
-        }
+        .materialNativeDialog(isPresented: $confirmEnter, .confirmation(
+            "Put \(kind.title) into update mode?",
+            message: "The keyboard stops working as a keyboard until it is updated or unplugged and plugged in again. Perch saves a snapshot of your keys and settings first.",
+            confirmTitle: "Save a Snapshot and Enter Update Mode", isDestructive: true) { if let board { fw.enterUpdateMode(board) } })
+        .materialNativeDialog(isPresented: $confirmFlash, .confirmation(
+            "Write this firmware to \(kind.title)?",
+            message: "This replaces the firmware in the device in update mode (\(fw.updateMode.map { "\($0.flashBytes / 1024) KB flash, serial \($0.serial.isEmpty ? "none" : $0.serial)" } ?? "unknown")) with \(fw.file?.name ?? "the file"). Perch has saved a copy of the old firmware first. Do not unplug the keyboard until it finishes. If it goes wrong, put the keyboard back into update mode (hold Esc while plugging it in, or press the reset button under the space bar) and write again.",
+            confirmTitle: "Write the Firmware", isDestructive: true) { fw.flash() })
     }
 
     // MARK: Installed

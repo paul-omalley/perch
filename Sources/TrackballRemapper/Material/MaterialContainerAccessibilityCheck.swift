@@ -111,6 +111,7 @@ enum MaterialContainerAccessibilityCheck {
         snackbarChecks(check: check)
         motionChecks(check: check)
         tooltipChecks(check: check)
+        failures += MaterialDialogMigrationCheck.run()
         return failures
     }
 

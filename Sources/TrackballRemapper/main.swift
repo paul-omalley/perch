@@ -57,6 +57,15 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-gallery"), 
     exit(status)
 }
 
+// --material-snapshot-dialogs <folder>: draw the dialogs, alert panel, sheets and snackbars as the app shows them (confirm, destructive, notice, long text, a text input,
+// the Home and photo crop sheets, snackbars with and without Undo), light and dark, into PNGs in <folder>, then exit. The same safety rules as --material-snapshot.
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-dialogs"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MaterialDialogSnapshots.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --material-snapshot-fonts <folder>: draw a sample sheet of the bundled Allo weights (beside San Francisco and Inter), light and dark, into PNGs in <folder>,
 // print which font file each weight comes from, then exit. The same safety rules as --material-snapshot (see MaterialSnapshot).
 if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-fonts"), i + 1 < CommandLine.arguments.count {

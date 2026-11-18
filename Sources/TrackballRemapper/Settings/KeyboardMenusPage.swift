@@ -25,11 +25,18 @@ struct KeyboardMenusPage: View {
     }
 }
 
+/// A restart, update mode or erase the person has asked for and not yet confirmed (an item, so the dialog keeps its words while it closes).
+private struct PendingFirmwareAction: Identifiable {
+    let control: VIAMenu
+    let action: KeyboardBoard.FirmwareAction
+    var id: String { "\(control.id)-\(action)" }
+}
+
 private struct BoardMenus: View {
     @ObservedObject var board: KeyboardBoard
     let kind: DeviceKind
     @State private var top = Int(ProcessInfo.processInfo.environment["PERCH_MENU_TAB"] ?? "") ?? 0      // the variable is for screenshots
-    @State private var pending: (control: VIAMenu, action: KeyboardBoard.FirmwareAction)?
+    @State private var pending: PendingFirmwareAction?
     @State private var notice: String?
 
     private var menus: [VIAMenu] { board.definition.menus }
@@ -64,12 +71,10 @@ private struct BoardMenus: View {
             .formStyle(.grouped)
         }
         .onDisappear { board.flushMenuSaves() }
-        .confirmationDialog(title(for: pending?.action), isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), titleVisibility: .visible) {
-            if let pending {
-                Button(confirmLabel(pending.action), role: pending.action == .reboot ? nil : .destructive) { run(pending) }
-                Button("Cancel", role: .cancel) {}
-            }
-        } message: { Text(message(for: pending?.action)) }
+        .materialNativeDialog(item: $pending) { request in
+            .confirmation(title(for: request.action), message: message(for: request.action), confirmTitle: confirmLabel(request.action),
+                          isDestructive: request.action != .reboot) { run(request) }
+        }
     }
 
     /// A menu's groups; controls sitting directly in a menu are collected into one unnamed group.
@@ -77,9 +82,9 @@ private struct BoardMenus: View {
         menu.children.filter { $0.kind == .group }
     }
 
-    private func ask(_ control: VIAMenu, _ action: KeyboardBoard.FirmwareAction) { pending = (control, action) }
+    private func ask(_ control: VIAMenu, _ action: KeyboardBoard.FirmwareAction) { pending = PendingFirmwareAction(control: control, action: action) }
 
-    private func run(_ request: (control: VIAMenu, action: KeyboardBoard.FirmwareAction)) {
+    private func run(_ request: PendingFirmwareAction) {
         board.run(request.action, in: request.control)
         switch request.action {
         case .reboot: notice = "The keyboard is restarting. It reappears here in a few seconds."

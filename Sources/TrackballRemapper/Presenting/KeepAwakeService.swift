@@ -273,21 +273,16 @@ extension Notification.Name {
 enum KeepAwakePrompt {
     /// Ask "until when?" and turn Keep Awake on until then. Returns a message to show, or nil if cancelled.
     @MainActor static func askUntil() -> String? {
-        let alert = NSAlert()
-        alert.messageText = "Keep the Mac awake until when?"
-        alert.informativeText = "Type a time such as 5pm, 5:30 pm or 17:30. If it has already passed today it means tomorrow."
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
-        field.placeholderString = "5pm"
-        alert.accessoryView = field
-        alert.addButton(withTitle: "Keep Awake")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        alert.window.initialFirstResponder = field
-        while alert.runModal() == .alertFirstButtonReturn {
-            if let date = KeepAwakeSchedules.parseTime(field.stringValue), KeepAwakeService.shared.turnOn(until: date) {
+        // A Material dialog in its own panel (`MaterialAlert`), with the time field focused. Asked again, with the field's own error, until it is a time or cancelled.
+        let field = MaterialAlertField(label: "Until", placeholder: "5pm")
+        let question = MaterialDialogSpec.confirmation("Keep the Mac awake until when?",
+                                                       message: "Type a time such as 5pm, 5:30 pm or 17:30. If it has already passed today it means tomorrow.",
+                                                       confirmTitle: "Keep Awake") {}
+        while MaterialAlert.run(question, field: field) {
+            if let date = KeepAwakeSchedules.parseTime(field.text), KeepAwakeService.shared.turnOn(until: date) {
                 return "Keep Awake on until \(date.formatted(date: .omitted, time: .shortened))"
             }
-            alert.informativeText = "That is not a time Perch understands. Try 5pm, 5:30 pm or 17:30."
+            field.error = "That is not a time Perch understands. Try 5pm, 5:30 pm or 17:30."
         }
         return nil
     }

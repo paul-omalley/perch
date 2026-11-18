@@ -82,9 +82,6 @@ extension View {
     func perchMaterial<S: InsettableShape>(_ material: Material = .regularMaterial, in shape: S, hairline: Double = 0.10) -> some View {
         modifier(PerchFloatingSurface(shape: shape))
     }
-
-    /// A sheet's own background: Material's dialog container (surface-container-high), solid. It replaces the sheet's default.
-    func perchSheetBackground() -> some View { presentationBackground(.material(PerchRoles.sheet)) }
 }
 
 // MARK: - Status chip

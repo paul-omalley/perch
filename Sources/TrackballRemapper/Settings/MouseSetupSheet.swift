@@ -28,6 +28,9 @@ struct MouseSetupSheet: View {
     @State private var showKeyField = false
     @State private var keyField = ""
 
+    /// The heading of the sheet it is shown in (`materialNativeSheet`).
+    static func title(editing: DeviceKind?) -> String { editing.map { "Edit \($0.title)" } ?? "Set up this mouse" }
+
     private var kind: DeviceKind { editing ?? detected!.kind }
     private var maker: String { editing?.traits?.maker ?? detected?.maker ?? "" }
     private var detectedButtonCount: Int { editing?.traits?.buttonCount ?? detected?.buttonCount ?? 3 }
@@ -124,17 +127,17 @@ struct MouseSetupSheet: View {
 
             Divider()
             HStack {
-                Button("Cancel", action: done)
+                MaterialButton(title: "Cancel", style: .text, action: done)
                 Spacer()
-                Button(editing == nil ? "Add This Mouse" : "Save") { save() }
+                MaterialButton(title: editing == nil ? "Add This Mouse" : "Save", style: .filled) { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
             }
             .padding(16)
         }
-        .frame(width: 520, height: 640)
+        .frame(width: 520, height: 580)       // the sheet around it adds the 64 point title row
         .onAppear(perform: load)
-        .sheet(isPresented: Binding(get: { cropping != nil }, set: { if !$0 { cropping = nil } })) {
+        .materialNativeSheet(isPresented: Binding(get: { cropping != nil }, set: { if !$0 { cropping = nil } }), title: "Drag a box around the mouse") {
             if let data = cropping {
                 PhotoCropSheet(data: data) { result in
                     if let result { photo = result; existingPhoto = nil }
@@ -142,7 +145,7 @@ struct MouseSetupSheet: View {
                 }
             }
         }
-        .sheet(item: Binding(get: { proposal.map(ProposalBox.init) }, set: { proposal = $0?.result })) { box in
+        .materialNativeSheet(item: Binding(get: { proposal.map(ProposalBox.init) }, set: { proposal = $0?.result }), title: { _ in "What the lookup found" }) { box in
             MouseLookupApproval(result: box.result, apply: { newName, newPhoto, newButtons in
                 if let newName { name = newName }
                 if let newPhoto { photo = newPhoto }
