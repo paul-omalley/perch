@@ -324,7 +324,6 @@ struct MaterialColourItem: View {
         MaterialListItem(headline: title, trailing: {
             ColorPicker(title, selection: $colour, supportsOpacity: false)
                 .labelsHidden()
-                .accessibilityLabel(title)
         })
     }
 }

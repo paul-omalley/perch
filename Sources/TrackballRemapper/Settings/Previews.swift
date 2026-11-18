@@ -36,17 +36,21 @@ private struct MockDesktop: View {
     }
 }
 
-/// The frame every preview sits in: a caption, and the picture in a rounded, clipped box.
+/// The frame every preview sits in: a caption, and the picture in a rounded, clipped box (Material: the large corner, the outline variant, the supporting
+/// colour for the caption).
 private struct PreviewFrame<Content: View>: View {
     let caption: String
     @ViewBuilder var content: Content
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: MaterialCorner.large.radius(forHeight: 120), style: .continuous)
         VStack(alignment: .leading, spacing: 6) {
             content
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.primary.opacity(0.12), lineWidth: 1))
-            Text(caption).perchFont(.caption).foregroundStyle(Color.perchSecondary).fixedSize(horizontal: false, vertical: true)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(material.color(.outlineVariant), lineWidth: 1))
+            Text(caption).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
         }
     }
 }
@@ -101,6 +105,9 @@ struct RingShapeOutline: Shape {
 /// colour, all as they are set. The picture is a drawing (a person and a lamp on the right, so a flip can be seen), not a camera.
 struct MirrorPreview: View {
     let settings: MirrorSettings
+    /// False when a dock draws the frame and the caption around it (the Material dock on the Mirror page).
+    var framed = true
+    @Environment(\.material) private var material
 
     private var s: MirrorSettings { settings.clamped }
     /// 100 to 600 points of window shown as 84 to 160 points here (and never taller than the box), so the size can be felt without the preview taking over the page.
@@ -113,31 +120,37 @@ struct MirrorPreview: View {
 
     var body: some View {
         let outline = RingShapeOutline(shape: s.shape)
-        PreviewFrame(caption: "A sample picture, not your camera. It changes as you move the controls.") {
-            ZStack {
-                Color.primary.opacity(0.07)
-                ZStack {
-                    LinearGradient(colors: [Color(red: 0.96, green: 0.80, blue: 0.62), Color(red: 0.72, green: 0.52, blue: 0.46)], startPoint: .top, endPoint: .bottom)
-                    GeometryReader { g in
-                        Image(systemName: "person.fill").font(.system(size: g.size.height * 0.62)).foregroundStyle(Color(red: 0.30, green: 0.22, blue: 0.24))
-                            .position(x: g.size.width * 0.44, y: g.size.height * 0.74)
-                        Image(systemName: "lamp.desk.fill").font(.system(size: g.size.height * 0.26)).foregroundStyle(Color(red: 1.0, green: 0.92, blue: 0.55))
-                            .position(x: g.size.width * 0.86, y: g.size.height * 0.30)
-                    }
-                    .scaleEffect(x: s.flipped ? -1 : 1, y: 1)
-                }
-                .brightness(s.brightness)
-                .contrast(s.contrast)
-                .saturation(s.saturation)
-                .frame(width: displayWidth, height: displayHeight)
-                .clipShape(outline)
-                .overlay { if s.borderWidth > 0 { outline.stroke(s.borderColor.color, lineWidth: max(1, CGFloat(s.borderWidth) * scale * 1.6)) } }
-                .shadow(color: .black.opacity(s.shadow ? 0.45 : 0), radius: s.shadow ? 7 : 0, y: s.shadow ? 3 : 0)
-                .opacity(s.opacity)
-            }
-            .frame(height: 124)
+        if framed {
+            PreviewFrame(caption: "A sample picture, not your camera. It changes as you move the controls.") { canvas(outline) }
+                .perchAnimation(PerchMotion.state, value: s.shape)
+        } else {
+            canvas(outline).perchAnimation(PerchMotion.state, value: s.shape)
         }
-        .perchAnimation(PerchMotion.state, value: s.shape)
+    }
+
+    private func canvas(_ outline: RingShapeOutline) -> some View {
+        ZStack {
+            material.color(.surfaceContainerHighest)
+            ZStack {
+                LinearGradient(colors: [Color(red: 0.96, green: 0.80, blue: 0.62), Color(red: 0.72, green: 0.52, blue: 0.46)], startPoint: .top, endPoint: .bottom)
+                GeometryReader { g in
+                    Image(systemName: "person.fill").font(.system(size: g.size.height * 0.62)).foregroundStyle(Color(red: 0.30, green: 0.22, blue: 0.24))
+                        .position(x: g.size.width * 0.44, y: g.size.height * 0.74)
+                    Image(systemName: "lamp.desk.fill").font(.system(size: g.size.height * 0.26)).foregroundStyle(Color(red: 1.0, green: 0.92, blue: 0.55))
+                        .position(x: g.size.width * 0.86, y: g.size.height * 0.30)
+                }
+                .scaleEffect(x: s.flipped ? -1 : 1, y: 1)
+            }
+            .brightness(s.brightness)
+            .contrast(s.contrast)
+            .saturation(s.saturation)
+            .frame(width: displayWidth, height: displayHeight)
+            .clipShape(outline)
+            .overlay { if s.borderWidth > 0 { outline.stroke(s.borderColor.color, lineWidth: max(1, CGFloat(s.borderWidth) * scale * 1.6)) } }
+            .shadow(color: .black.opacity(s.shadow ? 0.45 : 0), radius: s.shadow ? 7 : 0, y: s.shadow ? 3 : 0)
+            .opacity(s.opacity)
+        }
+        .frame(height: 124)
     }
 }
 
