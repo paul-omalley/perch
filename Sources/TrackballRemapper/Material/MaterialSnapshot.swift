@@ -250,10 +250,17 @@ enum MaterialSnapshot {
              health, healthLow = "health-low", healthEmpty = "health-empty", healthTesting = "health-testing", healthKeyboard = "health-keyboard",
              healthKeyboardEmpty = "health-keyboard-empty", healthKeyboardOff = "health-keyboard-off",
              // History: a keyboard with snapshots (one chosen), a mouse with snapshots, a restore that read back clean, nothing saved, and a keyboard off its cable.
-             history, historyFocus = "history-focus", historyList = "history-list", historyRestored = "history-restored", historyEmpty = "history-empty", historyOffline = "history-offline"
+             history, historyFocus = "history-focus", historyList = "history-list", historyRestored = "history-restored", historyEmpty = "history-empty", historyOffline = "history-offline",
+             // Task 14 (the presenting pages), all with made-up state (`PresentingPagesDemo`): nothing starts a camera, overlay, sound, pin, workspace run or audio change.
+             awake, awakeOff = "awake-off", desktop, mirror, mirrorNoCamera = "mirror-nocamera", pointerTools = "pointer-tools", pin, pinPermission = "pin-permission",
+             zoom, zoomPermission = "zoom-permission", keystrokes, workspaces, workspacesOrder = "workspaces-order", workspacesRunning = "workspaces-running",
+             workspacesEmpty = "workspaces-empty", workspacesPermission = "workspaces-permission", workspaceCapture = "workspace-capture", workspaceAdd = "workspace-add",
+             workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp", audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable"
 
         /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
-        var wantsSoft: Bool { isHome || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus }
+        var wantsSoft: Bool { isHome || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio }
+        /// The presenting pages' scene, if this is one.
+        var presentingScene: PresentingPagesDemo.Scene? { PresentingPagesDemo.Scene(rawValue: rawValue) }
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
         static let pendingMouse = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6, hasScrollWheel: true, transport: "USB")
@@ -280,6 +287,16 @@ enum MaterialSnapshot {
         EffectsTab.initialPage = nil
         TrackpadPictures.active = false
         SystemPagesPictures.reset()
+        PresentingPictures.reset()
+        if let scene = screen.presentingScene {
+            PresentingPagesDemo.apply(scene, to: store)
+            if scene.isSheet {
+                let sheet = PresentingPagesDemo.sheetView(scene, store: store)
+                return (sheet.view, nav, store)
+            }
+            if let page = scene.page { nav.openHub(.presenting); nav.openPresenting(page) } else { nav.openHub(.shared); nav.openKeystrokes() }
+            return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
+        }
         switch screen {
         case .home: break
         case .homeDemo, .homePaused:
@@ -367,6 +384,9 @@ enum MaterialSnapshot {
             let scene = SystemPagesDemo.HistoryScene(rawValue: screen == .history ? "entries" : String(screen.rawValue.dropFirst("history-".count))) ?? .entries
             SystemPagesPictures.history = SystemPagesDemo.history(scene)
             openSystemPage(.history, keyboard: scene == .list ? nil : .q1, store: store, nav: nav)
+        case .awake, .awakeOff, .desktop, .mirror, .mirrorNoCamera, .pointerTools, .pin, .pinPermission, .zoom, .zoomPermission, .keystrokes, .workspaces, .workspacesOrder,
+             .workspacesRunning, .workspacesEmpty, .workspacesPermission, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp, .audio, .audioEmpty, .audioUnavailable:
+            break      // handled above (`presentingScene`)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -398,6 +418,19 @@ enum MaterialSnapshot {
         case .healthKeyboard: return narrow ? 2200 : 1900
         case .history, .historyFocus, .historyList, .historyRestored, .historyOffline: return narrow ? 1500 : 1200
         case .historyEmpty: return 800
+        case .awake: return narrow ? 1500 : 1300
+        case .awakeOff: return narrow ? 1250 : 1100
+        case .desktop: return narrow ? 1700 : 1500
+        case .mirror: return narrow ? 2300 : 2000
+        case .mirrorNoCamera: return narrow ? 2200 : 1900
+        case .pointerTools: return narrow ? 2200 : 1900
+        case .pin, .pinPermission: return narrow ? 1500 : 1300
+        case .zoom, .zoomPermission: return narrow ? 2700 : 2300
+        case .keystrokes: return narrow ? 2300 : 2000
+        case .workspaces, .workspacesOrder, .workspacesRunning, .workspacesPermission: return narrow ? 1800 : 1500
+        case .workspacesEmpty: return 800
+        case .audio: return narrow ? 1700 : 1400
+        case .audioEmpty, .audioUnavailable: return 800
         default: return nil
         }
     }
@@ -436,7 +469,7 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus, width != 640 { continue }       // drawn at their own size
+                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus || screen.presentingScene?.isSheet == true, width != 640 { continue }       // drawn at their own size
                 let tall: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
@@ -455,7 +488,8 @@ enum MaterialSnapshot {
                     let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h)
                         : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 560)
                         : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000)
-                        : screen == .listFocus ? Variant(dark: variant.dark, contrast: variant.contrast, width: 340, height: 340) : variant
+                        : screen == .listFocus ? Variant(dark: variant.dark, contrast: variant.contrast, width: 340, height: 340)
+                        : screen.presentingScene?.isSheet == true ? PresentingPagesDemo.sheetVariant(screen.presentingScene!, dark: variant.dark, contrast: variant.contrast) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }

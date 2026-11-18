@@ -416,6 +416,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=presenting runs only the presenting, workspaces and audio pages' block (Task 14).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "presenting" {
+            let failures = PresentingAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
@@ -534,6 +541,7 @@ enum MaterialAccessibilityCheck {
         failures += DevicesAccessibilityCheck.run()
         failures += PointerAccessibilityCheck.run()
         failures += SystemPagesAccessibilityCheck.run()
+        failures += PresentingAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

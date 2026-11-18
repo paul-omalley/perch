@@ -28,6 +28,15 @@ struct MaterialTextField: View {
     var placeholder: String?
     /// For pictures only (see `MaterialForcedState`): hover and focus.
     var forcedState: MaterialForcedState?
+    /// Told when the field gains or loses keyboard focus (a name that is kept when you click away). Added by Task 14 (additive: nil does nothing).
+    var focusChanged: ((Bool) -> Void)?
+    /// Whether the field takes keyboard focus as it appears (a name being edited). Added by Task 14 (additive: false does nothing).
+    var autofocus = false
+
+    /// The same field, told when it gains or loses focus.
+    func onFocusChange(_ change: @escaping (Bool) -> Void) -> Self { var copy = self; copy.focusChanged = change; return copy }
+    /// The same field, taking keyboard focus as it appears.
+    func autofocused(_ on: Bool = true) -> Self { var copy = self; copy.autofocus = on; return copy }
 
     init(text: Binding<String>, label: String, supporting: String? = nil, error: String? = nil, style: MaterialTextFieldStyle = .filled,
          leadingSystemImage: String? = nil, trailingSystemImage: String? = nil, placeholder: String? = nil, forcedState: MaterialForcedState? = nil) {
@@ -70,6 +79,8 @@ struct MaterialTextField: View {
             }
         }
         .onHover { hovering = $0 && enabled }
+        .onChange(of: isFocused) { _, now in focusChanged?(now) }
+        .onAppear { if autofocus { isFocused = true } }
         .materialEffects(.fastEffects, value: visual.interaction)
         .materialEffects(.fastEffects, value: visual.isError)
     }

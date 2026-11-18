@@ -71,8 +71,8 @@ enum WorkspaceSheetTest {
 }
 
 /// The windows the sheets offer: the real ones, or the made-up ones for a picture.
-private func openWindowsForSheet() -> [OpenWindow] {
-    WorkspaceSheetTest.sample ? WorkspaceSheetTest.sampleWindows : WorkspaceService.shared.captureCandidates()
+@MainActor private func openWindowsForSheet() -> [OpenWindow] {
+    WorkspaceSheetTest.sample || PresentingPictures.sampleWindows ? WorkspaceSheetTest.sampleWindows : WorkspaceService.shared.captureCandidates()
 }
 
 // MARK: Add apps / Redesign
@@ -97,33 +97,32 @@ struct EditWorkspaceSheet: View {
     }
     private var removing: [WorkspaceItem] { workspace.map { WorkspaceEdit.removals(rows: rows, ticked: ticked, workspace: $0) } ?? [] }
 
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(mode == .add
                  ? "These windows are open now and not in the workspace. Tick the ones to add; each is saved with its display and where it is now. What is already in the workspace is not touched."
                  : "Every open window is listed. Tick what the workspace should have. A ticked window already in the workspace keeps its settings and takes the window's display and place now; an unticked one is removed. Apps that are not open are listed too and stay unless you untick them.")
-                .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            if !Permissions.screenRecording {
+                .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
+            if !PresentingPictures.hasScreenRecording {
                 Label("Without Screen Recording permission macOS hides window titles. An app set to look for a window title cannot be matched, so it shows as not open.", systemImage: "info.circle")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
+                    .font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
             }
             if mode == .redesign {
-                TextField("Name", text: $name).textFieldStyle(.roundedBorder)
+                MaterialTextField(text: $name, label: "Name")
             }
             if rows.isEmpty {
                 Text(mode == .add ? "Every open window is already in this workspace. Open something else, then choose Refresh." : "No windows are open and the workspace has no apps.")
-                    .perchFont(.callout).foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 80)
+                    .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).frame(maxWidth: .infinity, minHeight: 80)
             } else {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 6) {
-                        ForEach(rows) { row in line(row) }
-                    }
-                    .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+                    MaterialListSection { ForEach(rows) { row in line(row) } }
                 }
                 .frame(minHeight: 160, maxHeight: 340)
-                .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
             }
-            if let preview, mode == .redesign { Text(preview.summary).perchFont(.caption).foregroundStyle(.perchSecondary) }
+            if let preview, mode == .redesign { Text(preview.summary).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)) }
             HStack {
                 MaterialButton(title: "Refresh", style: .text) { load(keepChoices: true) }
                 Spacer()
@@ -141,24 +140,20 @@ struct EditWorkspaceSheet: View {
     private var addTitle: String { ticked.isEmpty ? "Add" : "Add \(ticked.count) app\(ticked.count == 1 ? "" : "s")" }
 
     private func line(_ row: WorkspaceEditRow) -> some View {
-        Toggle(isOn: Binding(get: { ticked.contains(row.id) }, set: { on in if on { ticked.insert(row.id) } else { ticked.remove(row.id) } })) {
+        let on = ticked.contains(row.id)
+        let setOn = { (value: Bool) in if value { ticked.insert(row.id) } else { ticked.remove(row.id) } }
+        let tag = WorkspaceEditTag.tag(for: row.state)
+        let spoken = ([row.appName, row.detail] + (mode == .redesign ? [tag.text] : [])).filter { !$0.isEmpty }.joined(separator: ", ")
+        return MaterialListItem(headline: row.appName, supporting: row.detail.isEmpty ? nil : row.detail, leading: {
+            MaterialCheckbox(isOn: Binding(get: { on }, set: setOn), label: spoken)
+        }, trailing: {
             HStack(spacing: 8) {
-                Text(row.appName).perchFont(.callout, .semibold)
-                if !row.detail.isEmpty { Text(row.detail).perchFont(.callout).foregroundStyle(.perchSecondary).lineLimit(1) }
-                Spacer()
-                if let w = row.window { Text(WorkspaceCapture.displayName(for: w, displays: displays)).perchFont(.caption).foregroundStyle(.perchSecondary) }
-                if mode == .redesign { tag(row.state) }
+                if let w = row.window { Text(WorkspaceCapture.displayName(for: w, displays: displays)).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)) }
+                if mode == .redesign { SystemChip(text: tag.text, tone: tag.tone) }
             }
-        }
-        .toggleStyle(.checkbox)
-    }
-
-    @ViewBuilder private func tag(_ state: WorkspaceEditRow.State) -> some View {
-        switch state {
-        case .inWorkspace: Text("In this workspace").perchFont(.caption).foregroundStyle(.perchSecondary)
-        case .notOpen: Text("Not open").perchFont(.caption).foregroundStyle(.orange)
-        case .newWindow: Text("New").perchFont(.caption, .semibold).foregroundStyle(Color.material(PerchRoles.accent))
-        }
+        })
+        .contentShape(Rectangle())
+        .onTapGesture { setOn(!on) }
     }
 
     /// Reads the open windows. On Refresh the choices already made stay; rows that appear are ticked or not by their kind.
@@ -213,31 +208,36 @@ struct AddAppSheet: View {
     private var workspace: Workspace? { store.config.workspaces.first { $0.id == workspaceID } }
     private var alreadyThere: Bool { workspace?.items.contains { $0.mac?.bundleID.lowercased() == bundleID.lowercased() } ?? false }
 
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+
+    /// The layouts as one list (the menu has no dividers): just opening it first, then every preset in the groups' order.
+    private var layoutOptions: [MaterialMenuItem<String>] {
+        [MaterialMenuItem(id: Self.justOpen, title: "Just open it, do not place it")] + WorkspacePreset.groups.flatMap { $0 }.map { MaterialMenuItem(id: $0.rawValue, title: $0.title) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Choose the app, then where its window goes. Perch opens it when it runs the workspace if it is closed.").perchFont(.callout).foregroundStyle(.perchSecondary)
-            HStack {
-                Button("Choose app…") { choose() }
-                if bundleID.isEmpty { Text("No app chosen").perchFont(.callout).foregroundStyle(.perchSecondary) }
-                else { VStack(alignment: .leading, spacing: 1) { Text(appName).perchFont(.callout, .semibold); Text(bundleID).perchFont(.caption).foregroundStyle(.perchSecondary) } }
+            Text("Choose the app, then where its window goes. Perch opens it when it runs the workspace if it is closed.")
+                .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
+            MaterialListSection {
+                MaterialListItem(headline: bundleID.isEmpty ? "No app chosen" : appName, supporting: bundleID.isEmpty ? nil : bundleID,
+                                 leading: { MaterialListIcon(systemImage: "app.dashed") }, trailing: {
+                    MaterialButton(title: "Choose app…", style: .tonal, size: .small) { choose() }
+                })
+                MaterialListItem(headline: "Layout", trailing: {
+                    MaterialMenu(label: "Layout", items: layoutOptions, selection: $placeID)
+                })
+                if placeID != Self.justOpen, displays.count > 1 {
+                    MaterialListItem(headline: "Display", trailing: {
+                        MaterialMenu(label: "Display", items: displays.map { MaterialMenuItem(id: $0.index, title: $0.name.isEmpty ? "Display \($0.index + 1)" : $0.name) }, selection: $displayIndex)
+                    })
+                }
             }
-            if let problem { Text(problem).perchFont(.caption).foregroundStyle(.orange) }
+            if let problem { Text(problem).font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(DeviceMaterialMetrics.warningText)) }
             if alreadyThere {
                 Label("This workspace already has \(appName). Adding it again makes a second item; give each a window title to look for so they do not fight over one window.", systemImage: "info.circle")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Picker("Layout", selection: $placeID) {
-                Text("Just open it, do not place it").tag(Self.justOpen)
-                Divider()
-                ForEach(Array(WorkspacePreset.groups.enumerated()), id: \.offset) { n, group in
-                    if n > 0 { Divider() }
-                    ForEach(group) { p in Text(p.title).tag(p.rawValue) }
-                }
-            }
-            if placeID != Self.justOpen, displays.count > 1 {
-                Picker("Display", selection: $displayIndex) {
-                    ForEach(displays, id: \.index) { d in Text(d.name.isEmpty ? "Display \(d.index + 1)" : d.name).tag(d.index) }
-                }
+                    .font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Spacer()
@@ -249,12 +249,13 @@ struct AddAppSheet: View {
         .frame(width: 480)
         .onAppear {
             displayIndex = displays.first(where: \.isMain)?.index ?? 0
-            if WorkspaceSheetTest.sample { appName = "Calendar"; bundleID = "com.apple.iCal"; placeID = WorkspacePreset.rightHalf.rawValue }
+            if WorkspaceSheetTest.sample || PresentingPictures.sampleWindows { appName = "Calendar"; bundleID = "com.apple.iCal"; placeID = WorkspacePreset.rightHalf.rawValue }
             WorkspaceSheetTest.snapshotSheet()
         }
     }
 
     private func choose() {
+        if PresentingPictures.active { PresentingPictures.recorded.append("workspace.chooseApp"); return }
         let panel = NSOpenPanel()
         panel.title = "Choose an app"
         panel.prompt = "Choose"

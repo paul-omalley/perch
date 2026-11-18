@@ -22,109 +22,81 @@ struct KeystrokesPage: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                Toggle("Keystrokes", isOn: Binding(get: { store.config.keystrokes.enabled },
-                                                   set: { store.config.keystrokes = $0 ? store.config.keystrokes.switchedOn : { var k = store.config.keystrokes; k.enabled = false; return k }() }))
-                    .searchAnchor("keys.enabled")
-                LabeledContent("Shortcut to turn it on and off") {
-                    ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
-                }
-                Text("It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn Keystrokes on or off). It needs Input Monitoring, which Perch already has. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+        MaterialSettingsPage {
+            MaterialSettingsSection(nil, footer: "It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn Keystrokes on or off). It needs Input Monitoring, which Perch already has. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard.") {
+                MaterialSwitchItem("Keystrokes",
+                                   isOn: Binding(get: { store.config.keystrokes.enabled },
+                                                 set: { store.config.keystrokes = $0 ? store.config.keystrokes.switchedOn : { var k = store.config.keystrokes; k.enabled = false; return k }() }),
+                                   anchor: "keys.enabled")
+                MaterialShortcutItem(title: "Shortcut to turn it on and off", keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
             }
 
-            Section("Key caps") {
-                Toggle("Show the keys on screen", isOn: binding(\.showKeys))
-                    .searchAnchor("keys.show")
+            MaterialSettingsSection("Key caps") {
+                MaterialSwitchItem("Show the keys on screen", isOn: binding(\.showKeys), anchor: "keys.show")
                 if s.showKeys {
-                    Picker("Show", selection: binding(\.displayMode)) {
-                        Text("All keystrokes").tag(KeystrokeDisplayMode.all)
-                        Text("Only shortcuts (⌘ ⌃ ⌥ with a key)").tag(KeystrokeDisplayMode.shortcuts)
-                    }
-                    Picker("On", selection: binding(\.screens)) {
-                        Text("The screen the pointer is on").tag(KeystrokeScreens.pointer)
-                        Text("The main screen").tag(KeystrokeScreens.main)
-                        Text("Every screen").tag(KeystrokeScreens.all)
-                    }
-                    Picker("Position", selection: binding(\.position)) {
-                        ForEach(ScreenPosition.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
+                    MaterialPickItem(title: "Show", options: [(KeystrokeDisplayMode.all, "All keystrokes"), (.shortcuts, "Only shortcuts (⌘ ⌃ ⌥ with a key)")], selection: binding(\.displayMode))
+                    MaterialPickItem(title: "On", options: [(KeystrokeScreens.pointer, "The screen the pointer is on"), (.main, "The main screen"), (.all, "Every screen")],
+                                     selection: binding(\.screens))
+                    MaterialPickItem(title: "Position", options: ScreenPosition.allCases.map { ($0, $0.title) }, selection: binding(\.position))
                 }
             }
 
             if s.showKeys {
-                Section("Look") {
-                    Picker("Style", selection: binding(\.style)) {
-                        Text("Retro").tag(KeyCapStyle.retro); Text("Flat").tag(KeyCapStyle.flat); Text("Glass").tag(KeyCapStyle.glass)
-                    }
-                    .pickerStyle(.segmented)
-                    Picker("Size", selection: binding(\.size)) { ForEach(KeyCapSize.allCases, id: \.self) { Text($0.title).tag($0) } }
-                    Picker("Transition", selection: binding(\.transition)) { ForEach(KeyTransition.allCases, id: \.self) { Text($0.title).tag($0) } }
-                    SliderRow(title: "Stay on screen for", value: binding(\.duration), range: 0.3...5, step: 0.1, format: "%.1f s", defaultValue: KeystrokeSettings().duration)
-                    SliderRow(title: "Space between keys", value: binding(\.spacing), range: 0...30, step: 1, format: "%.0f pt")
-                    SliderRow(title: "Opacity", value: percent(\.opacity), range: 30...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().opacity * 100)
+                MaterialSettingsSection("Look") {
+                    MaterialChoiceItem(title: "Style", choices: [(KeyCapStyle.retro, "Retro"), (.flat, "Flat"), (.glass, "Glass")], selection: binding(\.style))
+                    MaterialPickItem(title: "Size", options: KeyCapSize.allCases.map { ($0, $0.title) }, selection: binding(\.size))
+                    MaterialPickItem(title: "Transition", options: KeyTransition.allCases.map { ($0, $0.title) }, selection: binding(\.transition))
+                    MaterialSliderItem(title: "Stay on screen for", value: binding(\.duration), range: 0.3...5, step: 0.1, format: "%.1f s", defaultValue: KeystrokeSettings().duration)
+                    MaterialSliderItem(title: "Space between keys", value: binding(\.spacing), range: 0...30, step: 1, format: "%.0f pt")
+                    MaterialSliderItem(title: "Opacity", value: percent(\.opacity), range: 30...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().opacity * 100)
                 }
 
-                Section("Colours") {
-                    colourRow("Key colour", \.keyColor)
-                    Toggle("Modifier keys use the system accent colour", isOn: binding(\.modifierUsesAccent))
-                    if !s.modifierUsesAccent { ColorPicker("Modifier colour", selection: colour(\.modifierColor), supportsOpacity: false) }
-                    Toggle("Escape uses the system accent colour", isOn: binding(\.escapeUsesAccent))
-                    if !s.escapeUsesAccent { ColorPicker("Escape colour", selection: colour(\.escapeColor), supportsOpacity: false) }
-                    if s.style == .retro { colourRow("Tray colour", \.borderColor) }
+                MaterialSettingsSection("Colours") {
+                    colourItem("Key colour", \.keyColor)
+                    MaterialSwitchItem("Modifier keys use the system accent colour", isOn: binding(\.modifierUsesAccent))
+                    if !s.modifierUsesAccent { MaterialColourItem(title: "Modifier colour", colour: colour(\.modifierColor)) }
+                    MaterialSwitchItem("Escape uses the system accent colour", isOn: binding(\.escapeUsesAccent))
+                    if !s.escapeUsesAccent { MaterialColourItem(title: "Escape colour", colour: colour(\.escapeColor)) }
+                    if s.style == .retro { colourItem("Tray colour", \.borderColor) }
                 }
             }
 
-            Section {
-                Toggle("Play keyboard sounds", isOn: binding(\.soundEnabled))
-                    .searchAnchor("keys.sound")
+            MaterialSettingsSection("Sound", footer: s.soundEnabled ? "Each key always sounds the same, and the big keys (space, return, delete, tab) use the deeper recordings. Sounds only play while Keystrokes is on." : nil) {
+                MaterialSwitchItem("Play keyboard sounds", isOn: binding(\.soundEnabled), anchor: "keys.sound")
                 if s.soundEnabled {
-                    Picker("Keyboard", selection: binding(\.soundPack)) {
-                        ForEach(KeySoundPlayer.shared.packNames, id: \.self) { Text($0).tag($0) }
+                    MaterialPickItem(title: "Keyboard", options: (PresentingPictures.soundPacks ?? KeySoundPlayer.shared.packNames).map { ($0, $0) }, selection: binding(\.soundPack))
+                    MaterialSliderItem(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().soundVolume * 100)
+                    MaterialSliderItem(title: "Stereo spread", value: percent(\.soundSpread), range: 0...100, step: 5, format: "%.0f%%",
+                                       help: "How far a key's sound moves toward its side of the keyboard.")
+                    MaterialSwitchItem("Play the sound of a key coming back up", isOn: binding(\.keyUpSounds))
+                    MaterialSwitchItem("Typewriter bell on Return", supporting: "Return and Enter ring a typewriter bell instead of the usual key sound.", isOn: binding(\.returnBell))
+                    // The ways to hear it, together on a line of their own.
+                    MaterialActionsBlock {
+                        MaterialButton(title: "Try the keys", systemImage: "play.fill", style: .tonal, size: .small) { PresentingPictures.perform("keys.try") { tryTheSound() } }
+                        MaterialButton(title: "Ring the bell", systemImage: "bell", style: .tonal, size: .small) { PresentingPictures.perform("keys.bell") { ringTheBell() } }
+                            .disabled(!(PresentingPictures.active || KeySoundPlayer.shared.hasBell))
                     }
-                    SliderRow(title: "Volume", value: percent(\.soundVolume), range: 0...100, step: 1, format: "%.0f%%", defaultValue: KeystrokeSettings().soundVolume * 100)
-                    SliderRow(title: "Stereo spread", value: percent(\.soundSpread), range: 0...100, step: 5, format: "%.0f%%",
-                              help: "How far a key's sound moves toward its side of the keyboard.")
-                    Toggle("Play the sound of a key coming back up", isOn: binding(\.keyUpSounds))
-                    Toggle("Typewriter bell on Return", isOn: binding(\.returnBell))
-                    Text("Return and Enter ring a typewriter bell instead of the usual key sound.").perchFont(.caption).foregroundStyle(.perchSecondary)
-                    // The ways to hear it, together on a line of their own so the sliders and switches above line up.
-                    HStack(spacing: 10) {
-                        Spacer()
-                        Button("Try the keys") { tryTheSound() }
-                        Button("Ring the bell") { ringTheBell() }.disabled(!KeySoundPlayer.shared.hasBell)
-                    }
-                }
-            } header: {
-                Text("Sound")
-            } footer: {
-                if s.soundEnabled {
-                    Text("Each key always sounds the same, and the big keys (space, return, delete, tab) use the deeper recordings. Sounds only play while Keystrokes is on.")
                 }
             }
         }
-        .formStyle(.grouped)
-        .searchScroll()
-        .previewDock {
-            KeystrokePreview(settings: s).frame(height: 120).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .frame(maxWidth: 560).accessibilityHidden(true)
+        .materialPreviewDock(title: "Preview", caption: "Key caps in the look you have chosen") {
+            KeystrokePreview(settings: s).frame(height: 120)
         }
         .pageHeader("Keystrokes", detail: "Show the keys you press as key caps on screen, and hear a mechanical keyboard as you type.", nav: nav)
-        .onAppear { KeySoundPlayer.shared.use(pack: s.soundPack) }
+        .onAppear { if !PresentingPictures.active { KeySoundPlayer.shared.use(pack: s.soundPack) } }
     }
 
-    /// A colour menu of named colours, with a colour well for anything else.
-    private func colourRow(_ title: String, _ keyPath: WritableKeyPath<KeystrokeSettings, RGBA>) -> some View {
-        HStack {
-            ColorPicker(title, selection: colour(keyPath), supportsOpacity: false)
-            Menu("Presets") {
-                ForEach(KeystrokeSettings.colorPresets, id: \.name) { p in
-                    Button(p.name) { store.config.keystrokes[keyPath: keyPath] = p.value }
+    /// A colour with a menu of named colours beside its well, for anything else.
+    private func colourItem(_ title: String, _ keyPath: WritableKeyPath<KeystrokeSettings, RGBA>) -> some View {
+        MaterialListItem(headline: title, trailing: {
+            HStack(spacing: 8) {
+                MaterialPresetMenuButton(title: "Presets", label: "\(title) presets",
+                                         choices: KeystrokeSettings.colorPresets.map { (name: $0.name, checked: $0.value == store.config.keystrokes[keyPath: keyPath]) }) { index in
+                    store.config.keystrokes[keyPath: keyPath] = KeystrokeSettings.colorPresets[index].value
                 }
+                ColorPicker(title, selection: colour(keyPath), supportsOpacity: false).labelsHidden()
             }
-            .menuStyle(.borderlessButton).fixedSize()
-        }
+        })
     }
 
     /// The bell, so it can be heard without turning anything on.

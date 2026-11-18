@@ -19,30 +19,27 @@ struct AudioPage: View {
         Binding(get: { store.config.audio[keyPath: keyPath] }, set: { store.config.audio[keyPath: keyPath] = $0 })
     }
 
+    private var controllerRunning: Bool { PresentingPictures.audioAvailable ?? (AudioRuntime.controller != nil) }
+
     var body: some View {
         let s = store.config.audio
         let connected = (rows ?? []).filter(\.connected)
         let remembered = (rows ?? []).filter { !$0.connected }
-        Form {
-            if AudioRuntime.controller == nil {
-                unavailable
+        MaterialSettingsPage {
+            if !controllerRunning {
+                SystemStatusCard(tone: .quiet, symbol: "speaker.slash", title: "Audio switching isn't available right now",
+                                 message: "Perch's audio part is not running, so the Output and Input menus are not shown. Quit and reopen Perch, then come back to this page.")
             } else {
-                Section {
-                    Toggle("Show Output and Input in the menu bar", isOn: binding(\.enabled))
-                        .searchAnchor("audio.enabled")
-                    Toggle("Keep muted devices muted", isOn: binding(\.keepMuted))
-                        .disabled(!s.enabled)
-                        .searchAnchor("audio.keepMuted")
-                    Text(Self.statusLine(for: s)).perchFont(.caption).foregroundStyle(.perchSecondary)
-                    if let notice {
-                        Label(notice, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.callout)
-                    }
+                if let notice { PageNoticeCard(text: notice) }
+
+                MaterialSettingsSection(nil, footer: Self.statusLine(for: s)) {
+                    MaterialSwitchItem("Show Output and Input in the menu bar", isOn: binding(\.enabled), anchor: "audio.enabled")
+                    MaterialSwitchItem("Keep muted devices muted", isOn: binding(\.keepMuted), anchor: "audio.keepMuted").disabled(!s.enabled)
                 }
 
                 if rows != nil && connected.isEmpty {
-                    Section("Devices") {
-                        Text("No audio devices found. When you plug in or switch on a speaker, headphones or microphone, it appears here.")
-                            .perchFont(.caption).foregroundStyle(.perchSecondary)
+                    MaterialSettingsSection("Devices") {
+                        MaterialNoteItem(text: "No audio devices found. When you plug in or switch on a speaker, headphones or microphone, it appears here.")
                             .searchAnchor("audio.show")
                     }
                 }
@@ -51,16 +48,13 @@ struct AudioPage: View {
                 }
 
                 if !remembered.isEmpty {
-                    Section("Remembered") {
+                    MaterialSettingsSection("Remembered",
+                                            footer: "These devices are not connected. Perch keeps their settings so they are muted or hidden again when they come back. Forget one to clear it: a muted device is unmuted the next time it connects.") {
                         ForEach(remembered) { row in rememberedRow(row) }
-                        Text("These devices are not connected. Perch keeps their settings so they are muted or hidden again when they come back. Forget one to clear it: a muted device is unmuted the next time it connects.")
-                            .perchFont(.caption).foregroundStyle(.perchSecondary)
                     }
                 }
             }
         }
-        .formStyle(.grouped)
-        .searchScroll()
         .pageHeader("Audio", detail: "Switch the speaker and microphone from the menu bar, hide devices you never use, and keep a device muted.", nav: nav)
         .onAppear(perform: reload)
         .onChange(of: store.config.audio) { _, _ in reload() }
@@ -74,66 +68,46 @@ struct AudioPage: View {
 
     // MARK: Parts
 
-    private var unavailable: some View {
-        Section {
-            Label("Audio switching isn't available right now", systemImage: "speaker.slash").perchFont(.callout, .semibold)
-            Text("Perch's audio part is not running, so the Output and Input menus are not shown. Quit and reopen Perch, then come back to this page.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-        }
-    }
-
     /// One connected device: whether it is in the menu, and a mute for each half it has.
     @ViewBuilder private func deviceSection(_ row: AudioPageRow, first: Bool) -> some View {
-        Section {
-            Toggle("Show in menu", isOn: Binding(get: { !row.isHidden }, set: { setHidden(!$0, uid: row.uid) }))
-                .accessibilityLabel("Show \(row.name) in the menu")
-                .help("Leave this device out of the Output and Input menus when this is off")
-                .searchAnchor(first ? "audio.show" : nil)
-            if row.isHidden {
-                Text("Hidden from the menu. If it is the device in use, the menu still says so on a line of its own.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
-            }
-            if row.hasOutput { muteToggle(row, scope: .output) }
-            if row.hasInput { muteToggle(row, scope: .input) }
-        } header: {
-            Label(row.name, systemImage: Self.symbol(row)).accessibilityLabel(row.name)
+        MaterialSettingsSection(row.name) {
+            MaterialListItem(headline: "Show in menu",
+                             supporting: row.isHidden ? "Hidden from the menu. If it is the device in use, the menu still says so on a line of its own." : nil,
+                             leading: { MaterialListIcon(systemImage: Self.symbol(row)) }, trailing: {
+                MaterialSwitch(isOn: Binding(get: { !row.isHidden }, set: { setHidden(!$0, uid: row.uid) }), label: "Show \(row.name) in the menu")
+                    .help("Leave this device out of the Output and Input menus when this is off")
+            })
+            .searchAnchor(first ? "audio.show" : nil)
+            if row.hasOutput { muteItem(row, scope: .output) }
+            if row.hasInput { muteItem(row, scope: .input) }
         }
     }
 
-    @ViewBuilder private func muteToggle(_ row: AudioPageRow, scope: AudioScope) -> some View {
+    @ViewBuilder private func muteItem(_ row: AudioPageRow, scope: AudioScope) -> some View {
         let control = scope == .output ? row.outputMute : row.inputMute
         let muted = scope == .output ? row.isMutedOutput : row.isMutedInput
         let title = scope == .output ? "Mute output" : "Mute input"
         // A device with no mute control cannot be muted, but one that is already listed can still be cleared.
-        Toggle(title, isOn: Binding(get: { muted }, set: { setMuted($0, row, scope) }))
-            .disabled(control == .none && !muted)
-            .accessibilityLabel("\(title) for \(row.name)")
-            .accessibilityHint(control == .none ? "This device has no mute control" : (control == .volumeOnly ? "Muting sets the volume to 0" : ""))
-        switch control {
-        case .none:
-            Text("This device has no mute control").perchFont(.caption).foregroundStyle(.perchSecondary)
-        case .volumeOnly:
-            Text("Muting sets the volume to 0").perchFont(.caption).foregroundStyle(.perchSecondary)
-        case .mute:
-            EmptyView()
-        }
+        let supporting: String? = {
+            switch control {
+            case .none: return "This device has no mute control"
+            case .volumeOnly: return "Muting sets the volume to 0"
+            case .mute: return nil
+            }
+        }()
+        MaterialListItem(headline: title, supporting: supporting, trailing: {
+            MaterialSwitch(isOn: Binding(get: { muted }, set: { setMuted($0, row, scope) }), label: "\(title) for \(row.name)")
+                .disabled(control == .none && !muted)
+                .accessibilityHint(control == .none ? "This device has no mute control" : (control == .volumeOnly ? "Muting sets the volume to 0" : ""))
+        })
     }
 
     /// A device that is not connected but is still hidden or kept muted: what is remembered, and a button to forget it. Nothing here can be
     /// switched or muted (there is nothing to write to), so there are no mute toggles.
     private func rememberedRow(_ row: AudioPageRow) -> some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(row.name).lineLimit(1)
-                Text(Self.summary(row)).perchFont(.caption).foregroundStyle(.perchSecondary)
-            }
-            Spacer()
-            Button { forget(row) } label: { Image(systemName: "xmark.circle") }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Forget \(row.name)")
-                .help("Forget \(row.name): show it in the menu again, and unmute it when it next connects")
-        }
-        .accessibilityElement(children: .contain)
+        MaterialListItem(headline: row.name, supporting: Self.summary(row), trailing: {
+            MaterialIconButton(systemImage: "xmark.circle", label: "Forget \(row.name)") { forget(row) }
+        })
     }
 
     // MARK: Words
@@ -169,7 +143,7 @@ struct AudioPage: View {
     // MARK: Actions
 
     private func reload() {
-        guard let next = AudioRuntime.controller?.deviceRows(), next != rows else { return }
+        guard let next = PresentingPictures.audioRows ?? AudioRuntime.controller?.deviceRows(), next != rows else { return }
         rows = next
     }
 
@@ -179,10 +153,20 @@ struct AudioPage: View {
         if hidden { if !list.contains(uid) { list.append(uid) } } else { list.removeAll { $0 == uid } }
         audio.hiddenDevices = list
         store.config.audio = audio
+        // Made-up rows (pictures and the accessibility check) have no controller to read the hidden list back, so they follow it here.
+        if PresentingPictures.active, var rows = PresentingPictures.audioRows, let i = rows.firstIndex(where: { $0.uid == uid }) { rows[i].isHidden = hidden; PresentingPictures.audioRows = rows }
         reload()
     }
 
     private func setMuted(_ muted: Bool, _ row: AudioPageRow, _ scope: AudioScope) {
+        // Pictures and the accessibility check: the made-up rows change in memory and nothing reaches an audio device.
+        if PresentingPictures.active, var list = PresentingPictures.audioRows {
+            PresentingPictures.recorded.append("audio.mute \(scope == .output ? "output" : "input") \(muted) \(row.uid)")
+            if let i = list.firstIndex(where: { $0.uid == row.uid }) { if scope == .output { list[i].isMutedOutput = muted } else { list[i].isMutedInput = muted } }
+            PresentingPictures.audioRows = list
+            reload()
+            return
+        }
         guard let controller = AudioRuntime.controller else { return }
         let text = controller.setMuted(muted, uid: row.uid, scope: scope)
         if AudioController.isFailure(text) {
@@ -199,6 +183,13 @@ struct AudioPage: View {
 
     /// Takes a remembered device off both lists. Acts at once and offers Undo, which puts back exactly what was there.
     private func forget(_ row: AudioPageRow) {
+        if PresentingPictures.active, var list = PresentingPictures.audioRows {
+            PresentingPictures.recorded.append("audio.forget \(row.uid)")
+            list.removeAll { $0.uid == row.uid }
+            PresentingPictures.audioRows = list
+            reload()
+            return
+        }
         guard let controller = AudioRuntime.controller else { return }
         if row.isMutedOutput { _ = controller.setMuted(false, uid: row.uid, scope: .output) }
         if row.isMutedInput { _ = controller.setMuted(false, uid: row.uid, scope: .input) }
