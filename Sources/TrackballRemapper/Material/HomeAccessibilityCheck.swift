@@ -98,8 +98,9 @@ enum HomeAccessibilityCheck {
         check(zoom?.role == "AXButton" && zoom?.subrole != "AXToggle" && zoom?.value == "Magnify", "\(w): an action tile is a plain button with its line (Zoom: \(zoom.map { "\($0.role)/\($0.subrole) \($0.value)" } ?? "missing"))")
         check(all.contains { ($0.label + $0.value).contains("ELECOM Mouse Assistant is running") } && node("Quit Mouse Assistant")?.role == "AXButton",
               "\(w): an attention card's words are read, and its button is a button of its own (\(all.filter { $0.label.contains("ELECOM") || $0.label.contains("Quit") || $0.value.contains("ELECOM") }.map { "\($0.role) \($0.label.prefix(40)) | \($0.value.prefix(30))" }))")
-        check(node("Pause Perch")?.role == "AXButton" && node("Search")?.role == "AXButton" && node("Edit quick actions")?.role == "AXButton",
-              "\(w): Pause Perch, Search and Edit quick actions are named buttons")
+        check(node("Pause Perch")?.role == "AXButton" && node("Edit quick actions")?.role == "AXButton", "\(w): Pause Perch and Edit quick actions are named buttons")
+        let searches = all.filter { $0.role == "AXButton" && $0.label == "Search" }
+        check(searches.count == 1, "\(w): exactly one button called Search (the navigation's), not a second one on Home (\(searches.count))")
         check(all.contains { $0.role == "AXButton" && $0.label.hasPrefix("Presenting. ") }, "\(w): a hub card is one button named with its status")
         check(all.contains { $0.role == "AXGroup" && $0.label == "Quick actions" } && all.contains { $0.label == "Your devices shortcuts" },
               "\(w): the tile grid and the chips are named groups")

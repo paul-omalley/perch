@@ -123,6 +123,12 @@ public enum HomeAttentionTone: Equatable, Sendable {
 
     public var container: MaterialRole { self == .conflict ? .tertiaryContainer : .errorContainer }
     public var content: MaterialRole { self == .conflict ? .onTertiaryContainer : .onErrorContainer }
+    /// The fix button belongs to its card: a filled pill in the card's own pair turned round, the on-container colour as its container and the
+    /// container colour as its label (dark red on a light red card in light, light on dark red in dark; the same for tertiary). The pair is at
+    /// least 4.5 : 1 both ways at every contrast level, so the label reads and the button stands off the card. Perch's own (review fix: a green
+    /// primary button on the error container clashed, worst in dark; error on error container falls to about 1.5 : 1 with Increase Contrast).
+    public var buttonContainer: MaterialRole { content }
+    public var buttonLabel: MaterialRole { container }
     /// The corner of the card. Perch's own: extra large (28), the expressive card corner.
     public static let corner: MaterialCorner = .extraLarge
 }
@@ -185,7 +191,10 @@ public enum HomeContrastPairs {
             let r = HomeTileMetrics.roles(kind)
             pairs += [Pair(text: r.title, container: r.container, layer: r.layer), Pair(text: r.line, container: r.container, layer: r.layer)]
         }
-        for tone in [HomeAttentionTone.conflict, .permission] { pairs.append(Pair(text: tone.content, container: tone.container, layer: nil)) }
+        for tone in [HomeAttentionTone.conflict, .permission] {
+            pairs.append(Pair(text: tone.content, container: tone.container, layer: nil))
+            pairs.append(Pair(text: tone.buttonLabel, container: tone.buttonContainer, layer: tone.buttonLabel))
+        }
         let hub = HomeHubMetrics.tier.role
         pairs += [Pair(text: .onSurface, container: hub, layer: .onSurface), Pair(text: .onSurfaceVariant, container: hub, layer: .onSurface),
                   Pair(text: HomeHubMetrics.chipLabel, container: hub, layer: .onSurface),
@@ -197,6 +206,9 @@ public enum HomeContrastPairs {
 
     /// Marks (icons, dots, the play glyph) at 3 : 1.
     public static let marks: [(MaterialRole, MaterialRole)] = [
+        // The fix button's edge against its card.
+        (HomeAttentionTone.conflict.buttonContainer, HomeAttentionTone.conflict.container),
+        (HomeAttentionTone.permission.buttonContainer, HomeAttentionTone.permission.container),
         (HomeHubMetrics.icon, HomeHubMetrics.iconContainer), (HomeTileMetrics.playMark, HomeTileMetrics.playMarkContainer),
         (HomeHubMetrics.connectedDot, HomeHubMetrics.tier.role), (HomeHubMetrics.chipIcon, HomeHubMetrics.tier.role),
         (HomeTileMetrics.offIcon, HomeTileMetrics.roles(.off).container),

@@ -247,7 +247,8 @@ struct AttentionCard: View {
         }
         .foregroundStyle(material.color(tone.content))
         .accessibilityElement(children: .combine)      // one static text: macOS carries a static text's words as its value
-        let button = Group { if let actionTitle, let action { MaterialButton(title: actionTitle, style: .filled, size: .small, action: action).fixedSize() } }
+        // The fix is the card's own: a filled pill in the card's pair turned round (`HomeAttentionTone.buttonContainer`).
+        let button = Group { if let actionTitle, let action { AttentionFixButton(title: actionTitle, tone: tone, action: action).fixedSize() } }
         // Wide: the words wrap beside the button. Narrow (under 560, Perch's own): the button goes under the words.
         Group {
             if width == 0 || width >= 560 {
@@ -261,6 +262,53 @@ struct AttentionCard: View {
         .background(material.color(tone.container), in: shape)
         .overlay { if contrast == .increased { shape.strokeBorder(material.color(.outline), lineWidth: 1) } }
         .accessibilityElement(children: .contain)
+    }
+}
+
+/// The button on an attention card: a small filled Material button (40 tall, a pill that goes to the small corner while pressed, the label large
+/// role, state layers, the focus ring, Space and Return) drawn in its card's own colours turned round, so it belongs to the card.
+private struct AttentionFixButton: View {
+    let title: String
+    let tone: HomeAttentionTone
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Color.clear.frame(width: 1, height: MaterialButtonMetrics.height(for: .small)) }
+            .buttonStyle(MaterialStatefulButtonStyle { state in AttentionFixVisual(title: title, tone: tone, state: state) })
+            .materialKeyboardActivation(action: action)
+            .materialAccessibility(.button(label: title))
+    }
+}
+
+private struct AttentionFixVisual: View {
+    let title: String
+    let tone: HomeAttentionTone
+    let state: MaterialControlState
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    @MaterialReduceMotion private var reduceMotion
+
+    var body: some View {
+        let size = MaterialButtonSize.small
+        let height = MaterialButtonMetrics.height(for: size)
+        let corner = MaterialButtonMetrics.corner(shape: .round, size: size, pressed: state.pressed, reduceMotion: reduceMotion).radius(forHeight: height)
+        let shape = RoundedRectangle(cornerRadius: corner, style: .continuous)
+        Text(title)
+            .font(interfaceFont.materialFont(MaterialButtonMetrics.textRole(for: size)))
+            .foregroundStyle(material.color(tone.buttonLabel))
+            .padding(.horizontal, MaterialButtonMetrics.horizontalPadding(for: size))
+            .frame(minWidth: MaterialButtonMetrics.minimumWidth, minHeight: height)
+            .background(material.color(tone.buttonContainer), in: shape)
+            .overlay { shape.fill(material.color(tone.buttonLabel)).opacity(state.layerOpacity).allowsHitTesting(false) }
+            .overlay {
+                if state.focused {
+                    RoundedRectangle(cornerRadius: corner + MaterialControlMetrics.ringPad, style: .continuous)
+                        .strokeBorder(material.color(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
+                        .padding(-MaterialControlMetrics.ringPad)
+                }
+            }
+            .animation(reduceMotion ? nil : PerchMotion.morph, value: state.pressed)
+            .materialEffects(.fastEffects, value: state.interaction)
     }
 }
 

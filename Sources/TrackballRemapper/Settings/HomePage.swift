@@ -19,7 +19,6 @@ struct HomeLanding: View {
 
     /// A narrow window gets 16 pt at the sides; anything wider gets 24.
     private var side: CGFloat { width < 560 ? 16 : 24 }
-    private static let columns = [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 12, alignment: .top)]
 
     var body: some View {
         ScrollView {
@@ -39,10 +38,9 @@ struct HomeLanding: View {
 
     private func content(_ state: AutomationState?) -> some View {
         VStack(alignment: .leading, spacing: 32) {
-            VStack(alignment: .leading, spacing: 20) {
-                header(state)
-                searchField
-            }
+            // No search bar of Home's own: the navigation's Search (an icon on the rail at 640, a bar from 840) is the one way in, so there is one
+            // Tab stop and one VoiceOver button called Search at every width (review I1: at 840 and up Home's bar was a second, identical one).
+            header(state)
             attention(state)
             quickActions(state)
             yourPerch(state)
@@ -96,15 +94,6 @@ struct HomeLanding: View {
             out = out + (i == 0 && line.paused ? Text(part).bold().foregroundColor(Color.material(HomeGreeting.paused)) : Text(part).foregroundColor(quiet))
         }
         return out
-    }
-
-    // MARK: Search
-
-    /// A field that looks like search and opens the palette (Command-K) on a click: one place to find any page, setting, command or device.
-    private var searchField: some View {
-        MaterialSearchBar(text: .constant(""), placeholder: "Search settings, actions and devices", label: "Search", shortcutHint: "\u{2318}K",
-                          onActivate: { nav.openPalette() })
-            .accessibilityHint("Opens search for any page, setting or action. Command K.")
     }
 
     // MARK: Needs attention
@@ -210,7 +199,6 @@ struct HomeLanding: View {
             Text("Choose the switches and actions you use most, and they sit here, one click away.")
                 .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(material.color(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
             MaterialButton(title: "Choose quick actions", systemImage: "plus", style: .filled, size: .small) { editing = true }
-                .accessibilityLabel("Edit quick actions")
                 .padding(.top, 4)
         }
         .padding(24)

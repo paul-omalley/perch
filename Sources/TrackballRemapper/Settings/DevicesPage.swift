@@ -160,25 +160,6 @@ private struct HubGroup<Content: View>: View {
     }
 }
 
-/// A small control to pause Perch (every remap and effect), and to resume it. The same thing as Pause Perch in the menu bar.
-struct PauseButton: View {
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
-            let paused = AutomationService.shared.snapshot?().paused ?? false
-            Button {
-                MainActor.assumeIsolated { _ = AutomationService.shared.execute?(AutomationInvocation(command: "perch.toggle")) }
-            } label: {
-                Label(paused ? "Resume Perch" : "Pause", systemImage: paused ? "play.circle.fill" : "pause.circle")
-                    .perchFont(.caption, paused ? .semibold : .regular)
-                    .foregroundStyle(paused ? Color.orange : Color.perchSecondary)
-            }
-            .perchPress(radius: 8)
-            .help(paused ? "Perch is paused: no button remaps or effects. Click to resume." : "Pause every button remap and effect for a moment.")
-            .accessibilityLabel(paused ? "Resume Perch" : "Pause Perch")
-        }
-    }
-}
-
 /// A tile on a hub page.
 private struct HubTile: View {
     let title: String

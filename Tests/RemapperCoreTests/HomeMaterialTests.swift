@@ -59,6 +59,10 @@ import Testing
     @Test func attentionTonesAreTonalContainers() {
         #expect(HomeAttentionTone.conflict.container == .tertiaryContainer && HomeAttentionTone.conflict.content == .onTertiaryContainer)
         #expect(HomeAttentionTone.permission.container == .errorContainer && HomeAttentionTone.permission.content == .onErrorContainer)
+        // The fix button belongs to its card: error roles on a permission card, primary on a conflict card.
+        // The fix button belongs to its card: the card's own pair turned round.
+        #expect(HomeAttentionTone.permission.buttonContainer == .onErrorContainer && HomeAttentionTone.permission.buttonLabel == .errorContainer)
+        #expect(HomeAttentionTone.conflict.buttonContainer == .onTertiaryContainer && HomeAttentionTone.conflict.buttonLabel == .tertiaryContainer)
     }
 
     /// Every pair Home draws, for every seed, light and dark, Vivid and Soft, standard and high contrast: text 4.5 : 1 (also under the 10 percent
