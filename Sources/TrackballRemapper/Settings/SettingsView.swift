@@ -820,6 +820,7 @@ struct EffectsTab: View {
             effectRow(.magnifier, "Magnifier", "A lens that magnifies the screen around the pointer", .magnifier).searchAnchor("effects.magnifier")
             effectRow(.ring, "Cursor ring", ringAlwaysOn ? "On all the time, so it is not one of the effects that take turns" : "A ring around the pointer, with its own magnifier", .ring)
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width >= Self.effectsWideFrom } action: { effectsWide = $0 }
 
         MaterialSettingsSection("Behaviour") {
             MaterialSliderItem(title: "Fade in and out", value: store.effects(kind, \.fadeDuration), range: 0.05...1.5, step: 0.05, format: "%.2f s")
@@ -845,28 +846,34 @@ struct EffectsTab: View {
 
     private var ringAlwaysOn: Bool { store.config.ring.alwaysOn }
 
+    /// Whether the effect rows have room for everything on one line: measured once on the section, so every row takes the same layout and the same
+    /// Tab order (fix I5; a per-row `ViewThatFits` mixed the two at 900).
+    @State private var effectsWide = true
+    /// Perch's own: the section width below which the buttons go under the words (the words, two buttons and a switch need about this much).
+    private static let effectsWideFrom: CGFloat = 640
+
     /// One effect: whether it takes part in the cycle (its switch), a preview, and a way to its own settings. Wide: the words, then Preview, Settings
-    /// and the switch on one line. Narrow: the buttons move under the words, so nothing is cut off.
+    /// and the switch on one line. Narrow: the words, then Preview, Settings and the switch on the line under them. Either way the Tab order is
+    /// Preview, Settings, switch.
     private func effectRow(_ effect: EffectKind, _ title: String, _ detail: String, _ page: Page) -> some View {
         let words = VStack(alignment: .leading, spacing: 2) {
             Text(title)
             Text(detail).font(interfaceFont.materialFont(MaterialListMetrics.supportingRole)).foregroundStyle(.material(.onSurfaceVariant))
                 .fixedSize(horizontal: false, vertical: true)
         }
-        let buttons = HStack(spacing: 8) {
+        let controls = HStack(spacing: 8) {
             MaterialButton(title: "Preview", systemImage: "play", style: .text) { actions.preview(effect) }
                 .accessibilityLabel("Preview \(title)")
-            MaterialButton(title: "Settings", systemImage: "chevron.right", style: .tonal) { perchWithAnimation { self.page = page } }
+            MaterialButton(title: "Settings", style: .tonal) { perchWithAnimation { self.page = page } }
                 .accessibilityLabel("\(title) settings")
+            if !effectsWide { Spacer(minLength: 8) }
+            effectToggle(effect, title: title).disabled(effect == .ring && ringAlwaysOn)
         }
-        let toggle = effectToggle(effect, title: title).disabled(effect == .ring && ringAlwaysOn)
         return MaterialListBlock {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 12) { words.frame(maxWidth: .infinity, alignment: .leading); buttons; toggle }
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 12) { words.frame(maxWidth: .infinity, alignment: .leading); toggle }
-                    buttons
-                }
+            if effectsWide {
+                HStack(spacing: 12) { words.frame(maxWidth: .infinity, alignment: .leading); controls }
+            } else {
+                VStack(alignment: .leading, spacing: 10) { words; controls }
             }
         }
     }

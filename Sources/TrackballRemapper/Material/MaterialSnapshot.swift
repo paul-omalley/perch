@@ -237,7 +237,9 @@ enum MaterialSnapshot {
              // Task 13 part 2 (pointer pages): Wheel & Scrolling (smooth scrolling and inertia switched on, so every item shows), Pointer Speed, the shared
              // Effects page, a device's Effects page (with its slow pointer), the cursor ring's page (with its pinned preview) and the magnifier's, the
              // Trackpad page (demo state: watching, two fingers, Coast on, one gesture set; the real pad is never read), and the haptic pattern grid.
-             wheel, pointer, effects, effectsDevice = "effects-device", effectsRing = "effects-ring", effectsMagnifier = "effects-magnifier", trackpad, haptics
+             wheel, pointer, effects, effectsDevice = "effects-device", effectsRing = "effects-ring", effectsMagnifier = "effects-magnifier", trackpad, haptics,
+             // Fix I1: a section of three and a section of one, every item drawn focused, so the focus ring is seen whole at the first, middle, last and only item.
+             listFocus = "list-focus"
 
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
@@ -322,12 +324,13 @@ enum MaterialSnapshot {
             store.config.editMomentum(for: .trackpad) { $0.cursor.enabled = true }
             store.scope = BindingScope(device: .trackpad)
             nav.openHub(.devices); nav.open(.trackpad); nav.page = .trackpad
+        case .listFocus:
+            return (AnyView(PointerAccessibilityCheck.ringProbe()), nav, store)
         case .haptics:
             let view = ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("Haptic patterns (the chosen one is Soft thud)").font(.headline)
-                    HapticPatternGrid(selection: 3) { _ in }
-                    HapticPatternChooser(waveform: .constant(3))
+                    HapticGridFixture()
                 }
                 .padding(20)
             }
@@ -375,7 +378,7 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics, width != 640 { continue }       // drawn at their own size
+                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus, width != 640 { continue }       // drawn at their own size
                 let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
@@ -392,7 +395,8 @@ enum MaterialSnapshot {
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0
                     let w = screen == .mouseSetup ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: h)
                         : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 560)
-                        : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000) : variant
+                        : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000)
+                        : screen == .listFocus ? Variant(dark: variant.dark, contrast: variant.contrast, width: 340, height: 340) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }
@@ -552,6 +556,19 @@ enum MaterialSnapshot {
     }
 }
 
+
+/// The haptic grid and chooser as the pictures and the check draw them: the chosen pattern is kept here (Soft thud to start), so choosing a card really
+/// changes it, and the chooser's play goes to the environment's `playHaptic` (a recording stand-in in the check; nothing in a picture).
+struct HapticGridFixture: View {
+    @State private var chosen = 3
+    @Environment(\.playHaptic) private var playHaptic
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HapticPatternGrid(selection: chosen) { id in chosen = id; playHaptic(id) }
+            HapticPatternChooser(waveform: $chosen)
+        }
+    }
+}
 
 /// One sample sheet for `MaterialSnapshot.runFonts`: Allo at each weight the app uses, over the same lines in San Francisco and Inter.
 private struct FontSampleSheet: View {

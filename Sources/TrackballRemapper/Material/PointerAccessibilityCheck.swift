@@ -27,9 +27,11 @@ enum PointerAccessibilityCheck {
         MaterialAccessibilityCheck.say("pointer pages (Task 13 part 2; the real pages with demo data, real key events):")
         wheel(check: check)
         pointer(check: check)
-        effects(check: check)
+        for width in [CGFloat(900), 1280] { effects(width: width, check: check) }
         for width in [CGFloat(640), 1280] { trackpad(width: width, check: check) }
         haptics(check: check)
+        sectionRing(check: check)
+        sectionIcons(check: check)
         TrackpadPictures.active = false
         EffectsTab.initialPage = nil
         return failures
@@ -138,35 +140,37 @@ enum PointerAccessibilityCheck {
 
     // MARK: Effects
 
-    private static func effects(check: (Bool, String) -> Void) {
+    private static func effects(width: CGFloat, check: (Bool, String) -> Void) {
         previewed = []
-        let fixture = MaterialSnapshot.shellFixture(.effects, width: 1280, actions: recording)
-        let (window, host) = window(fixture.view, width: 1280, height: 1500)
+        let fixture = MaterialSnapshot.shellFixture(.effects, width: width, actions: recording)
+        let (window, host) = window(fixture.view, width: width, height: 1500)
         defer { window.contentView = nil; window.close() }
         let all = nodes(host)
         for name in ["Spotlight", "Magnifier", "Cursor ring"] {
-            check(all.contains { $0.label == name && isSwitch($0) }, "effects: the \(name) switch is named")
-            check(all.contains { $0.role == "AXButton" && $0.label == "\(name) settings" }, "effects: \(name)'s Settings button names its effect")
-            check(all.contains { $0.role == "AXButton" && $0.label == "Preview \(name)" }, "effects: \(name)'s Preview button names its effect")
+            check(all.contains { $0.label == name && isSwitch($0) }, "effects \(Int(width)): the \(name) switch is named")
+            check(all.contains { $0.role == "AXButton" && $0.label == "\(name) settings" }, "effects \(Int(width)): \(name)'s Settings button names its effect")
+            check(all.contains { $0.role == "AXButton" && $0.label == "Preview \(name)" }, "effects \(Int(width)): \(name)'s Preview button names its effect")
         }
-        check(all.contains { $0.role == "AXRadioGroup" || $0.label == "While the button is held" }, "effects: the hold mode choice is a radio group")
+        check(all.contains { $0.role == "AXRadioGroup" && $0.label == "While the button is held" }, "effects \(Int(width)): the hold mode choice is a radio group named for its row (\(all.filter { $0.role == "AXRadioGroup" }.map(\.label)))")
         let seen = stops(window, host, count: 50)
         // The radio group's focus is on its native stand-in (`accessibilityRepresentation`), which the walk cannot see as focused, so that one stop reads
         // "-" here. Prove the "-" is the radio group: Down there changes the hold mode. Every other stop must have a name.
         let radios = all.filter { $0.role == "AXRadioButton" }
         check(radios.contains { $0.label.hasPrefix("Freeze the pointer") } && radios.contains { $0.label.hasPrefix("The pointer moves") },
-              "effects: the hold mode choices are radio buttons named by their words (\(radios.map(\.label)))")
+              "effects \(Int(width)): the hold mode choices are radio buttons named by their words (\(radios.map(\.label)))")
         let cycle = Array(seen.prefix(while: { $0 != "Back to Shared settings" }))
+        let order = ["Spotlight", "Magnifier", "Cursor ring"].flatMap { ["Preview \($0)", "\($0) settings", $0] }
+        check(cycle.filter { order.contains($0) } == order, "effects \(Int(width)): every effect row has the same Tab order, Preview, Settings, switch (\(cycle.filter { order.contains($0) }))")
         let store = fixture.store
         let mode = store.config.effects(for: nil).pointerMode
         _ = tab(until: { $0 == "Back to Shared settings" }, window, host)
         _ = tab(until: { $0 == "-" }, window, host, limit: 6)
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 3)
-        check(store.config.effects(for: nil).pointerMode != mode, "effects: the one stop the walk cannot name is the hold mode radio group (Down there changed the choice)")
-        check(cycle.filter { $0 == "-" }.count <= 1, "effects: every other Tab stop has a name (\(cycle.filter { $0 == "-" }.count) unnamed in one cycle)")
+        check(store.config.effects(for: nil).pointerMode != mode, "effects \(Int(width)): the one stop the walk cannot name is the hold mode radio group (Down there changed the choice)")
+        check(cycle.filter { $0 == "-" }.count <= 1, "effects \(Int(width)): every other Tab stop has a name (\(cycle.filter { $0 == "-" }.count) unnamed in one cycle)")
         _ = tab(until: { $0 == "Preview Magnifier" }, window, host)
         space(window); settle(host, 3)
-        check(previewed == [.magnifier], "effects: Space on Preview Magnifier previews it (\(previewed))")
+        check(previewed == [.magnifier], "effects \(Int(width)): Space on Preview Magnifier previews it (\(previewed))")
     }
 
     // MARK: Trackpad (Gestures)
@@ -221,5 +225,121 @@ enum PointerAccessibilityCheck {
         check(played.isEmpty, "haptics: moving with the arrows does not play anything")
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 4)
         check(focused(host).hasPrefix("Angry alert"), "haptics: Down keeps the column into the next group (\(focused(host)))")
+        // Back up to Light tap and choose it from the keyboard: Space chooses (and plays) it; Return on another card chooses that one.
+        arrow(window, NSUpArrowFunctionKey, 126); settle(host, 4)
+        space(window); settle(host, 4)
+        let afterSpace = nodes(host).filter { $0.role == "AXButton" && titles.contains($0.label) && $0.selected }.map(\.label)
+        check(focused(host) == "Light tap, pattern 4" && afterSpace == ["Light tap, pattern 4"] && played == [4],
+              "haptics: Space chooses the focused pattern and plays it (selected \(afterSpace), played \(played))")
+        arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 4)
+        enter(window); settle(host, 4)
+        let afterReturn = nodes(host).filter { $0.role == "AXButton" && titles.contains($0.label) && $0.selected }.map(\.label)
+        check(afterReturn == ["Soft thud, pattern 3"] && played == [4, 3], "haptics: Return chooses too (selected \(afterReturn), played \(played))")
+        check(nodes(host).contains { $0.label == "Pattern" && $0.value.hasPrefix("Soft thud") }, "haptics: the chooser follows the choice")
+    }
+
+    // MARK: A section's focus ring (fix I1)
+
+    /// The list items a section's focus ring probe draws: a section of three (first, middle, last) and a section of one, every item drawn focused.
+    static func ringProbe() -> some View {
+        VStack(alignment: .leading, spacing: 20) {
+            MaterialListSection {
+                MaterialListItem(headline: "First", action: {}, forcedState: .focus)
+                MaterialListItem(headline: "Middle", action: {}, forcedState: .focus)
+                MaterialListItem(headline: "Last", action: {}, forcedState: .focus)
+            }
+            MaterialListSection {
+                MaterialListItem(headline: "Alone", action: {}, forcedState: .focus)
+            }
+        }
+        .frame(width: 300)
+        .padding(20)
+    }
+
+    /// Draws `ringProbe` and reads the pixels where the ring's band crosses each corner's diagonal (and the middle of each edge): every one must be the
+    /// focus ring's colour, so the ring is whole at every corner of every item, whatever its place in its section.
+    private static func sectionRing(check: (Bool, String) -> Void) {
+        let host = NSHostingView(rootView: AnyView(ringProbe().perchWindowRoot(scheme: scheme)))
+        host.frame = NSRect(x: 0, y: 0, width: 340, height: 340)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        settle(host, 6)
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { check(false, "ring probe: could not draw"); return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let ring = scheme[PerchRoles.focusRing]
+        let scale = CGFloat(rep.pixelsWide) / host.bounds.width
+        func isRing(_ x: CGFloat, _ y: CGFloat) -> Bool {
+            guard let c = rep.colorAt(x: Int(x * scale), y: Int(y * scale))?.usingColorSpace(.sRGB) else { return false }
+            return abs(c.redComponent - ring.r) < 0.12 && abs(c.greenComponent - ring.g) < 0.12 && abs(c.blueComponent - ring.b) < 0.12
+        }
+        let h = MaterialListMetrics.minimumHeight(lines: 1), gap = MaterialListMetrics.segmentedGap, w: CGFloat = 300
+        let band = MaterialStateLayer.focusRingOffset + MaterialStateLayer.focusRingThickness / 2       // the ring's centre line, in from the edge
+        // (name, top of the item, index, count) in host points (the host is flipped: y grows down).
+        let items: [(String, CGFloat, Int, Int)] = [("first", 20, 0, 3), ("middle", 20 + h + gap, 1, 3), ("last", 20 + 2 * (h + gap), 2, 3), ("single", 20 + 3 * h + 2 * gap + 20, 0, 1)]
+        for (name, top, index, count) in items {
+            let corners = MaterialListMetrics.corners(index: index, count: count, selected: false)
+            var misses: [String] = []
+            for (corner, radius) in [("top", corners.top.radius(forHeight: h)), ("bottom", corners.bottom.radius(forHeight: h))] {
+                let r = max(radius - band, 0)
+                let d = radius - r * 0.7071                      // the ring's centre line on the corner's diagonal, from the item's corner
+                let y = corner == "top" ? top + d : top + h - d
+                if !isRing(20 + d, y) { misses.append("\(corner) left") }
+                if !isRing(20 + w - d, y) { misses.append("\(corner) right") }
+            }
+            if !isRing(20 + w / 2, top + band) { misses.append("top edge") }
+            if !isRing(20 + w / 2, top + h - band) { misses.append("bottom edge") }
+            check(misses.isEmpty, "section ring: the \(name) item's focus ring is whole at all four corners and both edges (missing: \(misses))")
+        }
+    }
+
+    // MARK: Leading icons in a section (fix I2)
+
+    /// The leading symbols the device and pointer pages put in list items, each as the first item of its own section (where "wifi" came out near
+    /// white when sections clipped their items). The icon's strongest pixel must be the item's icon colour (on-surface variant), not washed out.
+    private static let icons = ["wifi", "dot.radiowaves.left.and.right", "person.2", "person.crop.circle.badge.checkmark", "scope", "moon.zzz",
+                                "computermouse", "hand.raised.slash", "app.dashed", "link"]
+
+    private static func sectionIcons(check: (Bool, String) -> Void) {
+        let probe = VStack(alignment: .leading, spacing: 8) {
+            ForEach(icons, id: \.self) { name in
+                MaterialListSection {
+                    MaterialListItem(headline: name, leading: { MaterialListIcon(systemImage: name) })
+                    MaterialListItem(headline: "Second")
+                }
+            }
+        }
+        .frame(width: 300).padding(20)
+        let height = 40 + CGFloat(icons.count) * (2 * MaterialListMetrics.minimumHeight(lines: 1) + MaterialListMetrics.segmentedGap + 8)
+        let host = NSHostingView(rootView: AnyView(probe.perchWindowRoot(scheme: scheme)))
+        host.frame = NSRect(x: 0, y: 0, width: 340, height: height)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        defer { window.contentView = nil; window.close() }
+        settle(host, 6)
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { check(false, "icon probe: could not draw"); return }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / host.bounds.width
+        let want = scheme[.onSurfaceVariant], container = scheme[MaterialListTier.standard.role]
+        let h = MaterialListMetrics.minimumHeight(lines: 1)
+        for (i, name) in icons.enumerated() {
+            let top = 20 + CGFloat(i) * (2 * h + MaterialListMetrics.segmentedGap + 8)
+            // The icon's square: the leading space, then the 24 point icon, centred in the 56 point item.
+            var darkest: (l: CGFloat, c: NSColor?) = (2, nil)
+            for py in stride(from: top + 16, to: top + 40, by: 0.5) {
+                for px in stride(from: 20 + MaterialListMetrics.leadingSpace, to: 20 + MaterialListMetrics.leadingSpace + MaterialListMetrics.iconSize, by: 0.5) {
+                    guard let c = rep.colorAt(x: Int(px * scale), y: Int(py * scale))?.usingColorSpace(.sRGB) else { continue }
+                    let l = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+                    if l < darkest.l { darkest = (l, c) }
+                }
+            }
+            let c = darkest.c
+            let ok = c.map { abs($0.redComponent - want.r) < 0.1 && abs($0.greenComponent - want.g) < 0.1 && abs($0.blueComponent - want.b) < 0.1 } ?? false
+            let drawn = c.map { DesignColour(r: $0.redComponent, g: $0.greenComponent, b: $0.blueComponent) }
+            let ratio = drawn.map { Contrast.ratio($0, on: container) } ?? 0
+            check(ok && ratio >= 3, "section icons: \(name) is drawn in the item's icon colour, \(String(format: "%.1f", ratio)) : 1 on the item")
+        }
     }
 }

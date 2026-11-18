@@ -14,6 +14,20 @@ import Testing
         #expect(PointerMaterialMetrics.hapticCardSelectedCorner.radius(forHeight: 80) > PointerMaterialMetrics.hapticCardCorner.radius(forHeight: 80))
     }
 
+    /// The corners a section draws for each item (fix I1): the outer ends large, where items meet small, a selected or lone item large all round. The
+    /// focus ring is that same shape inset, so it keeps a non-negative radius at every corner and is whole.
+    @Test func sectionCornersSegmentAndTheRingFitsEveryPlace() {
+        let h = MaterialListMetrics.minimumHeight(lines: 1)
+        let large = MaterialCorner.large.radius(forHeight: h), small = MaterialCorner.extraSmall.radius(forHeight: h)
+        for (index, count, top, bottom) in [(0, 3, large, small), (1, 3, small, small), (2, 3, small, large), (0, 1, large, large)] {
+            let c = MaterialListMetrics.corners(index: index, count: count, selected: false)
+            #expect(c.top.radius(forHeight: h) == top && c.bottom.radius(forHeight: h) == bottom, "item \(index) of \(count)")
+            #expect(c.top.radius(forHeight: h) - MaterialStateLayer.focusRingOffset >= 0 && c.bottom.radius(forHeight: h) - MaterialStateLayer.focusRingOffset >= 0)
+        }
+        let selected = MaterialListMetrics.corners(index: 1, count: 3, selected: true)
+        #expect(selected.top.radius(forHeight: h) == large && selected.bottom.radius(forHeight: h) == large)
+    }
+
     // MARK: The grid's arrows
 
     /// Three groups of 5, 3 and 4 patterns in rows of 2: [0 1][2 3][4] | [5 6][7] | [8 9][10 11].

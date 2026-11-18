@@ -104,6 +104,8 @@ struct HapticPatternGrid: View {
     /// The card that holds the grid's Tab stop: the last one the focus was on, else the chosen one, else the first.
     @State private var roving: Int?
     @State private var width: CGFloat = 460
+    /// How many times each card has been chosen from the keyboard, so the card sweeps its playhead as a click does.
+    @State private var keyPicks: [Int: Int] = [:]
     @PerchTypeface private var interfaceFont
 
     private var tabStop: Int { roving ?? selection ?? Self.order.first?.id ?? 0 }
@@ -128,14 +130,19 @@ struct HapticPatternGrid: View {
                         .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Self.spacing) {
                         ForEach(HapticPattern.patterns(in: category)) { pattern in
-                            HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id, isFocused: focused == pattern.id) {
+                            HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id, isFocused: focused == pattern.id, keyPicks: keyPicks[pattern.id] ?? 0) {
                                 roving = pattern.id
                                 onPick(pattern.id)
                             }
                             .focusable(pattern.id == tabStop)
                             .focused($focused, equals: pattern.id)
                             .focusEffectDisabled()
-                            .onKeyPress(keys: [.space, .return]) { _ in roving = pattern.id; onPick(pattern.id); return .handled }
+                            .onKeyPress(keys: [.space, .return]) { _ in
+                                roving = pattern.id
+                                keyPicks[pattern.id, default: 0] += 1
+                                onPick(pattern.id)
+                                return .handled
+                            }
                         }
                     }
                 }
@@ -164,6 +171,8 @@ private struct HapticPatternCard: View {
     let pattern: HapticPattern
     let isSelected: Bool
     let isFocused: Bool
+    /// Bumped each time the card is chosen from the keyboard (the Button's own action only runs on a click).
+    var keyPicks = 0
     let action: () -> Void
 
     @State private var playStart: Date?
@@ -184,6 +193,7 @@ private struct HapticPatternCard: View {
             .accessibilityLabel("\(pattern.title), pattern \(pattern.id)")
             .accessibilityHint(pattern.suits)
             .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+            .onChange(of: keyPicks) { playStart = Date() }
             .task(id: playStart) {
                 guard playStart != nil else { return }
                 try? await Task.sleep(for: .seconds(Self.duration + 0.1))

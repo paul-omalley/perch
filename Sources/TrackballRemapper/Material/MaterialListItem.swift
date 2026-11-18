@@ -12,11 +12,67 @@ import SwiftUI
 // it is not focusable, and anything in its leading or trailing content (a switch, say) is reached on its own. A section is a labelled group and
 // its title is a heading.
 
-/// Where an item sits in its section, so it can pick its corners.
+/// Where an item sits. On its own (the default) an item draws its whole surface, corners and focus ring itself; inside a section it is told only that
+/// (`insideSection`), because an environment value set on a resolved subview never reaches the view inside it (`Group(subviews:)` and the variadic
+/// tree alike, checked on macOS 26), so it cannot be told its index. Inside a section the item draws only its content and publishes its surface
+/// (`MaterialListChrome`) as a preference, which does flow up out of a subview; the section, which knows each subview's index, draws the surface,
+/// the state layer and the focus ring with the right corners (Task 13 part 2 fix I1: clipping the item to its outer corners cut the ring and turned
+/// some symbols white in pictures).
 struct MaterialListPosition: Equatable {
     var index = 0
     var count = 1
     var tier: MaterialListTier = .standard
+    var insideSection = false
+
+    static func insideSection(tier: MaterialListTier) -> MaterialListPosition { MaterialListPosition(tier: tier, insideSection: true) }
+}
+
+/// What an item inside a section asks the section to draw under and over it.
+struct MaterialListChrome: Equatable {
+    var container: MaterialPaint
+    var layer: MaterialRole = .onSurface
+    var layerOpacity: Double = 0
+    var focused = false
+    var selected = false
+}
+
+struct MaterialListChromeKey: PreferenceKey {
+    static let defaultValue: MaterialListChrome? = nil
+    static func reduce(value: inout MaterialListChrome?, nextValue: () -> MaterialListChrome?) { value = value ?? nextValue() }
+}
+
+extension View {
+    /// An item's surface: drawn here when the item stands alone, published to its section when it is inside one.
+    @ViewBuilder func materialListChrome(_ chrome: MaterialListChrome, position: MaterialListPosition, height: CGFloat, material: MaterialScheme) -> some View {
+        if position.insideSection {
+            preference(key: MaterialListChromeKey.self, value: chrome)
+        } else {
+            let corners = MaterialListMetrics.corners(index: position.index, count: position.count, selected: chrome.selected)
+            modifier(MaterialListChromeDrawing(chrome: chrome, top: corners.top.radius(forHeight: height), bottom: corners.bottom.radius(forHeight: height), material: material))
+        }
+    }
+}
+
+/// Draws an item's surface, state layer and focus ring (the ring inside the item, Material's inner offset, so it does not run into the next item).
+struct MaterialListChromeDrawing: ViewModifier {
+    let chrome: MaterialListChrome
+    let top: CGFloat
+    let bottom: CGFloat
+    let material: MaterialScheme
+
+    func body(content: Content) -> some View {
+        let shape = UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top), style: .circular)
+        content
+            .background(shape.fill(material.color(chrome.container)))
+            .overlay { shape.fill(material.color(chrome.layer)).opacity(chrome.layerOpacity).allowsHitTesting(false) }
+            .overlay {
+                if chrome.focused {
+                    shape.inset(by: MaterialStateLayer.focusRingOffset)
+                        .strokeBorder(material.color(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
 }
 
 private struct MaterialListPositionKey: EnvironmentKey {
@@ -53,23 +109,51 @@ struct MaterialListSection<Content: View>: View {
                     .padding(.bottom, 8)
                     .accessibilityAddTraits(.isHeader)
             }
-            // An environment value set on a resolved subview (`Group(subviews:)`) never reaches the view inside it, so the items cannot be told their
-            // own index (every item read the default, one item alone, and no section was segmented; found in Task 13 part 2). Instead every item is
-            // told it sits inside a section (a value set on the content before it is split does reach each item), draws the small inner corners
-            // (or large all round when selected), and the section rounds the two outer ends by clipping the first and the last item.
+            // Each item is told it is inside a section, and publishes its surface; the section draws it with the corners for the item's place
+            // (see `MaterialListPosition`).
             VStack(spacing: MaterialListMetrics.segmentedGap) {
-                Group(subviews: content.environment(\.materialListPosition, MaterialListPosition(index: 1, count: 3, tier: tier))) { subviews in
+                Group(subviews: content.environment(\.materialListPosition, .insideSection(tier: tier))) { subviews in
                     ForEach(Array(subviews.enumerated()), id: \.offset) { index, subview in
-                        let outer = MaterialCorner.large.radius(forHeight: MaterialListMetrics.minimumHeight(lines: 1))
-                        let top = index == 0 ? outer : 0, bottom = index == subviews.count - 1 ? outer : 0
-                        subview.clipShape(UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top),
-                                                                  style: .circular))
+                        subview
+                            .backgroundPreferenceValue(MaterialListChromeKey.self) { chrome in
+                                if let chrome { surface(chrome, index: index, count: subviews.count) }
+                            }
+                            .overlayPreferenceValue(MaterialListChromeKey.self) { chrome in
+                                if let chrome, chrome.focused { ring(chrome, index: index, count: subviews.count) }
+                            }
+                            .transformPreference(MaterialListChromeKey.self) { $0 = nil }      // this section's items are drawn; nothing goes further up
                     }
                 }
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(title ?? "")
+    }
+
+    @MaterialReduceMotion private var reduceMotion
+
+    private func shape(_ chrome: MaterialListChrome, index: Int, count: Int, inset: CGFloat = 0) -> some InsettableShape {
+        let corners = MaterialListMetrics.corners(index: index, count: count, selected: chrome.selected)
+        let h = MaterialListMetrics.minimumHeight(lines: 1)
+        let top = corners.top.radius(forHeight: h), bottom = corners.bottom.radius(forHeight: h)
+        return UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top), style: .circular)
+    }
+
+    private func surface(_ chrome: MaterialListChrome, index: Int, count: Int) -> some View {
+        let s = shape(chrome, index: index, count: count)
+        return ZStack {
+            s.fill(material.color(chrome.container))
+            s.fill(material.color(chrome.layer)).opacity(chrome.layerOpacity)
+        }
+        .allowsHitTesting(false)
+        .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: chrome.selected)
+    }
+
+    /// The focus ring for the item at `index`: the item's own corners for its place, inset by Material's inner offset, so it is whole at every corner.
+    private func ring(_ chrome: MaterialListChrome, index: Int, count: Int) -> some View {
+        shape(chrome, index: index, count: count).inset(by: MaterialStateLayer.focusRingOffset)
+            .strokeBorder(material.color(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
+            .allowsHitTesting(false)
     }
 }
 
@@ -145,7 +229,8 @@ extension MaterialListItem where Leading == EmptyView {
 struct MaterialListIcon: View {
     let systemImage: String
     var body: some View {
-        Image(systemName: systemImage).font(.system(size: 20)).frame(width: MaterialListMetrics.iconSize, height: MaterialListMetrics.iconSize)
+        Image(systemName: systemImage).font(.system(size: 20))
+            .frame(width: MaterialListMetrics.iconSize, height: MaterialListMetrics.iconSize)
     }
 }
 
@@ -164,10 +249,7 @@ private struct MaterialListRow<Leading: View, Trailing: View>: View {
 
     var body: some View {
         let colours = MaterialListMetrics.colours(tier: position.tier, selected: selected, disabled: state.disabled)
-        let corners = MaterialListMetrics.corners(index: position.index, count: position.count, selected: selected)
         let height = MaterialListMetrics.minimumHeight(lines: supporting == nil ? 1 : 2)
-        let top = corners.top.radius(forHeight: height), bottom = corners.bottom.radius(forHeight: height)
-        let shape = UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top), style: .circular)
         let layer = state.disabled ? colours.disabledLayerOpacity : state.layerOpacity
 
         HStack(spacing: MaterialListMetrics.betweenSpace) {
@@ -187,16 +269,8 @@ private struct MaterialListRow<Leading: View, Trailing: View>: View {
         .padding(.trailing, MaterialListMetrics.trailingSpace)
         .padding(.vertical, MaterialListMetrics.verticalSpace)
         .frame(maxWidth: .infinity, minHeight: height, alignment: .leading)
-        .background(shape.fill(material.color(colours.container)))
-        .overlay { shape.fill(material.color(colours.layer)).opacity(layer).allowsHitTesting(false) }
-        .overlay {
-            // The focus ring of a list item is drawn inside it (Material's inner offset), so it does not run into the next item.
-            if state.focused {
-                shape.inset(by: MaterialStateLayer.focusRingOffset)
-                    .strokeBorder(material.color(PerchRoles.focusRing), lineWidth: MaterialStateLayer.focusRingThickness)
-                    .allowsHitTesting(false)
-            }
-        }
+        .materialListChrome(MaterialListChrome(container: colours.container, layer: colours.layer, layerOpacity: layer, focused: state.focused, selected: selected),
+                            position: position, height: height, material: material)
         .animation(reduceMotion ? nil : PerchMotion.animation(.fastSpatial), value: selected)
         .materialEffects(.fastEffects, value: state.interaction)
         .materialEffects(value: selected)

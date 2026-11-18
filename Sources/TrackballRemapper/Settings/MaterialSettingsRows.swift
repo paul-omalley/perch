@@ -66,17 +66,14 @@ struct MaterialListBlock<Content: View>: View {
 
     var body: some View {
         let colours = MaterialListMetrics.colours(tier: position.tier, selected: false, disabled: !enabled)
-        let corners = MaterialListMetrics.corners(index: position.index, count: position.count, selected: false)
         let h = MaterialListMetrics.minimumHeight(lines: 1)
-        let top = corners.top.radius(forHeight: h), bottom = corners.bottom.radius(forHeight: h)
         VStack(alignment: .leading, spacing: spacing) { content }
             .font(interfaceFont.materialFont(MaterialListMetrics.headlineRole))
             .foregroundStyle(material.color(colours.headline))
             .padding(.horizontal, MaterialListMetrics.leadingSpace)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: h, alignment: .leading)
-            .background(UnevenRoundedRectangle(cornerRadii: .init(topLeading: top, bottomLeading: bottom, bottomTrailing: bottom, topTrailing: top))
-                .fill(material.color(colours.container)))
+            .materialListChrome(MaterialListChrome(container: colours.container), position: position, height: h, material: material)
             .accessibilityElement(children: .contain)
     }
 }
@@ -312,7 +309,6 @@ struct MaterialRadioChoiceItem<ID: Hashable>: View {
             Text(title).accessibilityHidden(true)
             MaterialRadioGroup(label: title, items: choices.map { MaterialRadioItem(id: $0.id, title: $0.title) },
                                selection: Binding(get: { selection }, set: { if let s = $0 { selection = s } }))
-                .accessibilityLabel(title)
             if let note { MaterialRowNote(text: note) }
         }
     }
