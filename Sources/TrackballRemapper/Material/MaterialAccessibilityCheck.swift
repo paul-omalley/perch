@@ -409,6 +409,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=system runs only the firmware, health and history pages' block (Task 13 part 3).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "system" {
+            let failures = SystemPagesAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
@@ -526,6 +533,7 @@ enum MaterialAccessibilityCheck {
         failures += HomeAccessibilityCheck.cardsAndSheet()
         failures += DevicesAccessibilityCheck.run()
         failures += PointerAccessibilityCheck.run()
+        failures += SystemPagesAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

@@ -167,6 +167,7 @@ public struct SnapshotChange: Equatable, Sendable, Identifiable {
     public let area: String
     public let text: String
     public var id: String { area + "|" + text }
+    public init(area: String, text: String) { self.area = area; self.text = text }
 }
 
 public enum SnapshotDiff {

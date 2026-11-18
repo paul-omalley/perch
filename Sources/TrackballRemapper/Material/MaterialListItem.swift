@@ -165,6 +165,13 @@ struct MaterialListItem<Leading: View, Trailing: View>: View {
     var action: (() -> Void)?
     /// For pictures only (see `MaterialForcedState`).
     var forcedState: MaterialForcedState?
+    /// What VoiceOver reads as the item's value, when it is more than the supporting text (a chip at the end that says how many things differ). Nil: the
+    /// supporting text. Added by Task 13 part 3 for the History page, whose entries carry that chip.
+    var spoken: String?
+    /// For a list that is ONE Tab stop with its own arrow keys (the History page's snapshots): whether this item takes a Tab stop, and the focus state its
+    /// parent reads and sets. The item keeps drawing its own focus ring from it (an environment value set outside would be shadowed by the item's own).
+    var externalFocus: FocusState<Bool>.Binding?
+    var isFocusStop = true
     let leading: Leading
     let trailing: Trailing
 
@@ -184,15 +191,21 @@ struct MaterialListItem<Leading: View, Trailing: View>: View {
                     MaterialListRow(headline: headline, supporting: supporting, selected: isSelected, position: position, state: state,
                                     leading: leading, trailing: trailing)
                 })
-                .materialKeyboardActivation(action: action)
+                .materialKeyboardActivation(action: action, isFocusable: isFocusStop, focus: externalFocus)
                 .materialAccessibility(.groupMember(label: headline, selected: isSelected, mode: .single, enabled: enabled))
-                .modifier(SupportingValue(supporting: supporting))
+                .modifier(SupportingValue(supporting: spoken ?? supporting))
         } else {
             MaterialListRow(headline: headline, supporting: supporting, selected: isSelected, position: position,
                             state: MaterialControlState(interaction: .rest, disabled: !enabled), leading: leading, trailing: trailing)
                 .accessibilityElement(children: .contain)
         }
     }
+
+    /// The same item, told what to read as its value.
+    func spokenValue(_ value: String?) -> Self { var copy = self; copy.spoken = value; return copy }
+
+    /// The same item as one member of a roving list: only the member that is `isStop` is a Tab stop, and `focus` is its focus state.
+    func rovingFocus(_ focus: FocusState<Bool>.Binding, isStop: Bool) -> Self { var copy = self; copy.externalFocus = focus; copy.isFocusStop = isStop; return copy }
 
     private struct SupportingValue: ViewModifier {
         let supporting: String?

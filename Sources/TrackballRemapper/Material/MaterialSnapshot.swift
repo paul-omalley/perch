@@ -239,8 +239,21 @@ enum MaterialSnapshot {
              // Trackpad page (demo state: watching, two fingers, Coast on, one gesture set; the real pad is never read), and the haptic pattern grid.
              wheel, pointer, effects, effectsDevice = "effects-device", effectsRing = "effects-ring", effectsMagnifier = "effects-magnifier", trackpad, haptics,
              // Fix I1: a section of three and a section of one, every item drawn focused, so the focus ring is seen whole at the first, middle, last and only item.
-             listFocus = "list-focus"
+             listFocus = "list-focus",
+             // Task 13 part 3 (the device system pages), all with made-up state (`SystemPagesDemo`): nothing is read from a keyboard or a mouse and nothing is
+             // written. Firmware: a newer file chosen (ready), an older file with its doubts, in update mode and checked, flashing, failed, finished, a
+             // keyboard Perch does not flash, no keyboard on the cable, and Perch reading it.
+             firmware, firmwareDoubt = "firmware-doubt", firmwareWrite = "firmware-write", firmwareFlashing = "firmware-flashing", firmwareFailed = "firmware-failed",
+             firmwareFinished = "firmware-finished", firmwareOther = "firmware-other", firmwareUnavailable = "firmware-unavailable", firmwareChecking = "firmware-checking",
+             // Health: a mouse with a month of battery and a report rate result, a low battery and a failed test, nothing yet, a test under way, a keyboard with key
+             // use counted (heatmap, ranked keys, a switch that types twice), with nothing counted yet, and with key use off.
+             health, healthLow = "health-low", healthEmpty = "health-empty", healthTesting = "health-testing", healthKeyboard = "health-keyboard",
+             healthKeyboardEmpty = "health-keyboard-empty", healthKeyboardOff = "health-keyboard-off",
+             // History: a keyboard with snapshots (one chosen), a mouse with snapshots, a restore that read back clean, nothing saved, and a keyboard off its cable.
+             history, historyFocus = "history-focus", historyList = "history-list", historyRestored = "history-restored", historyEmpty = "history-empty", historyOffline = "history-offline"
 
+        /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
+        var wantsSoft: Bool { isHome || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus }
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
         static let pendingMouse = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6, hasScrollWheel: true, transport: "USB")
@@ -266,6 +279,7 @@ enum MaterialSnapshot {
         HomeDemo.pictures = nil
         EffectsTab.initialPage = nil
         TrackpadPictures.active = false
+        SystemPagesPictures.reset()
         switch screen {
         case .home: break
         case .homeDemo, .homePaused:
@@ -340,6 +354,19 @@ enum MaterialSnapshot {
                 MouseSetupSheet(store: store, detected: ShellScreen.pendingMouse, editing: nil) {}
             }.background(.material(MaterialSheetMetrics.container(kind: .centred)))
             return (AnyView(sheet.frame(width: 520)), nav, store)
+        case .firmware, .firmwareDoubt, .firmwareWrite, .firmwareFlashing, .firmwareFailed, .firmwareFinished, .firmwareOther, .firmwareUnavailable, .firmwareChecking:
+            let scene = SystemPagesDemo.FirmwareScene(rawValue: String(screen.rawValue.dropFirst("firmware".count).drop(while: { $0 == "-" }))) ?? .ready
+            SystemPagesPictures.firmware = SystemPagesDemo.firmware(scene)
+            openSystemPage(.firmware, keyboard: scene == .other ? .alice : .q1, store: store, nav: nav)
+        case .health, .healthLow, .healthEmpty, .healthTesting, .healthKeyboard, .healthKeyboardEmpty, .healthKeyboardOff:
+            let scene = SystemPagesDemo.HealthScene(rawValue: screen == .health ? "mouse" : String(screen.rawValue.dropFirst("health-".count))) ?? .mouse
+            SystemPagesPictures.health = SystemPagesDemo.health(scene)
+            openSystemPage(.health, keyboard: SystemPagesPictures.health?.isKeyboard == true ? .q1 : nil, store: store, nav: nav)
+            if scene == .low { store.logitechStatuses = store.logitechStatuses.map { var s = $0; s.batteryPercent = 14; return s } }
+        case .history, .historyFocus, .historyList, .historyRestored, .historyEmpty, .historyOffline:
+            let scene = SystemPagesDemo.HistoryScene(rawValue: screen == .history ? "entries" : String(screen.rawValue.dropFirst("history-".count))) ?? .entries
+            SystemPagesPictures.history = SystemPagesDemo.history(scene)
+            openSystemPage(.history, keyboard: scene == .list ? nil : .q1, store: store, nav: nav)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -357,6 +384,37 @@ enum MaterialSnapshot {
         case .gallery: nav.openGallery()
         }
         return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
+    }
+
+    /// How tall a system page's picture is: the whole page, so every section is seen (the window opens 800 tall; the page scrolls). Nil for any other screen.
+    private static func systemHeight(_ screen: ShellScreen, width: CGFloat) -> CGFloat? {
+        let narrow = width < 900
+        switch screen {
+        case .firmware, .firmwareDoubt: return narrow ? 1500 : 1400
+        case .firmwareWrite, .firmwareFlashing, .firmwareFailed, .firmwareFinished: return narrow ? 1800 : 1600
+        case .firmwareOther, .firmwareUnavailable, .firmwareChecking: return 800
+        case .health, .healthLow: return narrow ? 1300 : 1100
+        case .healthEmpty, .healthTesting, .healthKeyboardEmpty, .healthKeyboardOff: return 800
+        case .healthKeyboard: return narrow ? 2200 : 1900
+        case .history, .historyFocus, .historyList, .historyRestored, .historyOffline: return narrow ? 1500 : 1200
+        case .historyEmpty: return 800
+        default: return nil
+        }
+    }
+
+    /// The made-up keyboards the system pages' pictures stand on (registered in memory by `HomeDemo.apply`; the registry is never saved from there).
+    enum SystemDemoKeyboard {
+        case q1, alice
+        var kind: DeviceKind { self == .q1 ? DeviceKind.keyboard(vendorID: 0x3434, productID: 0x0610) : DeviceKind.keyboard(vendorID: 0x4F57, productID: 0x4110) }
+    }
+
+    /// Opens a device's page in the shell for a picture: a made-up keyboard (or the MX Master 3S when `keyboard` is nil) on the page asked for.
+    private static func openSystemPage(_ page: DevicePage, keyboard: SystemDemoKeyboard?, store: SettingsStore, nav: SettingsNavigation) {
+        HomeDemo.pictures = HomeDemo.Pictures(attention: false, paused: false)
+        HomeDemo.apply(to: store)
+        nav.openHub(.devices)
+        nav.open(keyboard?.kind ?? .mxMaster3S)
+        nav.page = page
     }
 
     /// Draws the real shell (`shellView`) at every width in `shellWidths`, light and dark, and Increase Contrast at 640 and 1280, into `folder`, and prints
@@ -379,14 +437,15 @@ enum MaterialSnapshot {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
                 if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus, width != 640 { continue }       // drawn at their own size
-                let h: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
+                let tall: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
                     : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
+                let h = systemHeight(screen, width: width) ?? tall
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
                 if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
                 // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
-                if screen.isHome, width == 900 || width == 1280 {
+                if screen.wantsSoft, width == 900 || width == 1280 {
                     variants += [Variant(dark: false, width: width, height: h, style: .soft), Variant(dark: true, width: width, height: h, style: .soft)]
                 }
                 if screen.isHome, width == 1280 { variants.append(Variant(dark: true, contrast: .high, width: width, height: h)) }

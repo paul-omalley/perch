@@ -96,6 +96,9 @@ public struct PollingResult: Equatable, Sendable {
     /// The share of reports that arrived more than half as late again as the median: a rough measure of missed reports and jitter.
     public var lateShare: Double
     public var reports: Int
+    public init(hertz: Double, medianMilliseconds: Double, p99Milliseconds: Double, lateShare: Double, reports: Int) {
+        self.hertz = hertz; self.medianMilliseconds = medianMilliseconds; self.p99Milliseconds = p99Milliseconds; self.lateShare = lateShare; self.reports = reports
+    }
 }
 
 public enum PollingStats {
