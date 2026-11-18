@@ -174,6 +174,8 @@ private struct MaterialButtonChromeBody: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.materialFocused) private var materialFocused
+    @Environment(\.materialFocusReport) private var focusReport
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
     @State private var measuredHeight: CGFloat = 0
@@ -182,7 +184,7 @@ private struct MaterialButtonChromeBody: View {
         let disabled = !enabled
         let pressed = forced?.pressed ?? (configuration.isPressed && enabled)
         let hovered = (forced?.hovered ?? hovering) && enabled
-        let focused = (forced?.focused ?? isFocused) && enabled
+        let focused = (forced?.focused ?? (isFocused || materialFocused)) && enabled
         let on = selected == true
         let roles = MaterialButtonRoles.colours(style: style, selected: selected, destructive: destructive, increasedContrast: contrast == .increased)
 
@@ -243,6 +245,7 @@ private struct MaterialButtonChromeBody: View {
             .frame(minHeight: max(height, hitHeight))
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+            .onChange(of: focused) { _, now in focusReport?(now) }
     }
 
     /// The four corner radii in points right now: from the group's rules when this is a member of a connected group, otherwise from the
@@ -263,21 +266,39 @@ private struct MaterialButtonChromeBody: View {
 
 // MARK: - Keyboard and VoiceOver
 
-extension View {
-    /// Makes a custom control reachable and usable from the keyboard: it takes focus, and Space or Return activates it. The drawing
-    /// of the focus ring is the control's own (the chrome draws it), so the system's is turned off.
-    /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (the stepper's two buttons).
-    func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true, activatesOnReturn: Bool = true) -> some View {
-        // Not a Tab stop of the Button's own, whichever way: with Full Keyboard Access on a plain Button joins the key view loop by itself, and
-        // would be a second stop beside this view's. A control that is part of a larger one with its own stop is not a stop at all.
-        focusable(false)
+/// One Tab stop that draws its focus. The Button is not a stop of its own, whichever way (with Full Keyboard Access on a plain Button joins the key view
+/// loop by itself and would be a second stop beside this view's), so the outer `.focusable()` owns focus, and the focus it reports is handed to the
+/// chrome as `materialFocused` (see MaterialControlSupport.swift). A control that is part of a larger one with its own stop is not a stop at all.
+private struct MaterialKeyboardActivation: ViewModifier {
+    let action: () -> Void
+    let isFocusable: Bool
+    let activatesOnReturn: Bool
+    let external: FocusState<Bool>.Binding?
+    @FocusState private var own: Bool
+
+    func body(content: Content) -> some View {
+        let focus = external ?? $own
+        content
+            .focusable(false)
             .focusable(isFocusable)
+            .focused(focus)
+            .environment(\.materialFocused, isFocusable && focus.wrappedValue)
             .focusEffectDisabled()
             .onKeyPress(phases: .down) { press in
                 guard isFocusable, press.key == .space || (press.key == .return && activatesOnReturn) else { return .ignored }
                 action()
                 return .handled
             }
+    }
+}
+
+extension View {
+    /// Makes a custom control reachable and usable from the keyboard: it takes focus, and Space or Return activates it. The drawing
+    /// of the focus ring is the control's own (the chrome draws it), so the system's is turned off.
+    /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (the stepper's two buttons).
+    func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true, activatesOnReturn: Bool = true,
+                                    focus: FocusState<Bool>.Binding? = nil) -> some View {
+        modifier(MaterialKeyboardActivation(action: action, isFocusable: isFocusable, activatesOnReturn: activatesOnReturn, external: focus))
     }
 
     /// Tells assistive technology what `MaterialAccessibilityModel` says: the label, that it is a button (and a toggle when it is), its on or

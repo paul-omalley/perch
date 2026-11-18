@@ -11,7 +11,7 @@ struct MaterialContainerGallery: View {
 
         var height: CGFloat {
             switch self {
-            case .bars: return 2420
+            case .bars: return 3500
             case .navigation: return 1560
             case .overlays: return 3200
             }
@@ -72,13 +72,27 @@ struct MaterialContainerGallery: View {
             bar(.large, offset: 0, title: "Pointer settings", subtitle: "Speed, acceleration and momentum")
             bar(.large, offset: 44, title: "Pointer settings", subtitle: "Speed, acceleration and momentum")
             bar(.large, offset: 88, title: "Pointer settings", subtitle: "Speed, acceleration and momentum")
-            caption("large, a 40 character title (it wraps to two lines)")
+            caption("large, a 40 character title (one line; it is cut with an ellipsis when it does not fit)")
             bar(.large, offset: 0, title: Self.longTitle)
             caption("medium, Reduce Motion, 20 points scrolled: it has not switched yet (it switches at half)")
             bar(.medium, offset: 20, title: "Pointer settings", motion: true)
             caption("the same, 30 points scrolled: collapsed, with no cross-fade")
             bar(.medium, offset: 30, title: "Pointer settings", motion: true)
         }
+
+        title("Narrow (544 wide, a 640 window less its rail): a 40 character title at rest, mid-collapse and collapsed")
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach([MaterialTopAppBarStyle.medium, .large], id: \.self) { style in
+                caption("\(style): offsets 0, a third, two thirds, collapsed")
+                let range = MaterialTopAppBarMetrics.collapseRange(style: style, hasSubtitle: false)
+                ForEach([0, range / 3, range * 2 / 3, range], id: \.self) { offset in
+                    bar(style, offset: offset, title: Self.longTitle)
+                }
+            }
+            caption("large with a subtitle, mid-collapse")
+            bar(.large, offset: 44, title: Self.longTitle, subtitle: "Speed, acceleration and momentum")
+        }
+        .frame(width: 544)
 
         title("Search bar: field, field with text, button; hover, focus, pressed")
         VStack(alignment: .leading, spacing: 12) {
@@ -254,8 +268,8 @@ struct MaterialContainerGallery: View {
 
         title("Tooltip: short and long")
         HStack(alignment: .top, spacing: 20) {
-            MaterialTooltipBubble(text: "Open settings").fixedSize()
-            MaterialTooltipBubble(text: "Turns Keep Awake on for as long as the display stays on, and off again when you close the lid.").fixedSize()
+            MaterialTooltipBubble(text: "Open settings")
+            MaterialTooltipBubble(text: "Turns Keep Awake on for as long as the display stays on, and off again when you close the lid.", width: MaterialTooltipMetrics.maxWidth)
         }
         .frame(height: 70, alignment: .topLeading)
 

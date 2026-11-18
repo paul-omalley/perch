@@ -56,14 +56,26 @@ final class MaterialSnackbarCenter: ObservableObject {
         handed?.handler()
     }
 
-    /// The pointer is on the snackbar: stop its clock. And let it go.
-    func pause() { mutate { $0.pause(now: $1); return [] } }
-    func resume() { mutate { $0.resume(now: $1); return [] } }
+    private var hold = SnackbarHold()
+
+    /// The pointer is on the snackbar, or keyboard focus is on one of its buttons: the clock stops while either is, and runs again when both let go.
+    func setPointerInside(_ inside: Bool) { hold.setPointerInside(inside); applyHold() }
+    func setFocusInside(_ inside: Bool) { hold.setFocusInside(inside); applyHold() }
+    func pause() { setPointerInside(true) }
+    func resume() { setPointerInside(false) }
+    /// For the checks: does what the timer does when it wakes.
+    func checkTimeouts() { mutate { $0.advance(to: $1) } }
+
+    private func applyHold() {
+        let held = hold.isHeld
+        mutate { $0.setHeld(held, now: $1); return [] }
+    }
 
     func removeAll() { mutate { $0.removeAll(now: $1) } }
 
     private func mutate(_ change: (inout SnackbarQueue, TimeInterval) -> [SnackbarOutcome]) {
         let before = queue.current?.serial
+        if before == nil { hold.reset() }
         queue.assistiveTechnology = assistiveTechnologyRunning()
         let outcomes = change(&queue, clock())
         current = queue.current
@@ -100,12 +112,18 @@ struct MaterialSnackbar: View {
     var onDismiss: () -> Void = {}
     /// For pictures only: the action drawn in a state (see `MaterialForcedState`).
     var forcedActionState: MaterialForcedState?
+    /// Told when keyboard focus arrives on, or leaves, the snackbar's buttons (the centre stops the clock while it is on one).
+    var onFocusWithin: (Bool) -> Void = { _ in }
 
     init(message: String, systemImage: String? = nil, action: SnackbarAction? = nil, showsDismiss: Bool = false,
-         forcedActionState: MaterialForcedState? = nil, onAction: @escaping () -> Void = {}, onDismiss: @escaping () -> Void = {}) {
+         forcedActionState: MaterialForcedState? = nil, onAction: @escaping () -> Void = {}, onDismiss: @escaping () -> Void = {},
+         onFocusWithin: @escaping (Bool) -> Void = { _ in }) {
         self.message = message; self.systemImage = systemImage; self.action = action; self.showsDismiss = showsDismiss
-        self.forcedActionState = forcedActionState; self.onAction = onAction; self.onDismiss = onDismiss
+        self.forcedActionState = forcedActionState; self.onAction = onAction; self.onDismiss = onDismiss; self.onFocusWithin = onFocusWithin
     }
+
+    @State private var actionFocused = false
+    @State private var dismissFocused = false
 
     @Environment(\.material) private var material
     @Environment(\.interfaceFont) private var interfaceFont
@@ -128,12 +146,13 @@ struct MaterialSnackbar: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
             if let action {
-                MaterialSnackbarButton(title: action.title, forced: forcedActionState, action: onAction)
+                MaterialSnackbarButton(title: action.title, forced: forcedActionState, action: onAction, focused: $actionFocused)
             }
             if showsDismiss {
-                MaterialSnackbarDismiss(action: onDismiss)
+                MaterialSnackbarDismiss(action: onDismiss, focused: $dismissFocused)
             }
         }
+        .onChange(of: actionFocused || dismissFocused) { _, now in onFocusWithin(now) }
         .padding(.leading, MaterialSnackbarMetrics.horizontalSpace)
         .padding(.trailing, action == nil && !showsDismiss ? MaterialSnackbarMetrics.horizontalSpace : MaterialSnackbarMetrics.actionSideSpace)
         .padding(.vertical, 4)
@@ -153,6 +172,8 @@ private struct MaterialSnackbarButton: View {
     let title: String
     var forced: MaterialForcedState?
     let action: () -> Void
+    @Binding var focused: Bool
+    @FocusState private var focus: Bool
 
     @Environment(\.material) private var material
     @Environment(\.interfaceFont) private var interfaceFont
@@ -170,13 +191,16 @@ private struct MaterialSnackbarButton: View {
                     .overlay { if state.focused { MaterialFocusRingInverse(shape: RoundedRectangle(cornerRadius: MaterialButtonMetrics.minimumHitTarget / 2 + MaterialControlMetrics.ringPad, style: .circular)) } }
                     .materialEffects(.fastEffects, value: state.interaction)
             })
-            .materialKeyboardActivation(action: action)
+            .materialKeyboardActivation(action: action, focus: $focus)
+            .onChange(of: focus) { _, now in focused = now }
             .materialAccessibility(.button(label: title))
     }
 }
 
 private struct MaterialSnackbarDismiss: View {
     let action: () -> Void
+    @Binding var focused: Bool
+    @FocusState private var focus: Bool
     @Environment(\.material) private var material
 
     var body: some View {
@@ -190,7 +214,8 @@ private struct MaterialSnackbarDismiss: View {
                     .overlay { if state.focused { MaterialFocusRingInverse(shape: Circle()) } }
                     .materialEffects(.fastEffects, value: state.interaction)
             })
-            .materialKeyboardActivation(action: action)
+            .materialKeyboardActivation(action: action, focus: $focus)
+            .onChange(of: focus) { _, now in focused = now }
             .materialAccessibility(.button(label: "Dismiss"))
     }
 }
@@ -217,10 +242,11 @@ private struct MaterialSnackbarHost: ViewModifier {
             .overlay(alignment: .bottom) {
                 if let showing = center.current {
                     MaterialSnackbar(message: showing.item.message, systemImage: showing.item.systemImage, action: showing.item.action,
-                                     showsDismiss: showing.item.showsDismiss, onAction: { center.performAction() }, onDismiss: { center.dismiss() })
+                                     showsDismiss: showing.item.showsDismiss, onAction: { center.performAction() }, onDismiss: { center.dismiss() },
+                                     onFocusWithin: { center.setFocusInside($0) })
                         .padding(MaterialSnackbarMetrics.outerSpace)
                         .padding(.bottom, 4)
-                        .onHover { $0 ? center.pause() : center.resume() }
+                        .onHover { center.setPointerInside($0) }
                         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         .id(showing.serial)
                 }

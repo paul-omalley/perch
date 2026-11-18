@@ -164,7 +164,8 @@ private struct MaterialListRow<Leading: View, Trailing: View>: View {
         let layer = state.disabled ? colours.disabledLayerOpacity : state.layerOpacity
 
         HStack(spacing: MaterialListMetrics.betweenSpace) {
-            leading.foregroundStyle(material.color(colours.leadingIcon))
+            // A control inside an item (a switch in the trailing slot) is not what the item's focus belongs to.
+            leading.foregroundStyle(material.color(colours.leadingIcon)).environment(\.materialFocused, false)
             VStack(alignment: .leading, spacing: 0) {
                 Text(headline).font(interfaceFont.materialFont(MaterialListMetrics.headlineRole)).foregroundStyle(material.color(colours.headline))
                 if let supporting {
@@ -173,7 +174,7 @@ private struct MaterialListRow<Leading: View, Trailing: View>: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
-            trailing.foregroundStyle(material.color(colours.trailingIcon))
+            trailing.foregroundStyle(material.color(colours.trailingIcon)).environment(\.materialFocused, false)
         }
         .padding(.leading, MaterialListMetrics.leadingSpace)
         .padding(.trailing, MaterialListMetrics.trailingSpace)

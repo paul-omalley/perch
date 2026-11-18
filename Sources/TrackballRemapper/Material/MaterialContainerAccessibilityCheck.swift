@@ -102,6 +102,7 @@ enum MaterialContainerAccessibilityCheck {
 
         MaterialAccessibilityCheck.say("containers and navigation (Task 8):")
         treeChecks(check: check)
+        focusVisibleChecks(check: check)
         railKeyboard(check: check)
         dialogKeyboard(check: check)
         sheetKeyboard(check: check)
@@ -109,6 +110,7 @@ enum MaterialContainerAccessibilityCheck {
         searchViewKeys(check: check)
         snackbarChecks(check: check)
         motionChecks(check: check)
+        tooltipChecks(check: check)
         return failures
     }
 
@@ -116,12 +118,12 @@ enum MaterialContainerAccessibilityCheck {
         for _ in 0..<times { host?.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(gap)) }
     }
 
-    private static func keyWindow<V: View>(_ view: V, width: CGFloat = 480, height: CGFloat = 360) -> (NSWindow, NSHostingView<AnyView>) {
+    private static func keyWindow<V: View>(_ view: V, width: CGFloat = 480, height: CGFloat = 360, ordered: Bool = true) -> (NSWindow, NSHostingView<AnyView>) {
         let host = NSHostingView(rootView: AnyView(view.perchWindowRoot(scheme: scheme)))
         host.frame = NSRect(x: 0, y: 0, width: width, height: height)
         let window = MaterialAccessibilityCheck_KeyWindow(contentRect: NSRect(x: -20000, y: -20000, width: width, height: height))
         window.contentView = host
-        window.makeKeyAndOrderFront(nil)
+        if ordered { window.makeKeyAndOrderFront(nil) } else { window.makeKey() }
         settle(host)
         return (window, host)
     }
@@ -211,6 +213,47 @@ enum MaterialContainerAccessibilityCheck {
         check(c.sheetClosed == 1 && node("Close")?.role == button, "the sheet's Close button runs once")
         window.contentView = nil
         window.close()
+    }
+
+    // MARK: Focus is drawn
+
+    /// A control with real keyboard focus must LOOK focused. Each control is drawn in a key window with `materialFocusReport` set, Tab is pressed
+    /// (`selectNextKeyView`, as Tab does, with Full Keyboard Access on), and the chrome must have decided it is focused (the broken version never told it so): that decision is what its ring and
+    /// focus layer are drawn from, and it is what went missing when the Button was made not a Tab stop. (A picture of a window that is never shown does not
+    /// update, so pictures cannot tell; the gallery forces the focused look, so it cannot either.) 
+    private static func focusVisibleChecks(check: (Bool, String) -> Void) {
+        MaterialAccessibilityCheck.say("keyboard focus reaches what is drawn (the chrome's own focused state after Tab):")
+        final class Seen: @unchecked Sendable { var reports: [Bool] = [] }
+        func shows<V: View>(_ name: String, _ view: V, width: CGFloat = 340, height: CGFloat = 200) {
+            let seen = Seen()
+            let (window, host) = keyWindow(view.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                .environment(\.materialFocusReport) { seen.reports.append($0) }, width: width, height: height)
+            settle(host, 6, 0.1)
+            // A key window already gives the first control focus; Tab is pressed anyway, and a second Tab and Shift-Tab go round, so the last thing the chrome
+            // was told is what the ring is drawn from after real focus moves, and focus must have come back to this control by the end.
+            window.selectNextKeyView(nil)
+            settle(host, 8, 0.1)
+            let focusedNow = seen.reports.last == true
+            check(focusedNow, "\(name): with real keyboard focus the control draws itself focused (\(focusedNow ? "focused" : "NOT focused"); reports \(seen.reports); AX focus \(focusedLabels(host)))")
+            window.contentView = nil; window.close()
+        }
+        shows("button", MaterialButton(title: "Save", style: .filled) {})
+        shows("text button", MaterialButton(title: "Save", style: .text) {})
+        shows("icon button", MaterialIconButton(systemImage: "gearshape", label: "Settings") {})
+        shows("FAB", MaterialFAB(systemImage: "plus", label: "New") {})
+        shows("toggle button", MaterialToggleButton(isOn: .constant(true), title: "Bold"))
+        shows("switch", MaterialSwitch(isOn: .constant(true), label: "Wi-Fi"))
+        shows("checkbox", MaterialCheckbox(isOn: .constant(false), label: "Launch"))
+        shows("chip", MaterialChip(kind: .filter, label: "Favourites", isSelected: false, action: {}))
+        shows("list item", MaterialListItem(headline: "Keep Awake", supporting: "Stops sleeping", action: {}))
+        shows("radio group", MaterialRadioGroup(label: "Speed", items: [.init(id: 0, title: "Slow"), .init(id: 1, title: "Fast")], selection: .constant(0)))
+        shows("button group", MaterialButtonGroup(label: "Range", items: [.init(id: 0, title: "Day"), .init(id: 1, title: "Week")], selection: .constant([0]), mode: .single))
+        shows("navigation rail", MaterialNavigationRail(items: railItems, selection: .constant("mouse"), label: "Rail").frame(height: 150), height: 260)
+        shows("navigation drawer", MaterialNavigationDrawer(items: drawerItems, selection: .constant("mouse"), label: "Drawer", width: 280), width: 340, height: 460)
+        shows("menu button", MaterialMenu(label: "Speed", items: menuItems, selection: .constant("medium"), width: 160))
+        shows("search bar (button)", MaterialSearchBar(text: .constant(""), placeholder: "Search", shortcutHint: "\u{2318}K", onActivate: {}).frame(width: 280))
+        shows("snackbar action", MaterialSnackbar(message: "Deleted", action: .undo {}), width: 400, height: 120)
+        shows("dialog button", MaterialDialog(title: "Reset?", confirm: MaterialDialogAction("Reset"), dismiss: MaterialDialogAction("Cancel"), takesFocus: false), width: 360, height: 220)
     }
 
     // MARK: Navigation keys
@@ -505,11 +548,50 @@ enum MaterialContainerAccessibilityCheck {
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
         check(center.current == nil, "after resuming it does")
         window.contentView = nil; window.close()
+        // Keyboard focus on a snackbar button holds its clock (an injected clock: nothing waits).
+        var now = 0.0
+        let held = MaterialSnackbarCenter()
+        held.clock = { now }
+        held.announce = { _ in }
+        held.assistiveTechnologyRunning = { false }
+        held.show(SnackbarItem(id: "h", message: "Deleted Coding", action: .undo {}, duration: .seconds(4)))
+        now = 3; held.setFocusInside(true)
+        now = 300; held.checkTimeouts()
+        check(held.current?.item.id == "h", "keyboard focus on a snackbar button holds its clock (300 seconds later it is still there)")
+        held.setPointerInside(true); held.setFocusInside(false); now = 400; held.checkTimeouts()
+        check(held.current != nil, "the pointer alone still holds it")
+        held.setPointerInside(false); now = 400.5; held.checkTimeouts()
+        check(held.current != nil, "after both let go it has the second that was left (half of it gone)")
+        now = 401.1; held.checkTimeouts()
+        check(held.current == nil, "and then it goes")
+        // A real Tab onto the Undo button reaches the centre as focus inside.
+        let focusCenter = MaterialSnackbarCenter()
+        focusCenter.announce = { _ in }
+        focusCenter.assistiveTechnologyRunning = { false }
+        focusCenter.show(SnackbarItem(id: "f", message: "Deleted Coding", action: .undo {}, duration: .seconds(0.4)))
+        let (fw, fh) = keyWindow(VStack { Spacer() }.frame(width: 500, height: 200).materialSnackbarHost(focusCenter), width: 500, height: 200)
+        settle(fh, 4)
+        fw.selectNextKeyView(nil); settle(fh, 4)
+        RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        check(focusCenter.current?.item.id == "f", "with Tab on its Undo button a snackbar outlives its 0.4 second duration (focus held it)")
+        fw.contentView = nil; fw.close()
         // The real announcement call, once, must not disturb anything.
         let real = MaterialSnackbarCenter()
         real.show(SnackbarItem(id: "r", message: "Real announcement", duration: .seconds(0.1)))
         check(real.lastAnnouncement == "Real announcement", "the default announcer posts without trouble")
         RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+    }
+
+    // MARK: Tooltip size
+
+    private static func tooltipChecks(check: (Bool, String) -> Void) {
+        MaterialAccessibilityCheck.say("tooltip bubble size (the window it is drawn in is sized from this):")
+        func size(_ text: String) -> CGSize { MaterialTooltipBubble.size(text) { $0.perchWindowRoot(scheme: scheme, fillsSurface: false) } }
+        let short = size("Open settings"), long = size("Turns Keep Awake on for as long as the display stays on, and off again when you close the lid.")
+        let lineHeight = MaterialTextStyle.style(MaterialTooltipMetrics.textRole).lineHeight + 2 * MaterialTooltipMetrics.verticalPadding
+        check(short.width < MaterialTooltipMetrics.maxWidth && short.height <= lineHeight + 4, "a short text is one line, as wide as its text (\(short))")
+        check(long.width == MaterialTooltipMetrics.maxWidth, "a long text is held to the 200 point limit (\(long))")
+        check(long.height >= 2 * lineHeight, "and its container is as tall as the wrapped text, not one line (\(long.height) against one line of \(lineHeight))")
     }
 
     // MARK: Reduce Motion

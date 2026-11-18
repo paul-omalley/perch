@@ -76,8 +76,7 @@ struct MaterialMenu<ID: Hashable & Sendable>: View {
                 anchorVisual(state)
             })
             .background(MaterialViewReader(box: box).allowsHitTesting(false))
-            .materialKeyboardActivation(action: open)
-            .focused($focused)
+            .materialKeyboardActivation(action: open, focus: $focused)
             .onKeyPress(keys: [.downArrow, .upArrow], phases: .down) { _ in open(); return .handled }
             .onKeyPress(phases: .down) { press in
                 // Typing chooses without opening.

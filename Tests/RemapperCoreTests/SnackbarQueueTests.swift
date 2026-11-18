@@ -240,6 +240,38 @@ private final class Counter: @unchecked Sendable { var n = 0 }
         #expect(q.current?.deadline == 14)
     }
 
+    // MARK: Holding the clock (pointer or keyboard focus)
+
+    @Test func theClockIsHeldWhileEitherThePointerOrKeyboardFocusIsOnTheSnackbar() {
+        var hold = SnackbarHold()
+        #expect(!hold.isHeld)
+        hold.setFocusInside(true)
+        #expect(hold.isHeld, "keyboard focus on a button holds it")
+        hold.setPointerInside(true)
+        hold.setFocusInside(false)
+        #expect(hold.isHeld, "the pointer still does")
+        hold.setPointerInside(false)
+        #expect(!hold.isHeld)
+        hold.setPointerInside(true); hold.setFocusInside(true); hold.reset()
+        #expect(!hold.isHeld)
+    }
+
+    @Test func aSnackbarWithKeyboardFocusDoesNotTimeOutAndGetsItsTimeBackWhenFocusLeaves() {
+        var q = SnackbarQueue()
+        var hold = SnackbarHold()
+        func sync(_ now: TimeInterval) { q.setHeld(hold.isHeld, now: now) }
+        q.enqueue(item("undo", duration: .seconds(4), action: .undo {}), now: 0)
+        hold.setFocusInside(true); sync(3)                 // Tab reaches Undo with one second left
+        #expect(q.advance(to: 100).isEmpty && q.current != nil, "a minute and a half later it is still there")
+        hold.setPointerInside(true); sync(100)             // the pointer arrives as well: still held, nothing double counted
+        hold.setFocusInside(false); sync(101)              // focus leaves, the pointer is still on it
+        #expect(q.advance(to: 200).isEmpty && q.current != nil)
+        hold.setPointerInside(false); sync(200)
+        #expect(q.current?.deadline == 201, "the one second that was left starts again when the last hold lets go")
+        #expect(q.advance(to: 200.9).isEmpty)
+        #expect(q.advance(to: 201).count == 1 && q.current == nil)
+    }
+
     // MARK: Words
 
     @Test func theAnnouncementSaysHowLongAnUndoLasts() {

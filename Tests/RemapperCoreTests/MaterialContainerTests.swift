@@ -57,6 +57,13 @@ import Testing
         #expect(M.mediumTitleBottomPadding == 24 && M.largeTitleBottomPadding == 28)
         #expect(M.titleBottomPadding(style: .medium) == 24 && M.titleBottomPadding(style: .large) == 28)
         #expect(M.titleInset == 16 - M.horizontalPadding)
+        #expect(M.iconsBottom == 52, "40 point icons centred in the 64 point row")
+        // A one line title and its subtitle fit under the icons at rest (the big title is clipped above the icons' bottom edge).
+        for (style, subtitle, titleRole, subtitleRole) in [(MaterialTopAppBarStyle.medium, false, MaterialTypeRole.headlineMedium, MaterialTypeRole?.none),
+                                                          (.medium, true, .headlineMedium, .labelLarge), (.large, true, .displaySmall, .titleMedium)] {
+            let text = MaterialTextStyle.style(titleRole).lineHeight + (subtitleRole.map { MaterialTextStyle.style($0).lineHeight } ?? 0)
+            #expect(M.iconsBottom + text + M.titleBottomPadding(style: style) <= M.expandedHeight(style: style, hasSubtitle: subtitle), "\(style) subtitle \(subtitle)")
+        }
         #expect(M.scrolledElevation == MaterialElevation.points(level: 2))
     }
 

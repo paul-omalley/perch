@@ -76,6 +76,7 @@ struct MaterialRadioGroup<ID: Hashable>: View {
             .focusable(false)
             .focusable(index == tabStop)
             .focused($focusedIndex, equals: index)
+            .environment(\.materialFocused, focusedIndex == index)
             .focusEffectDisabled()
             .onKeyPress(phases: .down) { press in
                 guard press.key == .space || press.key == .return else { return .ignored }

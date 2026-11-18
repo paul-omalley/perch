@@ -40,6 +40,9 @@ public enum MaterialTopAppBarMetrics {
     /// The space at each end, and the title's inset from the leading edge (Compose: 16 less the 4 end space).
     public static let horizontalPadding: CGFloat = 4
     public static let titleInset: CGFloat = 12
+    /// Where the icons (40 points, centred in the 64 point top row) end. The big title is clipped above this line, so as the bar collapses it never rides
+    /// over the navigation icon, the actions or the small title (the two-row bar of Compose clips its bottom row the same way).
+    public static let iconsBottom: CGFloat = (collapsedHeight + 40) / 2
     public static let mediumTitleBottomPadding: CGFloat = 24
     public static let largeTitleBottomPadding: CGFloat = 28
     /// The rise of the container once content scrolls under it: Material's level 2.

@@ -69,6 +69,8 @@ private struct MaterialFABChromeBody: View {
     @Environment(\.material) private var material
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.materialFocused) private var materialFocused
+    @Environment(\.materialFocusReport) private var focusReport
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
 
@@ -76,7 +78,7 @@ private struct MaterialFABChromeBody: View {
         let disabled = !enabled
         let pressed = forced?.pressed ?? (configuration.isPressed && enabled)
         let hovered = (forced?.hovered ?? hovering) && enabled
-        let focused = (forced?.focused ?? isFocused) && enabled
+        let focused = (forced?.focused ?? (isFocused || materialFocused)) && enabled
         let roles = MaterialFABMetrics.colours
         let shape = RoundedRectangle(cornerRadius: MaterialFABMetrics.corner(for: size).radius(forHeight: MaterialFABMetrics.side(for: size)), style: .circular)
         let ringPad = MaterialStateLayer.focusRingOffset + MaterialStateLayer.focusRingThickness
@@ -105,5 +107,6 @@ private struct MaterialFABChromeBody: View {
             .frame(minWidth: MaterialButtonMetrics.minimumHitTarget, minHeight: MaterialButtonMetrics.minimumHitTarget)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+            .onChange(of: focused) { _, now in focusReport?(now) }
     }
 }

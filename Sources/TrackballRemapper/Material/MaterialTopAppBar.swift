@@ -106,8 +106,8 @@ struct MaterialTopAppBar: View {
             Text(title)
                 .font(interfaceFont.materialFont(role))
                 .foregroundStyle(material.color(MaterialTopAppBarMetrics.titleRole))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                .lineLimit(1)
+                .truncationMode(.tail)
                 .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
@@ -120,6 +120,8 @@ struct MaterialTopAppBar: View {
         .padding(.trailing, MaterialTopAppBarMetrics.horizontalPadding + 12)
         .padding(.bottom, MaterialTopAppBarMetrics.titleBottomPadding(style: style))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        // Clipped above the icons' bottom edge: as the bar collapses the title rises, and must not ride over the navigation icon or the small title.
+        .mask { VStack(spacing: 0) { Color.clear.frame(height: MaterialTopAppBarMetrics.iconsBottom); Rectangle() } }
         .opacity(opacity)
     }
 }

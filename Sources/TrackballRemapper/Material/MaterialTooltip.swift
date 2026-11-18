@@ -13,9 +13,12 @@ import SwiftUI
 // name themselves. Say so if that is not enough.
 // Reduce Motion: it appears with no animation at all.
 
-/// The bubble.
+/// The bubble. `width` is the width it is drawn at (including its padding); nil lets it take its text's own width (use `size` to find the width and height
+/// to draw a text at, which holds it to the 200 point limit). The text wraps
+/// at that width and the container is as tall as the wrapped text, so a long text is never outside it.
 struct MaterialTooltipBubble: View {
     let text: String
+    var width: CGFloat?
 
     @Environment(\.material) private var material
     @Environment(\.interfaceFont) private var interfaceFont
@@ -26,13 +29,28 @@ struct MaterialTooltipBubble: View {
             .font(interfaceFont.materialFont(MaterialTooltipMetrics.textRole))
             .foregroundStyle(material.color(MaterialTooltipMetrics.text))
             .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.horizontal, MaterialTooltipMetrics.horizontalPadding)
             .padding(.vertical, MaterialTooltipMetrics.verticalPadding)
+            .frame(width: width, alignment: .leading)
             .frame(minHeight: MaterialTooltipMetrics.minHeight)
-            .frame(maxWidth: MaterialTooltipMetrics.maxWidth)
-            .fixedSize(horizontal: false, vertical: true)
             .background(shape.fill(material.color(MaterialTooltipMetrics.container)))
             .accessibilityHidden(true)
+    }
+
+    /// The size a bubble for `text` needs, measured in the environment `root` builds: its text's own width when that is under the limit, else the limit
+    /// and the height of the text wrapped to it.
+    @MainActor
+    static func size<Root: View>(_ text: String, root: (MaterialTooltipBubble) -> Root) -> CGSize {
+        let limit = MaterialTooltipMetrics.maxWidth
+        let huge = CGFloat.greatestFiniteMagnitude
+        func fit(width: CGFloat?) -> CGSize {
+            NSHostingController(rootView: root(MaterialTooltipBubble(text: text, width: width))).sizeThatFits(in: CGSize(width: width ?? huge, height: huge))      // `root` applies perchWindowRoot(scheme:)
+        }
+        let natural = fit(width: nil)
+        if natural.width <= limit { return CGSize(width: ceil(natural.width), height: ceil(natural.height)) }
+        let wrapped = fit(width: limit)
+        return CGSize(width: limit, height: ceil(wrapped.height))
     }
 }
 
@@ -81,11 +99,13 @@ private struct MaterialTooltipModifier: ViewModifier {
     private func show() {
         guard window == nil, let parent = box.window, let anchor = box.screenFrame else { return }
         let scheme = material, dark = colorScheme, increased = contrast, text = text
-        let content = AnyView(MaterialTooltipBubble(text: text)
-            .environment(\.colorScheme, dark)
-            .environment(\._colorSchemeContrast, increased == .increased ? .increased : .standard)
-            .perchWindowRoot(scheme: scheme, fillsSurface: false))
-        let size = NSHostingView(rootView: content.fixedSize()).fittingSize      // `content` has perchWindowRoot(scheme:) on it
+        func root(_ bubble: MaterialTooltipBubble) -> some View {
+            bubble.environment(\.colorScheme, dark)
+                .environment(\._colorSchemeContrast, increased == .increased ? .increased : .standard)
+                .perchWindowRoot(scheme: scheme, fillsSurface: false)
+        }
+        let size = MaterialTooltipBubble.size(text, root: root)
+        let content = AnyView(root(MaterialTooltipBubble(text: text, width: size.width)).frame(width: size.width, height: size.height))
         window = MaterialPopupWindow(content: content, size: size, anchor: anchor, parent: parent, takesKey: false, gap: MaterialTooltipMetrics.anchorGap) {
             window = nil
         }

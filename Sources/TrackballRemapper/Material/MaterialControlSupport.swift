@@ -15,6 +15,29 @@ extension MaterialScheme {
     func color(_ paint: MaterialPaint) -> Color { color(paint.role).opacity(paint.opacity) }
 }
 
+/// Whether the focusable view that owns a control's keyboard focus has it. A control is a SwiftUI Button (which, with Full Keyboard Access on, is a Tab
+/// stop of its own) inside a `.focusable()` view; the Button is made not focusable so there is ONE stop, which leaves `@Environment(\.isFocused)`, read
+/// inside the Button's style, always false. The outer view's own focus is passed in through this value instead, and the chromes read both.
+private struct MaterialFocusedKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    var materialFocused: Bool {
+        get { self[MaterialFocusedKey.self] }
+        set { self[MaterialFocusedKey.self] = newValue }
+    }
+}
+
+/// For the in-process check only: told whenever a control's resolved focus (the thing its ring and focus layer are drawn from) changes. A picture of a
+/// window that is never shown does not update, so the check asks the chrome itself whether a control with real keyboard focus decided it is focused.
+private struct MaterialFocusReportKey: EnvironmentKey { static let defaultValue: (@Sendable (Bool) -> Void)? = nil }
+
+extension EnvironmentValues {
+    var materialFocusReport: (@Sendable (Bool) -> Void)? {
+        get { self[MaterialFocusReportKey.self] }
+        set { self[MaterialFocusReportKey.self] = newValue }
+    }
+}
+
 /// What a control is going through right now, resolved once for its drawing.
 struct MaterialControlState: Equatable {
     var interaction: MaterialInteraction
@@ -46,17 +69,20 @@ private struct MaterialStatefulBody<Visual: View>: View {
     let visual: (MaterialControlState) -> Visual
 
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.materialFocused) private var materialFocused
+    @Environment(\.materialFocusReport) private var focusReport
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
 
     var body: some View {
         let pressed = forced?.pressed ?? (configuration.isPressed && enabled)
         let hovered = (forced?.hovered ?? hovering) && enabled
-        let focused = (forced?.focused ?? isFocused) && enabled
+        let focused = (forced?.focused ?? (isFocused || materialFocused)) && enabled
         visual(MaterialControlState(interaction: .resolve(hovered: hovered, focused: focused, pressed: pressed), disabled: !enabled))
             .frame(minWidth: minimumHit.width, minHeight: minimumHit.height)
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+            .onChange(of: focused) { _, now in focusReport?(now) }
     }
 }
 

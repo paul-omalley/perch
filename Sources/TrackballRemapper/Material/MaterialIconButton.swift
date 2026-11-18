@@ -70,6 +70,8 @@ private struct MaterialIconButtonChromeBody: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.isFocused) private var isFocused
+    @Environment(\.materialFocused) private var materialFocused
+    @Environment(\.materialFocusReport) private var focusReport
     @Environment(\.isEnabled) private var enabled
     @State private var hovering = false
 
@@ -77,7 +79,7 @@ private struct MaterialIconButtonChromeBody: View {
         let disabled = !enabled
         let pressed = forced?.pressed ?? (configuration.isPressed && enabled)
         let hovered = (forced?.hovered ?? hovering) && enabled
-        let focused = (forced?.focused ?? isFocused) && enabled
+        let focused = (forced?.focused ?? (isFocused || materialFocused)) && enabled
         let roles = MaterialIconButtonMetrics.colours(style: style)
 
         let height = MaterialIconButtonMetrics.height(for: size)
@@ -114,5 +116,6 @@ private struct MaterialIconButtonChromeBody: View {
             .frame(minWidth: MaterialIconButtonMetrics.hitWidth(for: size, width: width), minHeight: MaterialIconButtonMetrics.hitHeight(for: size))
             .contentShape(Rectangle())
             .onHover { hovering = $0 }
+            .onChange(of: focused) { _, now in focusReport?(now) }
     }
 }

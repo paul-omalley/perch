@@ -67,6 +67,7 @@ struct MaterialNavigationList<ID: Hashable & Sendable, Visual: View>: View {
             .focusable(false)
             .focusable(item.id == tabStop)
             .focused($focusedID, equals: item.id)
+            .environment(\.materialFocused, focusedID == item.id)
             .focusEffectDisabled()
             .onKeyPress(phases: .down) { press in
                 guard press.key == .space || press.key == .return else { return .ignored }

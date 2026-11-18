@@ -241,6 +241,27 @@ public struct SnackbarQueue: Sendable {
     }
 }
 
+/// Why a snackbar's clock is stopped: the pointer is on it, or keyboard focus is on one of its buttons. Either one holds it; it runs again when both let go
+/// (so a keyboard user tabbing to Undo cannot have it vanish, WCAG 2.2.1, and moving the mouse away does not start the clock while focus is still there).
+public struct SnackbarHold: Equatable, Sendable {
+    public private(set) var pointerInside = false
+    public private(set) var focusInside = false
+    public init() {}
+
+    public var isHeld: Bool { pointerInside || focusInside }
+
+    public mutating func setPointerInside(_ inside: Bool) { pointerInside = inside }
+    public mutating func setFocusInside(_ inside: Bool) { focusInside = inside }
+    public mutating func reset() { pointerInside = false; focusInside = false }
+}
+
+public extension SnackbarQueue {
+    /// Stops the clock while `held` and starts it again when it is not (the same as `pause` and `resume`, but safe to call with the same answer twice).
+    mutating func setHeld(_ held: Bool, now: TimeInterval) {
+        if held { pause(now: now) } else { resume(now: now) }
+    }
+}
+
 public enum MaterialSnackbarMetrics {
     public static let singleLineHeight: CGFloat = 48
     public static let twoLineHeight: CGFloat = 68
