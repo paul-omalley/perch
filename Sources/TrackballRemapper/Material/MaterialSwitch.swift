@@ -44,7 +44,7 @@ struct MaterialSwitch: View {
     }
 }
 
-private struct MaterialSwitchVisual: View {
+struct MaterialSwitchVisual: View {
     let isOn: Bool
     let icons: MaterialSwitchIcons?
     let state: MaterialControlState

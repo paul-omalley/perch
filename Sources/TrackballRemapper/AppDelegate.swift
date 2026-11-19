@@ -5,7 +5,7 @@ import IOKit.hid
 import RemapperCore
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate {
     var startInProbeMode = false
     var openSettingsOnLaunch = false
     /// `--snapshot-settings <png>`: open the settings window, capture it, and quit.
@@ -40,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var selfTest: SelfTest?
 
     private var statusItem: NSStatusItem!
+    /// The Material panel the status item opens (Task 16; the old NSMenu is gone).
+    private var menuPanel: MenuBarPanelController?
     private var engine: Engine!
     private let hid = HIDInput()
     private let logitech = LogitechService()
@@ -158,11 +160,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         DockPresence.start()
         store.objectWillChange
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] _ in self?.updateBadge() }
+            .sink { [weak self] _ in self?.updateBadge(); self?.refreshMenuPanelSoon() }
             .store(in: &badgeCancellables)
-        let menu = NSMenu()
-        menu.delegate = self
-        statusItem.menu = menu
+        installMenuPanel()
 
         hid.onButton = { [weak self] bit, down, pid in
             guard let self else { return }
@@ -953,270 +953,168 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    // MARK: Menu
+    // MARK: Menu bar panel
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        menu.removeAllItems()
-        menu.addItem(header("Perch"))
-
-        // What is connected, with battery where the device reports it.
-        let logi = store.logitechStatuses
-        let elecom = LinkedDevices.homeDevices(DeviceKind.allCases.filter { !$0.isLogitech && store.connectedDevices.contains($0) })
-        if logi.isEmpty && elecom.isEmpty {
-            menu.addItem(info("No devices connected"))
-        }
-        for kind in elecom {
-            let m = info(kind.isBuiltIn ? "ELECOM \(kind.title)" : kind.title)
-            m.image = NSImage(systemSymbolName: kind.symbol, accessibilityDescription: nil)
-            menu.addItem(m)
-        }
-        for status in logi {
-            var title = status.name
-            if let pct = status.batteryPercent { title += "  \(pct)%\(status.charging ? " (charging)" : "")" }
-            let m = info(title)
-            m.image = NSImage(systemSymbolName: status.kind?.symbol ?? "computermouse", accessibilityDescription: nil)
-            menu.addItem(m)
-        }
-        if store.optionsPlusRunning, !logi.isEmpty {
-            menu.addItem(info("Warning: Logi Options+ is running"))
-        }
-        if store.mouseAssistantRunning, store.connectedDevices.contains(where: \.isElecom) {
-            menu.addItem(item("ELECOM Mouse Assistant is running: quit it", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill"))
-        }
-        // A mouse that is plugged in but not set up yet.
-        for mouse in store.pendingMice {
-            let m = item("New mouse found: \(mouse.name). Set up…", #selector(openSettings), symbol: "sparkles")
-            menu.addItem(m)
-        }
-
-        menu.addItem(.separator())
-        let enabled = item("Enabled", #selector(toggleEnabled))
-        enabled.state = engine.enabled ? .on : .off
-        menu.addItem(enabled)
-        if !config.macroList.isEmpty {
-            let stop = item("Stop all macros", #selector(stopAllMacros), symbol: "stop.circle")
-            stop.isEnabled = !MacroPlayer.shared.running.isEmpty
-            menu.addItem(stop)
-        }
-        menu.addItem(workspacesMenu())
-        let pinned = AlwaysOnTopService.shared
-        let pin = item(pinned.isOn ? "Always On Top: \(pinned.detail)" : "Pin the front window on top", #selector(toggleAlwaysOnTop), symbol: "pin")
-        pin.state = pinned.isOn ? .on : .off
-        pin.toolTip = PinText.explanation
-        menu.addItem(pin)
-        if pinned.count > 1 { menu.addItem(item("Unpin all \(pinned.count) windows", #selector(unpinAllWindows), symbol: "pin.slash")) }
-        menu.addItem(zoomMenu())
-        menu.addItem(.separator())
-        presentingItems().forEach { menu.addItem($0) }
-        menu.addItem(.separator())
-        let settings = item("Settings…", #selector(openSettings), symbol: "gearshape")
-        settings.keyEquivalent = ","
-        menu.addItem(settings)
-
-        // Only when something needs attention.
-        let missing = !Permissions.accessibility || Permissions.inputMonitoring != kIOHIDAccessTypeGranted
-        if missing || !tap.isRunning {
-            menu.addItem(.separator())
-            if !Permissions.accessibility { menu.addItem(info("Accessibility permission needed")) }
-            if Permissions.inputMonitoring != kIOHIDAccessTypeGranted { menu.addItem(info("Input Monitoring permission needed")) }
-            menu.addItem(item("Permissions…", #selector(requestPermissions), symbol: "lock.shield"))
-        }
-
-        menu.addItem(.separator())
-        menu.addItem(advancedMenu())
-        menu.addItem(.separator())
-        menu.addItem(item("Quit Perch", #selector(quit), symbol: "power"))
+    /// A left click opens the Material panel (`MenuBarPanelController`); a right click or a Control-click shows a small native menu with Settings… and
+    /// Quit Perch only, the way out if the panel ever misbehaves.
+    private func installMenuPanel() {
+        guard let button = statusItem.button else { return }
+        button.target = self
+        button.action = #selector(statusItemClicked(_:))
+        button.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        let panel = MenuBarPanelController(readState: { [weak self] in self?.menuPanelState() ?? MenuPanelState() },
+                                           perform: { [weak self] action in self?.perform(action) },
+                                           anchor: { [weak self] in self?.statusItemAnchor() })
+        panel.onOpenChanged = { [weak self] open in self?.statusItem?.button?.highlight(open) }
+        menuPanel = panel
     }
 
-    /// The Zoom and Draw submenu: the three modes, with the shortcut you chose beside each.
-    private func zoomMenu() -> NSMenuItem {
-        let parent = item("Zoom and Draw", #selector(openSettings), symbol: "plus.magnifyingglass")
-        parent.action = nil
-        let sub = NSMenu()
-        let z = ZoomToolsService.shared
-        func entry(_ title: String, _ action: Selector, symbol: String, key: Int?, modifiers: [String], on: Bool = false) -> NSMenuItem {
-            let i = item(title + (key == nil ? "" : "    " + KeyNames.description(keyCode: key, modifiers: modifiers)), action, symbol: symbol)
-            i.state = on ? .on : .off
-            return i
+    @objc private func statusItemClicked(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseDown || event?.modifierFlags.contains(.control) == true {
+            showEscapeHatchMenu()
+        } else {
+            menuPanel?.toggle()
         }
-        let s = z.settings
-        sub.addItem(entry("Zoom the screen", #selector(zoomFromMenu), symbol: "plus.magnifyingglass", key: s.zoomKeyCode, modifiers: s.zoomModifiers, on: z.isZoomShowing))
-        sub.addItem(entry("Draw on the screen", #selector(drawFromMenu), symbol: "pencil.tip", key: s.drawKeyCode, modifiers: s.drawModifiers, on: z.isDrawShowing))
-        sub.addItem(entry(z.isBreakRunning ? "End the break timer" : "Start a break (\(s.breakMinutes) minutes)", #selector(breakFromMenu), symbol: "timer", key: s.breakKeyCode, modifiers: s.breakModifiers, on: z.isBreakRunning))
-        if !z.isBreakRunning {
-            let lengths = NSMenuItem(title: "Start a break for", action: nil, keyEquivalent: "")
-            let lengthMenu = NSMenu()
-            for m in [5, 10, 15, 20, 30] {
-                let i = item("\(m) minutes", #selector(breakLengthFromMenu(_:)))
-                i.tag = m
-                lengthMenu.addItem(i)
-            }
-            lengths.submenu = lengthMenu
-            sub.addItem(lengths)
-        }
-        parent.submenu = sub
-        return parent
     }
 
-    /// The menu is open while these run, so the mode starts a moment later, once the menu has closed and the pointer's display is the one you were using.
-    @objc private func zoomFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleZoom() } }
-    @objc private func drawFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() } }
-    @objc private func breakFromMenu() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() } }
-    @objc private func breakLengthFromMenu(_ sender: NSMenuItem) {
-        let minutes = sender.tag
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.startBreak(minutes: minutes) }
-    }
-
-    /// The Workspaces submenu: one item per workspace, which runs it.
-    private func workspacesMenu() -> NSMenuItem {
-        let parent = item("Workspaces", #selector(openSettings), symbol: "rectangle.3.group")
-        parent.action = nil
-        let sub = NSMenu()
-        if config.workspaces.isEmpty {
-            sub.addItem(info("No workspaces yet"))
-            sub.addItem(item("Create one in Settings…", #selector(openWorkspacesPage)))
-        }
-        for w in config.workspaces {
-            let m = item(w.name, #selector(runWorkspaceFromMenu(_:)))
-            m.representedObject = w.id
-            m.isEnabled = !WorkspaceService.shared.isRunning
-            sub.addItem(m)
-        }
-        if !config.workspaces.isEmpty {
-            sub.addItem(.separator())
-            sub.addItem(item("Edit workspaces…", #selector(openWorkspacesPage)))
-        }
-        parent.submenu = sub
-        return parent
-    }
-
-    /// The presenting toggles, in the main menu where they are one click away.
-    private func presentingItems() -> [NSMenuItem] {
-        var items: [NSMenuItem] = []
-        let ring = item("Cursor ring", #selector(toggleRing), symbol: "circle.dashed")
-        ring.state = config.ring.alwaysOn ? .on : .off
-        items.append(ring)
-        let keystrokes = item("Keystrokes", #selector(toggleKeystrokes), symbol: "keyboard")
-        keystrokes.state = config.keystrokes.enabled ? .on : .off
-        items.append(keystrokes)
-        let awake = item(KeepAwakeService.shared.isOn ? "Keep Awake: on" : "Keep Awake", #selector(toggleKeepAwake), symbol: "cup.and.saucer")
-        awake.state = KeepAwakeService.shared.isOn ? .on : .off
-        let awakeMenu = NSMenu()
-        for minutes in KeepAwakeSettings.durationChoices {
-            let m = item(KeepAwakeSettings.title(minutes: minutes), #selector(keepAwakeFor(_:)))
-            m.tag = minutes
-            awakeMenu.addItem(m)
-        }
-        awakeMenu.addItem(.separator())
-        awakeMenu.addItem(item("Until a time…", #selector(keepAwakeUntil)))
-        let appsItem = NSMenuItem(title: "While an app is open", action: nil, keyEquivalent: "")
-        let appsMenu = NSMenu()
-        for app in KeepAwakeService.openApps() {
-            let a = item(app.localizedName ?? "App", #selector(keepAwakeWhileOpen(_:)))
-            a.representedObject = app
-            a.image = app.icon.map { icon in let i = icon.copy() as! NSImage; i.size = NSSize(width: 16, height: 16); return i }
-            appsMenu.addItem(a)
-        }
-        appsItem.submenu = appsMenu
-        awakeMenu.addItem(appsItem)
-        awakeMenu.addItem(.separator())
-        // The same choice as Keep Awake's page ("Let the screen saver and display sleep start"), here because it is the one that
-        // gets changed often. A running Keep Awake restarts itself with the new rule (KeepAwakeService.apply).
-        let displaySleep = item("Let the display sleep", #selector(toggleKeepAwakeDisplaySleep))
-        displaySleep.state = config.keepAwake.allowScreenSaver ? .on : .off
-        displaySleep.toolTip = "On: the screen can dim, sleep or show the screen saver while the Mac stays awake. Off: the screen stays awake too."
-        awakeMenu.addItem(displaySleep)
-        awakeMenu.addItem(.separator())
-        if KeepAwakeService.shared.isOn {
-            let status = NSMenuItem(title: KeepAwakeService.shared.statusText(), action: nil, keyEquivalent: ""); status.isEnabled = false
-            awakeMenu.addItem(status)
-        }
-        awakeMenu.addItem(item(KeepAwakeService.shared.isOn ? "Turn off" : "Until turned off", #selector(toggleKeepAwake)))
-        awake.submenu = awakeMenu
-        items.append(awake)
-        items.append(contentsOf: audioItems())
-        let hide = item("Hide Desktop", #selector(toggleHideDesktop), symbol: "rectangle.dashed")
-        hide.state = DesktopService.shared.desktopHidden ? .on : .off
-        items.append(hide)
-        let dim = item("Focus Dim", #selector(toggleFocusDim), symbol: "moon")
-        dim.state = DesktopService.shared.dimOn ? .on : .off
-        items.append(dim)
-        let mirror = item("Mirror", #selector(toggleMirror), symbol: "person.crop.circle")
-        mirror.state = MirrorService.shared.isOn ? .on : .off
-        items.append(mirror)
-        return items
-    }
-
-    /// The Output Device and Input Device submenus, rebuilt with the menu so the checkmarks match the system.
-    private func audioItems() -> [NSMenuItem] {
-        guard let audio = AudioRuntime.controller,
-              let parents = AudioMenu.items(model: audio.menuModel(),
-                                            onChoose: { [weak self] uid, scope in self?.flash(AudioRuntime.controller?.chooseDefault(uid: uid, scope: scope) ?? "") },
-                                            onMute: { [weak self] uid, scope, muted in self?.flash(AudioRuntime.controller?.setMuted(muted, uid: uid, scope: scope) ?? "") })
-        else { return [] }
-        return [parents.output, parents.input]
-    }
-
-    /// What is left: status, the slow pointer trial, effect previews, probe mode and the config and log shortcuts.
-    private func advancedMenu() -> NSMenuItem {
-        let parent = NSMenuItem(title: "Advanced", action: nil, keyEquivalent: "")
-        parent.image = NSImage(systemSymbolName: "wrench.and.screwdriver", accessibilityDescription: nil)
+    private func showEscapeHatchMenu() {
+        menuPanel?.close(.otherMenu)
         let menu = NSMenu()
-
-        menu.addItem(info("Accessibility: " + (Permissions.accessibility ? "granted" : "not granted")))
-        menu.addItem(info("Input Monitoring: " + Permissions.describe(Permissions.inputMonitoring)))
-        menu.addItem(info("Screen Recording: " + (Permissions.screenRecording ? "granted" : "not granted")))
-        menu.addItem(info("Event tap: " + (tap.isRunning ? "running" : "not running")))
-        menu.addItem(info("ELECOM HID: " + (hid.isOpen ? "open, \(hid.deviceCount) interface(s)" : "not open")))
-        for d in hid.deviceSummaries { menu.addItem(info("   " + d)) }
-        for conflict in runningConflicts() where conflict != "ELECOM Mouse Assistant" { menu.addItem(info("Warning: \(conflict) is running")) }
-        if MouseAssistant.isRunning { menu.addItem(item("Quit ELECOM Mouse Assistant (it also takes the buttons)", #selector(quitMouseAssistant), symbol: "exclamationmark.triangle.fill")) }
+        let settings = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
+        settings.target = self
+        menu.addItem(settings)
         menu.addItem(.separator())
+        let quitItem = NSMenuItem(title: "Quit Perch", action: #selector(quit), keyEquivalent: "q")
+        quitItem.target = self
+        menu.addItem(quitItem)
+        // Shown by the status item itself, so it sits where a menu bar menu belongs; taken away again at once so a left click opens the panel.
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
 
-        let slow = item(String(format: "Try slow pointer (%.0f%%)", config.pointerSpeed.factor * 100), #selector(toggleSlow))
-        slow.state = engine.isSlow ? .on : .off
-        menu.addItem(slow)
-        let preview = NSMenuItem(title: "Preview effect (3 s)", action: nil, keyEquivalent: "")
-        let previewMenu = NSMenu()
-        for kind in EffectKind.allCases {
-            let m = item(kind.rawValue.capitalized, #selector(previewEffect(_:)))
-            m.representedObject = kind.rawValue
-            previewMenu.addItem(m)
+    private func statusItemAnchor() -> MenuBarPanelController.Anchor? {
+        guard let button = statusItem?.button, let window = button.window else { return nil }
+        let rect = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let screens = NSScreen.screens.map { MenuPanelPlacement.Screen($0) }
+        let screen = window.screen.map { MenuPanelPlacement.Screen($0) } ?? MenuPanelPlacement.screen(for: rect, among: screens)
+        guard let screen else { return nil }
+        return .init(rect: rect, screen: screen, statusWindow: window)
+    }
+
+    private var menuPanelRefreshQueued = false
+    /// The store changed: redraw the panel once this turn of the run loop is done (a burst of changes is one redraw).
+    private func refreshMenuPanelSoon() {
+        guard menuPanel?.isOpen == true, !menuPanelRefreshQueued else { return }
+        menuPanelRefreshQueued = true
+        DispatchQueue.main.async { [weak self] in
+            self?.menuPanelRefreshQueued = false
+            self?.menuPanel?.refresh()
         }
-        preview.submenu = previewMenu
-        menu.addItem(preview)
-        menu.addItem(.separator())
-
-        let probe = item("Probe mode (log raw reports, no remapping)", #selector(toggleProbe))
-        probe.state = probing ? .on : .off
-        menu.addItem(probe)
-        menu.addItem(item("Open config file", #selector(openConfig), symbol: "doc.text"))
-        menu.addItem(item("Reload config", #selector(reloadConfig), symbol: "arrow.clockwise"))
-        menu.addItem(item("Open log folder", #selector(openLogs), symbol: "folder"))
-        parent.submenu = menu
-        return parent
     }
 
-    private func header(_ title: String) -> NSMenuItem {
-        let i = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        i.isEnabled = false
-        return i
+    /// What the panel shows, read from the services: the same state the old menu read each time it opened.
+    private func menuPanelState() -> MenuPanelState {
+        var s = MenuPanelState()
+        let logi = store.logitechStatuses
+        let others = LinkedDevices.homeDevices(DeviceKind.allCases.filter { !$0.isLogitech && store.connectedDevices.contains($0) })
+        s.devices = others.map { .init(id: $0.rawValue, title: $0.isBuiltIn ? "ELECOM \($0.title)" : $0.title, symbol: $0.symbol) }
+        s.logitech = logi.map { .init(id: $0.id, name: $0.name, symbol: $0.kind?.symbol ?? "computermouse", batteryPercent: $0.batteryPercent, charging: $0.charging) }
+        s.optionsPlusWarning = store.optionsPlusRunning && !logi.isEmpty
+        s.mouseAssistantWarning = store.mouseAssistantRunning && store.connectedDevices.contains(where: \.isElecom)
+        s.pendingMice = store.pendingMice.map { .init(id: $0.kind.rawValue, name: $0.name) }
+        s.enabled = engine.enabled
+        s.hasMacros = !config.macroList.isEmpty
+        s.macrosRunning = !MacroPlayer.shared.running.isEmpty
+        s.workspaces = config.workspaces.map { .init(id: $0.id, name: $0.name) }
+        s.workspaceRunning = WorkspaceService.shared.isRunning
+        let pinned = AlwaysOnTopService.shared
+        s.pinOn = pinned.isOn; s.pinDetail = pinned.detail; s.pinCount = pinned.count
+        let z = ZoomToolsService.shared, zs = z.settings
+        s.zoomShowing = z.isZoomShowing; s.drawShowing = z.isDrawShowing; s.breakRunning = z.isBreakRunning; s.breakMinutes = zs.breakMinutes
+        s.zoomShortcut = zs.zoomKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.zoomModifiers) }
+        s.drawShortcut = zs.drawKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.drawModifiers) }
+        s.breakShortcut = zs.breakKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.breakModifiers) }
+        s.ringOn = config.ring.alwaysOn
+        s.keystrokesOn = config.keystrokes.enabled
+        let awake = KeepAwakeService.shared
+        s.keepAwakeOn = awake.isOn
+        s.keepAwakeStatus = awake.isOn ? awake.statusText() : ""
+        s.keepAwakeDisplaySleep = config.keepAwake.allowScreenSaver
+        s.openApps = KeepAwakeService.openApps().map { .init(pid: $0.processIdentifier, name: $0.localizedName ?? "App") }
+        s.audio = AudioRuntime.controller?.menuModel() ?? AudioMenuModel()
+        s.hideDesktop = DesktopService.shared.desktopHidden
+        s.focusDim = DesktopService.shared.dimOn
+        s.mirror = MirrorService.shared.isOn
+        s.accessibilityGranted = Permissions.accessibility
+        s.inputMonitoringGranted = Permissions.inputMonitoring == kIOHIDAccessTypeGranted
+        s.inputMonitoringState = Permissions.describe(Permissions.inputMonitoring)
+        s.screenRecordingGranted = Permissions.screenRecording
+        s.tapRunning = tap.isRunning
+        s.hidOpen = hid.isOpen
+        s.hidInterfaces = hid.deviceCount
+        s.hidSummaries = hid.deviceSummaries
+        s.conflicts = runningConflicts().filter { $0 != "ELECOM Mouse Assistant" }
+        s.mouseAssistantRunning = MouseAssistant.isRunning
+        s.slowPointerPercent = Int((config.pointerSpeed.factor * 100).rounded())
+        s.slowPointerOn = engine.isSlow
+        s.probing = probing
+        return s
     }
 
-    private func info(_ title: String) -> NSMenuItem { header(title) }
-
-    private func item(_ title: String, _ action: Selector, symbol: String? = nil) -> NSMenuItem {
-        let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
-        i.target = self
-        if let symbol { i.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil) }
-        return i
-    }
-
-    private func toggle(_ title: String, _ keyPath: WritableKeyPath<EffectSettings, Bool>) -> NSMenuItem {
-        let i = item(title, #selector(toggleSetting(_:)))
-        i.representedObject = keyPath
-        i.state = config.effects[keyPath: keyPath] ? .on : .off
-        return i
+    /// What a row of the panel does: the same calls the old menu items made. The panel has already closed for the rows that close it.
+    private func perform(_ action: MenuPanelAction) {
+        switch action {
+        case .setUpNewMouse, .openSettings: openSettings()
+        case .quitMouseAssistant: quitMouseAssistant()
+        case .toggleEnabled: engine.enabled.toggle()
+        case .stopAllMacros: stopAllMacros()
+        case .runWorkspace(let id): if let w = config.workspaces.first(where: { $0.id == id }) { WorkspaceService.shared.run(w) }
+        case .openWorkspaces: openWorkspacesPage()
+        case .togglePin: AlwaysOnTopService.shared.toggleFront()
+        case .unpinAll: AlwaysOnTopService.shared.unpinAll(); flash("Unpinned every window")
+        // The panel has closed; these start a moment later, once the pointer's display is the one you were using.
+        case .toggleZoom: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleZoom() }
+        case .toggleDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() }
+        case .toggleBreak: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() }
+        case .startBreak(let minutes): DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.startBreak(minutes: minutes) }
+        case .toggleRing: toggleRing()
+        case .toggleKeystrokes: toggleKeystrokes()
+        case .keepAwakeFor(let minutes):
+            KeepAwakeService.shared.turnOn(minutes: minutes)
+            flash("Keep Awake on for \(KeepAwakeSettings.title(minutes: minutes))")
+        case .keepAwakeUntil: if let message = KeepAwakePrompt.askUntil() { flash(message) }
+        case .keepAwakeWhileOpen(let pid):
+            guard let app = NSRunningApplication(processIdentifier: pid) else { return }
+            KeepAwakeService.shared.turnOn(whileOpen: app)
+            flash("Keep Awake on while \(app.localizedName ?? "that app") is open")
+        case .toggleKeepAwakeDisplaySleep:
+            config.keepAwake.allowScreenSaver.toggle()
+            flash(config.keepAwake.allowScreenSaver ? "Keep Awake: the display can sleep" : "Keep Awake: the display stays on")
+        case .toggleKeepAwake:
+            KeepAwakeService.shared.toggle()
+            flash(KeepAwakeService.shared.isOn ? "Keep Awake on" : "Keep Awake off")
+        case .chooseAudio(let uid, let scope): flash(AudioRuntime.controller?.chooseDefault(uid: uid, scope: scope) ?? "")
+        case .setAudioMuted(let uid, let scope, let muted): flash(AudioRuntime.controller?.setMuted(muted, uid: uid, scope: scope) ?? "")
+        case .toggleHideDesktop:
+            DesktopService.shared.toggleHideDesktop()
+            flash(DesktopService.shared.desktopHidden ? "Desktop hidden" : "Desktop shown")
+        case .toggleFocusDim:
+            DesktopService.shared.toggleDim()
+            flash(DesktopService.shared.dimOn ? "Focus Dim on" : "Focus Dim off")
+        case .toggleMirror: MirrorService.shared.toggle()
+        case .openPermissions: welcome.show()        // the welcome window doubles as the permissions checklist
+        case .toggleSlowPointer: engine.toggleSlowForTesting()
+        case .previewEffect(let kind): engine.preview(kind)
+        case .toggleProbe: setProbing(!probing)
+        case .openConfig: openConfig()
+        case .reloadConfig: reloadConfig()
+        case .openLogs: NSWorkspace.shared.open(Log.directory)
+        case .quit: quit()
+        }
+        // What changed is drawn at once where it is known now (the rest follows within half a second).
+        if !action.closesPanel { menuPanel?.refresh() }
     }
 
     private func runningConflicts() -> [String] {
@@ -1227,42 +1125,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Actions
 
-    @objc private func toggleEnabled() {
-        engine.enabled.toggle()
-    }
-
-    @objc private func quitMouseAssistant() {
+    private func quitMouseAssistant() {
         MouseAssistant.quit()
         flash("Asked ELECOM Mouse Assistant to quit")
     }
 
     /// Stops every macro that is playing and lets go of every key and button they hold.
-    @objc private func stopAllMacros() {
+    private func stopAllMacros() {
         MacroPlayer.shared.stopAll()
         flash("Macros stopped")
     }
-
-    /// The welcome window doubles as the permissions checklist.
-    @objc private func requestPermissions() {
-        welcome.show()
-    }
-
-    @objc private func setPointerMode(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let mode = PointerMode(rawValue: raw) else { return }
-        config.effects.pointerMode = mode
-    }
-
-    @objc private func toggleSetting(_ sender: NSMenuItem) {
-        guard let keyPath = sender.representedObject as? WritableKeyPath<EffectSettings, Bool> else { return }
-        config.effects[keyPath: keyPath].toggle()
-    }
-
-    @objc private func previewEffect(_ sender: NSMenuItem) {
-        guard let raw = sender.representedObject as? String, let kind = EffectKind(rawValue: raw) else { return }
-        engine.preview(kind)
-    }
-
-    @objc private func toggleSlow() { engine.toggleSlowForTesting() }
 
     /// The wheel changed the magnifier's zoom: keep it as the setting. A mouse that already has effect settings of its own keeps it there;
     /// otherwise it goes to the shared ones, so using the wheel never gives a mouse a copy of its own.
@@ -1285,63 +1157,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Opens Settings on the Workspaces page.
-    @objc private func openWorkspacesPage() {
+    private func openWorkspacesPage() {
         openSettings()
         settingsWindow.openPresenting(.workspaces)
     }
 
-    @objc private func runWorkspaceFromMenu(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String, let workspace = config.workspaces.first(where: { $0.id == id }) else { return }
-        WorkspaceService.shared.run(workspace)
-    }
-
-    @objc private func toggleAlwaysOnTop() { AlwaysOnTopService.shared.toggleFront() }
-
-    @objc private func unpinAllWindows() { AlwaysOnTopService.shared.unpinAll(); flash("Unpinned every window") }
-
-    @objc private func toggleKeepAwake() {
-        KeepAwakeService.shared.toggle()
-        flash(KeepAwakeService.shared.isOn ? "Keep Awake on" : "Keep Awake off")
-    }
-
-    @objc private func toggleKeepAwakeDisplaySleep() {
-        config.keepAwake.allowScreenSaver.toggle()
-        flash(config.keepAwake.allowScreenSaver ? "Keep Awake: the display can sleep" : "Keep Awake: the display stays on")
-    }
-
-    @objc private func keepAwakeFor(_ sender: NSMenuItem) {
-        KeepAwakeService.shared.turnOn(minutes: sender.tag)
-        flash("Keep Awake on for \(KeepAwakeSettings.title(minutes: sender.tag))")
-    }
-
-    @objc private func keepAwakeUntil() {
-        if let message = KeepAwakePrompt.askUntil() { flash(message) }
-    }
-
-    @objc private func keepAwakeWhileOpen(_ sender: NSMenuItem) {
-        guard let app = sender.representedObject as? NSRunningApplication else { return }
-        KeepAwakeService.shared.turnOn(whileOpen: app)
-        flash("Keep Awake on while \(app.localizedName ?? "that app") is open")
-    }
-
-    @objc private func toggleHideDesktop() {
-        DesktopService.shared.toggleHideDesktop()
-        flash(DesktopService.shared.desktopHidden ? "Desktop hidden" : "Desktop shown")
-    }
-
-    @objc private func toggleFocusDim() {
-        DesktopService.shared.toggleDim()
-        flash(DesktopService.shared.dimOn ? "Focus Dim on" : "Focus Dim off")
-    }
-
-    @objc private func toggleMirror() { MirrorService.shared.toggle() }
-
-    @objc private func toggleKeystrokes() {
+    private func toggleKeystrokes() {
         if config.keystrokes.enabled { config.keystrokes.enabled = false } else { config.keystrokes = config.keystrokes.switchedOn }     // back on, with key caps and sounds if both had been switched off
         flash(config.keystrokes.enabled ? "Keystrokes on" : "Keystrokes off")
     }
 
-    @objc private func toggleRing() {
+    private func toggleRing() {
         config.ring.alwaysOn.toggle()
         flash(config.ring.alwaysOn ? "Cursor ring on" : "Cursor ring off")
     }
@@ -1375,8 +1201,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }))
     }
 
-    @objc private func toggleProbe() { setProbing(!probing) }
-
     private func setProbing(_ on: Bool) {
         probing = on
         engine.mode = on ? .probe : .run
@@ -1389,19 +1213,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         flash(on ? "Probe on" : "Probe off")
     }
 
-    @objc private func openConfig() {
+    private func openConfig() {
         _ = try? ConfigStore.loadOrCreate(at: AppDelegate.configURL)
         NSWorkspace.shared.open(AppDelegate.configURL)
     }
 
-    @objc private func reloadConfig() {
+    private func reloadConfig() {
         loadConfig()
         deviceSettingsMayHaveChanged(config)       // what the reloaded file changed on a device is sent, and nothing else
         engine.update(config: config)
         flash("Config reloaded")
     }
-
-    @objc private func openLogs() { NSWorkspace.shared.open(Log.directory) }
 
     @objc private func quit() { NSApp.terminate(nil) }
 

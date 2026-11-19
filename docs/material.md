@@ -94,6 +94,103 @@ The settings window is one SwiftUI root, `SettingsShell` (`Sources/TrackballRema
 - Known gaps (Task 15b): VoiceOver itself; the system menus behind Add Step and Add below opening (their ids are chosen in the check, as on the other pages); the real recording session, Capture's key monitor and a macro playing (never run by pictures or the check); the real file panels, Keychain, sync server and login items; the Welcome window in a real window (drawn in a stand-in; a debug build has no app icon, so the pictures show a folder); the font cards' samples in fonts that are not installed; a passphrase field's secure input in a real window (the check reads its secure subrole).
 - Checks: `--material-a11y-check` ends with a shell block (the real shell in process, at each width): the named columns, the Tab order and the one-stop navigation, the arrows and Return, the back button, the search view's focus trap and focus return, the side sheet's trap both ways and Escape, and the supporting pane.
 
+## The menu bar panel (Mac)
+
+A left click on Perch's menu bar picture opens a Material panel under it (Task 16): a non-activating `NSPanel` at the status bar level, on the display that holds the picture. A right click or a Control-click shows a small native menu with only Settings… and Quit Perch, the way out if the panel ever misbehaves. The rows come from a pure model (`MenuPanelModel`, `Sources/RemapperCore/Material/MenuPanelModel.swift`) built from plain values (`MenuPanelState`); the panel only draws it and hands each row's action back to the app.
+
+### Inventory: every item the old menu had
+
+Taken from `AppDelegate.menuNeedsUpdate` and everything it called (`zoomMenu`, `workspacesMenu`, `presentingItems`, `audioItems` with `AudioMenu`, `advancedMenu`) at b602344, before the menu was replaced. This table is the test oracle: `MenuPanelModelTests.everyOldMenuItemHasAPanelRow` holds the same list (old title, row id, the fixture that shows it) and checks each row against the model built from that fixture; `everyPanelRowIsInTheInventory` checks the other way round. A title in braces is filled in from the state. Submenus (kind "page") are drill-in pages with a Back row (call C2).
+
+| Old item | Shown when | Section | Row id | Kind |
+|:--|:--|:--|:--|:--|
+| Perch (disabled header) | always | header | `header` | info (the panel's tonal header) |
+| No devices connected | no device connected | devices | `devices.none` | info |
+| {device} (ELECOM {title} for a built-in kind), with its symbol | each connected device that is not Logitech | devices | `devices.device.{kind}` | info |
+| {name}  {n}% (charging), with its symbol | each Logitech device Perch talks to | devices | `devices.logitech.{id}` | info |
+| Warning: Logi Options+ is running | Options+ running and a Logitech device connected | devices | `devices.optionsPlus` | info (warning) |
+| ELECOM Mouse Assistant is running: quit it | Mouse Assistant running and an ELECOM mouse connected | devices | `devices.quitMouseAssistant` | action |
+| New mouse found: {name}. Set up… | each mouse waiting to be set up | devices | `devices.pending.{id}` | action (opens Settings) |
+| Enabled (checkmark) | always | controls | `enabled` | toggle |
+| Stop all macros | there is at least one macro; enabled only while one plays | controls | `macros.stopAll` | action |
+| Workspaces (submenu) | always | controls | `workspaces` | page |
+| No workspaces yet | no workspaces | Workspaces page | `workspaces.none` | info |
+| Create one in Settings… | no workspaces | Workspaces page | `workspaces.create` | action |
+| {workspace name} | each workspace; disabled while one runs | Workspaces page | `workspaces.run.{id}` | action |
+| Edit workspaces… | at least one workspace | Workspaces page | `workspaces.edit` | action |
+| Pin the front window on top / Always On Top: {detail} (checkmark, tooltip) | always | controls | `pin` | toggle |
+| Unpin all {n} windows | more than one window pinned | controls | `pin.unpinAll` | action |
+| Zoom and Draw (submenu) | always | controls | `zoom` | page |
+| Zoom the screen    {shortcut} (checkmark) | always | Zoom and Draw page | `zoom.zoom` | toggle, shortcut hint |
+| Draw on the screen    {shortcut} (checkmark) | always | Zoom and Draw page | `zoom.draw` | toggle, shortcut hint |
+| Start a break ({n} minutes) / End the break timer    {shortcut} (checkmark) | always | Zoom and Draw page | `zoom.break` | toggle, shortcut hint |
+| Start a break for (submenu) | no break running | Zoom and Draw page | `zoom.breakFor` | page |
+| 5, 10, 15, 20, 30 minutes | no break running | Start a break for page | `zoom.breakFor.{n}` | action |
+| Cursor ring (checkmark) | always | presenting | `ring` | toggle |
+| Keystrokes (checkmark) | always | presenting | `keystrokes` | toggle |
+| Keep Awake / Keep Awake: on (checkmark, submenu) | always | presenting | `keepAwake` | page (says On and the status) |
+| 15 minutes, 30 minutes, 1 hour, 2, 4, 8, 12 hours | always | Keep Awake page | `keepAwake.for.{minutes}` | action |
+| Until a time… | always | Keep Awake page | `keepAwake.until` | action (asks for the time) |
+| While an app is open (submenu) | always | Keep Awake page | `keepAwake.whileOpen` | page |
+| {app}, with its icon | each open app | While an app is open page | `keepAwake.whileOpen.{pid}` | action |
+| Let the display sleep (checkmark, tooltip) | always | Keep Awake page | `keepAwake.displaySleep` | toggle |
+| {status}, disabled | Keep Awake is on | Keep Awake page | `keepAwake.status` | info |
+| Until turned off / Turn off | always | Keep Awake page | `keepAwake.toggle` | action |
+| Output Device (submenu) | Audio is on and lists a device or hides the default | presenting | `audio.output` | page (says the device in use) |
+| Now: {name} (hidden), disabled | the default output is hidden | Output Device page | `audio.output.hiddenDefault` | info |
+| No devices | no output listed and none hidden | Output Device page | `audio.output.none` | info |
+| {device} (checkmark on the default) | each listed output | Output Device page | `audio.output.device.{uid}` | choice (selected) |
+| Mute {device} (checkmark, tooltip when volume only) | each listed output that can be muted | Output Device page | `audio.output.mute.{uid}` | toggle |
+| Input Device (submenu) and its items | as Output Device | presenting, Input Device page | `audio.input`, `audio.input.hiddenDefault`, `audio.input.none`, `audio.input.device.{uid}`, `audio.input.mute.{uid}` | as Output Device |
+| Hide Desktop (checkmark) | always | presenting | `hideDesktop` | toggle |
+| Focus Dim (checkmark) | always | presenting | `focusDim` | toggle |
+| Mirror (checkmark) | always | presenting | `mirror` | toggle |
+| Settings… (Command-Comma) | always | app (footer) | `settings` | action, shortcut hint ⌘, |
+| Accessibility permission needed, disabled | Accessibility not granted | attention | `permissions.accessibility` | info (warning) |
+| Input Monitoring permission needed, disabled | Input Monitoring not granted | attention | `permissions.inputMonitoring` | info (warning) |
+| Permissions… | a permission is missing or the event tap is not running | attention | `permissions.open` | action (opens the Welcome window) |
+| Advanced (submenu) | always | more | `advanced` | page |
+| Accessibility: granted / not granted | always | Advanced page | `advanced.accessibility` | info |
+| Input Monitoring: {state} | always | Advanced page | `advanced.inputMonitoring` | info |
+| Screen Recording: granted / not granted | always | Advanced page | `advanced.screenRecording` | info |
+| Event tap: running / not running | always | Advanced page | `advanced.tap` | info |
+| ELECOM HID: open, {n} interface(s) / not open | always | Advanced page | `advanced.hid` | info |
+| {interface summary} (indented) | each open ELECOM interface | Advanced page | `advanced.hid.{n}` | info |
+| Warning: {app} is running | each conflicting app other than Mouse Assistant | Advanced page | `advanced.conflict.{n}` | info (warning) |
+| Quit ELECOM Mouse Assistant (it also takes the buttons) | Mouse Assistant running | Advanced page | `advanced.quitMouseAssistant` | action |
+| Try slow pointer ({n}%) (checkmark) | always | Advanced page | `advanced.slowPointer` | toggle |
+| Preview effect (3 s) (submenu) | always | Advanced page | `advanced.preview` | page |
+| {effect} (Vignette, Magnifier, …) | each effect | Preview effect page | `advanced.preview.{effect}` | action |
+| Probe mode (log raw reports, no remapping) (checkmark) | always | Advanced page | `advanced.probe` | toggle |
+| Open config file | always | Advanced page | `advanced.openConfig` | action |
+| Reload config | always | Advanced page | `advanced.reloadConfig` | action |
+| Open log folder | always | Advanced page | `advanced.openLogs` | action |
+| Quit Perch | always | app (footer) | `quit` | action |
+
+New in the panel (not old items): each page's Back row (`back`), and "No apps are open" (`keepAwake.whileOpen.none`) where the old submenu was simply empty.
+
+What the old menu did that is not obvious, and where it went:
+- The menu was rebuilt each time it opened (`menuNeedsUpdate`), so it never changed while open. The panel re-reads the state twice a second while it is open and redraws only what changed, keeping focus, the scroll position and the page you are on.
+- Dynamic titles: Pin, Keep Awake, the break row, Unpin all {n}, the slow pointer's percentage and the battery levels. The panel keeps the same words; the row id stays the same when the words change.
+- Shortcut text: Settings… had Command-Comma as its key equivalent; Zoom, Draw and the break row had the chosen shortcut appended to their titles. In the panel each is a shortcut hint at the end of the row, and Command-Comma still opens Settings while the panel is open.
+- Tooltips: Pin (`PinText.explanation`), Let the display sleep, and Mute on a device with no mute switch. They are the rows' help text (VoiceOver reads it as the hint; the pointer shows it).
+- Icons: most items had an SF Symbol; the While an app is open items had each app's own icon (still shown).
+- Zoom, Draw and the break started a quarter of a second after the click, once the menu had closed, so the pointer's display was the one in use. The panel closes first and keeps the same delay.
+- No alternate (Option) items and no Option-click behaviour: the old status item opened the same menu on any click. Nothing to keep.
+- Not kept: typing a letter to jump to an item (NSMenu's type-select). The arrow keys, Home and End move through the rows.
+- Unchanged and not part of the menu: the status item's picture and tooltip (Keep Awake's mark), the dot while a mouse waits to be set up, the short messages shown beside the picture after an action, and the Dock menu (`DockPresence`).
+
+### How the panel behaves
+
+- Rows are Material menu items (44 points, at least 40 to click) on the surface container tier, with no card each; the page's header (Perch, or a page's Back row) is the one tonal touch, on the secondary container, and a chosen sound device is on the tertiary container with a check. Settings… and Quit Perch sit in a footer as two buttons. Colours, sizes and type roles are in `MenuPanelMetrics` (`Sources/RemapperCore/Material/MenuPanelMaterial.swift`); `MenuPanelContrastPairs` is built from the same colour function and swept by `MenuPanelModelTests` for every seed, Vivid and Soft, light and dark, standard, medium and high contrast (text 4.5 : 1 with the pressed wash, marks and the focus ring 3 : 1). A focused filled row draws its ring in its own on colour: Perch's ring colour (secondary) fell under 3 : 1 on the secondary and tertiary containers at Increase Contrast.
+- Keyboard: the rows are one Tab stop with roving focus; Tab goes on to Settings… and Quit Perch and comes back. Up and Down move (passing over information and disabled rows, wrapping round), Home and End go to the ends, Right opens a page, Left goes back, Space and Return use a row, Escape goes back one level and then closes, Command-Comma opens Settings.
+- A switch row stays open after it is used and shows its new state; a row that opens a window, asks a question, starts Zoom, Draw or the break, or acts on another app's window closes the panel first (`MenuPanelAction.closesPanel`).
+- VoiceOver: switch rows are switches with their value and the old tooltip as their hint; a sound device is a button, selected when in use, in a group named Output device or Input device; a page row says "Opens a page" and its value is what it is set to; the Back row is "Back from" its page; information rows are text. Opening and closing are announced ("Perch menu", "Perch menu closed").
+- The panel (`MenuBarPanel.swift`): non-activating, at the status bar level, on every space and over full-screen apps; under its item on the item's own display (`MenuPanelPlacement`, tested for one display, displays left, right, above and below with negative origins, a short or narrow display, the notch and a full-screen app's menu bar); closes on a click outside it, Escape, Perch or another app becoming active, another Perch menu opening, a space change or a display change; gives the keyboard back to the window that had it; redraws twice a second while open, keeping focus, the scroll position and the page.
+- Pictures: `.build/debug/TrackballRemapper --material-snapshot-menu <folder>` (made-up state from `MenuPanelDemo`; nothing on the Mac is read or changed).
+- Check: `PERCH_A11Y_ONLY=menu` runs the panel's block of `--material-a11y-check` alone (`PERCH_A11Y_PAGE=rows,tab,keys,pages,live,disabled,rings,panel` for parts).
+- Hand checks (not possible in process): a real second display, a real full-screen app, a real click in another app or on another app's status item, Command-Tab while open, the real Settings window getting the keyboard back (the check uses a non-activating stand-in, because a normal window is never key in the check's process), VoiceOver itself, the right-click menu.
+
 ## Palette style: Vivid or Soft
 
 Appearance > Palette style, `computer.appearance.paletteStyle` (Mac only; `docs/schemas/settings/computer.json`).

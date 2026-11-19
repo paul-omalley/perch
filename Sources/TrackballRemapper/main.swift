@@ -87,6 +87,15 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-fonts"), i 
     exit(status)
 }
 
+// --material-snapshot-menu <folder>: draw the menu bar panel with made-up state (the top level, pages, empty and disabled states, a focused row, a short
+// display), light and dark, Vivid and Soft, Increase Contrast, into PNGs in <folder>, then exit. The same safety rules as --material-snapshot.
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-menu"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { MenuPanelDemo.runPictures(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --material-a11y-check: draw one of each Material button offscreen, read its accessibility tree in process and check the role, label, value,
 // enabled state and press action (see MaterialAccessibilityCheck). Same isolation as --material-snapshot; prints the findings and exits.
 if CommandLine.arguments.contains("--material-a11y-check") {

@@ -437,6 +437,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=menu runs only the menu bar panel's block (Task 16).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "menu" {
+            let failures = MenuPanelAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
@@ -558,6 +565,7 @@ enum MaterialAccessibilityCheck {
         failures += PresentingAccessibilityCheck.run()
         failures += KeyboardAccessibilityCheck.run()
         failures += AutomationAccessibilityCheck.run()
+        failures += MenuPanelAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()
