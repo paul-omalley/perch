@@ -224,9 +224,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { ActionsRingSlotWords.words(for: action) { $0.summary(macros: self?.config.macroList ?? []) } }
         }
         engine.onRingChanged = { [weak self] session in MainActor.assumeIsolated { self?.ringOverlay.update(session) } }
+        // Hover ticks follow the haptics setting too: not when the mouse says its haptics are off, nor when the Devices page has them off.
         engine.deviceHasHaptics = { [weak self] kind in
             guard let self, let kind else { return false }
-            return self.logitech.statuses.contains { $0.kind == kind && $0.hasHaptics }
+            let setting = self.config.deviceSettings(for: kind).hapticsEnabled
+            return self.logitech.statuses.contains {
+                $0.kind == kind && ActionsRingHaptics.ticksAllowed(deviceHasHaptics: $0.hasHaptics, deviceReports: $0.hapticsEnabled, setting: setting)
+            }
         }
         logitech.onControlInterrupted = { [weak self] _, cid in self?.engine.controlInterrupted(Trigger(.control, cid)) }
         logitech.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
@@ -933,7 +937,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !outcome.unmapped.isEmpty { Log.info("not moved, no matching control on the built-in kind: \(outcome.unmapped.joined(separator: "; "))") }
 
         let undo = outcome.undo, forgotten = outcome.forget
-        ToastCenter.shared.offerUndo(LogitechKindMigration.toastText(for: outcome), symbol: "arrow.uturn.backward") { [weak self] in
+        let toastText = LogitechKindMigration.toastText(for: outcome)
+        let undoMove: () -> Void = { [weak self] in
+            self?.pendingMigrationUndo = nil
             LogitechMigrationDeclines.add(forgotten)      // remembered first, so the next launch never moves it back over later edits
             guard let self else { return }
             var restored = self.store.config
@@ -952,6 +958,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.store.registryRevision += 1
             self.store.onRegistryChanged?()
             Log.info("\(names): the move to the built-in kind was undone, and will not be offered again")
+        }
+        ToastCenter.shared.offerUndo(toastText, symbol: "arrow.uturn.backward", undo: undoMove)
+        // This runs at launch, usually with no window open, so the toast above may go unseen. Say so in the menu bar too, naming the backup,
+        // and offer the same Undo again when Settings first opens, as long as nothing has been changed since the move.
+        pendingMigrationUndo = (config: store.config, text: toastText, undo: undoMove)
+        flash("Settings moved to the MX Master 4 model. Backup: \(backup.lastPathComponent). Undo is in Settings.", seconds: 8)
+    }
+
+    /// The migration's Undo, waiting for Settings to open (see `migrateLogitechKinds`). `config` is the file as the move left it.
+    private var pendingMigrationUndo: (config: AppConfig, text: String, undo: () -> Void)?
+
+    /// Offers the move's Undo once more when Settings opens, unless the config has changed since (Undo would then take later edits with it).
+    private func offerPendingMigrationUndo() {
+        guard let pending = pendingMigrationUndo else { return }
+        pendingMigrationUndo = nil
+        guard store.config == pending.config else { return }
+        // After the window has come up, so its toast host is there to draw it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+            ToastCenter.shared.offerUndo(pending.text, symbol: "arrow.uturn.backward", undo: pending.undo)
         }
     }
 
@@ -1251,6 +1276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettings() {
+        offerPendingMigrationUndo()
         settingsWindow.show(store: store, actions: SettingsActions(
             preview: { [weak self] kind in self?.engine.preview(kind) },
             playHaptic: { [weak self] pattern in self?.logitech.playHaptic(pattern) },

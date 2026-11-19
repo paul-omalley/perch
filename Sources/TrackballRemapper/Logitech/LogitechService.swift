@@ -381,7 +381,7 @@ final class LogitechService {
     /// Send one request and wait for its answer (nil on an error or no answer).
     private func request(_ link: Link, _ index: UInt8, feature: UInt8, function: UInt8,
                          params: [UInt8] = [], timeout: TimeInterval = 1.0) async -> [UInt8]? {
-        swID = HIDPPPolicy.nextSoftwareID(after: swID)      // skips 0x0A and 0x0B, which the probe and the dump tool use
+        swID = HIDPPPolicy.nextSoftwareID(after: swID)      // skips 0x0A, 0x0B and 0x0E: the probe, the dump tool and releaseNow use them
         let sw = swID
         var out = [UInt8](repeating: 0, count: 20)
         out[0] = 0x11; out[1] = index; out[2] = feature; out[3] = (function << 4) | sw

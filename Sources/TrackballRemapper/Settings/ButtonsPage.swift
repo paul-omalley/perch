@@ -322,7 +322,10 @@ struct ControlInspector: View {
                     MaterialListSection(title: "What it does") {
                         MaterialListBlock(spacing: 6) {
                             Text("Action").accessibilityHidden(true)
-                            ActionPicker(row: row, defaultID: defaultID, showsTitle: false).frame(maxWidth: .infinity, alignment: .leading)
+                            // A control that is over in an instant (a wheel notch, a thumb wheel step) cannot hold a ring open, so it is not offered
+                            // (unless one is already set there, which stays shown so the pop-up still has its selection).
+                            let noRing: Set<String> = ActionsRingSpec.canOpen(from: trigger) || row.wrappedValue.actionID == ActionCatalog.ring ? [] : [ActionCatalog.ring]
+                            ActionPicker(row: row, defaultID: defaultID, hidden: noRing, showsTitle: false).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if row.wrappedValue.supportsMode {
                             MaterialChoiceItem(title: "When", choices: [(ActivationMode.hold, "Hold"), (ActivationMode.toggle, "Toggle")], selection: row.mode)

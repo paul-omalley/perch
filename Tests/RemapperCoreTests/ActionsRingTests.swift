@@ -430,4 +430,42 @@ import Testing
         #expect(ActionsRingSpec.oneShot(paste) == paste)
         #expect(ActionsRingSpec.oneShot(ActionSpec(.macro))?.kind == .macro)
     }
+    @Test func theMagnifierRunsAsATogglePressInASlot() {
+        // "ringLens" is a held action: run as one press and release it would open and close the lens at once, so it becomes the toggle.
+        let lens = ActionsRingSpec.oneShot(ActionSpec(.system, systemAction: "ringLens"))
+        #expect(lens?.kind == .system && lens?.systemAction == "ringLensToggle")
+        #expect(ActionsRingSpec.oneShot(ActionSpec(.system, systemAction: "ringLensToggle"))?.systemAction == "ringLensToggle")
+        #expect(ActionsRingSpec.oneShot(ActionSpec(.system, systemAction: "missionControl"))?.systemAction == "missionControl")
+        // The catalogue's own magnifier entry (the hold one) works from a ring slot.
+        let entry = ActionCatalog.entry("ringLens")?.spec
+        #expect(entry.flatMap(ActionsRingSpec.oneShot)?.systemAction == "ringLensToggle")
+    }
+
+    // MARK: Haptics setting
+
+    @Test func hoverTicksNeedAMouseWithHapticsThatIsNotTurnedOff() {
+        // Capable, and nothing says off: ticks.
+        #expect(ActionsRingHaptics.ticksAllowed(deviceHasHaptics: true, deviceReports: nil, setting: nil))
+        #expect(ActionsRingHaptics.ticksAllowed(deviceHasHaptics: true, deviceReports: true, setting: true))
+        // The mouse says its haptics are off, or the Devices page setting does: no ticks.
+        #expect(!ActionsRingHaptics.ticksAllowed(deviceHasHaptics: true, deviceReports: false, setting: nil))
+        #expect(!ActionsRingHaptics.ticksAllowed(deviceHasHaptics: true, deviceReports: nil, setting: false))
+        #expect(!ActionsRingHaptics.ticksAllowed(deviceHasHaptics: true, deviceReports: true, setting: false))
+        // A device without haptics never ticks, whatever the setting says.
+        #expect(!ActionsRingHaptics.ticksAllowed(deviceHasHaptics: false, deviceReports: true, setting: true))
+    }
+    // MARK: Which triggers can hold a ring
+
+    @Test func aRingNeedsAControlThatIsHeld() {
+        // Buttons and the Logitech controls are held: a ring can open from them.
+        #expect(ActionsRingSpec.canOpen(from: Trigger(.control, 0x53)))
+        #expect(ActionsRingSpec.canOpen(from: Trigger(.hidBit, 5)))
+        #expect(ActionsRingSpec.canOpen(from: Trigger(.key, 105)))
+        // A wheel or tilt notch, the thumb wheel's steps and a trackpad gesture are over in an instant: nothing to hold.
+        #expect(!ActionsRingSpec.canOpen(from: Trigger(.wheel, WheelDirection.up.rawValue)))
+        #expect(!ActionsRingSpec.canOpen(from: Trigger(.wheel, WheelDirection.tiltLeft.rawValue)))
+        #expect(!ActionsRingSpec.canOpen(from: Trigger(.control, LogitechControls.thumbLeft)))
+        #expect(!ActionsRingSpec.canOpen(from: Trigger(.control, LogitechControls.thumbRight)))
+        #expect(!ActionsRingSpec.canOpen(from: Trigger(.gesture, 0)))
+    }
 }

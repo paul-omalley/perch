@@ -191,6 +191,9 @@ struct LogitechKindMigrationWiringTests {
         #expect(fn.contains("reason: .manual") && fn.contains("note: \"Before Perch moved it to the built-in MX Master 4\""))
         #expect(fn.contains("symbol: \"arrow.uturn.backward\""))
         #expect(!fn.contains("removePhoto"))
+        // The launch path says so in the menu bar too, naming the backup, since no window is usually open to show the toast.
+        #expect(fn.contains("flash(\"Settings moved to the MX Master 4 model. Backup: \\(backup.lastPathComponent)"))
+        #expect(fn.contains("pendingMigrationUndo = (config: store.config"))
     }
 
     /// An Undo is a decision: it is remembered outside the config (so Undo's own restore cannot wipe it), and the launch path skips a
@@ -198,9 +201,13 @@ struct LogitechKindMigrationWiringTests {
     @Test func undoIsRemembered() throws {
         let app = try source("AppDelegate.swift")
         let fn = try body(of: "migrateLogitechKinds", in: app)
-        let undoStart = try offset("ToastCenter.shared.offerUndo(", in: fn)
-        let undoBody = fn[fn.index(fn.startIndex, offsetBy: undoStart)...]
+        // The Undo is one closure (`undoMove`), offered by the launch toast and again when Settings first opens, so it is the same decision both ways.
+        let undoStart = try offset("let undoMove", in: fn)
+        let toastStart = try offset("ToastCenter.shared.offerUndo(", in: fn)
+        let undoBody = fn[fn.index(fn.startIndex, offsetBy: undoStart)..<fn.index(fn.startIndex, offsetBy: toastStart)]
         #expect(undoBody.contains("LogitechMigrationDeclines.add("))
+        #expect(fn[fn.index(fn.startIndex, offsetBy: toastStart)...].contains("undo: undoMove"))
+        #expect(app.contains("ToastCenter.shared.offerUndo(pending.text, symbol: \"arrow.uturn.backward\", undo: pending.undo)"))
         let declined = try offset("declined: LogitechMigrationDeclines.kinds", in: fn)
         let copy = try offset("copyItem(at: AppDelegate.configURL, to: backup)", in: fn)
         let snapshot = try offset("ConfigHistory.shared.record(snapshot, force: true)", in: fn)

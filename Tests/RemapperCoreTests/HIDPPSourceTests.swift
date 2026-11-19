@@ -147,6 +147,18 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
     }
 }
 
+@Suite struct ReleaseSoftwareIDTests {
+    @Test func theQuitTimeReleaseIDIsReserved() throws {
+        // releaseNow() sends and matches replies on one fixed software ID; ordinary requests must never cycle onto it.
+        let service = try logitechSource("LogitechService.swift")
+        let start = try #require(service.range(of: "func releaseNow()"))
+        let body = service[start.upperBound...].prefix(4000)
+        let ids = Set(body.matches(of: try Regex(#"\|\s*(0[xX][0-9A-Fa-f]+)"#)).compactMap { $0.output[1].substring.flatMap { integer(String($0)) } })
+        #expect(ids.contains(0x0E), "releaseNow no longer uses 0x0E; update this test and the reserved set together")
+        #expect(HIDPPPolicy.reservedSoftwareIDs.contains(0x0E))
+    }
+}
+
 @Suite struct EasySwitchSourceTests {
     /// The text of one function in the service: from its `func` line to the next `func` or `// MARK:` at the same indent.
     private func body(of signature: String, in service: String) throws -> Substring {

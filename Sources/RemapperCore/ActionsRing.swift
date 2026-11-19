@@ -50,13 +50,25 @@ public struct ActionsRingSpec: Codable, Equatable, Sendable {
         }
     }
 
+    /// Whether a ring can open from this trigger: it opens on a press and closes on the release, so a wheel or tilt notch, the thumb
+    /// wheel's steps and a trackpad gesture (each over in an instant) have nothing to hold. The settings picker does not offer Ring there.
+    public static func canOpen(from trigger: Trigger) -> Bool {
+        switch trigger.kind {
+        case .wheel, .gesture: return false
+        case .control: return trigger.value != LogitechControls.thumbLeft && trigger.value != LogitechControls.thumbRight
+        case .hidBit, .key: return true
+        }
+    }
+
     /// The action a slot runs, as one instant press and release, or nil when the slot does nothing (empty, or a kind a
-    /// slot may not hold). Effects, slow pointer and scroll mode would otherwise begin a hold that nothing ever ends, so
+    /// slot may not hold). Effects, slow pointer, scroll mode and the cursor-ring magnifier would otherwise begin a hold that nothing ever ends, so
     /// they run as a toggle: one slot turns them on, running it again turns them off.
     public static func oneShot(_ action: ActionSpec) -> ActionSpec? {
         guard action.kind != .none, allowedInSlot(action.kind) else { return nil }
         var a = action
         if [.effects, .pointerSpeed, .scrollMode].contains(a.kind) { a.mode = .toggle }
+        // The hold magnifier would open and close at once as one press and release, so a slot runs the toggle one.
+        if a.kind == .system, a.systemAction == "ringLens" { a.systemAction = "ringLensToggle" }
         return a
     }
 }
@@ -133,6 +145,12 @@ public enum ActionsRingHaptics {
     public static let hoverWaveform = 4
     /// Ticks closer together than this are dropped: the mouse cannot play them apart and a flick would buzz.
     public static let minimumGap: TimeInterval = 0.03
+
+    /// Whether hover ticks may play: the mouse can (`deviceHasHaptics`) and neither it (`deviceReports`, what it last said) nor the Devices
+    /// page setting (`setting`) has haptic feedback off. Unknown (nil) is not off.
+    public static func ticksAllowed(deviceHasHaptics: Bool, deviceReports: Bool?, setting: Bool?) -> Bool {
+        deviceHasHaptics && deviceReports != false && setting != false
+    }
 }
 
 /// One press of the ring's button, from opening to release. Feed it the pointer's position (AppKit coordinates) and the
@@ -183,7 +201,7 @@ public struct ActionsRingSession {
         return events
     }
 
-    /// Something else took over (Escape, another button, the screen changing): the release that follows cancels.
+    /// Something else took over (the button's device went away): the release that follows cancels.
     public mutating func interrupt() {
         interrupted = true
         highlighted = nil

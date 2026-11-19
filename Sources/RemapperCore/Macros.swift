@@ -346,23 +346,36 @@ public extension AppConfig {
 
     /// The macros that bindings point at, and the ids that point at nothing.
     var macrosInUse: Set<String> {
-        var ids = Set<String>()
-        func scan(_ actions: [ActionSpec]) { for a in actions where a.kind == .macro { if let t = a.target?.lowercased() { ids.insert(t) } } }
-        scan(bindings.map(\.action))
-        for p in profiles { scan(p.bindings.map(\.action)) }
-        return ids
+        Set(allBindingActions.flatMap(\.macroTargets))
     }
 
-    /// How many bindings play this macro, in every scope.
+    /// How many bindings play this macro, in every scope, counting each place an action can hold one (a ring slot, a gesture
+    /// direction, a short or long press), so deleting a macro only a ring slot plays still warns.
     func bindingCount(forMacro id: String) -> Int {
         let wanted = id.lowercased()
-        let all = bindings + profiles.flatMap(\.bindings)
-        return all.filter { $0.action.kind == .macro && $0.action.target?.lowercased() == wanted }.count
+        return allBindingActions.reduce(0) { $0 + $1.macroTargets.filter { $0 == wanted }.count }
+    }
+
+    private var allBindingActions: [ActionSpec] {
+        (bindings + profiles.flatMap(\.bindings)).map(\.action)
     }
 
     /// Delete a macro. Bindings that played it stay, and show "Macro not found" until another is chosen.
     mutating func removeMacro(withID id: String) {
         let wanted = id.lowercased()
         macroList.removeAll { $0.id.lowercased() == wanted }
+    }
+}
+
+extension ActionSpec {
+    /// The ids (lower case) of the macros this action plays: its own, and those in the actions nested inside it (ring slots, gesture
+    /// directions, short and long press).
+    var macroTargets: [String] {
+        var out: [String] = []
+        if kind == .macro, let t = target?.lowercased() { out.append(t) }
+        for nested in (ring?.slots ?? []) + (gesture?.actions.values.map { $0 } ?? []) + (press?.actions.values.map { $0 } ?? []) {
+            out += nested.macroTargets
+        }
+        return out
     }
 }

@@ -386,6 +386,25 @@ struct MacroConfigTests {
         #expect(c.bindingCount(forMacro: "zzz") == 0)
     }
 
+    @Test func aMacroOnlyUsedInsideARingGestureOrPressStillCountsAsUsed() {
+        let inRing = ActionSpec(.ring, ring: ActionsRingSpec(slots: [ActionSpec(.none), ActionSpec(.macro, target: "M1")]))
+        var c = config(macros: [macro([tapA], id: "m1")])
+        c.bindings = [ButtonBinding(Trigger(.hidBit, 3), inRing)]
+        #expect(c.bindingCount(forMacro: "m1") == 1)
+        #expect(c.macrosInUse == ["m1"])
+        // A profile's ring counts too, and so does each slot that plays the macro.
+        let twice = ActionSpec(.ring, ring: ActionsRingSpec(slots: [ActionSpec(.macro, target: "m1"), ActionSpec(.macro, target: "m1")]))
+        c.profiles = [BindingProfile(device: .istPro, app: "com.apple.Safari", bindings: [ButtonBinding(Trigger(.hidBit, 4), twice)])]
+        #expect(c.bindingCount(forMacro: "m1") == 3)
+        // Gesture and short/long press actions are nested the same way.
+        let gesture = ActionSpec(.gesture, gesture: GestureSpec(actions: ["up": ActionSpec(.macro, target: "m2")]))
+        let press = ActionSpec(.press, press: PressSpec(actions: [PressSpec.longKey: ActionSpec(.macro, target: "m3")]))
+        c.bindings += [ButtonBinding(Trigger(.hidBit, 5), gesture), ButtonBinding(Trigger(.hidBit, 6), press)]
+        #expect(c.bindingCount(forMacro: "m2") == 1 && c.bindingCount(forMacro: "m3") == 1)
+        #expect(c.macrosInUse == ["m1", "m2", "m3"])
+        #expect(c.bindingCount(forMacro: "zzz") == 0)
+    }
+
     @Test func aMacroRowRoundTripsThroughTheSettingsModel() {
         let binding = ButtonBinding(Trigger(.hidBit, 3), ActionSpec(.macro, target: "m1"))
         let row = ButtonRow(binding: binding)

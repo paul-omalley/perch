@@ -85,9 +85,10 @@ public enum HIDPPPolicy {
         mayLookUp(call.feature) && (getters.contains(call) || setters.contains(call))
     }
 
-    /// Software IDs in use by something other than the app's own requests: the probe (`--hidpp-probe`) uses 0x0A and the
-    /// dump tool 0x0B, so the app never uses them and a reply can never be taken for the wrong sender's.
-    public static let reservedSoftwareIDs: Set<UInt8> = [0x0A, 0x0B]
+    /// Software IDs in use by something other than the app's ordinary requests: the probe (`--hidpp-probe`) uses 0x0A, the dump tool 0x0B,
+    /// and the quit-time release (`LogitechService.releaseNow`, which sends and matches its own replies) 0x0E, so ordinary requests
+    /// never use them and a reply can never be taken for the wrong sender's.
+    public static let reservedSoftwareIDs: Set<UInt8> = [0x0A, 0x0B, 0x0E]
 
     /// The next software ID after `id`: cycles 1 to 15, skips the reserved ones, and is never 0 (0 is for notifications).
     public static func nextSoftwareID(after id: UInt8) -> UInt8 {

@@ -376,6 +376,9 @@ final class Engine {
 
     /// The ring's button came up: close the ring, then run the highlighted slot as an instant press and release.
     private func endRing(_ trigger: Trigger) {
+        // The tap sees a move before the cursor has made it, so the highlight can be one event behind: read where the pointer is now,
+        // once, so the slot chosen is the one under it. Nothing is read when no ring is open or another control's ring is.
+        if ringHold.isOpen, ringHold.owner == trigger { ringMoved(to: NSEvent.mouseLocation) }
         guard let outcome = ringHold.release(owner: trigger) else { return }
         onRingChanged?(nil)
         switch outcome {

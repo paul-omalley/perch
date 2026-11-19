@@ -102,7 +102,8 @@ import Testing
     }
 
     @Test func softwareIDsSkipReserved() {
-        #expect(HIDPPPolicy.reservedSoftwareIDs == [0x0A, 0x0B])
+        // 0x0A is the probe, 0x0B the dump tool, 0x0E the app's own synchronous quit-time release (LogitechService.releaseNow).
+        #expect(HIDPPPolicy.reservedSoftwareIDs == [0x0A, 0x0B, 0x0E])
         var id: UInt8 = 0
         var seen: [UInt8] = []
         for _ in 0..<30 {
@@ -110,13 +111,14 @@ import Testing
             seen.append(id)
         }
         #expect(!seen.contains(0))
-        #expect(!seen.contains(0x0A) && !seen.contains(0x0B))
+        #expect(!seen.contains(0x0A) && !seen.contains(0x0B) && !seen.contains(0x0E))
         #expect(seen.allSatisfy { (1...15).contains($0) })
-        #expect(Set(seen) == Set((1...15).filter { $0 != 0x0A && $0 != 0x0B }.map(UInt8.init)))
-        #expect(Set(seen).count == 13)
-        // A cycle is thirteen long: the id after thirteen steps is the one we started from.
-        #expect(Array(seen[0..<13]) == Array(seen[13..<26]))
+        #expect(Set(seen) == Set((1...15).filter { $0 != 0x0A && $0 != 0x0B && $0 != 0x0E }.map(UInt8.init)))
+        #expect(Set(seen).count == 12)
+        // A cycle is twelve long: the id after twelve steps is the one we started from.
+        #expect(Array(seen[0..<12]) == Array(seen[12..<24]))
         #expect(HIDPPPolicy.nextSoftwareID(after: 0x09) == 0x0C)
+        #expect(HIDPPPolicy.nextSoftwareID(after: 0x0D) == 0x0F)
         #expect(HIDPPPolicy.nextSoftwareID(after: 15) == 1)
         #expect(HIDPPPolicy.nextSoftwareID(after: 200) != 0)
     }

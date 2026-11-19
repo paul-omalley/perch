@@ -119,8 +119,6 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
         return nil
     }
 
-    /// The IST Pro reaches the Mac through the Bridge G1000 dongle (or directly); the HUGE
-    /// has its own receiver or cable.
     /// A Logitech device by the model ID it reports (0x0003 function 0). The same over a receiver and over Bluetooth,
     /// so it is the better key; a receiver's own product ID (0xC548 and so on) never names a mouse.
     public static func from(logitechModelID id: Int) -> DeviceKind? {
@@ -140,6 +138,8 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
         return isRegistered(custom) ? custom : nil
     }
 
+    /// The IST Pro reaches the Mac through the Bridge G1000 dongle (or directly); the HUGE
+    /// has its own receiver or cable.
     public static func from(productID: Int) -> DeviceKind? {
         switch productID {
         case 0x01A9, 0x018A: return .istPro
