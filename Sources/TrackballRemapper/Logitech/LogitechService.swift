@@ -681,10 +681,11 @@ final class LogitechService {
             st.hasThumbWheel = true
             st.invertThumbWheel = r[5] != 0
         }
-        if let r = await call(dev, 0x19B0, 1) {                        // haptics: [enabled, level]
+        if let r = await call(dev, 0x19B0, 1), let h = HIDPPHapticConfig(payload: HIDPP.payload(r)) {  // haptics: [flags, level]
             st.hasHaptics = true
-            st.hapticsEnabled = r[4] != 0
-            st.hapticLevel = Int(r[5])
+            st.hapticsEnabled = h.enabled
+            st.hapticPowerSave = h.powerSave
+            st.hapticLevel = h.level
         }
         await readGamingStatus(dev, &st)
         dev.status = st
@@ -812,11 +813,13 @@ final class LogitechService {
         if dev.status.hasHaptics, s.hapticsEnabled != nil || s.hapticLevel != nil {
             let enabled = s.hapticsEnabled ?? dev.status.hapticsEnabled ?? true
             let level = min(max(s.hapticLevel ?? dev.status.hapticLevel ?? 60, 0), 100)
-            _ = await call(dev, 0x19B0, 2, [enabled ? 1 : 0, UInt8(level)])
-            if let r = await call(dev, 0x19B0, 1) {
-                dev.status.hapticsEnabled = r[4] != 0
-                dev.status.hapticLevel = Int(r[5])
-                log("\(dev.name): haptics \(enabled ? "on" : "off") level \(level), reads back \(r[4]) / \(r[5])")
+            let powerSave = dev.status.hapticPowerSave ?? false     // Task 11 adds the hapticPowerSave setting
+            _ = await call(dev, 0x19B0, 2, HIDPPHapticConfig.writeParams(enabled: enabled, powerSave: powerSave, level: level))
+            if let r = await call(dev, 0x19B0, 1), let h = HIDPPHapticConfig(payload: HIDPP.payload(r)) {
+                dev.status.hapticsEnabled = h.enabled
+                dev.status.hapticPowerSave = h.powerSave
+                dev.status.hapticLevel = h.level
+                log("\(dev.name): haptics \(enabled ? "on" : "off") level \(level), reads back \(h.enabled ? "on" : "off") / \(h.level)\(h.powerSave ? " (battery saving)" : "")")
             }
         }
     }

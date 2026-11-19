@@ -49,6 +49,8 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
 
     var hasHaptics = false
     var hapticsEnabled: Bool?
+    /// Flags bit 1: the mouse turns battery saving on by itself; writes must keep it as read.
+    var hapticPowerSave: Bool?
     var hapticLevel: Int?
 }
 
