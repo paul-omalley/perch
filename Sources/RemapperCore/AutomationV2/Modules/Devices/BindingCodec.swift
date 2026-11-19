@@ -224,11 +224,13 @@ public enum BindingCodec {
     ]
     public static var actionKinds: [String] { ["catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "ring", "none", "passthrough"] }
 
-    /// Builds the stored action from the API's. Problems name the member (`action.shortcut`). `inside` is true for the actions of a gesture, a short and long press or an Actions Ring slot, which cannot hold another gesture, press, ring or macro.
-    public static func buildAction(_ input: JSONValue?, path: String = "action", inside: Bool = false, lenient: Bool = false, _ ctx: ActionContext) -> Result<JSONValue, [JSONValue]> {
+    /// Builds the stored action from the API's. Problems name the member (`action.shortcut`). `inside` is true for the actions of a gesture, a short and long press or an Actions Ring slot,
+    /// which cannot hold another gesture, press or ring. `inSlot` marks an Actions Ring slot, which may run a macro (the engine fires a slot with macros allowed); a gesture's or a
+    /// press's action may not.
+    public static func buildAction(_ input: JSONValue?, path: String = "action", inside: Bool = false, inSlot: Bool = false, lenient: Bool = false, _ ctx: ActionContext) -> Result<JSONValue, [JSONValue]> {
         if let text = input?.asString {
             guard let expanded = shorthand(text) else { return .failure([problem(path, "unreadable", "\"\(text)\" is not an action: give a catalogue id, kind:value (shortcut:ctrl+alt+t) or a JSON action.")]) }
-            return buildAction(expanded, path: path, inside: inside, lenient: lenient, ctx)
+            return buildAction(expanded, path: path, inside: inside, inSlot: inSlot, lenient: lenient, ctx)
         }
         guard let o = input?.asObject, let kind = o["kind"]?.asString else {
             return .failure([problem(path, "missing-kind", "An action needs a kind: one of \(actionKinds.joined(separator: ", ")).", allowed: actionKinds)])
@@ -237,7 +239,7 @@ public enum BindingCodec {
         var problems: [JSONValue] = []
         for k in o.keys.sorted() where k != "kind" && k != "title" && !members.contains(k) { problems.append(problem("\(path).\(k)", "unknown-member", "\(kind) actions do not take \(k).")) }
         if !problems.isEmpty { return .failure(problems) }
-        if inside, ["gesture", "press", "ring", "macro"].contains(kind) {
+        if inside, ["gesture", "press", "ring"].contains(kind) || (inside && !inSlot && kind == "macro") {
             return .failure([problem("\(path).kind", "not-allowed", "A gesture, short and long press or Actions Ring cannot hold a \(kind) action.")])
         }
         func str(_ k: String) -> String? { o[k]?.asString }
@@ -339,7 +341,7 @@ public enum BindingCodec {
             var slots: [JSONValue] = []
             for (i, item) in items.enumerated() {
                 // An empty slot is `none` and stays in its place, unlike a gesture's or a press's, where nothing stores nothing.
-                switch buildAction(item, path: "\(path).slots.\(i)", inside: true, lenient: lenient, ctx) {
+                switch buildAction(item, path: "\(path).slots.\(i)", inside: true, inSlot: true, lenient: lenient, ctx) {
                 case .failure(let p): return .failure(p)
                 case .success(let a):
                     let slotKind = a["kind"]?.asString ?? ""

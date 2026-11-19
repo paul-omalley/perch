@@ -347,7 +347,7 @@ struct ControlInspector: View {
                     PressEditor(row: row)
                 }
                 if row.wrappedValue.actionID == ActionCatalog.ring {
-                    RingEditor(row: row)
+                    RingEditor(row: row, store: store, trigger: trigger)
                 }
 
                 if customised {
@@ -470,6 +470,11 @@ struct ActionPicker: View {
         })
     }
 
+    /// The choices the pop-up lists under `category` (the accessibility check reads the same list, as a SwiftUI pop-up's items are not in the tree until it opens).
+    static func items(in category: CatalogCategory, nested: Bool, hidden: Set<String>) -> [CatalogEntry] {
+        ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.ring || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
+    }
+
     var body: some View {
         // The native pop-up stays: the catalogue is long and grouped by kind, which the Material menu has no headings for.
         Picker(showsTitle ? title : "", selection: actionID) {
@@ -477,7 +482,7 @@ struct ActionPicker: View {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }
             ForEach(CatalogCategory.allCases, id: \.self) { category in
-                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.ring || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
+                let items = Self.items(in: category, nested: nested, hidden: hidden)
                 if !items.isEmpty {
                     Section(category.title) {
                         ForEach(items) { item in
@@ -739,15 +744,22 @@ private struct PressEditor: View {
 // MARK: - Actions Ring
 
 /// Hold the button, flick towards a slot, let go to run it (MX4 Task 19): a small picture of where the slots sit, then each slot as a section with the
-/// shared action picker (the kinds a slot may not hold left out) and a Remove button, then Add Slot. A ring always keeps one slot, so the last slot's
-/// Remove is held back; it holds at most `ActionsRingSpec.maxSlots`, so Add Slot is held back at eight. Remove offers Undo through the snackbar.
-private struct RingEditor: View {
+/// shared action picker (the kinds a slot may not hold left out; a macro is allowed) and a Remove button, then Add Slot. A ring always keeps one slot,
+/// so the last slot's Remove is held back; it holds at most `ActionsRingSpec.maxSlots`, so Add Slot is held back at eight. Remove offers Undo through the
+/// snackbar, which puts the slot back in the scope it was removed from even if the scope menu has moved on since.
+struct RingEditor: View {
     @Binding var row: ButtonRow
+    @ObservedObject var store: SettingsStore
+    let trigger: Trigger
 
-    /// What a slot's picker leaves out besides the nested ones (gesture, press, ring, macro): any catalogue action whose kind a slot may not hold.
-    static let hiddenInSlot: Set<String> = Set(ActionCatalog.entries.compactMap { e in
+    /// What a slot's picker leaves out: a gesture, a short and long press and a ring (which `ActionsRingSpec.allowedInSlot` refuses), and any catalogue
+    /// action whose kind a slot may not hold. A macro stays: a slot runs it as the engine runs any other (`allowMacro: true`).
+    static let hiddenInSlot: Set<String> = Set([ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.ring]).union(ActionCatalog.entries.compactMap { e in
         e.spec.map { ActionsRingSpec.allowedInSlot($0.kind) ? nil : e.id } ?? nil
     })
+
+    /// The ids a slot's picker lists, in order (for the accessibility check).
+    static var offeredInSlot: [String] { CatalogCategory.allCases.flatMap { ActionPicker.items(in: $0, nested: false, hidden: hiddenInSlot).map(\.id) } }
 
     /// "Slot 1 (top)", "Slot 2": the words above each slot's picker.
     static func title(_ index: Int) -> String { index == 0 ? "Slot 1 (top)" : "Slot \(index + 1)" }
@@ -769,12 +781,13 @@ private struct RingEditor: View {
     private func remove(_ index: Int) {
         guard count > 1, row.ring.slots.indices.contains(index) else { return }
         let removed = row.ring.slots.remove(at: index)
-        let binding = $row
+        // The scope is taken now: `row` reads and writes whatever scope is chosen when it is used, and the scope menu sits beside the editor.
+        let scope = store.scope, trigger = trigger, store = store
         ToastCenter.shared.offerUndo("Removed \(Self.title(index).lowercased())", symbol: "minus.circle") {
-            var now = binding.wrappedValue
-            guard now.actionID == ActionCatalog.ring, now.ring.slots.count < ActionsRingSpec.maxSlots else { return }
+            var now = store.config.row(for: trigger, in: scope)
+            guard store.config.isCustomised(trigger, in: scope), now.actionID == ActionCatalog.ring, now.ring.slots.count < ActionsRingSpec.maxSlots else { return }
             now.ring.slots.insert(removed, at: min(index, now.ring.slots.count))
-            binding.wrappedValue = now
+            store.config.setRow(now, for: trigger, in: scope)
         }
     }
 
@@ -784,14 +797,16 @@ private struct RingEditor: View {
             MaterialListBlock(spacing: 6) {
                 HStack(spacing: 8) {
                     // Named for its slot and what it does, so eight pickers never share a name; the words above it are the section heading.
-                    ActionPicker(row: s, defaultID: "", title: "\(Self.title(index)), \(s.wrappedValue.summary)", nested: true, hidden: Self.hiddenInSlot, showsTitle: false)
+                    ActionPicker(row: s, defaultID: "", title: "\(Self.title(index)), \(s.wrappedValue.summary(macros: store.config.macroList))", hidden: Self.hiddenInSlot, showsTitle: false)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     MaterialButton(title: "Remove", systemImage: "minus.circle", style: .text) { remove(index) }
                         .accessibilityLabel("Remove \(Self.title(index))")
                         .disabled(count <= 1)
                 }
             }
-            if ParameterEditor.hasContent(s.wrappedValue.actionID) { ParameterEditor(row: s, globalSlowPercent: 30, material: true) }
+            if ParameterEditor.hasContent(s.wrappedValue.actionID) {
+                ParameterEditor(row: s, globalSlowPercent: store.config.pointerSpeed.factor * 100, macros: store.config.macroList, material: true)
+            }
         }
     }
 

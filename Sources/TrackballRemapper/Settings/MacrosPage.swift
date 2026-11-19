@@ -610,6 +610,7 @@ struct MacroChooser: View {
             ForEach(macros) { Text($0.name).tag($0.id) }
         }
         .pickerStyle(.menu)
+        .accessibilityLabel("Macro")       // a menu picker's own title is not its accessible name (the shell check found the Action picker unnamed the same way)
         if macros.isEmpty {
             Text("There are no macros yet. Make one on the Macros page, which is on Home.").perchFont(.caption).foregroundStyle(.perchSecondary)
         } else if !target.isEmpty, match == nil {

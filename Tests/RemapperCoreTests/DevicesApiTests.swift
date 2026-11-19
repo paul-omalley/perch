@@ -146,7 +146,7 @@ struct DevicesApiTests {
     }
 
     @Test func codecRejectsAGestureInASlot() {
-        for kind in ["gesture", "press", "macro"] as [JSONValue] {
+        for kind in ["gesture", "press"] as [JSONValue] {
             let p = Self.ringProblems(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"], ["kind": kind]]])
             #expect(p.first?["code"]?.asString == "not-allowed", "\(kind)")
             #expect(p.first?["path"]?.asString == "action.slots.1.kind", "\(kind)")
@@ -161,6 +161,27 @@ struct DevicesApiTests {
         #expect(bad.first?["code"]?.asString == "out-of-range" && bad.first?["path"]?.asString == "action.slots.1.button")
         // Only the ring's own members.
         #expect(Self.ringProblems(["kind": "ring", "slots": [["kind": "none"]], "colour": "red"]).first?["code"]?.asString == "unknown-member")
+    }
+
+    /// A ring slot may run a macro (the engine fires a slot with `allowMacro: true`), so the API takes one there and shows it back by name. A macro inside
+    /// a gesture or a short and long press is still refused. A macro is not private text: an export keeps its reference.
+    @Test func codecTakesAMacroInARingSlot() throws {
+        let ring = try #require(Self.built(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"], ["kind": "macro", "target": "sign"]]]))
+        let slots = try #require(ring["ring"]?["slots"]?.asArray)
+        #expect(slots[1]["kind"]?.asString == "macro" && slots[1]["target"]?.asString == "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11")
+        #expect(ring == (try JSONValue.of(ActionSpec(.ring, ring: ActionsRingSpec(slots: [
+            ActionSpec(.shortcut, keyCode: 8, modifiers: ["command"], preset: "copy"), ActionSpec(.macro, target: "5b0b0d4e-0c1a-4d7e-9a77-6b4f0f9a2c11")])))))
+        let view = BindingCodec.actionView(ring, Self.ctx)
+        let shown = try #require(view["slots"]?.asArray)
+        #expect(shown[1]["kind"]?.asString == "macro" && shown[1]["macro"]?.asString == "Sign off")
+        #expect(Self.built(view) == ring)
+        #expect(!BindingCodec.isSensitive(ring))
+        let (redacted, paths) = BindingPorts.redact(view)
+        #expect(paths.isEmpty && redacted["slots"]?.asArray?[1]["macro"]?.asString == "Sign off")
+        // Still refused where a macro must not nest.
+        for outer in [["kind": "gesture", "actions": ["tap": ["kind": "macro", "target": "sign"]]], ["kind": "press", "actions": ["long": ["kind": "macro", "target": "sign"]]]] as [JSONValue] {
+            #expect(Self.ringProblems(outer).first?["code"]?.asString == "not-allowed", "\(outer)")
+        }
     }
 
     @Test func aRingWithTypedTextInASlotIsSensitive() throws {

@@ -377,6 +377,17 @@ extension DevicesAccessibilityCheck {
         ToastCenter.shared.snackbars.performAction(); settle(host, 6)
         check(slots() == original, "ring: the snackbar's Undo puts slot 3 back where it was (\(slots().map(\.summary)))")
 
+        // Undo goes back to the scope the slot was removed in, even after the scope menu has moved on: the other scope is left alone.
+        let deviceScope = store.scope, safari = BindingScope(device: .mxMaster4, app: "com.apple.Safari")
+        _ = tab(until: { $0 == "Remove Slot 3" }, window, host)
+        space()
+        store.scope = safari; settle(host, 6)
+        ToastCenter.shared.snackbars.performAction(); settle(host, 6)
+        let deviceRing = store.config.row(for: panel, in: deviceScope).ring.slots
+        check(deviceRing == original, "ring: Undo after changing scope puts slot 3 back in the scope it came from (\(deviceRing.count) slots there)")
+        check(!store.config.isCustomised(panel, in: safari), "ring: and leaves the other scope untouched (Safari has \(store.config.ownBindings(in: safari).count) own bindings)")
+        store.scope = deviceScope; settle(host, 6)
+
         // Seven slots: Add Slot comes back; Space on it adds a slot that does nothing, and reads back from the stored binding as it shows.
         _ = tab(until: { $0 == "Remove Slot 3" }, window, host)
         space()
@@ -389,6 +400,26 @@ extension DevicesAccessibilityCheck {
         check(button("Add Slot")?.enabled == false, "ring: Add Slot is held back again at eight")
         space()
         check(slots() == added, "ring: Space on the held-back Add Slot changes nothing (\(slots().count) slots)")
+
+        // A slot can run a macro: its picker offers Run a macro, shows it chosen, and the slot's macro chooser names the macro.
+        let macro = PerchMacro(id: "8d1f00aa-0000-4000-8000-0000000000aa", name: "Sign off")
+        store.config.macros = [macro]
+        var withMacro = store.config.row(for: panel, in: store.scope)
+        withMacro.ring.slots[1] = ButtonRow(actionID: ActionCatalog.macro, target: macro.id)
+        store.config.setRow(withMacro, for: panel, in: store.scope); settle(host, 6)
+        let offered = RingEditor.offeredInSlot
+        check(offered.contains(ActionCatalog.macro) && !offered.contains { [ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.ring].contains($0) },
+              "ring: a slot's picker lists Run a macro and none of gesture, press or ring (\(offered.count) choices)")
+        check(offered.allSatisfy { id in ActionCatalog.entry(id)?.spec.map { ActionsRingSpec.allowedInSlot($0.kind) } ?? true },
+              "ring: every fixed action a slot's picker lists is one a slot may hold")
+        let named = nodes(host)
+        check(named.contains { $0.role == "AXPopUpButton" && $0.label.hasPrefix("Slot 2") && $0.value == ActionCatalog.title(for: ActionCatalog.macro) },
+              "ring: the macro slot's picker shows Run a macro chosen (\(named.filter { $0.role == "AXPopUpButton" && $0.label.hasPrefix("Slot 2") }.map(\.value)))")
+        check(named.contains { $0.role == "AXPopUpButton" && $0.label == "Slot 2, Macro: Sign off" },
+              "ring: the macro slot's picker is named for the macro (\(named.filter { $0.role == "AXPopUpButton" && $0.label.hasPrefix("Slot 2") }.map(\.label)))")
+        check(named.contains { $0.role == "AXPopUpButton" && $0.label == "Macro" && $0.value == "Sign off" },
+              "ring: the slot's macro chooser shows the macro's name (\(named.filter { $0.label == "Macro" }.map(\.value)))")
+        check(store.config.effectiveBinding(for: panel, in: store.scope)?.action.ring?.slots[1] == ActionSpec(.macro, target: macro.id), "ring: the macro slot is stored as a macro")
 
         // A ring of one: its Remove is held back, so it can never be left empty.
         var one = store.config.row(for: panel, in: store.scope); one.ring.slots = [one.ring.slots[0]]

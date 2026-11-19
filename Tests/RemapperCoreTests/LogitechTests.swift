@@ -61,18 +61,18 @@ struct LogitechTests {
 
     @Test("An Actions Ring survives a row round trip and the config file")
     func ringRowRoundTrip() throws {
-        // Empty slots keep their place, and the held or toggled kinds a slot may hold come back as they went in.
+        // Empty slots keep their place, and the held or toggled kinds a slot may hold come back as they went in, and so does a macro.
         let spec = ActionsRingSpec(slots: [
             picked("copy"), picked("paste"), ActionSpec(.none), ActionSpec(.launch, target: "https://example.com"),
             ActionSpec(.effects, mode: .toggle), ActionSpec(.pointerSpeed, mode: .hold, speedFactor: 0.25),
-            ActionSpec(.scrollMode, mode: .toggle), picked("undo"),
+            ActionSpec(.scrollMode, mode: .toggle), ActionSpec(.macro, target: "8d1f00aa-0000-4000-8000-000000000001"),
         ])
         let action = ActionSpec(.ring, ring: spec)
 
         let row = ButtonRow(action: action)
         #expect(row.actionID == ActionCatalog.ring)
         #expect(row.ring.slots.map(\.actionID) == ["copy", "paste", ActionCatalog.disable, ActionCatalog.launch,
-                                                   ActionCatalog.highlighter, ActionCatalog.slowPointer, ActionCatalog.scrollMode, "undo"])
+                                                   ActionCatalog.highlighter, ActionCatalog.slowPointer, ActionCatalog.scrollMode, ActionCatalog.macro])
         #expect(row.makeBinding(trigger: Trigger(.hidBit, 99))?.action == action)
 
         var c = AppConfig(bindings: [])
