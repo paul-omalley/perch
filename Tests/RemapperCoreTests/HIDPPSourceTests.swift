@@ -48,6 +48,20 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
         #expect(!service.contains("swID % 15 + 1"))
     }
 
+    @Test func discoverClaimsBeforeRecordingADevice() throws {
+        // A receiver that shows two HID++ interfaces must have each slot looked after through one of them only, so
+        // discover() claims the slot (HIDPPSlotClaims) before it records the device.
+        let service = try logitechSource("LogitechService.swift")
+        let start = try #require(service.range(of: "private func discover("))
+        let end = try #require(service.range(of: "// MARK: Taking controls over", range: start.upperBound..<service.endIndex))
+        let body = service[start.upperBound..<end.lowerBound]
+        let claim = try #require(body.range(of: "claim("), "discover() does not claim the slot")
+        let record = try #require(body.range(of: "devices[key] = dev"), "discover() no longer records the device as devices[key] = dev")
+        #expect(claim.lowerBound < record.lowerBound, "discover() records the device before it claims the slot")
+        // Removing an interface gives its slots up, so the other interface of the same receiver can take them.
+        #expect(service.contains("slotClaims.release(link:"), "interfaceRemoved does not release the slots")
+    }
+
     @Test func noForbiddenFeatureLiteral() throws {
         let hex = try Regex(#"0[xX]([0-9A-Fa-f]+)"#)
         for name in ["LogitechService.swift", "HIDPPProbe.swift"] {

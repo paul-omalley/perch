@@ -49,8 +49,14 @@ final class LogitechService {
         let label: String
         let isReceiver: Bool
         let productID: Int
-        init(device: IOHIDDevice, label: String, isReceiver: Bool, productID: Int) {
+        /// Numbered in the order the links arrive, never reused, so a slot claim cannot outlive its link.
+        let number: Int
+        /// The receiver this interface belongs to. Nil over Bluetooth: a Bluetooth link is its own device, so it always
+        /// claims its one slot.
+        let identity: HIDPPReceiverIdentity?
+        init(device: IOHIDDevice, label: String, isReceiver: Bool, productID: Int, number: Int, identity: HIDPPReceiverIdentity?) {
             self.device = device; self.label = label; self.isReceiver = isReceiver; self.productID = productID
+            self.number = number; self.identity = identity
         }
 
         /// How to say it on the Devices page.
@@ -97,6 +103,12 @@ final class LogitechService {
     private var links: [Link] = []
     private var devices: [String: Dev] = [:]          // "<link>:<index>"
     private var discoveringKeys: Set<String> = []     // slots being looked at right now
+    /// Which interface looks after each receiver slot. A Bolt receiver can show two HID++ interfaces, and a device
+    /// handled through both would have every control taken over twice and every press reported twice.
+    private var slotClaims = HIDPPSlotClaims()
+    private var linkCount = 0
+    /// Slots already logged as handled through the other interface ("<link number>:<index>"), so it is said once.
+    private var deferredSlots: Set<String> = []
     private var manager: IOHIDManager?
     private var swID: UInt8 = 0
     private var syncReplies: [[UInt8]] = []
@@ -267,7 +279,14 @@ final class LogitechService {
         let name = (IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String) ?? "Logitech"
         let page = prop(kIOHIDPrimaryUsagePageKey)
         guard prop(kIOHIDMaxOutputReportSizeKey) >= 19 else { return }
-        let link = Link(device: device, label: name, isReceiver: page == 0xFF00, productID: prop(kIOHIDProductIDKey))
+        let isReceiver = page == 0xFF00
+        let serial = (IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String).flatMap { $0.isEmpty ? nil : $0 }
+        let identity = isReceiver
+            ? HIDPPReceiverIdentity(locationID: prop(kIOHIDLocationIDKey), productID: prop(kIOHIDProductIDKey), serial: serial)
+            : nil
+        linkCount += 1
+        let link = Link(device: device, label: name, isReceiver: isReceiver, productID: prop(kIOHIDProductIDKey),
+                        number: linkCount, identity: identity)
         links.append(link)
         IOHIDDeviceRegisterInputReportCallback(device, link.buffer, 64, { context, _, sender, _, reportID, report, length in
             guard let context else { return }
@@ -289,7 +308,19 @@ final class LogitechService {
             devices.removeValue(forKey: key)
         }
         log("HID++ interface removed: \(link.label)")
+        // The slots it looked after go to the other interface of the same receiver, if that one is still here.
+        for (receiver, index) in slotClaims.release(link: link.number) {
+            for other in links where other.identity?.isSameReceiver(as: receiver) == true {
+                Task { await self.discover(other, index) }
+            }
+        }
         publishConnections()
+    }
+
+    /// The slot is looked after through another interface of the same receiver.
+    private func heldElsewhere(_ link: Link, _ index: UInt8) -> Bool {
+        guard let identity = link.identity, let owner = slotClaims.owner(identity, index: index) else { return false }
+        return owner != link.number
     }
 
     private func link(for sender: UnsafeMutableRawPointer?) -> Link? {
@@ -513,6 +544,8 @@ final class LogitechService {
         // half-read name ("PRO X2 SUPERSTRI") that matches no model.
         guard !discoveringKeys.contains(key) else { return }
         if devices[key]?.ready == true { return }
+        // The other interface has this slot: nothing is sent to it from here.
+        if heldElsewhere(link, index) { return }
         discoveringKeys.insert(key)
         defer { discoveringKeys.remove(key) }
         let dev = devices[key] ?? Dev(link: link, index: index)
@@ -532,6 +565,15 @@ final class LogitechService {
         // A half-read name is not a device we know: try again on the next look.
         guard name.count >= Int(count) else {
             Log.info("logitech: slot \(index) answered but its name was incomplete (\(name.count) of \(count) characters); will look again")
+            return
+        }
+        // Both interfaces of a receiver may have got this far at once: the first to claim the slot keeps it.
+        // No await between here and recording the device, so nothing can come in between.
+        guard links.contains(where: { $0 === link }) else { return }     // the interface went away while we asked
+        if let identity = link.identity, !slotClaims.claim(identity, index: index, link: link.number) {
+            if deferredSlots.insert("\(link.number):\(index)").inserted {
+                log("slot \(index) is already handled through the other interface (\(link.label))")
+            }
             return
         }
         devices[key] = dev
