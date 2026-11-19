@@ -462,21 +462,59 @@ final class Engine {
     private var gestureLastMotion: TimeInterval = 0
     private static let gestureRepeatPause: TimeInterval = 0.25
 
+    /// A mouse gesture without the trail reads its movement continuously: a swipe runs the moment it is long enough and keeps
+    /// running at a steady pace while the movement goes on. Nil for a ball gesture, and for a mouse gesture with the trail
+    /// (that one keeps the recogniser and runs on release).
+    private var gestureStepper: GestureStepper?
+    /// When the gesture button went down, so a mouse gesture can drop the click's own shift (the settle window).
+    private var gestureBegan: TimeInterval = 0
+    /// The device whose button is held: its haptic tick plays there, the same device rule the Actions Ring uses.
+    private var gestureDevice: DeviceKind?
+
     private func beginGesture(_ trigger: Trigger, _ spec: GestureSpec) {
         guard gesture == nil else { return }
         gesture = (trigger, spec)
         gestureFired = false
         gestureLastDirection = nil
+        let pressed = now
+        gestureBegan = pressed
+        gestureDevice = activeDevice
         recognizer = GestureRecognizer(threshold: spec.threshold)
         feedback = spec.showFeedback ? GestureFeedback(at: NSEvent.mouseLocation) : nil
+        if spec.style == .mouse && !spec.showFeedback {
+            var stepper = GestureStepper(threshold: spec.threshold)
+            stepper.begin(at: pressed)
+            gestureStepper = stepper
+        } else {
+            gestureStepper = nil
+        }
         refreshPointerFreeze()
-        Log.info("gesture started (threshold \(Int(spec.threshold)), \(spec.showFeedback ? "on release" : "immediate"))")
+        if spec.style == .mouse {
+            Log.info("gesture started (mouse, threshold \(Int(spec.threshold)), \(spec.showFeedback ? "on release" : "continuous"))")
+        } else {
+            Log.info("gesture started (threshold \(Int(spec.threshold)), \(spec.showFeedback ? "on release" : "immediate"))")
+        }
     }
 
     private func gestureMoved(dx: Double, dy: Double) {
         guard let g = gesture else { return }
-        feedback?.addMovement(dx: dx, dy: dy)
         let t = now
+        if var stepper = gestureStepper {
+            // The stepper drops the click's shift itself. A direction back means a swipe is due: run it, and tick once.
+            let direction = stepper.move(dx: dx, dy: dy, at: t)
+            gestureStepper = stepper
+            guard let d = direction else { return }
+            let action = g.spec.action(for: d)
+            Log.info("gesture swipe \(d.rawValue) -> \(action?.kind.rawValue ?? "none") (continuous)")
+            if let action {
+                fire(action)
+                gestureTick()
+            }
+            return
+        }
+        // A mouse gesture that keeps the trail still ignores the click's own shift: it is not part of the trail or the swipe.
+        if g.spec.style == .mouse, t - gestureBegan < GestureStepper.defaultSettle { return }
+        feedback?.addMovement(dx: dx, dy: dy)
         if t - gestureLastMotion > Engine.gestureRepeatPause { gestureLastDirection = nil }
         gestureLastMotion = t
         guard recognizer.move(dx: dx, dy: dy) else { return }
@@ -497,8 +535,32 @@ final class Engine {
         }
     }
 
+    /// One hover tick for a swipe that ran. It goes through exactly what the Actions Ring's tick does: the app's haptics gate
+    /// (the mouse can, it does not say its haptics are off, the Devices page has them on) and the ring's play call, on the device
+    /// whose button is held. A mouse without haptics, or with them off, gets nothing at all.
+    private func gestureTick() {
+        guard deviceHasHaptics?(gestureDevice) ?? false else { return }
+        onRingTick?(gestureDevice, ActionsRingHaptics.hoverWaveform)
+    }
+
     private func endGesture(_ trigger: Trigger) {
         guard let g = gesture, g.trigger == trigger else { return }
+        if let stepper = gestureStepper {
+            // Continuous: whatever fired has already run. Letting go with nothing fired and the pointer barely moved is a tap.
+            gesture = nil
+            gestureStepper = nil
+            refreshPointerFreeze()
+            if stepper.hasFired {
+                Log.info("gesture ended: no swipe (already ran)")
+            } else if stepper.isTap(at: now) {
+                let action = g.spec.tapAction
+                Log.info("gesture ended: tap \(action?.kind.rawValue ?? "none")")
+                if let action { fire(action) }
+            } else {
+                Log.info("gesture ended: no swipe")
+            }
+            return
+        }
         let outcome = recognizer.outcome(for: g.spec)
         gesture = nil
         refreshPointerFreeze()
@@ -1452,6 +1514,7 @@ final class Engine {
         cancelPresses()
         closeRing("reset")
         gesture = nil
+        gestureStepper = nil
         feedback?.finish(labelLinger: 0)
         feedback = nil
         if let s = session {
