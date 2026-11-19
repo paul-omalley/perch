@@ -26,6 +26,12 @@ struct MaterialSlider: View {
     var size: MaterialSliderSize = .extraSmall
     /// For pictures only (see `MaterialForcedState`): `.press` draws it being held, with the value label.
     var forcedState: MaterialForcedState?
+    /// Told when a drag starts (true) and ends (false), for a value that is sent once when the slider is let go (a keyboard's setting). Keyboard steps and
+    /// VoiceOver's increments change the value without it. Added by Task 15a (additive: nil does nothing).
+    var editingChanged: ((Bool) -> Void)?
+
+    /// The same slider, told when a drag starts and ends.
+    func onEditingChanged(_ change: @escaping (Bool) -> Void) -> Self { var copy = self; copy.editingChanged = change; return copy }
 
     init(value: Binding<Double>, in range: ClosedRange<Double>, step: Double? = nil, label: String,
          valueLabel: @escaping (Double) -> String = { String(format: "%g", $0) }, size: MaterialSliderSize = .extraSmall,
@@ -52,10 +58,10 @@ struct MaterialSlider: View {
                 .gesture(DragGesture(minimumDistance: 0, coordinateSpace: .local)
                     .onChanged { drag in
                         guard enabled else { return }
-                        dragging = true
+                        if !dragging { dragging = true; editingChanged?(true) }
                         set(atX: drag.location.x, width: geo.size.width)
                     }
-                    .onEnded { _ in dragging = false })
+                    .onEnded { _ in if dragging { dragging = false; editingChanged?(false) } })
         }
         .frame(height: hit)
         .onHover { hovering = $0 && enabled }

@@ -173,7 +173,15 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     private var menuSaveChannels: Set<UInt8> = []
     private var menuSaveWork: DispatchWorkItem?
 
-    init(kind: DeviceKind, vendorID: Int, productID: Int, definition: VIADefinition, transport: VIATransport, vial: VialBoardInfo? = nil) {
+    /// A board made for the pictures and the accessibility check (`KeyboardPictures`), on a pretend keyboard: it writes nothing outside itself (no history
+    /// snapshot, no safety copy, no remembered layout, no saved preference), and `pictureKeychron` / `pictureOSLayers` stand in for the photo variables.
+    let isPicture: Bool
+    var pictureKeychron = false
+    var pictureOSLayers = false
+    private var pictureFlags: [String: Bool] = [:]
+
+    init(kind: DeviceKind, vendorID: Int, productID: Int, definition: VIADefinition, transport: VIATransport, vial: VialBoardInfo? = nil, isPicture: Bool = false) {
+        self.isPicture = isPicture
         self.kind = kind; self.vendorID = vendorID; self.productID = productID
         self.definition = definition; self.transport = transport
         self.work = DispatchQueue(label: "perch.via.board.\(kind.rawValue)", qos: .userInitiated)
@@ -238,7 +246,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
             DispatchQueue.main.async {
                 if let vialReads { self.applyVialConnectExtras(vialReads) }
                 self.protocolVersion = version; self.keymap = map; self.layoutOptions = options; self.encoderCodes = knobs
-                Self.remember(options, for: self.kind)
+                if !self.isPicture { Self.remember(options, for: self.kind) }
                 self.macroCount = macros; self.macroBufferSize = macroSize
                 if let macroData { self.macroBytes = macroData; self.macros = VIAMacros.decode(macroData, count: macros) }
                 self.loading = false; self.progress = 1
@@ -515,7 +523,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
                   case .flag(let on) = VialSettingsModel.value(of: field, raw: raw) else { continue }
             options[option] = on ? 1 : 0
         }
-        if options != layoutOptions { layoutOptions = options; Self.remember(options, for: kind) }
+        if options != layoutOptions { layoutOptions = options; if !isPicture { Self.remember(options, for: kind) } }
     }
 
     /// Change one setting the person asked to change: read the setting fresh (a bit shares its setting with others), change only this field, write it,
@@ -949,7 +957,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// Ask a Keychron board which extras it has, and read each one it has. A board that is not Keychron is never asked.
     func loadKeychron() {
         // PERCH_FAKE_KEYCHRON fills in sample values so the page can be photographed without a Keychron plugged in.
-        if ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON"] != nil, vendorID != Keychron.vendorID {
+        if ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON"] != nil || pictureKeychron, vendorID != Keychron.vendorID {
             keychron = KeychronSettings(firmware: "v1.0.2 (sample)", features: [.bluetooth, .receiver24G, .dynamicDebounce, .snapClick], misc: [.debounce, .snapClick, .wirelessLowPower],
                                         debounce: Keychron.Debounce(type: .symmetricEagerPerKey, milliseconds: 20),
                                         snapClicks: [Keychron.SnapClick(type: .regular, first: 0x04, second: 0x07), Keychron.SnapClick(type: .off, first: 0, second: 0)],
@@ -989,7 +997,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     @Published private(set) var liveDefaultLayer: Int?
     private var osTimer: Timer?
     /// PERCH_FAKE_KEYCHRON_OS makes any four-layer board act like a Keychron (live layer 2, Windows) so the page can be tried without one.
-    private var fakeOS: Bool { ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON_OS"] != nil }
+    private var fakeOS: Bool { ProcessInfo.processInfo.environment["PERCH_FAKE_KEYCHRON_OS"] != nil || pictureOSLayers }
 
     /// True for a Keychron with the four layers (Mac, Mac Fn, Windows, Windows Fn).
     /// A Keychron whose firmware does not answer the default-layer question (the Q13 Pro as shipped does not) still has the two sets of layers, so the
@@ -1037,8 +1045,8 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     private var mirrorKey: String { "perch.keyboardMirrorOSLayers.\(kind.rawValue)" }
     /// When on, a change to a key on one system's layer is also made on the other's (0 with 2, 1 with 3).
     var mirrorsOSLayers: Bool {
-        get { UserDefaults.standard.bool(forKey: mirrorKey) }
-        set { objectWillChange.send(); UserDefaults.standard.set(newValue, forKey: mirrorKey) }
+        get { isPicture ? pictureFlags[mirrorKey] ?? false : UserDefaults.standard.bool(forKey: mirrorKey) }
+        set { objectWillChange.send(); if isPicture { pictureFlags[mirrorKey] = newValue } else { UserDefaults.standard.set(newValue, forKey: mirrorKey) } }
     }
 
     private var macModifiers: [Int: UInt16] {
@@ -1194,10 +1202,10 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// When on, Perch turns the swap off whenever the switch turns it on, so the keys are the same at both switch positions
     /// (Command where the Windows key is). Perch has to be running to do it.
     var keepsLayoutOnMac: Bool {
-        get { UserDefaults.standard.bool(forKey: keepKey) }
+        get { isPicture ? pictureFlags[keepKey] ?? false : UserDefaults.standard.bool(forKey: keepKey) }
         set {
             objectWillChange.send()
-            UserDefaults.standard.set(newValue, forKey: keepKey)
+            if isPicture { pictureFlags[keepKey] = newValue } else { UserDefaults.standard.set(newValue, forKey: keepKey) }
             if newValue { swapSeen(menuValues[Self.swapName]) }
         }
     }
@@ -1371,6 +1379,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     func ensureBackup() {
         guard !backedUp, keymap != nil else { return }
         backedUp = true
+        guard !isPicture else { return }
         backupURL = MainActor.assumeIsolated { ConfigHistory.shared.recordKeyboard(self, reason: .beforeChange) }
     }
 
@@ -1394,7 +1403,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
 
     /// A first snapshot once the keyboard's settings have been read, so there is always a "before".
     func scheduleConnectSnapshot() {
-        guard !connectSnapshotTaken else { return }
+        guard !connectSnapshotTaken, !isPicture else { return }
         connectSnapshotTaken = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
             guard let self else { return }
@@ -1407,6 +1416,7 @@ final class KeyboardBoard: ObservableObject, Identifiable {
     /// Something changed: take a snapshot of the result a little after the last change.
     func noteChanged() {
         afterChangeWork?.cancel()
+        guard !isPicture else { return }
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             MainActor.assumeIsolated { _ = ConfigHistory.shared.recordKeyboard(self, reason: .afterChange) }
