@@ -113,8 +113,8 @@ struct IntegerSettingRow: View {
 
     /// Return, or focus leaving the field: the typed number, clamped to the range, is sent and shown. Nothing typed puts back the value there was.
     private func commitTyped() {
-        guard let n = Int(typed.filter(\.isNumber)) else { typed = "\(Int(draft.rounded()))"; return }
-        let value = min(max(n, range.lowerBound), range.upperBound)
+        // Read as every typed number in the app is (`TypedNumber.read`: "1.5" is 1, a minus only where the range has negatives).
+        guard let value = TypedNumber.read(typed, range: range) else { typed = "\(Int(draft.rounded()))"; return }
         draft = Double(value); typed = "\(value)"
         send(value)
     }

@@ -263,7 +263,7 @@ enum AutomationAccessibilityCheck {
     private static func backup(check: Check) {
         let (window, host, _) = fixture(.backup, height: 2600)
         defer { window.contentView = nil; window.close() }
-        var all = nodes(host)
+        let all = nodes(host)
         let buttons = ["Change the backup folder…", "Show the backup folder", "Change the passphrase…", "Forget the passphrase", "Back up now", "Restore from file…",
                        "Decrease backups kept", "Increase backups kept", "Edit the connection…", "Sync now", "Disconnect…",
                        "See changes for QK Alice Duo", "Apply to keyboard: QK Alice Duo", "Keep keyboard as it is: QK Alice Duo"]
@@ -273,12 +273,12 @@ enum AutomationAccessibilityCheck {
         for n in ["Include keyboard macros in Perch backups, sealed with a passphrase", "Back up automatically once a day", "Sync this Mac"] {
             check(all.contains { $0.label == n && isSwitch($0) }, "backup: \(n) is a named switch")
         }
-        check(all.contains { $0.label == "Backups kept" && $0.role == "AXTextField" && $0.value == "14" }, "backup: the number of backups kept is a named field that says 14")
+        check(all.contains { $0.label == "Keep the latest automatic backups" && $0.role == "AXTextField" && $0.value == "14" }, "backup: the number of backups kept is a field named with its visible words, Keep the latest automatic backups, that says 14")
         check(says(all, "Synced 2 minutes ago") && says(all, "Up to date"), "backup: the summary says where sync stands")
         check(all.contains { $0.role == "AXButton" && $0.label == "What is backed up and synced" }, "backup: What is backed up is a named disclosure")
         labelsHoldVisibleWords(all, what: "backup", minimum: 15, check: check)
         let seen = cycle(window, host, check: check, what: "backup")
-        tabStops(seen, names: buttons + restores.prefix(2) + ["Include keyboard macros in Perch backups, sealed with a passphrase", "Backups kept", "Sync this Mac", "What is backed up and synced"],
+        tabStops(seen, names: buttons + restores.prefix(2) + ["Include keyboard macros in Perch backups, sealed with a passphrase", "Keep the latest automatic backups", "Sync this Mac", "What is backed up and synced"],
                  what: "backup", check: check)
         // Back up now goes to the service once, with the saved passphrase.
         tab(until: { $0 == "Back up now" }, window, host)
@@ -379,10 +379,25 @@ enum AutomationAccessibilityCheck {
         space(window); settle(host, 8)
         check(AutomationPictures.recorded.last == "backup.savePassphrase 11" && focused(host) == "Change the passphrase…", "backup passphrase: Save in Keychain saves it and puts focus back on Change… (\(focused(host)))")
         tab(until: { $0 == "Forget the passphrase" }, window, host)
+        // Before Forget the passphrase is saved: no field to type one, and focus is on Forget (final review: the step must be able to fail).
+        let before = nodes(host)
+        check(AutomationPictures.backup?.hasSavedPassphrase == true && focused(host) == "Forget the passphrase" && !before.contains { $0.role == "AXTextField" && $0.label == "Passphrase to seal macros" },
+              "backup passphrase: before Forget it is saved, there is no Passphrase to seal macros field, and focus is on Forget (\(focused(host)))")
         space(window); settle(host, 8)
-        // The demo's Forget clears the saved passphrase, as the real one does, so the item swaps to the field for a new one.
+        // The demo's Forget clears the saved passphrase, as the real one does, so the item swaps to the field for a new one: focus follows into it.
         let forget = fieldFocus("Passphrase to seal macros", window: window, host: host)
-        check(AutomationPictures.recorded.last == "backup.forgetPassphrase" && forget.ok, "backup passphrase: after Forget, focus is in the Passphrase to seal macros field that appears (\(forget.what))")
+        check(AutomationPictures.recorded.last == "backup.forgetPassphrase" && AutomationPictures.backup?.hasSavedPassphrase == false && forget.ok,
+              "backup passphrase: Forget clears the saved flag and focus is in the Passphrase to seal macros field that appears (\(forget.what))")
+        // Focus goes into the field only because Forget asked for it: the field coming back later (macros off, then on, the switch in focus) leaves focus
+        // where it is. A field that always took focus as it appeared would pass the step above and fail this one.
+        tab(until: { $0 == "Include keyboard macros in Perch backups, sealed with a passphrase" }, window, host)
+        let switchName = focused(host)
+        AutomationPictures.backup?.includeMacros = false; settle(host, 8)
+        AutomationPictures.backup?.includeMacros = true; settle(host, 12, 0.1)
+        let again = fieldFocus("Passphrase to seal macros", window: window, host: host)
+        check(switchName == "Include keyboard macros in Perch backups, sealed with a passphrase" && !again.ok && focused(host) == switchName
+              && nodes(host).contains { $0.role == "AXTextField" && $0.label == "Passphrase to seal macros" },
+              "backup passphrase: the field coming back (macros off and on) does not take focus from the switch (\(focused(host)); \(again.what))")
     }
 
     /// The other states: nothing set up, a failure, conflicts (the sheet opens by itself, as before).
@@ -453,30 +468,30 @@ enum AutomationAccessibilityCheck {
     private static func backupNumber(check: Check) {
         let (window, host, _) = fixture(.backup, height: 2600)
         defer { window.contentView = nil; window.close() }
-        guard let ed = type("", into: "Backups kept", window: window, host: host) else { check(false, "typed number: the Backups kept field can be focused"); return }
+        guard let ed = type("", into: "Keep the latest automatic backups", window: window, host: host) else { check(false, "typed number: the Backups kept field can be focused"); return }
         check(ed.string == "" && recorded("backup.keep") == 0, "typed number: deleting every digit leaves the field empty and hands nothing on (\"\(ed.string)\")")
         for ch in ["3", "0"] { ed.insertText(ch, replacementRange: NSRange(location: NSNotFound, length: 0)); settle(host, 2) }
         check(ed.string == "30" && recorded("backup.keep") == 0, "typed number: 3 then 0 typed one at a time read 30 and nothing is handed on yet (\"\(ed.string)\")")
         enter(window); settle(host, 3)
         check(AutomationPictures.recorded == ["backup.keep 30"], "typed number: Return hands on 30 once (\(AutomationPictures.recorded))")
-        guard let ed2 = type("0", into: "Backups kept", window: window, host: host) else { return }
+        guard let ed2 = type("0", into: "Keep the latest automatic backups", window: window, host: host) else { return }
         check(ed2.string == "0", "typed number: 0, below the least, stays 0 while it is typed (\"\(ed2.string)\")")
         enter(window); settle(host, 3)
         check(AutomationPictures.recorded == ["backup.keep 30", "backup.keep 1"], "typed number: Return clamps it to the least, 1 (\(AutomationPictures.recorded))")
-        guard type("999", into: "Backups kept", window: window, host: host) != nil else { return }
+        guard type("999", into: "Keep the latest automatic backups", window: window, host: host) != nil else { return }
         window.makeFirstResponder(nil); settle(host, 4)
         check(AutomationPictures.recorded == ["backup.keep 30", "backup.keep 1", "backup.keep 365"], "typed number: 999 then leaving the field hands on 365, the most (\(AutomationPictures.recorded))")
-        guard type("12", into: "Backups kept", window: window, host: host) != nil else { return }
+        guard type("12", into: "Keep the latest automatic backups", window: window, host: host) != nil else { return }
         escape(window); window.makeFirstResponder(nil); settle(host, 4)
         check(AutomationPictures.recorded.count == 4 && AutomationPictures.recorded.last == "backup.keep 12", "typed number: leaving the field also commits (\(AutomationPictures.recorded))")
         // Review fix I4: a click on a button does not take focus on macOS, so a number typed and not yet committed must be committed by the action itself.
-        guard type("42", into: "Backups kept", window: window, host: host) != nil, let backUp = button(nodes(host), "Back up now") else { check(false, "typed number: Back up now can be pressed"); return }
+        guard type("42", into: "Keep the latest automatic backups", window: window, host: host) != nil, let backUp = button(nodes(host), "Back up now") else { check(false, "typed number: Back up now can be pressed"); return }
         _ = MaterialAccessibilityCheck.performPress(backUp); settle(host, 6)
         // In this order: 42 is handed on BEFORE the backup runs (Task 17: the order assertion the review found missing; `contains` passed either way).
         check(AutomationPictures.recorded.suffix(2) == ["backup.keep 42", "backup.now saved"],
               "typed number: a click on Back up now with 42 typed (no Return) commits 42 first, then backs up (\(AutomationPictures.recorded.suffix(2)))")
         // Review fixes 2: the plus beside the field steps from what is typed, not from the value before it.
-        if type("40", into: "Backups kept", window: window, host: host) != nil, let plus = button(nodes(host), "Increase backups kept") {
+        if type("40", into: "Keep the latest automatic backups", window: window, host: host) != nil, let plus = button(nodes(host), "Increase backups kept") {
             _ = MaterialAccessibilityCheck.performPress(plus); settle(host, 6)
             check(AutomationPictures.recorded.last == "backup.keep 41", "typed number: 40 typed (no Return), then a click on Increase, asks for 41 (\(AutomationPictures.recorded.suffix(2)))")
         } else { check(false, "typed number: the plus beside Backups kept can be pressed") }
@@ -744,11 +759,18 @@ enum AutomationAccessibilityCheck {
         do {
             let (window, host, store) = fixture(.macros, height: 3000)
             defer { window.contentView = nil; window.close() }
+            // The macro after Sign-off gets a wait as its step 2 too, so a stray "step 2 is a 66 ms wait" has somewhere to land (final review: the step
+            // must be able to fail; the demo's other macros have no wait).
+            store.config.macroList[1].steps[1] = .wait(500); settle(host, 4)
             let others = Array(store.config.macroList.dropFirst())
+            func waits(_ list: [PerchMacro]) -> [Int] { list.flatMap(\.steps).compactMap { if case .wait(let ms) = $0.content { return ms }; return nil } }
             if type("66", into: "Step 2, wait in ms", window: window, host: host) != nil, let delete = button(nodes(host), "Delete Sign-off") {
                 _ = MaterialAccessibilityCheck.performPress(delete); settle(host, 8)
                 window.makeFirstResponder(nil); settle(host, 4)
-                check(store.config.macroList == others, "step edits: 66 typed, then a click on Delete Sign-off, leaves the other macros exactly as they were")
+                let now = store.config.macroList
+                check(now.map(\.id) == others.map(\.id) && zip(now, others).allSatisfy { $0 == $1 },
+                      "step edits: 66 typed, then a click on Delete Sign-off, leaves the other macros exactly as they were (\(now.map { "\($0.name): \($0.steps.map { "\($0.content)" })" }))")
+                check(!waits(now).contains(66) && waits(now) == waits(others), "step edits: the 66 typed into the deleted macro landed nowhere else (waits now \(waits(now)), before \(waits(others)))")
             } else { check(false, "step edits: the wait can be typed and Delete clicked") }
         }
         // Task 17 (15b review): a wait typed and not committed, then the step's type changed with its menu (a click, which does not take focus), must not
@@ -925,7 +947,7 @@ enum AutomationAccessibilityCheck {
         do {
             let (window, host, _) = fixture(.backup, height: 2600)
             defer { window.contentView = nil; window.close() }
-            for n in ["Back up now", "See changes for QK Alice Duo", "Increase backups kept", "Backups kept", "What is backed up and synced"] { ringDrawn(n, in: window, host: host, what: "backup", check: check) }
+            for n in ["Back up now", "See changes for QK Alice Duo", "Increase backups kept", "Keep the latest automatic backups", "What is backed up and synced"] { ringDrawn(n, in: window, host: host, what: "backup", check: check) }
         }
         do {
             let (window, host, _) = fixture(.perchSettings, height: 2800)

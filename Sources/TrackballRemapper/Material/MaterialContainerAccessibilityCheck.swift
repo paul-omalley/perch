@@ -151,7 +151,7 @@ enum MaterialContainerAccessibilityCheck {
 
     private static func treeChecks(check: (Bool, String) -> Void) {
         let c = Counts()
-        NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXManualAccessibility"))
+        MaterialAccessibilityCheck.setAppAttribute("AXManualAccessibility")
         let host = NSHostingView(rootView: Root(c: c).perchWindowRoot(scheme: scheme))
         host.frame = NSRect(x: 0, y: 0, width: 800, height: 1500)
         let window = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 800, height: 1500), styleMask: [.borderless], backing: .buffered, defer: false)
@@ -426,7 +426,7 @@ enum MaterialContainerAccessibilityCheck {
         MaterialAccessibilityCheck.say("menu (the list in its own window, kept off screen; real key events):")
         let c = Counts()
         let (window, host) = keyWindow(MenuPage(c: c), width: 300, height: 200)
-        NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXManualAccessibility"))
+        MaterialAccessibilityCheck.setAppAttribute("AXManualAccessibility")
         window.selectNextKeyView(nil); settle(host, 2)
         func anchorNode() -> Node? { tree(host).first { $0.label == "Speed" } }
         // Type to select on the closed button.

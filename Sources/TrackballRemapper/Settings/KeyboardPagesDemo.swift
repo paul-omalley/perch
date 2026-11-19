@@ -12,8 +12,9 @@ import SwiftUI
 /// config menus, the Windows and macOS switch) with Keychron's extras pretended. Run from the repository, which has both.
 @MainActor
 enum KeyboardPagesDemo {
-    static let velvet = DeviceKind.keyboard(vendorID: 0xE126, productID: 0x00BE)
-    static let alice = DeviceKind.keyboard(vendorID: 0x4F57, productID: 0x4110)
+    // Plain values, read from the scene enum below (which is not on the main actor), so they are not isolated to it.
+    nonisolated static let velvet = DeviceKind.keyboard(vendorID: 0xE126, productID: 0x00BE)
+    nonisolated static let alice = DeviceKind.keyboard(vendorID: 0x4F57, productID: 0x4110)
     /// The pretend keyboards behind the scene on show, so the check can read what was sent to them.
     static var simulators: [DeviceKind: ErgohavenSimulator] = [:]
 

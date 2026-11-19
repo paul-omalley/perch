@@ -59,7 +59,7 @@ While working on one area, run one block:
 | `PERCH_A11Y_ONLY=` | Covers | `PERCH_A11Y_PAGE=` parts |
 |:--|:--|:--|
 | `home` | Home: tiles, attention cards, hub cards and chips, Edit | none |
-| `devices` | the Buttons page, Your devices, a device's Settings page | none |
+| `devices` | the Buttons page, Your devices, a device's Settings page, the mouse set-up sheet | none |
 | `pointer` | Wheel & Scrolling, Pointer Speed, Effects, Trackpad, the haptic grid | none |
 | `system` | Firmware, Health, History | none |
 | `presenting` | Keep Awake, Hide Desktop and Focus Dim, Mirror, Pointer tools, Always On Top, Zoom and Draw, Keystrokes, Workspaces and its sheets, Audio | `awake,desktop,mirror,pointer,pin,zoom,keys,workspaces,sheets,audio,menus,rings,motion` |
@@ -89,7 +89,7 @@ With no `PERCH_A11Y_ONLY` the whole check runs: the component galleries (every c
 A hidden screen that shows every component in every state under the colour theme, palette style, light or dark look, contrast, motion setting and text size the window has now.
 
 - Open it with the environment variable `PERCH_GALLERY=1` (the settings window opens on it), or with **Command-Option-Shift-G** in the settings window. It is in no menu, list or search result.
-- One section per component family: Palette (Vivid and Soft side by side), Text size, Buttons, Switch/checkbox/radio/chips, Slider/stepper/text fields, Lists and progress, Top app bars and search, Navigation rail and drawer, Dialog/snackbar/menu/tooltip/sheet.
+- One section per component family: Palette (Vivid and Soft side by side), Text size, Buttons, Switch/checkbox/radio/chips, Slider/text fields, Lists and progress, Top app bars and search, Navigation rail and drawer, Dialog/snackbar/menu/tooltip/sheet.
 - Each family shows default, hover, focus, pressed and disabled (hover, focus and press are forced, because a picture cannot hold a pointer down), error where Material has an error state (destructive buttons, the checkbox, the text field), and long text (wrapping or truncating). A switch, radio, chip, slider, list item, progress indicator and bar have no error state in Material; the section says so.
 - Code: `MaterialGalleryPage.swift` (the page, the palette and text size comparisons, and the error and long-text extras). It embeds the three per-component galleries made while the components were built (`MaterialButtonGallery`, `MaterialInputGallery`, `MaterialContainerGallery`) rather than repeating them; those still draw on their own under the older flags below.
 
@@ -173,7 +173,7 @@ Home's check: `--material-a11y-check` also has a Home block (`HomeAccessibilityC
 
 ### Device pages
 
-The device pages' check (Task 13 part 1, `DevicesAccessibilityCheck`, `PERCH_A11Y_ONLY=devices`): the Buttons page's control list (a group of buttons named by control, the chosen one selected, ONE Tab stop, Up, Down, Home and End choose, a VoiceOver press chooses), the pins' names, the detail's Action picker; Your devices' cards and the new-mouse card's three buttons (Tab reaches each, Space on Not Now puts it away); a device's Settings page's switches, slider, button group (one stop) and menu, and Space on a switch changing the in-memory setting.
+The device pages' check (Task 13 part 1, `DevicesAccessibilityCheck`, `PERCH_A11Y_ONLY=devices`): the Buttons page's control list (a group of buttons named by control, the chosen one selected, ONE Tab stop, Up, Down, Home and End choose, a VoiceOver press chooses), the pins' names, the detail's Action picker; Your devices' cards and the new-mouse card's three buttons (Tab reaches each, Space on Not Now puts it away); a device's Settings page's switches, slider, button group (one stop) and menu, and Space on a switch changing the in-memory setting; the mouse set-up sheet (in its stand-in): a turn of Tab finds only named stops, "Increase buttons" and "Decrease buttons" are each a stop, and Space on them changes the button count (the name fields follow it).
 
 ### Pointer pages
 
@@ -336,16 +336,18 @@ Not covered by any check here, or known to fall short. Each is a follow-up, not 
 - Laid out whole at 640: Home (`shell-home-light-640-largetext.png`), Keep Awake (`shell-keep-awake-light-640-largetext.png`), the search view (`shell-search-light-640-largetext.png`), the dialog with long text at the largest size (`--material-snapshot-dialogs`: `dialog-long-text-largest-light-820-largetext.png`; its two buttons wrap), and the panel's other pages.
 - The rail's labels ("Shared settings") reach the rail's edges at 640 but are not cut.
 
-**VoiceOver itself** has not been run on any page in this work: every claim about it is from the accessibility tree the check reads. Known from that tree: the Effects page's hold-mode choice is a radio group VoiceOver hears named, but SwiftUI cannot give each member its own radio role, so it does not say "radio button, 1 of 2"; `MaterialStepper` is one Tab stop whose focus the tree shows unnamed (the keyboard pages use a named minus and plus, `KeyboardNumberSteps`, instead; `MouseSetupSheet` and the galleries still use the stepper).
+**VoiceOver itself** has not been run on any page in this work: every claim about it is from the accessibility tree the check reads. Known from that tree: the Effects page's hold-mode choice is a radio group VoiceOver hears named, but SwiftUI cannot give each member its own radio role, so it does not say "radio button, 1 of 2". A number's minus and plus are two named Tab stops (`KeyboardNumberSteps`, on the keyboard pages and the mouse set-up sheet); the old `MaterialStepper`, one Tab stop the tree showed unnamed, was removed in the final review fixes.
 
 **Keyboard and focus:**
-- The keys on a keyboard's picture are not Tab stops (a mouse clicks them, VoiceOver can press them); "Choose a key…" is the keyboard path into the same picker.
+- TRACK: the keys on a keyboard's picture are not Tab stops and nothing else opens the key picker for one of them, so changing a key on the picture is for the mouse and VoiceOver only (as on `main`). "Choose a key" is only the picker sheet's title, not a keyboard path into it. Full Keyboard Access users cannot change a key on the picture yet (the keys the layout leaves off the picture are Tab stops, and Space on one opens the picker).
 - A layout chosen by `ViewThatFits` (the layer rows, the inspector, an actions row) swaps the controls it shows when the window is resized across a breakpoint, and a control that had keyboard focus loses it.
 - A long slider (0 to 255) moves a hundredth per arrow key, not one.
 - The passphrase field takes focus 0.15 seconds after it appears; a Tab within that time can be pulled back.
 - Full Keyboard Access off is not checked (the counts are written for it on).
 
 **Menu bar panel:** no check covers a click in another Perch window while Perch is active (`.outsideClick`): the local monitor calls `previous.makeKey()` before the click is delivered, and the clicked window then takes the keyboard itself if it can become key, so it is benign, but it is untested.
+
+**Not migrated:** TRACK: the mouse lookup's approval sheet (`MouseLookupApproval` in `MouseLookupSheet.swift`, "What the lookup found", opened from the mouse set-up sheet after Look This Up Online) is still a native grouped `Form` with system toggles, inside the Material sheet frame. Moving it to the sheet pattern (Material sections, switches and a selectable photo list, one filled Use These, Escape cancels, focus on appear) needs a seam first: its photos are fetched from the web as the sheet appears, so a picture or a check of it would reach the network. It has no picture and no check block yet.
 
 **Shared components:** a high contrast check of `MaterialButtonGroup`'s selected segment is still to do; the status item's click handler reads `NSApp.currentEvent`, which a VoiceOver or keyboard press on the status item may not have set.
 

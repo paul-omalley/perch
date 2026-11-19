@@ -45,8 +45,12 @@ struct MouseSetupSheet: View {
                         MaterialListBlock { MaterialTextField(text: $name, label: "Name", style: .outlined) }
                         MaterialValueItem(title: "Made by", value: maker.isEmpty ? "Unknown" : maker)
                         MaterialValueItem(title: "USB ID", value: String(format: "%04X:%04X", vendor, product))
+                        // The count and a named minus and plus (each its own Tab stop, as on the keyboard pages), not one stepper stop the tree shows unnamed.
                         MaterialListItem(headline: "Buttons", leading: { EmptyView() }, trailing: {
-                            MaterialStepper(value: $buttons, in: 2...16, label: "Buttons", valueLabel: { "\($0)" })
+                            HStack(spacing: 8) {
+                                Text("\(buttons)").monospacedDigit().foregroundStyle(.material(.onSurface))
+                                KeyboardNumberSteps(label: "buttons", value: buttons, range: 2...16) { buttons = $0 }
+                            }
                         })
                     }
                     .onChange(of: buttons) { _, n in

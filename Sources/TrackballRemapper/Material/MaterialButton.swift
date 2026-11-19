@@ -303,7 +303,7 @@ private struct MaterialKeyboardActivation: ViewModifier {
 extension View {
     /// Makes a custom control reachable and usable from the keyboard: it takes focus, and Space or Return activates it. The drawing
     /// of the focus ring is the control's own (the chrome draws it), so the system's is turned off.
-    /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (the stepper's two buttons).
+    /// `isFocusable` is false for a control that is part of a larger one with its own single Tab stop (a roving group's members other than the current stop).
     func materialKeyboardActivation(action: @escaping () -> Void, isFocusable: Bool = true, activatesOnReturn: Bool = true,
                                     focus: FocusState<Bool>.Binding? = nil) -> some View {
         modifier(MaterialKeyboardActivation(action: action, isFocusable: isFocusable, activatesOnReturn: activatesOnReturn, external: focus))

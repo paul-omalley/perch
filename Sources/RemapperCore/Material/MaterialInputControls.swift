@@ -1,8 +1,8 @@
 import CoreGraphics
 import Foundation
 
-// The Material 3 Expressive slider, text field, stepper and list as numbers and rules. The drawing is in
-// Sources/TrackballRemapper/Material/ (MaterialSlider, MaterialTextField, MaterialStepper, MaterialListItem).
+// The Material 3 Expressive slider, text field and list as numbers and rules. The drawing is in
+// Sources/TrackballRemapper/Material/ (MaterialSlider, MaterialTextField, MaterialListItem).
 //
 // Sources (read 2026-11-18):
 //   - Material Web design tokens, github.com/material-components/material-web (main c6e9a66), tokens/versions/latest/sass:
@@ -13,8 +13,7 @@ import Foundation
 //     including error, label 16 shrinking to 12, supporting text 12, icon 24, the disabled opacities), _md-comp-list.scss (item heights
 //     56, 72, 88; leading and trailing space 16; between space 12; top and bottom space 10; icon 24; segmented gap 2; the expressive
 //     corners extra small and large; every colour by state).
-//   - The stepper is not a Material component. It is Perch's own, built from two icon buttons (Material icon button tokens, see
-//     MaterialButton.swift), to replace the system stepper.
+//   - Material has no stepper. A number's minus and plus are two named icon buttons, each its own Tab stop (`KeyboardNumberSteps`).
 //
 // Rules that are Perch's own, because neither source gives one for a Mac keyboard (recorded in the task report):
 //   - Slider keys: Left and Down step down, Right and Up step up, by the step (or 1 percent of the range when the slider has no step);
@@ -222,34 +221,6 @@ public enum MaterialSliderLogic {
         let usable = width - handleWidth
         guard usable > 0, x.isFinite else { return 0 }
         return Double(min(max((x - handleWidth / 2) / usable, 0), 1))
-    }
-}
-
-// MARK: - Stepper
-
-/// The arithmetic of a stepper (a pair of buttons, plus and minus, that move a value by a step within a range).
-public enum MaterialStepperLogic {
-    /// The value clamped to the range and snapped to the step.
-    public static func clamped(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
-        MaterialSliderLogic.snapped(value, in: range, step: step)
-    }
-
-    /// One step up. Always moves up unless it is already at the top.
-    public static func incremented(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
-        MaterialSliderLogic.neighbour(of: clamped(value, in: range, step: step), up: true, in: range, step: step)
-    }
-
-    /// One step down. Always moves down unless it is already at the bottom.
-    public static func decremented(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Double {
-        MaterialSliderLogic.neighbour(of: clamped(value, in: range, step: step), up: false, in: range, step: step)
-    }
-
-    public static func canIncrement(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Bool {
-        incremented(value, in: range, step: step) > clamped(value, in: range, step: step)
-    }
-
-    public static func canDecrement(_ value: Double, in range: ClosedRange<Double>, step: Double) -> Bool {
-        decremented(value, in: range, step: step) < clamped(value, in: range, step: step)
     }
 }
 

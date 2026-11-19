@@ -110,6 +110,8 @@ final class MenuBarPanelController {
         guard !isOpen, let where_ = anchor() else { return }
         isOpen = true
         lastClose = nil
+        // The panel opens without activating Perch, so read the accent colour again: "System accent" must not show a stale one.
+        MaterialTheme.shared.accentMayHaveChanged()
         host.update(MenuPanelModel.make(readState()))
         host.reset()
         host.maxHeight = maxHeight(where_)

@@ -27,7 +27,8 @@ final class MaterialTheme: ObservableObject {
     /// The theme every window shares.
     static let shared = MaterialTheme()
 
-    @Published var scheme: MaterialScheme
+    /// Only the theme works it out (from the inputs below); views read it from the environment.
+    @Published private(set) var scheme: MaterialScheme
 
     private var seed: ColourSeed
     private var systemAccent: DesignColour?
@@ -35,7 +36,8 @@ final class MaterialTheme: ObservableObject {
     private var increaseContrast: Bool
     private var style: PaletteStyle
     private var cancellables = Set<AnyCancellable>()
-    private var distributedObservers: [NSObjectProtocol] = []
+    /// Hears the accent change other processes announce (see `init`).
+    private var accentRelay: AccentRelay?
 
     init(seedStore: ColourSeedStore? = nil, styleStore: PaletteStyleStore? = nil) {
         let seedStore = seedStore ?? ColourSeedStore.shared
@@ -75,18 +77,22 @@ final class MaterialTheme: ObservableObject {
             }
         }.store(in: &cancellables)
 
-        // Changing the accent colour in System Settings is announced to other processes, and is the one reliable signal for it.
-        let center = DistributedNotificationCenter.default()
-        distributedObservers.append(center.addObserver(forName: Notification.Name("AppleColorPreferencesChangedNotification"), object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.accentMayHaveChanged() }
-        })
+        // Changing the accent colour in System Settings is announced to other processes, and is the one reliable signal for it. It is delivered at once
+        // even while Perch is not the active app (a menu bar app is inactive most of the time; the default holds the notification until Perch is
+        // activated, so the menu bar panel, which opens without activating Perch, drew the old accent). The block form of `addObserver` has no
+        // suspension behaviour, so a small object takes it.
+        let relay = AccentRelay { [weak self] in self?.accentMayHaveChanged() }
+        DistributedNotificationCenter.default().addObserver(relay, selector: #selector(AccentRelay.changed(_:)), name: Notification.Name("AppleColorPreferencesChangedNotification"),
+                                                            object: nil, suspensionBehavior: .deliverImmediately)
+        accentRelay = relay
     }
 
     deinit {
-        for observer in distributedObservers { DistributedNotificationCenter.default().removeObserver(observer) }
+        if let accentRelay { DistributedNotificationCenter.default().removeObserver(accentRelay) }
     }
 
-    private func accentMayHaveChanged() {
+    /// Reads the Mac's accent colour again (the menu bar panel calls this as it opens, so "System accent" is never stale there).
+    func accentMayHaveChanged() {
         systemAccent = Self.currentAccent(in: NSApplication.shared.effectiveAppearance)
         refresh()
     }
@@ -109,6 +115,14 @@ final class MaterialTheme: ObservableObject {
         }
         return result
     }
+}
+
+/// The target of the distributed accent notification (`addObserver(_:selector:name:object:suspensionBehavior:)` needs an Objective-C object). It is
+/// delivered on the main thread, where the theme registered it.
+private final class AccentRelay: NSObject {
+    private let fire: @MainActor () -> Void
+    init(_ fire: @escaping @MainActor () -> Void) { self.fire = fire }
+    @objc func changed(_ note: Notification) { MainActor.assumeIsolated { fire() } }
 }
 
 // MARK: - Reading the scheme from views

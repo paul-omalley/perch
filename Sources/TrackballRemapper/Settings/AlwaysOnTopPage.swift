@@ -43,7 +43,8 @@ struct AlwaysOnTopPage: View {
                     })
                 }
                 if pins.count > 1 {
-                    MaterialButtonItem(headline: "Unpin all") {
+                    // The row says how many; only its button says "Unpin all" (it was said twice).
+                    MaterialButtonItem(headline: "All \(pins.count) pinned windows") {
                         MaterialButton(title: "Unpin all", style: .tonal, size: .small) { PresentingPictures.perform("pin.unpinAll") { service.unpinAll() } }
                     }
                 }

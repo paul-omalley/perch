@@ -71,7 +71,7 @@ struct MaterialGalleryContent: View {
             case .typography: return "Text size"
             case .buttons: return "Buttons, button groups, icon buttons and the FAB"
             case .selection: return "Switch, checkbox, radio and chips"
-            case .fields: return "Slider, stepper and text fields"
+            case .fields: return "Slider and text fields"
             case .lists: return "Lists and progress"
             case .bars: return "Top app bars and search"
             case .navigation: return "Navigation rail and drawer"
@@ -86,7 +86,7 @@ struct MaterialGalleryContent: View {
             case .typography: return "Perch's text styles at the default size, the largest size laid out and the largest requested, and the components at the largest size."
             case .buttons: return "default, hover, focus, pressed and disabled; error is the destructive style; long titles wrap."
             case .selection: return "default, hover, focus, pressed and disabled; error on the checkbox; long text in a list row. A switch, radio and chip have no error state in Material."
-            case .fields: return "default, hover, focus, pressed and disabled; error on the text field (the error line and the red container); long labels and values. A slider and stepper have no error state."
+            case .fields: return "default, hover, focus, pressed and disabled; error on the text field (the error line and the red container); long labels and values. A slider has no error state."
             case .lists: return "default, hover, focus, pressed, selected and disabled; long headlines wrap. Lists and progress have no error state in Material."
             case .bars: return "scrolled and at rest, hover, focus, pressed and disabled; 40 character titles; Reduce Motion. A bar has no error state."
             case .navigation: return "chosen, hover, focus, pressed and disabled; 999+ badge; long labels. Navigation has no error state."
@@ -211,8 +211,8 @@ private struct PalettePanel: View {
     private func swatch(_ fill: MaterialRole, _ on: MaterialRole) -> some View {
         let ratio = Contrast.ratio(scheme[on], on: scheme[fill])
         return VStack(alignment: .leading, spacing: 2) {
-            Text("\(fill)").perchFont(.caption, .medium).lineLimit(1)
-            Text("\(on) \(String(format: "%.1f", ratio)) : 1").perchFont(.caption).lineLimit(1)
+            Text(verbatim: "\(fill)").perchFont(.caption, .medium).lineLimit(1)
+            Text(verbatim: "\(on) \(String(format: "%.1f", ratio)) : 1").perchFont(.caption).lineLimit(1)
         }
         .foregroundStyle(.material(on))
         .padding(.horizontal, 10).padding(.vertical, 8)
@@ -223,7 +223,7 @@ private struct PalettePanel: View {
 
     private func swatchEdge(_ role: MaterialRole) -> some View {
         let ratio = Contrast.ratio(scheme[role], on: scheme[.surface])
-        return Text("\(role) \(String(format: "%.1f", ratio)) : 1 on surface").perchFont(.caption).foregroundStyle(.material(.onSurfaceVariant)).lineLimit(1)
+        return Text(verbatim: "\(role) \(String(format: "%.1f", ratio)) : 1 on surface").perchFont(.caption).foregroundStyle(.material(.onSurfaceVariant)).lineLimit(1)
             .padding(.horizontal, 10).padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.material(role), lineWidth: 2))
@@ -241,8 +241,8 @@ private struct PalettePanel: View {
             }
             HStack(spacing: 14) {
                 MaterialSwitch(isOn: $on, label: "Sample switch").allowsHitTesting(false)
-                MaterialChip(kind: .filter, label: "Filter", isSelected: true) {}.allowsHitTesting(false)
-                MaterialChip(kind: .assist, label: "Assist", systemImage: "sparkles") {}.allowsHitTesting(false)
+                MaterialChip(kind: .filter, label: "Filter", isSelected: true, action: {}).allowsHitTesting(false)
+                MaterialChip(kind: .assist, label: "Assist", systemImage: "sparkles", action: {}).allowsHitTesting(false)
             }
             MaterialTextField(text: $text, label: "Hostname", supporting: "Letters and digits", style: .filled).allowsHitTesting(false)
             MaterialListSection {
@@ -291,7 +291,7 @@ private struct TextSizeComparison: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 10) {
                     MaterialButton(title: "Keep Awake", systemImage: "cup.and.saucer", style: .filled, size: .medium) {}.allowsHitTesting(false)
-                    MaterialChip(kind: .filter, label: "Filter", isSelected: true) {}.allowsHitTesting(false)
+                    MaterialChip(kind: .filter, label: "Filter", isSelected: true, action: {}).allowsHitTesting(false)
                 }
                 MaterialTextField(text: .constant("Citadel"), label: "Hostname", supporting: "Letters and digits", style: .outlined).allowsHitTesting(false)
                 MaterialListSection {
@@ -343,9 +343,9 @@ private struct SelectionExtras: View {
             HStack(alignment: .top, spacing: 10) {
                 Text("chips, long labels").perchFont(.caption).foregroundStyle(Color.perchSecondary).frame(width: 110 * galleryScale, alignment: .leading)
                 VStack(alignment: .leading, spacing: 8) {
-                    MaterialChip(kind: .filter, label: longHeadline, isSelected: true) {}.allowsHitTesting(false)
+                    MaterialChip(kind: .filter, label: longHeadline, isSelected: true, action: {}).allowsHitTesting(false)
                     MaterialChip(kind: .input, label: "A very long tag name that goes on and on", onRemove: {}) {}.allowsHitTesting(false)
-                    MaterialChip(kind: .assist, label: "Assist", systemImage: "sparkles") {}.disabled(true)
+                    MaterialChip(kind: .assist, label: "Assist", systemImage: "sparkles", action: {}).disabled(true)
                 }
                 .frame(width: 360 * galleryScale, alignment: .leading)
             }
@@ -373,12 +373,11 @@ private struct FieldExtras: View {
                     .frame(width: 330 * galleryScale)
                 }
             }
-            Text("slider with a long label on its handle (held), stepper with a long label").perchFont(.caption).foregroundStyle(Color.perchSecondary)
+            Text("slider with a long label on its handle (held)").perchFont(.caption).foregroundStyle(Color.perchSecondary)
             HStack(alignment: .top, spacing: 28) {
                 MaterialSlider(value: .constant(40), in: 0...100, step: 10, label: "Pointer speed",
                                valueLabel: { "\(Int($0)) percent of the maximum speed" }, forcedState: .press)
                     .frame(width: 320 * galleryScale).padding(.top, 40)
-                MaterialStepper(value: .constant(4), in: 0...10, label: "Number of copies to print", valueLabel: { "\(Int($0)) of the 10 allowed copies" })
             }
         }
     }

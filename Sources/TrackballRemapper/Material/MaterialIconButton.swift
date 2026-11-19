@@ -19,7 +19,7 @@ struct MaterialIconButton: View {
     let action: () -> Void
     /// For pictures only (see `MaterialForcedState`).
     var forcedState: MaterialForcedState?
-    /// False for a button that is one half of a larger control with its own Tab stop (the stepper): it is still clicked, but Tab skips it.
+    /// False for a button that is one part of a larger control with its own Tab stop: it is still clicked, but Tab skips it.
     var isFocusable = true
     /// The caller's focus state, so it can give this button keyboard focus (the shell gives it back to the button that opened a side sheet).
     var focus: FocusState<Bool>.Binding?

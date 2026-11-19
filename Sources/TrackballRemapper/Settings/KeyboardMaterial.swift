@@ -160,8 +160,8 @@ struct KeyCapButton<Cap: View>: View {
     }
 }
 
-/// A minus and a plus for a number (Material has no stepper; `MaterialStepper` is one Tab stop whose focus VoiceOver cannot see named, so the keyboard pages
-/// use two named icon buttons instead): "Decrease Tapping term" and "Increase Tapping term", each a Tab stop, held back at the ends.
+/// A minus and a plus for a number (Material has no stepper, and one Tab stop for the pair would have no name VoiceOver can read, so it is two named icon
+/// buttons): "Decrease Tapping term" and "Increase Tapping term", each a Tab stop, held back at the ends. The keyboard pages and the mouse set-up sheet use it.
 struct KeyboardNumberSteps: View {
     let label: String
     let value: Int

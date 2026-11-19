@@ -122,7 +122,11 @@ enum KeyboardAccessibilityCheck {
     }
 
     private static func tabStops(_ seen: [String], names: [String], what: String, check: Check) {
-        check(!seen.contains("-") && !seen.contains(""), "\(what): every Tab stop has a name (\(seen.filter { $0 == "-" || $0.isEmpty }.count) unnamed of \(seen.count))")
+        // The walk must have found stops at all, and more than one (focus that never moves would show one name over and over): an empty or stuck walk
+        // would otherwise pass (final review).
+        let found = Set(seen).count
+        check(found >= max(2, names.count) && !seen.contains("-") && !seen.contains(""),
+              "\(what): every Tab stop has a name (\(seen.filter { $0 == "-" || $0.isEmpty }.count) unnamed of \(seen.count), \(found) different stops found, at least \(max(2, names.count)) wanted)")
         var bad = seen.contains("-")
         for name in names {
             let n = seen.filter { $0 == name }.count
@@ -287,7 +291,11 @@ enum KeyboardAccessibilityCheck {
             defer { window.contentView = nil; window.close() }
             let all = nodes(host)
             check(says(all, text), "\(screen.rawValue): says \"\(text)\"")
-            if screen == .kbKeysReading { check(all.contains { $0.role == "AXProgressIndicator" || $0.label == "Reading the keyboard" }, "kb-keys-reading: the progress is named") }
+            if screen == .kbKeysReading {
+                // Both must hold: a progress indicator, and that one named (final review: either alone passed).
+                check(all.contains { $0.role == "AXProgressIndicator" && $0.label == "Reading the keyboard" },
+                      "kb-keys-reading: the progress is a progress indicator named Reading the keyboard (\(all.filter { $0.role == "AXProgressIndicator" || $0.label == "Reading the keyboard" }.map { "\($0.role) \($0.label)" }))")
+            }
             if screen == .kbKeysOffline { check(all.contains { $0.label == "Layer" }, "kb-keys-offline: the layers can still be looked through (Layer group)") }
         }
     }

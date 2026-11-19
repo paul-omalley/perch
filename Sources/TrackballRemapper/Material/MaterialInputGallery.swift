@@ -41,8 +41,6 @@ struct MaterialInputGallery: View {
     @State private var slider = 40.0
     @State private var sliderLow = 0.0
     @State private var sliderHigh = 100.0
-    @State private var stepper = 4.0
-    @State private var stepperTop = 10.0
     @State private var typed = "Citadel"
     @State private var empty = ""
     @State private var selectedRow = 1
@@ -162,15 +160,6 @@ struct MaterialInputGallery: View {
                 MaterialSlider(value: $slider, in: 0...100, label: "Size", size: size).frame(width: 300 * galleryScale)
                 MaterialSlider(value: $slider, in: 0...100, label: "Size held", size: size, forcedState: .press).frame(width: 300 * galleryScale).padding(.top, 34)
             }
-        }
-
-        title("Stepper: in the middle, at the top (plus disabled), with a value, disabled, and focused")
-        HStack(spacing: 24) {
-            MaterialStepper(value: $stepper, in: 0...10, label: "Copies")
-            MaterialStepper(value: $stepperTop, in: 0...10, label: "Copies at top")
-            MaterialStepper(value: $stepper, in: 0...10, label: "Copies", valueLabel: { "\(Int($0))" })
-            MaterialStepper(value: $stepper, in: 0...10, label: "Copies disabled").disabled(true)
-            MaterialStepper(value: $stepper, in: 0...10, label: "Copies focused", forcedState: .focus)
         }
 
         title("Text field, filled: every state, then an error, a supporting line, icons, and a value")

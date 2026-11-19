@@ -294,7 +294,9 @@ enum MaterialSnapshot {
     static func shellView(_ screen: ShellScreen, width: CGFloat) -> AnyView { shellFixture(screen, width: width).view }
 
     /// The shell on one screen with its navigation and store, for the pictures and for the shell's keyboard check.
-    static func shellFixture(_ screen: ShellScreen, width: CGFloat, actions: SettingsActions = inertActions) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
+    /// `actions` nil is `inertActions` (a default argument is worked out outside the main actor, so it cannot name the main-actor static itself).
+    static func shellFixture(_ screen: ShellScreen, width: CGFloat, actions: SettingsActions? = nil) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
+        let actions = actions ?? inertActions
         let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
         store.connectedDevices = [.mxMaster3S, .istPro]
         store.logitechStatuses = [LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82)]

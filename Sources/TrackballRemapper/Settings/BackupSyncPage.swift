@@ -424,8 +424,9 @@ struct BackupSyncContent: View {
             if model.automatic {
                 MaterialListBlock {
                     HStack(spacing: 8) {
-                        Text("Keep the latest automatic backups").accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
-                        MaterialTypedNumberField(label: "Backups kept", value: model.keep, range: 1...365, width: 120, stepLabel: "backups kept") { actions.setKeep($0) }
+                        // The field's own label is the words shown (Label in Name), so a voice command can say what is seen; there is no second copy beside it.
+                        MaterialTypedNumberField(label: "Keep the latest automatic backups", value: model.keep, range: 1...365, width: 300, stepLabel: "backups kept") { actions.setKeep($0) }
+                        Spacer(minLength: 0)
                     }
                 }
             }

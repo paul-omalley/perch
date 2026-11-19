@@ -21,6 +21,7 @@ enum DevicesAccessibilityCheck {
         for width in [CGFloat(640), 1280] { buttons(width: width, check: check) }
         devices(check: check)
         settings(check: check)
+        mouseSetup(check: check)
         HomeDemo.pictures = nil
         return failures
     }
@@ -182,6 +183,47 @@ enum DevicesAccessibilityCheck {
         _ = tab(until: { $0 == "Reverse the thumb wheel direction" }, window, host)
         key(window, " ", 49); settle(host, 4)
         check((store.config.deviceSettings(for: .mxMaster3S).invertThumbWheel ?? false) != before, "1280: Space on a switch changes the setting (in memory only)")
+    }
+}
+
+extension DevicesAccessibilityCheck {
+    // MARK: The mouse set-up sheet (its stand-in)
+
+    /// The set-up form for a new mouse (final review F2): a full turn of Tab finds only named stops, the button count's minus and plus are each a stop named
+    /// with the visible word, and Space on them changes the count (the button name fields follow it). Nothing is saved: Save is never pressed.
+    fileprivate static func mouseSetup(check: (Bool, String) -> Void) {
+        let fixture = MaterialSnapshot.shellFixture(.mouseSetup, width: 520)
+        let (window, host) = window(fixture.view, width: 520, height: 700)
+        defer { window.contentView = nil; window.close() }
+        func fields() -> [String] { nodes(host).filter { $0.role == "AXTextField" && $0.label.hasPrefix("Button ") }.map(\.label) }
+        // The deepest element that says it has focus (the section around it says so too), and Tab as a person presses it (a text field's editor takes a
+        // real Tab key; elsewhere it is `selectNextKeyView`).
+        func focusedHere() -> String { nodes(host).last { MaterialAccessibilityCheck.flag($0.element, "isAccessibilityFocused") }?.label ?? "-" }
+        func press() {
+            if window.firstResponder is NSTextView { key(window, "\t", 48) } else { window.selectNextKeyView(nil) }
+            RunLoop.main.run(until: Date().addingTimeInterval(0.08)); settle(host, 1, 0.05)
+        }
+        func stops(_ count: Int) -> [String] { (0..<count).map { _ in press(); return focusedHere() } }
+        func tab(until name: String) -> Bool {
+            for _ in 0..<60 where focusedHere() != name { press() }
+            return focusedHere() == name
+        }
+        let start = fields().count
+        check(start == 6, "set-up sheet: the demo mouse's 6 buttons each have a name field (\(start))")
+        check(nodes(host).contains { $0.label == "6" || $0.value == "6" }, "set-up sheet: the button count is read out (6)")
+        let seen = stops(30)
+        let unnamed = seen.filter { $0 == "-" || $0.isEmpty }.count
+        check(seen.count == 30 && Set(seen).count > 5 && unnamed == 0, "set-up sheet: every Tab stop has a name (\(unnamed) unnamed of \(seen.count), \(Set(seen).count) different)")
+        for name in ["Increase buttons", "Decrease buttons"] {
+            check(Set(seen).contains(name), "set-up sheet: Tab reaches \(name) (\(Set(seen).sorted().prefix(12)))")
+        }
+        guard tab(until: "Increase buttons") else { check(false, "set-up sheet: Tab lands on Increase buttons"); return }
+        key(window, " ", 49); settle(host, 4)
+        check(fields().count == 7, "set-up sheet: Space on Increase buttons makes 7 buttons (\(fields().count) name fields)")
+        guard tab(until: "Decrease buttons") else { check(false, "set-up sheet: Tab lands on Decrease buttons"); return }
+        key(window, " ", 49); settle(host, 4)
+        key(window, " ", 49); settle(host, 4)
+        check(fields().count == 5, "set-up sheet: Space twice on Decrease buttons makes 5 (\(fields().count) name fields)")
     }
 }
 

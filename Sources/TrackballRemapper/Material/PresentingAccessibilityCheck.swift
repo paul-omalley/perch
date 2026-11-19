@@ -398,6 +398,10 @@ enum PresentingAccessibilityCheck {
         labelsHoldVisibleWords(all, what: "alwaysOnTop", minimum: 3, check: check)
         check(button(all, "Pin the front window") != nil, "always on top: Pin the front window is a named button")
         for n in ["Unpin Keynote: Quarterly review", "Unpin Safari", "Unpin all"] { check(button(all, n) != nil, "always on top: \(n) is a named button") }
+        // "Unpin all" is said once, by its button (final review: the row's headline said it a second time).
+        let unpinAllWords = all.filter { $0.role != "AXButton" && ($0.label == "Unpin all" || $0.value == "Unpin all") }.count
+        check(unpinAllWords == 0 && all.filter { $0.role == "AXButton" && $0.label == "Unpin all" }.count == 1,
+              "always on top: the words Unpin all appear once, as the button (\(unpinAllWords) other places)")
         check(all.contains { $0.label == "Opacity" && $0.role == "AXSlider" }, "always on top: Opacity is an adjustable slider")
         for n in ["Thin border around the copy", "Click through the copy", "Send clicks on the copy to the real window", "Hide the copy while the real window is in front"] {
             check(all.contains { $0.label == n && isSwitch($0) }, "always on top: \(n) is a named switch")

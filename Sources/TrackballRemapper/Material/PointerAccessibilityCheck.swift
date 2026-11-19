@@ -111,7 +111,8 @@ enum PointerAccessibilityCheck {
         let members = Set(seen.filter { ["Follow macOS", "Natural", "Traditional"].contains($0) })
         check(members.count == 1, "wheel: the wheel direction button group is reached and is one Tab stop (members reached: \(members.sorted()))")
         for name in ["Smooth scrolling", "Glide", "Advanced", "Preset"] { check(seen.contains(name), "wheel: Tab reaches \(name)") }
-        check(!seen.contains("-"), "wheel: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed)")
+        // The walk must have found the stops (an empty or stuck walk has no unnamed one either): at least the four named above and the group.
+        check(Set(seen).count >= 5 && !seen.contains("-"), "wheel: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed, \(Set(seen).count) different stops found, at least 5 wanted)")
         let before = store.config.sharedWheel.smoothScroll?.enabled ?? false
         _ = tab(until: { $0 == "Smooth scrolling" }, window, host)
         space(window); settle(host, 4)
@@ -130,7 +131,7 @@ enum PointerAccessibilityCheck {
         check(all.contains { ($0.label + $0.value).contains("of normal speed while slow") }, "pointer: the gauge's words are read")
         check(all.contains { $0.role == "AXButton" && $0.label == "Try it for 15 seconds" }, "pointer: the primary action is a named button")
         let seen = stops(window, host, count: 30)
-        check(!seen.contains("-"), "pointer: every Tab stop has a name")
+        check(Set(seen).count >= 3 && !seen.contains("-"), "pointer: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed, \(Set(seen).count) different stops found, at least 3 wanted: \(Set(seen).sorted().prefix(8)))")
         let reached = tab(until: { $0 == "Try it for 15 seconds" }, window, host)
         space(window); settle(host, 3)
         check(reached && tried == 1, "pointer: Tab reaches Try it, and Space runs it (\(tried))")
@@ -193,7 +194,7 @@ enum PointerAccessibilityCheck {
         let seen = stops(window, host, count: 70)
         let rowStops = Set(seen.filter { names.contains($0) })
         check(rowStops.count == 1, "\(w) trackpad: the gesture list is one Tab stop (rows reached: \(rowStops.sorted()))")
-        check(!seen.contains("-"), "\(w) trackpad: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed)")
+        check(Set(seen).count >= 4 && !seen.contains("-"), "\(w) trackpad: every Tab stop has a name (\(seen.filter { $0 == "-" }.count) unnamed, \(Set(seen).count) different stops found, at least 4 wanted)")
         let onList = tab(until: { names.contains($0) }, window, host)
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 4)
         let order = TrackpadGesture.Group.allCases.flatMap { g in TrackpadGesture.allCases.filter { $0.group == g } }

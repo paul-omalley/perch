@@ -34,7 +34,7 @@ Method: Mac inventory from `README.md`, `docs/*.md`, `Sources/TrackballRemapper/
 | Perch Settings: reset everything to defaults | Yes | None | small | Windows has Reload and Open folder only. |
 | Perch Settings: open config in editor, show in Finder | Yes | "Reload", "Open folder" | small | Different buttons, same job. |
 | About page / update check | Standard About panel (Dock menu), no update check | "About" text with version, no update check | none | Neither side checks for updates. Windows ships Velopack (`VelopackApp.Build()` only, no `UpdateManager` call). |
-| Tray / menu bar menu | See next rows | | | |
+| Tray menu / menu bar panel (Mac) | See next rows | | | |
 | Menu: connected devices with battery, "New mouse found" | Yes | None | small | `TrayIcon.cs` lists no devices. |
 | Menu: Stop all macros | Yes (when macros exist) | None (Macros page only) | small | |
 | Menu: "Start a break for 5/10/15/20/30 min" | Yes | Start and End only | small | |
@@ -171,7 +171,7 @@ Effort words: small (under a day), medium (one to three days), large (four days 
 | Area | Mac | Windows | Why it is fine |
 |:--|:--|:--|:--|
 | Permissions (Accessibility, Input Monitoring, Screen Recording), Welcome permission rows, menu bar permission prompts | Yes | None | Windows has no such grants. Screen copy for Zoom and Mouse Jump uses plain GDI. |
-| Dock icon, main menu, Liquid Glass, Reduce Transparency | Yes | n/a | Windows maps tokens onto Mica and high contrast themes instead. |
+| Dock icon, main menu, the Material colours following the Mac accent colour and Increase Contrast | Yes | n/a | Windows maps tokens onto Mica and high contrast themes instead. |
 | Haptics | Force Touch taps | n/a | `HapticRules` is kept for a future use. |
 | Apple Shortcuts, App Intents, Siri phrases | Yes | n/a | Same protocol is reachable from Power Automate Desktop, `perch.exe`, links and the Stream Deck. |
 | Always On Top | Floating live copy (macOS cannot raise another app's window) | Real `SetWindowPos` topmost | Windows is the better result. Copy-only settings (hide copy, send clicks) have no Windows row, correctly. |

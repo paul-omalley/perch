@@ -10,13 +10,20 @@ import Foundation
 /// it is committed: on Return, or when keyboard focus leaves the field. Never clamped or reformatted per keystroke (typing "5" into a field whose least
 /// is 10 must not turn into 10 before the "0" arrives).
 public enum TypedNumber {
-    /// The value `text` commits to: its digits (and a leading minus when the range has negatives) read as one number and clamped to `range`. Nothing
-    /// readable puts back `current`. Separators and words around the number ("1,500", "250 ms") do not stop it being read.
+    /// The value `text` commits to: the digits before any decimal point (and a leading minus when the range has negatives) read as one number and
+    /// clamped to `range`. Nothing readable puts back `current`. Separators and words around the number ("1,500", "250 ms") do not stop it being read.
     public static func commit(_ text: String, range: ClosedRange<Int>, current: Int) -> Int {
-        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        read(text, range: range) ?? current
+    }
+
+    /// The value `text` reads as, clamped to `range`, or nil when nothing in it is readable (so the caller puts back what there was).
+    public static func read(_ text: String, range: ClosedRange<Int>) -> Int? {
+        // Only the whole part is read: a decimal point ends the number ("1.5" is 1, never 15; ".5" has nothing to read). A comma is a thousands
+        // separator ("1,500").
+        let trimmed = String(text.trimmingCharacters(in: .whitespaces).prefix { $0 != "." })
         let negative = range.lowerBound < 0 && (trimmed.first == "-" || trimmed.first == "\u{2212}")
         let digits = trimmed.filter(\.isASCII).filter(\.isNumber)
-        guard !digits.isEmpty, let magnitude = Int(digits.prefix(12)) else { return current }
+        guard !digits.isEmpty, let magnitude = Int(digits.prefix(12)) else { return nil }
         let value = negative ? -magnitude : magnitude
         return min(max(value, range.lowerBound), range.upperBound)
     }

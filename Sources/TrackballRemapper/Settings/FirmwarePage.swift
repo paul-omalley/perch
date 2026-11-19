@@ -362,7 +362,7 @@ struct FirmwareContent: View {
                 } else {
                     MaterialListBlock {
                         if finished {
-                            Text("The update is done. To update again, choose a new file first.").foregroundStyle(material.color(.onSurfaceVariant))
+                            Text("The update is done. To update again, choose a newer file, or enter update mode with this one.").foregroundStyle(material.color(.onSurfaceVariant))
                         } else {
                             Text("Perch saves a snapshot of your keys and settings, then restarts the keyboard into its bootloader. It stops typing until the update is done or you unplug it.")
                                 .foregroundStyle(material.color(.onSurfaceVariant))
@@ -428,14 +428,15 @@ struct FirmwareContent: View {
         case .failed(let text):
             SystemStatusCard(tone: .problem, symbol: "exclamationmark.octagon", title: "That did not work", message: text)
         case .finished(let text):
-            SystemStatusCard(tone: .highlight, symbol: "checkmark.seal", title: text, detail: [model.afterUpdateNote].compactMap { $0 }) {
+            let tone = SystemStatusTone.highlight
+            SystemStatusCard(tone: tone, symbol: "checkmark.seal", title: text, detail: [model.afterUpdateNote].compactMap { $0 }) {
                 HStack(spacing: 8) {
                     if model.backupName != nil { MaterialButton(title: "Show in Finder", systemImage: "folder", style: .tonal, size: .small) { actions.showBackup() } }
                     if model.canPutKeysBack { MaterialButton(title: "Put My Keys and Settings Back", systemImage: "arrow.uturn.backward", style: .filled, size: .small) { actions.putKeysBack() } }
                 }
                 if let backup = model.backupName {
                     Text("A copy of the old firmware is saved: \(backup)").font(interfaceFont.materialFont(.bodySmall))
-                        .foregroundStyle(material.color(SystemPagesMetrics.finishedNote(on: .highlight))).fixedSize(horizontal: false, vertical: true)
+                        .foregroundStyle(material.color(SystemPagesMetrics.finishedNote(on: tone))).fixedSize(horizontal: false, vertical: true)
                 }
             }
         default: EmptyView()

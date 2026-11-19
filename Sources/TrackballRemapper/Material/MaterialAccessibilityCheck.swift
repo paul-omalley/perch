@@ -34,7 +34,6 @@ enum MaterialAccessibilityCheck {
         @Published var radio: Int? = 1
         @Published var slider = 40.0
         @Published var lockedSlider = 40.0
-        @Published var stepper = 3.0
         @Published var text = "pi5"
         @Published var assist = 0
         @Published var filterOn = true
@@ -72,7 +71,6 @@ enum MaterialAccessibilityCheck {
                     MaterialSlider(value: Binding(get: { c.slider }, set: { c.slider = $0 }), in: 0...100, step: 5, label: "Volume", valueLabel: { "\(Int($0)) percent" })
                         .frame(width: 240)
                     MaterialSlider(value: Binding(get: { c.lockedSlider }, set: { c.lockedSlider = $0 }), in: 0...100, step: 5, label: "Locked volume").frame(width: 240).disabled(true)
-                    MaterialStepper(value: Binding(get: { c.stepper }, set: { c.stepper = $0 }), in: 0...10, label: "Copies")
                     HStack {
                         MaterialChip(kind: .assist, label: "Open settings", action: { c.assist += 1 })
                         MaterialChip(kind: .filter, label: "Only favourites", isSelected: c.filterOn, action: { c.filterOn.toggle() })
@@ -213,8 +211,8 @@ enum MaterialAccessibilityCheck {
         check(node("Fast")?.selected == true && node("Medium")?.selected == false, "\"Fast\" now reports selected, \"Medium\" does not")
         if let n = node("Turbo") { _ = performPress(n); settle(); check(c.radio == 2, "press the disabled \"Turbo\": selection unchanged") }
 
-        say("slider and stepper (adjustable):")
-        for l in ["Volume", "Locked volume", "Copies"] { one(l) }
+        say("slider (adjustable):")
+        for l in ["Volume", "Locked volume"] { one(l) }
         check(node("Volume")?.role == NSAccessibility.Role.slider.rawValue, "slider role is a slider")
         check(node("Volume")?.valueDescription == "40 percent", "slider says its valueLabel text (\(node("Volume")?.valueDescription ?? "-"))")
         check(node("Volume")?.enabled == true && node("Locked volume")?.enabled == false, "an enabled slider is enabled, a disabled one is not")
@@ -225,13 +223,6 @@ enum MaterialAccessibilityCheck {
             check(c.slider == 35, "decrement twice: value is \(c.slider) (wanted 35)")
         }
         if let n = node("Locked volume") { _ = performIncrement(n); settle(); check(c.lockedSlider == 40, "increment on the disabled slider: unchanged") }
-        check(node("Copies")?.role == NSAccessibility.Role.incrementor.rawValue, "stepper role is an incrementor (\(node("Copies")?.role ?? "-"))")
-        if let n = node("Copies") {
-            _ = performIncrement(n); settle()
-            check(c.stepper == 4, "stepper increment: value is \(c.stepper) (wanted 4)")
-            if let again = node("Copies") { _ = performDecrement(again); _ = performDecrement(again); settle() }
-            check(c.stepper == 2, "stepper decrement twice: value is \(c.stepper) (wanted 2)")
-        }
 
         say("chips, text field, list and progress:")
         for l in ["Open settings", "Only favourites", "Pi 5 tag", "Try Keep Awake", "Hostname", "Keep Awake row", "Mirror row", "Upload", "Syncing", "Loading profile"] { one(l) }
@@ -330,7 +321,7 @@ enum MaterialAccessibilityCheck {
             window.close()
         }
         let box = Counts()
-        box.slider = 50; box.stepper = 5; box.radio = 0
+        box.slider = 50; box.radio = 0
         withFocus(Live(c: box) { box in MaterialSwitch(isOn: Binding(get: { box.boldOn }, set: { box.boldOn = $0 }), label: "Switch") }) { w in
             let start = box.boldOn
             key(w, " ", 49); check(box.boldOn != start, "Space toggles a switch (\(start) to \(box.boldOn))")
@@ -350,10 +341,6 @@ enum MaterialAccessibilityCheck {
             key(w, arrow(NSHomeFunctionKey), 115, function: true); check(box.slider == 0, "Home goes to the minimum (\(box.slider))")
             key(w, arrow(NSEndFunctionKey), 119, function: true); check(box.slider == 100, "End goes to the maximum (\(box.slider))")
         }
-        withFocus(Live(c: box) { box in MaterialStepper(value: Binding(get: { box.stepper }, set: { box.stepper = $0 }), in: 0...10, label: "Stepper") }) { w in
-            key(w, up, 126, function: true); check(box.stepper == 6, "Up arrow increases a stepper (\(box.stepper))")
-            key(w, down, 125, function: true); key(w, down, 125, function: true); check(box.stepper == 4, "Down arrow decreases it (\(box.stepper))")
-        }
         withFocus(Live(c: box) { box in MaterialRadioGroup(label: "Group", items: [.init(id: 0, title: "A"), .init(id: 1, title: "B"), .init(id: 2, title: "C", isEnabled: false)],
                                      selection: Binding(get: { box.radio }, set: { box.radio = $0 })) }) { w in
             key(w, down, 125, function: true); check(box.radio == 1, "Down arrow selects the next radio (\(String(describing: box.radio)))")
@@ -372,6 +359,12 @@ enum MaterialAccessibilityCheck {
         }
     }
 
+    /// Sets one of the app's own accessibility attributes to true. These two have no NSAccessibility protocol method, so the old attribute setter is
+    /// called by its selector (the deprecated Swift name would warn on every build).
+    static func setAppAttribute(_ name: String) {
+        _ = NSApp.perform(NSSelectorFromString("accessibilitySetValue:forAttribute:"), with: true as NSNumber, with: name)
+    }
+
     static func say(_ text: String) { print(text); fflush(stdout) }
 
     static func run(fontFile: URL?) -> Int32 {
@@ -387,8 +380,8 @@ enum MaterialAccessibilityCheck {
         // SwiftUI builds its accessibility tree only once an assistive client is attached. Asking the app, in process, for the same
         // "manual accessibility" switch Electron and Chromium flip (the app's own AXManualAccessibility and AXEnhancedUserInterface
         // attributes) turns it on for this process only; nothing outside it is contacted.
-        NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXManualAccessibility"))
-        NSApp.accessibilitySetValue(true as NSNumber, forAttribute: NSAccessibility.Attribute(rawValue: "AXEnhancedUserInterface"))
+        setAppAttribute("AXManualAccessibility")
+        setAppAttribute("AXEnhancedUserInterface")
         // PERCH_A11Y_ONLY=home runs only Home's block (for working on Home; the full check is still the one to run before a commit).
         if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "home" {
             let failures = HomeAccessibilityCheck.run() + HomeAccessibilityCheck.cardsAndSheet()
@@ -540,8 +533,6 @@ enum MaterialAccessibilityCheck {
         let toggles = tabStops(HStack { MaterialToggleButton(isOn: .constant(true), title: "Bold"); MaterialIconButton(systemImage: "gearshape", label: "Settings") {}
                                         MaterialFAB(systemImage: "plus", label: "New") {} })
         check(toggles == 3, "a toggle, an icon button and a FAB are \(toggles) Tab stops (wanted 3)")
-        let stepper = tabStops(MaterialStepper(value: .constant(3), in: 0...10, label: "Copies"))
-        check(stepper == 1, "a stepper (two buttons) is \(stepper) Tab stop (wanted 1)")
         let radios = tabStops(MaterialRadioGroup(label: "Pointer", items: [.init(id: 0, title: "A"), .init(id: 1, title: "B"), .init(id: 2, title: "C")], selection: .constant(1)))
         check(radios == 1, "a three member radio group is \(radios) Tab stop (wanted 1: roving focus)")
         let sliderStops = tabStops(MaterialSlider(value: .constant(3), in: 0...10, step: 1, label: "Level").frame(width: 200))

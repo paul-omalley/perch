@@ -26,6 +26,30 @@ import Testing
         #expect(TypedNumber.commit("4-2", range: -100...100, current: 0) == 42)       // a minus inside the digits is not a sign
     }
 
+    @Test func aDecimalPointEndsTheNumber() {
+        // Only the whole part before the first "." is read: "1.5" is 1, not 15 (final review F1).
+        #expect(TypedNumber.commit("1.5", range: 0...10_000, current: 9) == 1)
+        #expect(TypedNumber.commit("0.5", range: 0...10_000, current: 9) == 0)
+        #expect(TypedNumber.commit("0.5", range: 1...365, current: 9) == 1)          // 0, clamped to the least
+        #expect(TypedNumber.commit(".5", range: 0...10_000, current: 9) == 9)         // nothing before the point: the value there was
+        #expect(TypedNumber.commit("12.75 ms", range: 0...10_000, current: 9) == 12)
+        #expect(TypedNumber.commit("1,500.25", range: 0...10_000, current: 9) == 1500) // the thousands separator still reads
+        #expect(TypedNumber.commit("1,500", range: 0...10_000, current: 9) == 1500)
+        #expect(TypedNumber.commit("-1.5", range: -100...100, current: 9) == -1)
+        #expect(TypedNumber.commit("-3", range: -100...100, current: 9) == -3)
+        #expect(TypedNumber.commit("-3", range: 1...100, current: 9) == 3)
+        #expect(TypedNumber.commit("", range: 0...100, current: 9) == 9)
+        #expect(TypedNumber.commit("abc", range: 0...100, current: 9) == 9)
+        // The keyboard pages read the same way, and learn when nothing was readable.
+        #expect(TypedNumber.read("1.5", range: 0...100) == 1)
+        #expect(TypedNumber.read(".5", range: 0...100) == nil)
+        #expect(TypedNumber.read("abc", range: 0...100) == nil)
+        #expect(TypedNumber.read("", range: 0...100) == nil)
+        #expect(TypedNumber.read("1,500", range: 0...10_000) == 1500)
+        #expect(TypedNumber.read("-3", range: -10...10) == -3)
+        #expect(TypedNumber.read("-3", range: 0...10) == 3)
+    }
+
     @Test func theBackupPageSaysWhereSyncStandsCalmlyUnlessItNeedsYou() {
         let off = BackupSyncSummary.shown(.off(lastBackupAgo: nil))
         #expect(off.headline == "No backup yet" && off.chip == "Sync off" && off.chipTone == .quiet && off.cardTone == nil && off.chipOpens == nil)

@@ -37,7 +37,7 @@ Paul wants his trackpad to feel like a trackball, and wheels, trackballs and tra
 - Trackpad pad reading running when nothing needs it (Perch already reads the pad only when wanted; keep that discipline).
 
 ## Constraints
-- macOS 26 only, native SwiftUI/Liquid Glass per `docs/design-system.md`; each control shows its real default; choosing the default stores nothing.
+- macOS 26 only, the Material 3 Expressive design system per `docs/design-system.md` (Perch's own SwiftUI components); each control shows its real default; choosing the default stores nothing.
 - Uses the private MultitouchSupport framework already loaded by `MultitouchAPI` (dlopen, optional). If missing, trackpad coast and trackpad scroll turn off with a clear message; wheel flywheel still works.
 - Perch's crash-loop guard for the pad (`startedButNotSettled`) must cover the new reader use.
 - Bundle id, config folder and log folder names unchanged.

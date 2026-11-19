@@ -2,7 +2,7 @@ import AppKit
 import ScreenCaptureKit
 
 /// Captures this app's own settings window to a PNG, so the real rendering
-/// (including Liquid Glass) can be checked without a person at the screen.
+/// (the window's own chrome and the Material content in it) can be checked without a person at the screen.
 enum WindowSnapshot {
     static func capture(titleContains title: String, to path: String) async -> Bool {
         do {

@@ -152,30 +152,6 @@ import Testing
         }
     }
 
-    // MARK: Stepper
-
-    @Test func stepperClampsAndMovesOneStep() {
-        let r = 0.0...10.0
-        #expect(MaterialStepperLogic.incremented(3, in: r, step: 1) == 4)
-        #expect(MaterialStepperLogic.decremented(3, in: r, step: 1) == 2)
-        #expect(MaterialStepperLogic.incremented(10, in: r, step: 1) == 10 && !MaterialStepperLogic.canIncrement(10, in: r, step: 1))
-        #expect(MaterialStepperLogic.decremented(0, in: r, step: 1) == 0 && !MaterialStepperLogic.canDecrement(0, in: r, step: 1))
-        #expect(MaterialStepperLogic.canIncrement(0, in: r, step: 1) && MaterialStepperLogic.canDecrement(10, in: r, step: 1))
-        // A value outside the range is brought in first.
-        #expect(MaterialStepperLogic.incremented(-4, in: r, step: 1) == 1)
-        #expect(MaterialStepperLogic.decremented(40, in: r, step: 1) == 9)
-        // A value between steps still moves the way the button says.
-        #expect(MaterialStepperLogic.incremented(3.4, in: r, step: 1) == 4)
-        #expect(MaterialStepperLogic.decremented(3.6, in: r, step: 1) == 3)
-        // Fractional steps stay clean.
-        var v = 0.0
-        for _ in 0..<7 { v = MaterialStepperLogic.incremented(v, in: 0.0...1.0, step: 0.1) }
-        #expect(v == 0.7)
-        // The top that the last step does not reach is still reachable.
-        #expect(MaterialStepperLogic.incremented(9, in: r, step: 3) == 10)
-        #expect(MaterialStepperLogic.decremented(10, in: r, step: 3) == 9)
-    }
-
     // MARK: Text field
 
     @Test func textFieldStatePrecedenceIsDisabledThenErrorThenFocusThenHover() {
