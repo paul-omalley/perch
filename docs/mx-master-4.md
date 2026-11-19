@@ -16,6 +16,17 @@ The research behind it is in `docs/research/2026-11-19-mx-master-4*.md` and the 
 - **Battery, DPI and the thumb wheel** work as before. The thumb wheel invert bug is fixed (bit 0 only), as is the haptic bit 0 read that kept battery saving.
 - **Options+ conflict.** The banner appears for this mouse the same way it does for the 3S.
 
+## The mouse gesture
+
+A control bound to **Gesture (hold and swipe)** (the picker's name for the gesture on a mouse; a trackball keeps "Gesture button (swipe the ball)") behaves like Logi Options+'s gesture button. It is the same `gesture` action with an optional `style`: `mouse` is continuous, `ball` (the default, and what no `style` means) is the trackball's one swipe at a time.
+
+- **Hold, move, it runs.** The action runs as soon as you have moved far enough and keeps running at a steady pace while you keep moving that way (0.4 s across, 0.3 s up and down), and stops when you stop. Reversing needs a full distance of its own.
+- **A click is a click.** The small shift of pressing the button (the first 0.12 s) is ignored, and so is movement inside a small dead zone. Letting go with nothing run and the pointer barely moved is a tap, which runs the tap action once.
+- **Presets** from Options+ fill the tap and four directions: Window navigation (Mission Control, Mission Control, App Exposé, space left, space right), Media control (play and pause, volume up, volume down, previous, next) and Application navigation (Launchpad, Mission Control, App Exposé, Command-Shift-Tab, Command-Tab). Editing any one makes it Custom. Pan and Zoom and rotate are not offered: they need continuous scroll and pinch output.
+- **Speed** (Slow to Fast) is the distance for a swipe: Slow 200 counts, Fast 60, default 120. The pointer is held still and there is no trail by default; the trail switch is still there and, with it on, a mouse gesture runs once on release like a trackball's.
+- **Haptics.** On an MX Master 4 with haptics on, each swipe that runs ticks once, through the same switch and play path as the Actions Ring's ticks (the Devices page switch). Nothing new is sent to the mouse.
+- **Choosing it** on a mouse starts a mouse gesture on Window navigation. Switching **Behaves like** changes only the style: the five actions are kept. A row with no device chosen (all devices) starts as a trackball gesture, as before.
+
 ## The Actions Ring
 
 The Actions Ring is a Perch action, not a feature of the mouse: hold a button, flick towards a bubble, release to run it. It works from any button on any device (the MX Master 4's Haptic Sense Panel is the natural one, and the trackball buttons work too), and nothing is bound to the panel out of the box.
@@ -79,6 +90,11 @@ Run with Options+ agents off, after installing the branch build. Watch `~/Librar
 15. **Ring, VoiceOver.** With VoiceOver on, it speaks the highlighted slot as you move (not exercised from an accessory app until now).
 16. **The 3S.** If connected: SmartShift, the wheel modes and its buttons behave exactly as before.
 17. **Unplug and replug the Bolt receiver** while a control is bound: it is taken over again once, and presses fire once.
+
+### Mouse gesture
+
+20. **Mouse gesture on the panel.** Bind the Haptic Sense Panel to Gesture (hold and swipe) with Window navigation. A plain click fires only the click action, with the small shift of the click doing nothing. Holding and moving left or right keeps switching desktops at a steady pace and stops when you stop. Up and down fire Mission Control and App Exposé. Each fire ticks the haptic motor, and none ticks with haptics off in Perch.
+21. **Mouse gesture feel.** Speed Slow to Fast changes how far you move. Preset switches fill the five rows, and editing a row flips Preset to Custom. A trackball gesture elsewhere behaves as before. Also note, for the next pass: a long same-direction roll carried across the 0.3 to 0.4 s pause may slightly weaken an immediate reversal, and a stray count right after the pause can fire from a carried flick.
 
 ### Bluetooth
 

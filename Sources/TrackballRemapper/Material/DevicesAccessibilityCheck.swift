@@ -23,6 +23,7 @@ enum DevicesAccessibilityCheck {
         settings(check: check)
         mx4(check: check)
         ring(check: check)
+        gesture(check: check)
         mouseSetup(check: check)
         HomeDemo.pictures = nil
         return failures
@@ -428,6 +429,92 @@ extension DevicesAccessibilityCheck {
         check(last?.enabled == false, "ring: with one slot left its Remove is held back (\(last.map { "enabled \($0.enabled)" } ?? "missing"))")
         if let last { _ = MaterialAccessibilityCheck.performPress(last); settle(host, 4) }
         check(slots().count == 1, "ring: pressing it anyway leaves the one slot (\(slots().count))")
+    }
+}
+
+extension DevicesAccessibilityCheck {
+    // MARK: The gesture editor (mouse gesture)
+
+    /// A demo MX Master 4 whose haptic panel is a mouse gesture on Window navigation, the editor in the supporting pane at 1280. "Behaves like" is a radio group
+    /// named for its row and ONE Tab stop; the Preset menu and the Speed slider are each one stop, named with their words, and Speed says its words and the real
+    /// distance ("Medium (120 counts)"); Right on the slider is faster (a shorter swipe); choosing Trackball with a press changes only the style (the five
+    /// actions are kept, the Preset and Speed items go, "Distance for a swipe" comes) and keyboard focus stays on the radio group; editing a direction makes
+    /// the preset read Custom; and the trackball's own editor still has its distance slider and no Preset. Everything is in memory: nothing is saved and no
+    /// mouse is written. The Preset menu's list is its own window and is not opened here (the preset values are unit tested).
+    fileprivate static func gesture(check: (Bool, String) -> Void) {
+        let fixture = MaterialSnapshot.shellFixture(.gestureMouse, width: 1280)
+        let store = fixture.store
+        let (window, host) = window(fixture.view, width: 1280, height: 2600)
+        defer { window.contentView = nil; window.close(); ToastCenter.shared.dismiss() }
+        let panel = Trigger(.control, LogitechControls.hapticPanel)
+        func spec() -> GestureSpec? { store.config.effectiveBinding(for: panel, in: store.scope)?.action.gesture }
+        func node(_ role: String, _ label: String) -> MaterialAccessibilityCheck.Node? { nodes(host).first { $0.role == role && $0.label == label } }
+        let mouseTitle = "Mouse (hold and swipe, repeats)", ballTitle = "Trackball (one swipe at a time)"
+        func radio(_ title: String) -> MaterialAccessibilityCheck.Node? { nodes(host).first { ($0.role == "AXRadioButton" || $0.role == "AXButton") && $0.label == title } }
+        let originalActions = spec()?.actions.mapValues { ButtonRow(action: $0).actionID } ?? [:]
+
+        // Names and starting state.
+        check(spec()?.style == .mouse && spec()?.threshold == 120 && spec()?.showFeedback == false, "gesture: the demo panel is a mouse gesture at 120 counts with no trail (\(String(describing: spec()?.style)))")
+        let all = nodes(host)
+        check(all.contains { $0.role == "AXRadioGroup" && $0.label == "Behaves like" }, "gesture: Behaves like is a radio group named for its row (\(all.filter { $0.role == "AXRadioGroup" }.map(\.label)))")
+        check(radio(mouseTitle)?.selected == true && radio(ballTitle) != nil && radio(ballTitle)?.selected == false, "gesture: Mouse is the chosen style and Trackball is offered with its words")
+        let menu = all.first { $0.label == "Preset" && $0.role == "AXButton" }
+        check(menu?.value == GesturePreset.windowNavigation.title, "gesture: the Preset menu is named Preset and says Window navigation (\(menu?.value ?? "missing"))")
+        let speed = all.first { $0.role == "AXSlider" && $0.label == "Speed" }
+        check(speed != nil && (speed!.value + " " + speed!.valueDescription).contains("Medium (120 counts)"), "gesture: the Speed slider is named and says Medium (120 counts) (\(speed.map { $0.value + "|" + $0.valueDescription } ?? "missing"))")
+        check(all.filter { $0.role == "AXSlider" && $0.label == "Distance for a swipe" }.isEmpty, "gesture: a mouse gesture shows Speed, not the trackball's distance")
+        labelsHoldVisibleWords(all, what: "gesture", minimum: 1, check: check)
+
+        // One full turn of Tab: each of the three once, every stop named.
+        _ = tab(until: { $0 == "Back to Your devices" }, window, host)
+        var turn: [String] = []
+        for _ in 0..<160 { tab(window); settle(host, 1, 0.05); let f = focused(host); if f == "Back to Your devices" { break }; turn.append(f) }
+        // The radio group's focus is on its native stand-in, which the walk cannot name, so its one stop reads "-" (as on the Effects page); the proof that
+        // it is the group is below: Down there chooses the next style.
+        check(turn.filter { $0 == "-" }.count == 1, "gesture: Behaves like is one Tab stop, the radio group (\(turn.filter { $0 == "-" }.count) unnamed stops)")
+        check(turn.filter { $0 == "Preset" }.count == 1, "gesture: the Preset menu is one Tab stop (\(turn.filter { $0 == "Preset" }.count))")
+        check(turn.filter { $0 == "Speed" }.count == 1, "gesture: Speed is one Tab stop, the slider (its words are not a second one) (\(turn.filter { $0 == "Speed" }.count))")
+        check(turn.filter { $0 != "-" }.allSatisfy { !$0.isEmpty }, "gesture: every other Tab stop has a name (\(turn.count) stops)")
+
+        // Right on the slider is faster: a shorter swipe, and the words follow.
+        guard tab(until: { $0 == "Speed" }, window, host) else { check(false, "gesture: Tab lands on Speed"); return }
+        arrow(window, NSRightArrowFunctionKey, 124); settle(host, 4)
+        check(spec()?.threshold == 110, "gesture: Right on Speed is one step faster, 110 counts (\(spec()?.threshold ?? 0))")
+        check(node("AXSlider", "Speed").map { ($0.value + " " + $0.valueDescription).contains("Medium (110 counts)") } == true, "gesture: and the slider says so (\(node("AXSlider", "Speed").map { $0.value + "|" + $0.valueDescription } ?? "missing"))")
+        arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 4)
+        check(spec()?.threshold == 120, "gesture: Left puts it back to 120 (\(spec()?.threshold ?? 0))")
+
+        // Editing a direction makes the preset Custom, and keeps the edit.
+        var edited = store.config.row(for: panel, in: store.scope)
+        edited.gesture.actions["up"] = ButtonRow(actionID: "copy")
+        store.config.setRow(edited, for: panel, in: store.scope); settle(host, 6)
+        check(node("AXButton", "Preset")?.value == GesturePreset.custom.title, "gesture: editing Swipe Up makes the Preset read Custom (\(node("AXButton", "Preset")?.value ?? "missing"))")
+        check(store.config.row(for: panel, in: store.scope).gesture.row("up").actionID == "copy", "gesture: and the edit is kept")
+        let edit = store.config.row(for: panel, in: store.scope).gesture.actions.mapValues(\.actionID)
+
+        // Choosing Trackball with a press: only the style changes.
+        if let ball = radio(ballTitle) { _ = MaterialAccessibilityCheck.performPress(ball); settle(host, 6) }
+        check(spec()?.style == .ball, "gesture: choosing Trackball stores the ball style (\(String(describing: spec()?.style)))")
+        check(store.config.row(for: panel, in: store.scope).gesture.actions.mapValues(\.actionID) == edit, "gesture: and the five actions are kept")
+        check(spec()?.threshold == 120 && spec()?.freezePointer == true && spec()?.showFeedback == false, "gesture: and so is everything else")
+        check(node("AXSlider", "Distance for a swipe") != nil && node("AXSlider", "Speed") == nil && node("AXButton", "Preset") == nil,
+              "gesture: the trackball's editor has its distance slider and no Preset or Speed")
+        check(radio(ballTitle)?.selected == true, "gesture: Trackball now reads as chosen")
+        check(originalActions.count == 5, "gesture: the demo started with all five actions")
+
+        // The keys choose within the group, and the rows under it come and go while the group itself stays where it is. (Whether SwiftUI keeps its focus
+        // proxy after an arrow key is the radio group's own behaviour and is the same on the Effects page, so it is not asserted here.)
+        _ = tab(until: { $0 == "Back to Your devices" }, window, host)
+        guard tab(until: { $0 == "-" }, window, host, limit: 40) else { check(false, "gesture: Tab lands on the Behaves like group"); return }
+        arrow(window, NSUpArrowFunctionKey, 126); settle(host, 6)
+        check(spec()?.style == .mouse, "gesture: Up in the Behaves like group chooses Mouse, which proves the unnamed stop is the group (\(String(describing: spec()?.style)))")
+        check(nodes(host).contains { $0.role == "AXRadioGroup" && $0.label == "Behaves like" }, "gesture: the group is still there and still named")
+        check(node("AXButton", "Preset") != nil && node("AXSlider", "Speed") != nil, "gesture: the Preset and Speed items are back for a mouse")
+        check(store.config.row(for: panel, in: store.scope).gesture.actions.mapValues(\.actionID) == edit, "gesture: and the actions are still the edited five")
+        _ = tab(until: { $0 == "Back to Your devices" }, window, host)
+        guard tab(until: { $0 == "-" }, window, host, limit: 40) else { check(false, "gesture: Tab lands on the Behaves like group again"); return }
+        arrow(window, NSDownArrowFunctionKey, 125); settle(host, 6)
+        check(spec()?.style == .ball, "gesture: Down chooses Trackball again (\(String(describing: spec()?.style)))")
     }
 }
 

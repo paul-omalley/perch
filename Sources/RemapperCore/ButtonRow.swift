@@ -47,8 +47,37 @@ public struct ButtonRow: Equatable, Sendable {
         /// Keyed like `GestureSpec.actions`: "tap", "up", "down", "left", "right".
         public var actions: [String: ButtonRow] = [:]
         public init() {}
+        public init(spec: GestureSpec) {
+            threshold = spec.threshold
+            freezePointer = spec.freezePointer
+            showFeedback = spec.showFeedback
+            style = spec.style
+            actions = spec.actions.mapValues { ButtonRow(action: $0) }
+        }
 
         public func row(_ key: String) -> ButtonRow { actions[key] ?? ButtonRow() }
+
+        /// A mouse gesture as Options+ starts one: 120 counts, the pointer held still, no trail, and a preset's five actions. What a
+        /// mouse's row starts with when the gesture is first chosen.
+        public static func mouseDefaults(preset: GesturePreset = .windowNavigation) -> GestureRows { GestureRows(spec: .mouseDefaults(preset: preset)) }
+
+        /// The preset the five actions amount to, or Custom. Worked out from the rows each time, so editing any one of them is what
+        /// makes it Custom.
+        public var preset: GesturePreset {
+            let scratch = Trigger(.hidBit, 99)
+            var specs: [String: ActionSpec] = [:]
+            for (key, row) in actions {
+                guard var action = row.makeBinding(trigger: scratch)?.action else { continue }
+                action.preset = nil           // a stored catalogue action carries its entry's id as a label; a preset's own does not
+                specs[key] = action
+            }
+            return GesturePreset.matching(specs)
+        }
+
+        /// Fills the tap and the four directions from a preset. Custom changes nothing: it is just whatever the actions are.
+        public mutating func apply(_ preset: GesturePreset) {
+            for (key, action) in preset.actions { actions[key] = ButtonRow(action: action) }
+        }
     }
 
     /// The press choice's own settings: what a short and a long press do.

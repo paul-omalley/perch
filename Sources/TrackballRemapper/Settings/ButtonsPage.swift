@@ -325,7 +325,9 @@ struct ControlInspector: View {
                             // A control that is over in an instant (a wheel notch, a thumb wheel step) cannot hold a ring open, so it is not offered
                             // (unless one is already set there, which stays shown so the pop-up still has its selection).
                             let noRing: Set<String> = ActionsRingSpec.canOpen(from: trigger) || row.wrappedValue.actionID == ActionCatalog.ring ? [] : [ActionCatalog.ring]
-                            ActionPicker(row: row, defaultID: defaultID, hidden: noRing, showsTitle: false).frame(maxWidth: .infinity, alignment: .leading)
+                            // No device chosen (the everything scope) keeps today's wording: a gesture there is the ball's.
+                            ActionPicker(row: row, defaultID: defaultID, hidden: noRing, showsTitle: false, isTrackball: store.scope.device?.isTrackball ?? true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
                         if row.wrappedValue.supportsMode {
                             MaterialChoiceItem(title: "When", choices: [(ActivationMode.hold, "Hold"), (ActivationMode.toggle, "Toggle")], selection: row.mode)
@@ -395,7 +397,9 @@ struct ControlInspector: View {
             return row.mode == .hold ? "The ball scrolls while the button is held."
                                      : "Click to turn the ball into a scroll wheel, click again to go back."
         case ActionCatalog.gesture:
-            return "Hold the button and roll the ball up, down, left or right. A quick press without rolling does the first action below."
+            return row.gesture.style == .mouse
+                ? "Hold the button and move the mouse up, down, left or right. Keep moving to repeat. A quick press without moving does the first action below."
+                : "Hold the button and roll the ball up, down, left or right. A quick press without rolling does the first action below."
         case ActionCatalog.press:
             return "A quick press does one thing. Holding the button for the time below does another, as soon as that time is up."
         case ActionCatalog.ring:
@@ -461,7 +465,14 @@ struct ActionPicker: View {
     var hidden: Set<String> = []
     /// False where the row draws the title itself (the Buttons page's Material detail). The Trackpad and Macros pages keep the pop-up's own title.
     var showsTitle = true
+    /// Whether the device this row belongs to is a trackball. Only the gesture's wording changes: a mouse holds and swipes, a trackball swipes the ball.
+    var isTrackball = true
     @Environment(\.hapticOffered) private var hapticOffered
+
+    /// What the pop-up calls a choice. The gesture is the one that reads differently by device; the catalogue's own title is the trackball's.
+    static func title(of item: CatalogEntry, isTrackball: Bool) -> String {
+        item.id == ActionCatalog.gesture && !isTrackball ? "Gesture (hold and swipe)…" : item.title
+    }
 
     /// Choosing Haptic pulse starts it on a pattern a connected device can play (Light tap on an MX Master 4, which has no Deep breath).
     private var actionID: Binding<String> {
@@ -469,6 +480,8 @@ struct ActionPicker: View {
             if id == ActionCatalog.haptic, row.actionID != id { row.waveform = HapticPattern.startingID(current: row.waveform, offered: hapticOffered) }
             // A row that has never been a ring starts it on the Options+ actions; one that was keeps what it was set to.
             if id == ActionCatalog.ring, row.ring.slots.isEmpty { row.ring = .defaults }
+            // A mouse's gesture starts as Options+ sets one up (Window navigation, 120 counts, no trail). A row that already has a gesture keeps it.
+            if id == ActionCatalog.gesture, row.actionID != id, !isTrackball, row.gesture == ButtonRow.GestureRows() { row.gesture = .mouseDefaults() }
             row.actionID = id
         })
     }
@@ -489,7 +502,8 @@ struct ActionPicker: View {
                 if !items.isEmpty {
                     Section(category.title) {
                         ForEach(items) { item in
-                            Text(item.id == defaultID ? "\(item.title) (default)" : item.title).tag(item.id)
+                            let name = Self.title(of: item, isTrackball: isTrackball)
+                            Text(item.id == defaultID ? "\(name) (default)" : name).tag(item.id)
                         }
                     }
                 }
@@ -675,13 +689,33 @@ extension ButtonRow {
 
 // MARK: - Gesture button
 
-/// Hold the button and swipe the ball: four directions plus a plain press, as on Logi's
-/// gesture button.
+/// Hold the button and swipe: four directions plus a plain press, as on Logi's gesture button. It behaves like a mouse's gesture (continuous: it
+/// repeats while you keep moving, with presets and a speed) or a trackball's (one swipe at a time, judged whole, with the trail). Choosing the style
+/// changes the style and nothing else, so the five actions are kept; the rows that only one style has come and go beneath the choice, and the choice
+/// itself stays where it is, so keyboard focus is not disturbed.
 private struct GestureEditor: View {
     @Binding var row: ButtonRow
+    /// Set when Custom is chosen while a preset still matches the five actions, so the menu says what was chosen. Editing any action clears it (it is
+    /// Custom then anyway).
+    @State private var customChosen = false
 
     private func action(_ key: String) -> Binding<ButtonRow> {
         Binding(get: { row.gesture.row(key) }, set: { row.gesture.actions[key] = $0 })
+    }
+
+    private var style: Binding<GestureStyle> {
+        Binding(get: { row.gesture.style }, set: { row.gesture.style = $0 })
+    }
+
+    /// The preset the five actions amount to; choosing one fills them, and editing any one of them makes it Custom (`GestureRows.preset` is worked out from the rows).
+    private var preset: Binding<GesturePreset> {
+        Binding(get: { customChosen ? .custom : row.gesture.preset },
+                set: { chosen in customChosen = chosen == .custom; row.gesture.apply(chosen) })
+    }
+
+    /// Speed is the distance turned round (`GestureSpeed`): a longer swipe is slower.
+    private var speed: Binding<Int> {
+        Binding(get: { Int(row.gesture.threshold.rounded()) }, set: { row.gesture.threshold = Double($0) })
     }
 
     @ViewBuilder private func step(_ title: String, _ key: String, footer: String? = nil) -> some View {
@@ -694,19 +728,48 @@ private struct GestureEditor: View {
         }
     }
 
+    private var settingsFooter: String {
+        switch (row.gesture.style, row.gesture.showFeedback) {
+        case (.mouse, false): return "The action runs as soon as you have moved far enough, and again while you keep moving."
+        case (.mouse, true): return "The swipe is previewed and runs once when you let go. It does not repeat while the trail is on."
+        case (.ball, true): return "The swipe is previewed and runs when you let go. Rolling out and straight back cancels it."
+        case (.ball, false): return "The action runs the moment the swipe is long enough, without waiting for you to let go."
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            MaterialSettingsSection(nil, footer: row.gesture.style == .mouse
+                 ? "Holding and moving swipes, and keeps swiping while you keep moving."
+                 : "One swipe runs one action. Roll the ball again for the next.") {
+                MaterialRadioChoiceItem(title: "Behaves like",
+                                        choices: [(GestureStyle.mouse, "Mouse (hold and swipe, repeats)"), (GestureStyle.ball, "Trackball (one swipe at a time)")],
+                                        selection: style)
+                if row.gesture.style == .mouse {
+                    // Its own line under the headline: the pane is narrow and "Application navigation" does not fit beside one.
+                    MaterialListBlock(spacing: 6) {
+                        Text("Preset").accessibilityHidden(true)
+                        MaterialMenu(label: "Preset", items: GesturePreset.allCases.map { MaterialMenuItem(id: $0, title: $0.title) }, selection: preset, width: 220)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
             step("Press without swiping", GestureSpec.tapKey, footer: "What a quick press does. Choose Back or Forward here to keep the button's normal job.")
             ForEach(GestureDirection.allCases, id: \.self) { d in step("Swipe \(d.arrow) \(d.title)", d.rawValue) }
-            MaterialSettingsSection("Gesture settings", footer: row.gesture.showFeedback
-                 ? "The swipe is previewed and runs when you let go. Rolling out and straight back cancels it."
-                 : "The action runs the moment the swipe is long enough, without waiting for you to let go.") {
-                MaterialSliderItem(title: "Distance for a swipe", value: $row.gesture.threshold, range: 30...400, step: 5,
-                                   format: "%.0f counts", help: "How far the ball must roll. Lower is easier to trigger.")
+            MaterialSettingsSection("Gesture settings", footer: settingsFooter) {
+                if row.gesture.style == .mouse {
+                    MaterialChoiceSliderItem(title: "Speed", choices: GestureSpeed.thresholds, value: speed,
+                                             help: "How far you move for one swipe. Slow needs a longer move, Fast a shorter one.",
+                                             label: GestureSpeed.label(forThreshold:), spoken: GestureSpeed.label(forThreshold:))
+                } else {
+                    MaterialSliderItem(title: "Distance for a swipe", value: $row.gesture.threshold, range: 30...400, step: 5,
+                                       format: "%.0f counts", help: "How far the ball must roll. Lower is easier to trigger.")
+                }
                 MaterialSwitchItem("Hold the pointer still while swiping", isOn: $row.gesture.freezePointer)
                 MaterialSwitchItem("Show the trail and what will happen", isOn: $row.gesture.showFeedback)
             }
         }
+        .onChange(of: row.gesture.actions) { _, _ in if row.gesture.preset == .custom { customChosen = false } }
     }
 }
 

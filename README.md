@@ -276,6 +276,15 @@ ball up, down, left or right, the way Logi's gesture button works.
 Stored as `{"kind": "gesture", "gesture": {"threshold": 100, "freezePointer": true,
 "showFeedback": true, "actions": {"tap": {...}, "up": {...}}}}`.
 
+**On a mouse** (the MX Master 4's Haptic Sense Panel and gesture button, or any mouse that is not a trackball) the same
+action is called **Gesture (hold and swipe)** and behaves like Logi Options+: **Behaves like** Mouse (hold and swipe,
+repeats) or Trackball (one swipe at a time). A mouse gesture runs the moment you have moved far enough and keeps running
+at a steady pace while you keep moving, so it can step through desktops. The small shift that pressing the button causes
+is ignored, so a plain click only runs the tap action. A **Preset** (Window navigation, Media control, Application
+navigation or Custom) fills the five actions, and **Speed** (Slow to Fast) sets how far you move for one swipe. On an
+MX Master 4 with haptics on, each swipe ticks once. A mouse gesture is stored with `"style": "mouse"`; a trackball gesture
+has no `style`, exactly as before. See `docs/mx-master-4.md`.
+
 ## Appearance
 
 Perch Settings > **Appearance**: System, Light or Dark; further down **Colour** (the seed Perch's look grows from) and

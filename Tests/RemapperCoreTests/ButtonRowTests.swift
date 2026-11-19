@@ -211,6 +211,50 @@ struct ButtonRowTests {
         // A row that was never a gesture starts as a ball gesture (today's behaviour).
         #expect(ButtonRow(actionID: ActionCatalog.gesture).gesture.style == .ball)
     }
+
+    @Test("A mouse's gesture starts as Options+ sets one up: 120 counts, pointer still, no trail, window navigation")
+    func mouseDefaultsStartTheRows() {
+        let rows = ButtonRow.GestureRows.mouseDefaults()
+        #expect(rows.style == .mouse && rows.threshold == 120 && rows.freezePointer && !rows.showFeedback)
+        #expect(Set(rows.actions.keys) == ["tap", "up", "down", "left", "right"])
+        #expect(rows.preset == .windowNavigation)
+        #expect(rows.row("left").actionID == "spaceLeft" && rows.row("tap").actionID == "missionControl")
+        // A row that was never a gesture is plain ball defaults, which is how the picker tells "had no gesture before".
+        #expect(ButtonRow().gesture == ButtonRow.GestureRows() && ButtonRow().gesture != rows)
+    }
+
+    @Test("Choosing a preset fills all five rows, each a real action, and the rows read back as that preset")
+    func applyingAPresetFillsTheFiveRows() throws {
+        for preset in GesturePreset.allCases where preset != .custom {
+            var rows = ButtonRow.GestureRows()
+            rows.apply(preset)
+            #expect(rows.preset == preset, "\(preset)")
+            #expect(Set(rows.actions.keys) == ["tap", "up", "down", "left", "right"], "\(preset)")
+            for (key, row) in rows.actions { #expect(row.makeBinding(trigger: trigger) != nil, "\(preset) \(key)") }
+            // After the window stores it and reads it back (a catalogue action gains its preset label on the way) it is still that preset.
+            var row = ButtonRow(actionID: ActionCatalog.gesture)
+            row.gesture = rows
+            let stored = try #require(row.makeBinding(trigger: trigger))
+            #expect(ButtonRow(binding: stored).gesture.preset == preset, "\(preset) after a round trip")
+        }
+    }
+
+    @Test("Editing any one of the five makes it Custom and keeps the edit; choosing Custom changes nothing")
+    func editingAnActionMakesItCustom() {
+        for key in ["tap", "up", "down", "left", "right"] {
+            var rows = ButtonRow.GestureRows.mouseDefaults(preset: .media)
+            #expect(rows.preset == .media)
+            rows.actions[key] = ButtonRow(actionID: "copy")
+            #expect(rows.preset == .custom, "\(key)")
+            #expect(rows.row(key).actionID == "copy", "\(key)")
+            var again = rows; again.apply(.custom)
+            #expect(again == rows, "\(key)")
+        }
+        // A row with nothing set is Custom, and so is one with some of the five.
+        #expect(ButtonRow.GestureRows().preset == .custom)
+        var some = ButtonRow.GestureRows(); some.actions["tap"] = ButtonRow(actionID: "playPause")
+        #expect(some.preset == .custom)
+    }
 }
 
 @Suite("Open-a-place presets")
