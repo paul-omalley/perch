@@ -103,12 +103,14 @@ struct MacrosPage: View {
     }
 
     private func newMacro() {
+        TypedEdits.commitPending()
         let m = PerchMacro(name: uniqueName("New macro"))
         store.config.macroList += [m]
         selectedID = m.id
     }
 
     private func duplicateSelected() {
+        TypedEdits.commitPending()
         guard var copy = selected else { return }
         copy.id = PerchMacro.newID()
         copy.name = uniqueName("\(copy.name) copy")
@@ -117,6 +119,7 @@ struct MacrosPage: View {
     }
 
     private func deleteSelected() {
+        TypedEdits.commitPending()
         guard let id = selectedID, let macro = selected else { return }
         AutomationPictures.perform("macro.stop \(id)") { player.stop(id) }
         let index = macros.firstIndex { $0.id == id } ?? 0
@@ -182,8 +185,7 @@ private struct MacroEditor: View {
         MaterialListBlock(spacing: 6) {
             HStack(spacing: 8) {
                 Text(title).accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
-                MaterialTypedNumberField(label: "\(title), \(unit)", value: value, range: range, width: 140, commit: set)
-                if steps { KeyboardNumberSteps(label: title.lowercased(), value: value, range: range, set: set) }
+                MaterialTypedNumberField(label: "\(title), \(unit)", value: value, range: range, width: 140, stepLabel: steps ? title.lowercased() : nil, commit: set)
             }
             if let note { MaterialRowNote(text: note) }
         }
@@ -208,7 +210,7 @@ private struct MacroEditor: View {
                                              entries: { StepKind.allCases.map { .item(id: $0.rawValue, title: $0.title, enabled: macro.steps.count < MacroLimits.maxSteps) } },
                                              choose: { id in if let kind = StepKind(rawValue: id) { addStep(kind.newStep()) } })
                         .disabled(macro.steps.count >= MacroLimits.maxSteps)
-                    MaterialButton(title: "Clear", systemImage: "trash", style: .text, size: .small, isDestructive: true) { macro.steps = []; stepIDs = [] }
+                    MaterialButton(title: "Clear", systemImage: "trash", style: .text, size: .small, isDestructive: true) { TypedEdits.commitPending(); macro.steps = []; stepIDs = [] }
                         .accessibilityLabel("Clear the steps of \(name)")
                         .disabled(macro.steps.isEmpty).fixedSize()
                 }
@@ -221,7 +223,7 @@ private struct MacroEditor: View {
                 MaterialListBlock(spacing: 0) {
                     ReorderableColumn(items: stepItems, spacing: 0, dividers: true, label: "steps", name: { "Step \($0.index + 1)" },
                                       move: { from, to in moveStep(from: from, to: to) }) { item in
-                        MacroStepRow(step: stepBinding(item.index), number: item.index + 1,
+                        MacroStepRow(step: stepBinding(id: item.id), number: item.index + 1,
                                      canAdd: macro.steps.count < MacroLimits.maxSteps,
                                      addBelow: { kind in insertStep(kind.newStep(), at: min(item.index + 1, macro.steps.count)) },
                                      remove: { removeStep(at: item.index) })
@@ -249,13 +251,17 @@ private struct MacroEditor: View {
         if stepIDs.count > macro.steps.count { stepIDs.removeLast(stepIDs.count - macro.steps.count) }
     }
 
+    // Every change to the list first commits a number still being typed in a step (into that step), so nothing typed lands on a step that moved into
+    // its place.
     private func moveStep(from: Int, to: Int) {
+        TypedEdits.commitPending()
         reconcileStepIDs()
         macro.steps = ReorderMath.moved(macro.steps, from: from, to: to)
         stepIDs = ReorderMath.moved(stepIDs, from: from, to: to)
     }
 
     private func insertStep(_ step: MacroStep, at index: Int) {
+        TypedEdits.commitPending()
         reconcileStepIDs()
         guard macro.steps.count < MacroLimits.maxSteps else { return }
         macro.steps.insert(step, at: index)
@@ -263,18 +269,28 @@ private struct MacroEditor: View {
     }
 
     private func removeStep(at index: Int) {
+        TypedEdits.commitPending()
         reconcileStepIDs()
         guard macro.steps.indices.contains(index) else { return }
         macro.steps.remove(at: index)
         stepIDs.remove(at: index)
     }
 
-    private func stepBinding(_ i: Int) -> Binding<MacroStep> {
-        Binding(get: { macro.steps.indices.contains(i) ? macro.steps[i] : MacroStep.wait(10) },
-                set: { if macro.steps.indices.contains(i) { macro.steps[i] = $0 } })
+    /// A step by its stable id, not its place: a commit that arrives after the step has gone (a field's last word as its row disappears) changes nothing,
+    /// instead of writing over the step that took its place.
+    private func stepBinding(id: Int) -> Binding<MacroStep> {
+        Binding(get: { place(of: id).map { macro.steps[$0] } ?? MacroStep.wait(10) },
+                set: { new in if let i = place(of: id) { macro.steps[i] = new } })
+    }
+
+    /// Where the step with this id is now: its place among the named steps, or, for a step not named yet, the place `stepItems` gave it.
+    private func place(of id: Int) -> Int? {
+        let i = stepIDs.firstIndex(of: id) ?? (id >= nextStepID ? stepIDs.count + (id - nextStepID) : nil)
+        return i.flatMap { macro.steps.indices.contains($0) ? $0 : nil }
     }
 
     private func addStep(_ step: MacroStep) {
+        TypedEdits.commitPending()
         guard macro.steps.count < MacroLimits.maxSteps else { return }
         macro.steps.append(step)
     }

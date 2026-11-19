@@ -20,7 +20,12 @@ enum AutomationPictures {
     static var recorded: [String] = []
 
     static var automation: AutomationModel?
-    static var backup: BackupSyncModel?
+    /// The Backup & Sync page's made-up values. Kept in an observed object, so a made-up action that changes them (Forget clears the saved passphrase)
+    /// draws the page again, as the service's change would.
+    static var backup: BackupSyncModel? {
+        get { BackupSyncDemoState.shared.model }
+        set { BackupSyncDemoState.shared.model = newValue }
+    }
     static var perchSettings: PerchSettingsModel?
     /// The macros that are playing, as the Macros page shows them (nil: the real player's).
     static var macrosRunning: Set<String>?
@@ -40,6 +45,13 @@ enum AutomationPictures {
     static func perform(_ name: String, _ real: () -> Void) {
         if active { recorded.append(name) } else { real() }
     }
+}
+
+/// Where the Backup & Sync page's made-up values live while pictures are made (see `AutomationPictures.backup`).
+@MainActor
+final class BackupSyncDemoState: ObservableObject {
+    static let shared = BackupSyncDemoState()
+    @Published var model: BackupSyncModel?
 }
 
 // MARK: - Code
@@ -110,6 +122,9 @@ struct MaterialTypedNumberField: View {
     let value: Int
     let range: ClosedRange<Int>
     var width: CGFloat = 120
+    /// A minus and a plus beside the field, named with this ("Increase backups kept"). They step from what is typed when something is (review fixes 2:
+    /// they stepped from the value before it).
+    var stepLabel: String?
     let commit: (Int) -> Void
     /// What is in the field while it is being typed in (nil: the value).
     @State private var typed: String?
@@ -121,7 +136,16 @@ struct MaterialTypedNumberField: View {
             .onSubmit { done() }
             .onDisappear { done() }
             .frame(width: width)
+        if let stepLabel {
+            KeyboardNumberSteps(label: stepLabel, value: current, range: range) { n in
+                TypedEdits.done(id); typed = nil
+                if n != value { commit(n) }
+            }
+        }
     }
+
+    /// The number now: what is typed (read as a commit would read it), else the value.
+    private var current: Int { typed.map { TypedNumber.commit($0, range: range, current: value) } ?? value }
 
     private func done() {
         TypedEdits.done(id)

@@ -32,7 +32,7 @@ enum AutomationAccessibilityCheck {
         part("backup") { backup(check: check); backupStates(check: check); backupNumber(check: check) }
         part("sheets") { backupSheets(check: check) }
         part("settings") { perchSettings(check: check); perchSettingsMissing(check: check) }
-        part("macros") { macros(check: check) }
+        part("macros") { macros(check: check); macroStepEdits(check: check) }
         part("typing") { typing(check: check) }
         part("welcome") { welcome(check: check) }
         part("rings") { focusRings(check: check) }
@@ -344,6 +344,17 @@ enum AutomationAccessibilityCheck {
         passphraseFocus(window: window, host: host, check: check)
     }
 
+    /// Whether keyboard focus is in the text field VoiceOver names `label`: the field editor's text field is that one, by its place among the text fields
+    /// (the element the walk sees focused for a secure field is an unnamed group round it in this harness).
+    private static func fieldFocus(_ label: String, window: NSWindow, host: NSView) -> (ok: Bool, what: String) {
+        let editorField = (window.firstResponder as? NSTextView)?.delegate as? NSTextField
+        func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields) }
+        let all = fields(host), axFields = nodes(host).filter { $0.role == "AXTextField" }
+        let place = editorField.flatMap { f in all.firstIndex { $0 === f } }
+        let named = axFields.firstIndex { $0.label == label }
+        return (all.count == axFields.count && place != nil && place == named, "field \(place.map(String.init) ?? "-") of \(all.count), \(label) is \(named.map(String.init) ?? "-")")
+    }
+
     /// Review fix I2: the passphrase item changes what it holds (saved, or a field to type one). Keyboard focus must land on a named control each time:
     /// Change… puts it in the new passphrase field, Cancel and Save in Keychain put it back on Change….
     private static func passphraseFocus(window: NSWindow, host: NSView, check: Check) {
@@ -369,8 +380,9 @@ enum AutomationAccessibilityCheck {
         check(AutomationPictures.recorded.last == "backup.savePassphrase 11" && focused(host) == "Change the passphrase…", "backup passphrase: Save in Keychain saves it and puts focus back on Change… (\(focused(host)))")
         tab(until: { $0 == "Forget the passphrase" }, window, host)
         space(window); settle(host, 8)
-        let after = focused(host)
-        check(AutomationPictures.recorded.last == "backup.forgetPassphrase" && after != "-" && after != "Content", "backup passphrase: after Forget, focus is on a named control (\(after))")
+        // The demo's Forget clears the saved passphrase, as the real one does, so the item swaps to the field for a new one.
+        let forget = fieldFocus("Passphrase to seal macros", window: window, host: host)
+        check(AutomationPictures.recorded.last == "backup.forgetPassphrase" && forget.ok, "backup passphrase: after Forget, focus is in the Passphrase to seal macros field that appears (\(forget.what))")
     }
 
     /// The other states: nothing set up, a failure, conflicts (the sheet opens by itself, as before).
@@ -460,7 +472,12 @@ enum AutomationAccessibilityCheck {
         // Review fix I4: a click on a button does not take focus on macOS, so a number typed and not yet committed must be committed by the action itself.
         guard type("42", into: "Backups kept", window: window, host: host) != nil, let backUp = button(nodes(host), "Back up now") else { check(false, "typed number: Back up now can be pressed"); return }
         _ = MaterialAccessibilityCheck.performPress(backUp); settle(host, 6)
-        check(AutomationPictures.recorded.suffix(2) == ["backup.keep 42", "backup.now saved"], "typed number: a click on Back up now with 42 typed (no Return) commits 42 first (\(AutomationPictures.recorded.suffix(2)))")
+        // Review fixes 2: the plus beside the field steps from what is typed, not from the value before it.
+        if type("40", into: "Backups kept", window: window, host: host) != nil, let plus = button(nodes(host), "Increase backups kept") {
+            _ = MaterialAccessibilityCheck.performPress(plus); settle(host, 6)
+            check(AutomationPictures.recorded.last == "backup.keep 41", "typed number: 40 typed (no Return), then a click on Increase, asks for 41 (\(AutomationPictures.recorded.suffix(2)))")
+        } else { check(false, "typed number: the plus beside Backups kept can be pressed") }
+        check(AutomationPictures.recorded.contains("backup.keep 42") && AutomationPictures.recorded.contains("backup.now saved"), "typed number: a click on Back up now with 42 typed (no Return) commits 42 first (\(AutomationPictures.recorded.suffix(2)))")
     }
 
     // MARK: The sheets (their stand-ins)
@@ -688,6 +705,50 @@ enum AutomationAccessibilityCheck {
         defer { w3.contentView = nil; w3.close() }
         let none = nodes(h3)
         check(says(none, "No macros yet") && button(none, "Duplicate")?.enabled == false && button(none, "Delete")?.enabled == false, "macros empty: the page says how to make one, Duplicate and Delete are held back")
+    }
+
+    /// Review fixes 2 (R1): a number being typed in a step belongs to THAT step. Removing or moving the step, or deleting the macro, while a number in it is
+    /// typed and not committed (a click does not take focus) must never write it into another step.
+    private static func macroStepEdits(check: Check) {
+        do {
+            let (window, host, store) = fixture(.macros, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            let before = store.config.macroList[0].steps
+            if type("77", into: "Step 2, wait in ms", window: window, host: host) != nil, let remove = button(nodes(host), "Remove step 2") {
+                _ = MaterialAccessibilityCheck.performPress(remove); settle(host, 8)
+                window.makeFirstResponder(nil); settle(host, 4)
+                let now = store.config.macroList[0].steps
+                check(now.count == 2 && now[0] == before[0] && now[1] == before[2], "step edits: 77 typed in step 2, then a click on Remove step 2, removes it and leaves step 3 as it was (\(now.map { "\($0.content)" }))")
+            } else { check(false, "step edits: the wait can be typed and Remove clicked") }
+        }
+        do {
+            let (window, host, store) = fixture(.macros, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            let before = store.config.macroList[0].steps
+            if type("88", into: "Step 2, wait in ms", window: window, host: host) != nil,
+               // The row's Move up and Move down (VoiceOver's actions) are carried by each control of the row: take them from its type menu.
+               let row = nodes(host).first(where: { $0.label == "Step 2, type" }),
+               let actions = MaterialAccessibilityCheck.object(row.element, "accessibilityCustomActions") as? [NSAccessibilityCustomAction],
+               let down = actions.first(where: { $0.name == "Move down" }) {
+                _ = down.handler?() ?? (down.target.map { _ = $0.perform(down.selector, with: down) } != nil)
+                settle(host, 8)
+                window.makeFirstResponder(nil); settle(host, 4)
+                let now = store.config.macroList[0].steps
+                var moved = false
+                if now.count == 3, case .wait(let ms) = now[2].content { moved = ms == 88 }
+                check(now.count == 3 && now[0] == before[0] && now[1] == before[2] && moved, "step edits: 88 typed in step 2, then Move down, moves that wait (with 88) under the key and leaves the key as it was (\(now.map { "\($0.content)" }))")
+            } else { check(false, "step edits: the wait can be typed and step 2 moved down (\(nodes(host).filter { MaterialAccessibilityCheck.object($0.element, "accessibilityCustomActions") is [NSAccessibilityCustomAction] && !((MaterialAccessibilityCheck.object($0.element, "accessibilityCustomActions") as? [NSAccessibilityCustomAction]) ?? []).isEmpty }.map { $0.role + ":" + $0.label }))") }
+        }
+        do {
+            let (window, host, store) = fixture(.macros, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            let others = Array(store.config.macroList.dropFirst())
+            if type("66", into: "Step 2, wait in ms", window: window, host: host) != nil, let delete = button(nodes(host), "Delete Sign-off") {
+                _ = MaterialAccessibilityCheck.performPress(delete); settle(host, 8)
+                window.makeFirstResponder(nil); settle(host, 4)
+                check(store.config.macroList == others, "step edits: 66 typed, then a click on Delete Sign-off, leaves the other macros exactly as they were")
+            } else { check(false, "step edits: the wait can be typed and Delete clicked") }
+        }
     }
 
     // MARK: Typing Test

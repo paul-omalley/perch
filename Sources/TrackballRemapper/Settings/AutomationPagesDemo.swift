@@ -191,8 +191,8 @@ enum BackupSyncPictures {
         let r = AutomationPictures.record
         return BackupSyncActions(
             refresh: { r("backup.refresh") }, chooseFolder: { r("backup.chooseFolder") }, revealFolder: { r("backup.revealFolder") },
-            setIncludeMacros: { r("backup.includeMacros \($0)") }, savePassphrase: { r("backup.savePassphrase \($0.count)"); return true },
-            forgetPassphrase: { r("backup.forgetPassphrase") }, backUpNow: { r("backup.now \($0 == nil ? "saved" : "typed")"); return nil },
+            setIncludeMacros: { r("backup.includeMacros \($0)") }, savePassphrase: { r("backup.savePassphrase \($0.count)"); AutomationPictures.backup?.hasSavedPassphrase = true; return true },
+            forgetPassphrase: { r("backup.forgetPassphrase"); AutomationPictures.backup?.hasSavedPassphrase = false }, backUpNow: { r("backup.now \($0 == nil ? "saved" : "typed")"); return nil },
             chooseRestoreFile: { r("backup.chooseRestoreFile"); return nil }, inspect: { r("backup.inspect \($0.lastPathComponent)"); return AutomationPagesDemo.inspection },
             setAutomatic: { r("backup.automatic \($0)") }, setKeep: { r("backup.keep \($0)") }, setSyncEnabled: { r("sync.enabled \($0)") },
             syncNow: { r("sync.now") }, disconnect: { r("sync.disconnect") },

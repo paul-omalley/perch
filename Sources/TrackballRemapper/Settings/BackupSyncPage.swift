@@ -121,10 +121,11 @@ struct BackupSyncActions {
 struct BackupSyncPage: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
+    @ObservedObject private var demoState = BackupSyncDemoState.shared
 
     var body: some View {
         Group {
-            if let demo = AutomationPictures.backup {
+            if let demo = demoState.model {
                 // Pictures and the accessibility check: made-up values; no file, Keychain item or server is touched.
                 BackupSyncContent(model: demo, actions: BackupSyncPictures.actions)
             } else {
@@ -394,6 +395,8 @@ struct BackupSyncContent: View {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
                     MaterialTextField(text: $passphrase, label: changingPassphrase ? "New passphrase" : "Passphrase to seal macros").secure()
                         .autofocused(focusField)
+                        // Asked once: the field takes focus as it appears, then the flag is put down, so the item coming back later (macros off and on) does not.
+                        .onAppear { if focusField { DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { focusField = false } } }
                         .frame(width: 300)
                     MaterialButton(title: "Save in Keychain", style: .tonal, size: .small) {
                         if actions.savePassphrase(passphrase) {
@@ -422,8 +425,7 @@ struct BackupSyncContent: View {
                 MaterialListBlock {
                     HStack(spacing: 8) {
                         Text("Keep the latest automatic backups").accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
-                        MaterialTypedNumberField(label: "Backups kept", value: model.keep, range: 1...365, width: 120) { actions.setKeep($0) }
-                        KeyboardNumberSteps(label: "backups kept", value: model.keep, range: 1...365) { actions.setKeep($0) }
+                        MaterialTypedNumberField(label: "Backups kept", value: model.keep, range: 1...365, width: 120, stepLabel: "backups kept") { actions.setKeep($0) }
                     }
                 }
             }

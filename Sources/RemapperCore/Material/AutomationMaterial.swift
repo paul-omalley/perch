@@ -116,6 +116,9 @@ public enum AutomationPagesMetrics {
     public static let well: MaterialRole = .surfaceContainerHighest
     public static let cardText: MaterialRole = .onSurface
     public static let cardSupporting: MaterialRole = .onSurfaceVariant
+    /// A picture card's caption, under its well on the list item's own tier (not on the well): chosen, and not.
+    public static let captionChosen: MaterialRole = .onSurface
+    public static let caption: MaterialRole = .onSurfaceVariant
 
     // Permissions (Perch Settings and the Welcome window).
     /// The symbol beside a permission that is granted, and one that is missing (marks: the words beside them say it).
@@ -162,6 +165,8 @@ public enum AutomationContrastPairs {
             Pair(text: m.cardText, container: m.card, layer: nil), Pair(text: m.cardSupporting, container: m.card, layer: nil),
             Pair(text: m.cardText, container: m.well, layer: nil), Pair(text: m.cardSupporting, container: m.well, layer: nil),
         ]
+        // A picture card's caption on every list tier, chosen and not.
+        for tier in MaterialListTier.allCases { pairs += [Pair(text: m.captionChosen, container: tier.role, layer: nil), Pair(text: m.caption, container: tier.role, layer: nil)] }
         return pairs
     }
 

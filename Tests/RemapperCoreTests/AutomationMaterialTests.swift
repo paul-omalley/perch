@@ -88,6 +88,7 @@ import Testing
         for (text, on) in [(m.chosenCardText, m.chosenCard), (m.chosenCardSupporting, m.chosenCard), (m.cardSupporting, m.card), (m.cardSupporting, m.well)] {
             #expect(pairs.contains("\(text) on \(on)"), "\(text) on \(on)")
         }
+        for tier in MaterialListTier.allCases { #expect(pairs.contains("\(m.caption) on \(tier.role)") && pairs.contains("\(m.captionChosen) on \(tier.role)"), "caption on \(tier)") }
         #expect(marks.contains("\(m.chosenCardMark) on \(m.chosenCard)") && marks.contains("\(m.cardText) on \(m.well)"))
         // The key caps' and the caret's fills are not lime in the plain state: the next key is the one lit thing.
         #expect(m.keyCap != .primaryContainer && m.caret != .primary)

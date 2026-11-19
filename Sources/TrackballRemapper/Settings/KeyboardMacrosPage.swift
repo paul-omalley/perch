@@ -137,7 +137,11 @@ private struct BoardMacros: View {
             MaterialListBlock(spacing: 8) {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
                     // A wait typed and not yet committed (a click does not take focus) is committed first.
-                    MaterialButton(title: "Save to Keyboard", style: .filled, size: .small) { TypedEdits.commitPending(); DispatchQueue.main.async { save() } }
+                    MaterialButton(title: "Save to Keyboard", style: .filled, size: .small) {
+                        TypedEdits.commitPending()
+                        // A typed wait that turned out to be the value there was changes nothing: nothing is sent.
+                        DispatchQueue.main.async { if dirty { save() } }
+                    }
                         .disabled(!(dirty || typing) || !fits || board.macrosSaving || board.macroEditingBlock != nil || board.writesAreLocked)
                         .fixedSize()
                     MaterialButton(title: "Revert", style: .tonal, size: .small) { syncFromBoard(); message = nil }.disabled(!dirty).fixedSize()
