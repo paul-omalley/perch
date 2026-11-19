@@ -715,4 +715,25 @@ struct MX4PinTests {
         for k in keys where k.cid != 0xD7 { #expect(LogitechControls.mayTakeOver(k) == k.divertable, "0x\(String(k.cid, radix: 16))") }
         #expect(LogitechControls.mayTakeOver(try #require(keys.first { $0.cid == 0x1A0 })))
     }
+
+    // MARK: Which program manages a Logitech mouse (decided by 0x8100, not by standard buttons)
+
+    @Test func registeredLogitechMouseIsNotGaming() {
+        #expect(LogitechManager.of(isLogitech: true, hasOnboardProfiles: false) == .optionsPlus)
+    }
+
+    @Test func onboardProfilesMeanGHub() {
+        #expect(LogitechManager.of(isLogitech: true, hasOnboardProfiles: true) == .gHub)
+        #expect(LogitechManager.of(isLogitech: false, hasOnboardProfiles: true) == nil)
+    }
+
+    @Test func unknownFeaturesMeanOptionsPlus() {
+        #expect(LogitechManager.of(isLogitech: true, hasOnboardProfiles: nil) == .optionsPlus)
+        #expect(LogitechManager.of(isLogitech: false, hasOnboardProfiles: nil) == nil)
+    }
+
+    @Test func onlyOnboardMiceSwitchToHostMode() {
+        #expect(LogitechManager.takesChargeOnEdit(hasOnboardProfiles: true))
+        #expect(!LogitechManager.takesChargeOnEdit(hasOnboardProfiles: false))
+    }
 }

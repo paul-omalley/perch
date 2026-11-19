@@ -111,14 +111,14 @@ struct HomeLanding: View {
         var items: [Attention] = []
         if HomeDemo.showAttention { return HomeDemo.attentionItems.map { Attention(id: $0.0, symbol: $0.1, tone: $0.0 == "demo-ax" ? .permission : .conflict, text: $0.2, actionTitle: $0.3, action: {}) } }
         func relevant(_ test: (DeviceKind) -> Bool) -> Bool { store.knownDevices.contains(where: test) }
-        if store.optionsPlusRunning, relevant({ $0.isLogitech && !$0.usesStandardButtons }) {
+        if store.optionsPlusRunning, store.anyDevice(managedBy: .optionsPlus) {
             items.append(Attention(id: "options", symbol: "exclamationmark.triangle.fill", text: "Logi Options+ is running. It also manages Logitech devices, so a button press may do two things. Quit it to let Perch run them."))
         }
         if store.mouseAssistantRunning, relevant({ $0.isElecom }) {
             items.append(Attention(id: "assistant", symbol: "exclamationmark.triangle.fill", text: "ELECOM Mouse Assistant is running. It also takes your ELECOM mouse's buttons, so a press can do two things.",
                                    actionTitle: "Quit Mouse Assistant", action: { MouseAssistant.quit() }))
         }
-        if store.gHubRunning, relevant({ $0.usesStandardButtons && $0.isLogitech }) {
+        if store.gHubRunning, store.anyDevice(managedBy: .gHub) {
             items.append(Attention(id: "ghub", symbol: "exclamationmark.triangle.fill", text: "Logitech G HUB is running. It also manages gaming mice, so settings changed here may be overwritten. Quit it to let Perch run them."))
         }
         if !HomeDemo.active {

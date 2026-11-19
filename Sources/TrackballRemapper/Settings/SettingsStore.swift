@@ -141,6 +141,17 @@ final class SettingsStore: ObservableObject {
         }) + [.trackpad]     // built in, so always listed, with its own status
     }
 
+    /// Which Logitech program also manages this device: decided by the mouse's onboard profiles (0x8100), which are only known
+    /// once it has reported its features (nil until then), never by how many standard buttons it has.
+    func logitechManager(for kind: DeviceKind) -> LogitechManager? {
+        LogitechManager.of(isLogitech: kind.isLogitech, hasOnboardProfiles: logitechStatuses.first { $0.kind == kind }?.hasOnboardProfiles)
+    }
+
+    /// Whether any listed device is managed by this program.
+    func anyDevice(managedBy manager: LogitechManager) -> Bool {
+        knownDevices.contains { logitechManager(for: $0) == manager }
+    }
+
     /// The mice the Mouse menu offers: the ones connected, plus the one being edited, so the
     /// menu never shows a choice that is not on the list.
     var offeredDevices: [DeviceKind] {

@@ -664,15 +664,18 @@ private struct ConflictBanners: View {
         return store.knownDevices.contains(where: test)
     }
 
+    /// Whether the Logitech program is relevant: the device's own 0x8100 decides, not its standard buttons.
+    private func managed(by manager: LogitechManager) -> Bool { relevant { store.logitechManager(for: $0) == manager } }
+
     var body: some View {
-        if store.optionsPlusRunning, relevant({ $0.isLogitech && !$0.usesStandardButtons }) {
+        if store.optionsPlusRunning, managed(by: .optionsPlus) {
             ConflictCard(text: "Logi Options+ is running. It also manages Logitech devices, so settings changed here may be overwritten and button presses may do two things. Quit it to let Perch run them.")
         }
         if store.mouseAssistantRunning, relevant({ $0.isElecom }) {
             ConflictCard(text: "ELECOM Mouse Assistant is running. It also takes your ELECOM mouse's buttons, so a press can do its action as well as Perch's (a button set to a screenshot has been seen to open 1Password's Quick Access too). Quit it to let Perch run the mouse.",
                          actionTitle: "Quit Mouse Assistant") { MouseAssistant.quit() }
         }
-        if store.gHubRunning, relevant({ $0.usesStandardButtons && $0.isLogitech }) {
+        if store.gHubRunning, managed(by: .gHub) {
             ConflictCard(text: "Logitech G HUB is running. It also manages gaming mice, so settings changed here may be overwritten. Quit it to let Perch run them.")
         }
     }
@@ -846,8 +849,8 @@ private struct LogitechDeviceSection: View {
                 guard let kind else { return }
                 var s = store.config.deviceSettings(for: kind)
                 s[keyPath: keyPath] = value
-                // A gaming mouse ignores these while it runs its own profile, so changing one means Perch takes charge.
-                if kind.usesStandardButtons, kind.isLogitech, s.runOnMouse == nil, keyPath != \.runOnMouse { s.runOnMouse = false }
+                // A mouse with onboard profiles (0x8100) ignores these while it runs its own profile, so changing one means Perch takes charge.
+                if LogitechManager.takesChargeOnEdit(hasOnboardProfiles: status.hasOnboardProfiles), s.runOnMouse == nil, keyPath != \.runOnMouse { s.runOnMouse = false }
                 store.config.setDeviceSettings(s, for: kind)
             })
     }
