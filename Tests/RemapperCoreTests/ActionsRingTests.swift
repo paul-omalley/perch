@@ -254,6 +254,48 @@ import Testing
         #expect(c == CGPoint(x: 100, y: 100))
     }
 
+    @Test func clampedRingStartsNeutral() {
+        // A press at the corner: the ring is drawn at (150, 150), but the choice is made from where the pointer is
+        // pressed, so a pointer that has not travelled has chosen nothing.
+        var s = ActionsRingSession(spec: .optionsPlusDefaults, press: CGPoint(x: 5, y: 5), visible: screen, startedAt: 0, haptics: true)
+        #expect(s.centre == CGPoint(x: 150, y: 150))
+        #expect(s.move(to: CGPoint(x: 6, y: 6), at: 0.10).isEmpty)
+        #expect(s.highlighted == nil)
+        #expect(s.release() == .cancelled)
+
+        // The same on the bottom edge (the Dock strip), where the offset from the centre would be straight down.
+        var dock = ActionsRingSession(spec: .optionsPlusDefaults, press: CGPoint(x: 700, y: 5), visible: screen, startedAt: 0, haptics: true)
+        #expect(dock.move(to: CGPoint(x: 700, y: 6), at: 0.10).isEmpty)
+        #expect(dock.release() == .cancelled)
+
+        // Travelling 100 points straight up from the press chooses slot 0.
+        var up = ActionsRingSession(spec: .optionsPlusDefaults, press: CGPoint(x: 5, y: 5), visible: screen, startedAt: 0, haptics: true)
+        #expect(up.move(to: CGPoint(x: 6, y: 6), at: 0.10).isEmpty)
+        #expect(up.move(to: CGPoint(x: 5, y: 105), at: 0.20) == [.highlight(0), .tick(waveform: 4)])
+        #expect(up.highlighted == 0)
+    }
+
+    @Test func aClampedRingStillChoosesByDirectionOfTravel() throws {
+        // Press near each corner and flick 100 points towards the screen's interior along the slot 0, 2, 4 and 6 axes.
+        // The ring is drawn moved in from the corner, but the choice follows the travel.
+        let defaults = ActionsRingSpec.optionsPlusDefaults
+        let corners: [(press: CGPoint, axes: [(slot: Int, dx: Double, dy: Double)])] = [
+            (CGPoint(x: 5, y: 5), [(0, 0, 100), (2, 100, 0)]),
+            (CGPoint(x: 1435, y: 5), [(0, 0, 100), (6, -100, 0)]),
+            (CGPoint(x: 5, y: 895), [(4, 0, -100), (2, 100, 0)]),
+            (CGPoint(x: 1435, y: 895), [(4, 0, -100), (6, -100, 0)]),
+        ]
+        for corner in corners {
+            for axis in corner.axes {
+                var s = ActionsRingSession(spec: defaults, press: corner.press, visible: screen, startedAt: 0, haptics: true)
+                #expect(s.centre != corner.press)
+                _ = s.move(to: CGPoint(x: corner.press.x + axis.dx, y: corner.press.y + axis.dy), at: 0.10)
+                #expect(s.highlighted == axis.slot, "press \(corner.press), slot \(axis.slot)")
+                #expect(s.release() == .run(slot: axis.slot, action: defaults.slots[axis.slot]))
+            }
+        }
+    }
+
     @Test func fewerSlotsNeedLessRoom() {
         // Three slots reach 110 points up but only about 55 down, so a press near the bottom edge may sit closer to it.
         let g = geometry(3)

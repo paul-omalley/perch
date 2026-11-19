@@ -125,32 +125,42 @@ public enum ActionsRingHaptics {
 
 /// One press of the ring's button, from opening to release. Feed it the pointer's position (AppKit coordinates) and the
 /// time; it says what to highlight and when to tick.
+///
+/// The slot is chosen by how far the pointer has travelled from the press point, like a marking menu, not by where it is
+/// on screen. So a ring moved in from a screen edge still starts neutral (nothing highlighted until the pointer has
+/// travelled past the dead zone) and a flick up from the press chooses slot 0 wherever the ring is drawn.
 public struct ActionsRingSession {
     public let spec: ActionsRingSpec
     public let geometry: ActionsRingGeometry
     public let startedAt: TimeInterval
-    /// Where the ring is drawn: the press, moved in from the screen's edge if need be.
+    /// Where the ring is drawn: the press, moved in from the screen's edge if need be. Only for drawing: the choice is
+    /// measured from the press point, never from here.
     public private(set) var centre: CGPoint
+    /// Where the button went down. Slot choice measures travel from here.
+    public let origin: CGPoint
     /// The slot under the pointer now, if any. Cleared by `interrupt()`.
     public private(set) var highlighted: Int?
     private let haptics: Bool
     private var lastTickAt: TimeInterval?
     private var interrupted = false
 
+    /// `press` is where the button went down: slots are chosen from travel away from it. `centre` is where to draw the ring.
     public init(spec: ActionsRingSpec, press: CGPoint, visible: CGRect, startedAt: TimeInterval, haptics: Bool) {
         self.spec = spec
         self.geometry = ActionsRingGeometry(slotCount: spec.slots.count)
         self.startedAt = startedAt
         self.haptics = haptics
+        self.origin = press
         self.centre = geometry.centre(press: press, visible: visible)
     }
 
-    /// The pointer moved. A change to another slot is a `highlight`; a change onto a bubble also ticks, unless haptics
+    /// The pointer moved. The slot is chosen from the pointer's displacement from the press point (`origin`), so with the
+    /// pointer still at the press nothing is highlighted, even when the ring has been drawn moved in from an edge. A change to another slot is a `highlight`; a change onto a bubble also ticks, unless haptics
     /// are off or the last tick was under `minimumGap` ago (that change highlights quietly). Moving within a slot, or
     /// within the dead zone, says nothing. A session that was interrupted says nothing at all.
     public mutating func move(to point: CGPoint, at time: TimeInterval) -> [ActionsRingEvent] {
         guard !interrupted else { return [] }
-        let now = geometry.slot(dx: Double(point.x - centre.x), dy: Double(point.y - centre.y), previous: highlighted)
+        let now = geometry.slot(dx: Double(point.x - origin.x), dy: Double(point.y - origin.y), previous: highlighted)
         guard now != highlighted else { return [] }
         highlighted = now
         var events: [ActionsRingEvent] = [.highlight(now)]
