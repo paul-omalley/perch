@@ -23,6 +23,8 @@ public enum SmartShiftWrite {
     /// writes the default threshold first and the real one second (the torque is not taken while the threshold is 255), so this does too.
     public static func plan(_ feature: SmartShiftFeature, current: HIDPPSmartShiftState, settings: DeviceSettings,
                             capabilities: HIDPPSmartShiftCapabilities?) -> [[UInt8]] {
+        // A wheel without a tunable ratchet has nothing to do for a scroll force alone (it must not switch SmartShift on).
+        if feature == .basic, settings.wheelMode == nil, settings.smartShift == nil, settings.smartShiftThreshold == nil { return [] }
         let defaultThreshold = capabilities?.defaultAutoDisengage ?? 10
         let mode = settings.wheelMode ?? current.mode
 

@@ -847,7 +847,8 @@ final class LogitechService {
                 log("\(dev.name): resolution set to \(clamped), reads back \(dev.status.dpi ?? 0)")
             }
         }
-        if dev.status.hasSmartShift, s.wheelMode != nil || s.smartShift != nil || s.smartShiftThreshold != nil || s.scrollForce != nil {
+        let wantsScrollForce = s.scrollForce != nil && dev.status.hasTunableTorque      // only a tunable ratchet has a scroll force
+        if dev.status.hasSmartShift, s.wheelMode != nil || s.smartShift != nil || s.smartShiftThreshold != nil || wantsScrollForce {
             // Read the wheel as it is now (not as it was when last read: a mouse that reconnected may have forgotten its settings).
             if let (current, enhanced) = await readSmartShift(dev) {
                 let writes = SmartShiftWrite.plan(enhanced ? .enhanced : .basic, current: current, settings: s, capabilities: dev.status.smartShiftDefaults)

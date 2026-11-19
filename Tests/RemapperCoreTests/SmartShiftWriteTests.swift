@@ -138,4 +138,17 @@ import Testing
         let off = try #require(HIDPPSmartShiftState(basic: [1, 255]))
         #expect(SmartShiftWrite.plan(.basic, current: off, settings: DeviceSettings(wheelMode: .ratchet), capabilities: nil) == [[2, 10, 0]])
     }
+
+    @Test func basicIgnoresAScrollForceOnItsOwn() throws {
+        // A lone scroll force means nothing to a wheel without a tunable ratchet: it must not switch SmartShift on.
+        let off = try #require(HIDPPSmartShiftState(basic: [2, 255]))
+        #expect(SmartShiftWrite.plan(.basic, current: off, settings: DeviceSettings(scrollForce: 50), capabilities: nil).isEmpty)
+    }
+
+    @Test func enhancedHonoursALoneScrollForce() throws {
+        let plan = SmartShiftWrite.plan(.enhanced, current: try dumpState(), settings: DeviceSettings(scrollForce: 30), capabilities: try dumpCapabilities())
+        #expect(plan == [[2, 10, 30], [2, 255, 30]])
+        let on = try #require(HIDPPSmartShiftState(enhanced: [2, 24, 75]))
+        #expect(SmartShiftWrite.plan(.enhanced, current: on, settings: DeviceSettings(scrollForce: 30), capabilities: try dumpCapabilities()) == [[2, 24, 30]])
+    }
 }
