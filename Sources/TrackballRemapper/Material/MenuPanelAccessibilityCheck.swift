@@ -475,6 +475,13 @@ enum MenuPanelAccessibilityCheck {
               "panel: another Perch menu opening gives the keyboard back")
         check(!keyAfter(.deactivated, active: false) { NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp) },
               "panel: when another app took over, no Perch window is made key")
+        // Review fix: after a space change, a window left on the old Space is not made key (typing would go where nobody can see it). The stand-in is
+        // told it is off the active Space, because a second Space cannot be made in this process.
+        controller.isOnActiveSpace = { $0 !== settings }
+        check(!keyAfter(.spaceChanged, active: true) { NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared) },
+              "panel: a space change does not make key a window left on the old Space")
+        check(!keyAfter(.escape, active: true) { escape(p) }, "panel: nor does Escape, when the window that had the keyboard is on another Space")
+        controller.isOnActiveSpace = { $0.isOnActiveSpace }
         // Command-Comma opens Settings from the panel.
         performed = []
         closesBy(.action) { key(p, ",", 43, modifiers: .command) }

@@ -278,7 +278,7 @@ Stored as `{"kind": "gesture", "gesture": {"threshold": 100, "freezePointer": tr
 
 ## Appearance
 
-Perch Settings > **Appearance**: System, Light or Dark; under it **Colour** (the seed Perch's look grows from) and
+Perch Settings > **Appearance**: System, Light or Dark; further down **Colour** (the seed Perch's look grows from) and
 **Palette style** (Vivid or Soft). System follows macOS, including its automatic switch at sunset. The window, the pins, the overlays and the gesture label all adapt.
 (`--appearance dark|light` shows one mode without changing the preference, for screenshots.)
 

@@ -78,7 +78,7 @@ The Material 3 Expressive corner scale (`MaterialCorner`, `MaterialShape.swift`;
 | extra large | 28 |
 | extra large increased | 32 |
 | extra extra large | 48 |
-| full | half the shorter side |
+| full | half the height |
 
 **Press morph** (`MaterialPressMorph`): while pressed, a surface's corner goes one step down the scale (a 16 point card is 12 under the pointer, an 8 point chip 4) and springs back on release. The one-step rule is Perch's; every radius is on the official scale. A selected toggle button swaps its shape, as Material Web specifies: a round button becomes square and a square one becomes a pill. Reduce Motion removes the morph.
 
