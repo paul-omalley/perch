@@ -193,7 +193,7 @@ final class HIDPPProbe {
         // HIDPP_TRY_DPI=<n>: set the resolution to n (host mode, held in the mouse's memory only), read it
         // back, then put it back as it was. Settles which bytes of the reply are the current value.
         if let trial = ProcessInfo.processInfo.environment["HIDPP_TRY_DPI"].flatMap(Int.init),
-           let idx = featureIndex(link, index, 0x2202) {
+           featureIndex(link, index, 0x8100) != nil, let idx = featureIndex(link, index, 0x2202) {
             func read() -> [UInt8]? { request(link, index: index, feature: idx, function: 5, params: [0]).map { Array($0[4..<16]) } }
             func fmt(_ b: [UInt8]?) -> String { b.map { $0.map { String(format: "%02X", $0) }.joined(separator: " ") } ?? "none" }
             let before = read()
@@ -279,19 +279,18 @@ final class HIDPPProbe {
         }
 
         // Gaming mice keep their buttons, DPI steps and report rate in onboard profiles (0x8100).
-        // HIDPP_ONBOARD=1 reads them out. Every call here only reads.
-        if ProcessInfo.processInfo.environment["HIDPP_ONBOARD"] != nil {
+        // HIDPP_ONBOARD=1 reads them out. Every call here only reads, and only on a device that has 0x8100 (an MX Master
+        // 4 does not), and show() sends only what HIDPPPolicy lists as a getter.
+        if ProcessInfo.processInfo.environment["HIDPP_ONBOARD"] != nil, featureIndex(link, index, 0x8100) != nil {
             func hex(_ r: [UInt8]?, from: Int = 4, count: Int = 16) -> String {
                 r.map { $0.dropFirst(from).prefix(count).map { String(format: "%02X", $0) }.joined(separator: " ") } ?? "no answer / error"
             }
             func show(_ label: String, _ feature: UInt16, _ function: UInt8, _ params: [UInt8] = []) {
-                guard let idx = featureIndex(link, index, feature) else { return }
+                guard HIDPPPolicy.getters.contains(HIDPPCall(feature: feature, function: function)),
+                      let idx = featureIndex(link, index, feature) else { return }
                 print("   \(label): " + hex(request(link, index: index, feature: idx, function: function, params: params)))
             }
-            for (feature, name) in [(0x8090, "0x8090"), (0x80E0, "0x80E0"), (0x1B0C, "0x1B0C"), (0x8110, "mouse button spy 0x8110"),
-                                    (0x1500, "0x1500"), (0x8061, "report rate 0x8061"), (0x2202, "extended DPI 0x2202"), (0x2251, "0x2251")] {
-                show("\(name) fn0", UInt16(feature), 0)
-            }
+            show("analogue triggers fn0 (0x1B0C)", 0x1B0C, 0)
             show("report rate fn1", 0x8061, 1)
             show("report rate fn2", 0x8061, 2)
             show("extended DPI fn1 [sensor 0]", 0x2202, 1, [0])

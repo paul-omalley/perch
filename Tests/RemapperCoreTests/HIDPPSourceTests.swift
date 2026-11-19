@@ -89,6 +89,32 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
         #expect(!shows.contains { $0.feature == 0x19C0 && ![0, 1, 2].contains($0.function) })
     }
 
+    @Test func everyProbeShowRefusesWhatIsNotAGetter() throws {
+        // The probe has more than one local show(); each one must check the getters before it sends anything. This is what
+        // keeps a call such as 0x2251 fn0 (a feature the MX Master 4 has and nothing documents) from ever being sent.
+        let probe = try logitechSource("HIDPPProbe.swift")
+        let lines = probe.components(separatedBy: "\n")
+        let heads = lines.indices.filter { lines[$0].contains("func show(") }
+        #expect(heads.count >= 2, "found \(heads.count) show() functions in the probe")
+        for h in heads {
+            let body = lines[h..<min(h + 4, lines.count)].joined(separator: "\n")
+            #expect(body.contains("HIDPPPolicy.getters.contains"), "the show() at HIDPPProbe.swift line \(h + 1) sends without checking the getters")
+        }
+        #expect(!HIDPPPolicy.mayCall(HIDPPCall(feature: 0x2251, function: 0)))
+    }
+
+    @Test func probeExperimentsOnlyRunOnDevicesWithOnboardProfiles() throws {
+        // The gaming-mouse branches of the probe (all opt-in through an environment variable) send writes and exploratory
+        // reads. None of them may run on a device without 0x8100, which an MX Master 4 does not have.
+        let probe = try logitechSource("HIDPPProbe.swift")
+        for key in ["HIDPP_ONBOARD", "HIDPP_TRY_DPI", "HIDPP_TRY_HOST", "HIDPP_TRY_RATE", "HIDPP_RELOAD"] {
+            let start = try #require(probe.range(of: "environment[\"\(key)\"]"), "\(key) is not in the probe")
+            let end = try #require(probe.range(of: "{\n", range: start.upperBound..<probe.endIndex))
+            let condition = String(probe[start.lowerBound..<end.lowerBound])
+            #expect(condition.contains("featureIndex(link, index, 0x8100)"), "the \(key) branch is not gated on 0x8100: \(condition)")
+        }
+    }
+
     @Test func probeFeatureLookupAndListingStayInsidePolicy() throws {
         let probe = try logitechSource("HIDPPProbe.swift")
         #expect(probe.contains("HIDPPPolicy.mayLookUp("), "the probe's featureIndex does not ask the policy")
