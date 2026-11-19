@@ -607,6 +607,14 @@ enum KeyboardAccessibilityCheck {
         check(wait(host, 5) { saved().count == 8 }, "macros: Space on Save to Keyboard writes M1 to the keyboard (\(saved().count) steps read back)")
         if saved().count == 8, case .text(let t) = saved()[3] { check(t == "ok", "macros: and the typed text is in it") } else { check(false, "macros: the typed text step was written") }
         if saved().count == 8, case .delay(let ms) = saved()[7] { check(ms == 250, "macros: and the wait typed is 250 ms (\(ms))") } else { check(false, "macros: the wait step was written") }
+        // Task 15b review fix I4: a wait typed and not committed (no Return, focus not moved) is committed by a click on Save to Keyboard.
+        if let ed3 = editor("Step 8, wait in ms", window: window, host: host) {
+            ed3.deleteBackward(nil)
+            for ch in ["7", "5"] { ed3.insertText(ch, replacementRange: NSRange(location: NSNotFound, length: 0)); settle(host, 2) }
+            if let save = button(nodes(host), "Save to Keyboard") { _ = MaterialAccessibilityCheck.performPress(save) }
+            let got: () -> Int? = { if saved().count == 8, case .delay(let ms) = saved()[7] { return ms }; return nil }
+            check(wait(host, 5) { got() == 75 }, "macros: 75 typed, then a click on Save to Keyboard, writes 75 ms (\(got().map(String.init) ?? "-"))")
+        } else { check(false, "macros: the wait can be typed again") }
         tab(until: { $0 == "M2" }, window, host); space(window); settle(host, 4)
         check(button(nodes(host), "Add Step to M2") != nil, "macros: Space on M2 opens its editor")
         tab(until: { $0 == "Clear M2" }, window, host); space(window); settle(host, 4)

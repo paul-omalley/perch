@@ -139,7 +139,7 @@ struct FirstSyncSheet: View {
                     .font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant)).fixedSize(horizontal: false, vertical: true)
             }
             MaterialListSection(title: nil) {
-                choice("Merge both", "Keep everything from both. Anything different on both sides is asked about, item by item.", symbol: "arrow.triangle.merge") { choose(.merge) }
+                choice("Merge both", "Suggested. Keep everything from both. Anything different on both sides is asked about, item by item.", symbol: "arrow.triangle.merge", suggested: true) { choose(.merge) }
                 choice("Use the synced copy", "This Mac takes the synced settings. Your current ones are saved to History first, so you can go back.", symbol: "square.and.arrow.down") { choose(.useSyncedCopy) }
                 choice("Use this Mac", "Replace the synced copy with this Mac's settings.", symbol: "square.and.arrow.up") { choose(.useThisMac) }
             }
@@ -149,9 +149,11 @@ struct FirstSyncSheet: View {
         .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 520, height: 420)
     }
 
-    /// Each answer is an item that is a button (the first, Merge both, is the suggested one: it comes first and says so).
-    private func choice(_ title: String, _ detail: String, symbol: String, action: @escaping () -> Void) -> some View {
-        MaterialListItem(headline: title, supporting: detail, action: { action(); isPresented = false }, leading: { MaterialListIcon(systemImage: symbol) },
+    /// Each answer is an item that is a button. The suggested one, Merge both, comes first, says "Suggested" and has its symbol in the primary colour.
+    private func choice(_ title: String, _ detail: String, symbol: String, suggested: Bool = false, action: @escaping () -> Void) -> some View {
+        MaterialListItem(headline: title, supporting: detail, action: { action(); isPresented = false }, leading: {
+            MaterialListIcon(systemImage: symbol).foregroundStyle(.material(suggested ? AutomationPagesMetrics.grantedMark : .onSurfaceVariant))
+        },
                          trailing: { Image(systemName: "chevron.right").accessibilityHidden(true) })
     }
 }

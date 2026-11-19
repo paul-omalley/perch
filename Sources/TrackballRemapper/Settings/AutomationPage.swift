@@ -33,6 +33,8 @@ struct AutomationActions {
     /// Makes the link in ~/.local/bin and says how it went.
     var installTool: () -> String
     var openShortcuts: () -> Void
+    /// The port the server listens on now (it starts and stops with Allow automation).
+    var port: () -> Int = { 0 }
 
     static var recording: AutomationActions {
         AutomationActions(setEnabled: { AutomationPictures.record("automation.enabled \($0)") },
@@ -42,7 +44,8 @@ struct AutomationActions {
                           copyToken: { AutomationPictures.record("automation.copyToken") },
                           makeToken: { AutomationPictures.record("automation.makeToken") },
                           installTool: { AutomationPictures.record("automation.installTool"); return "Done: type perch in Terminal." },
-                          openShortcuts: { AutomationPictures.record("automation.openShortcuts") })
+                          openShortcuts: { AutomationPictures.record("automation.openShortcuts") },
+                          port: { AutomationPictures.automation?.port ?? 0 })
     }
 }
 
@@ -78,7 +81,8 @@ struct AutomationPage: View {
                           copyToken: { copy(AutomationService.shared.token) },
                           makeToken: { AutomationService.shared.makeToken() },
                           installTool: { installTool() },
-                          openShortcuts: { openShortcuts() })
+                          openShortcuts: { openShortcuts() },
+                          port: { Int(AutomationService.shared.port) })
     }
 
     private static func openShortcuts() {
@@ -129,16 +133,23 @@ struct AutomationContent: View {
     @State private var note: String?
     @State private var tokenNote: String?
     @State private var showCommands = false
+    @State private var port: Int
 
     init(model: AutomationModel, actions: AutomationActions) {
         self.model = model; self.actions = actions
         _enabled = State(initialValue: model.enabled); _links = State(initialValue: model.links); _linksAny = State(initialValue: model.linksAny)
+        _port = State(initialValue: model.port)
     }
 
     var body: some View {
         MaterialSettingsPage {
             MaterialSettingsSection(nil, footer: "Perch listens on this Mac only (127.0.0.1) and everything except a ping needs a secret token. It is on by default; switch it off and nothing can reach Perch from outside.") {
-                MaterialSwitchItem("Allow automation", isOn: Binding(get: { enabled }, set: { enabled = $0; actions.setEnabled($0) }), anchor: "automation.allow")
+                MaterialSwitchItem("Allow automation", isOn: Binding(get: { enabled }, set: { on in
+                    enabled = on; actions.setEnabled(on)
+                    // The server starts or stops: read its port again once it has (it was read once when the page opened).
+                    port = actions.port()
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { port = actions.port() }
+                }), anchor: "automation.allow")
             }
             if enabled {
                 linksSection
@@ -201,7 +212,7 @@ struct AutomationContent: View {
 
     private var connectionSection: some View {
         MaterialSettingsSection("Connection", footer: "The token and port are in automation.json beside Perch's settings. They are never synced or put in a backup.") {
-            MaterialValueItem(title: "Port", value: model.port == 0 ? "Not running" : String(model.port))
+            MaterialValueItem(title: "Port", value: port == 0 ? "Not running" : String(port))
             MaterialListBlock(spacing: 8) {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
                     MaterialButton(title: "Copy token", style: .tonal, size: .small) { actions.copyToken() }.fixedSize()

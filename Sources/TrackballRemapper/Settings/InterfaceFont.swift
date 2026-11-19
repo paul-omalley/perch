@@ -253,13 +253,14 @@ struct InterfaceFontPicker: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Aa").font(option.sample(size: 26, weight: .semibold))
                 Text(option.title).font(option.sample(size: 13, weight: .semibold)).lineLimit(1)
-                Text(option.blurb).font(option.sample(size: 12)).foregroundStyle(Color.perchSecondary).lineLimit(2)
+                Text(option.blurb).font(option.sample(size: 12))
+                    .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardSupporting : AutomationPagesMetrics.cardSupporting)).lineLimit(2)
             }
-            .foregroundStyle(.material(isSelected ? .onSecondaryContainer : .onSurface))
+            .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardText : AutomationPagesMetrics.cardText))
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
             // Selected: Material's secondary container with a primary edge. The others: the item above it, a tier higher.
-            .background(.material(isSelected ? .secondaryContainer : .surfaceContainerHigh), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(.material(isSelected ? AutomationPagesMetrics.chosenCard : AutomationPagesMetrics.card), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(.material(PerchRoles.accent), lineWidth: 1.5).opacity(isSelected ? 1 : 0)

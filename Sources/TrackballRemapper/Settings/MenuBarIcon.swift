@@ -168,7 +168,7 @@ struct MenuBarIconPicker: View {
                         .renderingMode(choice.isTemplate ? .template : .original)
                         .resizable().scaledToFit()
                         .frame(width: 26, height: 26)
-                        .foregroundStyle(.material(.onSurface))
+                        .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardMark : AutomationPagesMetrics.cardText))
                         .frame(width: 58, height: 44)
                         .background(well(isSelected))
                     Text(choice.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(.onSurface) : Color.perchSecondary).lineLimit(1)
@@ -186,7 +186,7 @@ struct MenuBarIconPicker: View {
                             Image(systemName: "arrow.right").font(.system(size: 8)).foregroundStyle(.perchTertiary)
                             Image(nsImage: icon.image(awake: true, style: style)).renderingMode(icon.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 26, height: 26)
                         }
-                        .foregroundStyle(.material(.onSurface))
+                        .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardMark : AutomationPagesMetrics.cardText))
                         .frame(width: 92, height: 44)
                         .background(well(isSelected))
                         Text(style.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(.onSurface) : Color.perchSecondary).lineLimit(1)
@@ -201,7 +201,7 @@ struct MenuBarIconPicker: View {
     /// The well a picture sits in: a tier above the item, with a primary edge when it is the one chosen.
     private func well(_ isSelected: Bool) -> some View {
         RoundedRectangle(cornerRadius: 10, style: .continuous)
-            .fill(.material(isSelected ? .secondaryContainer : .surfaceContainerHighest))
+            .fill(.material(isSelected ? AutomationPagesMetrics.chosenCard : AutomationPagesMetrics.well))
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.material(PerchRoles.accent), lineWidth: 2).opacity(isSelected ? 1 : 0))
     }
 }

@@ -39,7 +39,9 @@ import Testing
         #expect(choice.chip == "Choose" && choice.chipOpens == .firstSync && choice.cardTone == .attention)
         let conflicts = BackupSyncSummary.shown(.conflicts)
         #expect(conflicts.chip == "Review" && conflicts.chipOpens == .conflicts && conflicts.cardTone == .attention && conflicts.headline == "Two Macs changed the same thing")
-        #expect(BackupSyncSummary.shown(.syncing).chipTone == .info && BackupSyncSummary.shown(.idle).chip == "Syncing")
+        #expect(BackupSyncSummary.shown(.syncing).chipTone == .info && BackupSyncSummary.shown(.syncing).chip == "Syncing")
+        // The chip says what the headline says: idle is ready, not already syncing.
+        #expect(BackupSyncSummary.shown(.idle).headline == "Ready to sync" && BackupSyncSummary.shown(.idle).chip == "Ready")
         // Highlight (the lime primary container in Vivid light) is never used for where sync stands: it is not the one thing worth a look.
         for state in [BackupSyncSummary.State.off(lastBackupAgo: nil), .idle, .syncing, .upToDate(ago: "now", detail: nil), .failed("x"), .needsChoice, .conflicts] {
             #expect(BackupSyncSummary.shown(state).chipTone != .highlight && BackupSyncSummary.shown(state).cardTone != .highlight, "\(state)")
@@ -82,6 +84,11 @@ import Testing
             #expect(marks.contains("\(m.grantedMark) on \(tier.role)") && marks.contains("\(m.missingMark) on \(tier.role)"), "\(tier)")
         }
         #expect(marks.contains("\(m.nextKey) on \(m.typingCard.role)"))
+        // The choice cards (review fix I1): what the chosen card holds is its on colour; the others' supporting words on their tiers.
+        for (text, on) in [(m.chosenCardText, m.chosenCard), (m.chosenCardSupporting, m.chosenCard), (m.cardSupporting, m.card), (m.cardSupporting, m.well)] {
+            #expect(pairs.contains("\(text) on \(on)"), "\(text) on \(on)")
+        }
+        #expect(marks.contains("\(m.chosenCardMark) on \(m.chosenCard)") && marks.contains("\(m.cardText) on \(m.well)"))
         // The key caps' and the caret's fills are not lime in the plain state: the next key is the one lit thing.
         #expect(m.keyCap != .primaryContainer && m.caret != .primary)
     }

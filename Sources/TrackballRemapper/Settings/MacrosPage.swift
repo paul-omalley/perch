@@ -59,7 +59,7 @@ struct MacrosPage: View {
     private var list: some View {
         MaterialSettingsSection("Macros") {
             ForEach(macros) { m in
-                MaterialListItem(headline: m.name.isEmpty ? "Unnamed macro" : m.name, supporting: rowSubtitle(m), isSelected: selectedID == m.id, action: { selectedID = m.id }, trailing: {
+                MaterialListItem(headline: m.name.isEmpty ? "Unnamed macro" : m.name, supporting: rowSubtitle(m), isSelected: selectedID == m.id, action: { TypedEdits.commitPending(); selectedID = m.id }, trailing: {
                     if running.contains(m.id) { SystemChip(text: "Playing", systemImage: "play.fill", tone: .good) }
                 })
                 .spokenValue(running.contains(m.id) ? "\(rowSubtitle(m)), Playing" : rowSubtitle(m))
@@ -70,10 +70,10 @@ struct MacrosPage: View {
                 MaterialButton(title: "New", systemImage: "plus", style: .tonal, size: .small) { newMacro() }
                     .accessibilityLabel("New macro")
                 MaterialButton(title: "Duplicate", systemImage: "plus.square.on.square", style: .text, size: .small) { duplicateSelected() }
-                    .accessibilityLabel(selected.map { "Duplicate \($0.name)" } ?? "Duplicate")
+                    .accessibilityLabel(selected.map { "Duplicate \($0.name.isEmpty ? "Unnamed macro" : $0.name)" } ?? "Duplicate")
                     .disabled(selected == nil)
                 MaterialButton(title: "Delete", systemImage: "trash", style: .text, size: .small, isDestructive: true) { deleteSelected() }
-                    .accessibilityLabel(selected.map { "Delete \($0.name)" } ?? "Delete")
+                    .accessibilityLabel(selected.map { "Delete \($0.name.isEmpty ? "Unnamed macro" : $0.name)" } ?? "Delete")
                     .disabled(selected == nil)
             }
         }
@@ -335,7 +335,7 @@ private struct MacroEditor: View {
                                style: running || countdown != nil ? .tonal : .filled, size: .small, isDestructive: running) {
                     if running { AutomationPictures.perform("macro.stop \(macro.id)") { MacroPlayer.shared.stop(macro.id) } }
                     else if countdown != nil { countdownTask?.cancel(); countdown = nil }
-                    else { beginTest() }
+                    else { TypedEdits.commitPending(); beginTest() }
                 }
                 .accessibilityLabel(running ? "Stop \(name)" : countdown != nil ? "\(title) the test of \(name)" : "Test \(name)")
                 .disabled(!running && countdown == nil && (!playable || isRecording))

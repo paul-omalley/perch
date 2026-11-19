@@ -251,7 +251,18 @@ struct BackupSyncContent: View {
     @State private var confirmDisconnect = false
     @State private var showWhat = false
     @State private var syncing = false
+    @State private var backingUp = false
     @PerchTypeface private var interfaceFont
+    /// Where keyboard focus goes as the passphrase item changes (see `passphraseItem`).
+    @FocusState private var changeFocused: Bool
+    @State private var focusField = false
+
+    /// Puts keyboard focus on Change… once it is drawn again.
+    private func focusChange() {
+        focusField = false
+        // After the button is drawn again (the item swaps on this turn; focus set in the same turn finds no button yet).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { changeFocused = true }
+    }
 
     var body: some View {
         MaterialSettingsPage(column: .backup) {
@@ -342,9 +353,17 @@ struct BackupSyncContent: View {
             }
             SystemActionsBlock {
                 MaterialButton(title: "Back up now", systemImage: "arrow.down.doc", style: .filled, size: .small) {
-                    if let failure = actions.backUpNow(passphrase.isEmpty ? nil : passphrase) { problem = failure }
+                    TypedEdits.commitPending()
+                    backingUp = true
+                    // As before, the button shows it is working for a moment before the backup (which runs on the main thread) is written.
+                    Task {
+                        await Task.yield()
+                        if let failure = actions.backUpNow(passphrase.isEmpty ? nil : passphrase) { problem = failure }
+                        backingUp = false
+                    }
                 }
-                .disabled(model.includeMacros && !model.hasSavedPassphrase && passphrase.isEmpty)
+                .disabled(backingUp || (model.includeMacros && !model.hasSavedPassphrase && passphrase.isEmpty))
+                if backingUp { MaterialCircularProgress(value: nil, label: "Backing up").frame(height: 40) }
                 MaterialButton(title: "Restore from file…", systemImage: "arrow.uturn.backward", style: .tonal, size: .small) {
                     if let url = actions.chooseRestoreFile() { open(url) }
                 }
@@ -354,16 +373,18 @@ struct BackupSyncContent: View {
     }
 
     /// The passphrase that seals macros: saved in the Keychain so backups (including the daily one) never ask for it, or typed for one backup. It is
-    /// never written to a file or into a backup. One item whose content follows whether it is saved, so nothing it holds is swapped under the keyboard.
+    /// never written to a file or into a backup. The item holds either the saved line or the field, so the control with keyboard focus goes away as it
+    /// changes; focus is put where it belongs each time: Change… (and Forget) put it in the field that appears, Save in Keychain and Cancel back on Change….
     @ViewBuilder private var passphraseItem: some View {
         if model.hasSavedPassphrase && !changingPassphrase {
             MaterialListBlock(spacing: 8) {
                 HStack(spacing: 12) {
                     Image(systemName: "key.fill").foregroundStyle(.material(AutomationPagesMetrics.grantedMark)).accessibilityHidden(true)
                     Text("Passphrase saved in this Mac's Keychain").frame(maxWidth: .infinity, alignment: .leading)
-                    MaterialButton(title: "Change…", style: .tonal, size: .small) { passphrase = ""; changingPassphrase = true }
+                    MaterialButton(title: "Change…", style: .tonal, size: .small) { passphrase = ""; focusField = true; changingPassphrase = true }
+                        .focusBinding($changeFocused)
                         .accessibilityLabel("Change the passphrase…").fixedSize()
-                    MaterialButton(title: "Forget", style: .text, size: .small, isDestructive: true) { actions.forgetPassphrase() }
+                    MaterialButton(title: "Forget", style: .text, size: .small, isDestructive: true) { focusField = true; actions.forgetPassphrase() }
                         .accessibilityLabel("Forget the passphrase").fixedSize()
                 }
                 MaterialRowNote(text: "Backups, including the daily one, seal your macros with it without asking. It stays on this Mac and is never written into a backup, so keep a copy somewhere safe: without it, the macros in a backup cannot be read, here or on another Mac.")
@@ -372,16 +393,17 @@ struct BackupSyncContent: View {
             MaterialListBlock(spacing: 8) {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
                     MaterialTextField(text: $passphrase, label: changingPassphrase ? "New passphrase" : "Passphrase to seal macros").secure()
+                        .autofocused(focusField)
                         .frame(width: 300)
                     MaterialButton(title: "Save in Keychain", style: .tonal, size: .small) {
                         if actions.savePassphrase(passphrase) {
-                            passphrase = ""; changingPassphrase = false
+                            passphrase = ""; changingPassphrase = false; focusChange()
                             ToastCenter.shared.show("Passphrase saved in the Keychain", symbol: "key.fill")
                         } else { problem = "The passphrase could not be saved in the Keychain." }
                     }
                     .disabled(passphrase.trimmingCharacters(in: .whitespaces).isEmpty).fixedSize()
                     if changingPassphrase {
-                        MaterialButton(title: "Cancel", style: .text, size: .small) { passphrase = ""; changingPassphrase = false }
+                        MaterialButton(title: "Cancel", style: .text, size: .small) { passphrase = ""; changingPassphrase = false; focusChange() }
                             .accessibilityLabel("Cancel changing the passphrase").fixedSize()
                     }
                 }

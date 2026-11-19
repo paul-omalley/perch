@@ -307,7 +307,9 @@ struct TypingTestPage: View {
     }
 
     private func bind(_ path: WritableKeyPath<TypingOptions, Bool>) -> Binding<Bool> {
-        Binding(get: { model.options[keyPath: path] }, set: { model.options[keyPath: path] = $0; focusToken += 1 })
+        // Keyboard focus stays on the option (it used to jump into the test, so a keyboard user lost their place); a click on the text, Tab to it, or
+        // New test puts it there.
+        Binding(get: { model.options[keyPath: path] }, set: { model.options[keyPath: path] = $0 })
     }
 
     /// The time limits and the word counts are two groups of one choice between them: one Tab stop each, the arrows move, Space chooses.
@@ -316,7 +318,7 @@ struct TypingTestPage: View {
             Text(title).font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(material.color(.onSurfaceVariant)).accessibilityHidden(true)
             MaterialButtonGroup(label: title, items: limits.map { MaterialButtonGroupItem(id: $0, title: $0.title + suffix) },
                                 selected: Binding(get: { limits.contains(model.options.limit) ? model.options.limit : nil },
-                                                  set: { if let l = $0 { model.options.limit = l; focusToken += 1 } }))
+                                                  set: { if let l = $0 { model.options.limit = l } }))
                 .fixedSize()
         }
     }
@@ -340,7 +342,7 @@ struct TypingTestPage: View {
                         .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 130, alignment: .topLeading)
                         .clipped()
                         .blur(radius: focused ? 0 : 2.5)
-                        .accessibilityLabel("The text to type")
+                        // No label of its own: VoiceOver reads the passage itself (a label replaced it, and broke Label in Name).
                     if !focused {
                         MaterialButton(title: "Click here to start typing", systemImage: "cursorarrow.click", style: .filled, size: .small) { focusToken += 1 }
                             .fixedSize()

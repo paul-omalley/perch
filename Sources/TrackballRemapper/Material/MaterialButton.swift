@@ -59,6 +59,12 @@ struct MaterialButton: View {
     /// False for a button that must let Return through to a container that has its own idea of the default (a dialog's buttons): Space still
     /// presses it, and a click does. Every other button keeps both keys.
     var activatesOnReturn = true
+    /// The focus state the button's keyboard focus is kept in, so a page can put focus on it (after the control that had focus went away). Added by
+    /// Task 15b's review fixes (additive: nil keeps the button's own).
+    var focus: FocusState<Bool>.Binding?
+
+    /// The same button, its keyboard focus in `focus`.
+    func focusBinding(_ focus: FocusState<Bool>.Binding) -> Self { var copy = self; copy.focus = focus; return copy }
 
     init(title: String, systemImage: String? = nil, style: MaterialButtonStyle = .filled, size: MaterialButtonSize = .small,
          shape: MaterialButtonShape = .round, isDestructive: Bool = false, forcedState: MaterialForcedState? = nil, activatesOnReturn: Bool = true,
@@ -74,7 +80,7 @@ struct MaterialButton: View {
             MaterialButtonLabel(title: title, systemImage: systemImage, size: size)
         }
         .buttonStyle(MaterialButtonChrome(style: style, size: size, shape: shape, destructive: isDestructive, selected: nil, forced: forcedState))
-        .materialKeyboardActivation(action: action, activatesOnReturn: activatesOnReturn)
+        .materialKeyboardActivation(action: action, activatesOnReturn: activatesOnReturn, focus: focus)
         .materialAccessibility(.button(label: title, enabled: enabled))
         // The words the button shows, for checks: a page may give the button a longer accessible name, which must still hold these (Label in Name).
         .accessibilityIdentifier(title)

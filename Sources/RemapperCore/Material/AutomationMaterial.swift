@@ -59,7 +59,7 @@ public enum BackupSyncSummary {
             return Shown(headline: ago.map { "Backed up \($0)" } ?? "No backup yet",
                          subline: "Back up to a file whenever you like, and turn on sync to keep your Macs matching.", chip: "Sync off", chipTone: .quiet)
         case .idle:
-            return Shown(headline: "Ready to sync", subline: "Sync is on. The first round runs in a moment.", chip: "Syncing", chipTone: .info)
+            return Shown(headline: "Ready to sync", subline: "Sync is on. The first round runs in a moment.", chip: "Ready", chipTone: .info)
         case .syncing:
             return Shown(headline: "Syncing…", subline: "Reading the synced copy before sending anything.", chip: "Syncing", chipTone: .info)
         case .upToDate(let ago, let detail):
@@ -104,6 +104,19 @@ public enum AutomationPagesMetrics {
     public static let missedKey: MaterialRole = .errorContainer
     public static let missedKeyText: MaterialRole = .onErrorContainer
 
+    // Choice cards (Perch Settings: the menu bar pictures, the colours, the fonts). The chosen card is the secondary container; everything drawn on it
+    // (its words, its supporting line, a picture's icon) is its on colour, never the plain surface's (review fix: the old supporting colour and icon
+    // vanished on it with Increase Contrast).
+    public static let chosenCard: MaterialRole = .secondaryContainer
+    public static let chosenCardText: MaterialRole = .onSecondaryContainer
+    public static let chosenCardSupporting: MaterialRole = .onSecondaryContainer
+    public static let chosenCardMark: MaterialRole = .onSecondaryContainer
+    /// A card that is not chosen (a font) and a picture's well (a menu bar picture), with their words and icons.
+    public static let card: MaterialRole = .surfaceContainerHigh
+    public static let well: MaterialRole = .surfaceContainerHighest
+    public static let cardText: MaterialRole = .onSurface
+    public static let cardSupporting: MaterialRole = .onSurfaceVariant
+
     // Permissions (Perch Settings and the Welcome window).
     /// The symbol beside a permission that is granted, and one that is missing (marks: the words beside them say it).
     public static let grantedMark: MaterialRole = .primary
@@ -144,6 +157,10 @@ public enum AutomationContrastPairs {
             Pair(text: DeviceMaterialMetrics.warningText, container: .surface, layer: nil),
             Pair(text: .onSurface, container: m.welcomeWindow, layer: nil), Pair(text: .onSurfaceVariant, container: m.welcomeWindow, layer: nil),
             Pair(text: m.guardedTone.content, container: m.guardedTone.container, layer: nil),
+            // The choice cards: the chosen card's words and supporting line, and the others' on their tiers.
+            Pair(text: m.chosenCardText, container: m.chosenCard, layer: nil), Pair(text: m.chosenCardSupporting, container: m.chosenCard, layer: nil),
+            Pair(text: m.cardText, container: m.card, layer: nil), Pair(text: m.cardSupporting, container: m.card, layer: nil),
+            Pair(text: m.cardText, container: m.well, layer: nil), Pair(text: m.cardSupporting, container: m.well, layer: nil),
         ]
         return pairs
     }
@@ -154,6 +171,8 @@ public enum AutomationContrastPairs {
         var marks: [(MaterialRole, MaterialRole)] = []
         for tier in MaterialListTier.allCases { marks += [(m.grantedMark, tier.role), (m.missingMark, tier.role)] }
         marks.append((m.nextKey, m.typingCard.role))
+        // A menu bar picture's icon in its well, chosen and not.
+        marks += [(m.chosenCardMark, m.chosenCard), (m.cardText, m.well)]
         return marks
     }
 }

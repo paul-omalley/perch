@@ -341,8 +341,36 @@ enum AutomationAccessibilityCheck {
         tab(until: { $0 == "Increase backups kept" }, window, host)
         space(window); settle(host, 3)
         check(AutomationPictures.recorded.last == "backup.keep 15", "backup: Increase backups kept asks for 15 (\(AutomationPictures.recorded.last ?? "-"))")
-        all = nodes(host)
-        _ = all
+        passphraseFocus(window: window, host: host, check: check)
+    }
+
+    /// Review fix I2: the passphrase item changes what it holds (saved, or a field to type one). Keyboard focus must land on a named control each time:
+    /// Change… puts it in the new passphrase field, Cancel and Save in Keychain put it back on Change….
+    private static func passphraseFocus(window: NSWindow, host: NSView, check: Check) {
+        tab(until: { $0 == "Change the passphrase…" }, window, host)
+        space(window); settle(host, 8)
+        // A secure field's own element is what holds focus: the field editor's text field is the one named New passphrase. (The element the walk sees as
+        // focused is an unnamed group round it in this harness: a VoiceOver hand check.)
+        let editorField = (window.firstResponder as? NSTextView)?.delegate as? NSTextField
+        func fields(_ view: NSView) -> [NSTextField] { ((view as? NSTextField).map { [$0] } ?? []) + view.subviews.flatMap(fields) }
+        let all = fields(host), axFields = nodes(host).filter { $0.role == "AXTextField" }
+        let place = editorField.flatMap { f in all.firstIndex { $0 === f } }
+        let named = axFields.firstIndex { $0.label == "New passphrase" }
+        check(all.count == axFields.count && place != nil && place == named,
+              "backup passphrase: Space on Change… puts focus in the New passphrase field (field \(place.map(String.init) ?? "-") of \(all.count), New passphrase is \(named.map(String.init) ?? "-"))")
+        tab(until: { $0 == "Cancel changing the passphrase" }, window, host)
+        space(window); settle(host, 8)
+        check(focused(host) == "Change the passphrase…", "backup passphrase: Cancel puts focus back on Change… (\(focused(host)))")
+        tab(until: { $0 == "Change the passphrase…" }, window, host)
+        space(window); settle(host, 8)
+        _ = type("open sesame", into: "New passphrase", window: window, host: host)
+        tab(until: { $0 == "Save in Keychain" }, window, host)
+        space(window); settle(host, 8)
+        check(AutomationPictures.recorded.last == "backup.savePassphrase 11" && focused(host) == "Change the passphrase…", "backup passphrase: Save in Keychain saves it and puts focus back on Change… (\(focused(host)))")
+        tab(until: { $0 == "Forget the passphrase" }, window, host)
+        space(window); settle(host, 8)
+        let after = focused(host)
+        check(AutomationPictures.recorded.last == "backup.forgetPassphrase" && after != "-" && after != "Content", "backup passphrase: after Forget, focus is on a named control (\(after))")
     }
 
     /// The other states: nothing set up, a failure, conflicts (the sheet opens by itself, as before).
@@ -429,6 +457,10 @@ enum AutomationAccessibilityCheck {
         guard type("12", into: "Backups kept", window: window, host: host) != nil else { return }
         escape(window); window.makeFirstResponder(nil); settle(host, 4)
         check(AutomationPictures.recorded.count == 4 && AutomationPictures.recorded.last == "backup.keep 12", "typed number: leaving the field also commits (\(AutomationPictures.recorded))")
+        // Review fix I4: a click on a button does not take focus on macOS, so a number typed and not yet committed must be committed by the action itself.
+        guard type("42", into: "Backups kept", window: window, host: host) != nil, let backUp = button(nodes(host), "Back up now") else { check(false, "typed number: Back up now can be pressed"); return }
+        _ = MaterialAccessibilityCheck.performPress(backUp); settle(host, 6)
+        check(AutomationPictures.recorded.suffix(2) == ["backup.keep 42", "backup.now saved"], "typed number: a click on Back up now with 42 typed (no Return) commits 42 first (\(AutomationPictures.recorded.suffix(2)))")
     }
 
     // MARK: The sheets (their stand-ins)
@@ -632,6 +664,16 @@ enum AutomationAccessibilityCheck {
             check(store.config.macroList[2].repeatCount == 7, "macros: Return keeps 7 (\(store.config.macroList[2].repeatCount))")
         } else { check(false, "macros: the repeat count can be typed in") }
         check(button(nodes(host), "Increase times to repeat") != nil, "macros: the repeat count has a named minus and plus")
+        // Review fix I4: a typed repeat count not yet committed is committed when another macro is clicked (and by a click on Test).
+        if type("9", into: "Times to repeat, times", window: window, host: host) != nil, let other = button(nodes(host), "Sign-off") {
+            _ = MaterialAccessibilityCheck.performPress(other); settle(host, 8)
+            check(store.config.macroList[2].repeatCount == 9, "macros: 9 typed (no Return), then a click on another macro, keeps 9 (\(store.config.macroList[2].repeatCount))")
+        } else { check(false, "macros: the repeat count can be typed and another macro clicked") }
+        if type("320", into: "Step 2, wait in ms", window: window, host: host) != nil, let test = button(nodes(host), "Test Sign-off") {
+            _ = MaterialAccessibilityCheck.performPress(test); settle(host, 6)
+            check(wait(1) == 320, "macros: 320 typed (no Return), then a click on Test, is the wait the test plays (\(wait(1) ?? -1))")
+            if let cancel = nodes(host).first(where: { $0.role == "AXButton" && $0.label.hasSuffix("Cancel the test of Sign-off") }) { _ = MaterialAccessibilityCheck.performPress(cancel); settle(host, 4) }
+        } else { check(false, "macros: the wait can be typed and Test clicked") }
 
         let (w2, h2, _) = fixture(.macrosRunning, height: 3000)
         defer { w2.contentView = nil; w2.close() }
@@ -658,8 +700,12 @@ enum AutomationAccessibilityCheck {
         for g in ["Time", "Words"] { check(all.contains { $0.role == "AXGroup" && $0.label == g }, "typing: \(g) is a named group") }
         for n in ["Numbers", "Punctuation", "Symbols", "Adaptive", "Show keyboard"] { check(all.contains { $0.label == n && isSwitch($0) }, "typing: \(n) is a named checkbox") }
         check(button(all, "New test") != nil, "typing: New test is a named button")
-        check(all.contains { $0.label == "Time left" || $0.label.hasPrefix("Time left") } || says(all, "Time left"), "typing: the live numbers are read out")
-        labelsHoldVisibleWords(all, what: "typing", minimum: 1, check: check)   // New test (the start button shows only while the test has no focus)
+        check(says(all, "Time left"), "typing: the live numbers are read out")
+        // The page shows one button with words here (New test): the start button is shown only while the test has no focus, and it has it.
+        check(labelsHoldVisibleWords(all, what: "typing", minimum: 1, check: check) == 1, "typing: and that is every button with words on the page")
+        // Review fix I3: the passage itself reaches VoiceOver (its words are the name or the value of the element that draws it).
+        let passage = String((AutomationPictures.typing?.windowText ?? []).prefix(24))
+        check(passage.count == 24 && all.contains { $0.label.contains(passage) || $0.value.contains(passage) }, "typing: VoiceOver reads the passage (\"\(passage)\")")
         let seen = cycle(window, host, check: check, what: "typing")
         let times = ["15 s", "30 s", "60 s", "120 s"], words = ["10", "25", "50", "100"]
         check(seen.filter { times.contains($0) }.count == 1 && seen.filter { words.contains($0) }.count == 1, "typing: each limit group is ONE Tab stop (\(seen.filter { times.contains($0) || words.contains($0) }))")
@@ -679,12 +725,14 @@ enum AutomationAccessibilityCheck {
         tab(until: { $0 == "Numbers" }, window, host)
         space(window); settle(host, 4)
         check(AutomationPictures.typing?.options.numbers == true, "typing: Space on Numbers ticks it")
+        check(focused(host) == "Numbers", "typing: and keyboard focus stays on Numbers (an option does not pull focus into the test) (\(focused(host)))")
         check(UserDefaults.standard.data(forKey: "typingTest.options") == defaultsBefore && (UserDefaults.standard.object(forKey: "typingTest.showKeyboard") as? Bool) == keyboardBefore,
               "typing: a demo test writes none of the saved options")
 
         let (w2, h2, _) = fixture(.typingResults, height: 2600)
         defer { w2.contentView = nil; w2.close() }
         let done = nodes(h2)
+        labelsHoldVisibleWords(done, what: "typing results", minimum: 3, check: check)
         check(says(done, "WPM") && says(done, "Accuracy") && button(done, "Next test") != nil && says(done, "Keys you missed"), "typing results: the result, its keys and Next test are read out")
         check(done.contains { $0.label.contains("words a minute") }, "typing results: each test in the history is one line VoiceOver reads whole")
         tab(until: { $0 == "Clear history" }, w2, h2)

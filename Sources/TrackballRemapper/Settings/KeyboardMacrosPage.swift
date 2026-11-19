@@ -34,6 +34,8 @@ private struct BoardMacros: View {
     @State private var recorder = MacroRecorder()
     @State private var monitor: Any?
     @State private var startTime = Date()
+    /// A wait is being typed and not yet committed: Save is available (it commits it first).
+    @State private var typing = false
 
     private var current: [MacroAction] { drafts.indices.contains(selected) ? drafts[selected].map(\.action) : [] }
     private var draftActions: [[MacroAction]] { drafts.map { $0.map(\.action) } }
@@ -126,7 +128,7 @@ private struct BoardMacros: View {
                     ReorderableColumn(items: drafts[selected], spacing: 0, dividers: true,
                                       name: { step in "Step \((drafts[selected].firstIndex { $0.id == step.id } ?? 0) + 1)" },
                                       move: { from, to in drafts[selected] = ReorderMath.moved(drafts[selected], from: from, to: to) }) { item in
-                        StepRow(step: stepBinding(item.id), number: (drafts[selected].firstIndex { $0.id == item.id } ?? 0) + 1) { drafts[selected].removeAll { $0.id == item.id } }
+                        StepRow(step: stepBinding(item.id), number: (drafts[selected].firstIndex { $0.id == item.id } ?? 0) + 1, typing: { typing = $0 }) { drafts[selected].removeAll { $0.id == item.id } }
                             .padding(.vertical, 4)
                     }
                 }
@@ -134,8 +136,9 @@ private struct BoardMacros: View {
 
             MaterialListBlock(spacing: 8) {
                 ChipFlow(spacing: 8, lineSpacing: 8) {
-                    MaterialButton(title: "Save to Keyboard", style: .filled, size: .small) { save() }
-                        .disabled(!dirty || !fits || board.macrosSaving || board.macroEditingBlock != nil || board.writesAreLocked)
+                    // A wait typed and not yet committed (a click does not take focus) is committed first.
+                    MaterialButton(title: "Save to Keyboard", style: .filled, size: .small) { TypedEdits.commitPending(); DispatchQueue.main.async { save() } }
+                        .disabled(!(dirty || typing) || !fits || board.macrosSaving || board.macroEditingBlock != nil || board.writesAreLocked)
                         .fixedSize()
                     MaterialButton(title: "Revert", style: .tonal, size: .small) { syncFromBoard(); message = nil }.disabled(!dirty).fixedSize()
                     if board.macrosSaving { MaterialCircularProgress(value: nil, label: "Saving").frame(height: 40) }
@@ -231,12 +234,17 @@ private struct StepRow: View {
     @Binding var step: DraftMacroStep
     /// Its place in the macro, so its controls are named for it ("Step 2, text to type").
     let number: Int
+    /// Told when a number starts being typed (true) and when it is committed (false).
+    var typing: (Bool) -> Void = { _ in }
     let remove: () -> Void
     @PerchTypeface private var interfaceFont
     /// A wait's number while it is being typed: kept as typed, then read and clamped on Return or when focus leaves (nil: the step's own value).
     @State private var waitTyped: String?
+    @State private var editID = UUID()
 
     private func commitWait() {
+        TypedEdits.done(editID)
+        typing(false)
         guard let text = waitTyped else { return }
         waitTyped = nil
         if let n = Int(text.filter(\.isNumber)) { step.action = .delay(min(max(n, 0), VIAMacros.maxDelay)) }
@@ -268,9 +276,10 @@ private struct StepRow: View {
         case .up(let kc): keyRow(kc, verb: "Release") { .up($0) }
         case .delay(let ms):
             word("Wait")
-            MaterialTextField(text: Binding(get: { waitTyped ?? "\(ms)" }, set: { waitTyped = $0 }), label: "Step \(number), wait in ms")
+            MaterialTextField(text: Binding(get: { waitTyped ?? "\(ms)" }, set: { waitTyped = $0; typing(true); TypedEdits.register(editID) { commitWait() } }), label: "Step \(number), wait in ms")
                 .onFocusChange { if !$0 { commitWait() } }
                 .onSubmit { commitWait() }
+                .onDisappear { commitWait() }
                 .frame(width: 140)
             Text("ms").font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant)).accessibilityHidden(true)
         case .raw(let bytes):

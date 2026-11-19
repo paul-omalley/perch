@@ -87,6 +87,22 @@ struct MaterialCodeBlock: View {
 
 // MARK: - A number field
 
+/// The numbers being typed and not yet committed, so an action can commit them first. A click on a button does not take keyboard focus on macOS, so a
+/// number typed and not committed by Return would otherwise be missed by Test, Back up now or Save, or lost when the editor is rebuilt (another macro
+/// chosen). Every action that reads such a number calls `commitPending()` first. Nothing is clamped while it is typed: only the commit reads it.
+@MainActor
+enum TypedEdits {
+    private static var pending: [UUID: () -> Void] = [:]
+    static func register(_ id: UUID, commit: @escaping () -> Void) { pending[id] = commit }
+    static func done(_ id: UUID) { pending[id] = nil }
+    /// Commits every number being typed now.
+    static func commitPending() {
+        let all = pending.values
+        pending = [:]
+        for commit in all { commit() }
+    }
+}
+
 /// A whole number typed into a Material text field: kept exactly as typed while it is being typed, and read, clamped (`TypedNumber.commit`) and
 /// handed on only on Return or when keyboard focus leaves the field. Nothing readable puts back the value there was.
 struct MaterialTypedNumberField: View {
@@ -97,15 +113,18 @@ struct MaterialTypedNumberField: View {
     let commit: (Int) -> Void
     /// What is in the field while it is being typed in (nil: the value).
     @State private var typed: String?
+    @State private var id = UUID()
 
     var body: some View {
-        MaterialTextField(text: Binding(get: { typed ?? "\(value)" }, set: { typed = $0 }), label: label)
+        MaterialTextField(text: Binding(get: { typed ?? "\(value)" }, set: { typed = $0; TypedEdits.register(id) { done() } }), label: label)
             .onFocusChange { if !$0 { done() } }
             .onSubmit { done() }
+            .onDisappear { done() }
             .frame(width: width)
     }
 
     private func done() {
+        TypedEdits.done(id)
         guard let text = typed else { return }
         typed = nil
         let n = TypedNumber.commit(text, range: range, current: value)
