@@ -23,8 +23,8 @@ let readOnlyWhitelist: [UInt16: Set<UInt8>] = [
     0x1001: [0],             // BatteryVoltage: GetBatteryVoltage (only if 0x1004 is absent)
     0x1814: [0, 4],          // ChangeHost: GetHostInfo, GetCapabilities. fn1 SetCurrentHost and fn3 SetCookie never
     0x1815: [0, 1, 3],       // HostsInfo: GetFeatureInfos, GetHostInfos(host), GetHostFriendlyName(host, offset)
-    0x19B0: [0, 1, 3, 6],    // HapticFeedback: getCapabilities, getHapticConfig, getHapticInfo, getPlayingWaveForm
-    0x19C0: [0, 1, 2, 5],    // ForceSensingButton: getCapabilities, getButtonCapabilities, getButtonConfig, getLayerConfig
+    0x19B0: [0, 1, 3, 6],    // HapticFeedback: getCapabilities, getHapticConfig, getHapticInfo, getPlayingWaveForm (fn6 answered "invalid function"; Perch's policy never sends it)
+    0x19C0: [0, 1, 2, 5],    // ForceSensingButton: getCapabilities, getButtonCapabilities, getButtonConfig, getLayerConfig (fn5 answered "invalid function"; Perch's policy never sends it)
     0x1B04: [0, 1, 2],       // ReprogControlsV4: GetCount, GetCtrlIdInfo(i), GetCtrlIdReporting(cid)
     0x2110: [0],             // SmartShift (3S style): GetRatchetControlMode
     0x2111: [0, 1],          // SmartShiftWithTunableTorque: GetCapabilities, GetRatchetControlMode

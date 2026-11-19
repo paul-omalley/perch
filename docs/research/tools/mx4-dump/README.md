@@ -34,8 +34,8 @@ No packages, only Foundation and IOKit. Every run starts with the self-test and 
 | `0x2111` SmartShift with tunable torque | fn0 GetCapabilities, fn1 GetRatchetControlMode | Named Get in the agent symbols (RE report section 1); fn2 is the set |
 | `0x2110` SmartShift | fn0 GetRatchetControlMode | 3S-style get; absent on the MX4, so never sent there |
 | `0x2121` Hi-res wheel | fn0 GetWheelCapability, fn1 GetWheelMode | Solaar's capability and mode reads; Perch already reads fn1. fn2 is SetWheelMode and is excluded |
-| `0x19B0` Haptics | fn0 getCapabilities, fn1 getHapticConfig, fn3 getHapticInfo, fn6 getPlayingWaveForm | Named get in the agent (RE report section 2). fn2 set, fn4 play, fn5 stop are refused |
-| `0x19C0` Force-sensing button | fn0 getCapabilities, fn1 getButtonCapabilities(b), fn2 getButtonConfig(b), fn5 getLayerConfig(b) | Each is named get in the agent (RE report section 3). fn3 set, fn4 reset, fn6 setLayerConfig are refused |
+| `0x19B0` Haptics | fn0 getCapabilities, fn1 getHapticConfig, fn3 getHapticInfo, fn6 getPlayingWaveForm | Named get in the agent (RE report section 2). fn2 set, fn4 play, fn5 stop are refused. fn6 answered "invalid function" on this mouse and Perch's policy never sends it |
+| `0x19C0` Force-sensing button | fn0 getCapabilities, fn1 getButtonCapabilities(b), fn2 getButtonConfig(b), fn5 getLayerConfig(b) | Each is named get in the agent (RE report section 3). fn3 set, fn4 reset, fn6 setLayerConfig are refused. fn5 answered "invalid function" on this mouse and Perch's policy never sends it |
 | `0x2150` Thumb wheel | fn0 GetThumbwheelInfo, fn1 GetThumbwheelStatus | Named Get (RE report section 4); fn2 SetThumbwheelReporting is refused |
 | `0x1004` Unified battery | fn0 GetCapabilities, fn1 GetStatus | Reads. (`0x1001` fn0 GetBatteryVoltage only if `0x1004` were absent) |
 | `0x1814` Change host | fn0 GetHostInfo, fn4 GetCapabilities | Reads. fn1 SetCurrentHost (switches the mouse away) and fn3 SetCookie are refused; fn2 GetCookies is not needed and not sent |
