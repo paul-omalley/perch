@@ -69,6 +69,9 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
     /// The panel's force as the mouse reports it, and the named level it is exactly at (nil when between levels).
     var panelPress: PanelPressLevel?
     var panelForce: Int?
+
+    /// Easy-Switch channels (0x1814, 0x1815): which one the mouse is on and what each holds. Read out only, once per connection.
+    var easySwitch: EasySwitchStatus?
 }
 
 enum SettingsText {

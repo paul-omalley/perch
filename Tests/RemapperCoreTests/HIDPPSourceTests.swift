@@ -147,6 +147,39 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
     }
 }
 
+@Suite struct EasySwitchSourceTests {
+    /// The text of one function in the service: from its `func` line to the next `func` or `// MARK:` at the same indent.
+    private func body(of signature: String, in service: String) throws -> Substring {
+        let start = try #require(service.range(of: signature), "\(signature) is not in LogitechService.swift")
+        let end = service.range(of: #"\n    (private |nonisolated |static )*(func |// MARK:)"#, options: .regularExpression,
+                                range: start.upperBound..<service.endIndex)?.lowerBound ?? service.endIndex
+        return service[start.upperBound..<end]
+    }
+
+    @Test func hostReadsAreOnlyTheDocumentedGetters() throws {
+        let service = try logitechSource("LogitechService.swift")
+        let switchCalls = try literalCalls(in: service, opener: #"call\(dev,"#).filter { $0.feature == 0x1814 }
+        let infoCalls = try literalCalls(in: service, opener: #"call\(dev,"#).filter { $0.feature == 0x1815 }
+        #expect(switchCalls.count >= 1 && infoCalls.count >= 3, "the pattern found \(switchCalls.count) ChangeHost and \(infoCalls.count) HostsInfo calls")
+        #expect(switchCalls.allSatisfy { [0, 4].contains($0.function) }, "ChangeHost may only be read (fn0, fn4), never switched (fn1)")
+        #expect(infoCalls.allSatisfy { [0, 1, 3].contains($0.function) }, "HostsInfo may only be read (fn0, fn1, fn3)")
+        // Nothing in the service names a switch, so there is no way to ask for one.
+        #expect(!service.lowercased().contains("switchhost") && !service.lowercased().contains("changehost("))
+    }
+
+    @Test func hostsAreReadOnDiscoveryAndReconnectOnly() throws {
+        let service = try logitechSource("LogitechService.swift")
+        #expect(try body(of: "private func discover(", in: service).contains("readHosts(dev)"), "discover() does not read the hosts")
+        let reconnect = try #require(service.range(of: #"log("\(dev.name) reconnected")"#))
+        #expect(service[reconnect.upperBound...].prefix(500).contains("readHosts(dev)"), "the 0x1D4B reconnect path does not read the hosts")
+        // Not on the two-minute refresh, and not as part of readStatus which that refresh runs.
+        #expect(!(try body(of: "func refreshAll()", in: service)).contains("readHosts"), "refreshAll reads the hosts")
+        #expect(!(try body(of: "private func readStatus(", in: service)).contains("readHosts"), "readStatus reads the hosts")
+        #expect(!(try body(of: "func reapplySettings(", in: service)).contains("readHosts"))
+        #expect(service.components(separatedBy: "readHosts(dev)").count - 1 == 2, "readHosts is called from somewhere else too")
+    }
+}
+
 @Suite struct LogitechTakeOverSourceTests {
     /// Every place the service picks a control to take over or to clear asks `mayTakeOver`, so 0xD7 can never slip through.
     @Test func serviceAsksTheTakeOverRuleEverywhere() throws {

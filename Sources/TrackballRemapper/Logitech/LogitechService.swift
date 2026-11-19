@@ -459,7 +459,7 @@ final class LogitechService {
             log("\(dev.name) reconnected")
             dev.applied.removeAll()
             dev.cleared.removeAll()
-            Task { await self.applyDiverts(dev); await self.applySettings(dev); await self.readStatus(dev); self.publishStatus() }
+            Task { await self.applyDiverts(dev); await self.applySettings(dev); await self.readStatus(dev); await self.readHosts(dev); self.publishStatus() }
         }
     }
 
@@ -602,6 +602,7 @@ final class LogitechService {
         log("\(dev.name) found on \(link.connectionName), slot \(index) (\(dev.kind?.title ?? "not a supported model"), \(modelText), \(dev.controls.count) controls)")
         publishConnections()
         await readStatus(dev)           // first, so the takeover knows what the device has
+        await readHosts(dev)
         await applyDiverts(dev)
         await applySettings(dev)
         publishStatus()
@@ -772,7 +773,34 @@ final class LogitechService {
             st.panelPress = PanelPressLevel(force: config.force, caps: caps)
         }
         await readGamingStatus(dev, &st)
+        st.easySwitch = dev.status.easySwitch      // the Easy-Switch read may have finished while this was waiting
         dev.status = st
+    }
+
+    /// Which Easy-Switch channel the mouse is on, and what each channel holds. Getters only: ChangeHost fn0 and HostsInfo
+    /// fn0, fn1 and fn3. There is no function here that switches channel or writes a host. Asked when the device is found and
+    /// when it reconnects, not on the periodic refresh, since the channels only change with the mouse's own button.
+    private func readHosts(_ dev: Dev) async {
+        guard let r = await call(dev, 0x1814, 0), let summary = HIDPPHostSummary(payload: HIDPP.payload(r)) else { return }
+        var entries: [HIDPPHostEntry] = []
+        var names: [Int: String] = [:]
+        if await call(dev, 0x1815, 0) != nil {                      // the feature answers: names are optional without it
+            for host in 0..<min(summary.count, 8) {
+                guard let r1 = await call(dev, 0x1815, 1, [UInt8(host)]),
+                      let entry = HIDPPHostEntry(payload: HIDPP.payload(r1)) else { continue }
+                entries.append(entry)
+                guard entry.paired else { continue }
+                var pages: [[UInt8]] = []
+                for offset in EasySwitchStatus.nameOffsets(length: entry.nameLength) {
+                    guard let r3 = await call(dev, 0x1815, 3, [UInt8(host), UInt8(offset)]) else { break }
+                    pages.append(HIDPP.payload(r3))
+                }
+                if let name = HIDPPHostName.assemble(pages: pages, length: entry.nameLength) { names[host] = name }
+            }
+        }
+        let status = EasySwitchStatus.make(summary: summary, entries: entries, names: names)
+        dev.status.easySwitch = status
+        log("\(dev.name): Easy-Switch \(status.summary), \(status.hosts.filter(\.paired).count) paired")    // names are not logged
     }
 
     /// The haptic panel's force as the mouse reports it now (0x19C0 fn2, button 0). A getter only.
