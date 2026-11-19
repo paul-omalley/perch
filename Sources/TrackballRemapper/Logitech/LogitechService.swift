@@ -65,14 +65,6 @@ final class LogitechService {
         deinit { buffer.deallocate() }
     }
 
-    private struct ControlInfo {
-        var cid: Int
-        var flags: UInt8        // key flags: 0x10 = reprogrammable, 0x20 = can be diverted
-        var extra: UInt8        // extended flags: 0x01 = can report raw movement
-        var divertable: Bool { flags & 0x20 != 0 }
-        var rawMovement: Bool { extra & 0x01 != 0 }
-    }
-
     private final class Dev {
         let link: Link
         let index: UInt8
@@ -81,7 +73,7 @@ final class LogitechService {
         /// What the device says it is: 3 mouse, 5 trackball, 6 presenter and so on.
         var deviceType: UInt8?
         var features: [UInt16: UInt8] = [:]
-        var controls: [Int: ControlInfo] = [:]
+        var controls: [Int: HIDPPKeyInfo] = [:]
         var down: Set<Int> = []
         var applied: [Int: Bool] = [:]      // control ID -> raw movement requested
         var cleared: Set<Int> = []          // controls already checked for a stale takeover
@@ -552,8 +544,8 @@ final class LogitechService {
            let n = await request(link, index, feature: rIdx, function: 0)?[4] {
             for i in 0..<n {
                 guard let r = await request(link, index, feature: rIdx, function: 1, params: [i]) else { continue }
-                let cid = Int(r[4]) << 8 | Int(r[5])
-                dev.controls[cid] = ControlInfo(cid: cid, flags: r[8], extra: r[12])
+                guard let key = HIDPPKeyInfo(payload: HIDPP.payload(r)) else { continue }
+                dev.controls[key.cid] = key
             }
         }
         dev.ready = true
@@ -669,13 +661,13 @@ final class LogitechService {
     /// Read what the device reports: battery, resolution, wheel behaviour, haptics.
     private func readStatus(_ dev: Dev) async {
         var st = dev.status
-        if let r = await call(dev, 0x1004, 1) {                       // unified battery: percent, level, charging
-            st.batteryPercent = Int(r[4])
-            st.charging = [1, 2, 3].contains(Int(r[6]))
+        if let r = await call(dev, 0x1004, 1), let b = HIDPPBatteryStatus(payload: HIDPP.payload(r)) {   // unified battery
+            st.batteryPercent = b.percent
+            st.charging = b.charging
         }
         if await featureIndex(dev, 0x2201) != nil {
             st.hasDPI = true
-            if let r = await call(dev, 0x2201, 2, [0]) { st.dpi = Int(r[5]) << 8 | Int(r[6]) }
+            if let r = await call(dev, 0x2201, 2, [0]), let d = HIDPPCurrentDPI(payload: HIDPP.payload(r)) { st.dpi = d.dpi }
             st.dpiChoices = await readDPIChoices(dev, feature: 0x2201, function: 1, skipping: 1)
             if let lo = st.dpiChoices.first, let hi = st.dpiChoices.last {
                 st.dpiMin = lo; st.dpiMax = hi
@@ -683,14 +675,14 @@ final class LogitechService {
                 log("\(dev.name): supports \(st.dpiChoices.count) resolutions, \(lo) to \(hi) DPI")
             }
         }
-        if let r = await call(dev, 0x2110, 0) {                        // SmartShift: mode (1 free spin, 2 ratchet), threshold
+        if let r = await call(dev, 0x2110, 0), let ss = HIDPPSmartShiftState(basic: HIDPP.payload(r)) {   // SmartShift
             st.hasSmartShift = true
-            st.wheelMode = r[4] == 1 ? .freeSpin : .ratchet
-            st.smartShiftThreshold = Int(r[5])
+            st.wheelMode = ss.mode
+            st.smartShiftThreshold = ss.autoDisengage
         }
-        if let r = await call(dev, 0x2121, 1) {                        // hi-res wheel mode: bit 2 inverts
+        if let r = await call(dev, 0x2121, 1), let w = HIDPPWheelMode(payload: HIDPP.payload(r)) {   // hi-res wheel mode
             st.hasHiResWheel = true
-            st.invertScroll = r[4] & 0x04 != 0
+            st.invertScroll = w.inverted
         }
         if let r = await call(dev, 0x2150, 1), let t = HIDPPThumbWheelStatus(payload: HIDPP.payload(r)) {  // thumb wheel: [reporting, flags]
             st.hasThumbWheel = true
@@ -788,8 +780,8 @@ final class LogitechService {
         if let dpi = s.dpi, dev.status.hasDPI, !dev.status.usesExtendedDPI {
             let clamped = DPIList.nearest(to: dpi, in: dev.status.dpiChoices) ?? min(max(dpi, dev.status.dpiMin), dev.status.dpiMax)
             _ = await call(dev, 0x2201, 3, [0, UInt8(clamped >> 8), UInt8(clamped & 0xFF)])
-            if let r = await call(dev, 0x2201, 2, [0]) {
-                dev.status.dpi = Int(r[5]) << 8 | Int(r[6])
+            if let r = await call(dev, 0x2201, 2, [0]), let d = HIDPPCurrentDPI(payload: HIDPP.payload(r)) {
+                dev.status.dpi = d.dpi
                 log("\(dev.name): resolution set to \(clamped), reads back \(dev.status.dpi ?? 0)")
             }
         }
@@ -802,10 +794,10 @@ final class LogitechService {
             else if s.smartShift == false { threshold = 255 }
             else { threshold = min(max(s.smartShiftThreshold ?? (current.smartShiftThreshold.map { $0 == 255 ? 10 : $0 } ?? 10), 1), 50) }
             _ = await call(dev, 0x2110, 1, [mode == .freeSpin ? 1 : 2, UInt8(threshold), 0])
-            if let r = await call(dev, 0x2110, 0) {
-                dev.status.wheelMode = r[4] == 1 ? .freeSpin : .ratchet
-                dev.status.smartShiftThreshold = Int(r[5])
-                log("\(dev.name): wheel set to \(mode) / \(threshold), reads back mode \(r[4]) threshold \(r[5])")
+            if let r = await call(dev, 0x2110, 0), let back = HIDPPSmartShiftState(basic: HIDPP.payload(r)) {
+                dev.status.wheelMode = back.mode
+                dev.status.smartShiftThreshold = back.autoDisengage
+                log("\(dev.name): wheel set to \(mode) / \(threshold), reads back mode \(back.mode) threshold \(back.autoDisengage)")
             }
         }
         // The wheel's direction: a chosen direction is worked out against macOS's setting (so it stays right if
@@ -814,12 +806,13 @@ final class LogitechService {
         if let preference = s.scrollDirection, preference != .followSystem {
             wantInvert = preference.needsFlip(systemIsNatural: SystemScrolling.isNaturalNow)
         }
-        if let invert = wantInvert, dev.status.hasHiResWheel, let r = await call(dev, 0x2121, 1) {
-            let mode = invert ? (r[4] | 0x04) : (r[4] & ~0x04)
+        if let invert = wantInvert, dev.status.hasHiResWheel, let r = await call(dev, 0x2121, 1),
+           let current = HIDPPWheelMode(payload: HIDPP.payload(r)) {
+            let mode = invert ? (current.raw | 0x04) : (current.raw & ~0x04)
             _ = await call(dev, 0x2121, 2, [mode])
-            if let back = await call(dev, 0x2121, 1) {
-                dev.status.invertScroll = back[4] & 0x04 != 0
-                log("\(dev.name): scroll direction inverted = \(invert), reads back \(back[4] & 0x04 != 0)")
+            if let r2 = await call(dev, 0x2121, 1), let back = HIDPPWheelMode(payload: HIDPP.payload(r2)) {
+                dev.status.invertScroll = back.inverted
+                log("\(dev.name): scroll direction inverted = \(invert), reads back \(back.inverted)")
             }
         }
         if let invert = s.invertThumbWheel, dev.status.hasThumbWheel {
