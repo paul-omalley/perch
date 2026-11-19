@@ -79,6 +79,7 @@ With no `PERCH_A11Y_ONLY` the whole check runs: the component galleries (every c
 | `--material-snapshot-shell <folder> [screen ...]` | the real shell and pages with demo data at 640, 900, 1280 and 1700 |
 | `--material-snapshot-dialogs <folder>` | dialogs, sheets and snackbars as the app shows them |
 | `--material-snapshot-menu <folder>` | the menu bar panel |
+| `--material-snapshot-ring <folder>` | the Actions Ring overlay: nothing highlighted, a highlighted slot (also with Reduce Motion), a long label with private slots, three slots, moved in from a screen corner; on a white to black backdrop |
 | `--material-snapshot <folder>` | Home, Keep Awake, Perch Settings and a sheet as real pages, including the largest text size |
 | `--material-snapshot-buttons`, `-inputs`, `-containers`, `-fonts <folder>` | the per-component galleries and the bundled faces |
 

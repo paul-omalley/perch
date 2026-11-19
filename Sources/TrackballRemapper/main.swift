@@ -96,6 +96,16 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-menu"), i +
     exit(status)
 }
 
+// --material-snapshot-ring <folder>: draw the Actions Ring overlay with made-up slots (nothing highlighted, a highlighted slot, a long label, three
+// slots, moved in from a screen corner), light and dark, Vivid and Soft, Increase Contrast, into PNGs in <folder>, then exit. The same safety rules as
+// --material-snapshot: no engine, no device, no Keychain, nothing of the installed Perch is touched (see ActionsRingPictures).
+if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-ring"), i + 1 < CommandLine.arguments.count {
+    let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")
+    let font = FileManager.default.fileExists(atPath: local.path) ? local : Bundle.main.url(forResource: "RobotoFlex-VariableFont", withExtension: "ttf")
+    let status = MainActor.assumeIsolated { ActionsRingPictures.run(into: URL(fileURLWithPath: CommandLine.arguments[i + 1]), fontFile: font) }
+    exit(status)
+}
+
 // --material-a11y-check: draw one of each Material button offscreen, read its accessibility tree in process and check the role, label, value,
 // enabled state and press action (see MaterialAccessibilityCheck). Same isolation as --material-snapshot; prints the findings and exits.
 if CommandLine.arguments.contains("--material-a11y-check") {

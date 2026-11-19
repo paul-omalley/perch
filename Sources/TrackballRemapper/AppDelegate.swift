@@ -45,6 +45,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var engine: Engine!
     private let hid = HIDInput()
     private let logitech = LogitechService()
+    /// The Actions Ring on screen while one is open (shown, updated and hidden from `engine.onRingChanged`).
+    private let ringOverlay = ActionsRingOverlay()
     private let standardMouse = StandardMouseInput(kind: .proX2Superstrike)
     private let elecom = ElecomService()
     private var signalSources: [DispatchSourceSignal] = []
@@ -216,6 +218,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.onHaptic = { [weak self] waveform in self?.logitech.playHapticAction(waveform) }
         // The Actions Ring ticks on the device whose button opened it, and only one that has haptics (playHaptic checks its list).
         engine.onRingTick = { [weak self] kind, waveform in self?.logitech.playHaptic(waveform, on: kind) }
+        // The ring's window follows the engine: shown when a ring opens, redrawn when its highlight changes, gone when it closes by any path
+        // (release, cancel, reset, a display change, quit all end in nil). The engine runs on the main thread (its tap is on the main run loop).
+        ringOverlay.words = { [weak self] action in
+            MainActor.assumeIsolated { ActionsRingSlotWords.words(for: action) { $0.summary(macros: self?.config.macroList ?? []) } }
+        }
+        engine.onRingChanged = { [weak self] session in MainActor.assumeIsolated { self?.ringOverlay.update(session) } }
         engine.deviceHasHaptics = { [weak self] kind in
             guard let self, let kind else { return false }
             return self.logitech.statuses.contains { $0.kind == kind && $0.hasHaptics }
@@ -612,6 +620,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AutomationService.shared.stop()
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
         engine.cancelEverything()   // lift any held shortcut and remove overlays
+        ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
