@@ -1063,6 +1063,17 @@ final class LogitechService {
     /// Play a haptic pattern on every device that can.
     func playHaptic(_ waveform: Int) { playHaptic(waveform, on: nil) }
 
+    /// A Haptic pulse action: its own pattern on every device, or, when it left the pattern to Perch (nil), the pattern each kind of device starts on
+    /// among the ones it can play (Light tap on an MX Master 4, which has no 17). Each kind is played once.
+    func playHapticAction(_ waveform: Int?) {
+        if let waveform { playHaptic(waveform); return }
+        var played = Set<DeviceKind>()
+        for dev in devices.values where dev.ready && dev.status.hasHaptics {
+            guard let kind = dev.kind, played.insert(kind).inserted else { continue }
+            playHaptic(HapticPattern.playable(nil, capabilities: dev.status.hapticCapabilities), on: kind)
+        }
+    }
+
     /// Play a haptic pattern on the devices of one kind (every kind when nil) that have haptics and list the pattern as one
     /// they can play. A device whose list lacks it is skipped and the log says so; a device that did not give a list is tried.
     func playHaptic(_ waveform: Int, on kind: DeviceKind?) {

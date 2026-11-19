@@ -155,6 +155,10 @@ public enum SearchCatalog {
         // A device's own settings
         setting("momentum.cursor", "Cursor coast", "hand.tap", .device("trackpad", page: "trackpad"), [devices, "Trackpad", "Coast"], ["momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick"], anchor: "momentum.cursor"),
         setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages"]),
+        setting("device.scroll-force", "Scroll force (ratchet strength)", "computermouse", .hub("devices"), [devices, "a mouse's Settings page"], ["torque", "ratchet strength", "wheel resistance", "how hard the wheel clicks", "mx master 4", "device.scrollForce"]),
+        setting("device.haptic-power-save", "Haptics battery saving", "battery.25percent", .hub("devices"), [devices, "a mouse's Settings page"], ["battery saver", "turn haptics off", "low battery", "power saving", "haptic feedback", "device.hapticPowerSave"]),
+        setting("device.panel-press", "Haptic panel press force", "hand.tap", .hub("devices"), [devices, "a mouse's Settings page"], ["force", "click pressure", "how hard to press", "light", "medium", "hard", "firm", "sense panel", "device.panelPress"]),
+        setting("device.easy-switch", "Easy-Switch channels", "rectangle.connected.to.line.below", .hub("devices"), [devices, "a mouse's Settings page"], ["channel", "host", "paired computers", "bolt", "bluetooth", "switch computer"]),
         setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", .hub("devices"), [devices, "a mouse's Buttons page"], ["per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "all apps"]),
         setting("device.firmware", "Keyboard firmware", "cpu", .hub("devices"), [devices, "a keyboard's Firmware page"], ["firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial"]),
         setting("device.heatmap", "Key use heat map", "waveform.path.ecg", .hub("devices"), [devices, "a keyboard's Health page"], ["busiest keys", "most pressed", "key counts", "orange", "typing statistics", "heatmap"]),
@@ -177,6 +181,9 @@ public enum SearchCatalog {
 
     /// Where each setting automation can read and change lives, so the generated entries open the right page. A setting not listed here is skipped.
     public static let automationSettingPlaces: [String: (title: String, destination: SearchDestination, crumb: [String], anchor: String?)] = [
+        "device.scrollForce": ("Scroll force (ratchet strength)", .hub("devices"), [devices, "a mouse's Settings page"], "device.scroll-force"),
+        "device.hapticPowerSave": ("Haptics battery saving", .hub("devices"), [devices, "a mouse's Settings page"], "device.haptic-power-save"),
+        "device.panelPress": ("Haptic panel press force", .hub("devices"), [devices, "a mouse's Settings page"], "device.panel-press"),
         "scroll.direction": ("Wheel direction", .page("wheel"), [shared, "Wheel & Scrolling"], "wheel.direction"),
         "scroll.smooth": ("Smooth scrolling", .page("wheel"), [shared, "Wheel & Scrolling"], "wheel.smooth"),
         "pointer.slowFactor": ("Slow pointer speed", .page("pointer"), [shared, "Pointer Speed"], "pointer.slow"),

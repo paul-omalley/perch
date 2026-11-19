@@ -806,8 +806,9 @@ enum AutomationAccessibilityCheck {
         for n in ["Numbers", "Punctuation", "Symbols", "Adaptive", "Show keyboard"] { check(all.contains { $0.label == n && isSwitch($0) }, "typing: \(n) is a named checkbox") }
         check(button(all, "New test") != nil, "typing: New test is a named button")
         check(says(all, "Time left"), "typing: the live numbers are read out")
-        // The page shows one button with words here (New test): the start button is shown only while the test has no focus, and it has it.
-        check(labelsHoldVisibleWords(all, what: "typing", minimum: 1, check: check) == 1, "typing: and that is every button with words on the page")
+        // The page shows nine buttons with words here: New test, and the four members each of the Time and Words button groups (whose members carry
+        // their shown words since MX4 Task 14). The start button is shown only while the test has no focus, and it has it.
+        check(labelsHoldVisibleWords(all, what: "typing", minimum: 1, check: check) == 9, "typing: and that is every button with words on the page (New test and the 8 group members)")
         // Review fix I3: the passage itself reaches VoiceOver (its words are the name or the value of the element that draws it).
         let passage = String((AutomationPictures.typing?.windowText ?? []).prefix(24))
         check(passage.count == 24 && all.contains { $0.label.contains(passage) || $0.value.contains(passage) }, "typing: VoiceOver reads the passage (\"\(passage)\")")

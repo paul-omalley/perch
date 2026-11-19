@@ -108,6 +108,8 @@ struct MaterialButtonGroup<ID: Hashable>: View {
             return .handled
         }
         .materialAccessibility(.groupMember(label: item.title, selected: isSelected, mode: mode, enabled: item.isEnabled))
+        // The shown words, as `MaterialButton` gives them, so the Label in Name checks can compare a member's name with what it shows.
+        .accessibilityIdentifier(item.title)
         // The focus ring is drawn outside the member, so the focused (or pressed) one is drawn on top of its neighbours.
         .zIndex(focusedIndex == index || forcedStates[index] != nil ? 1 : 0)
     }

@@ -181,6 +181,11 @@ struct MaterialChoiceSliderItem: View {
     var format = "%d"
     var help: String?
     var anchor: String?
+    /// Words for the value in place of the typeable number (the haptic strength's named levels: "Low (45)"), and what VoiceOver reads ("Low, 45"; the
+    /// words when nil). With words the item is ONE Tab stop, the slider, and the words always say the stored value as it is: a value between the
+    /// choices (the 40 an MX Master 4 starts on) is shown and read as 40, and only moving the slider puts it on a choice.
+    var label: ((Int) -> String)?
+    var spoken: ((Int) -> String)?
     @State private var snappedNote: String?
 
     private var shown: Int { DPIList.nearest(to: value, in: choices) ?? value }
@@ -194,16 +199,25 @@ struct MaterialChoiceSliderItem: View {
             HStack {
                 Text(title)
                 Spacer()
-                TypeableValue(title: title, value: Double(shown), range: Double(choices.first ?? 0)...Double(choices.last ?? 1), step: 1,
-                              format: format.replacingOccurrences(of: "%d", with: "%.0f")) { typed in
-                    let wanted = Int(typed.rounded())
-                    let near = DPIList.nearest(to: wanted, in: choices) ?? wanted
-                    snappedNote = near == wanted ? nil : "This mouse has no \(wanted). Set to the nearest it has, \(String(format: format, near))."
-                    value = near
+                if let label {
+                    Text(label(value)).monospacedDigit().foregroundStyle(.material(.onSurfaceVariant)).accessibilityHidden(true)
+                } else {
+                    TypeableValue(title: title, value: Double(shown), range: Double(choices.first ?? 0)...Double(choices.last ?? 1), step: 1,
+                                  format: format.replacingOccurrences(of: "%d", with: "%.0f")) { typed in
+                        let wanted = Int(typed.rounded())
+                        let near = DPIList.nearest(to: wanted, in: choices) ?? wanted
+                        snappedNote = near == wanted ? nil : "This mouse has no \(wanted). Set to the nearest it has, \(String(format: format, near))."
+                        value = near
+                    }
                 }
             }
             MaterialSlider(value: index, in: 0...Double(max(choices.count - 1, 1)), step: choices.count > 30 ? nil : 1, label: title,
-                           valueLabel: { i in String(format: format, choices.indices.contains(Int(i.rounded())) ? choices[Int(i.rounded())] : shown) })
+                           valueLabel: { i in
+                               let choice = choices.indices.contains(Int(i.rounded())) ? choices[Int(i.rounded())] : shown
+                               guard let label else { return String(format: format, choice) }
+                               let said = choice == shown ? value : choice          // the slider sits on the nearest choice; the words say what is stored
+                               return (spoken ?? label)(said)
+                           })
             if let snappedNote { MaterialRowNote(text: snappedNote, warning: true) }
             if let help { MaterialRowNote(text: help) }
         }

@@ -453,10 +453,19 @@ struct ActionPicker: View {
     var hidden: Set<String> = []
     /// False where the row draws the title itself (the Buttons page's Material detail). The Trackpad and Macros pages keep the pop-up's own title.
     var showsTitle = true
+    @Environment(\.hapticOffered) private var hapticOffered
+
+    /// Choosing Haptic pulse starts it on a pattern a connected device can play (Light tap on an MX Master 4, which has no Deep breath).
+    private var actionID: Binding<String> {
+        Binding(get: { row.actionID }, set: { id in
+            if id == ActionCatalog.haptic, row.actionID != id { row.waveform = HapticPattern.startingID(current: row.waveform, offered: hapticOffered) }
+            row.actionID = id
+        })
+    }
 
     var body: some View {
         // The native pop-up stays: the catalogue is long and grouped by kind, which the Material menu has no headings for.
-        Picker(showsTitle ? title : "", selection: $row.actionID) {
+        Picker(showsTitle ? title : "", selection: actionID) {
             if defaultID == ActionCatalog.none {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }

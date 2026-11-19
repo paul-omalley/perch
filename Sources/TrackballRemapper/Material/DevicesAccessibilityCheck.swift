@@ -21,6 +21,7 @@ enum DevicesAccessibilityCheck {
         for width in [CGFloat(640), 1280] { buttons(width: width, check: check) }
         devices(check: check)
         settings(check: check)
+        mx4(check: check)
         mouseSetup(check: check)
         HomeDemo.pictures = nil
         return failures
@@ -224,6 +225,96 @@ extension DevicesAccessibilityCheck {
         key(window, " ", 49); settle(host, 4)
         key(window, " ", 49); settle(host, 4)
         check(fields().count == 5, "set-up sheet: Space twice on Decrease buttons makes 5 (\(fields().count) name fields)")
+    }
+}
+
+extension DevicesAccessibilityCheck {
+    // MARK: The MX Master 4's Settings page (MX4 Task 14)
+
+    /// The MX Master 4 with the dump's values (`MaterialSnapshot.demoMX4Status`): Scroll force is two named stops (its typeable value and the slider); the
+    /// haptic strength is ONE stop that shows the stored 40 as it is, and Left and Right move it onto the named levels ("Medium, 60", "Low, 45"); the panel
+    /// press button group is a named group and ONE stop, the arrows move without choosing and Space chooses (the in-memory setting changes, Light shows
+    /// its note); the battery saving switch is one stop and Space toggles it; the Easy-Switch items are read with their words and are never Tab stops; the
+    /// pattern grid has the sixteen cards the mouse offers; and the buttons' names hold their words. Nothing is saved, nothing reaches a mouse.
+    fileprivate static func mx4(check: (Bool, String) -> Void) {
+        let fixture = MaterialSnapshot.shellFixture(.mx4Settings, width: 1280)
+        let store = fixture.store
+        let (window, host) = window(fixture.view, width: 1280, height: 2900)
+        defer { window.contentView = nil; window.close() }
+        func stored() -> DeviceSettings { store.config.deviceSettings(for: .mxMaster4) }
+        func strengthSaid() -> String { nodes(host).first { $0.role == "AXSlider" && $0.label == "Haptic strength" }?.valueDescription ?? "-" }
+        let battery = "Turn haptics off at 10 % battery", levels = PanelPressLevel.allCases.map { $0 == .medium ? "Medium (default)" : $0.title }
+        let all = nodes(host)
+
+        check(all.contains { $0.role == "AXSlider" && $0.label == "Scroll force" && ($0.value + $0.valueDescription).contains("75") }, "mx4: the Scroll force slider is named and says 75%")
+        let strength = all.first { $0.role == "AXSlider" && $0.label == "Haptic strength" }
+        check(strength?.valueDescription == "40", "mx4: the haptic strength says the stored 40 as it is, not a level (\(strength?.valueDescription ?? "missing"))")
+        check(all.contains { $0.label == battery && ($0.subrole == "AXSwitch" || $0.role == "AXCheckBox") }, "mx4: the battery saving switch is named by its row")
+        check(all.contains { $0.role == "AXGroup" && $0.label == "Panel press" }, "mx4: the panel press choice is a group named Panel press (\(all.filter { $0.role == "AXGroup" }.map(\.label).filter { !$0.isEmpty }.prefix(8)))")
+        let members = all.filter { levels.contains($0.label) && ($0.role == "AXButton" || $0.role == "AXRadioButton") }
+        check(Set(members.map(\.label)) == Set(levels), "mx4: each panel press level is a button named with its words (\(members.map(\.label)))")
+        check(members.first { $0.selected }?.label == "Medium (default)", "mx4: the panel's Medium is the chosen level, as the mouse reports it")
+        let easyWords = ["Channel 1 of 3 (Bolt)", "Studio Mac", "Travel laptop", "Channel 3"]
+        for words in easyWords { check(all.contains { ($0.label + " " + $0.value).contains(words) }, "mx4: the Easy-Switch words \"\(words)\" are read") }
+        check(all.contains { ($0.label + " " + $0.value).contains("Channel 1, Bolt, in use") }, "mx4: a channel says its connection and that it is in use")
+        let titles = Set(HapticPattern.all.map { "\($0.title), pattern \($0.id)" })
+        let cards = all.filter { $0.role == "AXButton" && titles.contains($0.label) }
+        check(cards.count == 16 && !cards.contains { $0.label.hasSuffix("pattern 17") }, "mx4: the pattern grid has the sixteen cards the mouse offers (\(cards.count))")
+
+        // One full turn of Tab, from the top app bar's back button round to it again.
+        _ = tab(until: { $0 == "Back to Your devices" }, window, host)
+        var turn: [String] = []
+        for _ in 0..<120 { tab(window); settle(host, 1, 0.05); let f = focused(host); if f == "Back to Your devices" { break }; turn.append(f) }
+        let force = turn.filter { $0 == "Scroll force" || $0.hasPrefix("Scroll force, ") }
+        check(force.count == 2 && Set(force).count == 2, "mx4: Scroll force is two Tab stops, its typeable value and its slider (\(force))")
+        let level = turn.filter { $0 == "Haptic strength" || $0.hasPrefix("Haptic strength, ") }
+        check(level == ["Haptic strength"], "mx4: the haptic strength is one Tab stop, the slider (\(level))")
+        check(turn.filter { $0 == battery }.count == 1, "mx4: the battery saving switch is one Tab stop")
+        check(Set(turn.filter { levels.contains($0) }).count == 1 && turn.filter { levels.contains($0) }.count == 1,
+              "mx4: the panel press group is one Tab stop (members reached: \(turn.filter { levels.contains($0) }))")
+        check(!turn.contains { stop in easyWords.contains { stop.contains($0) } }, "mx4: no Easy-Switch item is a Tab stop")
+        check(!turn.contains("-") && Set(turn).count >= 8, "mx4: every Tab stop has a name (\(turn.filter { $0 == "-" }.count) unnamed, \(Set(turn).count) different)")
+
+        // The strength: Right goes to the next level up from where the slider sits (45, the nearest to 40), Left back down.
+        _ = tab(until: { $0 == "Haptic strength" }, window, host)
+        arrow(window, NSRightArrowFunctionKey, 124); settle(host, 4)
+        check(stored().hapticLevel == 60 && strengthSaid() == "Medium, 60", "mx4: Right moves the strength to Medium, 60 (\(strengthSaid()), stored \(stored().hapticLevel.map(String.init) ?? "nil"))")
+        arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 4)
+        check(stored().hapticLevel == 45 && strengthSaid() == "Low, 45", "mx4: Left moves it to Low, 45 (\(strengthSaid()))")
+
+        // The battery switch.
+        let saving = stored().hapticPowerSave ?? false
+        _ = tab(until: { $0 == battery }, window, host)
+        key(window, " ", 49); settle(host, 4)
+        check((stored().hapticPowerSave ?? false) != saving, "mx4: Space on the battery saving switch toggles it (in memory only)")
+
+        // The panel press group: focus lands on the chosen level, Right moves without choosing, Space chooses; Light shows its warning.
+        _ = tab(until: { levels.contains($0) }, window, host)
+        check(focused(host) == "Medium (default)", "mx4: Tab lands on the chosen panel level (\(focused(host)))")
+        arrow(window, NSRightArrowFunctionKey, 124); settle(host, 4)
+        check(focused(host) == "Hard" && stored().panelPress == nil, "mx4: Right moves to Hard without choosing it (\(focused(host)), \(stored().panelPress?.rawValue ?? "nil"))")
+        key(window, " ", 49); settle(host, 4)
+        check(stored().panelPress == .hard, "mx4: Space chooses Hard (\(stored().panelPress?.rawValue ?? "nil"))")
+        arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 3); arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 3)
+        key(window, " ", 49); settle(host, 4)
+        check(stored().panelPress == .light && nodes(host).contains { ($0.label + " " + $0.value).contains("A light press could cause accidental clicks.") },
+              "mx4: Space on Light chooses it and its note is read (\(stored().panelPress?.rawValue ?? "nil"))")
+
+        labelsHoldVisibleWords(nodes(host), what: "mx4", minimum: 4, check: check)
+    }
+
+    private static func labelsHoldVisibleWords(_ all: [MaterialAccessibilityCheck.Node], what: String, minimum: Int, check: (Bool, String) -> Void) {
+        func normalised(_ t: String) -> String { t.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.split(separator: " ").joined(separator: " ") }
+        var examined = 0
+        var bad: [String] = []
+        for control in all where control.role == "AXButton" {
+            guard let shown = MaterialAccessibilityCheck.object(control.element, "accessibilityIdentifier") as? String, !shown.isEmpty,
+                  NSImage(systemSymbolName: shown, accessibilityDescription: nil) == nil else { continue }
+            examined += 1
+            if !normalised(control.label).contains(normalised(shown)) { bad.append("\(control.label) shows \"\(shown)\"") }
+        }
+        check(bad.isEmpty, "\(what): every button's name holds the words it shows, Label in Name (\(bad.isEmpty ? "\(examined) examined" : bad.joined(separator: "; ")))")
+        check(examined >= minimum, "\(what): and the check looked at the buttons' words (\(examined) of at least \(minimum))")
     }
 }
 

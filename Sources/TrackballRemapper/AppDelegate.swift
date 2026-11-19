@@ -213,7 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.mouseWatcher.setAliases(self.logitech.buttonAliases())
             self.refreshDetected()
         }
-        engine.onHaptic = { [weak self] waveform in self?.logitech.playHaptic(waveform) }
+        engine.onHaptic = { [weak self] waveform in self?.logitech.playHapticAction(waveform) }
         logitech.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
         logitech.onStatusChanged = { [weak self] statuses in self?.store.logitechStatuses = statuses }
         logitech.wanted = { [weak self] kind in self?.controlsToTakeOver(for: kind) ?? [:] }

@@ -230,7 +230,7 @@ enum MaterialSnapshot {
              homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty",
              // Task 13 (device pages): Home and Your devices with a new mouse found (the tonal new-device card), a device's Settings page (the MX Master 3S
              // with demo status), the IST Pro's Settings page, and the mouse set-up form (in a stand-in for its sheet).
-             homePending = "home-pending", devices, deviceSettings = "device-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup",
+             homePending = "home-pending", devices, deviceSettings = "device-settings", mx4Settings = "mx4-settings", istProSettings = "istpro-settings", mouseSetup = "mouse-setup",
              // The shared action picker and parameter editor as the Trackpad page's gesture popover (a native form) and the Macros page's step editor
              // (a plain stack) draw them: native, with their own titles (Task 13 fix I1).
              sharedEditors = "shared-editors",
@@ -271,7 +271,7 @@ enum MaterialSnapshot {
              macros, macrosRunning = "macros-running", macrosEmpty = "macros-empty", typing, typingResults = "typing-results", welcome, welcomeMissing = "welcome-missing"
 
         /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
-        var wantsSoft: Bool { isHome || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio
+        var wantsSoft: Bool { isHome || self == .mx4Settings || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio
             || self == .automation || self == .backup || self == .perchSettings || self == .macros || self == .typingResults }
         /// The app's own pages' scene (Task 15b), if this is one.
         var automationScene: AutomationPagesDemo.Scene? { AutomationPagesDemo.Scene(rawValue: rawValue) }
@@ -352,6 +352,9 @@ enum MaterialSnapshot {
             mx.hasReportRate = true; mx.reportRateIndex = 3; mx.reportRateChoices = [0, 1, 2, 3]
             store.logitechStatuses = [mx]
             nav.openHub(.devices); nav.open(.mxMaster3S); nav.page = .settings
+        case .mx4Settings:
+            store.logitechStatuses = [MaterialSnapshot.demoMX4Status]
+            nav.openHub(.devices); nav.open(.mxMaster4); nav.page = .settings
         case .istProSettings:
             nav.openHub(.devices); nav.open(.istPro); nav.page = .settings
         case .sharedEditors:
@@ -395,7 +398,7 @@ enum MaterialSnapshot {
         case .haptics:
             let view = ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text("Haptic patterns (the chosen one is Soft thud)").font(.headline)
+                    Text("Haptic patterns an MX Master 4 offers (the chosen one is Soft thud)").font(.headline)
                     HapticGridFixture()
                 }
                 .padding(20)
@@ -452,6 +455,29 @@ enum MaterialSnapshot {
         case .gallery: nav.openGallery()
         }
         return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
+    }
+
+    /// The MX Master 4 as the live dump (docs/research/tools/mx4-dump/dump-2026-11-19.txt) read it: the haptic capabilities (0x19B0 fn0) and config
+    /// (fn1: enabled, strength 40), the wheel (0x2111 fn0 and fn1: tunable, ratchet, SmartShift off, force 75), the panel's force range and its force
+    /// (0x19C0 fn1 and fn2: Medium), the battery (0x1004 fn1: 60) and the Easy-Switch channels (0x1814 fn0, 0x1815 fn1). The dump redacts the computers'
+    /// names, so the two here are made up and the third channel has none. Nothing is read from or sent to a mouse.
+    static var demoMX4Status: LogitechDeviceStatus {
+        var mx = LogitechDeviceStatus(id: "demo4", kind: .mxMaster4, name: "MX Master 4", modelID: 0xB042, connection: "Connected over Bolt", batteryPercent: 60)
+        mx.hasDPI = true; mx.dpi = 1000
+        mx.hasSmartShift = true; mx.smartShiftEnhanced = true; mx.wheelMode = .ratchet; mx.smartShiftThreshold = 255
+        mx.hasTunableTorque = true; mx.scrollForce = 75
+        mx.smartShiftDefaults = HIDPPSmartShiftCapabilities(payload: [0x01, 0x0A, 0x4B, 0x0E])
+        mx.hasThumbWheel = true; mx.invertThumbWheel = false
+        mx.hasHaptics = true; mx.hapticsEnabled = true; mx.hapticPowerSave = false; mx.hapticLevel = 40
+        mx.hapticCapabilities = HIDPPHapticCapabilities(payload: [0x00, 0x01, 0x00, 0x3C, 0x08, 0x00, 0x7F, 0xFF])
+        let force = HIDPPForceButtonCapabilities(payload: [0x00, 0x01, 0x15, 0xC8, 0x1C, 0xF8, 0x11, 0x6D, 0x00])
+        mx.forceButton = force; mx.panelForce = 0x15C8
+        mx.panelPress = force.flatMap { PanelPressLevel(force: 0x15C8, caps: $0) }
+        let entries = [[0x00, 0x01, 0x05, 0x01, 0x0F, 0x18], [0x01, 0x01, 0x04, 0x01, 0x0A, 0x18], [0x02, 0x01, 0x04, 0x01, 0x0F, 0x18]].compactMap { HIDPPHostEntry(payload: $0) }
+        if let summary = HIDPPHostSummary(payload: [0x03, 0x00]) {
+            mx.easySwitch = EasySwitchStatus.make(summary: summary, entries: entries, names: [0: "Studio Mac", 1: "Travel laptop"])
+        }
+        return mx
     }
 
     /// How tall a system page's picture is: the whole page, so every section is seen (the window opens 800 tall; the page scrolls). Nil for any other screen.
@@ -524,7 +550,7 @@ enum MaterialSnapshot {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
                 if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus || screen.isStandIn, width != 640 { continue }       // drawn at their own size
                 let tall: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
-                    : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
+                    : screen == .deviceSettings ? 1900 : screen == .mx4Settings ? (width < 900 ? 3400 : 2900) : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
                     : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
                 let h = systemHeight(screen, width: width) ?? screen.keyboardScene.map { KeyboardPagesDemo.height($0, width: width) }
@@ -711,13 +737,16 @@ enum MaterialSnapshot {
 /// The haptic grid and chooser as the pictures and the check draw them: the chosen pattern is kept here (Soft thud to start), so choosing a card really
 /// changes it, and the chooser's play goes to the environment's `playHaptic` (a recording stand-in in the check; nothing in a picture).
 struct HapticGridFixture: View {
+    /// What the grid offers: the MX Master 4's sixteen (its capability mask from the dump, 0x19B0 fn0), so the check sees the filtering.
+    static let offered = HapticPattern.offered(capabilities: [MaterialSnapshot.demoMX4Status.hapticCapabilities].compactMap { $0 })
     @State private var chosen = 3
     @Environment(\.playHaptic) private var playHaptic
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HapticPatternGrid(selection: chosen) { id in chosen = id; playHaptic(id) }
+            HapticPatternGrid(selection: chosen, offered: Self.offered) { id in chosen = id; playHaptic(id) }
             HapticPatternChooser(waveform: $chosen)
         }
+        .environment(\.hapticOffered, Self.offered)
     }
 }
 

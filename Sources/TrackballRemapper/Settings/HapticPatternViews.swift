@@ -13,6 +13,17 @@ extension EnvironmentValues {
         get { self[PlayHapticKey.self] }
         set { self[PlayHapticKey.self] = newValue }
     }
+
+    /// The patterns the connected haptic devices can play (`HapticPattern.offered(devices:)`), for the Haptic pulse editor. The settings window
+    /// sets this; with nothing set, every pattern.
+    var hapticOffered: [HapticPattern] {
+        get { self[HapticOfferedKey.self] }
+        set { self[HapticOfferedKey.self] = newValue }
+    }
+}
+
+private struct HapticOfferedKey: EnvironmentKey {
+    static let defaultValue: [HapticPattern] = HapticPattern.all
 }
 
 // MARK: - The graphic
@@ -90,15 +101,26 @@ struct HapticWaveformView: View {
 /// Return chooses the focused card and plays it, a click chooses and plays. VoiceOver: a group named Haptic patterns of buttons, the chosen one selected.
 struct HapticPatternGrid: View {
     var selection: Int?
+    /// The patterns to show (a device's offered list, `HapticPattern.offered`); nil is every pattern. A group with none offered is left out.
+    var offered: [HapticPattern]? = nil
     var onPick: (Int) -> Void
 
     private static let minimum: CGFloat = 128
     private static let spacing: CGFloat = 10
     private let columns = [GridItem(.adaptive(minimum: HapticPatternGrid.minimum, maximum: 180), spacing: HapticPatternGrid.spacing)]
 
-    /// Every pattern in the order the grid shows them, and the group sizes, for the arrows.
-    private static let groups: [[HapticPattern]] = HapticPattern.Category.allCases.map { HapticPattern.patterns(in: $0) }
-    private static let order: [HapticPattern] = groups.flatMap { $0 }
+    /// The shown patterns by group, in the order the grid shows them, and that order flat, for the arrows.
+    private struct Group: Identifiable {
+        let category: HapticPattern.Category
+        let patterns: [HapticPattern]
+        var id: HapticPattern.Category { category }
+    }
+    private var groups: [Group] {
+        let shown = offered ?? HapticPattern.all
+        return HapticPattern.Category.allCases.map { c in Group(category: c, patterns: HapticPattern.patterns(in: c).filter { p in shown.contains { $0.id == p.id } }) }
+            .filter { !$0.patterns.isEmpty }
+    }
+    private var order: [HapticPattern] { groups.flatMap(\.patterns) }
 
     @FocusState private var focused: Int?
     /// The card that holds the grid's Tab stop: the last one the focus was on, else the chosen one, else the first.
@@ -108,13 +130,20 @@ struct HapticPatternGrid: View {
     @State private var keyPicks: [Int: Int] = [:]
     @PerchTypeface private var interfaceFont
 
-    private var tabStop: Int { roving ?? selection ?? Self.order.first?.id ?? 0 }
+    /// The card that holds the Tab stop: the roving one, else the chosen one, else the first, each only while it is shown.
+    private var tabStop: Int {
+        let order = order
+        for id in [roving, selection] { if let id, order.contains(where: { $0.id == id }) { return id } }
+        return order.first?.id ?? 0
+    }
 
     private func step(_ move: HapticGridNavigation.Move) -> SwiftUI.KeyPress.Result {
-        let from = Self.order.firstIndex { $0.id == (focused ?? tabStop) } ?? 0
+        let order = order
+        guard !order.isEmpty else { return .ignored }
+        let from = order.firstIndex { $0.id == (focused ?? tabStop) } ?? 0
         let cols = HapticGridNavigation.columns(width: width, minimum: Self.minimum, spacing: Self.spacing)
-        let to = HapticGridNavigation.move(move, from: from, groups: Self.groups.map(\.count), columns: cols)
-        let id = Self.order[to].id
+        let to = HapticGridNavigation.move(move, from: from, groups: groups.map(\.patterns.count), columns: cols)
+        let id = order[to].id
         roving = id
         DispatchQueue.main.async { focused = id }
         return .handled
@@ -122,14 +151,14 @@ struct HapticPatternGrid: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            ForEach(HapticPattern.Category.allCases, id: \.self) { category in
+            ForEach(groups) { group in
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(category.title)
+                    Text(group.category.title)
                         .font(interfaceFont.materialFont(.titleSmall))
                         .foregroundStyle(.material(.onSurfaceVariant))
                         .accessibilityAddTraits(.isHeader)
                     LazyVGrid(columns: columns, alignment: .leading, spacing: Self.spacing) {
-                        ForEach(HapticPattern.patterns(in: category)) { pattern in
+                        ForEach(group.patterns) { pattern in
                             HapticPatternCard(pattern: pattern, isSelected: selection == pattern.id, isFocused: focused == pattern.id, keyPicks: keyPicks[pattern.id] ?? 0) {
                                 roving = pattern.id
                                 onPick(pattern.id)
@@ -237,13 +266,28 @@ private struct HapticPatternCard: View {
 struct HapticPatternChooser: View {
     @Binding var waveform: Int
     @Environment(\.playHaptic) private var playHaptic
+    @Environment(\.hapticOffered) private var offered
     @Environment(\.material) private var material
     @PerchTypeface private var interfaceFont
     @State private var showing = false
 
     private var pattern: HapticPattern? { HapticPattern.named(waveform) }
 
+    /// Said under the chooser when the stored pattern is one no connected haptic device can play (an MX Master 4 has no Deep breath): it stays
+    /// as chosen, nothing is changed behind the person's back.
+    private var unplayableNote: String? {
+        guard !offered.contains(where: { $0.id == waveform }) else { return nil }
+        return "No connected device can play \(pattern?.title ?? "pattern \(waveform)"). It stays chosen; pick one of the patterns shown to feel it."
+    }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            chooser
+            if let unplayableNote { MaterialRowNote(text: unplayableNote, warning: true) }
+        }
+    }
+
+    private var chooser: some View {
         Button { showing.toggle() } label: { Color.clear.frame(height: 56) }
             .buttonStyle(MaterialStatefulButtonStyle { state in visual(state) })
             .materialKeyboardActivation(action: { showing.toggle() })
@@ -254,7 +298,7 @@ struct HapticPatternChooser: View {
             .accessibilityAddTraits(.isButton)
             .popover(isPresented: $showing, arrowEdge: .bottom) {
                 ScrollView {
-                    HapticPatternGrid(selection: waveform) { id in
+                    HapticPatternGrid(selection: waveform, offered: offered) { id in
                         waveform = id
                         playHaptic(id)
                     }

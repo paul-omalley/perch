@@ -153,8 +153,9 @@ final class Engine {
         }
     }
 
-    /// Play a haptic pattern on the devices that can. Set by the app, which owns the devices.
-    var onHaptic: ((Int) -> Void)?
+    /// Play a Haptic pulse's pattern on the devices that can. Set by the app, which owns the devices. Nil is an action that left the pattern to
+    /// Perch: each device then plays one it has (`HapticPattern.playable`), not a fixed 17 an MX Master 4 cannot play.
+    var onHaptic: ((Int?) -> Void)?
 
     func noteDevice(kind: DeviceKind) {
         lastDeviceActivity = now
@@ -295,7 +296,7 @@ final class Engine {
         case .press:
             if down { beginPress(trigger, action.press ?? PressSpec()) } else { endPress(trigger) }
         case .haptic:
-            if down { onHaptic?(action.waveform ?? HapticPattern.defaultID) }
+            if down { onHaptic?(action.waveform) }
         case .macro:
             // A wheel notch has no release, so it is over as soon as it starts.
             runMacro(action, owner: trigger, down: down, instant: trigger.kind == .wheel)

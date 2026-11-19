@@ -32,6 +32,16 @@ public enum HapticLevels {
         return nil
     }
 
+    /// A stored strength as the page shows it: "Low (45)" when it is exactly a named level, else the number as stored ("40").
+    public static func title(_ value: Int, levels: [HapticNamedLevel]) -> String {
+        levels.first { $0.value == value }.map { "\($0.name) (\($0.value))" } ?? "\(value)"
+    }
+
+    /// The same for VoiceOver: "Low, 45", or the number.
+    public static func spoken(_ value: Int, levels: [HapticNamedLevel]) -> String {
+        levels.first { $0.value == value }.map { "\($0.name), \($0.value)" } ?? "\(value)"
+    }
+
     /// The level nearest to a value; a tie goes to the stronger one. Used only when the user moves the control:
     /// a stored strength that is between levels (such as 40) is never rewritten by Perch itself.
     public static func snap(_ value: Int, to levels: [HapticNamedLevel]) -> Int {

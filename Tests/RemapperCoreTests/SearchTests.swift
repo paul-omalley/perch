@@ -72,6 +72,20 @@ import Testing
         #expect(SearchEngine.search("scroll.direction", in: index).first?.entry.anchor == "wheel.direction")
     }
 
+    /// The MX Master 4's rows on a mouse's Settings page: found by what people call them, and by their automation keys.
+    @Test func mxMaster4SettingsAreFound() {
+        #expect(SearchEngine.search("torque", in: index).first?.entry.anchor == "device.scroll-force")
+        #expect(SearchEngine.search("ratchet strength", in: index).first?.entry.anchor == "device.scroll-force")
+        #expect(SearchEngine.search("battery saver", in: index).first?.entry.anchor == "device.haptic-power-save")
+        #expect(SearchEngine.search("click pressure", in: index).first?.entry.anchor == "device.panel-press")
+        #expect(SearchEngine.search("easy-switch", in: index).first?.entry.anchor == "device.easy-switch")
+        #expect(SearchEngine.search("host", in: index).contains { $0.entry.anchor == "device.easy-switch" })
+        for (key, anchor) in [("device.scrollForce", "device.scroll-force"), ("device.hapticPowerSave", "device.haptic-power-save"), ("device.panelPress", "device.panel-press")] {
+            #expect(SearchCatalog.automationSettingPlaces[key]?.anchor == anchor, "\(key) has no place")
+            #expect(SearchEngine.search(key, in: index).first?.entry.anchor == anchor, "\(key) does not find its row")
+        }
+    }
+
     // MARK: The pages carry the anchors
 
     /// Every anchor the catalogue names is attached to a row somewhere in the app's source, so renaming or removing a row cannot quietly break a result.
@@ -279,7 +293,8 @@ import Testing
     }
 
     @Test func settingsThatOnlyLiveOnADevicePageOpenTheDevicesHub() {
-        for id in ["device.app-profiles", "device.firmware", "device.heatmap", "device.never-pressed", "device.card-picture", "device.native-bytes"] {
+        for id in ["device.app-profiles", "device.firmware", "device.heatmap", "device.never-pressed", "device.card-picture", "device.native-bytes",
+                   "device.scroll-force", "device.haptic-power-save", "device.panel-press", "device.easy-switch"] {
             guard let e = SearchCatalog.settings.first(where: { $0.id == "setting:\(id)" }) else { Issue.record("no \(id)"); continue }
             if case .hub("devices") = e.destination {} else { Issue.record("\(id) does not open the devices hub") }
             #expect(e.anchor == id)

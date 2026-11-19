@@ -858,6 +858,7 @@ private struct LogitechDeviceSection: View {
     var body: some View {
         Group {
             mainSection
+            if let easySwitch = status.easySwitch { easySwitchSection(easySwitch) }
             if status.hasHaptics { patternsSection }
             if status.hasAnalogButtons { triggersSection }
             if status.hasOnboardProfiles { onboardSection }
@@ -867,7 +868,7 @@ private struct LogitechDeviceSection: View {
     private var patternsSection: some View {
         MaterialSettingsSection("\(status.name) haptic patterns", footer: "Click a pattern to feel it on the device. The shapes are a sketch of each one, not a measurement. Bind any of them to a button with the Haptic pulse action.") {
             MaterialListBlock {
-                HapticPatternGrid(selection: pickedPattern) { id in
+                HapticPatternGrid(selection: pickedPattern, offered: HapticPattern.offered(devices: [status.hapticCapabilities])) { id in
                     pickedPattern = id
                     actions.playHaptic(id)
                 }
@@ -966,6 +967,39 @@ private struct LogitechDeviceSection: View {
         }
     }
 
+    /// How firmly the haptic panel must be pressed: one button group (one Tab stop), the four levels the mouse's own range gives. A force between the
+    /// levels (set by another app) chooses none and says so; nothing is written until a level is chosen.
+    private var panelPressItem: some View {
+        let stored = kind.flatMap { store.config.deviceSettings(for: $0).panelPress }
+        let press = Binding<PanelPressLevel?>(get: { stored ?? status.panelPress }, set: { if let level = $0 { setting(\.panelPress, fallback: .medium).wrappedValue = level } })
+        return MaterialListBlock(spacing: 10) {
+            Text("Panel press").accessibilityHidden(true)
+            MaterialButtonGroup(label: "Panel press", items: PanelPressLevel.allCases.map { MaterialButtonGroupItem(id: $0, title: $0 == .medium ? "Medium (default)" : $0.title) },
+                                selected: press)
+            if press.wrappedValue == .light { MaterialRowNote(text: "A light press could cause accidental clicks.", warning: true) }
+            if press.wrappedValue == nil, status.panelForce != nil {
+                MaterialRowNote(text: "The panel is set between these levels, perhaps by another app. Choose one to set it.")
+            }
+            MaterialRowNote(text: "How firmly the haptic panel must be pressed to click.")
+        }
+        .searchAnchor("device.panel-press")
+    }
+
+    /// The Easy-Switch channels, read out only: the summary, then each paired channel with its connection and the computer's name. No buttons and
+    /// no Tab stops; a channel the mouse said nothing about (no HostsInfo entry) is left out rather than called empty.
+    private func easySwitchSection(_ easySwitch: EasySwitchStatus) -> some View {
+        MaterialSettingsSection("Easy-Switch", footer: "Read from the mouse. Perch never changes channel or what a channel is paired with.") {
+            MaterialListItem(headline: easySwitch.summary, leading: { MaterialListIcon(systemImage: "rectangle.connected.to.line.below") }, trailing: { EmptyView() })
+            ForEach(easySwitch.hosts.filter { $0.paired && $0.bus != 0 }, id: \.index) { host in
+                let channel = "Channel \(host.index + 1)"
+                let place = host.index == easySwitch.current ? ", in use" : ""
+                MaterialListItem(headline: host.name ?? channel, supporting: host.name == nil ? "\(host.busTitle)\(place)" : "\(channel), \(host.busTitle)\(place)",
+                                 leading: { MaterialListIcon(systemImage: host.bus == 5 ? "wifi" : "dot.radiowaves.left.and.right") }, trailing: { EmptyView() })
+            }
+        }
+        .searchAnchor("device.easy-switch")
+    }
+
     private var mainSection: some View {
         MaterialSettingsSection(status.name, footer: kind != nil ? "Settings you change here are applied whenever the device connects. Anything you leave alone stays as the device has it." : nil) {
             MaterialListItem(headline: status.connection, leading: {
@@ -1002,17 +1036,38 @@ private struct LogitechDeviceSection: View {
                     }
                 }
             }
+            if status.hasTunableTorque {
+                MaterialSliderItem(title: "Scroll force",
+                                   value: Binding(get: { Double(setting(\.scrollForce, fallback: status.scrollForce ?? status.smartShiftDefaults?.defaultTorque ?? 50).wrappedValue) },
+                                                  set: { setting(\.scrollForce, fallback: 50).wrappedValue = Int($0) }),
+                                   range: 1...100, step: 1, format: "%.0f%%", help: "How firmly the wheel clicks in ratchet mode. Higher is a heavier click.",
+                                   anchor: "device.scroll-force")
+            }
             if status.hasThumbWheel {
                 MaterialSwitchItem("Reverse the thumb wheel direction", isOn: setting(\.invertThumbWheel, fallback: status.invertThumbWheel ?? false))
             }
 
             if status.hasHaptics {
                 MaterialSwitchItem("Haptic feedback", isOn: setting(\.hapticsEnabled, fallback: status.hapticsEnabled ?? true))
-                MaterialSliderItem(title: "Haptic strength",
-                                   value: Binding(get: { Double(setting(\.hapticLevel, fallback: status.hapticLevel ?? 60).wrappedValue) },
-                                                  set: { setting(\.hapticLevel, fallback: 60).wrappedValue = Int($0) }),
-                                   range: 0...100, step: 5, format: "%.0f%%")
+                if let levels = HapticLevels.named(for: kind, format: status.hapticCapabilities?.levelsFormat) {
+                    // The named levels snap only when the slider is moved: a stored strength between them (40) is shown as it is and never rewritten.
+                    MaterialChoiceSliderItem(title: "Haptic strength", choices: levels.map(\.value),
+                                             value: setting(\.hapticLevel, fallback: status.hapticLevel ?? status.hapticCapabilities?.defaultLevel ?? 60),
+                                             format: "%d%%", help: "How strong the buzz is. The slider moves through \(levels.map(\.name).joined(separator: ", ")).",
+                                             label: { HapticLevels.title($0, levels: levels) }, spoken: { HapticLevels.spoken($0, levels: levels) })
+                } else {
+                    MaterialSliderItem(title: "Haptic strength",
+                                       value: Binding(get: { Double(setting(\.hapticLevel, fallback: status.hapticLevel ?? 60).wrappedValue) },
+                                                      set: { setting(\.hapticLevel, fallback: 60).wrappedValue = Int($0) }),
+                                       range: 0...100, step: 5, format: "%.0f%%")
+                }
+                if status.hapticCapabilities?.powerSaveSupported == true {
+                    MaterialSwitchItem("Turn haptics off at 10 % battery", supporting: "Saves battery when it is nearly flat. Haptics come back once the mouse is charged.",
+                                       isOn: setting(\.hapticPowerSave, fallback: status.hapticPowerSave ?? false), anchor: "device.haptic-power-save")
+                }
             }
+
+            if PanelPress.mayWrite(status.forceButton) { panelPressItem }
 
             if status.hasReportRate {
                 let wanted = setting(\.reportRate, fallback: status.reportRateIndex ?? 3)

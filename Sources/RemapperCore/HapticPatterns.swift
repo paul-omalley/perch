@@ -165,6 +165,25 @@ extension HapticPattern {
         }
     }
 
+    /// The patterns the connected haptic devices can play, one entry per device: nil is a device whose capabilities have not been read yet, which
+    /// may play anything, so it offers everything (as a device that gave no mask does). With no devices, every pattern.
+    public static func offered(devices: [HIDPPHapticCapabilities?]) -> [HapticPattern] {
+        guard !devices.contains(where: { $0 == nil }) else { return all }
+        return offered(capabilities: devices.compactMap { $0 })
+    }
+
+    /// The pattern a Haptic pulse plays on one device: its own when it chose one (kept as chosen; the service skips a device that lacks it),
+    /// else the device's starting pattern among the ones it can play (Light tap on an MX Master 4, which has no 17).
+    public static func playable(_ waveform: Int?, capabilities: HIDPPHapticCapabilities?) -> Int {
+        if let waveform { return waveform }
+        return defaultID(offered: offered(capabilities: capabilities.map { [$0] } ?? []))
+    }
+
+    /// The pattern the Haptic pulse editor starts on when the action is chosen: the row's pattern when it is offered, else the starting one.
+    public static func startingID(current: Int, offered: [HapticPattern]) -> Int {
+        offered.contains { $0.id == current } ? current : defaultID(offered: offered)
+    }
+
     /// The pattern to start from among those offered: Deep breath (17) when offered, else Light tap (4), else the first.
     public static func defaultID(offered: [HapticPattern]) -> Int {
         if offered.contains(where: { $0.id == 17 }) { return 17 }

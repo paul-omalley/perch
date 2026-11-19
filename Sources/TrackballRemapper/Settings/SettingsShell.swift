@@ -125,6 +125,8 @@ struct SettingsShell: View {
         // Outermost, so the side sheet and the search view (overlays added by the modifiers above, outside the HStack) get the real closure too: the
         // inspector's haptic pattern previews play through it (review I1: inside, the sheet got the default that does nothing).
         .environment(\.playHaptic, actions.playHaptic)
+        // What the connected haptic devices can play, for the Haptic pulse editor (one not yet read offers everything).
+        .environment(\.hapticOffered, HapticPattern.offered(devices: store.logitechStatuses.filter(\.hasHaptics).map(\.hapticCapabilities)))
         // The side sheet belongs to a narrow window and to the Buttons page: it goes when either does (the pane takes over in a wide window).
         .onChange(of: detail) { _, now in if now != .sideSheet, nav.detailOpen { nav.detailOpen = false } }
         .onChange(of: nav.pageHasDetail) { _, has in if !has, nav.detailOpen { nav.detailOpen = false } }

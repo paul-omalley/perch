@@ -211,10 +211,13 @@ enum PointerAccessibilityCheck {
         let (window, host) = window(AnyView(fixture.view.environment(\.playHaptic) { PointerAccessibilityCheck.played.append($0) }), width: 520, height: 1000)
         defer { window.contentView = nil; window.close() }
         let titles = Set(HapticPattern.all.map { "\($0.title), pattern \($0.id)" })
+        let offered = HapticGridFixture.offered
         let all = nodes(host)
         check(all.contains { $0.role == "AXGroup" && $0.label == "Haptic patterns" }, "haptics: the grid is a group named Haptic patterns")
         let cards = all.filter { $0.role == "AXButton" && titles.contains($0.label) }
-        check(cards.count == HapticPattern.all.count, "haptics: every pattern is a button named with its number (\(cards.count))")
+        let offeredTitles = Set(offered.map { "\($0.title), pattern \($0.id)" })
+        check(offered.count == 16 && cards.count == offered.count && Set(cards.map(\.label)) == offeredTitles,
+              "haptics: every offered pattern is a button named with its number, and only those (\(cards.count) of \(offered.count) offered)")
         check(cards.filter(\.selected).map(\.label) == ["Soft thud, pattern 3"], "haptics: only the chosen pattern is selected")
         check(all.contains { $0.role == "AXButton" && $0.label == "Pattern" && $0.value.hasPrefix("Soft thud") }, "haptics: the chooser is a button named Pattern that says the pattern")
         let seen = stops(window, host, count: 12)

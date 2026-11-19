@@ -82,6 +82,43 @@ import Testing
         #expect(HapticPattern.defaultID(offered: []) == 17)
     }
 
+    @Test func aHapticDeviceNotYetReadOffersEverything() throws {
+        // The Devices and Buttons pages pass every connected haptic device, read or not: one whose capabilities have not come in yet (nil) may play
+        // anything, so it must not let a read MX Master 4 narrow the offer.
+        let mx4 = try #require(HIDPPHapticCapabilities(payload: try MX4Dump.payload(0x19B0, fn: 0)))
+        #expect(HapticPattern.offered(devices: [mx4, nil]) == HapticPattern.all)
+        #expect(HapticPattern.offered(devices: [nil]) == HapticPattern.all)
+        #expect(HapticPattern.offered(devices: [mx4]).map(\.id) == Array(0...14) + [27])
+        #expect(HapticPattern.offered(devices: []) == HapticPattern.all)
+    }
+
+    @Test func aPulseLeftOnItsDefaultPlaysAPatternTheDeviceHas() throws {
+        // A Haptic pulse action with no pattern of its own: each device plays its own starting pattern (Light tap on an MX Master 4, which has no 17).
+        let mx4 = try #require(HIDPPHapticCapabilities(payload: try MX4Dump.payload(0x19B0, fn: 0)))
+        #expect(HapticPattern.playable(nil, capabilities: mx4) == 4)
+        #expect(HapticPattern.playable(nil, capabilities: nil) == 17)
+        // A chosen pattern is kept as chosen (the service skips a device that lacks it and says so).
+        #expect(HapticPattern.playable(9, capabilities: mx4) == 9)
+        #expect(HapticPattern.playable(17, capabilities: mx4) == 17)
+    }
+
+    @Test func choosingTheHapticPulseStartsOnAnOfferedPattern() throws {
+        let mx4 = HapticPattern.offered(masks: [try dumpMask()])
+        #expect(HapticPattern.startingID(current: 17, offered: mx4) == 4)
+        #expect(HapticPattern.startingID(current: 9, offered: mx4) == 9)
+        #expect(HapticPattern.startingID(current: 17, offered: HapticPattern.all) == 17)
+    }
+
+    @Test func aStoredStrengthIsShownAsItIs() {
+        // A named level only when the strength is exactly one; the 40 an MX Master 4 starts on is shown as 40, not as Low.
+        let levels = HapticLevels.mxMaster4
+        #expect(HapticLevels.title(45, levels: levels) == "Low (45)")
+        #expect(HapticLevels.title(100, levels: levels) == "High (100)")
+        #expect(HapticLevels.title(40, levels: levels) == "40")
+        #expect(HapticLevels.spoken(45, levels: levels) == "Low, 45")
+        #expect(HapticLevels.spoken(40, levels: levels) == "40")
+    }
+
     @Test func mx4NamedLevels() {
         #expect(HapticLevels.mxMaster4 == [
             HapticNamedLevel(name: "Subtle", value: 25), HapticNamedLevel(name: "Low", value: 45),
@@ -150,6 +187,16 @@ import Testing
         #expect(supports.lowerBound < send.lowerBound, "playHaptic sends before it checks the mask")
         #expect(play.contains("dev.kind != kind"), "playHaptic does not filter by kind")
         #expect(play.contains("skipped"), "a skipped device is not logged")
+    }
+
+    @Test func aPulseWithNoPatternIsLeftToEachDevice() throws {
+        // The engine passes the action's own pattern, nil included; the service picks one each device can play (not a fixed 17).
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let engine = try String(contentsOf: root.appendingPathComponent("Sources/TrackballRemapper/Engine.swift"), encoding: .utf8)
+        #expect(engine.contains("onHaptic?(action.waveform)"), "the engine does not pass the action's own pattern")
+        #expect(!engine.contains("action.waveform ?? HapticPattern.defaultID"), "the engine still fills in pattern 17")
+        let play = try body(try service(), from: "func playHapticAction(")
+        #expect(play.contains("HapticPattern.playable(nil, capabilities: dev.status.hapticCapabilities)"), "the service does not pick per device")
     }
 
     @Test func capabilitiesAreReadOnceByTheGetter() throws {
