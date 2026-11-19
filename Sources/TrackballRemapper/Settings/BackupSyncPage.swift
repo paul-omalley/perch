@@ -2,19 +2,244 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
+// Backup & Sync (Task 15b: Material). A backup is a file you keep (in your Google Drive by default); sync keeps two or more Macs in step through a
+// WebDAV folder you run yourself. Neither ever writes to a keyboard on its own. What the services do did not change: the same backup, restore (it saves
+// the settings first and offers Undo), passphrase, folder, daily backup, connection test, first-sync question, conflicts and Disconnect (which still asks
+// first). What changed is the look: a calm summary that turns tonal only when sync needs you, segmented sections, the page's one filled action (Back up
+// now), and the sheets' forms in Material. The page is a thin wrapper that turns the live services into plain values (`BackupSyncModel`) and actions, so
+// the pictures and the accessibility check hand it made-up values and actions that only write a line down: nothing reaches a file, the Keychain or a server.
+
 extension BackupInspection: Identifiable { var id: URL { file } }
 
 /// The words of the "That didn't work" dialog, as a value, so the dialog keeps its text while it fades out.
 private struct ProblemBox: Identifiable { let text: String; var id: String { text } }
 
-/// Backups and sync, on one page: a backup is a file you keep (in your Google Drive by default); sync keeps two or more Macs in step
-/// through a WebDAV folder you run yourself. Neither ever writes to a keyboard on its own.
+/// What the Backup & Sync page shows, as plain values.
+struct BackupSyncModel {
+    struct File: Identifiable, Equatable {
+        var url: URL
+        var date: Date
+        var size: Int
+        var isAutomatic: Bool
+        var id: URL { url }
+        var name: String { url.lastPathComponent }
+    }
+    struct Waiting: Identifiable, Equatable {
+        var id: String
+        var name: String
+        var source: String
+        var date: Date
+        var includesMacros: Bool
+    }
+    struct Sync: Equatable {
+        var folder: String
+        var username: String
+        var enabled: Bool
+        /// A folder, a username and a saved password (sync can run).
+        var isConfigured: Bool
+        var headers: String
+        var hasSavedPassword: Bool
+    }
+
+    var status: SyncStatus
+    var syncDetail: String?
+    var lastBackup: Date?
+    /// The backup folder, with ~ for the home folder.
+    var folder: String
+    var folderIsGoogleDrive: Bool
+    var folderExists: Bool
+    var includeMacros: Bool
+    var hasSavedPassphrase: Bool
+    var automatic: Bool
+    var keep: Int
+    var lastError: String?
+    var files: [File]
+    /// The sync connection (nil: not set up yet).
+    var sync: Sync?
+    var waiting: [Waiting]
+    /// What the first sync found, when sync is waiting for the person to choose.
+    var firstSync: (local: Int, remote: SyncSummary)?
+    var conflicts: [SyncConflict]
+
+    static func == (a: BackupSyncModel, b: BackupSyncModel) -> Bool {
+        a.status == b.status && a.syncDetail == b.syncDetail && a.lastBackup == b.lastBackup && a.folder == b.folder && a.folderIsGoogleDrive == b.folderIsGoogleDrive
+            && a.folderExists == b.folderExists && a.includeMacros == b.includeMacros && a.hasSavedPassphrase == b.hasSavedPassphrase && a.automatic == b.automatic
+            && a.keep == b.keep && a.lastError == b.lastError && a.files == b.files && a.sync == b.sync && a.waiting == b.waiting && a.conflicts == b.conflicts
+            && a.firstSync?.local == b.firstSync?.local && a.firstSync?.remote == b.firstSync?.remote
+    }
+
+    /// Where sync stands, in the words the summary uses.
+    var summary: BackupSyncSummary.Shown {
+        let state: BackupSyncSummary.State
+        switch status {
+        case .off: state = .off(lastBackupAgo: lastBackup.map { plainAgo($0) })
+        case .idle: state = .idle
+        case .syncing: state = .syncing
+        case .upToDate(let date): state = .upToDate(ago: plainAgo(date), detail: syncDetail)
+        case .failed(let message): state = .failed(message)
+        case .needsChoice: state = .needsChoice
+        case .conflicts: state = .conflicts
+        }
+        return BackupSyncSummary.shown(state)
+    }
+}
+
+/// What the page's buttons do. In the app they drive the backup and sync services; in the pictures and the check they only write a line down.
+@MainActor
+struct BackupSyncActions {
+    var refresh: () -> Void
+    var chooseFolder: () -> Void
+    var revealFolder: () -> Void
+    var setIncludeMacros: (Bool) -> Void
+    var savePassphrase: (String) -> Bool
+    var forgetPassphrase: () -> Void
+    /// Backs up now (with the passphrase typed for this one, if any). Nil, or the words of what went wrong.
+    var backUpNow: (String?) -> String?
+    /// Asks for a backup file to restore (the file panel); nil when none was chosen.
+    var chooseRestoreFile: () -> URL?
+    /// Reads a backup file and what restoring it would change.
+    var inspect: (URL) throws -> BackupInspection
+    var setAutomatic: (Bool) -> Void
+    var setKeep: (Int) -> Void
+    var setSyncEnabled: (Bool) -> Void
+    var syncNow: () async -> Void
+    var disconnect: () -> Void
+    /// A waiting keyboard: what applying it would change, applying it (the summary and whether everything was read back), and keeping the keyboard as it is.
+    var waitingChanges: (String) -> [String]
+    var applyWaiting: (String) async -> (summary: String, complete: Bool)
+    var keepKeyboard: (String) -> Void
+    // The sheets.
+    var testConnection: (_ address: String, _ user: String, _ password: String, _ headers: String) async -> WebDAVClient.TestReport
+    var saveConnection: (_ folder: String, _ user: String, _ headers: String, _ password: String, _ conditionalWrites: Bool) -> Void
+    var chooseFirst: (FirstSyncChoice) -> Void
+    var resolve: ([String: SyncChoice]) -> Void
+    var macroAccess: (BackupInspection) -> BackupService.MacroAccess
+    /// Restores a backup (with the passphrase for its sealed macros, if typed). Nil, or the words of what went wrong.
+    var restore: (BackupInspection, String?) -> String?
+}
+
 struct BackupSyncPage: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
+
+    var body: some View {
+        Group {
+            if let demo = AutomationPictures.backup {
+                // Pictures and the accessibility check: made-up values; no file, Keychain item or server is touched.
+                BackupSyncContent(model: demo, actions: BackupSyncPictures.actions)
+            } else {
+                BackupSyncLive(store: store)
+            }
+        }
+        .pageHeader("Backup & Sync", detail: "A backup is a file you keep. Sync keeps your Macs and PCs in step.", nav: nav,
+                    column: ShellLayout.headerColumn(for: .backup, side: 28), side: 50)
+    }
+}
+
+/// The page on the live services.
+private struct BackupSyncLive: View {
+    @ObservedObject var store: SettingsStore
     @ObservedObject private var sync = SyncService.shared
     @ObservedObject private var backup = BackupService.shared
     @ObservedObject private var waiting = PendingKeyboards.shared
+
+    var body: some View {
+        BackupSyncContent(model: model, actions: actions)
+            .onAppear { backup.refresh() }
+    }
+
+    private var model: BackupSyncModel {
+        BackupSyncModel(status: sync.status, syncDetail: sync.detail, lastBackup: backup.lastBackup,
+                        folder: (backup.folder.path as NSString).abbreviatingWithTildeInPath,
+                        folderIsGoogleDrive: backup.folderIsDefault && backup.folder.path.contains("GoogleDrive-"), folderExists: backup.folderExists,
+                        includeMacros: backup.settings.includeMacros, hasSavedPassphrase: backup.hasSavedPassphrase, automatic: backup.settings.automatic,
+                        keep: backup.settings.keep, lastError: backup.lastError,
+                        files: backup.files.map { .init(url: $0.url, date: $0.date, size: $0.size, isAutomatic: $0.isAutomatic) },
+                        sync: sync.settings.folder.isEmpty ? nil : .init(folder: sync.settings.folder, username: sync.settings.username, enabled: sync.settings.enabled,
+                                                                       isConfigured: sync.isConfigured, headers: sync.settings.headers, hasSavedPassword: sync.hasSavedPassword),
+                        waiting: waiting.items.keys.sorted().compactMap { id in
+                            waiting.items[id].map { .init(id: id, name: $0.state.name, source: $0.source, date: $0.date, includesMacros: $0.macros != nil) }
+                        },
+                        firstSync: sync.firstSync, conflicts: sync.conflicts)
+    }
+
+    private var actions: BackupSyncActions {
+        let backup = backup, sync = sync, store = store
+        return BackupSyncActions(
+            refresh: { backup.refresh() },
+            chooseFolder: {
+                let panel = NSOpenPanel()
+                panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
+                panel.prompt = "Use This Folder"; panel.message = "Where should Perch keep its backups?"
+                panel.directoryURL = backup.folderExists ? backup.folder : backup.folder.deletingLastPathComponent()
+                if panel.runModal() == .OK, let url = panel.url { backup.setFolder(url) }
+            },
+            revealFolder: { NSWorkspace.shared.activateFileViewerSelecting([backup.folder]) },
+            setIncludeMacros: { backup.setIncludeMacros($0) },
+            savePassphrase: { backup.savePassphrase($0) },
+            forgetPassphrase: { backup.forgetPassphrase() },
+            backUpNow: { passphrase in
+                do {
+                    let url = try backup.backUp(passphrase: passphrase)
+                    ToastCenter.shared.show("Backed up to \(url.deletingLastPathComponent().lastPathComponent)", symbol: "arrow.down.doc", actionTitle: "Show") {
+                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                    }
+                    return nil
+                } catch { return (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+            },
+            chooseRestoreFile: {
+                let panel = NSOpenPanel()
+                panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
+                panel.prompt = "Open Backup"; panel.directoryURL = backup.folderExists ? backup.folder : nil
+                return panel.runModal() == .OK ? panel.url : nil
+            },
+            inspect: { try backup.inspect($0) },
+            setAutomatic: { backup.setAutomatic($0) },
+            setKeep: { backup.setKeep($0) },
+            setSyncEnabled: { sync.setEnabled($0) },
+            syncNow: { await sync.syncNow() },
+            disconnect: { sync.disconnect() },
+            waitingChanges: { id in
+                guard let item = PendingKeyboards.shared.items[id] else { return [] }
+                let kind = DeviceKind(id)
+                guard let hardware = PerchItems.hardwareState(kind) else { return [] }
+                let a = DeviceSnapshot(deviceID: id, deviceName: item.state.name, reason: .manual, keyboard: hardware.state())
+                let b = DeviceSnapshot(deviceID: id, deviceName: item.state.name, reason: .manual, keyboard: item.state.state())
+                return SnapshotDiff.between(a, b, naming: ConfigHistory.shared.naming(for: kind)).map { "\($0.area): \($0.text)" }
+            },
+            applyWaiting: { id in
+                let report = await SyncService.shared.applyWaiting(id)
+                return (report.summary, report.failure == nil && report.remaining.isEmpty)
+            },
+            keepKeyboard: { sync.keepKeyboard($0) },
+            testConnection: { await sync.test(address: $0, user: $1, password: $2, headers: $3) },
+            saveConnection: { folder, user, headers, password, conditional in
+                sync.saveConnection(folder: folder, username: user, headers: headers, password: password, conditionalWrites: conditional)
+                sync.setEnabled(true)
+            },
+            chooseFirst: { sync.chooseFirst($0) },
+            resolve: { sync.resolve($0) },
+            macroAccess: { BackupService.shared.macroAccess(for: $0.bundle) },
+            restore: { inspection, passphrase in
+                do {
+                    let applied = try BackupService.shared.restore(inspection, passphrase: passphrase)
+                    let waiting = applied.keyboardsWaiting.count
+                    let text = "Restored" + (waiting > 0 ? ". \(waiting) keyboard\(waiting == 1 ? "" : "s") waiting for you" : "")
+                    if let copy = applied.safetyCopy, applied.settingsChanged {
+                        ToastCenter.shared.show(text, symbol: "arrow.uturn.backward.circle", actionTitle: "Undo") {
+                            if PerchItems.undo(copy, store: store) { ToastCenter.shared.show("Put back the way it was", symbol: "arrow.uturn.backward") }
+                        }
+                    } else { ToastCenter.shared.show(text, symbol: "arrow.uturn.backward.circle") }
+                    return nil
+                } catch { return (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
+            })
+    }
+}
+
+/// The page itself, drawn from the model.
+struct BackupSyncContent: View {
+    let model: BackupSyncModel
+    let actions: BackupSyncActions
 
     @State private var showConnection = false
     @State private var showChoice = false
@@ -24,597 +249,283 @@ struct BackupSyncPage: View {
     @State private var changingPassphrase = false
     @State private var problem: String?
     @State private var confirmDisconnect = false
+    @State private var showWhat = false
+    @State private var syncing = false
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                banner
-                if !waiting.items.isEmpty { waitingKeyboards }
-                backupCard
-                syncCard
-                travelsCard
-            }
-            .padding(.horizontal, 28).padding(.vertical, 18)
-            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .backup), alignment: .leading).frame(maxWidth: .infinity)
+        MaterialSettingsPage(column: .backup) {
+            summary
+            if !model.waiting.isEmpty { waitingSection }
+            backupSection
+            automaticSection
+            if !model.files.isEmpty { recentSection }
+            syncSection
+            whatSection
         }
-        .searchScroll()
-        .pageHeader("Backup & Sync", detail: "A backup is a file you keep. Sync keeps your Macs and PCs in step.", nav: nav, column: ShellLayout.headerColumn(for: .backup, side: 28), side: 50)
-        .onAppear { backup.refresh() }
-        .onReceive(sync.$status) { s in
-            if s == .needsChoice { showChoice = true }
-            if s == .conflicts { showConflicts = true }
+        // Sync asks a question (which copy, which version) by changing its state: the sheet opens, and closes when the answer is no longer wanted.
+        .onChange(of: model.status, initial: true) { _, s in
+            if s == .needsChoice { showChoice = true } else if s != .syncing { showChoice = false }
+            if s == .conflicts { showConflicts = true } else if s != .syncing { showConflicts = false }
         }
-        .materialNativeSheet(isPresented: $showConnection, title: "Connect to your WebDAV folder") { ConnectionSheet(isPresented: $showConnection) }
-        .materialNativeSheet(isPresented: $showChoice, title: "A synced copy already exists") { FirstSyncSheet(isPresented: $showChoice) }
-        .materialNativeSheet(isPresented: $showConflicts, title: "Pick which version to keep") { ConflictSheet(isPresented: $showConflicts) }
-        .materialNativeSheet(item: $inspection, title: { _ in "Restore this backup?" }) { item in RestoreSheet(inspection: item, store: store, onClose: { inspection = nil }) }
+        .materialNativeSheet(isPresented: $showConnection, title: "Connect to your WebDAV folder") {
+            ConnectionSheet(isPresented: $showConnection, start: model.sync, test: actions.testConnection, save: actions.saveConnection)
+        }
+        .materialNativeSheet(isPresented: $showChoice, title: "A synced copy already exists") {
+            FirstSyncSheet(isPresented: $showChoice, first: model.firstSync, choose: actions.chooseFirst)
+        }
+        .materialNativeSheet(isPresented: $showConflicts, title: "Pick which version to keep") {
+            ConflictSheet(isPresented: $showConflicts, conflicts: model.conflicts, resolve: actions.resolve)
+        }
+        .materialNativeSheet(item: $inspection, title: { _ in "Restore this backup?" }) { item in
+            RestoreSheet(inspection: item, macroAccess: actions.macroAccess, restore: actions.restore, onClose: { inspection = nil })
+        }
         // An error, with one button: it was an alert and is a one-button Material dialog (the words are the same).
         .materialNativeDialog(item: Binding(get: { problem.map(ProblemBox.init) }, set: { if $0 == nil { problem = nil } })) { box in
             .notice("That didn't work", message: box.text, systemImage: "exclamationmark.triangle") { problem = nil }
         }
     }
 
-    // MARK: Status
+    // MARK: Where it stands
 
-    @ViewBuilder private var banner: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(headline).perchFont(.title, .bold)
-                    Text(subline).perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
+    @ViewBuilder private var summary: some View {
+        let shown = model.summary
+        if let tone = shown.cardTone {
+            SystemStatusCard(tone: tone, symbol: tone == .problem ? "exclamationmark.triangle.fill" : "questionmark.circle", title: shown.headline, message: shown.subline) {
+                // On a tonal card the words say where it stands; only a question it can open gets a button (the chip would be the card's own colour).
+                if let opens = shown.chipOpens {
+                    MaterialButton(title: shown.chip, style: .filled, size: .small) { if opens == .firstSync { showChoice = true } else { showConflicts = true } }
+                        .accessibilityLabel(opens == .firstSync ? "Choose which copy to keep" : "Review the conflicts")
+                        .fixedSize()
                 }
-                Spacer()
-                statusChip
             }
-        }
-        .perchCard(radius: 20)
-    }
-
-    private var headline: String {
-        switch sync.status {
-        case .upToDate(let date): return "Synced \(plainAgo(date))"
-        case .syncing: return "Syncing…"
-        case .failed: return "Sync needs attention"
-        case .needsChoice: return "Choose which copy to keep"
-        case .conflicts: return "Two Macs changed the same thing"
-        case .idle: return "Ready to sync"
-        case .off: return backup.lastBackup.map { "Backed up \(plainAgo($0))" } ?? "No backup yet"
-        }
-    }
-
-    private var subline: String {
-        switch sync.status {
-        case .upToDate: return sync.detail ?? "This Mac matches the synced copy."
-        case .failed(let message): return message
-        case .needsChoice: return "A synced copy already exists. Nothing has been changed on either side."
-        case .conflicts: return "Pick which version to keep for each. Nothing has been sent."
-        case .syncing: return "Reading the synced copy before sending anything."
-        case .idle: return "Sync is on. The first round runs in a moment."
-        case .off: return "Back up to a file whenever you like, and turn on sync to keep your Macs matching."
-        }
-    }
-
-    @ViewBuilder private var statusChip: some View {
-        switch sync.status {
-        case .off: StatusChip(text: "Sync off")
-        case .idle, .syncing: StatusChip(text: "Syncing", tone: .info)
-        case .upToDate: StatusChip(text: "Up to date", tone: .good)
-        case .failed: StatusChip(text: "Problem", tone: .bad)
-        case .needsChoice: Button { showChoice = true } label: { StatusChip(text: "Choose", tone: .warning) }.buttonStyle(PressableStyle())
-        case .conflicts: Button { showConflicts = true } label: { StatusChip(text: "Review", tone: .warning) }.buttonStyle(PressableStyle())
+        } else {
+            SystemHero(symbol: model.sync == nil ? "externaldrive" : "arrow.triangle.2.circlepath") {
+                Text(shown.headline).font(interfaceFont.materialFont(.headlineSmall, emphasised: true)).foregroundStyle(.material(.onSurface))
+                    .accessibilityAddTraits(.isHeader)
+                Text(shown.subline).font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant))
+                    .fixedSize(horizontal: false, vertical: true)
+                SystemChip(text: shown.chip, tone: shown.chipTone)
+            }
         }
     }
 
     // MARK: Waiting keyboards
 
-    private var waitingKeyboards: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Keyboards waiting for you").perchFont(.headline)
-            Text("Perch never changes a keyboard by itself. These settings arrived from a backup or another Mac. Apply them when you are ready (the keyboard must be plugged in by cable), or keep what the keyboard has.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-            ForEach(waiting.items.keys.sorted(), id: \.self) { id in
-                if let item = waiting.items[id] { WaitingKeyboardRow(id: id, item: item) }
-            }
+    private var waitingSection: some View {
+        MaterialSettingsSection("Keyboards waiting for you", footer: "Perch never changes a keyboard by itself. These settings arrived from a backup or another Mac. Apply them when you are ready (the keyboard must be plugged in by cable), or keep what the keyboard has.") {
+            ForEach(model.waiting) { WaitingKeyboardItem(item: $0, actions: actions) }
         }
-        .perchCard()
     }
 
     // MARK: Backup
 
-    private var backupCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Backup").perchFont(.headline)
-                if backup.folderIsDefault && backup.folder.path.contains("GoogleDrive-") { StatusChip(text: "Google Drive", tone: .info, symbol: "externaldrive.badge.icloud") }
-                Spacer()
-            }
-            HStack(alignment: .firstTextBaseline) {
-                Image(systemName: "folder").foregroundStyle(.perchSecondary)
-                Text(abbreviated(backup.folder)).perchFont(.callout).lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                Spacer()
-                Button("Change…") { chooseFolder() }
-                Button("Show") { reveal(backup.folder) }.disabled(!backup.folderExists)
-            }
-            Toggle("Include keyboard macros in Perch backups, sealed with a passphrase", isOn: Binding(get: { backup.settings.includeMacros }, set: { backup.setIncludeMacros($0) }))
-                .searchAnchor("backup.macros")
-            if backup.settings.includeMacros {
-                passphraseControls
+    private var backupSection: some View {
+        MaterialSettingsSection("Backup") {
+            MaterialListItem(headline: "Folder", supporting: model.folderIsGoogleDrive ? "In Google Drive: \(model.folder)" : model.folder, leading: {
+                MaterialListIcon(systemImage: model.folderIsGoogleDrive ? "externaldrive.badge.icloud" : "folder")
+            }, trailing: {
+                HStack(spacing: 4) {
+                    MaterialButton(title: "Change…", style: .tonal, size: .small) { actions.chooseFolder() }
+                        .accessibilityLabel("Change the backup folder…").fixedSize()
+                    MaterialButton(title: "Show", style: .text, size: .small) { actions.revealFolder() }
+                        .accessibilityLabel("Show the backup folder").fixedSize()
+                        .disabled(!model.folderExists)
+                }
+            })
+            MaterialSwitchItem("Include keyboard macros in Perch backups, sealed with a passphrase", isOn: Binding(get: { model.includeMacros }, set: { actions.setIncludeMacros($0) }),
+                               anchor: "backup.macros")
+            if model.includeMacros {
+                passphraseItem
             } else {
-                Text("Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)").perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialNoteItem(text: "Keyboard macros are left out of Perch backups. Everything else is plain, readable JSON. (Layout files saved from a keyboard's own page have their own macro setting.)")
             }
-            HStack {
-                AsyncActionButton("Back up now", systemImage: "arrow.down.doc") { await Task.yield(); backUpNow() }
-                    .buttonStyle(.borderedProminent).disabled(backup.settings.includeMacros && !backup.hasSavedPassphrase && passphrase.isEmpty)
-                Button { chooseRestoreFile() } label: { Label("Restore from file…", systemImage: "arrow.uturn.backward") }
+            SystemActionsBlock {
+                MaterialButton(title: "Back up now", systemImage: "arrow.down.doc", style: .filled, size: .small) {
+                    if let failure = actions.backUpNow(passphrase.isEmpty ? nil : passphrase) { problem = failure }
+                }
+                .disabled(model.includeMacros && !model.hasSavedPassphrase && passphrase.isEmpty)
+                MaterialButton(title: "Restore from file…", systemImage: "arrow.uturn.backward", style: .tonal, size: .small) {
+                    if let url = actions.chooseRestoreFile() { open(url) }
+                }
             }
-            Divider()
-            Toggle("Back up automatically once a day", isOn: Binding(get: { backup.settings.automatic }, set: { backup.setAutomatic($0) }))
-                .searchAnchor("backup.auto")
-            if backup.settings.automatic {
-                Stepper("Keep the latest \(backup.settings.keep) automatic backups", value: Binding(get: { backup.settings.keep }, set: { backup.setKeep($0) }), in: 1...365)
-                    .perchFont(.callout)
-                Text(backup.settings.includeMacros
-                     ? (backup.hasSavedPassphrase ? "Automatic backups include your macros, sealed with the saved passphrase. Ones you make by hand are never deleted."
-                                                  : "Automatic backups leave macros out until a passphrase is saved above. Ones you make by hand are never deleted.")
-                     : "Automatic backups leave macros out. Ones you make by hand are never deleted.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+            if let error = model.lastError { MaterialNoteItem(text: error, warning: true) }
+        }
+    }
+
+    /// The passphrase that seals macros: saved in the Keychain so backups (including the daily one) never ask for it, or typed for one backup. It is
+    /// never written to a file or into a backup. One item whose content follows whether it is saved, so nothing it holds is swapped under the keyboard.
+    @ViewBuilder private var passphraseItem: some View {
+        if model.hasSavedPassphrase && !changingPassphrase {
+            MaterialListBlock(spacing: 8) {
+                HStack(spacing: 12) {
+                    Image(systemName: "key.fill").foregroundStyle(.material(AutomationPagesMetrics.grantedMark)).accessibilityHidden(true)
+                    Text("Passphrase saved in this Mac's Keychain").frame(maxWidth: .infinity, alignment: .leading)
+                    MaterialButton(title: "Change…", style: .tonal, size: .small) { passphrase = ""; changingPassphrase = true }
+                        .accessibilityLabel("Change the passphrase…").fixedSize()
+                    MaterialButton(title: "Forget", style: .text, size: .small, isDestructive: true) { actions.forgetPassphrase() }
+                        .accessibilityLabel("Forget the passphrase").fixedSize()
+                }
+                MaterialRowNote(text: "Backups, including the daily one, seal your macros with it without asking. It stays on this Mac and is never written into a backup, so keep a copy somewhere safe: without it, the macros in a backup cannot be read, here or on another Mac.")
             }
-            if let error = backup.lastError { Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange).perchFont(.caption) }
-            if !backup.files.isEmpty {
-                Divider()
-                Text("Recent backups").perchFont(.subheadline).foregroundStyle(.perchSecondary)
-                ForEach(backup.files.prefix(6)) { file in
-                    HStack {
-                        Image(systemName: file.isAutomatic ? "clock" : "hand.tap").foregroundStyle(.perchSecondary).frame(width: 18)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(file.date.formatted(date: .abbreviated, time: .shortened)).perchFont(.callout)
-                            Text("\(file.name) · \(ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))")
-                                .perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1).truncationMode(.middle)
-                        }
-                        Spacer()
-                        Button("Restore…") { open(file.url) }
+        } else {
+            MaterialListBlock(spacing: 8) {
+                ChipFlow(spacing: 8, lineSpacing: 8) {
+                    MaterialTextField(text: $passphrase, label: changingPassphrase ? "New passphrase" : "Passphrase to seal macros").secure()
+                        .frame(width: 300)
+                    MaterialButton(title: "Save in Keychain", style: .tonal, size: .small) {
+                        if actions.savePassphrase(passphrase) {
+                            passphrase = ""; changingPassphrase = false
+                            ToastCenter.shared.show("Passphrase saved in the Keychain", symbol: "key.fill")
+                        } else { problem = "The passphrase could not be saved in the Keychain." }
+                    }
+                    .disabled(passphrase.trimmingCharacters(in: .whitespaces).isEmpty).fixedSize()
+                    if changingPassphrase {
+                        MaterialButton(title: "Cancel", style: .text, size: .small) { passphrase = ""; changingPassphrase = false }
+                            .accessibilityLabel("Cancel changing the passphrase").fixedSize()
+                    }
+                }
+                MaterialRowNote(text: "Macros can hold passwords, so they only go into a backup that is sealed. Save the passphrase here and every backup, including the automatic ones, includes them without asking. Or leave it unsaved and type it for each backup by hand. Keep a copy somewhere safe: without it the macros in a backup cannot be read.")
+            }
+        }
+    }
+
+    private var automaticSection: some View {
+        MaterialSettingsSection("Automatic backups", footer: model.automatic ? (model.includeMacros
+            ? (model.hasSavedPassphrase ? "Automatic backups include your macros, sealed with the saved passphrase. Ones you make by hand are never deleted."
+                                        : "Automatic backups leave macros out until a passphrase is saved above. Ones you make by hand are never deleted.")
+            : "Automatic backups leave macros out. Ones you make by hand are never deleted.") : nil) {
+            MaterialSwitchItem("Back up automatically once a day", isOn: Binding(get: { model.automatic }, set: { actions.setAutomatic($0) }), anchor: "backup.auto")
+            if model.automatic {
+                MaterialListBlock {
+                    HStack(spacing: 8) {
+                        Text("Keep the latest automatic backups").accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
+                        MaterialTypedNumberField(label: "Backups kept", value: model.keep, range: 1...365, width: 120) { actions.setKeep($0) }
+                        KeyboardNumberSteps(label: "backups kept", value: model.keep, range: 1...365) { actions.setKeep($0) }
                     }
                 }
             }
         }
-        .perchCard()
     }
 
-    /// The passphrase that seals macros: saved in the Keychain so backups (including the daily one) never ask for it, or typed for
-    /// one backup. It is never written to a file or into a backup.
-    @ViewBuilder private var passphraseControls: some View {
-        if backup.hasSavedPassphrase && !changingPassphrase {
-            HStack {
-                Label("Passphrase saved in this Mac's Keychain", systemImage: "key.fill").foregroundStyle(.green).perchFont(.callout)
-                Spacer()
-                Button("Change…") { passphrase = ""; changingPassphrase = true }
-                Button("Forget", role: .destructive) { backup.forgetPassphrase() }
+    private var recentSection: some View {
+        MaterialSettingsSection("Recent backups") {
+            ForEach(model.files.prefix(6)) { file in
+                let when = file.date.formatted(date: .abbreviated, time: .shortened)
+                MaterialListItem(headline: when, supporting: "\(file.isAutomatic ? "Automatic" : "By hand") · \(file.name) · \(ByteCountFormatter.string(fromByteCount: Int64(file.size), countStyle: .file))",
+                                 leading: { MaterialListIcon(systemImage: file.isAutomatic ? "clock" : "hand.tap") }, trailing: {
+                    MaterialButton(title: "Restore…", style: .tonal, size: .small) { open(file.url) }
+                        .accessibilityLabel("Restore the backup of \(when)…").fixedSize()
+                })
             }
-            Text("Backups, including the daily one, seal your macros with it without asking. It stays on this Mac and is never written into a backup, so keep a copy somewhere safe: without it, the macros in a backup cannot be read, here or on another Mac.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-        } else {
-            HStack {
-                SecureField(changingPassphrase ? "New passphrase" : "Passphrase to seal macros", text: $passphrase)
-                    .textFieldStyle(.roundedBorder).frame(maxWidth: 320)
-                Button("Save in Keychain") {
-                    if backup.savePassphrase(passphrase) { passphrase = ""; changingPassphrase = false; ToastCenter.shared.show("Passphrase saved in the Keychain", symbol: "key.fill") }
-                    else { problem = "The passphrase could not be saved in the Keychain." }
-                }
-                .disabled(passphrase.trimmingCharacters(in: .whitespaces).isEmpty)
-                if changingPassphrase { Button("Cancel") { passphrase = ""; changingPassphrase = false } }
-            }
-            Text("Macros can hold passwords, so they only go into a backup that is sealed. Save the passphrase here and every backup, including the automatic ones, includes them without asking. Or leave it unsaved and type it for each backup by hand. Keep a copy somewhere safe: without it the macros in a backup cannot be read.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
     }
 
     // MARK: Sync
 
-    private var syncCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Sync between Macs").perchFont(.headline)
-                StatusChip(text: "Experimental", tone: .warning)
-                Spacer()
+    private var syncSection: some View {
+        MaterialSettingsSection("Sync between Macs") {
+            MaterialListBlock(spacing: 8) {
+                SystemChip(text: "Experimental", systemImage: "flask", tone: .attention)
+                MaterialRowNote(text: "Keeps your settings the same on every Mac you sign in on, through a WebDAV folder on your own server. Changes on different things merge by themselves; if two Macs changed the same thing, Perch asks.")
             }
-            Text("Keeps your settings the same on every Mac you sign in on, through a WebDAV folder on your own server. Changes on different things merge by themselves; if two Macs changed the same thing, Perch asks.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-            if sync.settings.folder.isEmpty {
-                Button { showConnection = true } label: { Label("Set up the connection…", systemImage: "link") }.buttonStyle(.borderedProminent)
-            } else {
-                Toggle("Sync this Mac", isOn: Binding(get: { sync.settings.enabled }, set: { sync.setEnabled($0) }))
+            if let sync = model.sync {
+                MaterialSwitchItem("Sync this Mac", isOn: Binding(get: { sync.enabled }, set: { actions.setSyncEnabled($0) }))
                     .disabled(!sync.isConfigured)
-                HStack(alignment: .firstTextBaseline) {
-                    Image(systemName: "server.rack").foregroundStyle(.perchSecondary)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(sync.settings.folder).perchFont(.callout).lineLimit(1).truncationMode(.middle).textSelection(.enabled)
-                        Text("Signed in as \(sync.settings.username) · password in the Keychain").perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialListItem(headline: sync.folder, supporting: "Signed in as \(sync.username) · password in the Keychain", leading: { MaterialListIcon(systemImage: "server.rack") }, trailing: {
+                    MaterialButton(title: "Edit…", style: .tonal, size: .small) { showConnection = true }
+                        .accessibilityLabel("Edit the connection…").fixedSize()
+                })
+                SystemActionsBlock {
+                    MaterialButton(title: "Sync now", systemImage: "arrow.triangle.2.circlepath", style: .tonal, size: .small) {
+                        syncing = true
+                        Task { await actions.syncNow(); syncing = false }
                     }
-                    Spacer()
-                    Button("Edit…") { showConnection = true }
-                }
-                HStack {
-                    AsyncActionButton("Sync now", systemImage: "arrow.triangle.2.circlepath") { await sync.syncNow() }
-                        .disabled(!sync.settings.enabled || sync.status == .syncing)
-                    Button("Disconnect…", role: .destructive) { confirmDisconnect = true }
+                    .disabled(!sync.enabled || model.status == .syncing || syncing)
+                    MaterialButton(title: "Disconnect…", style: .text, size: .small, isDestructive: true) { confirmDisconnect = true }
                         .materialNativeDialog(isPresented: $confirmDisconnect, .confirmation(
                             "Disconnect from the synced copy?",
                             message: "This Mac forgets the server and the password. The copy on the server and the settings on this Mac are not changed.",
-                            confirmTitle: "Disconnect", isDestructive: true) { sync.disconnect() })
-                    if case .failed = sync.status { Text("Automatic tries slow down after a failure; Sync now always tries.").perchFont(.caption).foregroundStyle(.perchSecondary) }
+                            confirmTitle: "Disconnect", isDestructive: true) { actions.disconnect() })
                 }
-                if case .failed(let message) = sync.status, message.contains("changed while Perch was working") {
-                    Label("Perch checks the server's copy just before it writes, so it never overwrites something it has not read. That check kept failing. If another Mac or PC is syncing at the same moment, wait a minute and press Sync now. If it keeps happening, the brackets above show what Perch read and what the server said, and Test connection (below) shows how the server handles overwrite checks.",
-                          systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary)
+                if case .failed(let message) = model.status {
+                    MaterialNoteItem(text: "Automatic tries slow down after a failure; Sync now always tries.")
+                    if message.contains("changed while Perch was working") {
+                        MaterialNoteItem(text: "Perch checks the server's copy just before it writes, so it never overwrites something it has not read. That check kept failing. If another Mac or PC is syncing at the same moment, wait a minute and press Sync now. If it keeps happening, the brackets above show what Perch read and what the server said, and Test connection (in Edit…) shows how the server handles overwrite checks.")
+                    }
+                }
+            } else {
+                SystemActionsBlock {
+                    MaterialButton(title: "Set up the connection…", systemImage: "link", style: .tonal, size: .small) { showConnection = true }
                 }
             }
         }
-        .perchCard()
         .searchAnchor("sync.toggle")
     }
 
-    private var travelsCard: some View {
-        DisclosureGroup {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("**Travels:** your button actions and gestures, effects, per-app profiles, each device's settings, device names, each keyboard's keys, knobs, lighting and Keychron options, and the macros on the Macros page. Those macros travel in plain text, like the Type some text action, so keep passwords out of them.")
-                Text("**Stays on each Mac:** a keyboard's own macros (unless sealed in a backup), photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, and the sync password.")
-                Text("**Keyboards** are never written to by sync or restore. They wait here until you apply them.")
-                Text("Use the same version of Perch on every Mac. The backup and sync files are plain JSON, so another app could read them one day.")
+    private var whatSection: some View {
+        MaterialSettingsSection(nil) {
+            MaterialDisclosureItem(title: "What is backed up and synced", isExpanded: $showWhat)
+            if showWhat {
+                MaterialNoteItem(text: "Travels: your button actions and gestures, effects, per-app profiles, each device's settings, device names, each keyboard's keys, knobs, lighting and Keychron options, and the macros on the Macros page. Those macros travel in plain text, like the Type some text action, so keep passwords out of them.")
+                MaterialNoteItem(text: "Stays on each Mac: a keyboard's own macros (unless sealed in a backup), photos and pin positions, permissions, open-at-login, window positions, battery and key-use history, History snapshots, and the sync password.")
+                MaterialNoteItem(text: "Keyboards are never written to by sync or restore. They wait here until you apply them.")
+                MaterialNoteItem(text: "Use the same version of Perch on every Mac. The backup and sync files are plain JSON, so another app could read them one day.")
             }
-            .perchFont(.callout).foregroundStyle(.perchSecondary).padding(.top, 6)
-        } label: { Text("What is backed up and synced").perchFont(.headline) }
-        .perchCard()
-    }
-
-    // MARK: Actions
-
-    private func backUpNow() {
-        do {
-            let url = try backup.backUp(passphrase: passphrase.isEmpty ? nil : passphrase)
-            ToastCenter.shared.show("Backed up to \(url.deletingLastPathComponent().lastPathComponent)", symbol: "arrow.down.doc", actionTitle: "Show") { reveal(url) }
-        } catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
-    }
-
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
-        panel.prompt = "Use This Folder"; panel.message = "Where should Perch keep its backups?"
-        panel.directoryURL = backup.folderExists ? backup.folder : backup.folder.deletingLastPathComponent()
-        if panel.runModal() == .OK, let url = panel.url { backup.setFolder(url) }
-    }
-
-    private func chooseRestoreFile() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true; panel.canChooseDirectories = false; panel.allowsMultipleSelection = false
-        panel.prompt = "Open Backup"; panel.directoryURL = backup.folderExists ? backup.folder : nil
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
+        }
     }
 
     private func open(_ url: URL) {
-        do { inspection = try backup.inspect(url) }
+        do { inspection = try actions.inspect(url) }
         catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
-
-    private func reveal(_ url: URL) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-
-    private func abbreviated(_ url: URL) -> String { (url.path as NSString).abbreviatingWithTildeInPath }
 }
 
 // MARK: - Waiting keyboards
 
-private struct WaitingKeyboardRow: View {
-    let id: String
-    let item: PendingKeyboard
+private struct WaitingKeyboardItem: View {
+    let item: BackupSyncModel.Waiting
+    let actions: BackupSyncActions
     @State private var working = false
     @State private var result: String?
     @State private var showChanges = false
 
-    private var changes: [SnapshotChange] {
-        let kind = DeviceKind(id)
-        guard let hardware = PerchItems.hardwareState(kind) else { return [] }
-        let a = DeviceSnapshot(deviceID: id, deviceName: item.state.name, reason: .manual, keyboard: hardware.state())
-        let b = DeviceSnapshot(deviceID: id, deviceName: item.state.name, reason: .manual, keyboard: item.state.state())
-        return SnapshotDiff.between(a, b, naming: ConfigHistory.shared.naming(for: kind))
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
+        MaterialListBlock(spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.state.name).perchFont(.callout, .semibold)
-                    Text("From \(item.source) · \(plainAgo(item.date))" + (item.macros == nil ? "" : " · includes macros")).perchFont(.caption).foregroundStyle(.perchSecondary)
+                    Text(item.name).accessibilityAddTraits(.isHeader)
+                    MaterialRowNote(text: "From \(item.source) · \(plainAgo(item.date))" + (item.includesMacros ? " · includes macros" : ""))
                 }
-                Spacer()
-                Button(showChanges ? "Hide changes" : "See changes") { showChanges.toggle() }.buttonStyle(.link)
+                Spacer(minLength: 8)
+                // One button whose words follow what it does, so keyboard focus stays on it.
+                MaterialButton(title: showChanges ? "Hide changes" : "See changes", style: .text, size: .small) { showChanges.toggle() }
+                    .accessibilityLabel(showChanges ? "Hide changes for \(item.name)" : "See changes for \(item.name)").fixedSize()
             }
             if showChanges {
-                let list = changes
-                if list.isEmpty { Text("Nothing readable to compare (the keyboard has not been read yet, or the settings match).").perchFont(.caption).foregroundStyle(.perchSecondary) }
-                ForEach(list.prefix(12)) { change in
-                    Text("\(change.area): \(change.text)").perchFont(.caption).foregroundStyle(.perchSecondary)
-                }
-                if list.count > 12 { Text("…and \(list.count - 12) more").perchFont(.caption).foregroundStyle(.perchSecondary) }
+                let list = actions.waitingChanges(item.id)
+                if list.isEmpty { MaterialRowNote(text: "Nothing readable to compare (the keyboard has not been read yet, or the settings match).") }
+                ForEach(Array(list.prefix(12).enumerated()), id: \.offset) { MaterialRowNote(text: $0.element) }
+                if list.count > 12 { MaterialRowNote(text: "…and \(list.count - 12) more") }
             }
-            HStack {
-                Button { apply() } label: { if working { ProgressView().controlSize(.small) } else { Text("Apply to keyboard") } }
-                    .buttonStyle(.borderedProminent).disabled(working)
-                Button("Keep keyboard as it is") { SyncService.shared.keepKeyboard(id) }.disabled(working)
+            ChipFlow(spacing: 8, lineSpacing: 8) {
+                MaterialButton(title: "Apply to keyboard", style: .tonal, size: .small) { apply() }
+                    .accessibilityLabel("Apply to keyboard: \(item.name)").disabled(working).fixedSize()
+                MaterialButton(title: "Keep keyboard as it is", style: .text, size: .small) { actions.keepKeyboard(item.id) }
+                    .accessibilityLabel("Keep keyboard as it is: \(item.name)").disabled(working).fixedSize()
+                if working { MaterialCircularProgress(value: nil, label: "Applying").frame(height: 40) }
             }
-            if let result { Text(result).perchFont(.caption).foregroundStyle(.perchSecondary) }
+            if let result { MaterialRowNote(text: result) }
         }
-        .padding(12).perchCardSurface(radius: 12)
     }
 
     private func apply() {
         working = true
         Task {
-            let report = await SyncService.shared.applyWaiting(id)
+            let report = await actions.applyWaiting(item.id)
             working = false
             result = report.summary
-            if report.failure == nil, report.remaining.isEmpty { ToastCenter.shared.show("\(item.state.name) updated and read back", symbol: "keyboard") }
+            if report.complete { ToastCenter.shared.show("\(item.name) updated and read back", symbol: "keyboard") }
         }
-    }
-}
-
-// MARK: - Connection
-
-private struct ConnectionSheet: View {
-    @Binding var isPresented: Bool
-    @ObservedObject private var sync = SyncService.shared
-    @State private var address = ""
-    @State private var user = ""
-    @State private var password = ""
-    @State private var headers = ""
-    @State private var testing = false
-    @State private var report: WebDAVClient.TestReport?
-    @State private var showDiagnostics = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Use the folder address from your own server. Perch keeps a single file called state.json in it. The address must be https (plain http is only allowed for this Mac).")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-            Form {
-                TextField("Folder address", text: $address, prompt: Text("https://sync.example.com/perch-sync"))
-                TextField("Username", text: $user)
-                SecureField("Password", text: $password, prompt: Text(sync.hasSavedPassword ? "Saved in the Keychain; leave blank to keep it" : ""))
-                DisclosureGroup("Custom headers (for a proxy in front of the server)") {
-                    TextEditor(text: $headers).font(.system(.caption, design: .monospaced)).frame(height: 60)
-                        .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.15)))
-                    Text("One per line, as Name: value").perchFont(.caption).foregroundStyle(.perchSecondary)
-                }
-            }
-            .formStyle(.grouped)
-
-            HStack {
-                Button { runTest() } label: { if testing { ProgressView().controlSize(.small) } else { Label("Test connection", systemImage: "checkmark.shield") } }
-                    .disabled(testing || address.isEmpty || user.isEmpty)
-                if let report {
-                    StatusChip(text: report.ok ? "Works" : "Failed", tone: report.ok ? .good : .bad)
-                    Button("Details") { showDiagnostics = true }.buttonStyle(.link)
-                }
-            }
-            if let report {
-                ForEach(Array(report.steps.enumerated()), id: \.offset) { _, step in
-                    HStack(alignment: .top, spacing: 8) {
-                        Image(systemName: step.ok ? "checkmark.circle.fill" : "xmark.circle.fill").foregroundStyle(step.ok ? .green : .red)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(step.title).perchFont(.callout)
-                            if !step.detail.isEmpty { Text(step.detail).perchFont(.caption).foregroundStyle(.perchSecondary) }
-                        }
-                    }
-                }
-                Text(report.summary).perchFont(.caption).foregroundStyle(report.ok ? Color.perchSecondary : Color.red)
-            }
-            Spacer(minLength: 0)
-            HStack {
-                Spacer()
-                MaterialButton(title: "Cancel", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction)
-                MaterialButton(title: "Save and turn on sync", style: .filled) {
-                    sync.saveConnection(folder: address, username: user, headers: headers, password: password, conditionalWrites: report?.supportsConditionalWrites ?? true)
-                    sync.setEnabled(true)
-                    isPresented = false
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(report?.ok != true)
-            }
-        }
-        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 560, height: 500)       // the sheet around it adds the 64 point title row
-        .onAppear {
-            address = sync.settings.folder
-            user = sync.settings.username
-            headers = sync.settings.headers
-        }
-        .onChange(of: address) { report = nil }
-        .onChange(of: user) { report = nil }
-        .onChange(of: password) { report = nil }
-        .materialNativeSheet(isPresented: $showDiagnostics, title: "Connection details") {
-            VStack(alignment: .leading, spacing: 12) {
-                Text("For support. The password is never in here.").perchFont(.caption).foregroundStyle(.perchSecondary)
-                ScrollView { Text(report?.diagnostics ?? "").font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                    .padding(8).background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 8))
-                HStack {
-                    MaterialButton(title: "Copy", style: .text) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(report?.diagnostics ?? "", forType: .string) }
-                    Spacer()
-                    MaterialButton(title: "Done", style: .filled) { showDiagnostics = false }.keyboardShortcut(.defaultAction)
-                }
-            }
-            .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 560, height: 360)
-        }
-    }
-
-    private func runTest() {
-        testing = true
-        Task {
-            let result = await sync.test(address: address, user: user, password: password, headers: headers)
-            report = result; testing = false
-        }
-    }
-}
-
-// MARK: - First sync
-
-private struct FirstSyncSheet: View {
-    @Binding var isPresented: Bool
-    @ObservedObject private var sync = SyncService.shared
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            if let first = sync.firstSync {
-                Text("The server has \(first.remote.items) items, last written by \(first.remote.writerName) \(plainAgo(first.remote.updatedAt)). This Mac has \(first.local). Nothing has been changed on either side yet. Which should Perch use?")
-                    .perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            choice("Merge both", "Keep everything from both. Anything different on both sides is asked about, item by item.", symbol: "arrow.triangle.merge", prominent: true) { sync.chooseFirst(.merge) }
-            choice("Use the synced copy", "This Mac takes the synced settings. Your current ones are saved to History first, so you can go back.", symbol: "square.and.arrow.down") { sync.chooseFirst(.useSyncedCopy) }
-            choice("Use this Mac", "Replace the synced copy with this Mac's settings.", symbol: "square.and.arrow.up") { sync.chooseFirst(.useThisMac) }
-            Spacer(minLength: 0)
-            HStack { Spacer(); MaterialButton(title: "Decide later", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction) }
-        }
-        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 520, height: 400)
-        .onReceive(sync.$status) { if $0 != .needsChoice, $0 != .syncing { isPresented = false } }
-    }
-
-    private func choice(_ title: String, _ detail: String, symbol: String, prominent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button { action(); isPresented = false } label: {
-            HStack(spacing: 12) {
-                Image(systemName: symbol).frame(width: 26).foregroundStyle(prominent ? Color.material(PerchRoles.accent) : .perchSecondary)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).perchFont(.callout, .semibold)
-                    Text(detail).perchFont(.caption).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer()
-            }
-            .padding(12).frame(maxWidth: .infinity, alignment: .leading)
-            .perchCardSurface(radius: 12)
-        }
-        .buttonStyle(PressableStyle())
-    }
-}
-
-// MARK: - Conflicts
-
-private struct ConflictSheet: View {
-    @Binding var isPresented: Bool
-    @ObservedObject private var sync = SyncService.shared
-    @State private var picks: [String: SyncChoice] = [:]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("These were changed on this Mac and on another. Nothing has been sent or changed yet.").perchFont(.caption).foregroundStyle(.perchSecondary)
-            ScrollView {
-                VStack(spacing: 10) {
-                    ForEach(sync.conflicts, id: \.key) { c in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(SyncItems.title(c.key, deviceName: { DeviceKind($0).title })).perchFont(.callout, .semibold)
-                            row("This Mac", c.local)
-                            row("Synced copy", c.remote)
-                            Picker("", selection: Binding(get: { picks[c.key] }, set: { picks[c.key] = $0 })) {
-                                Text("Keep this Mac's").tag(SyncChoice?.some(.mine))
-                                Text("Use the synced copy").tag(SyncChoice?.some(.theirs))
-                            }
-                            .pickerStyle(.segmented).labelsHidden()
-                        }
-                        .padding(12).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface(radius: 12)
-                    }
-                }
-            }
-            HStack {
-                MaterialButton(title: "Keep all of this Mac's", style: .text) { for c in sync.conflicts { picks[c.key] = .mine } }
-                MaterialButton(title: "Use all synced", style: .text) { for c in sync.conflicts { picks[c.key] = .theirs } }
-                Spacer()
-                MaterialButton(title: "Later", style: .text) { isPresented = false }.keyboardShortcut(.cancelAction)
-                MaterialButton(title: "Apply choices", style: .filled) { sync.resolve(picks.compactMapValues { $0 }); isPresented = false }
-                    .disabled(sync.conflicts.contains { picks[$0.key] == nil })
-            }
-        }
-        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 640, height: 460)
-        .onReceive(sync.$status) { if $0 != .conflicts, $0 != .syncing { isPresented = false } }
-    }
-
-    private func row(_ who: String, _ value: JSONValue?) -> some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(who).perchFont(.caption).foregroundStyle(.perchSecondary).frame(width: 84, alignment: .leading)
-            Text(value?.briefly(110) ?? "removed").font(.system(.caption, design: .monospaced)).lineLimit(2).textSelection(.enabled)
-        }
-    }
-}
-
-// MARK: - Restore
-
-private struct RestoreSheet: View {
-    let inspection: BackupInspection
-    @ObservedObject var store: SettingsStore
-    let onClose: () -> Void
-    @State private var passphrase = ""
-    @State private var problem: String?
-    /// Worked out once when the sheet opens (it opens the sealed macros to find out, which is slow and must not repeat on every redraw).
-    @State private var macroAccess: BackupService.MacroAccess?
-
-    private var bundle: PerchBundle { inspection.bundle }
-    private var preview: RestorePreview { inspection.preview }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Made on \(bundle.host) · \(bundle.createdAt.formatted(date: .abbreviated, time: .shortened)) · Perch \(bundle.appVersion)")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-            if preview.isEmpty {
-                ContentUnavailableView("Nothing would change", systemImage: "checkmark.circle", description: Text("This Mac already matches that backup."))
-            } else {
-                HStack(spacing: 8) {
-                    if preview.count(.changed) > 0 { StatusChip(text: "\(preview.count(.changed)) changed", tone: .warning) }
-                    if preview.count(.added) > 0 { StatusChip(text: "\(preview.count(.added)) added", tone: .good) }
-                    if preview.count(.removed) > 0 { StatusChip(text: "\(preview.count(.removed)) removed", tone: .bad) }
-                }
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(preview.entries) { entry in
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack {
-                                    Text(SyncItems.title(entry.key, deviceName: { DeviceKind($0).title })).perchFont(.callout)
-                                    Spacer()
-                                    Text(entry.kind.rawValue).perchFont(.caption).foregroundStyle(.perchSecondary)
-                                }
-                                ForEach(entry.details.prefix(6)) { d in Text("\(d.area): \(d.text)").perchFont(.caption).foregroundStyle(.perchSecondary) }
-                                if entry.details.count > 6 { Text("…and \(entry.details.count - 6) more").perchFont(.caption).foregroundStyle(.perchSecondary) }
-                                if entry.key.hasPrefix("keyboard/") { Text("Waits for you to apply it to the keyboard.").perchFont(.caption).foregroundStyle(.perchSecondary) }
-                            }
-                            Divider()
-                        }
-                    }
-                }
-                .frame(maxHeight: 280)
-            }
-            if bundle.hasMacros {
-                if macroAccess == .openedWithSavedPassphrase {
-                    Label("This backup has sealed macros. They open with the passphrase saved on this Mac.", systemImage: "key.fill")
-                        .perchFont(.caption).foregroundStyle(.perchSecondary)
-                } else {
-                    SecureField("Passphrase to include the sealed macros (optional)", text: $passphrase).textFieldStyle(.roundedBorder)
-                }
-            }
-            Text("Your current settings are saved first (a full copy, and each mouse's History), so a restore can be undone.").perchFont(.caption).foregroundStyle(.perchSecondary)
-            if let problem { Text(problem).foregroundStyle(.red).perchFont(.caption) }
-            Spacer(minLength: 0)
-            HStack {
-                Spacer()
-                MaterialButton(title: "Cancel", style: .text, action: onClose).keyboardShortcut(.cancelAction)
-                MaterialButton(title: "Restore", style: .filled) { restore() }.keyboardShortcut(.defaultAction).disabled(preview.isEmpty && passphrase.isEmpty)
-            }
-        }
-        .padding(.horizontal, 24).padding(.bottom, 20).frame(width: 600, height: 500)
-        .task { macroAccess = BackupService.shared.macroAccess(for: bundle) }
-    }
-
-    private func restore() {
-        do {
-            let applied = try BackupService.shared.restore(inspection, passphrase: passphrase.isEmpty ? nil : passphrase)
-            let waiting = applied.keyboardsWaiting.count
-            let text = "Restored" + (waiting > 0 ? ". \(waiting) keyboard\(waiting == 1 ? "" : "s") waiting for you" : "")
-            if let copy = applied.safetyCopy, applied.settingsChanged {
-                ToastCenter.shared.show(text, symbol: "arrow.uturn.backward.circle", actionTitle: "Undo") {
-                    if PerchItems.undo(copy, store: store) { ToastCenter.shared.show("Put back the way it was", symbol: "arrow.uturn.backward") }
-                }
-            } else { ToastCenter.shared.show(text, symbol: "arrow.uturn.backward.circle") }
-            onClose()
-        } catch { problem = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription }
     }
 }

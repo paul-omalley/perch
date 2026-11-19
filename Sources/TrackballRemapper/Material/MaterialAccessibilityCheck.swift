@@ -430,6 +430,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=automation runs only the app's own pages' block (Task 15b: Automation, Backup & Sync, Perch Settings, Macros, Typing Test, Welcome).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "automation" {
+            let failures = AutomationAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         let counts = Counts()
         let scheme = MaterialScheme.make(seed: .perchGreen, systemAccent: nil, dark: false, increaseContrast: false)
         let host = NSHostingView(rootView: Root(c: counts).perchWindowRoot(scheme: scheme))
@@ -550,6 +557,7 @@ enum MaterialAccessibilityCheck {
         failures += SystemPagesAccessibilityCheck.run()
         failures += PresentingAccessibilityCheck.run()
         failures += KeyboardAccessibilityCheck.run()
+        failures += AutomationAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

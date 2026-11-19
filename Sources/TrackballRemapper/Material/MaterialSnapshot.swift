@@ -260,16 +260,24 @@ enum MaterialSnapshot {
              kbKeys = "kb-keys", kbKeysLocked = "kb-keys-locked", kbKeysAlice = "kb-keys-alice", kbKeysOffline = "kb-keys-offline", kbKeysUnplugged = "kb-keys-unplugged",
              kbKeysReading = "kb-keys-reading", kbPicker = "kb-picker", kbSettings = "kb-settings", kbAdvanced = "kb-advanced", kbCombos = "kb-combos",
              kbComboEditor = "kb-combo-editor", kbLighting = "kb-lighting", kbLightingConfig = "kb-lighting-config", kbLightingKeychron = "kb-lighting-keychron",
-             kbMacros = "kb-macros", kbMacrosNone = "kb-macros-none", kbTester = "kb-tester", keyTester = "key-tester", keyTesterPermission = "key-tester-permission"
+             kbMacros = "kb-macros", kbMacrosNone = "kb-macros-none", kbTester = "kb-tester", keyTester = "key-tester", keyTesterPermission = "key-tester-permission",
+             // Task 15b (the app's own pages), all with made-up state (`AutomationPagesDemo`): nothing reaches the automation server, the Keychain, a backup
+             // file, the sync server, login items, a saved preference or System Settings.
+             automation, automationOff = "automation-off", backup, backupNew = "backup-new", backupFailed = "backup-failed", backupConflicts = "backup-conflicts",
+             backupConnection = "backup-connection", backupFirstSync = "backup-firstsync", backupConflictSheet = "backup-conflict-sheet", backupRestore = "backup-restore",
+             perchSettings = "perch-settings", perchSettingsMissing = "perch-settings-missing"
 
         /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
-        var wantsSoft: Bool { isHome || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio }
+        var wantsSoft: Bool { isHome || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio
+            || self == .automation || self == .backup || self == .perchSettings }
+        /// The app's own pages' scene (Task 15b), if this is one.
+        var automationScene: AutomationPagesDemo.Scene? { AutomationPagesDemo.Scene(rawValue: rawValue) }
         /// The presenting pages' scene, if this is one.
         var presentingScene: PresentingPagesDemo.Scene? { PresentingPagesDemo.Scene(rawValue: rawValue) }
         /// The keyboard pages' scene, if this is one.
         var keyboardScene: KeyboardPagesDemo.Scene? { KeyboardPagesDemo.Scene(rawValue: rawValue) }
         /// Drawn on its own at its own size (a sheet's stand-in), at the first width only.
-        var isStandIn: Bool { presentingScene?.isSheet == true || keyboardScene?.isSheet == true }
+        var isStandIn: Bool { presentingScene?.isSheet == true || keyboardScene?.isSheet == true || automationScene?.isSheet == true }
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
         static let pendingMouse = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6, hasScrollWheel: true, transport: "USB")
@@ -301,6 +309,12 @@ enum MaterialSnapshot {
         if let scene = screen.keyboardScene {
             KeyboardPagesDemo.apply(scene, store: store, nav: nav)
             if scene.isSheet { return (KeyboardPagesDemo.sheetView(scene).view, nav, store) }
+            return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
+        }
+        AutomationPictures.reset()
+        if let scene = screen.automationScene {
+            AutomationPagesDemo.apply(scene, store: store, nav: nav)
+            if scene.isSheet { return (AutomationPagesDemo.sheetView(scene).view, nav, store) }
             return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
         }
         if let scene = screen.presentingScene {
@@ -405,6 +419,9 @@ enum MaterialSnapshot {
         case .kbKeys, .kbKeysLocked, .kbKeysAlice, .kbKeysOffline, .kbKeysUnplugged, .kbKeysReading, .kbPicker, .kbSettings, .kbAdvanced, .kbCombos, .kbComboEditor,
              .kbLighting, .kbLightingConfig, .kbLightingKeychron, .kbMacros, .kbMacrosNone, .kbTester, .keyTester, .keyTesterPermission:
             break      // handled above (`keyboardScene`)
+        case .automation, .automationOff, .backup, .backupNew, .backupFailed, .backupConflicts, .backupConnection, .backupFirstSync, .backupConflictSheet,
+             .backupRestore, .perchSettings, .perchSettingsMissing:
+            break      // handled above (`automationScene`)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -493,7 +510,8 @@ enum MaterialSnapshot {
                     : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
                     : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
-                let h = systemHeight(screen, width: width) ?? screen.keyboardScene.map { KeyboardPagesDemo.height($0, width: width) } ?? tall
+                let h = systemHeight(screen, width: width) ?? screen.keyboardScene.map { KeyboardPagesDemo.height($0, width: width) }
+                    ?? screen.automationScene.map { AutomationPagesDemo.height($0, width: width) } ?? tall
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
                 if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
                 // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
@@ -509,7 +527,8 @@ enum MaterialSnapshot {
                         : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000)
                         : screen == .listFocus ? Variant(dark: variant.dark, contrast: variant.contrast, width: 340, height: 340)
                         : screen.presentingScene?.isSheet == true ? PresentingPagesDemo.sheetVariant(screen.presentingScene!, dark: variant.dark, contrast: variant.contrast)
-                        : screen.keyboardScene?.isSheet == true ? KeyboardPagesDemo.sheetVariant(screen.keyboardScene!, dark: variant.dark, contrast: variant.contrast) : variant
+                        : screen.keyboardScene?.isSheet == true ? KeyboardPagesDemo.sheetVariant(screen.keyboardScene!, dark: variant.dark, contrast: variant.contrast)
+                        : screen.automationScene?.isSheet == true ? AutomationPagesDemo.sheetVariant(screen.automationScene!, dark: variant.dark, contrast: variant.contrast) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }

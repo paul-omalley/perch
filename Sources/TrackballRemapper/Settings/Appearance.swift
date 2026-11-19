@@ -137,60 +137,39 @@ extension ColourSeed {
     }
 }
 
-/// One swatch per colour choice, in a row. It is one control for the keyboard: Tab moves into it, the left and right arrows
-/// move between the swatches, and Space or Return picks the one in focus. VoiceOver reads each as a button with its name
-/// and says which one is selected.
+/// One swatch per colour choice, in a row (Task 15b: a set of choice cards). It is ONE Tab stop with roving focus: Tab moves into it, the arrows move
+/// between the swatches without choosing, and Space or Return picks the one in focus. VoiceOver reads a group named "Colour theme" whose members are buttons
+/// with their names, the chosen one selected. It works on any binding (the Perch Settings page hands it the saved choice).
 struct ColourSeedPicker: View {
-    @ObservedObject private var store = ColourSeedStore.shared
-    @FocusState private var focused: ColourSeed?
+    @Binding var selection: ColourSeed
     /// The accent colour for the System accent swatch, read each time the view draws so it stays current.
     private var accent: Color { Color(nsColor: .controlAccentColor) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ForEach(ColourSeed.allCases, id: \.self) { seed in
-                swatch(seed)
-            }
+        MaterialChoiceCards(label: "Colour theme", ids: ColourSeed.allCases, name: { $0.title }, hint: { $0.blurb }, selection: $selection,
+                            arrangement: .grid(minimum: 96, maximum: 96), corner: 12) { seed, isSelected in
+            swatch(seed, isSelected: isSelected)
         }
         .padding(.vertical, 4)
-        .onKeyPress(.leftArrow) { move(-1) }
-        .onKeyPress(.rightArrow) { move(1) }
-        .onKeyPress(.space) { pickFocused() }
-        .onKeyPress(.return) { pickFocused() }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Colour theme")
     }
 
-    private func swatch(_ seed: ColourSeed) -> some View {
-        let isSelected = store.selected == seed
+    private func swatch(_ seed: ColourSeed, isSelected: Bool) -> some View {
         let fill: Color = seed == .systemAccent ? accent : swatchColour(seed)
-        return Button {
-            store.selected = seed
-            focused = seed
-        } label: {
-            VStack(spacing: 6) {
-                ZStack {
-                    Circle().fill(fill)
-                    if isSelected {
-                        Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(checkColour(on: seed))
-                    }
+        return VStack(spacing: 6) {
+            ZStack {
+                Circle().fill(fill)
+                if isSelected {
+                    Image(systemName: "checkmark").font(.system(size: 14, weight: .bold)).foregroundStyle(checkColour(on: seed))
                 }
-                .frame(width: 36, height: 36)
-                // Selected: a primary ring. The others: the outline-variant edge Material uses for a quiet border.
-                .overlay(Circle().strokeBorder(.material(isSelected ? PerchRoles.accent : PerchRoles.quietEdge), lineWidth: isSelected ? 2 : 1).padding(-3))
-                .padding(4)
-                Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(PerchRoles.primaryText) : Color.perchSecondary).lineLimit(1)
             }
-            .frame(minWidth: 72)
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .frame(width: 36, height: 36)
+            // Selected: a primary ring. The others: the outline-variant edge Material uses for a quiet border.
+            .overlay(Circle().strokeBorder(.material(isSelected ? PerchRoles.accent : PerchRoles.quietEdge), lineWidth: isSelected ? 2 : 1).padding(-3))
+            .padding(4)
+            Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(PerchRoles.primaryText) : Color.perchSecondary).lineLimit(1)
         }
-        .buttonStyle(PressableStyle())
-        .focusable()
-        .focused($focused, equals: seed)
-        .accessibilityLabel(seed.title)
-        .accessibilityHint(seed.blurb)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
+        .frame(maxWidth: .infinity, minHeight: 76)
+        .padding(.vertical, 4)
     }
 
     /// Black or white, whichever stands out more on the swatch (white on Perch green is under 3 : 1, so a fixed white tick was hard to see).
@@ -205,22 +184,5 @@ struct ColourSeedPicker: View {
     private func swatchColour(_ seed: ColourSeed) -> Color {
         let c = seed.seedColour(systemAccent: nil)
         return Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: 1)
-    }
-
-    /// Space or Return picks the swatch in focus.
-    private func pickFocused() -> SwiftUI.KeyPress.Result {
-        guard let current = focused else { return .ignored }
-        store.selected = current
-        return .handled
-    }
-
-    /// Moves focus one swatch along, without changing the selection (Space or Return does that), and stops at the ends.
-    private func move(_ step: Int) -> SwiftUI.KeyPress.Result {
-        let all = ColourSeed.allCases
-        guard let current = focused, let at = all.firstIndex(of: current) else { return .ignored }
-        let next = at + step
-        guard all.indices.contains(next) else { return .handled }
-        focused = all[next]
-        return .handled
     }
 }

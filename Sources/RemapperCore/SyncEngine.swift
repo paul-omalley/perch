@@ -43,6 +43,7 @@ public struct SyncSummary: Equatable, Sendable {
     public var items: Int
     public var writerName: String
     public var updatedAt: Date
+    public init(items: Int, writerName: String, updatedAt: Date) { self.items = items; self.writerName = writerName; self.updatedAt = updatedAt }
 }
 
 public struct SyncResult: Sendable {

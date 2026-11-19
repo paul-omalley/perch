@@ -153,71 +153,55 @@ extension MenuBarIcon {
     }
 }
 
-/// A row of choices for the menu bar picture, each shown as it will look.
+/// The choices for the menu bar picture and for how it looks while Keep Awake is on, each shown as it will look (Task 15b: two sets of choice cards,
+/// each ONE Tab stop with roving focus; the arrows move, Space or Return chooses). Works on any bindings (the Perch Settings page hands it the saved choices).
 struct MenuBarIconPicker: View {
-    @State private var chosen = MenuBarIcon.saved
-    @State private var awake = AwakeIconStyle.saved
+    @Binding var icon: MenuBarIcon
+    @Binding var awake: AwakeIconStyle
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            iconRow
-            VStack(alignment: .leading, spacing: 6) {
-                Text("When Keep Awake is on").perchFont(.callout, .semibold)
-                awakeRow
+            MaterialChoiceCards(label: "Menu bar picture", ids: MenuBarIcon.allCases, name: { $0.title }, selection: $icon, arrangement: .grid(minimum: 88, maximum: 100), corner: 10) { choice, isSelected in
+                VStack(spacing: 6) {
+                    Image(nsImage: choice.image())
+                        .renderingMode(choice.isTemplate ? .template : .original)
+                        .resizable().scaledToFit()
+                        .frame(width: 26, height: 26)
+                        .foregroundStyle(.material(.onSurface))
+                        .frame(width: 58, height: 44)
+                        .background(well(isSelected))
+                    Text(choice.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(.onSurface) : Color.perchSecondary).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 2)
             }
-        }
-    }
-
-    private var awakeRow: some View {
-        HStack(spacing: 10) {
-            ForEach(AwakeIconStyle.allCases) { style in
-                Button {
-                    awake = style
-                    AwakeIconStyle.saved = style
-                } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("When Keep Awake is on").font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(.material(.onSurfaceVariant)).accessibilityHidden(true)
+                MaterialChoiceCards(label: "When Keep Awake is on", ids: AwakeIconStyle.allCases, name: { "Keep Awake icon: \($0.title)" }, selection: $awake,
+                                    arrangement: .grid(minimum: 100, maximum: 120), corner: 10) { style, isSelected in
                     VStack(spacing: 6) {
                         HStack(spacing: 4) {
-                            Image(nsImage: chosen.image(awake: false)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 20, height: 20).opacity(0.45)
+                            Image(nsImage: icon.image(awake: false)).renderingMode(icon.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 20, height: 20).opacity(0.45)
                             Image(systemName: "arrow.right").font(.system(size: 8)).foregroundStyle(.perchTertiary)
-                            Image(nsImage: chosen.image(awake: true, style: style)).renderingMode(chosen.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 26, height: 26)
+                            Image(nsImage: icon.image(awake: true, style: style)).renderingMode(icon.isTemplate ? .template : .original).resizable().scaledToFit().frame(width: 26, height: 26)
                         }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(.material(.onSurface))
                         .frame(width: 92, height: 44)
-                        .background(.quaternary.opacity(awake == style ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(awake == style ? Color.material(PerchRoles.accent) : .clear, lineWidth: 2))
-                        Text(style.title).perchFont(.caption).foregroundStyle(awake == style ? Color.primary : Color.perchSecondary)
+                        .background(well(isSelected))
+                        Text(style.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(.onSurface) : Color.perchSecondary).lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 2)
                 }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel("Keep Awake icon: \(style.title)")
-                .accessibilityAddTraits(awake == style ? .isSelected : [])
             }
         }
     }
 
-    private var iconRow: some View {
-        HStack(spacing: 10) {
-            ForEach(MenuBarIcon.allCases) { icon in
-                Button {
-                    chosen = icon
-                    MenuBarIcon.saved = icon
-                } label: {
-                    VStack(spacing: 6) {
-                        Image(nsImage: icon.image())
-                            .renderingMode(icon.isTemplate ? .template : .original)
-                            .resizable().scaledToFit()
-                            .frame(width: 26, height: 26)
-                            .foregroundStyle(.primary)
-                            .frame(width: 58, height: 44)
-                            .background(.quaternary.opacity(chosen == icon ? 0.7 : 0.3), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(chosen == icon ? Color.material(PerchRoles.accent) : .clear, lineWidth: 2))
-                        Text(icon.title).perchFont(.caption).foregroundStyle(chosen == icon ? Color.primary : Color.perchSecondary)
-                    }
-                }
-                .buttonStyle(PressableStyle())
-                .accessibilityLabel(icon.title)
-                .accessibilityAddTraits(chosen == icon ? .isSelected : [])
-            }
-        }
+    /// The well a picture sits in: a tier above the item, with a primary edge when it is the one chosen.
+    private func well(_ isSelected: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(.material(isSelected ? .secondaryContainer : .surfaceContainerHighest))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.material(PerchRoles.accent), lineWidth: 2).opacity(isSelected ? 1 : 0))
     }
 }

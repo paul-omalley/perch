@@ -241,36 +241,28 @@ extension View {
 
 // MARK: - The picker
 
-/// Cards that show each typeface in itself.
+/// Cards that show each typeface in itself (Task 15b: a set of choice cards, ONE Tab stop with roving focus; the arrows move, Space or Return chooses).
+/// Works on any binding (the Perch Settings page hands it the saved choice). The system default is shown as Roboto Flex, which it draws.
 struct InterfaceFontPicker: View {
-    @ObservedObject private var store = InterfaceFontStore.shared
-    private let columns = [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 10)]
+    @Binding var selection: InterfaceFont
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
-            ForEach(InterfaceFont.pickerChoices) { option in
-                let isSelected = store.selected.pickerChoice == option
-                Button { store.selected = option } label: {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Aa").font(option.sample(size: 26, weight: .semibold))
-                        Text(option.title).font(option.sample(size: 13, weight: .semibold)).lineLimit(1)
-                        Text(option.blurb).font(option.sample(size: 12)).foregroundStyle(Color.perchSecondary).lineLimit(2)
-                    }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .topLeading)
-                    // Selected: Material's secondary container with a primary edge. The others: the card tier.
-                    .background(.material(isSelected ? .secondaryContainer : PerchRoles.card),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .strokeBorder(.material(PerchRoles.accent), lineWidth: 1.5).opacity(isSelected ? 1 : 0)
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
-                .perchPress(radius: 12)
-                .accessibilityLabel(option.title)
-                .accessibilityHint(option.blurb)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        MaterialChoiceCards(label: "Font", ids: InterfaceFont.pickerChoices, name: { $0.title }, hint: { $0.blurb },
+                            selection: Binding(get: { selection.pickerChoice }, set: { selection = $0 }),
+                            arrangement: .grid(minimum: 150, maximum: 220), corner: 12) { option, isSelected in
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Aa").font(option.sample(size: 26, weight: .semibold))
+                Text(option.title).font(option.sample(size: 13, weight: .semibold)).lineLimit(1)
+                Text(option.blurb).font(option.sample(size: 12)).foregroundStyle(Color.perchSecondary).lineLimit(2)
+            }
+            .foregroundStyle(.material(isSelected ? .onSecondaryContainer : .onSurface))
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+            // Selected: Material's secondary container with a primary edge. The others: the item above it, a tier higher.
+            .background(.material(isSelected ? .secondaryContainer : .surfaceContainerHigh), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(.material(PerchRoles.accent), lineWidth: 1.5).opacity(isSelected ? 1 : 0)
             }
         }
         .padding(.vertical, 4)

@@ -8,6 +8,7 @@ public struct SyncConflict: Equatable, Identifiable, Sendable {
     /// The synced copy's value, or nil if the other side deleted it.
     public let remote: JSONValue?
     public var id: String { key }
+    public init(key: String, local: JSONValue?, remote: JSONValue?) { self.key = key; self.local = local; self.remote = remote }
 }
 
 public enum SyncChoice: String, Codable, Sendable { case mine, theirs }

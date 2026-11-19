@@ -32,11 +32,16 @@ struct MaterialTextField: View {
     var focusChanged: ((Bool) -> Void)?
     /// Whether the field takes keyboard focus as it appears (a name being edited). Added by Task 14 (additive: false does nothing).
     var autofocus = false
+    /// Whether what is typed is hidden (a password or a passphrase): the system's secure field, which keeps it out of the Edit menu's Copy, the undo
+    /// history and VoiceOver's reading. Added by Task 15b (additive: false does nothing).
+    var isSecure = false
 
     /// The same field, told when it gains or loses focus.
     func onFocusChange(_ change: @escaping (Bool) -> Void) -> Self { var copy = self; copy.focusChanged = change; return copy }
     /// The same field, taking keyboard focus as it appears.
     func autofocused(_ on: Bool = true) -> Self { var copy = self; copy.autofocus = on; return copy }
+    /// The same field, hiding what is typed (see `isSecure`).
+    func secure(_ on: Bool = true) -> Self { var copy = self; copy.isSecure = on; return copy }
 
     init(text: Binding<String>, label: String, supporting: String? = nil, error: String? = nil, style: MaterialTextFieldStyle = .filled,
          leadingSystemImage: String? = nil, trailingSystemImage: String? = nil, placeholder: String? = nil, forcedState: MaterialForcedState? = nil) {
@@ -115,7 +120,7 @@ struct MaterialTextField: View {
                         .frame(width: MaterialTextFieldMetrics.iconSize, height: MaterialTextFieldMetrics.iconSize)
                         .accessibilityHidden(true)
                 }
-                TextField("", text: $text, prompt: floats ? placeholder.map { Text($0).foregroundStyle(material.color(colours.placeholder)) } : nil)
+                field(prompt: floats ? placeholder.map { Text($0).foregroundStyle(material.color(colours.placeholder)) } : nil)
                     .textFieldStyle(.plain)
                     .font(interfaceFont.materialFont(MaterialTextFieldMetrics.inputRole))
                     .foregroundStyle(material.color(colours.input))
@@ -149,6 +154,11 @@ struct MaterialTextField: View {
         .frame(height: height)
         .contentShape(Rectangle())
         .onTapGesture { if enabled { isFocused = true } }
+    }
+
+    /// The system field: secure when what is typed is hidden.
+    @ViewBuilder private func field(prompt: Text?) -> some View {
+        if isSecure { SecureField("", text: $text, prompt: prompt) } else { TextField("", text: $text, prompt: prompt) }
     }
 
     /// An invisible copy of the label at its floated size, to know how wide the gap in an outlined field's outline must be.
