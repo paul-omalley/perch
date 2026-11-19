@@ -89,13 +89,65 @@ struct GestureStepperTests {
         #expect(s.move(dx: 1, dy: 0, at: 0.77) == nil)
     }
 
-    @Test("Movement during the pause does not count towards the next repeat")
-    func pauseMovementIsDropped() {
+    @Test("Movement during the pause is kept, up to one threshold, so the next repeat needs the pause and a threshold")
+    func pauseMovementIsCappedAtOneThreshold() {
         var s = began()
         #expect(s.move(dx: 130, dy: 0, at: 0.3) == .right)
+        // A threshold's worth rolled during the pause is kept, but nothing fires until the pause is over.
         #expect(s.move(dx: 100, dy: 0, at: 0.5) == nil)
-        // Only 30 more after the pause is not another full threshold.
-        #expect(s.move(dx: 30, dy: 0, at: 0.8) == nil)
+        #expect(s.move(dx: 100, dy: 0, at: 0.6) == nil)
+        // The pause is over and a threshold is waiting: the next count fires.
+        #expect(s.move(dx: 1, dy: 0, at: 0.71) == .right)
+    }
+
+    @Test("Less than a threshold made during the pause still needs the rest after it")
+    func shortPauseMovementNeedsTheRest() {
+        var s = began()
+        #expect(s.move(dx: 130, dy: 0, at: 0.3) == .right)
+        #expect(s.move(dx: 50, dy: 0, at: 0.5) == nil)
+        #expect(s.move(dx: 30, dy: 0, at: 0.8) == nil)     // 80 in all
+        #expect(s.move(dx: 40, dy: 0, at: 0.85) == .right) // 120
+    }
+
+    @Test("A steady slow roll repeats every 0.4 s across, not every 1.2 s")
+    func steadyRollRepeatsAtTheHorizontalPace() {
+        var s = began()
+        var fires: [Double] = []
+        for i in 2...20 {                                   // 40 counts every 0.1 s, to 2 s
+            let t = Double(i) / 10
+            if s.move(dx: 40, dy: 0, at: t) != nil { fires.append(t) }
+        }
+        #expect(fires.count >= 5)
+        for (a, b) in zip(fires, fires.dropFirst()) { #expect(abs((b - a) - 0.4) < 0.001) }
+    }
+
+    @Test("A steady slow roll repeats every 0.3 s up and down")
+    func steadyRollRepeatsAtTheVerticalPace() {
+        var s = began()
+        var fires: [Double] = []
+        for i in 2...20 {
+            let t = Double(i) / 10
+            if s.move(dx: 0, dy: 40, at: t) != nil { fires.append(t) }
+        }
+        #expect(fires.count >= 6)
+        for (a, b) in zip(fires, fires.dropFirst()) { #expect(abs((b - a) - 0.3) < 0.001) }
+    }
+
+    @Test("A tiny deadZone clamps to half the threshold, so it never disagrees with the tap limit")
+    func deadZoneIsClampedAtALowThreshold() {
+        var s = GestureStepper(threshold: 30)
+        s.begin(at: 0)
+        #expect(s.effectiveDeadZone == 15)
+        // A 14 count wobble is inside the dead zone: a tap.
+        #expect(s.move(dx: 14, dy: 0, at: 0.3) == nil)
+        #expect(s.isInDeadZone)
+        #expect(s.isTap(at: 0.3))
+        // One more count takes it past the dead zone: it is movement now, though still short of the tap limit (22.5).
+        #expect(s.move(dx: 2, dy: 0, at: 0.35) == nil)
+        #expect(!s.isInDeadZone)
+        #expect(s.isTap(at: 0.35))
+        // A normal threshold keeps the dead zone as set.
+        #expect(GestureStepper(threshold: 120).effectiveDeadZone == 25)
     }
 
     @Test("Up and down pause for less time than left and right")

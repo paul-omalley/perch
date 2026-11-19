@@ -153,6 +153,16 @@ struct GestureTests {
 
     // MARK: Mouse style
 
+    @Test("A style this build does not know falls back to ball, and the rest of the gesture is kept")
+    func unknownStyleFallsBackToBall() throws {
+        let json = #"{"threshold":150,"freezePointer":false,"showFeedback":false,"actions":{},"style":"wibble"}"#
+        let spec = try JSONDecoder().decode(GestureSpec.self, from: Data(json.utf8))
+        #expect(spec.style == .ball)
+        #expect(spec.threshold == 150)
+        #expect(!spec.freezePointer)
+        #expect(try JSONDecoder().decode(GestureStyle.self, from: Data(#""mouse""#.utf8)) == .mouse)
+    }
+
     @Test("A saved gesture with no style decodes as a ball gesture and keeps its settings")
     func oldGestureRowDecodesAsBall() throws {
         let json = #"{"kind":"gesture","gesture":{"threshold":140,"freezePointer":false,"showFeedback":true,"actions":{"up":{"kind":"system","systemAction":"missionControl"}}}}"#

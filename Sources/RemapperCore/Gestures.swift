@@ -22,6 +22,12 @@ public enum GestureDirection: String, Codable, CaseIterable, Sendable {
 public enum GestureStyle: String, Codable, CaseIterable, Sendable {
     case ball, mouse
 
+    /// A style this build does not know (a file from a newer one) reads as `ball` rather than failing the whole config.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = GestureStyle(rawValue: raw) ?? .ball
+    }
+
     /// The style that suits a device: a trackball swipes like a ball, anything else like a mouse.
     public static func natural(isTrackball: Bool) -> GestureStyle { isTrackball ? .ball : .mouse }
 }
