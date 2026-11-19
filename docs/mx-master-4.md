@@ -31,7 +31,7 @@ Rules worth knowing:
 
 - A slot can hold most actions, including a macro (it runs as one press and release on release). A gesture, a short and long press and another ring cannot be placed in a slot, and a passthrough is not a slot action. Toggles such as effects or pointer speed switch on when the slot runs, and run again to switch off.
 - The ring is on screen, so it is in a screen share. A slot that types text, runs a script or opens something shows only its kind ("Type text", "Run script", "Open item"), never its content.
-- It closes and runs nothing if the device goes away mid-hold, Command-Tab or an Escape happens, the display changes, or Perch is paused. A second ring button pressed while one is open is ignored.
+- It closes and runs nothing if the device goes away mid-hold, you switch app (Command-Tab), the display changes, or Perch is paused. A second ring button pressed while one is open is ignored.
 - Reduce Motion and Increase Contrast are honoured. VoiceOver is told the highlighted slot.
 - CLI and API: a binding has `{kind: "ring", slots: [...]}`, 1 to 8 actions clockwise from the top; an empty slot is `none`. See `docs/cli-api-v2.md`. A bindings export hides the targets of launch, shell and typed-text actions inside a ring slot, as it does elsewhere.
 
