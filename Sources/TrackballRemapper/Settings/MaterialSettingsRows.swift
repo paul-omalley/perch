@@ -181,9 +181,9 @@ struct MaterialChoiceSliderItem: View {
     var format = "%d"
     var help: String?
     var anchor: String?
-    /// Words for the value in place of the typeable number (the haptic strength's named levels: "Low (45)"), and what VoiceOver reads ("Low, 45"; the
+    /// Words for the value in place of the typeable number (the haptic strength's named levels: "Low (45%)"), and what VoiceOver reads ("Low, 45%"; the
     /// words when nil). With words the item is ONE Tab stop, the slider, and the words always say the stored value as it is: a value between the
-    /// choices (the 40 an MX Master 4 starts on) is shown and read as 40, and only moving the slider puts it on a choice.
+    /// choices (the 40 an MX Master 4 starts on) is shown and read as 40%, and only moving the slider puts it on a choice.
     var label: ((Int) -> String)?
     var spoken: ((Int) -> String)?
     @State private var snappedNote: String?

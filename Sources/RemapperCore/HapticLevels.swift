@@ -32,14 +32,23 @@ public enum HapticLevels {
         return nil
     }
 
-    /// A stored strength as the page shows it: "Low (45)" when it is exactly a named level, else the number as stored ("40").
+    /// A stored strength as the page shows it, with its unit as the page's other percentages: "Low (45%)" when it is exactly a level with a word for a
+    /// name, else the number as stored ("40%"). A level named by its own number (a specific-levels device's "75") is shown once: "75%".
     public static func title(_ value: Int, levels: [HapticNamedLevel]) -> String {
-        levels.first { $0.value == value }.map { "\($0.name) (\($0.value))" } ?? "\(value)"
+        guard let word = word(for: value, in: levels) else { return "\(value)%" }
+        return "\(word) (\(value)%)"
     }
 
-    /// The same for VoiceOver: "Low, 45", or the number.
+    /// The same for VoiceOver: "Low, 45%", or the number with its unit ("75%"), as the page's other percent sliders are read.
     public static func spoken(_ value: Int, levels: [HapticNamedLevel]) -> String {
-        levels.first { $0.value == value }.map { "\($0.name), \($0.value)" } ?? "\(value)"
+        guard let word = word(for: value, in: levels) else { return "\(value)%" }
+        return "\(word), \(value)%"
+    }
+
+    /// The level's name when the value is exactly a level and the name is a word, not the number itself.
+    private static func word(for value: Int, in levels: [HapticNamedLevel]) -> String? {
+        guard let level = levels.first(where: { $0.value == value }), level.name != "\(value)" else { return nil }
+        return level.name
     }
 
     /// The level nearest to a value; a tie goes to the stronger one. Used only when the user moves the control:

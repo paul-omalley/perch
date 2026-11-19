@@ -232,7 +232,7 @@ extension DevicesAccessibilityCheck {
     // MARK: The MX Master 4's Settings page (MX4 Task 14)
 
     /// The MX Master 4 with the dump's values (`MaterialSnapshot.demoMX4Status`): Scroll force is two named stops (its typeable value and the slider); the
-    /// haptic strength is ONE stop that shows the stored 40 as it is, and Left and Right move it onto the named levels ("Medium, 60", "Low, 45"); the panel
+    /// haptic strength is ONE stop that shows the stored 40% as it is, and Left and Right move it onto the named levels ("Medium, 60%", "Low, 45%"); the panel
     /// press button group is a named group and ONE stop, the arrows move without choosing and Space chooses (the in-memory setting changes, Light shows
     /// its note); the battery saving switch is one stop and Space toggles it; the Easy-Switch items are read with their words and are never Tab stops; the
     /// pattern grid has the sixteen cards the mouse offers; and the buttons' names hold their words. Nothing is saved, nothing reaches a mouse.
@@ -248,7 +248,7 @@ extension DevicesAccessibilityCheck {
 
         check(all.contains { $0.role == "AXSlider" && $0.label == "Scroll force" && ($0.value + $0.valueDescription).contains("75") }, "mx4: the Scroll force slider is named and says 75%")
         let strength = all.first { $0.role == "AXSlider" && $0.label == "Haptic strength" }
-        check(strength?.valueDescription == "40", "mx4: the haptic strength says the stored 40 as it is, not a level (\(strength?.valueDescription ?? "missing"))")
+        check(strength?.valueDescription == "40%", "mx4: the haptic strength says the stored 40% as it is, not a level (\(strength?.valueDescription ?? "missing"))")
         check(all.contains { $0.label == battery && ($0.subrole == "AXSwitch" || $0.role == "AXCheckBox") }, "mx4: the battery saving switch is named by its row")
         check(all.contains { $0.role == "AXGroup" && $0.label == "Panel press" }, "mx4: the panel press choice is a group named Panel press (\(all.filter { $0.role == "AXGroup" }.map(\.label).filter { !$0.isEmpty }.prefix(8)))")
         let members = all.filter { levels.contains($0.label) && ($0.role == "AXButton" || $0.role == "AXRadioButton") }
@@ -278,9 +278,9 @@ extension DevicesAccessibilityCheck {
         // The strength: Right goes to the next level up from where the slider sits (45, the nearest to 40), Left back down.
         _ = tab(until: { $0 == "Haptic strength" }, window, host)
         arrow(window, NSRightArrowFunctionKey, 124); settle(host, 4)
-        check(stored().hapticLevel == 60 && strengthSaid() == "Medium, 60", "mx4: Right moves the strength to Medium, 60 (\(strengthSaid()), stored \(stored().hapticLevel.map(String.init) ?? "nil"))")
+        check(stored().hapticLevel == 60 && strengthSaid() == "Medium, 60%", "mx4: Right moves the strength to Medium, 60% (\(strengthSaid()), stored \(stored().hapticLevel.map(String.init) ?? "nil"))")
         arrow(window, NSLeftArrowFunctionKey, 123); settle(host, 4)
-        check(stored().hapticLevel == 45 && strengthSaid() == "Low, 45", "mx4: Left moves it to Low, 45 (\(strengthSaid()))")
+        check(stored().hapticLevel == 45 && strengthSaid() == "Low, 45%", "mx4: Left moves it to Low, 45% (\(strengthSaid()))")
 
         // The battery switch.
         let saving = stored().hapticPowerSave ?? false

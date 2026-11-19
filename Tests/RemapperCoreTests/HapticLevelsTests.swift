@@ -111,12 +111,23 @@ import Testing
 
     @Test func aStoredStrengthIsShownAsItIs() {
         // A named level only when the strength is exactly one; the 40 an MX Master 4 starts on is shown as 40, not as Low.
+        // The unit is kept, as the page's other percentages are shown and read ("75%").
         let levels = HapticLevels.mxMaster4
-        #expect(HapticLevels.title(45, levels: levels) == "Low (45)")
-        #expect(HapticLevels.title(100, levels: levels) == "High (100)")
-        #expect(HapticLevels.title(40, levels: levels) == "40")
-        #expect(HapticLevels.spoken(45, levels: levels) == "Low, 45")
-        #expect(HapticLevels.spoken(40, levels: levels) == "40")
+        #expect(HapticLevels.title(45, levels: levels) == "Low (45%)")
+        #expect(HapticLevels.title(100, levels: levels) == "High (100%)")
+        #expect(HapticLevels.title(40, levels: levels) == "40%")
+        #expect(HapticLevels.spoken(45, levels: levels) == "Low, 45%")
+        #expect(HapticLevels.spoken(40, levels: levels) == "40%")
+    }
+
+    @Test func aLevelNamedByItsNumberIsNotSaidTwice() throws {
+        // A device that takes specific levels (Spotlight 2): the levels are named by their numbers, so a level is shown and read once, with its unit.
+        let levels = try #require(HapticLevels.named(for: .spotlight2, format: .specificLevels))
+        #expect(HapticLevels.title(75, levels: levels) == "75%")
+        #expect(HapticLevels.spoken(75, levels: levels) == "75%")
+        #expect(HapticLevels.title(25, levels: levels) == "25%")
+        #expect(HapticLevels.title(40, levels: levels) == "40%")
+        #expect(HapticLevels.spoken(40, levels: levels) == "40%")
     }
 
     @Test func mx4NamedLevels() {
