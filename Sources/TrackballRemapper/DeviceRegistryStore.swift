@@ -64,6 +64,13 @@ enum DeviceRegistryStore {
         }
     }
 
+    /// Forgets a registered mouse and saves the registry, but keeps its photo file: used when its settings move to a built-in kind,
+    /// so an Undo (or a look in History) still finds the picture.
+    static func forgetKeepingPhoto(_ kind: DeviceKind) {
+        DeviceCatalog.shared.forget(kind)
+        save()
+    }
+
     static func removePhoto(named name: String?) {
         guard let name else { return }
         try? FileManager.default.removeItem(at: artURL(for: name))

@@ -97,7 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MaterialFonts.register()      // Roboto Flex; if it cannot load, San Francisco is used
         DeviceRegistryStore.load()
-        loadConfig()
+        if loadConfig() { migrateLogitechKinds() }      // never on a file that could not be read: that would save defaults over it
         MainActor.assumeIsolated { HomeDemo.apply(to: store) }     // only with PERCH_DEMO_HOME: made-up devices and tools for a photograph of Home
         lastDeviceSettings = store.config.deviceSettings      // devices get theirs as they connect; only later changes are re-sent
         lastDivertInputs = DivertInputs(bindings: store.config.bindings, profiles: store.config.profiles, invertThumbWheel: store.config.deviceSettings.compactMapValues { $0.invertThumbWheel })
@@ -842,7 +842,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.connectedDevices = elecomKinds.union(logitechKinds).union(genericKinds).union(keyboardKinds)
     }
 
-    private func loadConfig() {
+    /// False when the file could not be read and this run is on defaults (the file is left as it was).
+    @discardableResult
+    private func loadConfig() -> Bool {
         do {
             let raw = try ConfigStore.loadOrCreate(at: AppDelegate.configURL)
             var loaded = raw.removingRedundantBindings().migratedToPerDevice()
@@ -860,6 +862,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 persistNow()
                 Log.info("settings moved to per-device profiles (the old file is kept as \(backup.lastPathComponent))")
             }
+            return true
         } catch {
             // A syntax error must not overwrite the user's file. The first edit would save over it, so a copy is put
             // aside first (once per run), and the log says where.
@@ -874,6 +877,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.config = AppConfig.default.migratedToPerDevice()
             reattachStoreCallback()
             flash("Config error, see log")
+            return false
+        }
+    }
+
+    /// A Logitech mouse registered by the name it reports before Perch knew it by heart (the MX Master 4 as `logi-mx-master-4`) is now
+    /// shadowed by the built-in kind, so its settings and bindings move across, once. Before anything changes the file is copied aside
+    /// (as `config.before-per-device.json` is) and a pinned History snapshot is taken; if either fails nothing moves this run. Then the
+    /// config is saved, the registry entry is forgotten (its photo file is kept) and the move is offered for Undo.
+    private func migrateLogitechKinds() {
+        let registryBefore = DeviceCatalog.shared.snapshot()
+        let registered = Dictionary(uniqueKeysWithValues: registryBefore.entries.map { (DeviceKind($0.key), $0.value) })
+        let before = store.config
+        guard let outcome = LogitechKindMigration.migrate(before, registered: registered) else { return }
+        let names = outcome.forget.map(\.rawValue).joined(separator: ", ")
+
+        let backup = AppDelegate.configURL.deletingLastPathComponent().appendingPathComponent("config.before-mx-master-4.json")
+        if !FileManager.default.fileExists(atPath: backup.path) {
+            do { try FileManager.default.copyItem(at: AppDelegate.configURL, to: backup) } catch {
+                Log.info("\(names) not moved to the built-in kind: the config file could not be copied aside first (\(error.localizedDescription))")
+                return
+            }
+        }
+        for kind in outcome.forget {
+            let snapshot = DeviceSnapshot(deviceID: kind.rawValue, deviceName: kind.title, reason: .manual,
+                                          note: "Before Perch moved it to the built-in MX Master 4", mouse: MouseState(config: before, device: kind))
+            guard ConfigHistory.shared.record(snapshot, force: true) != nil else {
+                Log.info("\(names) not moved to the built-in kind: the History snapshot of \(kind.rawValue) could not be saved")
+                return
+            }
+        }
+
+        store.config = outcome.config         // the store callback is not attached yet, so this is saved here, not re-applied
+        persistNow()                          // the config first: if Perch stopped before the registry was saved, the next launch moves nothing twice
+        for kind in outcome.forget { DeviceRegistryStore.forgetKeepingPhoto(kind) }
+        Log.info("\(names) moved to the built-in kind (the old file is kept as \(backup.lastPathComponent))")
+        if !outcome.dropped.isEmpty { Log.info("not moved on purpose: \(outcome.dropped.joined(separator: "; "))") }
+        if !outcome.unmapped.isEmpty { Log.info("not moved, no matching control on the built-in kind: \(outcome.unmapped.joined(separator: "; "))") }
+
+        let undo = outcome.undo, forgotten = outcome.forget
+        ToastCenter.shared.offerUndo(LogitechKindMigration.toastText(for: outcome), symbol: "arrow.uturn.backward") { [weak self] in
+            guard let self else { return }
+            var restored = self.store.config
+            undo.restore(into: &restored)
+            self.store.config = restored
+            // The registry back as it was if nothing else changed meanwhile, else just these entries (as forgetting a mouse does).
+            let now = DeviceCatalog.shared.snapshot()
+            var expected = registryBefore.entries
+            for kind in forgotten { expected[kind.rawValue] = nil }
+            if now.entries == expected {
+                DeviceCatalog.shared.load(registryBefore.entries, order: registryBefore.order, ignored: registryBefore.ignored)
+            } else {
+                for kind in forgotten { if let traits = registryBefore.entries[kind.rawValue] { DeviceCatalog.shared.register(traits, as: kind) } }
+            }
+            DeviceRegistryStore.save()
+            self.store.registryRevision += 1
+            self.store.onRegistryChanged?()
+            Log.info("\(names): the move to the built-in kind was undone")
         }
     }
 
