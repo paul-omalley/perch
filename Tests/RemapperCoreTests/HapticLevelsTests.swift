@@ -37,6 +37,41 @@ import Testing
         #expect(offered.map(\.id) == [0, 1, 17, 27])
     }
 
+    /// A capabilities record with the given mask bytes (nil or 0 means the mouse did not say), built through the real parser.
+    private func capabilities(mask: UInt32?) throws -> HIDPPHapticCapabilities {
+        let m = mask ?? 0
+        let payload: [UInt8] = [0, 1, 0, 60, UInt8(m >> 24 & 0xFF), UInt8(m >> 16 & 0xFF), UInt8(m >> 8 & 0xFF), UInt8(m & 0xFF)]
+        return try #require(HIDPPHapticCapabilities(payload: payload))
+    }
+
+    @Test func maskedAndMaskLessOffersEverything() throws {
+        // The silent-narrowing case: an MX Master 4 (16 patterns) next to a haptic device that gave no mask (plays all).
+        let mx4 = try #require(HIDPPHapticCapabilities(payload: try MX4Dump.payload(0x19B0, fn: 0)))
+        let maskLess = try capabilities(mask: nil)
+        #expect(maskLess.waveformMask == nil)
+        #expect(HapticPattern.offered(capabilities: [mx4, maskLess]) == HapticPattern.all)
+        #expect(HapticPattern.offered(capabilities: [maskLess, mx4]) == HapticPattern.all)
+    }
+
+    @Test func twoMaskedDevicesOfferTheUnion() throws {
+        let a = try capabilities(mask: 0b11), b = try capabilities(mask: 1 << 17 | 1 << 27)
+        #expect(HapticPattern.offered(capabilities: [a, b]).map(\.id) == [0, 1, 17, 27])
+        let mx4 = try #require(HIDPPHapticCapabilities(payload: try MX4Dump.payload(0x19B0, fn: 0)))
+        #expect(HapticPattern.offered(capabilities: [mx4]).map(\.id) == Array(0...14) + [27])
+    }
+
+    @Test func zeroMaskMeansEverything() throws {
+        // A zero mask reads as "did not say" (nil) in the parser, and `offered(masks:)` treats a literal 0 the same way.
+        #expect(try capabilities(mask: 0).waveformMask == nil)
+        #expect(HapticPattern.offered(capabilities: [try capabilities(mask: 0)]) == HapticPattern.all)
+        #expect(HapticPattern.offered(masks: [0]) == HapticPattern.all)
+        #expect(HapticPattern.offered(masks: [0x0800_7FFF, 0]) == HapticPattern.all)
+    }
+
+    @Test func noCapabilitiesOffersAll() {
+        #expect(HapticPattern.offered(capabilities: []) == HapticPattern.all)
+    }
+
     @Test func defaultFallsBackToLightTap() throws {
         let mx4 = HapticPattern.offered(masks: [try dumpMask()])
         #expect(HapticPattern.defaultID(offered: mx4) == 4)
@@ -44,6 +79,7 @@ import Testing
         let onlyBumps = HapticPattern.offered(masks: [1 << 2 | 1 << 3])
         #expect(HapticPattern.defaultID(offered: onlyBumps) == 2)
         #expect(HapticPattern.defaultID == 17)       // the plain constant stays for callers that have no device
+        #expect(HapticPattern.defaultID(offered: []) == 17)
     }
 
     @Test func mx4NamedLevels() {

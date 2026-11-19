@@ -144,9 +144,21 @@ extension HapticPattern {
     /// The pattern used when none has been chosen and no device has said what it can play.
     public static let defaultID = 17
 
-    /// The patterns any of the devices' capability masks (bit n is pattern n) says it can play. With no masks, every pattern.
+    /// The patterns the devices can play: what any one of them can. This is the one to use. A device that gave no mask
+    /// (`waveformMask == nil`, which includes a zero mask) plays everything, so it makes the whole catalogue available;
+    /// a masked device is never allowed to narrow the offer past a mask-less one. With no devices, every pattern.
+    public static func offered(capabilities: [HIDPPHapticCapabilities]) -> [HapticPattern] {
+        guard !capabilities.isEmpty else { return all }
+        guard capabilities.allSatisfy({ $0.waveformMask != nil }) else { return all }
+        return offered(masks: capabilities.compactMap(\.waveformMask))
+    }
+
+    /// The patterns any of the capability masks (bit n is pattern n) says it can play. With no masks, every pattern, and a
+    /// zero mask counts as "did not say" (everything), the way the service reads one. Take care: this only sees the masks it is
+    /// given, so a caller must not drop a device that has no mask (`compactMap` over `waveformMask` does exactly that, and
+    /// narrows the offer wrongly). Prefer `offered(capabilities:)`, which cannot make that mistake.
     public static func offered(masks: [UInt32]) -> [HapticPattern] {
-        guard !masks.isEmpty else { return all }
+        guard !masks.isEmpty, !masks.contains(0) else { return all }
         return all.filter { pattern in
             guard (0..<32).contains(pattern.id) else { return false }
             return masks.contains { $0 & (1 << UInt32(pattern.id)) != 0 }
