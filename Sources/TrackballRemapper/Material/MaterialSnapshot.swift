@@ -255,12 +255,21 @@ enum MaterialSnapshot {
              awake, awakeOff = "awake-off", desktop, mirror, mirrorNoCamera = "mirror-nocamera", pointerTools = "pointer-tools", pin, pinPermission = "pin-permission",
              zoom, zoomPermission = "zoom-permission", keystrokes, workspaces, workspacesOrder = "workspaces-order", workspacesRunning = "workspaces-running",
              workspacesEmpty = "workspaces-empty", workspacesPermission = "workspaces-permission", workspaceCapture = "workspace-capture", workspaceAdd = "workspace-add",
-             workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp", audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable"
+             workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp", audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable",
+             // Task 15a (the keyboard pages), all on pretend keyboards (`KeyboardPagesDemo`): nothing is sent to any hardware and nothing is written.
+             kbKeys = "kb-keys", kbKeysLocked = "kb-keys-locked", kbKeysAlice = "kb-keys-alice", kbKeysOffline = "kb-keys-offline", kbKeysUnplugged = "kb-keys-unplugged",
+             kbKeysReading = "kb-keys-reading", kbPicker = "kb-picker", kbSettings = "kb-settings", kbAdvanced = "kb-advanced", kbCombos = "kb-combos",
+             kbComboEditor = "kb-combo-editor", kbLighting = "kb-lighting", kbLightingConfig = "kb-lighting-config", kbLightingKeychron = "kb-lighting-keychron",
+             kbMacros = "kb-macros", kbMacrosNone = "kb-macros-none", kbTester = "kb-tester", keyTester = "key-tester", keyTesterPermission = "key-tester-permission"
 
         /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
-        var wantsSoft: Bool { isHome || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio }
+        var wantsSoft: Bool { isHome || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio }
         /// The presenting pages' scene, if this is one.
         var presentingScene: PresentingPagesDemo.Scene? { PresentingPagesDemo.Scene(rawValue: rawValue) }
+        /// The keyboard pages' scene, if this is one.
+        var keyboardScene: KeyboardPagesDemo.Scene? { KeyboardPagesDemo.Scene(rawValue: rawValue) }
+        /// Drawn on its own at its own size (a sheet's stand-in), at the first width only.
+        var isStandIn: Bool { presentingScene?.isSheet == true || keyboardScene?.isSheet == true }
         var isHome: Bool { self == .home || self == .homeDemo || self == .homePaused || self == .homeEmpty || self == .homePending }
         /// The demo mouse that has just been plugged in (not set up): nothing about it is saved or sent anywhere.
         static let pendingMouse = DetectedMouse(vendorID: 0x1234, productID: 0xABCD, name: "Rodent 3 Pro", maker: "Acme", buttonCount: 6, hasScrollWheel: true, transport: "USB")
@@ -288,6 +297,12 @@ enum MaterialSnapshot {
         TrackpadPictures.active = false
         SystemPagesPictures.reset()
         PresentingPictures.reset()
+        KeyboardPictures.reset()
+        if let scene = screen.keyboardScene {
+            KeyboardPagesDemo.apply(scene, store: store, nav: nav)
+            if scene.isSheet { return (KeyboardPagesDemo.sheetView(scene).view, nav, store) }
+            return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
+        }
         if let scene = screen.presentingScene {
             PresentingPagesDemo.apply(scene, to: store)
             if scene.isSheet {
@@ -387,6 +402,9 @@ enum MaterialSnapshot {
         case .awake, .awakeOff, .desktop, .mirror, .mirrorNoCamera, .pointerTools, .pin, .pinPermission, .zoom, .zoomPermission, .keystrokes, .workspaces, .workspacesOrder,
              .workspacesRunning, .workspacesEmpty, .workspacesPermission, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp, .audio, .audioEmpty, .audioUnavailable:
             break      // handled above (`presentingScene`)
+        case .kbKeys, .kbKeysLocked, .kbKeysAlice, .kbKeysOffline, .kbKeysUnplugged, .kbKeysReading, .kbPicker, .kbSettings, .kbAdvanced, .kbCombos, .kbComboEditor,
+             .kbLighting, .kbLightingConfig, .kbLightingKeychron, .kbMacros, .kbMacrosNone, .kbTester, .keyTester, .keyTesterPermission:
+            break      // handled above (`keyboardScene`)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)
         case .buttons, .buttonsSheet, .buttonsPaneHidden:
@@ -460,6 +478,7 @@ enum MaterialSnapshot {
         NSApp.setActivationPolicy(.prohibited)
         MaterialFonts.register(from: fontFile)
         VendorArt.useRepositoryArt()      // the real device artwork from Resources/VendorArt (a debug build has no bundle)
+        KeyboardPagesDemo.reuse = true    // each pretend keyboard is made once for all the looks
         do { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) } catch {
             print("cannot make \(folder.path): \(error.localizedDescription)")
             return 1
@@ -469,12 +488,12 @@ enum MaterialSnapshot {
         for screen in screens {
             for width in shellWidths {
                 // Home's demo screens are drawn the whole page tall, so every section is seen (the window opens 800 tall; the page scrolls).
-                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus || screen.presentingScene?.isSheet == true, width != 640 { continue }       // drawn at their own size
+                if screen == .mouseSetup || screen == .sharedEditors || screen == .haptics || screen == .listFocus || screen.isStandIn, width != 640 { continue }       // drawn at their own size
                 let tall: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings ? 1900 : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
                     : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
-                let h = systemHeight(screen, width: width) ?? tall
+                let h = systemHeight(screen, width: width) ?? screen.keyboardScene.map { KeyboardPagesDemo.height($0, width: width) } ?? tall
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]
                 if width == 640 || width == 1280 { variants.append(Variant(dark: false, contrast: .high, width: width, height: h)) }
                 // Home is the showpiece: also the Soft palette, light and dark, and Increase Contrast in dark.
@@ -489,7 +508,8 @@ enum MaterialSnapshot {
                         : screen == .sharedEditors ? Variant(dark: variant.dark, contrast: variant.contrast, width: 420, height: 560)
                         : screen == .haptics ? Variant(dark: variant.dark, contrast: variant.contrast, width: 520, height: 1000)
                         : screen == .listFocus ? Variant(dark: variant.dark, contrast: variant.contrast, width: 340, height: 340)
-                        : screen.presentingScene?.isSheet == true ? PresentingPagesDemo.sheetVariant(screen.presentingScene!, dark: variant.dark, contrast: variant.contrast) : variant
+                        : screen.presentingScene?.isSheet == true ? PresentingPagesDemo.sheetVariant(screen.presentingScene!, dark: variant.dark, contrast: variant.contrast)
+                        : screen.keyboardScene?.isSheet == true ? KeyboardPagesDemo.sheetVariant(screen.keyboardScene!, dark: variant.dark, contrast: variant.contrast) : variant
                     if write(shellView(screen, width: width), variant: w, scrollBy: scroll, to: url) { print(url.path) } else { failures += 1 }
                     HomeDemo.pictures = nil
                 }

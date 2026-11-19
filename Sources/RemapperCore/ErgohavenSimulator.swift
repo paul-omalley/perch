@@ -22,6 +22,10 @@ public final class ErgohavenSimulator {
     /// Every request that would change the keyboard, in the order they came (a test reads this to see what was sent).
     public private(set) var writes: [[UInt8]] = []
     private var unlockPolls = 0
+    /// How many polls an unlock takes (the person holding the keys): 2, or more to keep it under way for a check.
+    public var unlockPollsNeeded = 2
+    /// Every request, in order (writes and reads), for a check that counts what a page sent.
+    public private(set) var requests: [[UInt8]] = []
 
     // What the keyboard pages ask beyond keys (Task 15a), so the demo keyboard can be photographed and checked on every page. Empty by default: a keyboard
     // with no macro memory, no QMK settings, no menu values and no key down, as before.
@@ -35,6 +39,10 @@ public final class ErgohavenSimulator {
     public var menuValues: [[UInt8]: [UInt8]] = [:]
     /// The switches held down now (VIA's switch matrix state).
     public var pressed: Set<MatrixKey> = []
+    /// The VIA protocol it answers with (9, as the Velvet's firmware; a current QMK keyboard says 12).
+    public var protocolVersion: UInt16 = 9
+    /// Whether it takes Keychron's setting changes (debounce, snap click and its save, power saving), answering each as accepted. Off: silent, as before.
+    public var acceptsKeychronSettings = false
     /// The layout options value (VIA keyboard value 2).
     public var layoutOptions: UInt32 = 0
 
@@ -57,6 +65,7 @@ public final class ErgohavenSimulator {
     /// The answer to one 32-byte request, or nil where a real keyboard would stay silent.
     public func respond(_ request: [UInt8]) -> [UInt8]? {
         guard let first = request.first else { return nil }
+        requests.append(request)
         if isWrite(request) {
             // A locked Vial keyboard refuses changes (the unlock and lock themselves excepted).
             if locked && Vial.changesConfiguration(request) { return nil }
@@ -64,7 +73,7 @@ public final class ErgohavenSimulator {
         }
         if first == Vial.prefix { return vial(request) }
         switch first {
-        case VIA.Command.protocolVersion: return reply([0x01, 0x00, 0x09])
+        case VIA.Command.protocolVersion: return reply([0x01, UInt8(protocolVersion >> 8), UInt8(protocolVersion & 0xFF)])
         case VIA.Command.layerCount: return reply([0x11, UInt8(layers)])
         case VIA.Command.getKeyboardValue:
             let id = request.count > 1 ? request[1] : 0
@@ -101,6 +110,8 @@ public final class ErgohavenSimulator {
             menuValues[[request[1], request[2]]] = Array(request[3..<min(request.count, 7)])
             return reply(request)
         case VIA.Command.customSave: return reply(request)
+        case 0xA7 where acceptsKeychronSettings && request.count > 1 && [0x06, 0x09, 0x0A, 0x0C].contains(request[1]):
+            return reply([0xA7, request[1], 0])
         case VIA.Command.getBuffer:
             guard request.count >= 4 else { return nil }
             let offset = Int(request[1]) << 8 | Int(request[2]), size = Int(request[3])
@@ -127,10 +138,10 @@ public final class ErgohavenSimulator {
         guard request.count >= 2 else { return nil }
         switch request[1] {
         case Vial.Command.unlockStatus: return reply([locked ? 0 : 1, 0, 1, 3, 1, 4, 0xFF, 0xFF])
-        case Vial.Command.unlockStart: unlockPolls = 2; return reply([0, 1, 50])
+        case Vial.Command.unlockStart: unlockPolls = unlockPollsNeeded; return reply([0, 1, 50])
         case Vial.Command.unlockPoll:
             if unlockPolls > 0 { unlockPolls -= 1; if unlockPolls == 0 { locked = false } }
-            return reply([locked ? 0 : 1, locked ? 1 : 0, UInt8(max(0, unlockPolls) * 20)])
+            return reply([locked ? 0 : 1, locked ? 1 : 0, UInt8(min(max(0, unlockPolls) * 20, 255))])
         case Vial.Command.lock: locked = true; return reply([0, 0])
         case 0x09:
             // The settings query: the ids above the one asked, then 0xFFFF.

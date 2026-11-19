@@ -94,7 +94,7 @@ private struct SettingRow: View {
 
 /// A number: the headline, its typeable value and a stepper on one line, and (when the range is short enough to slide) the slider under them. It is sent
 /// once: when the slider is let go, the stepper is used, a typed number is entered, or the arrow keys or VoiceOver move the slider a step.
-private struct IntegerSettingRow: View {
+struct IntegerSettingRow: View {
     let title: String
     let range: ClosedRange<Int>
     let stored: Int?
@@ -105,8 +105,19 @@ private struct IntegerSettingRow: View {
     @State private var editing = false
     /// The last value sent, so one change is sent once (a typed number also moves the slider); cleared when the keyboard's own value comes back.
     @State private var lastSent: Int?
+    /// What is in the number field (a long range): kept exactly as typed until Return or leaving the field, then read, clamped and sent.
+    @State private var typed = ""
+    @State private var typing = false
 
     private var slides: Bool { range.count <= 300 }
+
+    /// Return, or focus leaving the field: the typed number, clamped to the range, is sent and shown. Nothing typed puts back the value there was.
+    private func commitTyped() {
+        guard let n = Int(typed.filter(\.isNumber)) else { typed = "\(Int(draft.rounded()))"; return }
+        let value = min(max(n, range.lowerBound), range.upperBound)
+        draft = Double(value); typed = "\(value)"
+        send(value)
+    }
 
     private func send(_ value: Int) {
         guard value != lastSent else { return }
@@ -123,31 +134,33 @@ private struct IntegerSettingRow: View {
                     // Typing a number is the same as letting go of the slider: it is sent once.
                     TypeableValue(title: title, value: draft, range: Double(range.lowerBound)...Double(range.upperBound), step: 1, format: "%.0f", width: TypeableValue.fixedWidth) {
                         draft = $0
-                        send(Int($0))
+                        send(Int($0.rounded()))
                     }
                 } else {
-                    MaterialTextField(text: Binding(get: { "\(Int(draft))" },
-                                                    set: { if let n = Int($0.filter(\.isNumber)) { draft = Double(min(max(n, range.lowerBound), range.upperBound)) } }),
-                                      label: title)
+                    MaterialTextField(text: $typed, label: title)
+                        .onFocusChange { now in typing = now; if !now { commitTyped() } }
                         .frame(width: 120)
-                        .onSubmit { send(Int(draft)) }
+                        .onSubmit { commitTyped() }
                 }
                 // A long range has no slider: its steps are the minus and plus (a short one's are the slider's arrow keys).
                 if !slides {
-                    KeyboardNumberSteps(label: title, value: Int(draft), range: range, step: max(1, range.count / 200)) { draft = Double($0); send($0) }
+                    KeyboardNumberSteps(label: title, value: Int(draft.rounded()), range: range, step: max(1, range.count / 200)) { draft = Double($0); send($0) }
                 }
             }
             if slides {
                 MaterialSlider(value: $draft, in: Double(range.lowerBound)...Double(range.upperBound), step: 1, label: title, valueLabel: { String(format: "%.0f", $0) })
-                    .onEditingChanged { now in editing = now; if !now { send(Int(draft)) } }
+                    .onEditingChanged { now in editing = now; if !now { send(Int(draft.rounded())) } }
             }
             if let reason { MaterialRowNote(text: reason) }
         }
         .disabled(!enabled)
-        .onAppear { if let stored { draft = Double(stored) } }
+        .onAppear { if let stored { draft = Double(stored) }; typed = "\(Int(draft.rounded()))" }
         .onChange(of: stored) { _, new in lastSent = nil; if let new, !editing { draft = Double(new) } }
         // A step from the keyboard or VoiceOver (not a drag, which is sent once when let go) is sent as it is made, unless it is the stored value coming back.
-        .onChange(of: draft) { _, new in if !editing, slides, Int(new) != stored { send(Int(new)) } }
+        .onChange(of: draft) { _, new in
+            if !typing { typed = "\(Int(new.rounded()))" }
+            if !editing, slides, Int(new.rounded()) != stored { send(Int(new.rounded())) }
+        }
     }
 }
 
@@ -417,7 +430,7 @@ private struct DynamicEntryEditor: View {
                             Text("Tapping term").font(interfaceFont.materialFont(.bodyLarge)).frame(width: 190, alignment: .leading).accessibilityHidden(true)
                             Text(draft.term == 0 ? "the keyboard's default" : "\(draft.term) ms").font(interfaceFont.materialFont(.bodyLarge)).monospacedDigit()
                                 .frame(minWidth: 150, alignment: .leading)
-                            KeyboardNumberSteps(label: "Tapping term", value: draft.term, range: 0...5000, step: 10) { draft.term = $0 }
+                            KeyboardNumberSteps(label: "Tapping term", value: draft.term, range: 0...5000, step: 10, largeStep: 100) { draft.term = $0 }
                             Spacer()
                         }
                     }

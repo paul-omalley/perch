@@ -11,16 +11,10 @@ struct KeyboardMenusPage: View {
     @ObservedObject private var service = KeyboardService.shared
 
     var body: some View {
-        if let board = service.board(for: kind) {
+        if let board = KeyboardPictures.board(for: kind, service) {
             BoardMenus(board: board, kind: kind)
         } else {
-            Form {
-                Section {
-                    Label("The keyboard isn't connected over USB. Plug it in by cable and its lighting and settings appear here.", systemImage: "cable.connector")
-                        .foregroundStyle(.perchSecondary)
-                } header: { Text(kind.title) }
-            }
-            .formStyle(.grouped)
+            KeyboardStatusPage.unplugged("its lighting and settings")
         }
     }
 }
@@ -35,7 +29,7 @@ private struct PendingFirmwareAction: Identifiable {
 private struct BoardMenus: View {
     @ObservedObject var board: KeyboardBoard
     let kind: DeviceKind
-    @State private var top = Int(ProcessInfo.processInfo.environment["PERCH_MENU_TAB"] ?? "") ?? 0      // the variable is for screenshots
+    @State private var top = KeyboardPictures.menuTab ?? Int(ProcessInfo.processInfo.environment["PERCH_MENU_TAB"] ?? "") ?? 0      // the variable is for screenshots
     @State private var pending: PendingFirmwareAction?
     @State private var notice: String?
 
@@ -44,31 +38,26 @@ private struct BoardMenus: View {
     private var tabs: [String] { menus.map(\.label) + (board.keychron?.hasSettings == true ? ["Keychron"] : []) }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Text("Lighting & Settings").perchFont(.title2, .bold)
-                Spacer()
-                if board.menusLoading { ProgressView().controlSize(.small) }
-            }
-            .padding(.horizontal, 28).padding(.top, 22).padding(.bottom, 8)
+        MaterialSettingsPage {
+            if board.menusLoading { MaterialLinearProgress(value: nil, label: "Reading the settings").frame(maxWidth: 200) }
+            // What a firmware action did: the words stay until the page is left.
+            if let notice { SystemStatusCard(tone: .info, symbol: "info.circle", title: notice) }
             if tabs.count > 1 {
-                Picker("Menu", selection: $top) {
-                    ForEach(Array(tabs.enumerated()), id: \.offset) { Text($1).tag($0) }
+                MaterialSettingsSection(nil) {
+                    MaterialChoiceItem(title: "Menu", choices: tabs.enumerated().map { ($0.offset, $0.element) }, selection: $top)
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(maxWidth: 360)
-                .padding(.horizontal, 28).padding(.bottom, 6)
             }
-            Form {
-                if menus.indices.contains(top) {
-                    ForEach(sections(of: menus[top]), id: \.id) { group in
-                        if VIAMenuCondition.isShown(group.showIf, values: board.menuValues) { GroupSection(board: board, group: group, ask: ask) }
-                    }
-                } else if top == menus.count {
-                    KeychronSections(board: board)
+            if menus.indices.contains(top) {
+                ForEach(sections(of: menus[top]), id: \.id) { group in
+                    if VIAMenuCondition.isShown(group.showIf, values: board.menuValues) { GroupSection(board: board, group: group, ask: ask) }
                 }
-                if let notice { Section { Label(notice, systemImage: "info.circle").foregroundStyle(.perchSecondary) } }
+            } else if top == menus.count {
+                KeychronSections(board: board)
             }
-            .formStyle(.grouped)
+            if menus.isEmpty && board.keychron?.hasSettings != true {
+                SystemStatusCard(tone: .quiet, symbol: "lightbulb", title: "No lighting or settings",
+                                 message: "This keyboard's definition has no menus of its own, so there is nothing to set here.")
+            }
         }
         .onDisappear { board.flushMenuSaves() }
         .materialNativeDialog(item: $pending) { request in
@@ -138,23 +127,20 @@ private struct GroupSection: View {
     private var isFirmware: Bool { controls.contains { KeyboardBoard.firmwareAction($0) != nil } }
 
     var body: some View {
-        Section {
+        MaterialSettingsSection(group.label) {
             ForEach(controls, id: \.id) { control in
                 if VIAMenuCondition.isShown(control.showIf, values: board.menuValues) {
                     if let action = KeyboardBoard.firmwareAction(control) {
-                        HStack {
-                            Text(control.label)
-                            Spacer()
-                            Button(buttonTitle(action), role: action == .clearSettings ? .destructive : nil) { ask(control, action) }
+                        // Each asks first (the dialog on the page). Erase is the error role.
+                        MaterialButtonItem(headline: control.label) {
+                            MaterialButton(title: buttonTitle(action), style: action == .clearSettings ? .outlined : .tonal, size: .small,
+                                           isDestructive: action == .clearSettings) { ask(control, action) }
                         }
                     } else {
-                        ControlRow(board: board, control: control)
+                        ControlRow(board: board, control: control, section: group.label)
                     }
                 }
             }
-        } header: {
-            Text(group.label)
-        } footer: {
             if isFirmware { FirmwareNote(board: board) }
         }
     }
@@ -171,14 +157,18 @@ private struct GroupSection: View {
 private struct FirmwareNote: View {
     @ObservedObject var board: KeyboardBoard
 
+    private static let aliceGuide = URL(string: "https://qwertykeys.notion.site/QK-Alice-Duo-Firmware-Upgrade-Guide-1ce3d0900942803fbdafd654f5b3aca0")!
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text("Keyboard protocol: VIA \(board.protocolVersion). Perch doesn't flash firmware files itself: use the maker's own updater for that. \"Update Mode\" is how a keyboard is prepared for it.")
+        MaterialListBlock(spacing: 6) {
+            MaterialRowNote(text: "Keyboard protocol: VIA \(board.protocolVersion). Perch doesn't flash firmware files itself: use the maker's own updater for that. \"Update Mode\" is how a keyboard is prepared for it.")
             if board.vendorID == 0x4F57 {
-                Link("QwertyKeys' firmware guide for the QK Alice Duo", destination: URL(string: "https://qwertykeys.notion.site/QK-Alice-Duo-Firmware-Upgrade-Guide-1ce3d0900942803fbdafd654f5b3aca0")!)
+                MaterialButton(title: "QwertyKeys' firmware guide for the QK Alice Duo", systemImage: "arrow.up.right", style: .text, size: .small) {
+                    KeyboardPictures.perform("menus.guide") { Self.aliceGuide.openInBrowser() }
+                }
+                .fixedSize()
             }
         }
-        .perchFont(.caption).foregroundStyle(.perchSecondary)
     }
 }
 
@@ -190,19 +180,15 @@ private struct KeychronSections: View {
 
     var body: some View {
         if let k = board.keychron {
-            Section {
-                LabeledContent("Firmware") { Text(k.firmware ?? "unknown").foregroundStyle(.perchSecondary) }
-                LabeledContent("Connections") {
-                    Text(["USB", k.features.contains(.bluetooth) ? "Bluetooth" : nil, k.features.contains(.receiver24G) ? "2.4 GHz receiver" : nil]
-                        .compactMap { $0 }.joined(separator: ", ")).foregroundStyle(.perchSecondary)
-                }
-            } header: { Text("Keychron") } footer: {
-                Text("These settings are stored in the keyboard. The defaults named below are Keychron's, from their published firmware.")
+            MaterialSettingsSection("Keychron", footer: "These settings are stored in the keyboard. The defaults named below are Keychron's, from their published firmware.") {
+                MaterialValueItem(title: "Firmware", value: k.firmware ?? "unknown")
+                MaterialValueItem(title: "Connections", value: ["USB", k.features.contains(.bluetooth) ? "Bluetooth" : nil, k.features.contains(.receiver24G) ? "2.4 GHz receiver" : nil]
+                    .compactMap { $0 }.joined(separator: ", "))
             }
             if let debounce = k.debounce { DebounceSection(board: board, debounce: debounce) }
             if !k.snapClicks.isEmpty { SnapClickSection(board: board, pairs: k.snapClicks) }
             if let power = k.lowPower { PowerSection(board: board, power: power) }
-            if let note = board.keychronNote { Section { Label(note, systemImage: "info.circle").foregroundStyle(.perchSecondary) } }
+            if let note = board.keychronNote { MaterialSettingsSection(nil) { MaterialNoteItem(text: note) } }
         }
     }
 }
@@ -211,31 +197,35 @@ private struct DebounceSection: View {
     @ObservedObject var board: KeyboardBoard
     let debounce: Keychron.Debounce
     @State private var milliseconds = 0.0
+    @State private var editing = false
+
+    /// Sent once: when the slider is let go, a number is typed, or the arrow keys or VoiceOver move it a step (not the keyboard's own value coming back).
+    private func send(_ ms: Int) {
+        guard ms != debounce.milliseconds else { return }
+        board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: ms))
+    }
 
     var body: some View {
-        Section {
-            Picker("Method", selection: Binding(get: { debounce.type }, set: { board.setDebounce(Keychron.Debounce(type: $0, milliseconds: debounce.milliseconds)) })) {
-                ForEach(Keychron.DebounceType.allCases, id: \.self) { Text($0.label).tag($0) }
-            }
-            LabeledContent("Time") {
-                HStack(spacing: 10) {
-                    Slider(value: $milliseconds, in: 0...50, step: 1) { editing in
-                        if !editing { board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: Int(milliseconds))) }
-                    }
-                    .frame(width: 180)
-                    .accessibilityLabel("Debounce time").accessibilityValue("\(Int(milliseconds)) milliseconds")
+        MaterialSettingsSection("Debounce", footer: "How long the keyboard waits for a switch to settle before it counts a press. Shorter is quicker, but a noisy switch can type twice. Keychron's default is Eager, per key, 20 ms. 0 turns debounce off.") {
+            MaterialMenuChoiceItem(title: "Method", choices: Keychron.DebounceType.allCases.map { ($0, $0.label) },
+                                   selection: Binding(get: { debounce.type }, set: { board.setDebounce(Keychron.Debounce(type: $0, milliseconds: debounce.milliseconds)) }))
+            MaterialListBlock(spacing: 4) {
+                HStack(spacing: 8) {
+                    Text("Time")
+                    Spacer()
                     // A typed number counts as letting go of the slider: it is sent to the keyboard once.
                     TypeableValue(title: "Debounce time", value: milliseconds, range: 0...50, step: 1, format: "%.0f ms", width: TypeableValue.fixedWidth) {
                         milliseconds = $0
-                        board.setDebounce(Keychron.Debounce(type: debounce.type, milliseconds: Int($0)))
+                        send(Int($0.rounded()))
                     }
                 }
+                MaterialSlider(value: $milliseconds, in: 0...50, step: 1, label: "Debounce time", valueLabel: { "\(Int($0)) milliseconds" })
+                    .onEditingChanged { now in editing = now; if !now { send(Int(milliseconds.rounded())) } }
             }
-        } header: { Text("Debounce") } footer: {
-            Text("How long the keyboard waits for a switch to settle before it counts a press. Shorter is quicker, but a noisy switch can type twice. Keychron's default is Eager, per key, 20 ms. 0 turns debounce off.")
         }
         .onAppear { milliseconds = Double(debounce.milliseconds) }
-        .onChange(of: debounce.milliseconds) { _, new in milliseconds = Double(new) }
+        .onChange(of: debounce.milliseconds) { _, new in if !editing { milliseconds = Double(new) } }
+        .onChange(of: milliseconds) { _, new in if !editing { send(Int(new.rounded())) } }
     }
 }
 
@@ -244,47 +234,55 @@ private struct SnapClickSection: View {
     let pairs: [Keychron.SnapClick]
 
     var body: some View {
-        Section {
+        MaterialSettingsSection("Snap click", footer: """
+            Two keys that should never be held together, such as left and right in a game. When both are held, the keyboard sends only one. Regular: the key pressed last, and letting it go does not bring the other back. Last input: the key pressed last, and letting it go brings the other back. First or Second key: always that key. Neutral: neither, until one is let go. All pairs start off.
+            """) {
             ForEach(pairs.indices, id: \.self) { i in
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Pair \(i + 1)").foregroundStyle(.perchSecondary)
-                    HStack {
-                        Picker("", selection: Binding(get: { pairs[i].type }, set: { var p = pairs[i]; p.type = $0; board.setSnapClick(index: i, p) })) {
-                            ForEach(Keychron.SnapClickType.allCases, id: \.self) { Text($0.label).tag($0) }
-                        }
-                        .labelsHidden().frame(width: 190)
-                        BasicKeyMenu(board: board, code: pairs[i].first) { var p = pairs[i]; p.first = $0; board.setSnapClick(index: i, p) }
-                        Text("and")
-                        BasicKeyMenu(board: board, code: pairs[i].second) { var p = pairs[i]; p.second = $0; board.setSnapClick(index: i, p) }
+                MaterialListBlock(spacing: 8) {
+                    Text("Pair \(i + 1)").accessibilityHidden(true)
+                    ChipFlow(spacing: 10, lineSpacing: 8) {
+                        MaterialMenu(label: "Pair \(i + 1), what is sent", items: Keychron.SnapClickType.allCases.map { MaterialMenuItem(id: $0, title: $0.label) },
+                                     selection: Binding(get: { pairs[i].type }, set: { var p = pairs[i]; p.type = $0; board.setSnapClick(index: i, p) }))
+                        BasicKeyMenu(board: board, code: pairs[i].first, name: "Pair \(i + 1), first key") { var p = pairs[i]; p.first = $0; board.setSnapClick(index: i, p) }
+                        Text("and").accessibilityHidden(true).frame(height: 40)
+                        BasicKeyMenu(board: board, code: pairs[i].second, name: "Pair \(i + 1), second key") { var p = pairs[i]; p.second = $0; board.setSnapClick(index: i, p) }
                     }
                 }
             }
-        } header: { Text("Snap click") } footer: {
-            Text("Two keys that should never be held together, such as left and right in a game. When both are held, the keyboard sends only one. Regular: the key pressed last, and letting it go does not bring the other back. Last input: the key pressed last, and letting it go brings the other back. First or Second key: always that key. Neutral: neither, until one is let go. All pairs start off.")
         }
     }
 }
 
-/// A menu of the ordinary keys (not layers, macros or lighting), for the settings that take a plain key.
+
+/// A menu of the ordinary keys (not layers, macros or lighting), for the settings that take a plain key: the system's menu of key groups behind a tonal
+/// button that shows the key.
 private struct BasicKeyMenu: View {
     @ObservedObject var board: KeyboardBoard
     let code: UInt8
+    /// What the key is for ("Pair 1, first key"), said before the key.
+    let name: String
     let choose: (UInt8) -> Void
 
     var body: some View {
         let groups = QMKKeycode.groups(layers: 0, macros: 0, custom: [])
             .map { QMKKeycode.Group(title: $0.title, items: $0.items.filter { $0.code > 1 && $0.code <= 0xFF }) }
             .filter { !$0.items.isEmpty }
-        Menu(code == 0 ? "Choose a key" : QMKKeycode.label(UInt16(code)).main) {
-            ForEach(groups, id: \.title) { group in
-                Menu(group.title) {
-                    ForEach(group.items, id: \.code) { item in
-                        Button("\(item.label)  \(item.detail)") { choose(UInt8(item.code)) }
-                    }
-                }
-            }
-        }
-        .menuStyle(.borderlessButton).fixedSize()
+        KeycodeMenuButton(title: code == 0 ? "Choose a key" : QMKKeycode.label(UInt16(code)).main, name: name, groups: groups) { choose(UInt8($0)) }
+    }
+}
+
+/// A tonal button that shows a key and opens the system's menu of keys, a submenu for each group (`MaterialActionMenuButton`): one Tab stop, Space or
+/// Return opens it, the arrows work in it. Named "<what it is for>, <the key>".
+struct KeycodeMenuButton: View {
+    let title: String
+    let name: String
+    let groups: [QMKKeycode.Group]
+    let choose: (UInt16) -> Void
+
+    var body: some View {
+        MaterialActionMenuButton(look: .tonal(title: title, systemImage: nil), label: "\(name), \(title)",
+                                 entries: { groups.map { g in .submenu(title: g.title, entries: g.items.map { .item(id: "\($0.code)", title: "\($0.label)  \($0.detail)") }) } },
+                                 choose: { id in if let code = UInt16(id) { choose(code) } })
     }
 }
 
@@ -304,21 +302,17 @@ private struct PowerSection: View {
     private func picker(_ title: String, current: Int, choices: [Int], set: @escaping (Int) -> Void) -> some View {
         // A value the list does not name is still shown, so it is not silently changed.
         let all = choices.contains(current) ? choices : (choices + [current]).sorted()
-        return Picker(title, selection: Binding(get: { current }, set: set)) {
-            ForEach(all, id: \.self) { Text(Self.text($0)).tag($0) }
-        }
+        return MaterialMenuChoiceItem(title: title, choices: all.map { ($0, Self.text($0)) }, selection: Binding(get: { current }, set: set))
     }
 
     var body: some View {
-        Section {
+        MaterialSettingsSection("Wireless power saving", footer: "How long the keyboard sits idle over Bluetooth or the 2.4 GHz receiver before it dims and then sleeps. Keychron's defaults are 10 minutes for the backlight and 2 hours for sleep.") {
             picker("Turn the backlight off after", current: power.backlightSeconds, choices: Self.backlightChoices) {
                 board.setLowPower(Keychron.LowPower(backlightSeconds: $0, sleepSeconds: power.sleepSeconds))
             }
             picker("Go to sleep after", current: power.sleepSeconds, choices: Self.sleepChoices) {
                 board.setLowPower(Keychron.LowPower(backlightSeconds: power.backlightSeconds, sleepSeconds: $0))
             }
-        } header: { Text("Wireless power saving") } footer: {
-            Text("How long the keyboard sits idle over Bluetooth or the 2.4 GHz receiver before it dims and then sleeps. Keychron's defaults are 10 minutes for the backlight and 2 hours for sleep.")
         }
     }
 }
@@ -328,40 +322,44 @@ private struct PowerSection: View {
 private struct ControlRow: View {
     @ObservedObject var board: KeyboardBoard
     let control: VIAMenu
+    /// The section it is in: a definition can give two controls one label ("Effect" for the underglow and for the pod), so VoiceOver hears
+    /// "Underglow, Effect"; the words shown are the label alone, and the name always holds them.
+    let section: String
 
     private var name: String { control.address?.name ?? "" }
     private var known: Int? { board.menuValues[name] }
+    private var spoken: String { section.isEmpty ? control.label : "\(section), \(control.label)" }
 
     var body: some View {
         switch control.kind {
         case .range(let low, let high):
-            LabeledContent(control.label) {
-                HStack(spacing: 10) {
-                    Slider(value: Binding(get: { Double(known ?? low) }, set: { board.setMenuValue(control, Int($0.rounded())) }),
-                           in: Double(low)...Double(high))
-                        .frame(width: 180)
-                        .accessibilityLabel(control.label).accessibilityValue("\(known ?? low)")
-                    // A typed number is sent to the keyboard once, like one step of the slider.
-                    TypeableValue(title: control.label, value: Double(known ?? low), range: Double(low)...Double(high), step: 1, format: "%.0f", width: TypeableValue.fixedWidth) {
-                        board.setMenuValue(control, Int($0.rounded()))
-                    }
+            // Each step of the slider, and a typed number, is sent to the keyboard (its saves are put together, see `flushMenuSaves`).
+            let value = Binding<Double>(get: { Double(known ?? low) }, set: { board.setMenuValue(control, Int($0.rounded())) })
+            MaterialListBlock(spacing: 4) {
+                HStack(spacing: 8) {
+                    Text(control.label).accessibilityHidden(true)
+                    Spacer()
+                    TypeableValue(title: spoken, value: value.wrappedValue, range: Double(low)...Double(high), step: 1, format: "%.0f") { value.wrappedValue = $0 }
                 }
+                MaterialSlider(value: value, in: Double(low)...Double(high), step: high - low > 100 ? nil : 1, label: spoken, valueLabel: { String(format: "%.0f", $0) })
             }
         case .toggle:
-            Toggle(control.label, isOn: Binding(get: { (known ?? 0) != 0 }, set: { board.setMenuValue(control, $0 ? 1 : 0) }))
+            MaterialListItem(headline: control.label, trailing: {
+                MaterialSwitch(isOn: Binding(get: { (known ?? 0) != 0 }, set: { board.setMenuValue(control, $0 ? 1 : 0) }), label: spoken)
+            })
         case .dropdown(let choices):
             // A value the definition's list does not name is still shown, so it is not silently changed.
             let current = known ?? choices.first?.value ?? 0
             let shown = choices.contains { $0.value == current } ? choices : choices + [.init(label: "Current setting (\(current))", value: current)]
-            Picker(control.label, selection: Binding(get: { current }, set: { board.setMenuValue(control, $0) })) {
-                ForEach(shown, id: \.value) { Text($0.label).tag($0.value) }
-            }
+            MaterialListItem(headline: control.label, trailing: {
+                MaterialMenu(label: spoken, items: shown.map { MaterialMenuItem(id: $0.value, title: $0.label) }, selection: Binding(get: { current }, set: { board.setMenuValue(control, $0) }))
+            })
         case .color:
-            LabeledContent(control.label) {
-                ColorPicker("", selection: colourBinding).labelsHidden()
-            }
+            MaterialListItem(headline: control.label, trailing: {
+                ColorPicker(spoken, selection: colourBinding, supportsOpacity: false).labelsHidden()
+            })
         case .keycode:
-            LabeledContent(control.label) { keyMenu }
+            MaterialListItem(headline: control.label, trailing: { keyMenu })
         case .group, .unsupported:
             EmptyView()
         }
@@ -385,15 +383,8 @@ private struct ControlRow: View {
     private var keyMenu: some View {
         let groups = QMKKeycode.groups(layers: board.keymap?.layers ?? 4, macros: board.macroCount,
                                        custom: (board.definition.customKeycodes ?? []).map { ($0.name, $0.shortName, $0.title) })
-        return Menu(QMKKeycode.label(UInt16(known ?? 0), custom: board.customNames).main) {
-            ForEach(groups, id: \.title) { group in
-                Menu(group.title) {
-                    ForEach(group.items, id: \.code) { item in
-                        Button("\(item.label)  \(item.detail)") { board.setMenuValue(control, Int(item.code)) }
-                    }
-                }
-            }
+        return KeycodeMenuButton(title: QMKKeycode.label(UInt16(known ?? 0), custom: board.customNames).main, name: spoken, groups: groups) {
+            board.setMenuValue(control, Int($0))
         }
-        .menuStyle(.borderlessButton).fixedSize()
     }
 }

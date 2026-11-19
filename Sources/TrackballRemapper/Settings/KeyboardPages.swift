@@ -102,7 +102,7 @@ private struct KeyCap: View {
             if let tint { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(tint.opacity(0.7)) }
             if highlighted { RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous).fill(Color.orange.opacity(0.55)) }
             RoundedRectangle(cornerRadius: unit * 0.14, style: .continuous)
-                .strokeBorder(highlighted ? Color.orange : (selected ? Color.material(PerchRoles.accent) : Color.primary.opacity(0.18)), lineWidth: highlighted ? 3 : (selected ? 2.5 : 0.8))
+                .strokeBorder(highlighted ? Color.orange : (selected ? Color.material(KeyboardPagesMetrics.selectedKeyRing) : Color.primary.opacity(0.18)), lineWidth: highlighted ? 3 : (selected ? 2.5 : 0.8))
             VStack(spacing: 0) {
                 Text(label?.main ?? "").font(.system(size: max(7, unit * 0.30), weight: .medium)).lineLimit(1).minimumScaleFactor(0.5)
                 if let sub = label?.sub, !sub.isEmpty {

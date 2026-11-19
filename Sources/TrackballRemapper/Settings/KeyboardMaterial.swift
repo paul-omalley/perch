@@ -79,7 +79,7 @@ extension KeyboardStatusPage {
     /// The page a keyboard's page shows while it is not on a USB cable. `what` is what would appear ("its macros", "its lighting and settings").
     static func unplugged(_ what: String, extra: String = "") -> KeyboardStatusPage {
         KeyboardStatusPage(title: "Not connected by cable",
-                           message: "The keyboard isn't connected over USB. Plug it in by cable\(extra) and \(what) appear\(what.hasSuffix("s") && !what.hasPrefix("its ") ? "" : "") here.")
+                           message: "The keyboard isn't connected over USB. Plug it in by cable\(extra) and \(what) appear here.")
     }
 }
 
@@ -167,14 +167,24 @@ struct KeyboardNumberSteps: View {
     let value: Int
     let range: ClosedRange<Int>
     var step = 1
+    /// A bigger step on two more buttons, for a long range ("Increase Tapping term by 100").
+    var largeStep: Int?
     let set: (Int) -> Void
 
     var body: some View {
         HStack(spacing: 2) {
+            if let largeStep {
+                MaterialIconButton(systemImage: "chevron.left.2", label: "Decrease \(label) by \(largeStep)", style: .tonal, size: .small) { set(max(range.lowerBound, value - largeStep)) }
+                    .disabled(value <= range.lowerBound)
+            }
             MaterialIconButton(systemImage: "minus", label: "Decrease \(label)", style: .tonal, size: .small) { set(max(range.lowerBound, value - step)) }
                 .disabled(value <= range.lowerBound)
             MaterialIconButton(systemImage: "plus", label: "Increase \(label)", style: .tonal, size: .small) { set(min(range.upperBound, value + step)) }
                 .disabled(value >= range.upperBound)
+            if let largeStep {
+                MaterialIconButton(systemImage: "chevron.right.2", label: "Increase \(label) by \(largeStep)", style: .tonal, size: .small) { set(min(range.upperBound, value + largeStep)) }
+                    .disabled(value >= range.upperBound)
+            }
         }
     }
 }

@@ -7,6 +7,31 @@ import Testing
 @Suite struct KeyboardSimulatorTests {
     private func answer(_ sim: ErgohavenSimulator, _ request: [UInt8]) throws -> [UInt8] { try #require(sim.respond(request)) }
 
+    @Test func theProtocolVersionIsTheOneSet() throws {
+        let sim = ErgohavenSimulator()
+        #expect(VIA.protocolVersion(from: try answer(sim, VIA.requestProtocolVersion())) == 9)        // as before
+        sim.protocolVersion = 12
+        #expect(VIA.protocolVersion(from: try answer(sim, VIA.requestProtocolVersion())) == 12)
+    }
+
+    @Test func anUnlockTakesAsManyPollsAsAskedAndEveryRequestIsLogged() throws {
+        let sim = ErgohavenSimulator(locked: true)
+        sim.unlockPollsNeeded = 3
+        _ = try answer(sim, Vial.startUnlock())
+        for _ in 0..<2 { _ = try answer(sim, Vial.requestUnlockPoll()); #expect(sim.locked) }
+        _ = try answer(sim, Vial.requestUnlockPoll())
+        #expect(!sim.locked)
+        #expect(sim.requests.count == 4 && sim.requests.first == Vial.startUnlock())
+    }
+
+    @Test func keychronSettingChangesAreAcceptedOnlyWhenAsked() throws {
+        let sim = ErgohavenSimulator()
+        let set = Keychron.setDebounce(type: 1, milliseconds: 22)
+        #expect(sim.respond(set) == nil)
+        sim.acceptsKeychronSettings = true
+        #expect(Keychron.accepted(try answer(sim, set), sub: Keychron.setDebounceSub))
+    }
+
     @Test func aKeyboardWithNoMacroMemorySaysSoAsBefore() throws {
         let sim = ErgohavenSimulator()
         #expect(VIA.macroCount(from: try answer(sim, VIA.requestMacroCount())) == 0)

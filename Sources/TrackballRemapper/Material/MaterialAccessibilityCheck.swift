@@ -416,6 +416,13 @@ enum MaterialAccessibilityCheck {
             return failures == 0 ? 0 : 1
         }
 
+        // PERCH_A11Y_ONLY=keyboard runs only the keyboard pages' block (Task 15a).
+        if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "keyboard" {
+            let failures = KeyboardAccessibilityCheck.run()
+            say(failures == 0 ? "ALL CHECKS PASSED" : "\(failures) CHECK(S) FAILED")
+            return failures == 0 ? 0 : 1
+        }
+
         // PERCH_A11Y_ONLY=presenting runs only the presenting, workspaces and audio pages' block (Task 14).
         if ProcessInfo.processInfo.environment["PERCH_A11Y_ONLY"] == "presenting" {
             let failures = PresentingAccessibilityCheck.run()
@@ -542,6 +549,7 @@ enum MaterialAccessibilityCheck {
         failures += PointerAccessibilityCheck.run()
         failures += SystemPagesAccessibilityCheck.run()
         failures += PresentingAccessibilityCheck.run()
+        failures += KeyboardAccessibilityCheck.run()
 
         window.contentView = nil
         window.close()

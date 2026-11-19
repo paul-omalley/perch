@@ -57,11 +57,6 @@ public enum KeyboardLayerChoice {
     public static func title(_ layer: Int, name: String?, live: Int?) -> String {
         "Layer \(layer)" + (name.map { " · \($0)" } ?? "") + (layer == live ? " ●" : "")
     }
-
-    /// The same for VoiceOver, which reads the dot as nothing.
-    public static func spoken(_ layer: Int, name: String?, live: Int?) -> String {
-        "Layer \(layer)" + (name.map { ", \($0)" } ?? "") + (layer == live ? ", in use now" : "")
-    }
 }
 
 /// A keyboard macro in a few words. Typed text is never shown in the list: it may be a password.
@@ -96,11 +91,10 @@ public enum KeyboardPagesMetrics {
     public static let canvasTier: MaterialListTier = .standard
     /// The ring round the chosen key: the accent, a mark held to 3 : 1 on the card.
     public static let selectedKeyRing: MaterialRole = PerchRoles.accent
-    /// A chosen macro slot, combo slot or snapshot row: the secondary container (the list's selected state).
+    /// A chosen macro slot or combo slot: the secondary container. The pages draw it through `MaterialListItem(isSelected:)`, whose selected state is this
+    /// pair; it is named here so the contrast tests cover it on these pages.
     public static let selectedRow: MaterialRole = .secondaryContainer
     public static let selectedRowText: MaterialRole = .onSecondaryContainer
-    /// The key tester's figures: the big number role on the low tier.
-    public static let statTier: MaterialListTier = .low
 }
 
 /// Every text pairing the keyboard pages draw, for the contrast tests.

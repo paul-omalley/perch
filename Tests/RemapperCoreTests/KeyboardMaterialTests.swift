@@ -32,11 +32,9 @@ import Testing
         #expect(KeyboardLayerChoice.rows(layers: 0) == [])
     }
 
-    @Test func aLayerNameMarksTheLiveOneInWordsAsWellAsTheDot() {
+    @Test func aLayerNameMarksTheLiveOneWithADot() {
         #expect(KeyboardLayerChoice.title(2, name: nil, live: nil) == "Layer 2")
         #expect(KeyboardLayerChoice.title(2, name: "Windows", live: 2) == "Layer 2 · Windows ●")
-        #expect(KeyboardLayerChoice.spoken(2, name: "Windows", live: 2) == "Layer 2, Windows, in use now")
-        #expect(KeyboardLayerChoice.spoken(1, name: nil, live: 2) == "Layer 1")
     }
 
     @Test func aMacroIsSummedUpWithoutShowingWhatItTypes() {
