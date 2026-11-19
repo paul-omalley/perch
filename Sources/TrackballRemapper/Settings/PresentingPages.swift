@@ -65,7 +65,7 @@ struct KeepAwakePage: View {
                 .searchAnchor("awake.schedules")
             }
 
-            MaterialSettingsSection("When it is turned on", footer: "It can also be turned on from the menu bar menu, and from any button (Tools > Turn Keep Awake on or off).") {
+            MaterialSettingsSection("When it is turned on", footer: "It can also be turned on from the menu bar panel's Keep Awake page, and from any button (Tools > Turn Keep Awake on or off).") {
                 MaterialPickItem(title: "Keep it on for",
                                  options: [(0, "Until turned off")] + KeepAwakeSettings.durationChoices.map { ($0, KeepAwakeSettings.title(minutes: $0)) },
                                  selection: Binding(get: { s.defaultMinutes ?? 0 }, set: { store.config.keepAwake.defaultMinutes = $0 == 0 ? nil : $0 }),

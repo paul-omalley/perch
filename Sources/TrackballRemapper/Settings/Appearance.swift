@@ -90,16 +90,6 @@ extension PaletteStyle {
     }
 }
 
-/// Vivid or Soft, as one button group (a single choice, one Tab stop, arrow keys between the two), on the saved choice. Choosing changes the
-/// whole window at once.
-struct PaletteStylePicker: View {
-    @ObservedObject private var store = PaletteStyleStore.shared
-
-    var body: some View {
-        PaletteStyleGroup(selected: Binding(get: { store.selected }, set: { store.selected = $0 }))
-    }
-}
-
 /// The two-choice group itself, on any binding, so it can be checked without touching the saved choice.
 struct PaletteStyleGroup: View {
     @Binding var selected: PaletteStyle
@@ -166,7 +156,7 @@ struct ColourSeedPicker: View {
             // Selected: a primary ring. The others: the outline-variant edge Material uses for a quiet border.
             .overlay(Circle().strokeBorder(.material(isSelected ? PerchRoles.accent : PerchRoles.quietEdge), lineWidth: isSelected ? 2 : 1).padding(-3))
             .padding(4)
-            Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(PerchRoles.primaryText) : Color.perchSecondary).lineLimit(1)
+            Text(seed.title).perchFont(.caption).foregroundStyle(isSelected ? Color.material(PerchRoles.primaryText) : Color.perchSecondary).lineLimit(2).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 76)
         .padding(.vertical, 4)

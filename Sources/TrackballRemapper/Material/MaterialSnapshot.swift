@@ -491,6 +491,10 @@ enum MaterialSnapshot {
     /// Draws the real shell (`shellView`) at every width in `shellWidths`, light and dark, and Increase Contrast at 640 and 1280, into `folder`, and prints
     /// each path. A screen ending in -scrolled has its page's scroll view moved 220 points down before it is drawn, so the top app bar is seen collapsed.
     /// Same rules as `run`: nothing starts, nothing is read or written outside `folder`.
+    /// `PERCH_SNAPSHOT_LARGEST_TEXT=1`: the shell and menu panel pictures are drawn only at the largest text size (accessibility 5, held to
+    /// `PerchTextStep.largestLaidOut`), in light, so what clips there can be seen. Off, the usual matrix.
+    static var largestTextOnly: Bool { ProcessInfo.processInfo.environment["PERCH_SNAPSHOT_LARGEST_TEXT"] == "1" }
+
     static func runShell(into folder: URL, fontFile: URL?, only: [String]) -> Int32 {
         Log.writesToFile = false
         InterfaceFontStore.forced = .system
@@ -522,6 +526,8 @@ enum MaterialSnapshot {
                     variants += [Variant(dark: false, width: width, height: h, style: .soft), Variant(dark: true, width: width, height: h, style: .soft)]
                 }
                 if screen.isHome, width == 1280 { variants.append(Variant(dark: true, contrast: .high, width: width, height: h)) }
+                // The largest text size only (light), for measuring what clips: PERCH_SNAPSHOT_LARGEST_TEXT=1 (Task 17; nothing in the app sets a size yet).
+                if largestTextOnly { variants = [Variant(dark: false, width: width, height: h, largestText: true)] }
                 for variant in variants {
                     let url = folder.appendingPathComponent("shell-\(screen.rawValue)-\(variant.suffix).png")
                     let scroll: CGFloat = screen == .keepAwakeScrolled ? 220 : 0

@@ -97,6 +97,7 @@ final class MenuPanelDemo {
                 looks.append(.init(dark: dark, contrast: .high, width: MenuPanelMetrics.width + 24, height: 0))
                 if ["top", "output-long-name", "keep-awake"].contains(screen.name) { looks.append(.init(dark: dark, width: MenuPanelMetrics.width + 24, height: 0, style: .soft)) }
             }
+            if MaterialSnapshot.largestTextOnly { looks = [.init(dark: false, width: MenuPanelMetrics.width + 24, height: 0, largestText: true)] }
             for look in looks {
                 let demo = MenuPanelDemo(screen.state)
                 for id in screen.path { demo.host.open(id) }

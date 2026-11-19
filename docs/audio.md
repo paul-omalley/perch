@@ -37,11 +37,11 @@ Nothing is stored at the defaults. The settings are `audio.enabled` (on), `audio
 
 ## The volume fallback
 
-Some devices (many HDMI and USB displays, for example) have a volume control but no mute switch. For those Perch saves the current volume, sets the volume to 0, and puts the saved volume back when you unmute. It only restores while the volume is still 0, so a volume you set yourself in the meantime is never overwritten. The Audio page says "Muting sets the volume to 0" under such a device, and the menu's Mute item has the same note as its tooltip.
+Some devices (many HDMI and USB displays, for example) have a volume control but no mute switch. For those Perch saves the current volume, sets the volume to 0, and puts the saved volume back when you unmute. It only restores while the volume is still 0, so a volume you set yourself in the meantime is never overwritten. The Audio page says "Muting sets the volume to 0" under such a device, and the panel's Mute row has the same note as its help text.
 
 ## The limits
 
-- **No mute control.** A device with neither a mute switch nor a volume control cannot be muted by anyone, so Perch does not pretend. Its Mute toggle on the Audio page is greyed out with "This device has no mute control", and the menu leaves out its Mute line. (If a device somehow already sits on the muted list, the toggle can still be switched off to clear it.)
+- **No mute control.** A device with neither a mute switch nor a volume control cannot be muted by anyone, so Perch does not pretend. Its Mute toggle on the Audio page is greyed out with "This device has no mute control", and the panel leaves out its Mute row. (If a device somehow already sits on the muted list, the toggle can still be switched off to clear it.)
 - **Multichannel devices.** Perch can only reach the left and right channels when a device has per-channel controls and nothing on its main element. On a device with more than two channels (some 5.1 or 7.1 USB and HDMI outputs) that would leave the other channels playing while the level read as muted, so such a device is shown as having no mute control instead. A device whose mute or volume sits on the main element silences every channel and is unaffected.
 - **Hidden devices.** A hidden device is left out of the Output and Input pages, even when it is the current default. So that nothing is invisible, the page then starts with a greyed line: **Now: <device> (hidden)**. To switch away from a hidden default, pick another listed device on the page, or unhide it on the Audio page first.
 - **A refused write.** If the system refuses a change, the toast and the Audio page say so ("Could not change <device>", with what to do). A mute that was refused stays on the list and is tried again when the device changes, as long as the master switch and **Keep muted devices muted** are on.
@@ -55,9 +55,9 @@ Nothing below has been run. Test with a spare output you do not mind silencing, 
 
 - [ ] **Switch output.** Open the menu bar panel, Output Device, click another device. The check moves, a toast says "Output: <name>", and System Settings, Sound agrees.
 - [ ] **Switch input.** The same, from Input Device.
-- [ ] **Persistent mute across an unplug.** Mute the MacBook speakers from the menu (or the Audio page). Plug in headphones and make them the output, then unplug them. macOS falls back to the speakers; confirm they are still muted.
+- [ ] **Persistent mute across an unplug.** Mute the MacBook speakers from the panel (or the Audio page). Plug in headphones and make them the output, then unplug them. macOS falls back to the speakers; confirm they are still muted.
 - [ ] **Re-mute after the system unmutes.** With the speakers muted by Perch, unmute them in System Settings, Sound (or with the keyboard mute key). Within a moment Perch mutes them again. Then turn **Keep muted devices muted** off and repeat: this time they stay unmuted.
-- [ ] **Unmute from Perch.** Untick the mute in the menu. The device is audible again, at the volume it had before.
+- [ ] **Unmute from Perch.** Turn the Mute row off in the panel. The device is audible again, at the volume it had before.
 - [ ] **Unmute while unplugged.** Mute a headset, unplug it, untick its mute on the Audio page (it is in Remembered), plug it back in. It is unmuted once, and stays so.
 - [ ] **Hide a device.** On the Audio page untick **Show in menu** for a device (Zoom's virtual device is a good one). It leaves both pages. Make it the current default in System Settings: the page shows "Now: <name> (hidden)".
 - [ ] **A device with no mute control.** Find one if you can (an HDMI or USB display speaker). If it has only a volume control, Muting sets the volume to 0 and the previous volume comes back on unmute. If it has neither, the toggle is greyed with "This device has no mute control".

@@ -7,12 +7,22 @@ import Testing
 /// what it called, at b602344), the fixture that shows it, the row it became and what that row must say. The same table is in docs/material.md.
 @Suite("Menu bar panel model")
 struct MenuPanelModelTests {
-    enum Fixture: CaseIterable { case full, alternate, empty
+    enum Fixture: CaseIterable { case full, alternate, empty, noOutputs, hiddenOutput
         var state: MenuPanelState {
             switch self {
             case .full: return .fixtureFull
             case .alternate: return .fixtureAlternate
             case .empty: return .fixtureEmpty
+            // Task 17 (review M1): the two Output Device lines no other fixture shows. Inputs listed and no output at all, then outputs listed with the
+            // default output hidden.
+            case .noOutputs:
+                var s = MenuPanelState.fixtureAlternate
+                s.audio = AudioMenuModel(outputs: [], inputs: MenuPanelState.fixtureFull.audio.inputs, hiddenDefaultOutput: nil, hiddenDefaultInput: nil)
+                return s
+            case .hiddenOutput:
+                var s = MenuPanelState.fixtureAlternate
+                s.audio = AudioMenuModel(outputs: MenuPanelState.fixtureFull.audio.outputs, inputs: [], hiddenDefaultOutput: "AirPods Max", hiddenDefaultInput: nil)
+                return s
             }
         }
     }
@@ -78,6 +88,8 @@ struct MenuPanelModelTests {
         OldItem(old: "Output Device", row: "audio.output", shows: .full, title: "Output Device", kind: "page"),
         OldItem(old: "MacBook Pro Speakers", row: "audio.output.device.spk", shows: .full, title: "MacBook Pro Speakers", kind: "choice"),
         OldItem(old: "Mute MacBook Pro Speakers", row: "audio.output.mute.spk", shows: .full, title: "Mute MacBook Pro Speakers", kind: "toggle"),
+        OldItem(old: "Now: AirPods Max (hidden)", row: "audio.output.hiddenDefault", shows: .hiddenOutput, title: "Now: AirPods Max (hidden)", kind: "info"),
+        OldItem(old: "No devices", row: "audio.output.none", shows: .noOutputs, title: "No devices", kind: "info"),
         OldItem(old: "Input Device", row: "audio.input", shows: .full, title: "Input Device", kind: "page"),
         OldItem(old: "Now: AirPods Pro (hidden)", row: "audio.input.hiddenDefault", shows: .full, title: "Now: AirPods Pro (hidden)", kind: "info"),
         OldItem(old: "Studio Display Microphone", row: "audio.input.device.mic", shows: .full, title: "Studio Display Microphone", kind: "choice"),

@@ -159,7 +159,7 @@ struct PerchSettingsContent: View {
                 MaterialListBlock { PaletteStyleGroup(selected: bind(\.paletteStyle, actions.setPaletteStyle)) }
                     .searchAnchor("settings.palette")
             }
-            MaterialSettingsSection("Font", footer: "Changes the typeface in this window and the welcome window. The menu bar, toolbar and pop-up menus are drawn by macOS and keep the system font.") {
+            MaterialSettingsSection("Font", footer: "Changes the typeface in this window, the welcome window and the menu bar panel. The menu bar itself and the system's pop-up menus are drawn by macOS and keep the system font.") {
                 MaterialListBlock { InterfaceFontPicker(selection: bind(\.font, actions.setFont)) }
                     .searchAnchor("settings.font")
             }

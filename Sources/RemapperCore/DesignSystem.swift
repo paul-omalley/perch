@@ -42,7 +42,7 @@ public enum Contrast {
 
 // MARK: - What the Perch helpers mean in Material
 
-/// The Material roles behind the Mac's shared look helpers (`Color.perchSecondary`, `perchCard`, `perchMaterial` and the rest in
+/// The Material roles behind the Mac's shared look helpers (`Color.perchSecondary`, `perchCard`, `perchFloatingSurface` and the rest in
 /// Design.swift). The helpers kept their names when the Mac moved to Material 3 Expressive; this is what each one now draws, kept
 /// here so the mapping is written down once and the contrast of every pair the app draws is tested (DesignSystemTests).
 public enum PerchRoles {
@@ -59,9 +59,9 @@ public enum PerchRoles {
     public static let card: MaterialRole = .surfaceContainer
     /// The corner a card has unless its caller asks for another.
     public static let cardCorner: MaterialCorner = .large
-    /// A solid surface (`Color.perchSolidSurface`), and what a raised control or the sidebar falls back to.
+    /// A solid raised surface (surface-container-high). No helper draws it on its own now; it stays in `textSurfaces` so text is held to it.
     public static let solidSurface: MaterialRole = .surfaceContainerHigh
-    /// What used to be a translucent material (`perchMaterial`): a toast, the search palette, a value being typed. Solid now.
+    /// A floating surface (`perchFloatingSurface`, once the translucent `perchMaterial`): a toast, the search palette, a value being typed. Solid.
     public static let floating: MaterialRole = .surfaceContainerHigh
     /// A sheet's background: Material's dialog container (what `materialNativeSheet` paints a native sheet window with).
     public static let sheet: MaterialRole = .surfaceContainerHigh

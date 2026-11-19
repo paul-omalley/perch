@@ -67,11 +67,6 @@ extension View {
     }
 }
 
-extension AnyTransition {
-    /// A banner or toast arriving from an edge.
-    static func perchEdge(_ edge: Edge) -> AnyTransition { .move(edge: edge).combined(with: .opacity) }
-}
-
 /// `withAnimation` that is skipped when Reduce Motion is on. For code paths that change state outside a view body (a button action).
 @MainActor
 func perchWithAnimation<T>(_ animation: Animation = PerchMotion.state, _ body: () throws -> T) rethrows -> T {

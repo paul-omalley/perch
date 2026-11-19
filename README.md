@@ -31,7 +31,7 @@ The full build and design guide (every subsystem, the rebuild order, what is ver
 | Both pointer modes (freeze pointer / pointer follows) | Implemented, untested |
 | Slow pointer ("sniper"), hold and toggle | **Works, checked live on the IST Pro**: exactly 30% at 0.063 px/count, no jump on release, no reversal, no dead zone. Bound-button path untested (needs your button map) |
 | Shortcut actions, config file, menu, probe mode, preview | Implemented |
-| Settings window: diagram, action catalogue, wheel/tilt bindings, Liquid Glass | Built, rendering checked from real screenshots |
+| Settings window: diagram, action catalogue, wheel/tilt bindings, Material 3 Expressive look | Built, rendering checked from pictures drawn offscreen and real screenshots |
 | Every action kind: shortcuts (held and arrow keys), mouse clicks (all five buttons, double click, click-and-drag), scroll steps, media keys, type text, shell, open app, tilt/wheel bindings | **Verified by the self-test** (`--selftest`): each is fired and the events the system receives are checked. Not yet pressed on the physical mouse. Media keys: events confirmed, but the effect could not be measured because the current output (a USB DAC) has no software volume |
 | Per-device profiles (HUGE vs IST Pro) and per-app profiles | **Unit tested** (11 tests) and **self-tested** through the engine. The HUGE page uses Mouse Assistant's pin positions; the HUGE hardware itself has not been connected |
 | Gesture button (hold, swipe, release) | **Unit tested** (16 tests) and **self-tested** with simulated ball movement. Feedback overlay checked in a real screenshot. Not yet tried on the ball |
@@ -175,27 +175,11 @@ retuning for a trackball.
 
 ## The settings window
 
-Menu bar icon > **Settings...** (or `open -n build/Perch.app --args --settings`).
+Click the menu bar picture and choose **Settings…**, or right-click (or Control-click) it for a small menu with Settings… and Quit Perch (or `open -n build/Perch.app --args --settings`).
 
 **Every slider can be typed into.** Click the number beside a slider, type a value ("95", "1,5", "2 s", "50%") and press Return; Esc leaves it as it was and clicking elsewhere applies it. It is pulled into the slider's range and moved to its step, and a short orange note says so when it had to change it ("Limited to 95", "Rounded to 0.5"). A typed value is sent to a keyboard once, like letting go of the slider. The shared view is `Settings/TypeableValue.swift` and the reading and rounding is `RemapperCore/NumberEntry.swift`. For window snapshots, `PERCH_SNAPSHOT_EDIT="<row title>"` opens a row's field and `PERCH_SNAPSHOT_TYPE="<row title>|<text>"` types into it and applies it; `--page pointertools|desktop|mirror` opens those pages.
 
-**Liquid Glass, done the way macOS wants it.** The window is a native split view (sidebar,
-content, inspector), which is what makes macOS 26 draw the sidebar and inspector as floating
-glass. Glass is used for the controls that float above content (the pins over the mouse), not
-for content. Two things were needed to get the real look and are easy to lose:
-
-- Use `NSSplitViewController` panes (see `Settings/SettingsWindow.swift`), not a SwiftUI
-  `NavigationSplitView` inside a plain hosting view.
-- Link as a macOS 26 app (`platforms: [.macOS("26.0")]`). With a lower minimum the binary
-  records an older SDK and macOS gives it the legacy look, whatever the code does.
-
-It follows Apple's *Adopting Liquid Glass* guidance (macOS 26 only, so no fallback paths):
-standard split view, toolbar (sidebar and inspector toggles) and grouped forms so the system
-supplies the glass, scroll edge effect and concentric corners; no custom backgrounds on them;
-the mouse pins are glass markers (`glassEffect`) in a `GlassEffectContainer` with zero spacing so
-neighbours never melt together, with system colours for tint; section headers in title-style
-capitalisation; every pin has an accessibility label and value; the pin animation respects
-Reduce Motion; menu items carry SF Symbols. Not done: a layered app icon (Icon Composer).
+**Material 3 Expressive (Mac).** The settings window, the menu bar panel, the dialogs, sheets and snackbars, and the Welcome window are drawn by Perch in Material 3 Expressive: a tonal colour scheme grown from one seed colour (Perch green unless you choose another, or your system accent) in light and dark, a Vivid or Soft palette, Material's shape, type and spring motion, and Roboto Flex as the default face. The window is an adaptive shell: a navigation rail at narrow widths, an expanded rail or a drawer when wider, a collapsing top app bar on every page, and a page's detail (the Buttons page's chosen control) in a supporting pane beside it or a side sheet over it. Reduce Motion removes the bounce and shape changes, and Increase Contrast switches to Material's high contrast scheme. The tokens and rules are in `docs/design-system.md`; how it is built and checked is in `docs/material.md`. The Windows app keeps its earlier look (`docs/design-system-classic.md`).
 
 Pages: **Devices** (a gallery of your mice, like Logi Options+; choose one to see only its own settings: resolution, wheel, scroll direction, haptics, triggers, onboard profile, and for trackballs the ball's scroll mode), **Buttons** (the mouse with a pin on every control, a list of all twelve, and an
 inspector for the selected one; you choose a control in the list, and its pin lights up. The pins
@@ -224,7 +208,7 @@ window, captures it with ScreenCaptureKit, saves a PNG and quits.
 
 ## Search
 
-Press **Command-K** (or the magnifier in the toolbar, or the search field at the top of Home) and type: Perch finds any page, setting, command, workspace or device. The arrow keys move through the results, Return goes, Esc closes it, and a small grey "in Presenting > Pointer tools" says where each one lives. Choosing a setting opens its page, scrolls to its row and lights it for a couple of seconds; choosing a command (Keep Awake on, Zoom the screen, Run Coding) runs it and says so; what you chose last shows first, with the pages, when the box is empty.
+Press **Command-K** (or Search at the top of the navigation) and type: Perch finds any page, setting, command, workspace or device. The arrow keys move through the results, Return goes, Esc closes it, and a small grey "in Presenting > Pointer tools" says where each one lives. Choosing a setting opens its page, scrolls to its row and lights it for a couple of seconds; choosing a command (Keep Awake on, Zoom the screen, Run Coding) runs it and says so; what you chose last shows first, with the pages, when the box is empty.
 
 It forgives small slips ("keep awak", "pointr speed"), takes the first letters ("ptr spd") and knows other names for things: `dpi` finds Pointer Speed and the pointer resolution (DPI or CPI), `zoom` finds Zoom and Draw and the magnifier, `wrap` finds Cursor Wrap, `sleep` finds Keep Awake, `webcam` finds Mirror, `dark mode` finds Appearance, `spotlight` finds Find my pointer. Every word you type has to match something, so a longer search narrows it.
 
@@ -294,13 +278,11 @@ Stored as `{"kind": "gesture", "gesture": {"threshold": 100, "freezePointer": tr
 
 ## Appearance
 
-Settings > General > **Appearance**: System, Light or Dark. System follows macOS, including its
-automatic switch at sunset. The window, the pins, the overlays and the gesture label all adapt.
+Perch Settings > **Appearance**: System, Light or Dark; under it **Colour** (the seed Perch's look grows from) and
+**Palette style** (Vivid or Soft). System follows macOS, including its automatic switch at sunset. The window, the pins, the overlays and the gesture label all adapt.
 (`--appearance dark|light` shows one mode without changing the preference, for screenshots.)
 
-The menu bar menu lists connected devices with their battery, then Enabled, Settings (Cmd-,),
-a permissions prompt only when something is missing, and an Advanced submenu holding the
-diagnostic tools.
+A click on the menu bar picture opens Perch's menu bar panel under it: the connected devices with their battery, Enabled, the presenting tools as switches, pages for Workspaces, Zoom and Draw, Keep Awake, the Output and Input sound devices and Advanced (the diagnostic tools), a permissions prompt only when something is missing, and Settings… (Command-Comma) and Quit Perch at the foot. The arrow keys, Tab, Space, Return and Escape work in it, and it follows changes while it is open. A right-click or Control-click on the picture shows a small menu with only Settings… and Quit Perch.
 
 ## Smooth scrolling
 
@@ -438,7 +420,7 @@ Sources/TrackballRemapper/   the app
   MacroPlayer.swift            plays macros for real: the runner that posts events, Pause/sleep/quit hooks
   MacroRecordingSession.swift  the recorder: an event tap, secure-input pause, 2 minute limit
   Overlay/                     per-screen windows, vignette, magnifier, live capture, gesture feedback
-  AppDelegate.swift            menu bar, permissions, probe, health timer
+  AppDelegate.swift            status item and menu bar panel, permissions, probe, health timer
 Tests/RemapperCoreTests/
 scripts/build-app.sh  scripts/install.sh  scripts/make-dev-cert.sh
 ```
@@ -460,21 +442,21 @@ scripts/build-app.sh  scripts/install.sh  scripts/make-dev-cert.sh
 
 ## Look and feel
 
-- Native macOS 26 structure: sidebar, content and inspector panes in a split view, and a real toolbar,
-  so the system draws them as Liquid Glass. Glass is kept to the floating layer: toolbar items
-  (the Mouse and App pickers), the pins over the mouse, the gesture label, and the welcome cards.
+- Material 3 Expressive on the Mac (see "The settings window" above and `docs/design-system.md`): an adaptive
+  shell with a navigation rail or drawer, a top app bar on every page, Material components throughout. The gesture
+  label over the screen still uses the system's glass.
 - The Buttons page has a soft accent-coloured stage behind the mouse, numbered badges that fill in
   when a control has been changed, a "N changed" counter, and an inspector with a header for the
   chosen control.
-- A welcome window on first launch (and "Permissions…" in the menu) lists Accessibility, Input
+- A welcome window on first launch (and "Permissions…" in the menu bar panel) lists Accessibility, Input
   Monitoring and Screen Recording with live status, plus Start at login.
 - The app icon is an Icon Composer layered icon with light, dark and tinted appearances.
-- Appearance: System, Light or Dark (General tab).
+- Appearance: System, Light or Dark, the colour and the palette style (Perch Settings).
 - **Font:** General > Font offers Roboto Flex (Material), which is the default, System (San Francisco),
   Rounded, Avenir Next, Helvetica Neue and six more bundled
   sans serifs (Inter, Geist, Manrope, DM Sans, Plus Jakarta Sans and Allo; see
-  `Resources/Fonts/README.txt`). It applies to the settings and welcome windows. Menus and the
-  toolbar are drawn by macOS and keep the system font.
+  `Resources/Fonts/README.txt`). It applies to the settings window, the welcome window and the menu bar
+  panel. The menu bar itself and system menus are drawn by macOS and keep the system font.
 
 ## More actions
 
@@ -489,7 +471,7 @@ line, next input source, look up). `Perch --system-action <name>` runs one from 
 
 ## How the window works
 
-Perch opens on **Home**: a gallery of your devices, with no sidebar or inspector. Choosing a device opens its workspace, where the sidebar has **Settings**, **Buttons** and **Effects**, all for that device, and the Buttons page gets its inspector. The Home button (in the toolbar and at the top of the sidebar) always leads back. **Perch Settings** (the gear on Home) holds permissions, appearance, font and startup.
+Perch opens on **Home**. The navigation (a rail, or a drawer when the window is wide) holds Home, Presenting, Shared settings and Your devices; choosing a device opens its workspace, where the navigation lists that device's **Settings**, **Buttons** and **Effects**, and the Buttons page gets its detail pane (or side sheet when the window is narrow). The back button at the top of every page, Command-[ and Command-Shift-H lead back. **Perch Settings** (the gear on Home) holds permissions, appearance, font and startup.
 
 Effects, slow-pointer, scroll-mode and activation-timing settings are per device: a mouse uses the shared ones until you change something for it, then it has its own copy (a banner on its Effects page says which, with a button to go back to the shared settings).
 
@@ -510,7 +492,7 @@ Plug in a mouse Perch was not built around and it shows up on Home as a quiet "N
 
 ## Trackpad gestures
 
-The Mac's trackpad (the built-in one and any Magic Trackpad) is a device on Home, **Trackpad**, next to the mice. Its controls are gestures, and each runs any action from the same picker as a mouse button, with the same scoping: set per app (the app menu in the toolbar), leave a gesture alone in one app (**Use What It Inherits** stores a passthrough), and Pause turns them off with everything else.
+The Mac's trackpad (the built-in one and any Magic Trackpad) is a device on Home, **Trackpad**, next to the mice. Its controls are gestures, and each runs any action from the same picker as a mouse button, with the same scoping: set per app (the app picker in the page's top bar), leave a gesture alone in one app (**Use What It Inherits** stores a passthrough), and Pause turns them off with everything else.
 
 **Perch only watches.** It reads the pad and never blocks or changes what the pad sends macOS, so macOS's own gestures carry on. If you bind something macOS also uses (a three-finger swipe, a two-finger tap), both happen. The Trackpad page reads the relevant macOS settings (read only, Perch never writes them) and warns when one overlaps a gesture you have set, with a button to open System Settings > Trackpad.
 
@@ -536,8 +518,8 @@ The Mac's trackpad (the built-in one and any Magic Trackpad) is a device on Home
 4. Try the three- and four-finger swipes, then the corner taps, one at a time, watching the Test strip. A swipe counts once however long you carry on.
 5. Make the gestures harder or easier with Fine tuning if they miss or fire by accident.
 6. Look for the orange **macOS will also act on some of these** warning. If macOS has a three- or four-finger swipe (or three-finger drag, look up, secondary click) on that overlaps, turn it off in System Settings > Trackpad, and come back: the warning updates when Perch is active again.
-7. Add an app (the **App** menu in the toolbar), give one gesture a different action there, and check it only applies in that app. Choose **Use What It Inherits** for a gesture to make Perch leave it alone there.
-8. Choose **Enabled** off in the menu bar menu: the chip goes to Off, and the Test strip says gestures are recognised but not run.
+7. Add an app (the app picker in the page's top bar), give one gesture a different action there, and check it only applies in that app. Choose **Use What It Inherits** for a gesture to make Perch leave it alone there.
+8. Turn **Enabled** off in the menu bar panel: the chip goes to Off, and the Test strip says gestures are recognised but not run.
 
 ### What is not verified
 
@@ -564,7 +546,7 @@ A **macro** is a named list of steps (keys, typed text, waits, mouse clicks, scr
 - **Steps.** Press a key (tap, hold or release, by USB key usage, so `0x04` is A and `0xE0` to `0xE7` are the modifiers; choose it from the list or press **Capture** and press the key), type text, wait (10 to 60 000 ms), a mouse button (click once to three times, hold, release; at the current pointer position), scroll (lines, up and right positive), or one of Perch's actions. Rows can be dragged, moved with the arrows, added below, and removed.
 - **Recording.** **Record** listens to the keyboard and **Stop** turns what you pressed into key steps with waits for the gaps (rounded to 10 ms; with **Keep my timing** off, 50 ms between every step). The page shows **Recording…** with how many keys it has heard, never what they were, and nothing is stored until Stop. It stops by itself after 2 minutes. It pauses itself, and says so, while a password field (or any app's Secure Keyboard Entry) has the keyboard, using the same secure-input check as the key-use counter, and records nothing then. It uses an event tap, so it hears keys a window would never see (Command-Space), and swallows them so nothing types into another app; without the Accessibility permission it falls back to hearing only keys pressed inside Perch's window. Mouse clicks are not recorded; add them as steps.
 - **Test.** **Test** waits 3 seconds (so you can switch to the app to try it in), then plays the macro once for real; while it plays the button reads **Running… Stop**. A repeat-while-held macro plays once in a test.
-- **Stop all macros.** On the Macros page and in the menu bar menu (when any macros exist). Pausing Perch (Enabled off), the Mac sleeping, a fast-user-switch, and quitting Perch also stop every macro at once, and every key and mouse button a macro was holding is let go before they return.
+- **Stop all macros.** On the Macros page and in the menu bar panel (when any macros exist). Pausing Perch (Enabled off), the Mac sleeping, a fast-user-switch, and quitting Perch also stop every macro at once, and every key and mouse button a macro was holding is let go before they return.
 
 **Where macros live.** `config.json`, a top-level `macros` array (the key is absent until you make one), and a binding `{"kind": "macro", "target": "<macro id>"}`. The id is a lower-case UUID that is never reused; ids compare ignoring case. A step whose type Perch does not know, or whose fields it cannot read, is kept exactly as written and skipped when playing, and unknown members on a macro or a step survive a save, so a macro round-trips through Perch untouched. They are in **Backup & Sync** as the item `global/macros`, in the clear, like the plain **Type some text** action (not in a backup's sealed section, which is for a keyboard's own macros), and they are not in History, which tracks each device's own settings and not the global ones.
 
@@ -582,7 +564,7 @@ A **macro** is a named list of steps (keys, typed text, waits, mouse clicks, scr
 4. Bind it to a mouse button: Home, a mouse, Buttons, pick a spare button, Action **Run a macro…**, choose Calculator. Press the button.
 5. Bind it to a trackpad gesture: Home, Trackpad, **Three-finger tap**, **Change…**, **Run a macro…**, Calculator. Tap with three fingers.
 6. Make a second macro that types a letter in TextEdit. Try each mode: **Repeat while held** (hold the button: it types again and again, and stops after the pass when you let go), **Repeat a set number of times**, and **Start and stop with each press**. Try **If it is already playing**: ignore, restart, stop.
-7. While a start-and-stop macro that holds Shift is running, turn **Enabled** off in the menu bar menu: it stops, and Shift is not left down. Try **Stop all macros** in the menu too, and quit Perch while a loop is playing.
+7. While a start-and-stop macro that holds Shift is running, turn **Enabled** off in the menu bar panel: it stops, and Shift is not left down. Try **Stop all macros** in the panel too, and quit Perch while a loop is playing.
 8. Delete a macro that a button plays: the button's row turns orange and says **Macro not found**.
 
 ### What is not verified
@@ -622,7 +604,7 @@ Supported the way the Alice is: through a bundled definition, `Resources/Keyboar
 - **Keyball keycodes:** the picker's "This keyboard" group has the 16 special keys (`0x7E00` to `0x7E0F`) by name: KBC_RST, KBC_SAVE, CPI_I100, CPI_D100, CPI_I1K, CPI_D1K, SCRL_TO, SCRL_MO, SCRL_DVI, SCRL_DVD, AML_TO, AML_I50, AML_D50, SSNP_VRT, SSNP_HOR and SSNP_FRE, each with a plain description. KBC_RST resets the CPI, scroll divider and automatic mouse layer settings, and KBC_SAVE keeps the current ones in the keyboard's memory. Neither is treated as a dangerous key. In a saved layout these keys are written by name (`KBC_RST`) instead of `CUSTOM(n)`, for this board only.
 - **CPI and scroll divider cannot be set directly.** The firmware has no VIA setting for them. The only way to change them is to put the keycodes above on keys and press them, then press KBC_SAVE to keep the result. Remap has the same limit. The board has no LEDs fitted, so it has no Lighting & Settings menus.
 - **Macros:** Perch asks the keyboard how many macros it holds and how much memory they share. If it reports none, the Macros page says so and offers no editing.
-- **One device:** the keyboard and its trackball are one card on Home and one entry in the sidebar, "Keyball61". Its pages are the keyboard's (Keys, Macros, Firmware, Health, History) and then a **Trackball** group with the mouse pages: **Settings** (scroll direction, smooth scrolling and the ball's scroll mode), **Buttons** (the ball's mouse buttons, with the app menu in the toolbar for per-app profiles), **Effects** (slow pointer, spotlight and magnifier, hold timing), and the trackball's own **Health** and **History**. The card is connected when either half is found. Only the window is joined: the two halves stay two kinds, `kbd-5957-0100` for keys and keyboard settings and `usb-5957-0100` for mouse bindings and settings, so `config.json`, `devices.json` and sync are unchanged, and bindings made for the old separate card keep applying.
+- **One device:** the keyboard and its trackball are one card on Home and one entry in the navigation, "Keyball61". Its pages are the keyboard's (Keys, Macros, Firmware, Health, History) and then a **Trackball** group with the mouse pages: **Settings** (scroll direction, smooth scrolling and the ball's scroll mode), **Buttons** (the ball's mouse buttons, with the app picker in the top bar for per-app profiles), **Effects** (slow pointer, spotlight and magnifier, hold timing), and the trackball's own **Health** and **History**. The card is connected when either half is found. Only the window is joined: the two halves stay two kinds, `kbd-5957-0100` for keys and keyboard settings and `usb-5957-0100` for mouse bindings and settings, so `config.json`, `devices.json` and sync are unchanged, and bindings made for the old separate card keep applying.
 - **What applies to the ball:** it is an ordinary mouse to Perch, so everything a mouse gets works on it: any button can run any action, including gestures (hold a button and roll the ball), **Scroll mode** (the ball scrolls while a button is held, or toggled), **Slow pointer** (sniper), the effects, and per-app profiles. The engine names the ball's events after `usb-5957-0100`, so the Buttons page's choices (and an app's own) are the ones used. The ball's buttons are the mouse buttons the board reports to the Mac (the Keyball's mouse-button keycodes, such as the ones on its mouse layer), not the keyboard's keys; for what a key does, use the Keys page. Smooth scrolling is offered as for any mouse that reports a wheel, and only touches a plain wheel.
 - **Setting the ball up:** a Keyball whose keyboard Perch knows has its trackball set up automatically the first time it is seen (named "Keyball61 trackball", flagged as a trackball), because there is no separate card to set it up from. If only the mouse side is found (no keyboard read), it still shows as its own mouse card, named "Keyball61 trackball", as any other mouse does, and joins the keyboard once the keyboard is found.
 
@@ -647,7 +629,7 @@ A keyboard that answers Vial's `FE 00` question (Vial-QMK or Vial-RMK firmware) 
 - **RMK native key actions (Mac):** a key that holds what a 16-bit keycode cannot say (Universal Symbols, Russian letters, a key with modifiers, tap-hold with its own timing, one-shot keys, the repeat key, tap dance references) is drawn by name on the keys page, in the inspector, in the tooltip and in the Key Tester, instead of "Native" (`RMKAction.swift` decodes the firmware's own bytes, `RMKLabels.swift` names them). The key picker has a **Native** tab with Universal, Russian, Keys, Layers, Tap-hold, Special, Tap dance and Raw sections, shown only for what the keyboard's capability word allows. A combo's output and a tap dance's fields can be native too (Combos & More, with a "Works on layer" choice for combos on keyboards that support it). Changes are made only on your action and only while unlocked, are read back, can be undone, and keyboard backups, safety copies and Backup & Sync carry them in a `nativeActions` list of position and hex bytes (a VIA layout file cannot hold them, and says so when saved). The picker also gained a **Shifted symbols** group. `--vial-check` lists what it finds, decoded, and `--native-check <prefix>` runs the board code against a pretend Velvet. Details in `docs/rmk-actions.md` and `docs/vial.md`.
 - **RMK native key actions (Windows):** keys that hold what a 16-bit keycode cannot say (Universal Symbols, Russian letters, a key with modifiers, tap-hold with its own timing, one-shot keys, the repeat key, tap dance references) are drawn by name instead of "Native"; the key picker has a **Native** tab (shown only for what the keyboard's capability word allows), a combo's output and a tap dance's actions can be native too, and keyboard backups carry them in a `nativeActions` field. Writes are only done on your action, only while unlocked, and read back. Details in `docs/rmk-actions.md` and `windows/docs/keyboards.md`.
 - **Advanced page:** the standard QMK settings a Vial board reports (auto shift, tap-hold, combo term and so on), shown only when the keyboard lists them. The Velvet's firmware (RMK) lists none, so the page is absent there.
-- **Key Tester (the keyboard's own switches):** a page in the keyboard's sidebar that asks the keyboard which switches are down (VIA's read-only matrix state, about 30 times a second while the page is open) and draws them on the board: orange while down, green once tried. Keys the layout options hide are listed under "Not drawn with this layout". USB only, and a locked Vial board hides its matrix. Nothing is written.
+- **Key Tester (the keyboard's own switches):** a page in the keyboard's navigation that asks the keyboard which switches are down (VIA's read-only matrix state, about 30 times a second while the page is open) and draws them on the board: orange while down, green once tried. Keys the layout options hide are listed under "Not drawn with this layout". USB only, and a locked Vial board hides its matrix. Nothing is written.
 - **Check without writing:** `open -a Perch --args --vial-check <prefix>` writes `<prefix>-report.txt` for the first keyboard that answers as Vial. It refuses every command that changes a keyboard. The protocol notes are in `docs/vial.md`.
 
 ## Key Tester and Typing Test
@@ -675,7 +657,7 @@ They sync and back up as one item (`global/pointerTools`) and have automation co
 
 ## Zoom and Draw
 
-A presenting tool in the spirit of Sysinternals ZoomIt (behaviour only; the design is `docs/zoomit.md`). Home, Presenting, Zoom and Draw has the shortcuts (none set at the start), the settings and "Try" buttons; the menu bar has a Zoom and Draw submenu; button actions are `zoomStill`, `zoomDraw` and `breakTimer`; commands are `zoom show`, `draw show`, `break start --minutes 5` and `break stop`.
+A presenting tool in the spirit of Sysinternals ZoomIt (behaviour only; the design is `docs/zoomit.md`). Home, Presenting, Zoom and Draw has the shortcuts (none set at the start), the settings and "Try" buttons; the menu bar panel has a Zoom and Draw page; button actions are `zoomStill`, `zoomDraw` and `breakTimer`; commands are `zoom show`, `draw show`, `break start --minutes 5` and `break stop`.
 
 - **Zoom** freezes the display under the pointer (Screen Recording is needed) and zooms in on it (2x to start, 1x to 8x in steps of 25 percent). The picture pans with the mouse, the wheel or Up and Down zoom, Command C copies it, Command S saves a PNG, and Esc, a right click or the shortcut again leaves.
 - **Draw** starts with a click while zoomed (or its own shortcut, on a plain picture): drag to draw, hold Shift for a line, Command for a rectangle, Option for an ellipse, Shift and Command for an arrow; R G B O Y P pick colours (Shift for a highlighter); T types text; W and K make a whiteboard or blackboard; E erases; Command Z undoes.
@@ -684,7 +666,7 @@ A presenting tool in the spirit of Sysinternals ZoomIt (behaviour only; the desi
 
 ## Always On Top
 
-Pin a window above the rest (Home, Presenting, Always On Top; the menu bar menu has "Pin the front window on top"; a shortcut, a button action `toggleAlwaysOnTop` and the commands `always-on-top on|off|toggle` do the same). **macOS does not let one app raise another app's window** (checked: the call that sets a window's level reports success for a window owned by another process and changes nothing), so on the Mac Perch shows a **live copy** of the window on top. The copy is a borderless panel above ordinary windows (and over full-screen apps and other Spaces, like the cursor ring), fed by ScreenCaptureKit's per-window capture (`WindowLiveCapture.swift`), so it keeps updating while the real window is covered. It needs Screen Recording permission, and the page says so when it is missing.
+Pin a window above the rest (Home, Presenting, Always On Top; the menu bar panel has "Pin the front window on top"; a shortcut, a button action `toggleAlwaysOnTop` and the commands `always-on-top on|off|toggle` do the same). **macOS does not let one app raise another app's window** (checked: the call that sets a window's level reports success for a window owned by another process and changes nothing), so on the Mac Perch shows a **live copy** of the window on top. The copy is a borderless panel above ordinary windows (and over full-screen apps and other Spaces, like the cursor ring), fed by ScreenCaptureKit's per-window capture (`WindowLiveCapture.swift`), so it keeps updating while the real window is covered. It needs Screen Recording permission, and the page says so when it is missing.
 
 - Drag the top strip to move it, the corner grip to resize it (the window's proportions are kept), the cross to close it; double-click to go to the real window.
 - Settings: opacity (30 to 100 percent), a thin border and its colour, click-through, **hide the copy while the real window is in front** (on by default, so you never see two), and **send clicks to the real window** (off by default).
@@ -694,9 +676,9 @@ Pin a window above the rest (Home, Presenting, Always On Top; the menu bar menu 
 
 ## Workspaces
 
-A named set of apps and where their windows go, run with one click (Home, Presenting, Workspaces; a Workspaces submenu in the menu bar menu; `workspace.run`). **Capture open windows** lists the visible, ordinary, titled windows of regular apps (not Perch, the Dock, dialogs or tool windows, minimised or hidden ones), each with a checkbox and the display it is on; choose, name, save. An item is an app (by bundle id), the display (by name, then position, then the main one), the window's place as **fractions of the display's usable area** (so it survives a new resolution), whether to open the app if it is closed, how long to wait for its first window, an optional title to look for (for an app with several windows) and whether to minimise it. Rename, reorder, remove, switch "open it if closed" per item, and **Update positions from open windows** to re-read where the windows are now.
+A named set of apps and where their windows go, run with one click (Home, Presenting, Workspaces; a Workspaces page in the menu bar panel; `workspace.run`). **Capture open windows** lists the visible, ordinary, titled windows of regular apps (not Perch, the Dock, dialogs or tool windows, minimised or hidden ones), each with a checkbox and the display it is on; choose, name, save. An item is an app (by bundle id), the display (by name, then position, then the main one), the window's place as **fractions of the display's usable area** (so it survives a new resolution), whether to open the app if it is closed, how long to wait for its first window, an optional title to look for (for an app with several windows) and whether to minimise it. Rename, reorder, remove, switch "open it if closed" per item, and **Update positions from open windows** to re-read where the windows are now.
 
-Each workspace has a menu for changing it without starting again. **Add apps to this workspace** lists the open windows it does not have yet (nothing ticked); the ticked ones are appended with their display and place, and everything already in it is left alone. **Redesign from open windows** lists every open window: those that match an item (same bundle id and title rule a run uses) are ticked and marked "In this workspace" and take the window's current display and place, apps in the workspace that are not open are listed as "Not open" and kept unless you untick them, unticking removes an item (after a confirmation), new windows are ticked or not as you choose, and the name can be changed on the same sheet; Cancel changes nothing. **Add an app that is not open** picks an app from /Applications (its bundle id is read from the app), then a display and a layout (whole display, halves, thirds, two thirds, quarters, centre half) or "just open it, do not place it". Each item's place line is a menu with the same layouts and a display choice, and **Exact position** in the item's menu shows the four numbers (left, top, width, height as percent of the display). Items can be moved up and down, and **Duplicate** copies a workspace under a free name. The menu bar Workspaces submenu has **Edit workspaces…**, which opens this page. The rules are in `WorkspacePresets.swift` and `WorkspaceMerge.swift` (`WorkspaceEdit`, unit tested); the sheets are `WorkspaceEditSheets.swift`.
+Each workspace has a menu for changing it without starting again. **Add apps to this workspace** lists the open windows it does not have yet (nothing ticked); the ticked ones are appended with their display and place, and everything already in it is left alone. **Redesign from open windows** lists every open window: those that match an item (same bundle id and title rule a run uses) are ticked and marked "In this workspace" and take the window's current display and place, apps in the workspace that are not open are listed as "Not open" and kept unless you untick them, unticking removes an item (after a confirmation), new windows are ticked or not as you choose, and the name can be changed on the same sheet; Cancel changes nothing. **Add an app that is not open** picks an app from /Applications (its bundle id is read from the app), then a display and a layout (whole display, halves, thirds, two thirds, quarters, centre half) or "just open it, do not place it". Each item's place line is a menu with the same layouts and a display choice, and **Exact position** in the item's menu shows the four numbers (left, top, width, height as percent of the display). Items can be moved up and down, and **Duplicate** copies a workspace under a free name. The menu bar panel's Workspaces page has **Edit workspaces…**, which opens this page. The rules are in `WorkspacePresets.swift` and `WorkspaceMerge.swift` (`WorkspaceEdit`, unit tested); the sheets are `WorkspaceEditSheets.swift`.
 
 Running a workspace goes item by item off the main thread: open an app that is closed (and wait up to its timeout for a window), then move and resize its window through Accessibility (`WindowManager.set`), un-minimising it if needed. It never closes, quits or hides anything, skips a full-screen window, and says at the end what it did ("Launched 3, moved 2, skipped 1: Foo has no Mac app") in the menu bar. It needs Accessibility permission; titles in the capture list need Screen Recording. An item that came from Windows (it has only an `exe`) is kept and skipped here; fields the Mac does not know are kept when it saves. Settings are the shared item `global/workspaces`. The model, layout, plan, capture rules and wording are in `Workspaces.swift` and `WorkspaceLogic.swift` (unit tested); the service is `WorkspaceService.swift`, the page `WorkspacesPage.swift`.
 
@@ -706,11 +688,11 @@ Key caps on screen (Retro, Flat or Glass; all keys or only shortcuts; any or eve
 
 ## Audio
 
-The menu bar has Output Device and Input Device submenus to switch the default speaker and microphone, a Mute line per device that Perch keeps muted (for example the MacBook speakers after you unplug your headphones), and an Audio page under Presenting to hide devices and forget remembered ones; see `docs/audio.md` (built and unit-tested, not yet tried on real hardware).
+The menu bar panel has Output Device and Input Device pages to switch the default speaker and microphone, a Mute row per device that Perch keeps muted (for example the MacBook speakers after you unplug your headphones), and an Audio page under Presenting to hide devices and forget remembered ones; see `docs/audio.md` (built and unit-tested, not yet tried on real hardware).
 
 ## Presenting tools
 
-Each has a Home tile, a settings page, a menu bar item and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`; Always On Top has `toggleAlwaysOnTop`). None is saved as on: Perch never starts with the Mac held awake or the desktop hidden.
+Each has a Home tile, a settings page, a row in the menu bar panel and a button action (`toggleKeepAwake`, `toggleHideDesktop`, `toggleFocusDim`, `toggleMirror`; Always On Top has `toggleAlwaysOnTop`). None is saved as on: Perch never starts with the Mac held awake or the desktop hidden.
 
 - **Keep Awake** runs Apple's own `/usr/bin/caffeinate` (`-di`, or `-i` when the screen saver may start; `-t` for a timer; `-w` so it ends if Perch quits). Modes: a time (15 minutes to 12 hours), until a clock time (`5pm`, `17:30`), while an app is open, until turned off, and weekly schedules typed as "Monday to Friday from 09:00 to 17:00" (a manual start wins; a manual off pauses that day's window). It can start when Perch starts and stops on low battery. A quick restart of Perch (an update, a crash, quit and reopen within 15 minutes) puts it back the way it was, with a "Keep Awake restored" notice and the original end time; a longer gap or a reboot starts with it off. Windows has no `caffeinate`, so it uses `SetThreadExecutionState` with the same modes. The menu bar icon shows when it is on (bird on a cup, cup badge, or solid; Windows has the same three on the tray icon).
 - **Hide Desktop** covers the desktop icons with your own wallpaper (captured with ScreenCaptureKit; needs Screen Recording).

@@ -455,6 +455,26 @@ enum MenuPanelAccessibilityCheck {
             if let quit = MaterialAccessibilityCheck.walk(p.contentView!, limit: 6000).first(where: { $0.role == "AXButton" && $0.label == "Quit Perch" }) { _ = MaterialAccessibilityCheck.performPress(quit) }
         }
         check(performed.last == .quit, "panel: Quit Perch ran its action once the panel had closed (\(performed.map { "\($0)" }))")
+        // Task 17 (review M4): a close the panel did not make itself gives the keyboard back while Perch is the active app, and not once another app took
+        // over. This process is never the active app, so the controller is told which it is.
+        func keyAfter(_ reason: MenuBarPanelController.CloseReason, active: Bool, _ act: () -> Void) -> Bool {
+            settings.makeKey(); settle(settings.contentView, 3)
+            controller.appIsActive = { active }
+            controller.open(); settle(p.contentView, 4)
+            let opened = p.isKeyWindow && !settings.isKeyWindow
+            act(); settle(p.contentView, 4)
+            controller.appIsActive = { NSApp.isActive }
+            check(opened && controller.lastClose == reason, "panel: \(reason.rawValue) closed it with the panel key first (\(controller.lastClose?.rawValue ?? "still open"))")
+            return settings.isKeyWindow
+        }
+        check(keyAfter(.spaceChanged, active: true) { NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.activeSpaceDidChangeNotification, object: NSWorkspace.shared) },
+              "panel: a space change while Perch is active gives the keyboard back to the window that had it")
+        check(keyAfter(.screensChanged, active: true) { NotificationCenter.default.post(name: NSApplication.didChangeScreenParametersNotification, object: NSApp) },
+              "panel: a display change while Perch is active gives the keyboard back")
+        check(keyAfter(.otherMenu, active: true) { NotificationCenter.default.post(name: NSMenu.didBeginTrackingNotification, object: NSMenu()) },
+              "panel: another Perch menu opening gives the keyboard back")
+        check(!keyAfter(.deactivated, active: false) { NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp) },
+              "panel: when another app took over, no Perch window is made key")
         // Command-Comma opens Settings from the panel.
         performed = []
         closesBy(.action) { key(p, ",", 43, modifiers: .command) }

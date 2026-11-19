@@ -324,6 +324,7 @@ struct MenuPanelRowVisual: View {
 
     @Environment(\.material) private var material
     @PerchTypeface private var interfaceFont
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let style = MenuPanelMetrics.style(of: row)
@@ -336,7 +337,8 @@ struct MenuPanelRowVisual: View {
                 Text(row.title)
                     .font(interfaceFont.materialFont(style == .header ? MenuPanelMetrics.headerRole : MenuPanelMetrics.labelRole, emphasised: emphasised))
                     .foregroundStyle(material.color(c.label))
-                    .lineLimit(row.kind == .choice(true) || row.kind == .choice(false) || emphasised ? 1 : 2)
+                    // Two lines at the default size; three once the text is larger (Task 17: at the largest size a warning row lost its last words).
+                    .lineLimit(row.kind == .choice(true) || row.kind == .choice(false) || emphasised ? 1 : (textSize > .large ? 3 : 2))
                     .truncationMode(.tail)
                 if let detail = row.detail {
                     Text(detail).font(interfaceFont.materialFont(MenuPanelMetrics.supportingRole)).foregroundStyle(material.color(c.supporting)).lineLimit(1).truncationMode(.tail)

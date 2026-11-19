@@ -251,6 +251,8 @@ private struct StepRow: View {
         typing(false)
         guard let text = waitTyped else { return }
         waitTyped = nil
+        // Only while the step is still a wait: a late commit (the field going away) must not turn a step of another kind into a wait.
+        guard case .delay = step.action else { return }
         if let n = Int(text.filter(\.isNumber)) { step.action = .delay(min(max(n, 0), VIAMacros.maxDelay)) }
     }
 

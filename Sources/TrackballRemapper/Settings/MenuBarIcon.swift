@@ -171,7 +171,7 @@ struct MenuBarIconPicker: View {
                         .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardMark : AutomationPagesMetrics.cardText))
                         .frame(width: 58, height: 44)
                         .background(well(isSelected))
-                    Text(choice.title).perchFont(.caption).foregroundStyle(Color.material(isSelected ? AutomationPagesMetrics.captionChosen : AutomationPagesMetrics.caption)).lineLimit(1)
+                    Text(choice.title).perchFont(.caption).foregroundStyle(Color.material(isSelected ? AutomationPagesMetrics.captionChosen : AutomationPagesMetrics.caption)).lineLimit(2).multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 2)
@@ -189,7 +189,7 @@ struct MenuBarIconPicker: View {
                         .foregroundStyle(.material(isSelected ? AutomationPagesMetrics.chosenCardMark : AutomationPagesMetrics.cardText))
                         .frame(width: 92, height: 44)
                         .background(well(isSelected))
-                        Text(style.title).perchFont(.caption).foregroundStyle(Color.material(isSelected ? AutomationPagesMetrics.captionChosen : AutomationPagesMetrics.caption)).lineLimit(1)
+                        Text(style.title).perchFont(.caption).foregroundStyle(Color.material(isSelected ? AutomationPagesMetrics.captionChosen : AutomationPagesMetrics.caption)).lineLimit(2).multilineTextAlignment(.center)
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 2)

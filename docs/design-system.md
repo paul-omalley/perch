@@ -1,176 +1,212 @@
-> On the Mac, the Material tokens in Sources/RemapperCore/Material supersede this document as of the material branch; it is rewritten for Material in a later task, and the classic version is kept as docs/design-system-classic.md (the Windows reference).
+# Perch design system (Mac): Material 3 Expressive
 
-# Perch design system (Mac first, Windows follows)
+This describes the **Mac app** as it is built on the `material` branch: Material 3 Expressive, drawn by Perch in SwiftUI and AppKit. The Windows app still follows the earlier Apple-style system, which is kept unchanged as `docs/design-system-classic.md`; that file is the Windows reference.
 
-This is the one place the look and feel of Perch is written down. The Mac is the reference; the Windows app should match it using these numbers (points on the Mac are device-independent pixels on Windows). The Swift lives in `Sources/TrackballRemapper/Settings/` (`Design.swift`, `Motion.swift`, `InterfaceFont.swift`, `Toast.swift`), and the values that can be tested are in `Sources/RemapperCore/DesignSystem.swift` and `ConfigUndo.swift`, with tests in `Tests/RemapperCoreTests/DesignSystemTests.swift`. The Home page rules are in `docs/home-design.md`; its token table is carried into the one below.
+Where things live:
 
-The principles come from Apple's fluid interface talks (see the `apple-design` skill and the vault review note): respond on the press, not the release; every movement can be interrupted; a thing leaves the way it came; materials sit over solid content and give way to Reduce Transparency; text is never smaller than it can be read; offer Undo before asking "are you sure?"; say what a control does with a specific label.
+- Pure values (colour roles and scheme generation, shape, type, motion, size classes, per-page roles and every contrast pair) are in `Sources/RemapperCore/Material/` and `Sources/RemapperCore/DesignSystem.swift`, with Swift Testing tests in `Tests/RemapperCoreTests/` (`MaterialColourTests`, `MaterialTokensTests`, `DesignSystemTests`, `ShellLayoutTests` and one suite per page family).
+- Drawing is in `Sources/TrackballRemapper/Material/` (the component kit, the theme, the pictures and the accessibility checks) and in `Sources/TrackballRemapper/Settings/` (the shell and the pages).
+- How to build a page, run the checks and draw the pictures: `docs/material.md`. The design decisions and why: `docs/superpowers/specs/2026-11-18-material-expressive-design.md`. Home's own rules: `docs/home-design.md`.
 
-## Tokens
+Every token value below is copied from an official Material source, named in the code comment beside it with the commit and the date it was read (2026-11-18). Nothing here is made up; where Perch made its own call (a press morph step, a pane width), it says so.
 
-| Token | Value |
+## Principles that carried over
+
+Two of Perch's earlier principles are kept as they were, because Material does not contradict them:
+
+- **Every movement can be interrupted.** All motion is a spring, and a new value takes over from where the old one was, carrying its velocity. Nothing locks input while it moves. A press answers on the way down, not on release.
+- **Undo instead of "are you sure?".** A change that can be put back exactly happens at once and offers Undo (below). A confirmation is kept only where Undo cannot be honest: writing to hardware, firmware, forgetting a secret, replacing everything.
+
+Also kept: text is never smaller than 12 points; on and off are never shown by colour alone; a control says what it does with a specific label.
+
+## Colour
+
+**Roles.** The full Material 3 set (`MaterialRole` in `MaterialColour.swift`): primary, secondary, tertiary and error, each with its on-colour, container and on-container; surface, on-surface, surface variant, on-surface variant, surface dim and bright; the five surface container tiers (lowest, low, container, high, highest); outline and outline variant; inverse surface, inverse on-surface and inverse primary; scrim and shadow. Source: m3.material.io/styles/color/roles and the role list in the Material Expressive skill's `references/design-foundations.md`.
+
+**From one seed to every role.** `MaterialScheme.make` builds tonal palettes in HCT (Material's hue, chroma, tone colour space; `MaterialHCT.swift`, a Swift port of Google's `material-color-utilities` TypeScript reference, commit f242efc) and gives each role its tone from the 2021 colour spec (`color_spec_2021.ts`). `MaterialColourTests` checks every role, for five seeds, light and dark, three contrast levels and both palette styles, against Google's npm package `@material/material-color-utilities` 0.4.0.
+
+**Seeds** (Perch Settings > Colour, `computer.appearance.colourSeed`; `ColourSeed.swift`):
+
+| Choice | Seed |
 |:--|:--|
-| Spacing scale | 4, 8, 12, 16, 24 (tiles and rows 12 apart; chips 6 apart) |
-| Radius | card and hub row 16; quick tile 14; hub symbol square 12; chip 12; small button and back button 8 to 12; sheet 16 or more; toast capsule |
-| Card | quaternary label colour at 35 percent over the window background, hairline edge 1 pt at primary 7 percent (35 percent with Increase Contrast). Light card about #F6F6F6 on #FFFFFF; dark card about #2D2A28 on #262220 |
-| Window | light #FFFFFF, dark about #262220. Minimum size 640 x 520, opens 1280 x 800 |
-| Quick tile | height 66, padding 12 across and 8 down, symbol 18 in a 22 row, title callout semibold, state line caption secondary. On: accent fill, white text, state line white at 80 percent, and a tick (checkmark.circle.fill, 13) at the top right so on never relies on colour alone. Acts (Zoom, a workspace) show a play glyph and are never lit |
-| Hub row | card, padding 16; 44 symbol square (accent at 14 percent); title title3 semibold; status callout secondary; chips under; chevron tertiary. The row is one button (an underlay) with the chips as separate buttons above it |
-| Chip | caption, primary at 80 percent, padding 9 across 4 down, fill primary 7 percent |
-| Page column | Form pages about 704 wide, centred; hub pages 980; Backup & Sync 820; Macros 1100. The page header lines up with the column |
-| Status colours | connected green, warning and paused orange, bad and low battery red, info the accent |
-| Accent | the system accent on the Mac (Paul's is green, #4BB04A). Windows: its system accent, #4BB04A as the green fallback |
-| Icons | SF Symbols, regular weight: 18 in tiles, 22 in hub squares, 18 in attention cards. Windows uses Segoe Fluent Icons of the same meaning |
+| Perch green (the default) | #4BB04A |
+| System accent | the accent colour in System Settings (Perch green if it cannot be read) |
+| Violet | #6750A4 (Material's own baseline seed) |
+| Ocean | #006494 |
+| Amber | #FFC107 (Material's Amber 500) |
+| Rose | #984061 |
 
-## Colour and contrast
+The seed itself is never painted as is: primary is a tone of the seed's hue (for Perch green, light primary is #006E16 and dark #77DD70), which is why on-colours pass contrast where the old white on #4BB04A (2.8 : 1) did not.
 
-Secondary and tertiary text are tokens, not the system's `.secondary` (about 3.7 : 1 on a light card, which fails). A small pure function (`Contrast.ratio`, WCAG 2.x) in RemapperCore computes the ratio and the tests require at least 4.5 : 1 for every pair below, on the window, the card and a hovered card.
+**Palette style: Vivid or Soft** (Perch Settings > Palette style, `computer.appearance.paletteStyle`; `MaterialVariant`):
 
-| Token | Light | Dark |
-|:--|:--|:--|
-| Primary text | #1D1D1F | #F5F3F1 |
-| Secondary (`perchSecondary`) | #5A5A60 | #B3AFAD |
-| Tertiary (`perchTertiary`) | #66666B | #A6A2A0 |
-| Solid fallback surface (Reduce Transparency) | #F2F2F2 | #2A2624 |
+- **Vivid**, the default: Material's CorePalette rule, which produced the published M3 baseline scheme. Primary keeps the seed's hue at chroma 48 or more; secondary chroma 16; tertiary the hue turned 60 degrees at chroma 24; neutrals chroma 4 and 8.
+- **Soft**: Google's TonalSpot, the default Material You theme on Android 12 and 13. Primary chroma 36; neutrals chroma 6 and 8.
+- Both give every role the same tone, so contrast holds the same way in both. The error palette is hue 25, chroma 84 in both.
 
-On and Off are never shown by colour alone: a tile that is on says "On" or the time and carries a tick, a chip carries words, a toggle is the system toggle (which has a shape), a selected row also carries the selected trait for VoiceOver.
+**Contrast levels.** Material defines standard, medium and high. macOS Increase Contrast selects **high**; otherwise **standard**. Medium is built and tested but never chosen automatically.
 
-Known gap: white text on a green accent (#4BB04A) is 2.8 : 1. The quick tile keeps the usual Apple treatment (white on accent) and says On in words and a tick as well; a later pass could pick black or white by contrast (the pure function is ready for it).
+**What the old helpers draw now** (`PerchRoles` in `DesignSystem.swift`, so the 400-odd call sites of `perchSecondary`, `perchCard` and friends restyled without edits):
+
+| Helper | Role |
+|:--|:--|
+| Primary text | on-surface |
+| `Color.perchSecondary`, `Color.perchTertiary` | on-surface variant (Material has one quiet text colour; `outline` is for edges, never text) |
+| Window | surface |
+| `perchCard`, `perchCardSurface` | surface container, large corner (16), no edge; a 1 point outline with Increase Contrast |
+| `perchFloatingSurface(in:)` (a value being typed, the old translucent material) | surface container high, outline-variant edge; outline at 1.5 points with Increase Contrast |
+| Accent (links, the back button, system control tint) | primary |
+| Keyboard focus ring | secondary (a filled row draws it in its own on-colour where secondary would fall under 3 : 1) |
+| Error text | error |
+
+Nothing is translucent or blurred any more, so Reduce Transparency has nothing to take away.
+
+**Contrast rule, enforced by tests** (`Contrast.ratio`, WCAG 2.x): every text pair at least 4.5 : 1 and every mark (outline, track, handle, focus ring, icon that carries meaning) at least 3 : 1, for every seed, Vivid and Soft, light and dark, at standard, medium and high contrast, including the pressed state layer where a control can be pressed. Each page family has its own pairs (`HomeContrastPairs`, `MenuPanelContrastPairs`, `KeyboardContrastPairs` and the rest), built from the same colour functions the drawing uses. One stated exception: at the medium level (never selected by the app) on-container text under the pressed wash is about 4.2 : 1, so that pair is held to 4.5 only at standard and high.
+
+## Shape
+
+The Material 3 Expressive corner scale (`MaterialCorner`, `MaterialShape.swift`; Material Web `md.sys.shape.corner-*`, design system 34.0.21, confirmed by Compose Material3 `ShapeTokens.kt`):
+
+| Token | Radius (points) |
+|:--|:--|
+| none | 0 |
+| extra small | 4 |
+| small | 8 |
+| medium | 12 |
+| large | 16 |
+| large increased | 20 |
+| extra large | 28 |
+| extra large increased | 32 |
+| extra extra large | 48 |
+| full | half the shorter side |
+
+**Press morph** (`MaterialPressMorph`): while pressed, a surface's corner goes one step down the scale (a 16 point card is 12 under the pointer, an 8 point chip 4) and springs back on release. The one-step rule is Perch's; every radius is on the official scale. A selected toggle button swaps its shape, as Material Web specifies: a round button becomes square and a square one becomes a pill. Reduce Motion removes the morph.
 
 ## Type
 
-`perchFont(style, weight)` gives a text style in the chosen interface font (Roboto Flex unless the person picked another). Each style maps to a Material 3 role (`MaterialTypeMapping`), which sets the size and weight; the interface font sets the family. The Material roles' own letter spacing is not applied. Sizes never go below 12 pt.
+The Material 3 type scale with the Expressive emphasised weights (`MaterialTextStyle`, `MaterialType.swift`; Material Web `md.sys.typescale` and its emphasised file, cross-checked against Compose `TypeScaleTokens.kt`). Sizes and line heights in points; weights numeric.
 
-| Style | Material role | Size | Weight |
-|:--|:--|:--|:--|
-| largeTitle | headlineMedium | 28 | 400 |
-| title | headlineSmall | 24 | 400 |
-| title2 | titleLarge | 22 | 400 |
-| title3 | titleMedium | 16 | 500 |
-| headline | titleSmall, emphasised | 14 | 700 |
-| body | bodyMedium | 14 | 400 |
-| callout, subheadline, footnote, caption, caption2 | bodySmall | 12 | 400 |
+| Role | Size | Line | Weight | Emphasised |
+|:--|:--|:--|:--|:--|
+| display large, medium, small | 57, 45, 36 | 64, 52, 44 | 400 | 500 |
+| headline large, medium, small | 32, 28, 24 | 40, 36, 32 | 400 | 500 |
+| title large | 22 | 28 | 400 | 500 |
+| title medium, small | 16, 14 | 24, 20 | 500 | 700 |
+| body large, medium, small | 16, 14, 12 | 24, 20, 16 | 400 | 500 |
+| label large, medium, small | 14, 12, 11 | 20, 16, 16 | 500 | 700 |
 
-A weight passed to `perchFont` replaces the role's weight. The table below is the older Perch scale (`PerchTypeScale`), kept in RemapperCore for reference and its tests; `perchFont` no longer reads it.
+Tracking follows Material Web where it and Compose differ (three roles; listed in the source file). The one official size under 12 points, label small (11), is raised to 12: Perch never sets text under 12.
 
-| Style | Size | Tracking |
-|:--|:--|:--|
-| largeTitle | 26 | -0.02 em |
-| title | 22 | -0.02 em |
-| title2 | 17 | -0.015 em |
-| title3 | 15 | -0.01 em |
-| headline | 13 (semibold) | -0.01 em |
-| body | 13 | 0 |
-| callout | 12 | 0 |
-| subheadline | 12 | +0.005 em |
-| footnote, caption, caption2 | 12 | +0.01 em |
+**`perchFont(style, weight)`** keeps its signature and maps each text style to a role (`MaterialTypeMapping`); the role sets the size and weight, the interface font sets the family, and a weight passed in replaces the role's:
 
-Weights: bold for page titles, semibold for tile titles, hub titles and headlines. Key drawings (the legends on a keyboard picture) scale with the drawing and are not text styles.
+| Style | Role |
+|:--|:--|
+| largeTitle | headline medium (28) |
+| title | headline small (24) |
+| title2 | title large (22) |
+| title3 | title medium (16) |
+| headline | title small, emphasised (14, 700) |
+| body | body medium (14) |
+| callout, subheadline, footnote, caption, caption2 | body small (12) |
+
+**Typeface.** Roboto Flex (bundled, SIL Open Font Licence, `docs/third-party/roboto-flex-OFL.txt`) is the default: the saved value "system" now means Roboto Flex, and a person who picked another face keeps it. If the file cannot be loaded the face falls back to San Francisco. The Font choice in Perch Settings also offers San Francisco, Rounded, Avenir Next, Helvetica Neue and the bundled Inter, Geist, Manrope, DM Sans, Plus Jakarta Sans and Allo. Allo is bundled as four static weights (Regular 400, Medium 500, SemiBold 600, Bold 700, the weights the scale asks for; `docs/third-party/allo-NOTICE.txt`). The face applies to the settings window, the Welcome window and the menu bar panel; the menu bar itself and system menus keep the system font.
+
+**Text size.** Every size passes through `PerchTypeScale` with the view's `dynamicTypeSize`, capped at accessibility 1 (1.65 times). macOS never sets that value for an app and Perch has no text size setting yet, so in the running app the multiplier is always 1; only the pictures and checks force a size. See "Text size" and "Known gaps" in `docs/material.md`.
 
 ## Motion
 
-All movement goes through four tokens, defined once (`PerchMotionTokens`) and turned into SwiftUI animations (`PerchMotion`). Springs are the default because they can be interrupted: a new value takes over from where the old one was, carrying its velocity. Nothing ever locks input while it moves.
+The six Material 3 Expressive springs (`MaterialMotionToken`, `MaterialMotion.swift`; Compose Material3 `ExpressiveMotionTokens.kt`, androidx-main 7720c29, which `MotionScheme.expressive()` uses). Stiffness and damping ratio for a unit mass:
 
-| Token | Spec | Used for |
+| Token | Stiffness | Damping ratio | Kind |
+|:--|:--|:--|:--|
+| fast spatial | 800 | 0.6 | position, size, shape: overshoots a little and settles |
+| default spatial | 380 | 0.8 | |
+| slow spatial | 200 | 0.8 | |
+| fast effects | 3800 | 1.0 | colour and opacity: never overshoots |
+| default effects | 1600 | 1.0 | |
+| slow effects | 800 | 1.0 | |
+
+Material Web publishes only the calmer Standard scheme's springs, so it is not a source for these.
+
+**What Perch uses each for** (`PerchMotionTokens`, turned into SwiftUI springs by `PerchMotion`):
+
+| Perch motion | Spring | Used for |
 |:--|:--|:--|
-| `state` | spring, response 0.30 s, damping 1.0 | any change of state: a tile lit or unlit, a group opened, a row inserted, removed or moved, a sheet's content, toasts, key selection |
-| `momentum` | spring, response 0.30 s, damping 0.8 | only after a drag released (a little overshoot because the hand threw it): the settle of a row dropped by drag to reorder, and nothing else |
-| `quick` | ease out 0.12 s | hover, and the release of a press |
-| `page` | spring, response 0.35 s, damping 1.0 | moving between pages |
+| `state` | default spatial | any change of state that moves something: a tile lit, a group opened, a row inserted, removed or moved |
+| `momentum` | fast spatial | only after a drag is released: the settle of a row dropped by drag to reorder |
+| `quick` | fast effects | hover, and the state layer's release |
+| `effects` | default effects | a colour or opacity change that is not a hover |
+| `page` | default spatial | moving between pages |
+| `morph` | fast spatial | a pressed surface changing shape |
 
-`perchAnimation(_ animation, value:)` is `.animation(_, value:)` that returns no animation when Reduce Motion is on. `perchTransition(_)` swaps a transition for an opacity cross-fade (0.2 s) when Reduce Motion is on. `perchInsertRemove()` is the usual way for a row or tile to appear and go (fade and settle from 96 percent).
+Page transitions keep their spatial consistency: going forward, the new page slides in from the trailing edge while the old one drifts 12 percent of the width toward the leading edge and fades; going back runs the same path in reverse.
 
-Page transitions have spatial consistency. Opening a hub or a page from Home slides the new content in from the trailing edge while the old content drifts 12 percent of the width toward the leading edge and fades. Going back runs the same path in reverse: the page being left goes out to the trailing edge and the one before comes back from the leading side. A device page opened from Home does the same. The sidebar and toolbar stay still. Reduce Motion: cross-fade. Windows: use the same offsets and the same spring.
+**Reduce Motion** (the system setting, read through `MaterialReduceMotion`, which pictures can force): no bounce, no shape morph, no press scale, no indicator growth or progress movement; a page change, an insertion or a removal becomes a 0.2 second cross-fade; the top app bar switches at half way instead of collapsing smoothly; the menu bar panel's drill-in has no slide. State layers still fade, so a press is still visible.
 
-## Navigation
+## States
 
-One header on every page (`PageHeader`): a back button at the top left (chevron and the parent's name, "Home", "Presenting", "Shared settings", "Your devices", or the device's name), the page title once as a large title, one line on what the page is for, and any actions on the right. The header is pinned; content scrolls under it and fades out along its lower edge (a short gradient, shown only once something has scrolled under, instead of a hairline; with Increase Contrast it becomes a plain strong line). There is no "Home" button inside a page and no spaced "PERCH" wordmark.
+Material's state layers (`MaterialStateLayer`; Material Web `md.sys.state`): a wash of the content colour over the container, one at a time, pressed over focus over hover: hover 8 percent, focus 10, pressed 10, dragged 16. The keyboard focus ring is 3 points thick, 2 points outside the control, following its corners (`md.sys.state.focus-indicator`). Disabled content is drawn at 38 percent and a disabled container at 12 percent.
 
-A device's workspace has its back button at the top of its sidebar instead, built from the same back button. Windows does the same (`ShellLayout`): no sidebar on Home, the hubs or shared pages, a device sidebar only on a device's pages, and the back button also over the page when the window is narrow and the sidebar is a drawer.
+`perchPress(radius:hover:scale:morph:)` gives any custom surface (a tile, a hub row, a card that is a button) the same: the state layer, the focus ring in its shape, a settle to 97 percent and the press morph, answering on the way down.
 
-The toolbar has exactly one house button, "Go to Home", hidden when you are already on Home. Back is a real history: every move to a new screen pushes the one it left onto a back stack (`NavigationBackStack`, capped at 40, the same place twice in a row recorded once), so Back returns to where you were and the button can name it. With no history (the window was opened straight onto a page) Back goes to the page's hub or Home.
+## Size classes and the adaptive shell
 
-Keyboard: Command-K is Search, Command-[ is Back, Command-Shift-H is Home, Command-Option-1, 2 and 3 open Presenting, Shared settings and Your devices (all in the Go menu), Esc closes the search box and Home's Edit sheet (the other sheets rely on their Cancel button, not re-verified).
+Window width classes (`MaterialSizeClass`; androidx `window-core` `WindowSizeClass.kt`): compact under 600, medium from 600, expanded from 840, large from 1200, extra large from 1600 (points, the same numbers as dp). The settings window is never narrower than 640, so it is medium or wider.
 
-## Press, hover and focus
+The shell (`ShellLayout`, tested in `ShellLayoutTests`; drawn by `SettingsShell`):
 
-`perchPress(radius:hover:scale:)` is applied to every custom tappable surface: quick tiles, hub rows and tiles, chips that are buttons, list rows that are buttons, device cards, the sidebar back row, picker cards. The press answers on the way down: it settles to 97 percent and dims to 70 percent at once, and lets go with `quick`. A hover adds a faint (5 percent) fill in the surface's own corner shape. Keyboard focus draws a 2 pt accent ring in the same shape (the system's rectangular ring is turned off for these). With Reduce Motion on it only dims. Real text fields and system controls are left alone.
+| Width | Navigation | A page's detail (the Buttons page's chosen control) |
+|:--|:--|:--|
+| 640 to 839 (medium) | navigation rail, 96 wide | side sheet over the page |
+| 840 to 1199 (expanded) | expanded rail, 240 wide | supporting pane, 280 wide |
+| 1200 to 1599 (large) | expanded rail, 240 wide | supporting pane, 360 wide |
+| 1600 and up (extra large) | navigation drawer, 360 wide | supporting pane, 360 wide |
 
-Working state: `AsyncActionButton` shows a small spinner in place of the icon the moment it is pressed, ignores a second press, announces "Working", and keeps the spinner at least 0.25 s so a fast command does not flicker. It is used for Sync now and Back up now. Home's quick action tiles show the spinner until the state flips (Keep Awake, Mirror), for up to four seconds, and a workspace tile until the run finishes; the workspace Run button and the firmware Check Only button show it while they work.
+The expanded rail at 840 to 1599 and the 280 pane at expanded are Perch's calls (a 360 drawer beside a pane left the Buttons page too narrow); the 360 drawer and pane are Material's widths. Content columns: form pages 704, hubs 980, Backup & Sync 820, wide tables 1100. Every page has one top app bar (`PageHeader`, a medium flexible bar that folds to a 64 point row as the page scrolls; a device's pages have the small `DeviceTopBar`). Home is still where the window opens.
 
-## Materials and depth
+Navigation keys are unchanged: Command-K Search, Command-[ Back, Command-Shift-H Home, Command-Option-1, 2 and 3 for Presenting, Shared settings and Your devices (the Go menu). Back is a real history (`NavigationBackStack`, capped at 40).
 
-`perchMaterial(_ material, in: shape)` uses the material normally, falls back to a solid surface when Reduce Transparency is on, and draws a much stronger hairline when Increase Contrast is on. It is used for toasts, the small notes next to typed values and the typing test's start pill. `perchSheetBackground()` does the same for a sheet's own background (Home's Edit sheet and the workspace capture, edit and add sheets), replacing the sheet's default so two translucent layers never stack. Popovers keep the system's own material, which already follows both settings.
+## The component kit
 
-The device sidebar is the system's floating Liquid Glass sidebar. A second `NSVisualEffectView` behind it was tried and photographed: it made square corners and a band under the toolbar, and two translucent layers, so it was rejected. `VibrantSidebarBackground` only steps in for Reduce Transparency or Increase Contrast, when it paints the sidebar a solid surface in the same rounded shape.
+Built here from the tokens, because there is no native Material set for SwiftUI. The rule (call C4 of the plan): a custom control must keep native keyboard and VoiceOver behaviour; where it cannot, the native control is wrapped and only its outside is restyled.
+
+**Custom drawing, with the system's accessibility underneath** (each stands in for the native element with `accessibilityRepresentation`, or is a real `Button`, so the role, value, label and Space or Return are the system's): buttons (filled, tonal, outlined, text, elevated, with sizes and toggle forms), icon buttons, the floating action button, button groups (one Tab stop, arrows inside), switch, checkbox, radio, chips, slider (with a typeable value beside it), progress indicators, list items and sections, the Material menu (a pop-up picker in its own window, type to select), the navigation rail and drawer, top app bars, dialogs, sheets (side and bottom), the snackbar, tooltips, and the menu bar panel's rows.
+
+**The system's control inside a Material outside**: the text field and search bar (the system text field, so typing, selection, undo, input methods and VoiceOver text behaviour are native), the shortcut recorder, drag-to-reorder lists (native mechanics, Material rows), the colour well, the system menus a few pages open (Keep Awake's Start menu with its submenu of open apps, a workspace's menu, a macro's Add Step: `MaterialActionMenuButton`, because `NSMenu` has submenus and checkmarks Material's menu does not), and the presentation of dialogs and forms (a native window-modal sheet with the Material content inside). File and photo panels and the system's permission prompts are left entirely native.
+
+**Not restyled** (they are presentation, not chrome): the cursor ring, keystroke key caps, the vignette, Focus Dim, the magnifier's content, a pinned window's live copy, and the gesture feedback label (which still uses the system glass).
+
+**Calm by default.** Expressive treatment (large shapes, the morph, strong colour) goes to Home's quick tiles, each page's one primary action, toggle buttons, the active navigation indicator and page headers. Settings rows are segmented list sections on the surface container tiers with no card around each row. Colour goes to status, to the step you are on, and to the one action worth a look.
+
+## Accessibility rules
+
+Learnt in review and checked by `--material-a11y-check` (`docs/material.md`):
+
+- **Exactly one Tab stop per control.** A group of choices (a button group, the navigation, a list of controls, picture cards, the panel's rows) is one stop with the arrows moving focus inside it, and Space or Return choosing.
+- **Never swap a view's identity around a focused control.** A button whose words change (Record and Stop, Unlock and Lock) stays one button, so keyboard focus stays on it.
+- **The accessible name contains the visible words** (Label in Name), so a person using Voice Control can say what they see.
+- **Contrast**: 4.5 : 1 for text, 3 : 1 for marks and the focus ring, on every surface it is drawn on.
+- **Typed numbers commit on Return or when focus leaves**, never clamped per keystroke; an action that reads one (a click does not take focus on macOS) commits it first.
+- **Pointer targets** are at least 40 points for icon buttons and other small controls (Material's 48 is a touch target).
+- **Text** is never below 12 points.
+- **Reduce Motion** removes bounce, morph and movement (above). **Increase Contrast** selects Material's high contrast scheme, gives cards an outline and floating surfaces a stronger one; the pictures with `-high` in their names are the evidence.
+- VoiceOver: on and off is a switch's value, a chosen item carries the selected trait, every Tab stop has a name, and a snackbar is announced.
 
 ## Undo instead of "are you sure?"
 
-A deletion that can be restored exactly acts at once and shows a toast, "Deleted Coding" with an Undo button, for 10 seconds. Each such action is a pure function in `ConfigEdits` that changes an `AppConfig` and returns a `ConfigUndo` holding exactly what it replaced; `restore(into:)` puts that back, and only that (a change made to something else in the meantime stays). The tests compare the whole config before and after. The toast respects Reduce Motion, is announced to VoiceOver ("Undo is available for 10 seconds") and offers Undo as an accessibility action. A newer toast replaces the older one, so the change stays and the chance to undo it goes.
+A deletion that can be restored exactly acts at once and shows a snackbar, "Deleted Coding" with an Undo button, for 10 seconds (a plain message stays 2.5 seconds, one with another action 6). Each such action is a pure function in `ConfigEdits` that changes an `AppConfig` and returns a `ConfigUndo` holding exactly what it replaced; `restore(into:)` puts back that and only that, so a change made to something else in the meantime stays. A newer snackbar replaces the older one, so the change stays and the chance to undo it goes. The clock stops while the pointer or keyboard focus is on the snackbar, and with VoiceOver running it stays twice as long (never under 10 seconds). It is announced, and Undo is also an accessibility action.
 
-### The 14 dialogs, classified
+Act at once with Undo: delete a workspace, remove apps from a workspace, delete a macro, remove an app's profile (Buttons and Gestures), forget a mouse, remove one app from a workspace, delete a Keep Awake schedule, and "Reset to the usual set" for Home's quick actions.
 
-Changed to act at once with Undo (6 dialogs):
+Kept as confirmations, each with its reason: save to the mouse (writes the mouse's memory and lists what will be written); disconnect from the synced copy (forgets the sync password, which lives only in the Keychain); restore a keyboard snapshot (writes to the keyboard); reset all settings and buttons; the keyboard's restart, update mode and erase settings (write to hardware); put a keyboard into update mode and write firmware. "That didn't work" is a message, not a confirmation. A destructive confirm is drawn in the error colour and Cancel is the default.
 
-| Was | Now | Why it is safe |
-|:--|:--|:--|
-| Delete a workspace (WorkspacesPage) | "Deleted <name>", Undo | the whole workspaces list is captured; apps and windows were never touched |
-| Remove apps from a workspace (Redesign sheet) | "Removed N apps from <name>", Undo | the workspace is captured before the new layout is saved |
-| Delete a macro (MacrosPage) | "Deleted <name>, used by N", Undo | the macro list is captured; bindings that play it were never changed |
-| Remove an app's profile, Buttons (ScopeToolbar and ButtonsPage) | "Removed the profile for <app>", Undo | profiles captured; the scope goes back to the app on Undo |
-| Remove an app's profile, Gestures (TrackpadPage) | the same | the same |
-| Forget a mouse (DevicesPage) | "Forgot <name>", Undo | its registry entry and order, its photo file's bytes, its settings, overrides and app profiles are all put back |
+## Behaviour kept from before
 
-Also made undoable although they never had a dialog: remove one app from a workspace, delete a Keep Awake schedule, "Reset to the usual set" for Home's quick actions.
+These are unchanged in what they do; only their look moved to Material.
 
-Kept as confirmations (8 sites), with the reason:
-
-| Kept | Why |
-|:--|:--|
-| Save to the mouse (DevicesPage) | writes the mouse's own memory; the dialog lists exactly what will be written |
-| Disconnect from the synced copy (BackupSyncPage) | forgets the sync password held only in the Keychain; Undo would mean keeping a secret in memory |
-| Restore a keyboard snapshot (HistoryPage) | writes to the keyboard (Perch saves how it is first, but the write itself is the risk) |
-| Reset all settings and buttons (Perch Settings) | replaces every setting; kept as the spec requires |
-| Keyboard menu actions: restart, update mode, erase settings (KeyboardMenusPage) | write to hardware |
-| Put the keyboard into update mode (FirmwarePage) | firmware flashing |
-| Write this firmware (FirmwarePage) | firmware flashing |
-| "That didn't work" (BackupSyncPage) | an error message, not a confirmation |
-
-Windows should treat each row the same way.
-
-## Accessibility checklist
-
-Reduce Motion: no movement, cross-fades instead. Reduce Transparency: solid surfaces. Increase Contrast: stronger hairlines and a plain edge line. Every tappable surface has a label and a hint; the toast is announced; state is spoken ("On", "Working"); keyboard focus is visible on custom controls.
-
-## Search (Command-K)
-
-One panel finds any page, setting, command, workspace or device. Command-K (Go menu, "Search..."), the magnifier in the toolbar and a search field at the top of Home open it. It is a panel 600 wide (never wider than the window less 32), 72 from the top, `perchMaterial(.regularMaterial)` in a 16 radius with a 24 radius shadow, over a 24 percent black scrim that closes it when clicked. A 17 pt field with a magnifier, about eight rows visible (40 tall: a 26 square symbol tile at accent 8 percent, the title with the matched letters in bold, then grey "in Presenting > Pointer tools" in `perchSecondary`, and a "Runs" capsule for a command), a footer with the keys (up and down, return, esc). The selected row is accent at 14 percent with a return glyph; the pointer takes the selection only when it actually moves. Empty: the recent choices (up to eight, newest first), then the pages. No match: "Nothing found for ..." and a hint.
-
-Rules (the same on Windows): every word typed must match something, so a longer query narrows it. A word matches a whole word in the title (100), the start of a word (80), anywhere in it (55), a small typo (one slip in a short word, two in a long one), or its letters in order ("ptr" for pointer, 24). The title counts fully, other keywords 0.75, the breadcrumb 0.4, and a synonym 0.85 of the word itself. Bonuses: the whole title (60), a title that starts with it (30), the query being exactly another name of the entry (22), page 6, device 4, setting 3, and a recent choice up to 26. `RemapperCore/Search.swift` holds the engine, the synonyms and the recents; `SearchCatalog.swift` the pages and about seventy settings; both are tested (`SearchTests`), including that every anchor named in the catalogue is attached to a row in the app's source.
-
-Choosing a result: a page or hub opens it; a setting opens its page, scrolls to its row (centred, with the page spring, after the page has arrived) and lights it for 2.2 s (accent at 16 percent with a 1.5 pt accent edge, fading; with Reduce Motion it just appears and goes); a command runs and a toast says so, with a light tap; a workspace runs or opens. A row that only shows while its switch is on (the circle size under Find my pointer) sends you to the switch, with the row just under it. The index is built when the panel opens: the catalogue, the safe automation commands, "Run <workspace>" and "<workspace>" per saved workspace, and per known device its name, each of its pages ("MX Master 3S: Buttons") and, for a connected mouse, its pointer resolution.
-
-## Drag to reorder
-
-A list with an order has a handle (three lines, 22 by 30, tertiary, accent while held; the pointer shows a hand) at the left of each row. `ReorderableColumn` (Settings/Reorder.swift) drives it with the arithmetic in `ReorderMath` (RemapperCore, tested): the picked-up row follows the pointer with the offset it was grabbed at, lifted (scale 1.015, a shadow), kept inside the list; the rows it passes slide out of its way with the `state` spring so a gap opens where it would land (a row moves out when the dragged row's middle passes its middle); on release the list is rearranged at once, without animation, the row is drawn where the hand left it, and it settles with `momentum`. One model change per drop, so one write. With Reduce Motion it drops without the settle. Each row has the VoiceOver actions "Move up" and "Move down" (announced: "Moved Coding to position 2 of 5"), and the handle's menu offers Move to the top, up, down and to the bottom; the visible arrow buttons are gone.
-
-Where it is used: the apps in a workspace, the workspaces (a "Change the order" group at the top of the Workspaces page, because a workspace is a whole section), Home's quick action editor (the ticked group), a Perch macro's steps (the steps have a name that stays with them, so a dragged row is the same row before and after) and a keyboard macro's steps. The Buttons page has no list the person orders, so nothing there.
-
-## Labels and grouping
-
-- The Presenting hub's tiles sit under quiet headings (caption, semibold, secondary): **Screen tools** (Effects, Pointer tools, Find my pointer, Zoom and Draw), **Keep running** (Keep Awake, Hide Desktop, Focus Dim), **Camera, sound and keys** (Mirror, Audio, Keystrokes), **Windows** (Always On Top, Workspaces).
-- The old "Desktop" tile is two honest names, **Hide Desktop** and **Focus Dim**, each opening the one page ("Hide Desktop and Focus Dim") at its own section.
-- The double-tap spotlight is **Find my pointer** wherever a person reads it (the page section, the hub tile, Home's tile and chip, the automation command titles, Shortcuts, the sync item's name). Technical names keep `spotlight`: command ids, the `spotlight` state feature, the `PointerToolsSettings` keys, the `global/pointerTools` item. Search still finds it by "spotlight". Reason: "Spotlight" is also macOS search, a Logitech remote and the button-held spotlight effect.
-- Flagged, not renamed: the Effects page's own "Spotlight" effect (it dims while a button is held, a different thing from Find my pointer); the shared "Pointer Speed" page, which only holds the slow pointer speed; the device pages' "Settings" beside "Shared settings" and "Perch Settings"; and the MX Master's "Haptic feedback" on its device page, which is its own motor and not the Perch setting below.
-
-## Live previews
-
-The page shows the thing, drawn small, changing as the settings change; no camera or permission is needed, and Try buttons stay where a real overlay is useful. The cursor ring page draws the real ring (`RingGraphics`) in a dock at the foot of the page, and presses by itself now and then (left, right) while nobody points at it. Keystrokes draws the real key caps (`KeyCapsView`) in a dock. Mirror draws its window with a sample picture (a person and a lamp, so a flip can be seen) in the chosen shape, proportions, border, shadow, opacity, flip, brightness, contrast and colour, in a dock. Find my pointer shows a sample screen with the circle at the chosen size and the chosen darkness (the size on a screen about 900 points tall). The Draw pen shows a pen stroke at its real width and colour and a highlighter stroke at its strength. The dock (`previewDock`) is a solid surface at the foot of a page with a hairline above it, and the page scrolls above it.
-
-## Haptics
-
-`Haptics.tick()` (an alignment tick) and `Haptics.snap()` (a level change) through `NSHapticFeedbackManager`; nothing happens without a Force Touch trackpad. The moments are `HapticMoment` in RemapperCore, and only these: a typed value that had to move to a step the device has (`snapToStep`), a slider arriving at its default value (`snapToDefault`, from the slider's `defaultValue`), a quick action or command that finished (`commandCompleted`: Home's tile once its state flipped or its workspace ran, a command run from Search) and an undo (`undo`). Never on every tick of a slider, and never on press. Two taps closer than 0.12 s are one. The "Haptic feedback" setting in Perch Settings (under Feel) turns it all off; it is on by default and is a per-Mac preference (`hapticFeedback`), not part of the synced settings.
-
-## Windows follow-ups
-
-Windows should take: the search panel and its rules (the engine and catalogue are plain data, the destinations are names); `ReorderMath` for drag to reorder with the same springs; the Presenting hub's four groups and the label changes (Find my pointer, Hide Desktop, Focus Dim); the previews (the Windows ring, key caps and mirror already have real renderers to reuse); and the haptic moments mapped to whatever a precision touchpad offers (or left out, since there is no equivalent for a mouse). The `spotlight` ids and keys must stay as they are.
+- **Search (Command-K)**: the Material search view over the whole window; its field is the only Tab stop, Escape closes it and focus goes back. The engine and rules are `RemapperCore/Search.swift` and `SearchCatalog.swift` (tested in `SearchTests`): every word typed must match something; a word matches a whole word in the title (100), the start of a word (80), anywhere in it (55), a small typo, or its letters in order (24); the title counts fully, other keywords 0.75, the breadcrumb 0.4, a synonym 0.85; bonuses for the whole title, a title that starts with it, an exact other name, the kind of entry and a recent choice. Choosing a setting opens its page, scrolls to its row and lights it for 2.2 seconds.
+- **Drag to reorder** (`ReorderableColumn`, arithmetic in `ReorderMath`): a handle at the left of each row (on-surface variant, primary while held); the row follows the pointer, the others slide out of the way with `state`, and on release it settles with `momentum`; one model change per drop. VoiceOver has Move up and Move down, and the handle's menu has Move to the top, up, down and to the bottom. With Reduce Motion it drops without the settle.
+- **Haptics** (`HapticMoment`): a typed value moved to a step the device has, a slider arriving at its default, a command that finished, and an undo; never on every slider tick or on press; two taps closer than 0.12 seconds are one; off with Haptic feedback in Perch Settings.
+- **Live previews**: the cursor ring, Keystrokes' key caps, Mirror, Find my pointer and the Draw pen draw the real thing small, changing as the settings change, in a Material preview dock at the foot of the page.
+- **Labels and grouping**: the Presenting hub's four groups (Screen tools, Keep running, Camera, sound and keys, Windows); Find my pointer, Hide Desktop and Focus Dim as the names people read; technical ids keep `spotlight`.
+- **Working state**: Home's quick tiles show a spinner from the press until the state flips, for at least a quarter of a second (`PerchMotionTokens.minimumWorkingSeconds`) so a fast command does not flicker; Back up now shows that it is working while the backup is written.

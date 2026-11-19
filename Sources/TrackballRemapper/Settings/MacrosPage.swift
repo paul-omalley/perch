@@ -454,7 +454,13 @@ private struct MacroStepRow: View {
                 Text("\(number)").monospacedDigit().foregroundStyle(.material(.onSurfaceVariant)).frame(width: 26, alignment: .trailing).accessibilityHidden(true)
                 if let kind = step.content.kind {
                     MaterialMenu(label: "Step \(number), type", items: StepKind.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title, systemImage: $0.symbol) },
-                                 selection: Binding(get: { kind.rawValue }, set: { id in if id != kind.rawValue, let new = StepKind(rawValue: id) { step.content = new.newStep().content } }),
+                                 selection: Binding(get: { kind.rawValue }, set: { id in
+                                     guard id != kind.rawValue, let new = StepKind(rawValue: id) else { return }
+                                     // A number still being typed in this step is settled first, while the step is still that kind (a click on the menu
+                                     // does not take focus), so it can never land on the new kind.
+                                     TypedEdits.commitPending()
+                                     step.content = new.newStep().content
+                                 }),
                                  width: 210)
                 } else {
                     MaterialRowNote(text: "A step this version of Perch does not understand. It is kept as it is, and skipped when the macro plays.")
@@ -493,7 +499,8 @@ private struct MacroStepRow: View {
                 .frame(minWidth: 260)
         case .wait(let ms):
             MaterialTypedNumberField(label: "Step \(number), wait in ms", value: ms, range: MacroLimits.minWaitMilliseconds...MacroLimits.maxWaitMilliseconds, width: 160) {
-                step.content = .wait(ms: $0)
+                // Only while the step is still a wait: a late commit (the field going away) must not turn a step of another kind back into a wait.
+                if case .wait = step.content { step.content = .wait(ms: $0) }
             }
         case .mouse(let button, let action, let count):
             MaterialMenu(label: "Step \(number), button", items: MacroMouseButton.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title) },
@@ -507,8 +514,8 @@ private struct MacroStepRow: View {
                 }
             }
         case .scroll(let x, let y):
-            MaterialTypedNumberField(label: "Step \(number), lines up", value: y, range: -10_000...10_000, width: 150) { step.content = .scroll(x: x, y: $0) }
-            MaterialTypedNumberField(label: "Step \(number), lines right", value: x, range: -10_000...10_000, width: 150) { step.content = .scroll(x: $0, y: y) }
+            MaterialTypedNumberField(label: "Step \(number), lines up", value: y, range: -10_000...10_000, width: 150) { if case .scroll(let x, _) = step.content { step.content = .scroll(x: x, y: $0) } }
+            MaterialTypedNumberField(label: "Step \(number), lines right", value: x, range: -10_000...10_000, width: 150) { if case .scroll(_, let y) = step.content { step.content = .scroll(x: $0, y: y) } }
             word("Negative numbers scroll down and left")
         case .action, .unknown:
             EmptyView()

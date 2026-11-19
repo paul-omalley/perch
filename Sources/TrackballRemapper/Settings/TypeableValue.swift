@@ -98,7 +98,7 @@ struct TypeableValue: View {
                 .foregroundStyle(.orange)
                 .lineLimit(1)
                 .padding(.horizontal, 6).padding(.vertical, 1)
-                .perchMaterial(.regularMaterial, in: Capsule())
+                .perchFloatingSurface(in: Capsule())
                 .fixedSize()
                 .frame(width: 0, alignment: .trailing)      // zero wide, trailing edge at the value: the note grows leftwards
                 .offset(x: -6)

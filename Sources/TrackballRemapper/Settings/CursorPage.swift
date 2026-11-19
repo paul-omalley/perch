@@ -33,7 +33,7 @@ struct CursorRingSections: View {
                     Spacer(minLength: 12)
                     ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
                 }
-                MaterialRowNote(text: "It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
+                MaterialRowNote(text: "It can also be turned on and off from the Perch menu bar panel, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
             }
         }
 

@@ -2,8 +2,8 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
-/// The few shared pieces of Perch's look, so every page agrees: a card, a pill for status, buttons that answer the press with
-/// Material state layers and a shape morph, solid floating surfaces, and the page header. They kept their names when the Mac moved to
+/// The few shared pieces of Perch's look, so every page agrees: a card, buttons that answer the press with Material state layers
+/// and a shape morph, solid floating surfaces, and the page header. They kept their names when the Mac moved to
 /// Material 3 Expressive and now draw Material roles; which role each one uses is `PerchRoles` in RemapperCore (tested for contrast
 /// in DesignSystemTests), and every colour resolves from the window's theme (`\.material`), so a seed, light or dark, or Increase
 /// Contrast change reaches them.
@@ -16,8 +16,6 @@ extension Color {
     /// Tertiary text. The same role as secondary (Material has one quiet text colour; `outline` is for edges, not text): a line
     /// that should read quieter uses a smaller size or a lighter weight.
     static let perchTertiary = Color.material(PerchRoles.tertiaryText)
-    /// A solid raised surface: Material's surface-container-high.
-    static let perchSolidSurface = Color.material(PerchRoles.solidSurface)
 }
 
 extension ShapeStyle where Self == Color {
@@ -77,43 +75,8 @@ extension View {
     /// A padded card.
     func perchCard(radius: CGFloat = PerchRoles.cardCorner.radius(forHeight: 0)) -> some View { padding(16).perchCardSurface(radius: radius) }
 
-    /// A floating surface in `shape` (see `PerchFloatingSurface`). The name and the arguments are the old translucent material's,
-    /// kept so call sites read the same; `material` and `hairline` no longer change anything, because the surface is solid.
-    func perchMaterial<S: InsettableShape>(_ material: Material = .regularMaterial, in shape: S, hairline: Double = 0.10) -> some View {
-        modifier(PerchFloatingSurface(shape: shape))
-    }
-}
-
-// MARK: - Status chip
-
-/// A small pill: a dot (or symbol) and a few words.
-struct StatusChip: View {
-    enum Tone { case neutral, good, warning, bad, info }
-    let text: String
-    var tone: Tone = .neutral
-    var symbol: String?
-
-    private var colour: Color {
-        switch tone {
-        case .neutral: return .perchSecondary
-        case .good: return .green            // Material has no success or warning role; these stay until the chip is rebuilt
-        case .warning: return .orange
-        case .bad: return .material(PerchRoles.errorText)
-        case .info: return .material(PerchRoles.accent)
-        }
-    }
-
-    var body: some View {
-        HStack(spacing: 5) {
-            if let symbol { Image(systemName: symbol).imageScale(.small) } else { Circle().fill(colour).frame(width: 6, height: 6) }
-            Text(text)
-        }
-        .perchFont(.caption)
-        .foregroundStyle(tone == .neutral ? Color.perchSecondary : colour)
-        .padding(.horizontal, 9).padding(.vertical, 3)
-        .background(colour.opacity(0.12), in: Capsule())
-        .accessibilityElement(children: .combine)
-    }
+    /// A floating surface in `shape` (see `PerchFloatingSurface`).
+    func perchFloatingSurface<S: InsettableShape>(in shape: S) -> some View { modifier(PerchFloatingSurface(shape: shape)) }
 }
 
 // MARK: - Press, hover and focus
@@ -178,9 +141,6 @@ private struct PerchPressBody: View {
     }
 }
 
-/// The old name, kept so existing call sites read the same: it is the new style with its defaults.
-typealias PressableStyle = PerchPressStyle
-
 extension View {
     /// `perchPress()`: press, hover and focus feedback for a button whose label is a custom surface (tile, row, chip). `radius` is the shape of
     /// the surface, so the state layer, the focus ring and the press morph follow its corners. `morph` defaults to `scale`.
@@ -189,73 +149,7 @@ extension View {
     }
 }
 
-// MARK: - A command that takes a moment
-
-/// A button for something that takes noticeable time (Keep Awake starting, the camera starting, running a workspace, a backup, a sync, a
-/// firmware read). The moment it is pressed its icon becomes a small spinner and it ignores a second press, and the spinner stays at least
-/// a quarter of a second so a fast command does not flicker. VoiceOver hears "Working".
-struct AsyncActionButton: View {
-    let title: String
-    var systemImage: String?
-    var role: ButtonRole?
-    let action: () async -> Void
-    @State private var working = false
-
-    init(_ title: String, systemImage: String? = nil, role: ButtonRole? = nil, action: @escaping () async -> Void) {
-        self.title = title; self.systemImage = systemImage; self.role = role; self.action = action
-    }
-
-    var body: some View {
-        Button(role: role) { run() } label: {
-            HStack(spacing: 6) {
-                if working { ProgressView().controlSize(.small).scaleEffect(0.8).frame(width: 16, height: 16) }
-                else if let systemImage { Image(systemName: systemImage) }
-                Text(title)
-            }
-        }
-        .disabled(working)
-        .accessibilityValue(working ? "Working" : "")
-    }
-
-    private func run() {
-        guard !working else { return }
-        working = true
-        Task { @MainActor in
-            let started = Date()
-            await action()
-            let left = PerchMotionTokens.minimumWorkingSeconds - Date().timeIntervalSince(started)
-            if left > 0 { try? await Task.sleep(nanoseconds: UInt64(left * 1_000_000_000)) }
-            working = false
-        }
-    }
-}
-
 // MARK: - The page header
-
-/// The way back, named for where it goes: a chevron and the parent's name ("Home", "Presenting", "Shared settings").
-struct PageBackButton: View {
-    let title: String
-    let action: () -> Void
-
-    /// The page's own back: where the navigation says Back goes.
-    init(nav: SettingsNavigation) { title = nav.backTitle; action = { nav.back() } }
-    /// A step back inside a page (from an effect's settings to the list of effects).
-    init(_ title: String, action: @escaping () -> Void) { self.title = title; self.action = action }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 4) {
-                Image(systemName: "chevron.left").font(.system(size: 12, weight: .semibold))
-                Text(title).perchFont(.callout, .medium)
-            }
-            .foregroundStyle(.material(PerchRoles.accent))
-            .padding(.horizontal, 8).padding(.vertical, 4)
-        }
-        .perchPress(radius: 8)
-        .help("Back to \(title)   \u{2318}[")
-        .accessibilityLabel("Back to \(title)")
-    }
-}
 
 /// Where a page's back button goes when it is not the navigation's own Back (a step inside a page, such as from an effect's settings to the list).
 struct PageBack {
@@ -423,35 +317,6 @@ extension View {
     func pageHeader(_ title: String, detail: String? = nil, nav: SettingsNavigation, back: PageBack? = nil,
                     column: CGFloat = ShellLayout.headerColumn(for: .form, side: 20), side: CGFloat = 20) -> some View {
         modifier(PinnedPageHeader(title: title, detail: detail, nav: nav, back: back, column: column, side: side, trailing: EmptyView()))
-    }
-}
-
-// MARK: - The edge under a pinned header
-
-/// Where a pinned header meets content scrolling beneath it, a short fade instead of a hairline, and only once something has scrolled under.
-/// `scrolled` comes from `onScrollGeometryChange` on the scroll view.
-struct ScrollEdgeFade: View {
-    var scrolled: Bool
-    var edge: VerticalEdge = .top
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.colorSchemeContrast) private var contrast
-
-    var body: some View {
-        Group {
-            if contrast == .increased {
-                Rectangle().fill(.material(PerchRoles.strongEdge)).frame(height: 1)       // a plain strong line for those who asked for contrast
-            } else {
-                // From the window's own surface, which is what the header is drawn on.
-                LinearGradient(colors: [Color.material(PerchRoles.window).opacity(reduceTransparency ? 0.95 : 0.7), .clear],
-                               startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
-                    .frame(height: 14)
-            }
-        }
-        .opacity(scrolled ? 1 : 0)
-        .animation(reduceMotion ? nil : PerchMotion.quick, value: scrolled)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 

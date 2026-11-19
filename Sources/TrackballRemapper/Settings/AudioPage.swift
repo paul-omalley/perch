@@ -115,7 +115,7 @@ struct AudioPage: View {
     /// One line under the two switches that says what is happening now.
     static func statusLine(for s: AudioSettings) -> String {
         if !s.enabled {
-            return "Off. The menu bar shows no Output or Input menu and Perch keeps nothing muted. Your choices below are kept."
+            return "Off. The menu bar panel shows no Output or Input page and Perch keeps nothing muted. Your choices below are kept."
         }
         if !s.keepMuted {
             return "A device you mute here is muted now, but Perch will not mute it again if macOS or an app unmutes it."

@@ -186,26 +186,3 @@ struct PenPreview: View {
         }
     }
 }
-
-// MARK: - A preview that stays in view
-
-/// Keeps a preview at the foot of a page while its settings scroll above it, so a slider far down the page can be judged against the picture.
-private struct PreviewDock<Dock: View>: ViewModifier {
-    let dock: Dock
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    func body(content: Content) -> some View {
-        content.safeAreaInset(edge: .bottom, spacing: 0) {
-            dock
-                .padding(.horizontal, 20).padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background { Rectangle().fill(reduceTransparency ? Color.perchSolidSurface : Color(nsColor: .windowBackgroundColor)) }
-                .overlay(alignment: .top) { Divider() }
-        }
-    }
-}
-
-extension View {
-    /// Pins a live preview to the foot of the page.
-    func previewDock<Dock: View>(@ViewBuilder _ dock: () -> Dock) -> some View { modifier(PreviewDock(dock: dock())) }
-}

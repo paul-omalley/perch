@@ -69,6 +69,8 @@ final class MenuBarPanelController {
     private(set) var lastClose: CloseReason?
     /// Told after the panel opens and closes (the status item's highlight).
     var onOpenChanged: (Bool) -> Void = { _ in }
+    /// Whether Perch is the active app. The check's process is never active, so it puts its own answer here.
+    var appIsActive: () -> Bool = { NSApp.isActive }
 
     /// Everything installed while open: event monitors, notification observers and the refresh timer. Zero whenever the panel is closed.
     var installedCount: Int { monitors.count + observers.count + (timer == nil ? 0 : 1) }
@@ -125,8 +127,10 @@ final class MenuBarPanelController {
         lastClose = reason
         uninstall()
         panel.orderOut(nil)
-        // Keyboard focus goes back where it was, unless the person clicked somewhere else (that place takes it) or another app took over.
-        if [.escape, .statusItem, .action].contains(reason), let previous = previousKey, previous.isVisible { previous.makeKey() }
+        // Keyboard focus goes back where it was. A close the panel made itself (Escape, the status item, a row) always gives it back; any other close
+        // (a space or display change, another Perch menu, a click) gives it back while Perch is still the active app. When another app took over
+        // (deactivated, or a click in it) Perch is no longer active and nothing is made key.
+        if let previous = previousKey, previous.isVisible, [.escape, .statusItem, .action].contains(reason) || appIsActive() { previous.makeKey() }
         previousKey = nil
         onOpenChanged(false)
         announce("Perch menu closed")

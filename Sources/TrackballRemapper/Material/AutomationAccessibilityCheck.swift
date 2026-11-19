@@ -472,12 +472,14 @@ enum AutomationAccessibilityCheck {
         // Review fix I4: a click on a button does not take focus on macOS, so a number typed and not yet committed must be committed by the action itself.
         guard type("42", into: "Backups kept", window: window, host: host) != nil, let backUp = button(nodes(host), "Back up now") else { check(false, "typed number: Back up now can be pressed"); return }
         _ = MaterialAccessibilityCheck.performPress(backUp); settle(host, 6)
+        // In this order: 42 is handed on BEFORE the backup runs (Task 17: the order assertion the review found missing; `contains` passed either way).
+        check(AutomationPictures.recorded.suffix(2) == ["backup.keep 42", "backup.now saved"],
+              "typed number: a click on Back up now with 42 typed (no Return) commits 42 first, then backs up (\(AutomationPictures.recorded.suffix(2)))")
         // Review fixes 2: the plus beside the field steps from what is typed, not from the value before it.
         if type("40", into: "Backups kept", window: window, host: host) != nil, let plus = button(nodes(host), "Increase backups kept") {
             _ = MaterialAccessibilityCheck.performPress(plus); settle(host, 6)
             check(AutomationPictures.recorded.last == "backup.keep 41", "typed number: 40 typed (no Return), then a click on Increase, asks for 41 (\(AutomationPictures.recorded.suffix(2)))")
         } else { check(false, "typed number: the plus beside Backups kept can be pressed") }
-        check(AutomationPictures.recorded.contains("backup.keep 42") && AutomationPictures.recorded.contains("backup.now saved"), "typed number: a click on Back up now with 42 typed (no Return) commits 42 first (\(AutomationPictures.recorded.suffix(2)))")
     }
 
     // MARK: The sheets (their stand-ins)
@@ -748,6 +750,26 @@ enum AutomationAccessibilityCheck {
                 window.makeFirstResponder(nil); settle(host, 4)
                 check(store.config.macroList == others, "step edits: 66 typed, then a click on Delete Sign-off, leaves the other macros exactly as they were")
             } else { check(false, "step edits: the wait can be typed and Delete clicked") }
+        }
+        // Task 17 (15b review): a wait typed and not committed, then the step's type changed with its menu (a click, which does not take focus), must not
+        // turn the step back into a wait when the field goes away.
+        do {
+            let (window, host, store) = fixture(.macros, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            MaterialPopupWindow.screenOverride = CGRect(x: -20000, y: -20000, width: 1440, height: 900)
+            defer { MaterialPopupWindow.screenOverride = nil; for p in MaterialPopupWindow.open { p.close() } }
+            if type("99", into: "Step 2, wait in ms", window: window, host: host) != nil, let menu = nodes(host).first(where: { $0.label == "Step 2, type" }) {
+                _ = MaterialAccessibilityCheck.performPress(menu); settle(host, 6)
+                if let content = MaterialPopupWindow.open.first?.panel.contentView,
+                   let item = MaterialAccessibilityCheck.walk(content).first(where: { $0.label == "Press a key" && $0.role == NSAccessibility.Role.button.rawValue }) {
+                    _ = MaterialAccessibilityCheck.performPress(item); settle(host, 8)
+                    window.makeFirstResponder(nil); settle(host, 4)
+                    let content = store.config.macroList[0].steps[1].content
+                    var isKey = false
+                    if case .key = content { isKey = true }
+                    check(isKey, "step edits: 99 typed in step 2's wait, then its type changed to Press a key with the menu, the step stays a key (\(content))")
+                } else { check(false, "step edits: step 2's type menu opens its list with Press a key (\(MaterialPopupWindow.open.count) open)") }
+            } else { check(false, "step edits: the wait can be typed and step 2's type menu found") }
         }
     }
 

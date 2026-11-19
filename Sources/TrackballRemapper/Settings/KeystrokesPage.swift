@@ -23,7 +23,7 @@ struct KeystrokesPage: View {
 
     var body: some View {
         MaterialSettingsPage {
-            MaterialSettingsSection(nil, footer: "It can also be turned on and off from the Perch menu bar menu, and from any button (Tools > Turn Keystrokes on or off). It needs Input Monitoring, which Perch already has. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard.") {
+            MaterialSettingsSection(nil, footer: "It can also be turned on and off from the Perch menu bar panel, and from any button (Tools > Turn Keystrokes on or off). It needs Input Monitoring, which Perch already has. Nothing you type is saved, and nothing is shown or heard while a password field has the keyboard.") {
                 MaterialSwitchItem("Keystrokes",
                                    isOn: Binding(get: { store.config.keystrokes.enabled },
                                                  set: { store.config.keystrokes = $0 ? store.config.keystrokes.switchedOn : { var k = store.config.keystrokes; k.enabled = false; return k }() }),
