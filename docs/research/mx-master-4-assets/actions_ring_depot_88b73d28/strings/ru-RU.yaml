@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Показать Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Настроить громкость
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: НАСТРОИТЬ ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Папка
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: ТРИГГЕР
+DEVICE_DETAILS_LAYOUT: РАСКЛАДКА
+
+SLOT_NAME_RADIAL_MENU_1: Слот 1
+SLOT_NAME_RADIAL_MENU_2: Слот 2
+SLOT_NAME_RADIAL_MENU_3: Слот 3
+SLOT_NAME_RADIAL_MENU_4: Слот 4
+SLOT_NAME_RADIAL_MENU_5: Слот 5
+SLOT_NAME_RADIAL_MENU_6: Слот 6
+SLOT_NAME_RADIAL_MENU_7: Слот 7
+SLOT_NAME_RADIAL_MENU_8: Слот 8
+SLOT_NAME_ADDITION: Добавление слота
+
+CONTEXT_MENU_COPY_ACTION: Копировать действие
+CONTEXT_MENU_COPY_FOLDER: Копировать папку
+CONTEXT_MENU_PASTE: Вставить X
+CONTEXT_MENU_DELETE_ACTION: Удалить действие
+CONTEXT_MENU_DELETE_FOLDER: Удалить папку
+CONTEXT_MENU_SETTINGS: Настроить
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Удалить это действие?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Удалить эту папку?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, используется {SLOT_NAME}{NESTED_SLOT}"
+MACRO_ACTION_RING_TOOLTIP: Позволяет назначить триггер слоту Actions Ring.
+MACROS_RADIAL_MENU_SELECT_SLOT: Выбрать слот
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Подтвердить слот
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: НОВИНКА
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Представляем Actions Ring — настраиваемый экранный оверлей, который дает прямой доступ к инструментам, фильтрам, настройкам, плагинам и многому другому."
+RM_ONBOARDING_POPUP_SETUP: Опробовать
+RM_ONBOARDING_FIRST_TITLE: Представляем Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Творите с максимальной скоростью с помощью кольца Actions Ring — настраиваемого экранного оверлея, где все необходимые инструменты — буквально на кончике курсора."
+ONBOARD_TITLE_OPEN_ACTION_RING: Показать Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Откройте Actions Ring одним нажатием кнопки. \n\nДействие <strong>Показать Actions Ring</strong> можно назначить любой кнопке на странице настроек устройства."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Действия по запуску
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Когда откроется Actions Ring, с помощью курсора <strong>выберите действие, которое нужно</strong> выполнить, и нажмите его."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Внесите настройки
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Некоторые действия можно настроить, например громкость. Для быстрой настройки достаточно навести <strong>курсор на действие и выполнить прокрутку</strong>. \n\nЧтобы выполнить настройку, необходимо <strong>нажать и перетащить влево или вправо</strong> действие, на которое наведен курсор."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Адаптируется к вашим приложениям
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring может <strong>подстраиваться под используемые приложения</strong>, автоматически отображая действия, адаптированные к конкретным приложениям, когда вы переключаетесь на них. \n\nМожно использовать профили приложений по умолчанию или создать собственные для оптимизации рабочего процесса."
+RM_APP_IS_NOT_INSTALLED: "Приложение не установлено"
+RM_PROFILE_ALREADY_ADDED: Профиль уже добавлен
+RM_ONBOARDING_MORE_CUSTOMIZATION: "ДОПОЛНИТЕЛЬНАЯ НАСТРОЙКА"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Позволяет запустить Smart Actions в Actions Ring. Это можно сделать на странице настройки Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Назначение действий для Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: "Создайте свои действия Smart Actions здесь, а затем установите плагин Smart Actions из магазина Marketplace на странице настройки Actions Ring, чтобы назначить их."

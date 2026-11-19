@@ -1,0 +1,177 @@
+## Device Details Tab menu START
+DEVICE_DETAILS_HAPTIC_FEEDBACK: HAPTIC FEEDBACK
+DEVICE_DETAILS_POINTANDSCROLLANDPRESS: POINT, SCROLL, PRESS
+## Device Details Tab menu END
+
+## Slot names START
+HAPTIC_SETTINGS: Haptic feedback
+FORCE_SENSING_SETTINGS: Button press sensitivity
+SLOT_NAME_HAPTIC_INTENSITY: Haptic intensity
+## Slot names END
+
+## Haptic feedback and Battery Saving mode START
+DEVICE_SETTINGS_HAPTIC_FEEDBACK_DISABLED_DESCRIPTION: Haptic feedback is disabled temporarily because of low battery. Charge your device or turn off battery saving mode below to enable it.
+DEVICE_SETTINGS_HAPTIC_FEEDBACK_POWER_SAVE_DESCRIPTION: Automatically turns off haptic feedback when the battery level drops below 10%.
+
+CONFIGURATION_HAPTIC_FEEDBACK_COLON: "Feedback: {HAPTIC_FEEDBACK}"
+CONFIGURATION_HAPTIC_INTENSITY_COLON: "Intensity: {HAPTIC_INTENSITY}"
+CONFIGURATION_BATTERY_SAVING_MODE_COLON: "Battery saving mode: {BATTERY_SAVING_MODE}"
+HAPTIC_FEEDBACK_INTENSITY: Haptic feedback intensity
+HAPTIC_INTENSITY_SUBTLE: Subtle
+HAPTIC_INTENSITY_LOW: Low
+HAPTIC_INTENSITY_MEDIUM_DEFAULT: Medium (Default)
+HAPTIC_INTENSITY_MEDIUM: Medium
+HAPTIC_INTENSITY_HIGH: High
+
+HAPTIC_FEEDBACK_ON_DESCRIPTION: Haptic feedback gives you increased control and precision through vibrations on your device.
+HAPTIC_FEEDBACK_OFF_DESCRIPTION: All haptic feedback on your device is disabled including connectivity and battery notification.
+HAPTIC_FEEDBACK_OFF_DESCRIPTION_WIN_OS: All haptic feedback on your device is disabled including connectivity, battery notification and Windows native apps.
+HAPTIC_FEEDBACK_AWARENESS_TITLE: Click below to configure Haptic feedback
+HAPTIC_FEEDBACK_LOW_BATTERY_MODE_DESCRIPTION: Haptic feedback will be re-enabled when the battery level is above 10%
+HAPTIC_FEEDBACK_LOW_BATTERY_MODE_ALERT: Your device battery is running low, please charge.
+HAPTIC_FEEDBACK_LOW_BATTERY_TOOLTIP: Battery is low, please charge to activate haptic feedback
+HAPTIC_INTENSITY_HARD_TOOLTIP: Stronger vibration consumes more battery power
+## Haptic feedback and Battery Saving mode END
+
+## Button sensitivity START
+BUTTON_SENSITIVITY_LIGHT: Light
+BUTTON_SENSITIVITY_MEDIUM: Medium
+BUTTON_SENSITIVITY_HARD: Hard
+BUTTON_SENSITIVITY_FIRM: Firm
+
+BUTTON_SENSITIVITY_LIGHT_TOOLTIP: Light press could cause accidental clicks
+
+BUTTON_SENSITIVITY_DESCRIPTION: Choose how much pressure you prefer for haptic sense panel.
+## Button sensitivity END
+
+## Onboarding START
+ONBOARD_WELCOME_PAGE_DESCRIPTION_V3: Press the next button below to start setting up your new mouse
+ONBOARD_SET_UP_HIGH_RES_POINTER_SPEED_V1: Work faster and more precisely with 8K DPI tracking sensor, allowing to adjust pointer speed and precision to match high resolution monitors.
+ONBOARD_SCROLL_WHEEL_MODES_DESCRIPTION_V1: The {SLOTS_NAME} automatically shifts from line-by-line scrolling to free-spinning when you scroll faster. You can now set a different scroll force from the Point, Scroll & Press settings.
+ONBOARD_MODE_SHIFT_DESCRIPTION: Click the {SLOTS_NAME} button to toggle modes manually.
+ONBOARD_HAPTIC_SENSE_PANEL_TITLE: Haptic Sense Panel
+ONBOARD_HAPTIC_SENSE_PANEL_PUSH_RING: Push the button to open Actions Ring
+ONBOARD_HAPTIC_SENSE_PANEL_PUSH_FORCE: Adjust the button sensitivity in the Point, Scroll and Press settings
+ONBOARD_HAPTIC_SENSE_PANEL_ACTIONS_RING: The Panel vibrates when hovering over Actions Ring bubbles
+ONBOARD_HAPTIC_SENSE_PANEL_VIBRATE_NOTIFY: The Panel vibrates to notify you of important events
+ONBOARD_CUSTOMIZE_HAPTIC_FEEDBACK_INTENSITY_TITLE: Haptic feedback intensity
+ONBOARD_CUSTOMIZE_HAPTIC_FEEDBACK_INTENSITY_DESCRIPTION: You can disable Haptic feedback in the mouse's Haptic settings if you prefer not to use it.
+ONBOARD_ACTION_RING_DESCRIPTION: "Meet <strong>Actions Ring</strong>,\na customizable on-screen overlay, that lets you work faster."
+ONBOARD_ASSIGNMENT_PLAY_PAUSE: Play/Pause
+ONBOARD_ASSIGNMENT_NEXT_TRACK: Next Track
+ONBOARD_ASSIGNMENT_VOLUME: System Volume
+ONBOARD_ASSIGNMENT_BRIGHTNESS: Brightness
+ONBOARD_ASSIGNMENT_SCREEN_BRIGHTNESS: Screen Brightness
+ONBOARD_ASSIGNMENT_CHAT_GPT: Reply with ChatGPT
+ONBOARD_ASSIGNMENT_LOCK_SCREEN: Lock Screen
+ONBOARD_ASSIGNMENT_GOOGLE: Google
+ONBOARD_ASSIGNMENT_PREVIOUS_TRACK: Previous Track
+ONBOARD_ASSIGNMENT_CONTRAST: Contrast
+ONBOARD_ASSIGNMENT_EXPOSURE_VALUE: Exposure Value
+ONBOARD_ASSIGNMENT_VIBRANCE: Vibrance
+ONBOARD_ASSIGNMENT_HUE_SAT_HUE: Hue/Sat Hue
+ONBOARD_ASSIGNMENT_HUE_SATURATION: Hue/Saturation
+ONBOARD_ASSIGNMENT_BLACK_AND_WHITE: Black & White
+ONBOARD_ASSIGNMENT_POSTERIZE: Posterize
+OPEN_ACTIONS_RING: Open Actions Ring
+
+## Onboarding END
+
+## Haptic Feedback Prompt START
+HAPTIC_FEEDBACK_ENABLE_MODAL_TITLE: Enable Haptic Feedback?
+HAPTIC_FEEDBACK_ENABLE_MODAL_DESCRIPTION: Looks like you have disabled Haptic Feedback on your device settings, do you want to enable it?
+HAPTIC_FEEDBACK_ENABLE_MODAL_YES: YES, ENABLE HAPTIC FEEDBACK
+HAPTIC_FEEDBACK_ENABLE_MODAL_NO: NO THANKS
+## Haptic Feedback Prompt END
+
+## Battery Saving mode Prompt START
+BATTERY_SAVING_MODE_MODAL_TITLE: Haptic Feedback is disabled due to low battery level
+BATTERY_SAVING_MODE_MODAL_DESCRIPTION: You need to charge your device in order to receive haptic feedback
+BATTERY_SAVING_MODE_MODAL_TURN_OFF: TURN OFF BATTERY SAVING MODE
+BATTERY_SAVING_MODE_MODAL_TURN_OFF_CANCEL: CANCEL
+## Battery Saving mode Prompt END
+
+## Device Repair START
+DEVICE_REPAIR_TOOLTIP: Go to support page
+## Device Repair END
+
+## Copy settings START
+DEVICE_COPY_SETTINGS_TITLE: "Copy settings to your new \n MX Master 4?"
+DEVICE_COPY_SETTINGS_DESCRIPTION: You can copy your MX Master 3/3S mouse settings like button assignments, Smart Actions, Pointer and scrolling preferences to your new MX Master 4 mouse from here or later from the device settings.
+DEVICE_COPY_SETTINGS_DESCRIPTION_DEVICE_SETTINGS: You can copy your MX Master 3/3S mouse settings like button assignments, Smart Actions, Pointer and scrolling preferences to your new MX Master 4.
+DEVICE_COPY_SETTINGS_YES: YES COPY SETTINGS
+DEVICE_COPY_SETTINGS_DO_IT_LATER: DO IT LATER
+DEVICE_COPY_SETTINGS_CANCEL: CANCEL
+
+DEVICE_COPY_SETTINGS_MULTIPLE_MICE_TITLE: Choose the device you want to copy settings from
+DEVICE_COPY_SETTINGS_MULTIPLE_MICE_DESCRIPTION: This will transfer your personalized settings like button assignments, Smart Actions, pointer and scrolling preferences from your selected MX Master 3/3S mice to MX Master 4.
+DEVICE_COPY_SETTINGS_MULTIPLE_MICE_YES: COPY SETTINGS
+DEVICE_COPY_SETTINGS_MULTIPLE_MICE_CANCEL: CANCEL
+
+DEVICE_COPY_SETTINGS_PROGRESS_TITLE: Copying settings
+DEVICE_COPY_SETTINGS_PROGRESS_DESCRIPTION: Please wait while we transfer your settings to the new MX Master 4. This may take a few moments.
+
+DEVICE_COPY_SETTINGS_FAILURE_TITLE: Settings transfer unsuccessful
+DEVICE_COPY_SETTINGS_FAILURE_DESCRIPTION: Try again here or later in your device settings. Continue to device onboarding to unlock more awesome features with your MX Master 4
+DEVICE_COPY_SETTINGS_FAILURE_DESCRIPTION_DEVICE_SETTINGS: We encountered an issue while transferring your settings to the new MX Master 4. Please try again.
+DEVICE_COPY_SETTINGS_FAILURE_TRY_AGAIN: TRY AGAIN
+DEVICE_COPY_SETTINGS_FAILURE_SHOW_ONBOARDING: SHOW DEVICE ONBOARDING
+
+DEVICE_COPY_SETTINGS_SUCCESS_TITLE: Copied successfully
+DEVICE_COPY_SETTINGS_SUCCESS_DESCRIPTION: Next, you'll be guided through the onboarding to explore new features and complete your setup.
+DEVICE_COPY_SETTINGS_SUCCESS_DESCRIPTION_DEVICE_SETTINGS: The settings from your MXMaster3/3s was copied successfully
+DEVICE_COPY_SETTINGS_SUCCESS_CONTINUE: CONTINUE
+DEVICE_COPY_SETTINGS_SUCCESS_DONE: DONE
+
+SETTINGS_COPY_SETTINGS_TITLE: Copy settings to your new MX Master 4
+SETTINGS_COPY_SETTINGS_DESCRIPTION: Transfer your personalized settings like button assignments, Smart Actions, pointer and scrolling preferences from MX Master 3/3S mouse to MX Master 4.
+SETTINGS_COPY_SETTINGS_WARNING_DESCRIPTION: Please note, if you have already customized your MX Master 4, copying settings from MX Master 3/3S will overwrite them.
+SETTINGS_COPY_SETTINGS_BUTTON: COPY SETTINGS NOW
+
+SETTINGS_COPY_SETTINGS_FAILURE_TITLE: Copy settings unsuccessful
+
+DEVICE_COPY_SETTINGS_CONNECTED_STATUS: Connected
+DEVICE_COPY_SETTINGS_INACTIVE_STATUS: Inactive
+## Copy settings  END
+
+## Non application haptic settings START
+HAPTIC_SETTING_ACTIONS_RING_TITLE: Actions Ring
+HAPTIC_SETTING_ACTIONS_RING_DESCRIPTION: Feel haptic feedback when you are using Actions Ring.
+HAPTIC_SETTING_SMART_ACTIONS_TITLE: Smart Actions
+HAPTIC_SETTING_SMART_ACTIONS_DESCRIPTION: Feel haptic feedback for specific steps of your Smart Actions.
+HAPTIC_SETTING_SMART_ACTIONS_LINK_TEXT: OPEN SMART ACTIONS
+HAPTIC_SETTING_GESTURE_TITLE: Gesture
+HAPTIC_SETTING_GESTURE_DESCRIPTION: Feel haptic feedback when you switch desktops and more.
+HAPTIC_SETTING_SWITCH_SCREENS_TITLE: Switch Screens
+HAPTIC_SETTING_SWITCH_SCREENS_DESCRIPTION: Feel haptic feedback when your cursor switches between two displays.
+## Non application haptic settings END
+
+## App Plugins Haptic Feedback START
+HAPTIC_FEEDBACK_APP_PLUGINS_TITLE: Enable haptic for app plugins
+EXPLORE_MARKETPLACE_PLUGINS: INSTALL AND UNINSTALL PLUGINS
+NO_APP_PLUGINS_INSTALLED: You don’t have any apps installed in your system that are compatible with haptic. Visit Logi marketplace to download haptic plugins
+## App Plugins Haptic Feedback END
+
+## Smart Actions Haptic feedback START
+MACROS_DEVICE_ALERT_ACTIONS: Haptic feedback
+MACROS_DEVICE_ALERT_IS_NOT_ENABLED: Haptic feedback is not enabled
+MACROS_DEVICE_ALERT_ACTION_WARNING: You need to enable Haptic feedback to use this action.
+MACROS_DEVICE_ALERT_TOOLTIP_ENABLED: Allows you to get haptic feedback from MX Master 4 when a specific action is triggered. Simply add haptic feedback after any step within Smart Actions.
+MACROS_DEVICE_ALERT_TOOLTIP_DISABLED: You need to enable Haptic Feedback to use this action. Select here to enable or turn it on in device settings.
+MACROS_DEVICE_ALERT_MODAL_TITLE: Enable Haptic Feedback?
+MACROS_DEVICE_ALERT_MODAL_DESCR: You need to turn on Haptic Feedback in your device settings page
+MACROS_DEVICE_ALERT_MODAL_CONFIRM: YES, ENABLE
+MACROS_DEVICE_ALERT_MODAL_CANCEL: NO, THANKS
+## Smart Actions Haptic feedback END
+
+## Easy Switch actions ring START
+EASYSWITCH_CONFIGURE_ACTIONS_RING: CONFIGURE ACTIONS RING
+EASYSWITCH_ACTIONS_RING_TITLE: Easy Switch with Actions Ring
+EASYSWITCH_ACTIONS_RING_DESCRIPTION: You can also do Easy Switch with Actions Ring
+## Easy Switch actions ring END
+
+## App Specific Settings START
+APP_SPECIFIC_MODAL_DESCRIPTION_DEVICE_CONFIGURED_POINT_SCROLL_AND_PRESS: Success! You can now customize the point, scroll and press settings for the added applications.
+APP_SPECIFIC_MODAL_DESCRIPTION_REMOVE_PROFILE_POINT_SCROLL_AND_PRESS: This will permanently remove the custom point, scroll and press settings for the app {APP_NAME}.
+APP_SPECIFIC_PANEL_DESCRIPTION_POINT_SCROLL_AND_PRESS: Customize the point, scroll and press settings for your favorite applications to be even more efficient.
+## App Specific Settings END

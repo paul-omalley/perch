@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Näytä Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Säädä äänenvoimakkuutta
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: MÄÄRITÄ ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Kansio
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: LAUKAISIN
+DEVICE_DETAILS_LAYOUT: ASETTELU
+
+SLOT_NAME_RADIAL_MENU_1: Paikka 1
+SLOT_NAME_RADIAL_MENU_2: Paikka 2
+SLOT_NAME_RADIAL_MENU_3: Paikka 3
+SLOT_NAME_RADIAL_MENU_4: Paikka 4
+SLOT_NAME_RADIAL_MENU_5: Paikka 5
+SLOT_NAME_RADIAL_MENU_6: Paikka 6
+SLOT_NAME_RADIAL_MENU_7: Paikka 7
+SLOT_NAME_RADIAL_MENU_8: Paikka 8
+SLOT_NAME_ADDITION: Paikan lisäys
+
+CONTEXT_MENU_COPY_ACTION: Kopioi toiminto
+CONTEXT_MENU_COPY_FOLDER: Kopioi kansio
+CONTEXT_MENU_PASTE: Liitä X
+CONTEXT_MENU_DELETE_ACTION: Poista toiminto
+CONTEXT_MENU_DELETE_FOLDER: Poista kansio
+CONTEXT_MENU_SETTINGS: Mukauta
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Poistetaanko tämä toiminto?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Poistetaanko tämä kansio?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, {SLOT_NAME}{NESTED_SLOT} käytössä"
+MACRO_ACTION_RING_TOOLTIP: Voit määrittää laukaisimen Actions Ring -paikkaan.
+MACROS_RADIAL_MENU_SELECT_SLOT: Valitse paikka
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Vahvista paikka
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: UUTTA
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Actions Ring on mukautettava, näytöllä näkyvä peittokuva, jonka avulla voit käyttää suoraan työkaluja, suodattimia, säätöjä, laajennuksia ja muita."
+RM_ONBOARDING_POPUP_SETUP: Kokeile sitä
+RM_ONBOARDING_FIRST_TITLE: Tutustu Actions Ringiin
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Luo niin nopeasti kuin mielikuvituksesi mahdollistaa mukautettavan Actions Ring -peittokuvan avulla, joka tarjoaa kaikki tarvitsemasi työkalut osoittimen kärjessä."
+ONBOARD_TITLE_OPEN_ACTION_RING: Näytä Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Avaa Actions Ring painikkeen painalluksella. \n\nVoit määrittää <strong>Näytä Actions Ring</strong> -toiminnon valitsemaasi painikkeeseen laitteen asetussivulla."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Käynnistä toimintoja
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Kun Actions Ring on auki, <strong>valitse osoittimella toiminto, jonka haluat</strong> suorittaa, ja napsauta."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Tee säätöjä
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Joita toimintoja voidaan säätää, kuten äänenvoimakkuutta. Jos haluat tehdä nopeita säätöjä, <strong>vie hiiri toiminnon päälle ja säädä vierittämällä</strong>. \n\nVoit myös säätää toimintoa <strong>napsauttamalla ja vetämällä osoittimella vasemmalle tai oikealle</strong>."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Mukautuu sovelluksiisi
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring voi <strong>sopeutua käyttämiesi sovellusten mukaan</strong>, näyttäen automaattisesti toimintoja, jotka on räätälöity tiettyihin sovelluksiin vaihtaessasi niihin. \n\nVoit käyttää oletussovellusprofiileja tai luoda omia tehostamaan työnkulkujasi."
+RM_APP_IS_NOT_INSTALLED: "Sovellusta ei ole asennettu"
+RM_PROFILE_ALREADY_ADDED: Profiili on jo lisätty
+RM_ONBOARDING_MORE_CUSTOMIZATION: "LISÄÄ MUKAUTUKSIA."
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Voit käynnistää Smart Actions -toiminnon Actions Ringissä. Tämä voidaan tehdä Actions Ringin määrityssivulla.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Määrittäminen Actions Ringiin
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: Luo Smart Actions -toiminnot täällä ja määritä ne sitten asentamalla Smart Actions -laajennus Marketplacesta Actions Ring -määrityssivulla.

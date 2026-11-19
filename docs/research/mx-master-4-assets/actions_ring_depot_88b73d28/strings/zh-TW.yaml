@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: 顯示 Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: 調整音量
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: 設定 ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: 資料夾
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: 觸發器
+DEVICE_DETAILS_LAYOUT: 配置
+
+SLOT_NAME_RADIAL_MENU_1: 槽位 1
+SLOT_NAME_RADIAL_MENU_2: 槽位 2
+SLOT_NAME_RADIAL_MENU_3: 槽位 3
+SLOT_NAME_RADIAL_MENU_4: 槽位 4
+SLOT_NAME_RADIAL_MENU_5: 槽位 5
+SLOT_NAME_RADIAL_MENU_6: 槽位 6
+SLOT_NAME_RADIAL_MENU_7: 槽位 7
+SLOT_NAME_RADIAL_MENU_8: 槽位 8
+SLOT_NAME_ADDITION: 槽位增加
+
+CONTEXT_MENU_COPY_ACTION: 複製動作
+CONTEXT_MENU_COPY_FOLDER: 複製資料夾
+CONTEXT_MENU_PASTE: 貼上 X
+CONTEXT_MENU_DELETE_ACTION: 刪除動作
+CONTEXT_MENU_DELETE_FOLDER: 刪除資料夾
+CONTEXT_MENU_SETTINGS: 自訂
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: 移除此動作嗎？
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: 移除此資料夾嗎？
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "{SLOT_NAME}{NESTED_SLOT} 已使用 Actions Ring"
+MACRO_ACTION_RING_TOOLTIP: 可讓您將觸發器指派到 Actions Ring 槽位。
+MACROS_RADIAL_MENU_SELECT_SLOT: 選擇槽位
+MACROS_RADIAL_MENU_CONFIRM_SLOT: 確認槽位
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: 全新推出
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: 為您介紹可自訂的螢幕疊層 Actions Ring，您可以直接使用工具、篩選器、調整、外掛程式等。
+RM_ONBOARDING_POPUP_SETUP: 試用
+RM_ONBOARDING_FIRST_TITLE: 為您介紹 Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: 利用可自訂的螢幕疊層 Actions Ring 盡情發揮想像、快速進行創作，讓所有您需要的工具透過游標隨手可得。
+ONBOARD_TITLE_OPEN_ACTION_RING: 顯示 Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "按下按鈕，即可開啟 Actions Ring。\n\n您可以在裝置的組態設定頁面，將<strong>顯示 Actions Ring</strong> 動作對應到您選擇的按鈕上。"
+ONBOARD_TITLE_LAUNCH_ACTIONS: 啟動動作
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: 開啟 Actions Ring 後，使用游標<strong>選擇您要執行的動作</strong>，然後點按它。
+ONBOARD_TITLE_ADJUST_ACTION_RING: 進行調整
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "某些動作可以調整，例如音量。若要進行快速調整，只需<strong>將游標停留在動作上方，然後捲動</strong> 即可。\n\n您也可以透過使用游標在動作上<strong>按一下並向左或向右拖曳</strong>來進行調整。"
+ONBOARD_TITLE_ADAPTS_ACTION_RING: 針對您的應用程式進行調整
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring 可以<strong>根據您正在使用的應用程式進行調整</strong>，當您切換到特定應用程式時，會自動顯示量身訂製的操作。\n\n您可以使用預設的應用程式設定檔，也可以建立自己的設定檔，以簡化您的工作流程。"
+RM_APP_IS_NOT_INSTALLED: "尚未安裝應用程式"
+RM_PROFILE_ALREADY_ADDED: 已新增設定檔
+RM_ONBOARDING_MORE_CUSTOMIZATION: "更多自訂功能"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: 可讓您觸發 Actions Ring 中的 Smart Action。這個動作可以在 Actions Ring 設定頁面中完成。
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: 如何指派給 Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: 在這裡建立您的 Smart Actions，然後從 Marketplace 的 Actions Ring 設定頁面安裝 Smart Actions 外掛程式以進行指派。

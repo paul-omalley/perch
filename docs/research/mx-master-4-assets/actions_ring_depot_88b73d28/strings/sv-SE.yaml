@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Visa Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Justera volymen
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: KONFIGURERA ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Mapp
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: UTLÖSARE
+DEVICE_DETAILS_LAYOUT: LAYOUT
+
+SLOT_NAME_RADIAL_MENU_1: Spår 1
+SLOT_NAME_RADIAL_MENU_2: Spår 2
+SLOT_NAME_RADIAL_MENU_3: Spår 3
+SLOT_NAME_RADIAL_MENU_4: Spår 4
+SLOT_NAME_RADIAL_MENU_5: Spår 5
+SLOT_NAME_RADIAL_MENU_6: Spår 6
+SLOT_NAME_RADIAL_MENU_7: Spår 7
+SLOT_NAME_RADIAL_MENU_8: Spår 8
+SLOT_NAME_ADDITION: Spårtillägg
+
+CONTEXT_MENU_COPY_ACTION: Kopiera åtgärd
+CONTEXT_MENU_COPY_FOLDER: Kopiera mapp
+CONTEXT_MENU_PASTE: Klistra in X
+CONTEXT_MENU_DELETE_ACTION: Ta bort åtgärd
+CONTEXT_MENU_DELETE_FOLDER: Ta bort mapp
+CONTEXT_MENU_SETTINGS: Anpassa
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Ta bort den här åtgärden?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Ta bort den här mappen?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, {SLOT_NAME}{NESTED_SLOT} används"
+MACRO_ACTION_RING_TOOLTIP: Gör att du kan tilldela en utlösare till ett Actions Ring-spår.
+MACROS_RADIAL_MENU_SELECT_SLOT: Välj spår
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Bekräfta spår
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: NYHETER
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Här är Actions Ring, ett anpassningsbart skärmöverlägg som ger dig omedelbar åtkomst till verktyg, filter, justeringar, plugin-program med mera."
+RM_ONBOARDING_POPUP_SETUP: Testa det
+RM_ONBOARDING_FIRST_TITLE: Här är Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Skapa lika snabbt som fantasin med Actions Ring, ett anpassningsbart skärmöverlägg som ger dig alla verktyg du behöver inom räckhåll för markören."
+ONBOARD_TITLE_OPEN_ACTION_RING: Visa Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Öppna Actions Ring med en enda knapptryckning. \n\nDu kan mappa åtgärden <strong>Visa Actions Ring</strong> till valfri knapp på enhetens konfigurationssida."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Startåtgärder
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: När Actions Ring är öppen använder du markören för att <strong>välja den åtgärd du vill</strong> utföra och klickar.
+ONBOARD_TITLE_ADJUST_ACTION_RING: Utför justeringar
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Vissa åtgärder kan justeras, t.ex. volym. För snabba justeringar håller du helt enkelt <strong>muspekaren över åtgärden och rullar</strong> för att justera. \n\nDu kan också justera genom att <strong>klicka och dra åt vänster eller höger</strong> på åtgärden med markören."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Anpassar sig efter dina appar
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring kan <strong>anpassa sig till de applikationer du använder</strong> och automatiskt visa åtgärder anpassade till specifika applikationer när du växlar till dem. \n\nDu kan använda standardprogramprofilerna eller skapa dina egna för att göra arbetsflödet smidigare."
+RM_APP_IS_NOT_INSTALLED: "Appen är inte installerad"
+RM_PROFILE_ALREADY_ADDED: Profilen har redan lagts till
+RM_ONBOARDING_MORE_CUSTOMIZATION: "MER ANPASSNING"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Gör att du kan utlösa Smart Actions i Actions Ring. Detta kan göras på konfigurationssidan för Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Så här tilldelar du till Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: Skapa dina Smart Actions här och installera sedan plugin-programmet Smart Actions från Marketplace på konfigurationssidan för Actions Ring för att tilldela dem.

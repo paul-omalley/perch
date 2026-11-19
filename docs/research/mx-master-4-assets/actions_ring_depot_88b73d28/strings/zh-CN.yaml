@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: 显示 Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: 调节音量
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: 配置 ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: 文件夹
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: 触发器
+DEVICE_DETAILS_LAYOUT: 布局
+
+SLOT_NAME_RADIAL_MENU_1: 储存槽 1
+SLOT_NAME_RADIAL_MENU_2: 储存槽 2
+SLOT_NAME_RADIAL_MENU_3: 储存槽 3
+SLOT_NAME_RADIAL_MENU_4: 储存槽 4
+SLOT_NAME_RADIAL_MENU_5: 储存槽 5
+SLOT_NAME_RADIAL_MENU_6: 储存槽 6
+SLOT_NAME_RADIAL_MENU_7: 储存槽 7
+SLOT_NAME_RADIAL_MENU_8: 储存槽 8
+SLOT_NAME_ADDITION: 储存槽添加
+
+CONTEXT_MENU_COPY_ACTION: 复制操作
+CONTEXT_MENU_COPY_FOLDER: 复制文件夹
+CONTEXT_MENU_PASTE: 粘贴 X
+CONTEXT_MENU_DELETE_ACTION: 删除操作
+CONTEXT_MENU_DELETE_FOLDER: 删除文件夹
+CONTEXT_MENU_SETTINGS: 自定义
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: 移除此操作？
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: 移除此文件夹？
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring，已使用 {SLOT_NAME}{NESTED_SLOT}"
+MACRO_ACTION_RING_TOOLTIP: 允许您将触发器分配给 Actions Ring 插槽。
+MACROS_RADIAL_MENU_SELECT_SLOT: 选择插槽
+MACROS_RADIAL_MENU_CONFIRM_SLOT: 确认插槽
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: 全新
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: 了解 Actions Ring，这是一个可自定义的屏幕叠加，让您可以直接访问工具、滤镜、调节、插件等功能。
+RM_ONBOARDING_POPUP_SETUP: 试用
+RM_ONBOARDING_FIRST_TITLE: 了解 Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: 借助可自定义的屏幕叠加 Actions Ring，您需要的各种工具都触手可及，快速实现您的创意。
+ONBOARD_TITLE_OPEN_ACTION_RING: 显示 Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "只需按下按钮，即可打开 Actions Ring。\n\n您可以在设备的配置页面上，将<strong>显示 Actions Ring</strong> 操作映射到指定的按钮。"
+ONBOARD_TITLE_LAUNCH_ACTIONS: 启动操作
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: 当打开 Actions Ring 后，使用光标<strong>选择您想要执行的操作</strong>，并点击它。
+ONBOARD_TITLE_ADJUST_ACTION_RING: 进行调节
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "部分操作可调节，例如音量。想要快速调节，只需将光标<strong>悬停在操作上方并滚动</strong>即可。\n\n也可使用光标，对操作进行<strong>点击并向左或向右拖动</strong>来调节。"
+ONBOARD_TITLE_ADAPTS_ACTION_RING: 自动适应您的应用程序
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring 可<strong>适配您正在使用的应用程序</strong>，在您切换应用时自动显示针对特定应用量身定制的操作。\n\n您可以使用默认的应用程序配置文件，也可以创建自己的应用程序配置文件，以简化工作流程。"
+RM_APP_IS_NOT_INSTALLED: "应用程序未安装"
+RM_PROFILE_ALREADY_ADDED: 已添加配置文件
+RM_ONBOARDING_MORE_CUSTOMIZATION: "更多自定义设置"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: 您可以触发 Actions Ring 中的 Smart Actions。这可以在 Actions Ring 配置页面中完成。
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: 如何分配至 Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: 在此处创建 Smart Actions，然后转到 Actions Ring 配置页面，从 Marketplace 上安装 Smart Actions 插件以进行分配。

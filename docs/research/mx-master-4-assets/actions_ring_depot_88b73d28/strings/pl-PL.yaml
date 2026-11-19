@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Pokaż Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Dostosuj głośność
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: SKONFIGURUJ PIERŚCIEŃ ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Folder
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: WYZWALACZ
+DEVICE_DETAILS_LAYOUT: UKŁAD
+
+SLOT_NAME_RADIAL_MENU_1: Slot 1
+SLOT_NAME_RADIAL_MENU_2: Slot 2
+SLOT_NAME_RADIAL_MENU_3: Slot 3
+SLOT_NAME_RADIAL_MENU_4: Slot 4
+SLOT_NAME_RADIAL_MENU_5: Slot 5
+SLOT_NAME_RADIAL_MENU_6: Slot 6
+SLOT_NAME_RADIAL_MENU_7: Slot 7
+SLOT_NAME_RADIAL_MENU_8: Slot 8
+SLOT_NAME_ADDITION: Dodatkowy slot
+
+CONTEXT_MENU_COPY_ACTION: Kopiuj działanie
+CONTEXT_MENU_COPY_FOLDER: Kopiuj folder
+CONTEXT_MENU_PASTE: Wklej X
+CONTEXT_MENU_DELETE_ACTION: Usuń działanie
+CONTEXT_MENU_DELETE_FOLDER: Usuń folder
+CONTEXT_MENU_SETTINGS: Możliwość dostosowania
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Usunąć to działanie?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Usunąć ten folder?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, {SLOT_NAME}{NESTED_SLOT} jest używany"
+MACRO_ACTION_RING_TOOLTIP: Umożliwia przypisanie wyzwalacza do gniazda Actions Ring.
+MACROS_RADIAL_MENU_SELECT_SLOT: Wybierz gniazdo
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Potwierdź gniazdo
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: NOWOŚĆ
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Poznaj Actions Ring, konfigurowalną nakładkę ekranową oferującą bezpośredni dostęp do narzędzi, filtrów, ustawień, wtyczek i innych elementów."
+RM_ONBOARDING_POPUP_SETUP: Wypróbuj
+RM_ONBOARDING_FIRST_TITLE: Poznaj Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Twórz z szybkością, na którą pozwala Ci wyobraźnia z wykorzystaniem Actions Ring – konfigurowalnej nakładki ekranowej, która pozwala utrzymywać wszystkie potrzebne narzędzia w zasięgu kursora."
+ONBOARD_TITLE_OPEN_ACTION_RING: Pokaż Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Otwórz Actions Ring poprzez naciśnięcie przycisku. \n\nDziałanie <strong>Pokaż Actions Ring</strong> można zmapować do wybranego przycisku na stronie konfiguracji urządzenia."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Uruchom działania
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Po otwarciu pierścienia Actions Ring <strong>zaznacz kursorem działanie, które chcesz</strong> wykonać, a następnie kliknij."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Dokonaj regulacji
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Można dostosować niektóre akcje, na przykład regulację głośności. Aby szybko dostosować, po prostu <strong>najedź na czynność i przewiń</strong>. \n\nDostosować działanie można również, <strong>klikając i przeciągając kursor w lewo lub w prawo</strong> na czynności."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Dostosowuje się do Twoich aplikacji
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Pierścień Actions Ring może <strong>dostosować się do aplikacji, których używasz</strong>, automatycznie wyświetlając akcje dostosowane do konkretnych aplikacji w momencie ich aktywacji. \n\nMożesz użyć domyślnych profili aplikacji lub utworzyć własne, co pozwoli zoptymalizować przepływ zadań."
+RM_APP_IS_NOT_INSTALLED: "Aplikacja nie jest zainstalowana"
+RM_PROFILE_ALREADY_ADDED: Profil został już dodany
+RM_ONBOARDING_MORE_CUSTOMIZATION: "WIĘCEJ PERSONALIZACJI."
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Umożliwia uruchomienie Smart Actions za pomocą Actions Ring. Można to zrobić na stronie konfiguracji Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Jak przypisać do Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: "Utwórz tutaj swoje inteligentne czynności Smart Action, a następnie zainstaluj wtyczkę czynności Smart Action z platformy Marketplace na stronie konfiguracji pierścienia Actions Ring, aby je przypisać."

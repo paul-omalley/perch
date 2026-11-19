@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Εμφάνιση Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Ρύθμιση έντασης ήχου
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: ΔΙΑΜΟΡΦΩΣΗ ΤΟΥ ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Φάκελος
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: ΈΝΑΥΣΜΑ
+DEVICE_DETAILS_LAYOUT: ΔΙΑΤΑΞΗ
+
+SLOT_NAME_RADIAL_MENU_1: Υποδοχή 1
+SLOT_NAME_RADIAL_MENU_2: Υποδοχή 2
+SLOT_NAME_RADIAL_MENU_3: Υποδοχή 3
+SLOT_NAME_RADIAL_MENU_4: Υποδοχή 4
+SLOT_NAME_RADIAL_MENU_5: Υποδοχή 5
+SLOT_NAME_RADIAL_MENU_6: Υποδοχή 6
+SLOT_NAME_RADIAL_MENU_7: Υποδοχή 7
+SLOT_NAME_RADIAL_MENU_8: Υποδοχή 8
+SLOT_NAME_ADDITION: Προσθήκη υποδοχής
+
+CONTEXT_MENU_COPY_ACTION: Αντιγραφή ενέργειας
+CONTEXT_MENU_COPY_FOLDER: Αντιγραφή φακέλου
+CONTEXT_MENU_PASTE: Επικόλληση X
+CONTEXT_MENU_DELETE_ACTION: Διαγραφή ενέργειας
+CONTEXT_MENU_DELETE_FOLDER: Διαγραφή φακέλου
+CONTEXT_MENU_SETTINGS: Προσαρμογή
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Κατάργηση αυτής της ενέργειας;
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Κατάργηση αυτού του φακέλου;
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, το {SLOT_NAME}{NESTED_SLOT} χρησιμοποιείται"
+MACRO_ACTION_RING_TOOLTIP: Σας επιτρέπει να αντιστοιχίσετε ένα έναυσμα σε μια υποδοχή Actions Ring.
+MACROS_RADIAL_MENU_SELECT_SLOT: Επιλογή υποδοχής
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Επιβεβαίωση υποδοχής
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: ΝΕΑ
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Γνωρίστε το Actions Ring, μια προσαρμόσιμη επικάλυψη οθόνης που σας δίνει άμεση πρόσβαση σε εργαλεία, φίλτρα, προσαρμογές, πρόσθετα και πολλά άλλα."
+RM_ONBOARDING_POPUP_SETUP: Δοκιμάστε το
+RM_ONBOARDING_FIRST_TITLE: Γνωρίστε το Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Δημιουργήστε τόσο γρήγορα όσο μπορεί η φαντασία σας να σας μεταφέρει με το Actions Ring, μια προσαρμόσιμη επικάλυψη οθόνης που σας προσφέρει όλα τα εργαλεία που χρειάζεστε στην κορυφή του δείκτη."
+ONBOARD_TITLE_OPEN_ACTION_RING: Εμφάνιση Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Ανοίξτε το Actions Ring με το πάτημα ενός κουμπιού. \n\nΜπορείτε να αντιστοιχίσετε την ενέργεια <strong>Εμφάνιση Actions Ring</strong> στο κουμπί της επιλογής σας, στη σελίδα διαμόρφωσης της συσκευής σας."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Εκκίνηση ενεργειών
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Μόλις ανοίξει το Actions Ring, χρησιμοποιήστε τον δρομέα για να <strong>επιλέξετε την ενέργεια που θέλετε</strong> να εκτελέσετε και κάντε κλικ."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Κάντε προσαρμογές
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Ορισμένες ενέργειες μπορούν να προσαρμοστούν, όπως η ένταση. Για γρήγορες προσαρμογές, απλώς <strong>τοποθετήστε τον δείκτη του ποντικιού πάνω από την ενέργεια και κάντε κύλιση</strong> για προσαρμογή. \n\nΜπορείτε επίσης να το προσαρμόσετε <strong>κάνοντας κλικ και σύροντας με τον δρομέα σας αριστερά ή δεξιά</strong> στην ενέργεια."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Προσαρμόζεται στις εφαρμογές σας
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Το Actions Ring μπορεί <strong>να προσαρμοστεί στις εφαρμογές που χρησιμοποιείτε</strong>, εμφανίζοντας αυτόματα ενέργειες προσαρμοσμένες σε συγκεκριμένες εφαρμογές καθώς αλλάζετε σε αυτές. \n\nΜπορείτε να χρησιμοποιήσετε τα προεπιλεγμένα προφίλ εφαρμογών ή να δημιουργήσετε τα δικά σας, για να βελτιστοποιήσετε τη ροή της εργασίας σας."
+RM_APP_IS_NOT_INSTALLED: "Η εφαρμογή δεν έχει εγκατασταθεί"
+RM_PROFILE_ALREADY_ADDED: Το προφίλ προστέθηκε ήδη
+RM_ONBOARDING_MORE_CUSTOMIZATION: "ΜΕΓΑΛΥΤΕΡΗ ΠΡΟΣΑΡΜΟΓΗ"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Σας επιτρέπει να ενεργοποιήσετε το Smart Actions μέσα στο Actions Ring. Αυτό μπορεί να γίνει από τη σελίδα διαμόρφωσης του Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Τρόπος αντιστοίχισης στο Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: "Δημιουργήστε εδώ τα Smart Actions και, στη συνέχεια, εγκαταστήστε το πρόσθετο Smart Actions από το Marketplace στη σελίδα διαμόρφωσης Actions Ring για να τα αντιστοιχίσετε."

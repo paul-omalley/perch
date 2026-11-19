@@ -1,0 +1,64 @@
+{
+  "defaults": {
+    "420fd454-0c36-499d-bde4-146823b16147": {
+      "defaultAssignment": [
+        {
+          "id": "radial-menu-virtual-device-10000000_c408",
+          "cardInfo": "card_global_presets_osx_cut",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c409",
+          "cardInfo": "card_global_presets_osx_copy",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c410",
+          "cardInfo": "card_global_presets_osx_paste",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c411",
+          "cardInfo": "card_global_presets_osx_forward",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c412",
+          "cardInfo": "card_global_presets_osx_back",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c413",
+          "cardInfo": "card_global_presets_osx_undo",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c414",
+          "cardInfo": "card_global_presets_osx_redo",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        },
+        {
+          "id": "radial-menu-virtual-device-10000000_c415",
+          "cardInfo": "card_global_presets_folder",
+          "tags": [
+            "UI_PAGE_BUTTONS"
+          ]
+        }
+      ]
+    }
+  }
+}

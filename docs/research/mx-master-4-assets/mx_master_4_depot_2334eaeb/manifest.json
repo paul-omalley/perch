@@ -1,0 +1,350 @@
+{
+  "devices": [
+    {
+      "modelId": "2b042",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_core.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_core.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_core.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_core.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_core.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext1",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_1.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_1.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_1.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_1.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_1.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext2",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_2.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_2.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_2.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_2.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_2.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext3",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_3.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_3.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_3.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_3.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_3.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext4",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_4.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_4.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_4.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_4.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_4.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext5",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_5.webp"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_5.webp"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_5.webp"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_5.webp"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_5.webp"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext6",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_6.png"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_6.png"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_6.png"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_6.png"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_6.png"
+        }
+      ]
+    },
+    {
+      "modelId": "2b042_ext7",
+      "resources": [
+        {
+          "key": "device_image",
+          "src": "front_ext_7.png"
+        },
+        {
+          "key": "device_buttons_image",
+          "src": "side_ext_7.png"
+        },
+        {
+          "key": "device_point_scroll_press_image",
+          "src": "side_ext_7.png"
+        },
+        {
+          "key": "device_haptic_feedback_image",
+          "src": "side_ext_7.png"
+        },
+        {
+          "key": "device_easyswitch_image",
+          "src": "back_ext_7.png"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "key": "manifest",
+      "src": "manifest.json"
+    },
+    {
+      "key": "default_configurations",
+      "src": "default_configurations.json"
+    },
+    {
+      "key": "ripple-hotspot",
+      "src": "ripple-hotspot.webp"
+    },
+    {
+      "key": "ripple-hotspot_dark",
+      "src": "ripple-hotspot_dark.webp"
+    },
+    {
+      "key": "gesture_zone",
+      "src": "gesture_zone.webp"
+    },
+    {
+      "key": "gesture_zone_dark",
+      "src": "gesture_zone_dark.webp"
+    },
+    {
+      "key": "image_metadata",
+      "src": "core_metadata.json"
+    },
+    {
+      "key": "onboarding_data",
+      "src": "OnboardData.json"
+    },
+    {
+      "key": "database_defaults_slots",
+      "src": "defaults_slot.json"
+    },
+    {
+      "key": "database_availability_slots",
+      "src": "availability_slots.json"
+    },
+    {
+      "key": "database_recommendation_slots",
+      "src": "recommendation_slots.json"
+    },
+    {
+      "key": "haptic_config",
+      "src": "haptic_config.json"
+    },
+    {
+      "key": "device_image",
+      "src": "front_core.webp"
+    },
+    {
+      "key": "device_buttons_image",
+      "src": "side_core.webp"
+    },
+    {
+      "key": "device_point_scroll_press_image",
+      "src": "side_core.webp"
+    },
+    {
+      "key": "device_haptic_feedback_image",
+      "src": "side_core.webp"
+    },
+    {
+      "key": "action_ring_default",
+      "src": "action_ring_default.webp"
+    },
+    {
+      "key": "action_ring_plugin",
+      "src": "action_ring_plugin.webp"
+    },
+    {
+      "key": "actions-zone-static",
+      "src": "actions_zone/actions-zone-static.webp"
+    },
+    {
+      "key": "actions-zone-static",
+      "src": "actions_zone/actions-zone-static_dark.webp"
+    },
+    {
+      "key": "actions-zone_ani1",
+      "src": "actions_zone/actions-zone_ani1.webm"
+    },
+    {
+      "key": "actions-zone_ani2",
+      "src": "actions_zone/actions-zone_ani2.webm"
+    },
+    {
+      "key": "actions-zone_ani3",
+      "src": "actions_zone/actions-zone_ani3.webm"
+    },
+    {
+      "key": "actions-zone_ani4",
+      "src": "actions_zone/actions-zone_ani4.webm"
+    },
+    {
+      "key": "actions-zone_ani1_dark",
+      "src": "actions_zone/actions-zone_ani1_dark.webm"
+    },
+    {
+      "key": "actions-zone_ani2_dark",
+      "src": "actions_zone/actions-zone_ani2_dark.webm"
+    },
+    {
+      "key": "actions-zone_ani3_dark",
+      "src": "actions_zone/actions-zone_ani3_dark.webm"
+    },
+    {
+      "key": "actions-zone_ani4_dark",
+      "src": "actions_zone/actions-zone_ani4_dark.webm"
+    },
+    {
+      "key": "app_icon_gmail",
+      "src": "app_icons/gmail.webp"
+    },
+    {
+      "key": "app_icon_illustrator",
+      "src": "app_icons/illustrator.webp"
+    },
+    {
+      "key": "app_icon_premiere",
+      "src": "app_icons/premiere.webp"
+    },
+    {
+      "key": "app_icon_ps",
+      "src": "app_icons/ps.webp"
+    },
+    {
+      "key": "app_icon_lc",
+      "src": "app_icons/lc.webp"
+    },
+    {
+      "key": "app_icon_google_slide",
+      "src": "app_icons/google_slide.webp"
+    },
+    {
+      "key": "app_icon_after_effect",
+      "src": "app_icons/after_effect.webp"
+    },
+    {
+      "key": "app_icon_zoom",
+      "src": "app_icons/zoom.webp"
+    }
+  ]
+}

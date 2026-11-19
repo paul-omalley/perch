@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Toon Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Volume aanpassen
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: ACTIONS RING CONFIGUREREN
+ASSIGNMENT_NAME_FOLDER: Folder
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: TRIGGEREN
+DEVICE_DETAILS_LAYOUT: INDELING
+
+SLOT_NAME_RADIAL_MENU_1: Slot 1
+SLOT_NAME_RADIAL_MENU_2: Slot 2
+SLOT_NAME_RADIAL_MENU_3: Slot 3
+SLOT_NAME_RADIAL_MENU_4: Slot 4
+SLOT_NAME_RADIAL_MENU_5: Slot 5
+SLOT_NAME_RADIAL_MENU_6: Slot 6
+SLOT_NAME_RADIAL_MENU_7: Slot 7
+SLOT_NAME_RADIAL_MENU_8: Slot 8
+SLOT_NAME_ADDITION: Toevoeging slot
+
+CONTEXT_MENU_COPY_ACTION: Actie kopiëren
+CONTEXT_MENU_COPY_FOLDER: Map kopiëren
+CONTEXT_MENU_PASTE: X plakken
+CONTEXT_MENU_DELETE_ACTION: Actie verwijderen
+CONTEXT_MENU_DELETE_FOLDER: Map verwijderen
+CONTEXT_MENU_SETTINGS: Aanpassen
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Deze actie verwijderen?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Deze map verwijderen?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, {SLOT_NAME}{NESTED_SLOT} wordt gebruikt"
+MACRO_ACTION_RING_TOOLTIP: Hiermee kun je een trigger toewijzen aan een Actions Ring slot.
+MACROS_RADIAL_MENU_SELECT_SLOT: Selecteer slot
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Bevestig slot
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: NIEUW
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Maak kennis met Actions Ring, een aanpasbare overlay op het scherm die je directe toegang geeft tot tools, filters, aanpassingen, invoegtoepassingen en meer."
+RM_ONBOARDING_POPUP_SETUP: Probeer de Actions Ring!
+RM_ONBOARDING_FIRST_TITLE: Maak kennis met de Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: Creëer zo snel als je fantasie toelaat met Actions Ring en maak een aanpasbare overlay op het scherm waarmee alle tools die je nodig hebt onder handbereik zijn.
+ONBOARD_TITLE_OPEN_ACTION_RING: Toon Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Open Actions Ring met een druk op de knop. \n\nJe kunt de actie<strong>Toon Actions Ring</strong> toewijzen aan de knop van je keuze op de configuratiepagina van je apparaat."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Acties starten
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Zodra Actions Ring is geopend, gebruik je de cursor om <strong>de actie te selecteren die je wilt</strong> uitvoeren en klik je erop."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Aanpassingen aanbrengen
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Sommige acties kunnen worden aangepast, zoals het volume. Voor snelle aanpassingen <strong>plaats je de muisaanwijzer op de actie en scrol je</strong> om deze aan te passen. \n\nJe kunt de actie ook aanpassen door met je cursor<strong>naar links of rechts op de actie te klikken en te slepen</strong>."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Past zich aan je apps aan
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring kan <strong>zich aanpassen aan de toepassingen die je gebruikt</strong>, en toont automatisch acties die zijn afgestemd op specifieke toepassingen wanneer je naar hen overschakelt. \n\nJe kunt de standaardtoepassingsprofielen gebruiken of je eigen profielen maken om je workflow te stroomlijnen."
+RM_APP_IS_NOT_INSTALLED: "App is niet geïnstalleerd"
+RM_PROFILE_ALREADY_ADDED: Profiel al toegevoegd
+RM_ONBOARDING_MORE_CUSTOMIZATION: "MEER AANPASSINGSMOGELIJKHEDEN."
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Hiermee kun je een Smart Action activeren binnen Actions Ring. Dit kan worden gedaan op de configuratiepagina Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Hoe je acties toewijst aan de Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: Maak hier je Smart Actions aan en installeer vervolgens de Smart Actions-invoegtoepassing van de Marketplace op de Actions Ring-configuratiepagina om ze toe te wijzen.

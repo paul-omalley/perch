@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Actions Ringを表示
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: 音量を調節
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: ACTIONS RING の構成
+ASSIGNMENT_NAME_FOLDER: フォルダ
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: トリガー
+DEVICE_DETAILS_LAYOUT: レイアウト
+
+SLOT_NAME_RADIAL_MENU_1: スロット 1
+SLOT_NAME_RADIAL_MENU_2: スロット 2
+SLOT_NAME_RADIAL_MENU_3: スロット 3
+SLOT_NAME_RADIAL_MENU_4: スロット 4
+SLOT_NAME_RADIAL_MENU_5: スロット 5
+SLOT_NAME_RADIAL_MENU_6: スロット 6
+SLOT_NAME_RADIAL_MENU_7: スロット 7
+SLOT_NAME_RADIAL_MENU_8: スロット 8
+SLOT_NAME_ADDITION: スロットの追加
+
+CONTEXT_MENU_COPY_ACTION: アクションをコピー
+CONTEXT_MENU_COPY_FOLDER: フォルダをコピー
+CONTEXT_MENU_PASTE: X を貼り付け
+CONTEXT_MENU_DELETE_ACTION: アクションを削除
+CONTEXT_MENU_DELETE_FOLDER: フォルダを削除
+CONTEXT_MENU_SETTINGS: カスタマイズ
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: このアクションを削除しますか？
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: このフォルダを削除しますか？
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring、{SLOT_NAME}{NESTED_SLOT}が使用されます"
+MACRO_ACTION_RING_TOOLTIP: トリガーをActions Ringスロットに割り当てることができます。
+MACROS_RADIAL_MENU_SELECT_SLOT: スロットを選択
+MACROS_RADIAL_MENU_CONFIRM_SLOT: スロットを確認
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: 新規
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: ツール、フィルター、調整、プラグインなどに直接アクセスできる、カスタマイズ可能なオンスクリーンオーバーレイのActions Ringをご紹介します。
+RM_ONBOARDING_POPUP_SETUP: ぜひお試しください
+RM_ONBOARDING_FIRST_TITLE: Actions Ringをご紹介
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: 必要なすべてのツールをカーソルの先端に表示させる、カスタマイズ可能なオンスクリーンオーバーレイのActions Ringをご利用いただくと、想像力を駆使して素早く作成できます。
+ONBOARD_TITLE_OPEN_ACTION_RING: Actions Ringを表示
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "ボタンを押してActions Ringを開きます。\n\nデバイスの構成ページ内で、選択したボタンに [<strong>Actions Ring を表示</strong>] アクションをマッピングできます。"
+ONBOARD_TITLE_LAUNCH_ACTIONS: アクションを起動
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: Actions Ringが開いたら、カーソルを使って<strong>必要なアクションを選択</strong>を実行してクリックします。
+ONBOARD_TITLE_ADJUST_ACTION_RING: 調整
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "一部のアクションは、音量のように調整できます。素早く調整するには、<strong>アクションの上にマウスカーソルを合わせてスクロールして</strong>調整します。\n\nカーソルを使用してアクション上で<strong>クリックし、左右にドラッグして</strong>調節することもできます。"
+ONBOARD_TITLE_ADAPTS_ACTION_RING: お使いのアプリに適応
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring は、<strong>使用しているアプリケーションに適応でき</strong>、切り替えると特定のアプリケーションに合わせたアクションを自動的に表示します。\n\nデフォルトのアプリケーションプロファイルを使うことも、独自のプロファイルを作成してワークフローを効率化することもできます。"
+RM_APP_IS_NOT_INSTALLED: "アプリがインストールされていません"
+RM_PROFILE_ALREADY_ADDED: プロファイルは既に追加されています
+RM_ONBOARDING_MORE_CUSTOMIZATION: "さらなるカスタマイズ"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: "Actions Ring 内の Smart Actions をトリガーできます。これは、[Actions Ring]構成ページで実行できます。"
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Actions Ringへの割り当て方法
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: "ここでSmart Actionsを作成してから、[Actions Ring 構成] ページで Marketplace の Smart Actions プラグインをインストールし、アクションを割り当てます。"

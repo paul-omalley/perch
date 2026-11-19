@@ -1,0 +1,61 @@
+ASSIGNMENT_NAME_SHOW_RADIAL_MENU: Vis Actions Ring
+ASSIGNMENT_NAME_ADJUSTABLE_VOLUME: Juster lydstyrken
+ASSIGNMENT_NAME_CONFIGURATION_INTERACTIVE_OVERLAY: KONFIGURER ACTIONS RING
+ASSIGNMENT_NAME_FOLDER: Mappe
+
+RADIAL-MENU-VIRTUAL: Actions Ring
+DEVICE_DETAILS_TRIGGER: TRIGGER
+DEVICE_DETAILS_LAYOUT: LAYOUT
+
+SLOT_NAME_RADIAL_MENU_1: Slot 1
+SLOT_NAME_RADIAL_MENU_2: Slot 2
+SLOT_NAME_RADIAL_MENU_3: Slot 3
+SLOT_NAME_RADIAL_MENU_4: Slot 4
+SLOT_NAME_RADIAL_MENU_5: Slot 5
+SLOT_NAME_RADIAL_MENU_6: Slot 6
+SLOT_NAME_RADIAL_MENU_7: Slot 7
+SLOT_NAME_RADIAL_MENU_8: Slot 8
+SLOT_NAME_ADDITION: Ekstra slot
+
+CONTEXT_MENU_COPY_ACTION: Kopiér handling
+CONTEXT_MENU_COPY_FOLDER: Kopiér mappe
+CONTEXT_MENU_PASTE: Indsæt X
+CONTEXT_MENU_DELETE_ACTION: Slet handling
+CONTEXT_MENU_DELETE_FOLDER: Slet mappe
+CONTEXT_MENU_SETTINGS: Tilpas
+
+CONTEXT_MENU_REMOVE_ACTION_TITLE: Vil du fjerne denne handling?
+CONTEXT_MENU_REMOVE_FOLDER_TITLE: Vil du fjerne denne mappe?
+
+MACROS_ACTION_RING: "Actions Ring"
+MACROS_ACTION_RING_IS_USED: "Actions Ring, {SLOT_NAME}{NESTED_SLOT} bruges"
+MACRO_ACTION_RING_TOOLTIP: Giver dig mulighed for at tildele en trigger til et Actions Ring-slot.
+MACROS_RADIAL_MENU_SELECT_SLOT: Vælg slot
+MACROS_RADIAL_MENU_CONFIRM_SLOT: Bekræft slot
+
+# Onboarding
+
+RM_ONBOARDING_POPUP_NEW: NYT
+RM_ONBOARDING_POPUP_TITLE: Actions Ring
+RM_ONBOARDING_POPUP_DESCRIPTION: "Vi præsenterer Actions Ring – et brugerdefinerbart overlay på skærmen, der giver dig direkte adgang til værktøjer, filtre, justeringer, plugins og meget mere."
+RM_ONBOARDING_POPUP_SETUP: Prøv det
+RM_ONBOARDING_FIRST_TITLE: Vi præsenterer Actions Ring
+RM_ONBOARDING_FIRST_TITLE_DESCRIPTION: "Skab indhold, lige så hurtigt som din fantasi arbejder. Med Actions Ring, et brugerdefinerbart overlay på skærmen, har du alle de værktøjer, du har brug for, lige ved markøren."
+ONBOARD_TITLE_OPEN_ACTION_RING: Vis Actions Ring
+ONBOARD_DESCRIPTION_OPEN_ACTION_RING: "Åbn Actions Ring med et tryk på en knap. \n\nDu kan knytte handlingen <strong>Vis Actions Ring</strong> til den knap, du ønsker, på enhedens konfigurationsside."
+ONBOARD_TITLE_LAUNCH_ACTIONS: Start handlinger
+ONBOARD_DESCRIPTION_LAUNCH_ACTIONS: "Når Actions Ring er åben, skal du bruge markøren til at <strong>vælge den handling</strong>, der skal udføres, og derefter klikke."
+ONBOARD_TITLE_ADJUST_ACTION_RING: Foretag justeringer
+ONBOARD_DESCRIPTION_ADJUST_ACTION_RING: "Nogle handlinger kan justeres, f.eks. lydstyrke. <strong>Hold markøren over handlingen og scrol</strong> for at foretage hurtige justeringer. \n\nDu kan også justere ved at <strong>klikke og trække til venstre eller højre</strong> på handlingen med markøren."
+ONBOARD_TITLE_ADAPTS_ACTION_RING: Tilpasser sig dine apps
+ONBOARD_DESCRIPTION_ADAPTS_ACTION_RING: "Actions Ring kan <strong>tilpasses de programmer, du bruger</strong>, og automatisk vise handlinger skræddersyet til specifikke programmer, når du skifter til dem. \n\nDu kan bruge standardprogramprofilerne eller oprette dine egne for at strømline din arbejdsgang."
+RM_APP_IS_NOT_INSTALLED: "Appen er ikke installeret"
+RM_PROFILE_ALREADY_ADDED: Profilen er allerede tilføjet
+RM_ONBOARDING_MORE_CUSTOMIZATION: "FLERE TILPASNINGSMULIGHEDER"
+
+# Macros
+
+MACROS_ACTIONS_RING: "Actions Ring"
+MACRO_ACTIONS_RING_TOOLTIP: Giver dig mulighed for at udløse en Smart Action i Actions Ring. Dette kan gøres på konfigurationssiden for Actions Ring.
+MACROS_INFO_MODAL_ACTIONS_RING_TITLE: Sådan tildeles til Actions Ring
+MACROS_INFO_MODAL_ACTIONS_RING_DESCR: "Opret dine Smart Actions her, og installer derefter Smart Actions-pluginet fra Marketplace på Actions Ring-konfigurationssiden for at tildele dem."

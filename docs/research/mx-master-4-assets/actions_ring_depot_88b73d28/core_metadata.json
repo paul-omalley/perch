@@ -1,0 +1,237 @@
+{
+  "images": [
+    {
+      "key": "device_image",
+      "origin": {
+        "width": 1024,
+        "height": 1024
+      }
+    },
+    {
+      "key": "device_buttons_image",
+      "origin": {
+        "width": 1024,
+        "height": 1024
+      },
+      "assignments": [
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c408",
+          "slotName": "SLOT_NAME_RADIAL_MENU_1",
+          "marker": {
+            "x": 43.8,
+            "y": 6.7
+          },
+          "label": {
+            "x": 0,
+            "y": 1
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "TOP",
+            "contextMenuPosition": {
+              "marker": {
+                "x": 17,
+                "y": 89
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": 20,
+                "y": 87
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c409",
+          "slotName": "SLOT_NAME_RADIAL_MENU_2",
+          "marker": {
+            "x": 63.4,
+            "y": 15
+          },
+          "label": {
+            "x": 1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "RIGHT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": -34,
+                "y": 61
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": -42,
+                "y": 46
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c410",
+          "slotName": "SLOT_NAME_RADIAL_MENU_3",
+          "marker": {
+            "x": 71.5,
+            "y": 34
+          },
+          "label": {
+            "x": 1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "RIGHT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": -47,
+                "y": 35
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": -40.5,
+                "y": 46
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c411",
+          "slotName": "SLOT_NAME_RADIAL_MENU_4",
+          "marker": {
+            "x": 63.5,
+            "y": 54.1
+          },
+          "label": {
+            "x": -1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "RIGHT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": -42.5,
+                "y": 15
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": -38.5,
+                "y": 1
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c412",
+          "slotName": "SLOT_NAME_RADIAL_MENU_5",
+          "marker": {
+            "x": 44,
+            "y": 62.2
+          },
+          "label": {
+            "x": 1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "BOTTOM",
+            "contextMenuPosition": {
+              "marker": {
+                "x": 19,
+                "y": -44.2
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": 42,
+                "y": -39.2
+              }
+            },
+            "nestedToolTipPosition": "RIGHT"
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c413",
+          "slotName": "SLOT_NAME_RADIAL_MENU_6",
+          "marker": {
+            "x": 24.2,
+            "y": 54
+          },
+          "label": {
+            "x": -1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "LEFT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": 60.2,
+                "y": -30
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": 57,
+                "y": -37.8
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c414",
+          "slotName": "SLOT_NAME_RADIAL_MENU_7",
+          "marker": {
+            "x": 17.3,
+            "y": 34
+          },
+          "label": {
+            "x": -1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "LEFT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": 83,
+                "y": 20
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": 85,
+                "y": 14.8
+              }
+            }
+          }
+        },
+        {
+          "slotId": "radial-menu-virtual-device-10000000_c415",
+          "slotName": "SLOT_NAME_RADIAL_MENU_8",
+          "marker": {
+            "x": 24.2,
+            "y": 14.9
+          },
+          "label": {
+            "x": 1,
+            "y": 0
+          },
+          "assignmentStyles": {
+            "toolTipPosition": "LEFT",
+            "contextMenuPosition": {
+              "marker": {
+                "x": 58,
+                "y": 65
+              }
+            },
+            "nestedContextMenuPosition": {
+              "marker": {
+                "x": 87,
+                "y": 30.2
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

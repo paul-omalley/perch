@@ -1,0 +1,221 @@
+# mx4-dump read-only HID++ 2.0 dump
+# run at 2026-11-19T07:21:05Z (UTC)
+# transport: Bolt receiver 046D:C548, usage page 0xFF00 (primary usage 0x0001), long report 0x11
+# format: featureID[index] fnN params -> reply payload (bytes after the function byte) ; label
+# redacted: 0x0003 fn0 unit ID bytes 1-4; 0x1815 fn3 host friendly name bytes. 0x0003 fn2 (serial) was never sent.
+# device index 0x01, software ID 0xB, timeout 500 ms, retries 2
+0x0000[00] fn1 params 00 00 5A -> 04 05 5A 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetProtocolVersion / ping
+0x0000[00] fn0 params 00 01 -> 01 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0001)
+0x0001[01] fn0 -> 2D 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetCount
+## IFeatureSet table
+0x0001[01] fn1 params 01 -> 00 01 00 02 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(1)
+0x0001[01] fn1 params 02 -> 00 03 00 08 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(2)
+0x0001[01] fn1 params 03 -> 00 05 00 05 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(3)
+0x0001[01] fn1 params 04 -> 1D 4B 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(4)
+0x0001[01] fn1 params 05 -> 00 20 00 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(5)
+0x0001[01] fn1 params 06 -> 00 21 00 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(6)
+0x0001[01] fn1 params 07 -> 00 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(7)
+0x0001[01] fn1 params 08 -> 00 11 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(8)
+0x0001[01] fn1 params 09 -> 10 04 00 05 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(9)
+0x0001[01] fn1 params 0A -> 17 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(10)
+0x0001[01] fn1 params 0B -> 19 B0 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(11)
+0x0001[01] fn1 params 0C -> 19 C0 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(12)
+0x0001[01] fn1 params 0D -> 1B 04 00 06 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(13)
+0x0001[01] fn1 params 0E -> 18 14 00 02 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(14)
+0x0001[01] fn1 params 0F -> 18 15 00 02 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(15)
+0x0001[01] fn1 params 10 -> 22 50 00 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(16)
+0x0001[01] fn1 params 11 -> 21 11 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(17)
+0x0001[01] fn1 params 12 -> 21 21 00 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(18)
+0x0001[01] fn1 params 13 -> 21 50 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(19)
+0x0001[01] fn1 params 14 -> 22 01 00 02 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(20)
+0x0001[01] fn1 params 15 -> 22 51 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(21)
+0x0001[01] fn1 params 16 -> 00 D1 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(22)
+0x0001[01] fn1 params 17 -> 18 02 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(23)
+0x0001[01] fn1 params 18 -> 18 03 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(24)
+0x0001[01] fn1 params 19 -> 18 07 70 04 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(25)
+0x0001[01] fn1 params 1A -> 18 16 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(26)
+0x0001[01] fn1 params 1B -> 18 05 60 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(27)
+0x0001[01] fn1 params 1C -> 18 30 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(28)
+0x0001[01] fn1 params 1D -> 18 91 68 09 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(29)
+0x0001[01] fn1 params 1E -> 18 A1 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(30)
+0x0001[01] fn1 params 1F -> 1E 00 40 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(31)
+0x0001[01] fn1 params 20 -> 1E 02 60 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(32)
+0x0001[01] fn1 params 21 -> 1E 22 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(33)
+0x0001[01] fn1 params 22 -> 1E 30 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(34)
+0x0001[01] fn1 params 23 -> 16 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(35)
+0x0001[01] fn1 params 24 -> 1E B0 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(36)
+0x0001[01] fn1 params 25 -> 18 61 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(37)
+0x0001[01] fn1 params 26 -> 92 05 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(38)
+0x0001[01] fn1 params 27 -> 92 01 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(39)
+0x0001[01] fn1 params 28 -> 93 00 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(40)
+0x0001[01] fn1 params 29 -> 94 01 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(41)
+0x0001[01] fn1 params 2A -> 94 02 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(42)
+0x0001[01] fn1 params 2B -> 90 01 70 01 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(43)
+0x0001[01] fn1 params 2C -> 18 B1 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(44)
+0x0001[01] fn1 params 2D -> 18 C0 70 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IFeatureSet GetFeatureID(45)
+## IRoot GetFeature for every feature
+0x0000[00] fn0 params 00 01 -> 01 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0001)
+0x0000[00] fn0 params 00 03 -> 02 00 08 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0003)
+0x0000[00] fn0 params 00 05 -> 03 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0005)
+0x0000[00] fn0 params 1D 4B -> 04 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1D4B)
+0x0000[00] fn0 params 00 20 -> 05 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0020)
+0x0000[00] fn0 params 00 21 -> 06 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0021)
+0x0000[00] fn0 params 00 07 -> 07 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0007)
+0x0000[00] fn0 params 00 11 -> 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x0011)
+0x0000[00] fn0 params 10 04 -> 09 00 05 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1004)
+0x0000[00] fn0 params 17 01 -> 0A 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1701)
+0x0000[00] fn0 params 19 B0 -> 0B 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x19B0)
+0x0000[00] fn0 params 19 C0 -> 0C 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x19C0)
+0x0000[00] fn0 params 1B 04 -> 0D 00 06 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1B04)
+0x0000[00] fn0 params 18 14 -> 0E 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1814)
+0x0000[00] fn0 params 18 15 -> 0F 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1815)
+0x0000[00] fn0 params 22 50 -> 10 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2250)
+0x0000[00] fn0 params 21 11 -> 11 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2111)
+0x0000[00] fn0 params 21 21 -> 12 00 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2121)
+0x0000[00] fn0 params 21 50 -> 13 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2150)
+0x0000[00] fn0 params 22 01 -> 14 00 02 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2201)
+0x0000[00] fn0 params 22 51 -> 15 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2251)
+0x0000[00] fn0 params 00 D1 -> 16 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x00D1)
+0x0000[00] fn0 params 18 02 -> 17 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1802)
+0x0000[00] fn0 params 18 03 -> 18 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1803)
+0x0000[00] fn0 params 18 07 -> 19 70 04 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1807)
+0x0000[00] fn0 params 18 16 -> 1A 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1816)
+0x0000[00] fn0 params 18 05 -> 1B 60 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1805)
+0x0000[00] fn0 params 18 30 -> 1C 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1830)
+0x0000[00] fn0 params 18 91 -> 1D 68 09 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1891)
+0x0000[00] fn0 params 18 A1 -> 1E 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x18A1)
+0x0000[00] fn0 params 1E 00 -> 1F 40 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1E00)
+0x0000[00] fn0 params 1E 02 -> 20 60 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1E02)
+0x0000[00] fn0 params 1E 22 -> 21 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1E22)
+0x0000[00] fn0 params 1E 30 -> 22 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1E30)
+0x0000[00] fn0 params 16 02 -> 23 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1602)
+0x0000[00] fn0 params 1E B0 -> 24 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1EB0)
+0x0000[00] fn0 params 18 61 -> 25 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1861)
+0x0000[00] fn0 params 92 05 -> 26 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9205)
+0x0000[00] fn0 params 92 01 -> 27 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9201)
+0x0000[00] fn0 params 93 00 -> 28 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9300)
+0x0000[00] fn0 params 94 01 -> 29 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9401)
+0x0000[00] fn0 params 94 02 -> 2A 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9402)
+0x0000[00] fn0 params 90 01 -> 2B 70 01 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x9001)
+0x0000[00] fn0 params 18 B1 -> 2C 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x18B1)
+0x0000[00] fn0 params 18 C0 -> 2D 70 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x18C0)
+0x0000[00] fn0 params 10 01 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1001)
+0x0000[00] fn0 params 10 00 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x1000)
+0x0000[00] fn0 params 21 10 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x2110)
+0x0000[00] fn0 params 81 00 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; IRoot GetFeature(0x8100)
+## Feature table summary (index: ID type version)
+  01: 0x0001 type 0x00 v2
+  02: 0x0003 type 0x00 v8
+  03: 0x0005 type 0x00 v5
+  04: 0x1D4B type 0x00 v0
+  05: 0x0020 type 0x00 v1
+  06: 0x0021 type 0x00 v1
+  07: 0x0007 type 0x00 v0
+  08: 0x0011 type 0x00 v0
+  09: 0x1004 type 0x00 v5
+  0A: 0x1701 type 0x00 v0
+  0B: 0x19B0 type 0x00 v0
+  0C: 0x19C0 type 0x00 v0
+  0D: 0x1B04 type 0x00 v6
+  0E: 0x1814 type 0x00 v2
+  0F: 0x1815 type 0x00 v2
+  10: 0x2250 type 0x00 v1
+  11: 0x2111 type 0x00 v0
+  12: 0x2121 type 0x00 v1
+  13: 0x2150 type 0x00 v0
+  14: 0x2201 type 0x00 v2
+  15: 0x2251 type 0x00 v0
+  16: 0x00D1 type 0x00 v0
+  17: 0x1802 type 0x70 v0
+  18: 0x1803 type 0x70 v1
+  19: 0x1807 type 0x70 v4
+  1A: 0x1816 type 0x70 v0
+  1B: 0x1805 type 0x60 v0
+  1C: 0x1830 type 0x70 v0
+  1D: 0x1891 type 0x68 v9
+  1E: 0x18A1 type 0x70 v0
+  1F: 0x1E00 type 0x40 v0
+  20: 0x1E02 type 0x60 v0
+  21: 0x1E22 type 0x70 v1
+  22: 0x1E30 type 0x70 v0
+  23: 0x1602 type 0x00 v0
+  24: 0x1EB0 type 0x70 v0
+  25: 0x1861 type 0x70 v1
+  26: 0x9205 type 0x70 v1
+  27: 0x9201 type 0x70 v0
+  28: 0x9300 type 0x70 v1
+  29: 0x9401 type 0x70 v0
+  2A: 0x9402 type 0x70 v0
+  2B: 0x9001 type 0x70 v1
+  2C: 0x18B1 type 0x70 v0
+  2D: 0x18C0 type 0x70 v0
+## 0x0003 DeviceFwInfo
+0x0003[02] fn0 -> 04 00 00 00 00 00 02 B0 42 00 00 00 00 00 01 00   (bytes 1,2,3,4 REDACTED as 00)   ; GetDeviceInfo
+0x0003[02] fn1 params 00 -> 01 4C 44 00 04 00 00 00 00 00 00 64 2B A1 A1 00   ; GetFwInfo(entity 0)
+0x0003[02] fn1 params 01 -> 00 52 42 4D 27 02 00 17 00 B0 42 38 86 09 4C 00   ; GetFwInfo(entity 1)
+0x0003[02] fn1 params 02 -> 00 52 42 4D 27 03 00 19 05 B0 42 03 CE 08 D8 00   ; GetFwInfo(entity 2)
+0x0003[02] fn1 params 03 -> 02 48 57 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetFwInfo(entity 3)
+## 0x0005 DeviceNameType
+0x0005[03] fn0 -> 0B 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetNameLength
+0x0005[03] fn1 params 00 -> 4D 58 20 4D 61 73 74 65 72 20 34 00 00 00 00 00   ; GetName(0)
+0x0005[03] fn2 -> 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetType
+## 0x2111 SmartShiftWithTunableTorque
+0x2111[11] fn0 -> 01 0A 4B 0E 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCapabilities
+0x2111[11] fn1 -> 02 FF 4B 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetRatchetControlMode
+## 0x2121 HiResWheel
+0x2121[12] fn0 -> 0F 1C 18 18 00 00 00 00 00 00 00 00 00 00 00 00   ; GetWheelCapability
+0x2121[12] fn1 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetWheelMode
+## 0x19B0 HapticFeedback
+0x19B0[0B] fn0 -> 00 01 00 3C 08 00 7F FF 00 00 00 00 00 00 00 00   ; getCapabilities
+0x19B0[0B] fn1 -> 01 28 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; getHapticConfig
+0x19B0[0B] fn3 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; getHapticInfo
+0x19B0[0B] fn6 -> ERROR 0x07 (invalid function)   ; getPlayingWaveForm
+## 0x19C0 ForceSensingButton
+0x19C0[0C] fn0 -> 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; getCapabilities
+0x19C0[0C] fn1 params 00 -> 00 01 15 C8 1C F8 11 6D 00 00 00 00 00 00 00 00   ; getButtonCapabilities(0)
+0x19C0[0C] fn2 params 00 -> 15 C8 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; getButtonConfig(0)
+0x19C0[0C] fn5 params 00 -> ERROR 0x07 (invalid function)   ; getLayerConfig(0)
+## 0x2150 Thumbwheel
+0x2150[13] fn0 -> 00 14 00 78 00 03 03 E8 00 00 00 00 00 00 00 00   ; GetThumbwheelInfo
+0x2150[13] fn1 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetThumbwheelStatus
+## 0x1004 UnifiedBattery
+0x1004[09] fn0 -> 0F 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCapabilities
+0x1004[09] fn1 -> 3C 08 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetStatus
+## 0x1814 ChangeHost
+0x1814[0E] fn0 -> 03 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetHostInfo
+0x1814[0E] fn4 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCapabilities
+## 0x1815 HostsInfo (friendly name bytes redacted)
+0x1815[0F] fn0 -> 13 08 03 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetFeatureInfos
+0x1815[0F] fn1 params 00 -> 00 01 05 01 0F 18 00 00 00 00 00 00 00 00 00 00   ; GetHostInfos(0)
+0x1815[0F] fn3 params 00 00 -> 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   (bytes 2,3,4,5,6,7,8,9,10,11,12,13,14,15 REDACTED as 00)   ; GetHostFriendlyName(0, 0)
+0x1815[0F] fn3 params 00 0E -> 00 0E 00 00 00 00 00 00 00 00 00 00 00 00 00 00   (bytes 2,3,4,5,6,7,8,9,10,11,12,13,14,15 REDACTED as 00)   ; GetHostFriendlyName(0, 14)
+0x1815[0F] fn1 params 01 -> 01 01 04 01 0A 18 00 00 00 00 00 00 00 00 00 00   ; GetHostInfos(1)
+0x1815[0F] fn3 params 01 00 -> 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   (bytes 2,3,4,5,6,7,8,9,10,11,12,13,14,15 REDACTED as 00)   ; GetHostFriendlyName(1, 0)
+0x1815[0F] fn1 params 02 -> 02 01 04 01 0F 18 00 00 00 00 00 00 00 00 00 00   ; GetHostInfos(2)
+0x1815[0F] fn3 params 02 00 -> 02 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   (bytes 2,3,4,5,6,7,8,9,10,11,12,13,14,15 REDACTED as 00)   ; GetHostFriendlyName(2, 0)
+0x1815[0F] fn3 params 02 0E -> 02 0E 00 00 00 00 00 00 00 00 00 00 00 00 00 00   (bytes 2,3,4,5,6,7,8,9,10,11,12,13,14,15 REDACTED as 00)   ; GetHostFriendlyName(2, 14)
+## 0x2201 AdjustableDPI
+0x2201[14] fn0 -> 01 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetSensorCount
+0x2201[14] fn1 params 00 00 00 -> 00 00 C8 E0 32 1F 40 00 00 00 00 00 00 00 00 00   ; GetSensorDpiList(sensor 0, page 0)
+0x2201[14] fn2 params 00 -> 00 03 E8 03 E8 00 00 00 00 00 00 00 00 00 00 00   ; GetSensorDpi(0)
+## 0x1B04 ReprogControlsV4
+0x1B04[0D] fn0 -> 09 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCount
+0x1B04[0D] fn1 params 00 -> 00 50 00 38 01 00 01 00 04 00 00 00 00 00 00 00   ; GetCtrlIdInfo(0)
+0x1B04[0D] fn1 params 01 -> 00 51 00 39 01 00 01 00 04 00 00 00 00 00 00 00   ; GetCtrlIdInfo(1)
+0x1B04[0D] fn1 params 02 -> 00 52 00 3A 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(2)
+0x1B04[0D] fn1 params 03 -> 00 53 00 3C 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(3)
+0x1B04[0D] fn1 params 04 -> 00 56 00 3E 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(4)
+0x1B04[0D] fn1 params 05 -> 00 C3 00 9C 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(5)
+0x1B04[0D] fn1 params 06 -> 00 C4 00 9D 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(6)
+0x1B04[0D] fn1 params 07 -> 01 A0 01 09 31 00 02 03 05 00 00 00 00 00 00 00   ; GetCtrlIdInfo(7)
+0x1B04[0D] fn1 params 08 -> 00 D7 00 B4 A0 00 03 00 03 00 00 00 00 00 00 00   ; GetCtrlIdInfo(8)
+0x1B04[0D] fn2 params 00 50 -> 00 50 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x0050)
+0x1B04[0D] fn2 params 00 51 -> 00 51 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x0051)
+0x1B04[0D] fn2 params 00 52 -> 00 52 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x0052)
+0x1B04[0D] fn2 params 00 53 -> 00 53 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x0053)
+0x1B04[0D] fn2 params 00 56 -> 00 56 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x0056)
+0x1B04[0D] fn2 params 00 C3 -> 00 C3 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x00C3)
+0x1B04[0D] fn2 params 00 C4 -> 00 C4 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x00C4)
+0x1B04[0D] fn2 params 01 A0 -> 01 A0 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x01A0)
+0x1B04[0D] fn2 params 00 D7 -> 00 D7 00 00 00 00 00 00 00 00 00 00 00 00 00 00   ; GetCtrlIdReporting(0x00D7)
+# done: 156 reports sent
