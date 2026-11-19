@@ -272,6 +272,7 @@ public enum SnapshotDiff {
 
     private static let settingTitles: [String: String] = [
         "dpi": "Resolution (DPI)", "wheelMode": "Wheel mode", "smartShift": "SmartShift", "smartShiftThreshold": "SmartShift threshold",
+        "scrollForce": "Scroll force",
         "invertScroll": "Invert scroll", "invertThumbWheel": "Invert thumb wheel", "hapticsEnabled": "Haptics", "hapticLevel": "Haptic strength",
         "reportRate": "Report rate", "liftOffDistance": "Lift-off distance", "triggerActuation": "Click actuation", "triggerRapid": "Rapid trigger",
         "triggerHaptics": "Click haptics", "runOnMouse": "Run on the mouse", "reverseVerticalScroll": "Reverse vertical scroll",

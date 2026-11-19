@@ -4088,6 +4088,28 @@ public enum SettingsTableData {
  },
  {
   "default": null,
+  "description": "MX Master 4: how much force the wheel's ratchet takes to turn, from 1 (light) to 100 (heavy). Mice without a tunable ratchet ignore it. Empty leaves the wheel as it is.",
+  "effects": [
+   "hardware-write"
+  ],
+  "key": "device.scrollForce",
+  "max": 100,
+  "min": 1,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Scroll force",
+  "type": "int",
+  "unit": "%"
+ },
+ {
+  "default": null,
   "description": "Inverts the wheel direction in the device itself.",
   "effects": [
    "hardware-write"

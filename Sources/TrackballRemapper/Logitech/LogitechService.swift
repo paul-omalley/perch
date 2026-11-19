@@ -705,6 +705,13 @@ final class LogitechService {
         return await request(dev.link, dev.index, feature: idx, function: function, params: params)
     }
 
+    /// SmartShift as the wheel reports it now: the tunable-torque feature (0x2111 fn1) where it has one, else the basic one (0x2110 fn0).
+    private func readSmartShift(_ dev: Dev) async -> (state: HIDPPSmartShiftState, enhanced: Bool)? {
+        if let r = await call(dev, 0x2111, 1), let ss = HIDPPSmartShiftState(enhanced: HIDPP.payload(r)) { return (ss, true) }
+        if let r = await call(dev, 0x2110, 0), let ss = HIDPPSmartShiftState(basic: HIDPP.payload(r)) { return (ss, false) }
+        return nil
+    }
+
     /// Read what the device reports: battery, resolution, wheel behaviour, haptics.
     private func readStatus(_ dev: Dev) async {
         var st = dev.status
@@ -722,10 +729,18 @@ final class LogitechService {
                 log("\(dev.name): supports \(st.dpiChoices.count) resolutions, \(lo) to \(hi) DPI")
             }
         }
-        if let r = await call(dev, 0x2110, 0), let ss = HIDPPSmartShiftState(basic: HIDPP.payload(r)) {   // SmartShift
+        if let (ss, enhanced) = await readSmartShift(dev) {      // SmartShift: 0x2111 where the wheel has it, else 0x2110
             st.hasSmartShift = true
+            st.smartShiftEnhanced = enhanced
             st.wheelMode = ss.mode
             st.smartShiftThreshold = ss.autoDisengage
+            st.scrollForce = ss.torque
+            if enhanced, st.smartShiftDefaults == nil, let r = await call(dev, 0x2111, 0),
+               let caps = HIDPPSmartShiftCapabilities(payload: HIDPP.payload(r)) {
+                st.smartShiftDefaults = caps
+                st.hasTunableTorque = caps.tunableTorque
+                log("\(dev.name): SmartShift has \(caps.tunableTorque ? "tunable" : "fixed") scroll force, defaults threshold \(caps.defaultAutoDisengage), force \(caps.defaultTorque)")
+            }
         }
         if let r = await call(dev, 0x2121, 1), let w = HIDPPWheelMode(payload: HIDPP.payload(r)) {   // hi-res wheel mode
             st.hasHiResWheel = true
@@ -832,19 +847,24 @@ final class LogitechService {
                 log("\(dev.name): resolution set to \(clamped), reads back \(dev.status.dpi ?? 0)")
             }
         }
-        if dev.status.hasSmartShift, s.wheelMode != nil || s.smartShift != nil || s.smartShiftThreshold != nil {
-            let current = dev.status
-            let mode = s.wheelMode ?? current.wheelMode ?? .ratchet
-            // SmartShift on: ratchet, switching to free spin at the threshold. Off: ratchet that never switches.
-            let threshold: Int
-            if mode == .freeSpin { threshold = min(max(s.smartShiftThreshold ?? current.smartShiftThreshold ?? 10, 1), 255) }
-            else if s.smartShift == false { threshold = 255 }
-            else { threshold = min(max(s.smartShiftThreshold ?? (current.smartShiftThreshold.map { $0 == 255 ? 10 : $0 } ?? 10), 1), 50) }
-            _ = await call(dev, 0x2110, 1, [mode == .freeSpin ? 1 : 2, UInt8(threshold), 0])
-            if let r = await call(dev, 0x2110, 0), let back = HIDPPSmartShiftState(basic: HIDPP.payload(r)) {
-                dev.status.wheelMode = back.mode
-                dev.status.smartShiftThreshold = back.autoDisengage
-                log("\(dev.name): wheel set to \(mode) / \(threshold), reads back mode \(back.mode) threshold \(back.autoDisengage)")
+        if dev.status.hasSmartShift, s.wheelMode != nil || s.smartShift != nil || s.smartShiftThreshold != nil || s.scrollForce != nil {
+            // Read the wheel as it is now (not as it was when last read: a mouse that reconnected may have forgotten its settings).
+            if let (current, enhanced) = await readSmartShift(dev) {
+                let writes = SmartShiftWrite.plan(enhanced ? .enhanced : .basic, current: current, settings: s, capabilities: dev.status.smartShiftDefaults)
+                for write in writes {
+                    if enhanced { _ = await call(dev, 0x2111, 2, write) }
+                    else { _ = await call(dev, 0x2110, 1, write) }
+                }
+                if let last = writes.last, let (back, _) = await readSmartShift(dev) {
+                    dev.status.wheelMode = back.mode
+                    dev.status.smartShiftThreshold = back.autoDisengage
+                    dev.status.scrollForce = back.torque
+                    let force = enhanced ? " force \(last[2])" : ""
+                    let backForce = back.torque.map { " force \($0)" } ?? ""
+                    log("\(dev.name): wheel set to \(last[0] == 1 ? "free spin" : "ratchet") / \(last[1])\(force), reads back \(back.mode == .freeSpin ? "free spin" : "ratchet") / \(back.autoDisengage)\(backForce)")
+                }
+            } else {
+                log("\(dev.name): could not read SmartShift, so the wheel was left as it is")
             }
         }
         // The wheel's direction: a chosen direction is worked out against macOS's setting (so it stays right if

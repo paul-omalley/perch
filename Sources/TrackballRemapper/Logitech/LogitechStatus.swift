@@ -24,6 +24,14 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
     var hasSmartShift = false
     var wheelMode: DeviceSettings.WheelMode?
     var smartShiftThreshold: Int?
+    /// MX Master 4 and later: SmartShift with tunable torque (0x2111) rather than the basic 0x2110.
+    var smartShiftEnhanced = false
+    /// The ratchet's scroll force can be tuned (0x2111 fn0 flags bit 0).
+    var hasTunableTorque = false
+    /// Scroll force as the wheel reports it, 1 to 100.
+    var scrollForce: Int?
+    /// What the wheel says its defaults are (0x2111 fn0), read once per device.
+    var smartShiftDefaults: HIDPPSmartShiftCapabilities?
 
     var hasHiResWheel = false
     var invertScroll: Bool?

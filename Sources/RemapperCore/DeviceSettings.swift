@@ -18,6 +18,8 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var smartShift: Bool?
     /// How hard the flick must be, 1 (easiest) to 50.
     public var smartShiftThreshold: Int?
+    /// MX Master 4: how much force the wheel's ratchet takes to turn, 1 (light) to 100 (heavy). Mice without a tunable ratchet ignore it.
+    public var scrollForce: Int?
     public var invertScroll: Bool?
     public var invertThumbWheel: Bool?
     public var hapticsEnabled: Bool?
@@ -61,14 +63,14 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
                 triggerHaptics: [Int]? = nil, runOnMouse: Bool? = nil,
                 reverseVerticalScroll: Bool? = nil, reverseHorizontalScroll: Bool? = nil, cpiStages: [Int]? = nil,
                 scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil,
-                trackpad: TrackpadGestureSettings? = nil, momentum: MomentumSettings? = nil) {
+                trackpad: TrackpadGestureSettings? = nil, momentum: MomentumSettings? = nil, scrollForce: Int? = nil) {
         self.dpi = dpi; self.wheelMode = wheelMode; self.smartShift = smartShift
         self.smartShiftThreshold = smartShiftThreshold; self.invertScroll = invertScroll
         self.invertThumbWheel = invertThumbWheel; self.hapticsEnabled = hapticsEnabled
         self.hapticLevel = hapticLevel; self.reportRate = reportRate; self.liftOffDistance = liftOffDistance
         self.triggerActuation = triggerActuation; self.triggerRapid = triggerRapid; self.triggerHaptics = triggerHaptics; self.runOnMouse = runOnMouse
         self.reverseVerticalScroll = reverseVerticalScroll; self.reverseHorizontalScroll = reverseHorizontalScroll; self.cpiStages = cpiStages; self.scrollDirection = scrollDirection
-        self.smoothScroll = smoothScroll; self.trackpad = trackpad; self.momentum = momentum
+        self.smoothScroll = smoothScroll; self.trackpad = trackpad; self.momentum = momentum; self.scrollForce = scrollForce
     }
 
     /// The settings that are written to the device itself. The rest (smooth scrolling, and the software switches that flip a wheel
