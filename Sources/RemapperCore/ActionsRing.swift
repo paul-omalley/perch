@@ -1,0 +1,177 @@
+import Foundation
+
+// The Actions Ring: hold a button, flick towards a bubble, release to run it. This file is the pure part, the slot
+// choice from the pointer's offset, the hover ticks and cancelling, so it can be tested on a fake clock. The window
+// that draws it, the pointer tap and the haptic request all live in the app.
+//
+// "Actions Ring" is spelled out on every type because `AppConfig.ring`, `RingSettings` and `--ring-demo` already
+// mean the ring around the cursor.
+//
+// Geometry is AppKit's: y points up. Slot 0 is centred at the top and the slots run clockwise.
+
+/// What the ring offers: up to eight actions, clockwise from the top. An empty slot is `.none`.
+public struct ActionsRingSpec: Codable, Equatable, Sendable {
+    public static let maxSlots = 8
+
+    public var slots: [ActionSpec]
+
+    /// Keeps at most `maxSlots`.
+    public init(slots: [ActionSpec]) {
+        self.slots = Array(slots.prefix(Self.maxSlots))
+    }
+
+    private enum CodingKeys: String, CodingKey { case slots }
+
+    /// A file with more than eight slots keeps the first eight; one with no `slots` key falls back to the defaults.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let decoded = try c.decodeIfPresent([ActionSpec].self, forKey: .slots)
+        self.init(slots: decoded ?? Self.optionsPlusDefaults.slots)
+    }
+
+    /// Cut, Copy, Paste, Forward, Back, Undo, Redo and Open Finder, clockwise from the top. Each is the catalogue's own
+    /// action for that id, so re-keying one there carries through.
+    public static let optionsPlusDefaults = ActionsRingSpec(slots: [
+        "cut", "copy", "paste", "navForward", "navBack", "undo", "redo", "openFinder",
+    ].map { ActionCatalog.entry($0)?.spec ?? ActionSpec(.none) })
+
+    /// Whether an action may sit in a slot. A slot runs when the button is released, so anything that holds, or
+    /// decides between a short and a long press, makes no sense in one, and a ring inside a ring never would.
+    public static func allowedInSlot(_ kind: ActionSpec.Kind) -> Bool {
+        switch kind {
+        case .gesture, .press, .passthrough:
+            return false
+        // TASK 16: when `ActionSpec.Kind.ring` is added, list it in the case above.
+        // `ActionsRingTests.ringInsideARingIsNotAllowedOnceTheKindExists` fails until it is.
+        default:
+            return true
+        }
+    }
+}
+
+/// Where the bubbles sit and which one a pointer offset is on.
+public struct ActionsRingGeometry: Equatable, Sendable {
+    public var slotCount: Int
+    /// Distance from the centre to a bubble's centre, in points.
+    public var radius: Double = 110
+    /// Inside this distance from the centre nothing is highlighted, so releasing there cancels.
+    public var deadZone: Double = 28
+    /// How far past a boundary the pointer must go, in degrees, before the highlight leaves its slot.
+    public var hysteresisDegrees: Double = 6
+    /// Room kept clear around a bubble's centre when placing the ring (the bubble's half size and a margin).
+    public static let bubbleClearance: Double = 40
+
+    public init(slotCount: Int) { self.slotCount = slotCount }
+
+    /// Angle between neighbouring slots, in degrees.
+    private var width: Double { 360 / Double(max(slotCount, 1)) }
+
+    /// The slot the offset from the ring's centre is on, or nil in the dead zone. `previous` is the slot that was
+    /// highlighted: it keeps the highlight until the pointer is `hysteresisDegrees` past its edge, so a hand sitting on a
+    /// boundary does not flicker between two bubbles.
+    public func slot(dx: Double, dy: Double, previous: Int?) -> Int? {
+        guard slotCount > 0, hypot(dx, dy) >= deadZone else { return nil }
+        // Clockwise from straight up, 0 to under 360.
+        var angle = atan2(dx, dy) * 180 / .pi
+        if angle < 0 { angle += 360 }
+        if let previous, previous >= 0, previous < slotCount {
+            let away = abs((angle - Double(previous) * width + 540).truncatingRemainder(dividingBy: 360) - 180)
+            if away <= width / 2 + hysteresisDegrees { return previous }
+        }
+        return Int(((angle + width / 2) / width).rounded(.down)) % slotCount
+    }
+
+    /// A bubble's centre as an offset from the ring's centre.
+    public func bubbleCentre(_ slot: Int) -> CGPoint {
+        let angle = Double(slot) * width * .pi / 180
+        return CGPoint(x: radius * sin(angle), y: radius * cos(angle))
+    }
+
+    /// The ring's centre for a press, moved only as far as it takes for every bubble, plus `bubbleClearance` around
+    /// it, to sit inside `visible`. A frame too small for that gets the ring in its middle.
+    public func centre(press: CGPoint, visible: CGRect) -> CGPoint {
+        let offsets = (0..<slotCount).map(bubbleCentre)
+        let reach = Self.bubbleClearance
+        func clamp(_ value: Double, _ low: Double, _ high: Double, extent: [Double]) -> Double {
+            guard let lowest = extent.min(), let highest = extent.max() else { return value }
+            let lower = low - lowest + reach
+            let upper = high - highest - reach
+            return lower > upper ? (low + high) / 2 : min(max(value, lower), upper)
+        }
+        return CGPoint(
+            x: clamp(Double(press.x), Double(visible.minX), Double(visible.maxX), extent: offsets.map { Double($0.x) }),
+            y: clamp(Double(press.y), Double(visible.minY), Double(visible.maxY), extent: offsets.map { Double($0.y) }))
+    }
+}
+
+public enum ActionsRingEvent: Equatable, Sendable {
+    /// The highlighted slot changed (nil: it left every slot).
+    case highlight(Int?)
+    /// Play this haptic pattern now.
+    case tick(waveform: Int)
+}
+
+public enum ActionsRingOutcome: Equatable, Sendable {
+    case run(slot: Int, action: ActionSpec)
+    case cancelled
+}
+
+public enum ActionsRingHaptics {
+    /// The pattern played when the highlight moves to a bubble.
+    public static let hoverWaveform = 4
+    /// Ticks closer together than this are dropped: the mouse cannot play them apart and a flick would buzz.
+    public static let minimumGap: TimeInterval = 0.03
+}
+
+/// One press of the ring's button, from opening to release. Feed it the pointer's position (AppKit coordinates) and the
+/// time; it says what to highlight and when to tick.
+public struct ActionsRingSession {
+    public let spec: ActionsRingSpec
+    public let geometry: ActionsRingGeometry
+    public let startedAt: TimeInterval
+    /// Where the ring is drawn: the press, moved in from the screen's edge if need be.
+    public private(set) var centre: CGPoint
+    /// The slot under the pointer now, if any. Cleared by `interrupt()`.
+    public private(set) var highlighted: Int?
+    private let haptics: Bool
+    private var lastTickAt: TimeInterval?
+    private var interrupted = false
+
+    public init(spec: ActionsRingSpec, press: CGPoint, visible: CGRect, startedAt: TimeInterval, haptics: Bool) {
+        self.spec = spec
+        self.geometry = ActionsRingGeometry(slotCount: spec.slots.count)
+        self.startedAt = startedAt
+        self.haptics = haptics
+        self.centre = geometry.centre(press: press, visible: visible)
+    }
+
+    /// The pointer moved. A change to another slot is a `highlight`; a change onto a bubble also ticks, unless haptics
+    /// are off or the last tick was under `minimumGap` ago (that change highlights quietly). Moving within a slot, or
+    /// within the dead zone, says nothing. A session that was interrupted says nothing at all.
+    public mutating func move(to point: CGPoint, at time: TimeInterval) -> [ActionsRingEvent] {
+        guard !interrupted else { return [] }
+        let now = geometry.slot(dx: Double(point.x - centre.x), dy: Double(point.y - centre.y), previous: highlighted)
+        guard now != highlighted else { return [] }
+        highlighted = now
+        var events: [ActionsRingEvent] = [.highlight(now)]
+        if haptics, now != nil, lastTickAt.map({ time - $0 >= ActionsRingHaptics.minimumGap }) ?? true {
+            lastTickAt = time
+            events.append(.tick(waveform: ActionsRingHaptics.hoverWaveform))
+        }
+        return events
+    }
+
+    /// Something else took over (Escape, another button, the screen changing): the release that follows cancels.
+    public mutating func interrupt() {
+        interrupted = true
+        highlighted = nil
+    }
+
+    /// The button came up: run the highlighted slot, unless it is empty, there is none, or the session was interrupted.
+    public mutating func release() -> ActionsRingOutcome {
+        guard !interrupted, let slot = highlighted, spec.slots.indices.contains(slot), spec.slots[slot].kind != .none else {
+            return .cancelled
+        }
+        return .run(slot: slot, action: spec.slots[slot])
+    }
+}
