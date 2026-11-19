@@ -677,9 +677,9 @@ final class LogitechService {
             st.hasHiResWheel = true
             st.invertScroll = r[4] & 0x04 != 0
         }
-        if let r = await call(dev, 0x2150, 1) {                        // thumb wheel: [reporting, invert]
+        if let r = await call(dev, 0x2150, 1), let t = HIDPPThumbWheelStatus(payload: HIDPP.payload(r)) {  // thumb wheel: [reporting, flags]
             st.hasThumbWheel = true
-            st.invertThumbWheel = r[5] != 0
+            st.invertThumbWheel = t.inverted
         }
         if let r = await call(dev, 0x19B0, 1), let h = HIDPPHapticConfig(payload: HIDPP.payload(r)) {  // haptics: [flags, level]
             st.hasHaptics = true
@@ -887,9 +887,9 @@ final class LogitechService {
     private func setThumbWheel(_ dev: Dev, divert: Bool, invert: Bool?) async {
         let currentInvert = invert ?? dev.status.invertThumbWheel ?? false
         _ = await call(dev, 0x2150, 2, [divert ? 1 : 0, currentInvert ? 1 : 0])
-        if let r = await call(dev, 0x2150, 1) {
-            dev.thumbDiverted = r[4] != 0
-            dev.status.invertThumbWheel = r[5] != 0
+        if let r = await call(dev, 0x2150, 1), let t = HIDPPThumbWheelStatus(payload: HIDPP.payload(r)) {
+            dev.thumbDiverted = t.diverted
+            dev.status.invertThumbWheel = t.inverted
             log("\(dev.name): thumb wheel diverted=\(divert) invert=\(currentInvert), reads back \(r[4]) / \(r[5])")
         }
     }

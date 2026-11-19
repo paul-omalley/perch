@@ -26,3 +26,20 @@ public struct HIDPPHapticConfig: Equatable, Sendable {
         [(enabled ? 0x01 : 0) | (powerSave ? 0x02 : 0), UInt8(min(max(level, 0), 100))]
     }
 }
+
+/// ThumbWheel (0x2150) function 1 reply: `[reporting mode, flags]`. Mode non-zero means diverted. Flags bit 0 is
+/// "inverted", bit 1 is "touch", bit 2 is "proximity" (the last two flip as a finger rests on the wheel).
+public struct HIDPPThumbWheelStatus: Equatable, Sendable {
+    public var diverted: Bool
+    public var inverted: Bool
+    public var touch: Bool
+    public var proximity: Bool
+
+    public init?(payload: [UInt8]) {
+        guard payload.count >= 2 else { return nil }
+        diverted = payload[0] != 0
+        inverted = payload[1] & 0x01 != 0
+        touch = payload[1] & 0x02 != 0
+        proximity = payload[1] & 0x04 != 0
+    }
+}

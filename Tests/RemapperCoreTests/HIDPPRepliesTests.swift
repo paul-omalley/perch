@@ -27,6 +27,23 @@ import Testing
         #expect(HIDPP.payload([0x11, 0x01]) == [])
     }
 
+    @Test func thumbWheelFromTheDump() throws {
+        let t = try #require(HIDPPThumbWheelStatus(payload: try MX4Dump.payload(0x2150, fn: 1)))
+        #expect(!t.diverted && !t.inverted)                           // 00 00
+    }
+
+    @Test func touchAloneIsNotInverted() {
+        let t = HIDPPThumbWheelStatus(payload: [0x00, 0x02])
+        #expect(t?.inverted == false && t?.touch == true && t?.proximity == false)
+    }
+
+    @Test func invertWithProximity() {
+        let t = HIDPPThumbWheelStatus(payload: [0x01, 0x05])
+        #expect(t?.diverted == true && t?.inverted == true && t?.touch == false && t?.proximity == true)
+    }
+
+    @Test func shortThumbWheelReplyIsNil() { #expect(HIDPPThumbWheelStatus(payload: [0x01]) == nil) }
+
     @Test func theDumpHelperHandlesParamsAndErrors() throws {
         #expect(throws: (any Error).self) { try MX4Dump.payload(0x19B0, fn: 6) }      // ERROR 0x07
         #expect(try MX4Dump.payload(0x0000, fn: 0, params: [0x19, 0xB0]).first == 0x0B)
