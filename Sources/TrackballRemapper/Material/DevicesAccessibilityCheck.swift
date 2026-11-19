@@ -22,6 +22,7 @@ enum DevicesAccessibilityCheck {
         devices(check: check)
         settings(check: check)
         mx4(check: check)
+        ring(check: check)
         mouseSetup(check: check)
         HomeDemo.pictures = nil
         return failures
@@ -303,7 +304,7 @@ extension DevicesAccessibilityCheck {
         labelsHoldVisibleWords(nodes(host), what: "mx4", minimum: 4, check: check)
     }
 
-    private static func labelsHoldVisibleWords(_ all: [MaterialAccessibilityCheck.Node], what: String, minimum: Int, check: (Bool, String) -> Void) {
+    fileprivate static func labelsHoldVisibleWords(_ all: [MaterialAccessibilityCheck.Node], what: String, minimum: Int, check: (Bool, String) -> Void) {
         func normalised(_ t: String) -> String { t.lowercased().filter { $0.isLetter || $0.isNumber || $0 == " " }.split(separator: " ").joined(separator: " ") }
         var examined = 0
         var bad: [String] = []
@@ -315,6 +316,87 @@ extension DevicesAccessibilityCheck {
         }
         check(bad.isEmpty, "\(what): every button's name holds the words it shows, Label in Name (\(bad.isEmpty ? "\(examined) examined" : bad.joined(separator: "; ")))")
         check(examined >= minimum, "\(what): and the check looked at the buttons' words (\(examined) of at least \(minimum))")
+    }
+}
+
+
+extension DevicesAccessibilityCheck {
+    // MARK: The Actions Ring editor (MX4 Task 19)
+
+    /// A demo MX Master 4 with its haptic panel (0x1A0) bound to the default ring, the editor in the supporting pane at 1280: each slot's picker is ONE
+    /// Tab stop named "Slot n, <action>" (slot 1 is "Slot 1 (top)", the words above it); Add Slot and each Remove are named with their words; with
+    /// eight slots Add Slot is held back and neither a press nor Space on it adds one; Space on Remove for slot 3 leaves seven and the snackbar's Undo puts
+    /// it back where it was; a slot added by Space on Add Slot reads back from the stored binding as it shows (Do nothing); and a ring of one slot holds
+    /// its Remove back (a ring is never left empty). Everything is in memory: nothing is saved and no mouse is written.
+    fileprivate static func ring(check: (Bool, String) -> Void) {
+        let fixture = MaterialSnapshot.shellFixture(.ringEditor, width: 1280)
+        let store = fixture.store
+        let (window, host) = window(fixture.view, width: 1280, height: 2600)
+        defer { window.contentView = nil; window.close(); ToastCenter.shared.dismiss() }
+        ToastCenter.shared.undoFeedback = {}        // an Undo taps the trackpad; a check does not
+        let panel = Trigger(.control, LogitechControls.hapticPanel)
+        func slots() -> [ButtonRow] { store.config.row(for: panel, in: store.scope).ring.slots }
+        func stored() -> [ActionSpec] { store.config.effectiveBinding(for: panel, in: store.scope)?.action.ring?.slots ?? [] }
+        func title(_ i: Int) -> String { i == 0 ? "Slot 1 (top)" : "Slot \(i + 1)" }
+        func expected() -> [String] { slots().enumerated().map { "\(title($0.offset)), \($0.element.summary)" } }
+        func button(_ name: String) -> MaterialAccessibilityCheck.Node? { nodes(host).first { $0.role == "AXButton" && $0.label == name } }
+        func space() { key(window, " ", 49); settle(host, 6) }
+        let original = slots()
+        check(original == ButtonRow.RingRows.defaults.slots, "ring: the haptic panel holds the default ring of eight (\(original.map(\.summary)))")
+
+        // Names: each slot's picker says which slot and what it does.
+        let all = nodes(host)
+        let pickers = all.filter { $0.role == "AXPopUpButton" && $0.label.hasPrefix("Slot ") }
+        check(pickers.map(\.label) == expected(), "ring: each slot's picker is named \"Slot n, <action>\" (\(pickers.map(\.label)))")
+        check(Set(pickers.map(\.label)).count == 8, "ring: no two slot pickers share a name (\(Set(pickers.map(\.label)).count) different of \(pickers.count))")
+        let removes = (0..<8).map { button("Remove \(title($0))") }
+        check(removes.allSatisfy { $0?.enabled == true }, "ring: each slot has a Remove button named for its slot (\(removes.compactMap { $0?.label }))")
+        let add = button("Add Slot")
+        check(add != nil && add?.enabled == false, "ring: Add Slot is named and held back at eight slots (\(add.map { "enabled \($0.enabled)" } ?? "missing"))")
+        if let add { _ = MaterialAccessibilityCheck.performPress(add); settle(host, 4) }
+        check(slots().count == 8, "ring: pressing the held-back Add Slot adds nothing (\(slots().count))")
+        check(all.contains { $0.label.hasPrefix("Where the slots sit") }, "ring: the slot diagram says what it shows")
+        labelsHoldVisibleWords(all, what: "ring", minimum: 9, check: check)
+
+        // One full turn of Tab: each picker once, each Remove once, Add Slot never (it is held back).
+        _ = tab(until: { $0 == "Back to Your devices" }, window, host)
+        var turn: [String] = []
+        for _ in 0..<160 { tab(window); settle(host, 1, 0.05); let f = focused(host); if f == "Back to Your devices" { break }; turn.append(f) }
+        let pickerStops = turn.filter { $0.hasPrefix("Slot ") }
+        check(pickerStops == expected(), "ring: each slot's picker is one Tab stop, in order (\(pickerStops))")
+        let removeStops = turn.filter { $0.hasPrefix("Remove Slot") }
+        check(removeStops == (0..<8).map { "Remove \(title($0))" }, "ring: each Remove is one Tab stop (\(removeStops))")
+        check(!turn.contains("Add Slot"), "ring: the held-back Add Slot is not a Tab stop")
+        check(!turn.contains("-"), "ring: every Tab stop has a name (\(turn.filter { $0 == "-" }.count) unnamed)")
+
+        // Remove slot 3 with Space, then the snackbar's Undo.
+        guard tab(until: { $0 == "Remove Slot 3" }, window, host) else { check(false, "ring: Tab lands on Remove Slot 3"); return }
+        space()
+        check(slots().count == 7 && slots()[2] == original[3], "ring: Space on Remove Slot 3 leaves seven, slot 3 now what slot 4 was (\(slots().count), \(slots().map(\.summary)))")
+        check(nodes(host).filter { $0.role == "AXPopUpButton" && $0.label.hasPrefix("Slot ") }.map(\.label) == expected(), "ring: the pickers are renamed for their new places")
+        ToastCenter.shared.snackbars.performAction(); settle(host, 6)
+        check(slots() == original, "ring: the snackbar's Undo puts slot 3 back where it was (\(slots().map(\.summary)))")
+
+        // Seven slots: Add Slot comes back; Space on it adds a slot that does nothing, and reads back from the stored binding as it shows.
+        _ = tab(until: { $0 == "Remove Slot 3" }, window, host)
+        space()
+        guard tab(until: { $0 == "Add Slot" }, window, host) else { check(false, "ring: Tab reaches Add Slot once there are seven slots"); return }
+        space()
+        let added = slots()
+        check(added.count == 8 && added.last?.actionID == ActionCatalog.disable, "ring: Space on Add Slot adds an eighth slot that does nothing (\(added.count), \(added.last?.summary ?? "none"))")
+        check(stored().count == 8 && stored().last?.kind == ActionSpec.Kind.none && ButtonRow(action: ActionSpec(.ring, ring: ActionsRingSpec(slots: stored()))).ring.slots == added,
+              "ring: the new slot is stored empty and reads back exactly as the editor shows it (no phantom change)")
+        check(button("Add Slot")?.enabled == false, "ring: Add Slot is held back again at eight")
+        space()
+        check(slots() == added, "ring: Space on the held-back Add Slot changes nothing (\(slots().count) slots)")
+
+        // A ring of one: its Remove is held back, so it can never be left empty.
+        var one = store.config.row(for: panel, in: store.scope); one.ring.slots = [one.ring.slots[0]]
+        store.config.setRow(one, for: panel, in: store.scope); settle(host, 6)
+        let last = button("Remove Slot 1 (top)")
+        check(last?.enabled == false, "ring: with one slot left its Remove is held back (\(last.map { "enabled \($0.enabled)" } ?? "missing"))")
+        if let last { _ = MaterialAccessibilityCheck.performPress(last); settle(host, 4) }
+        check(slots().count == 1, "ring: pressing it anyway leaves the one slot (\(slots().count))")
     }
 }
 

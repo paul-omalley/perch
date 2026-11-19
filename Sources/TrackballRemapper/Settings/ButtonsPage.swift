@@ -346,6 +346,9 @@ struct ControlInspector: View {
                 if row.wrappedValue.actionID == ActionCatalog.press {
                     PressEditor(row: row)
                 }
+                if row.wrappedValue.actionID == ActionCatalog.ring {
+                    RingEditor(row: row)
+                }
 
                 if customised {
                     MaterialButton(title: store.scope.app == nil ? "Restore Default" : "Use What It Inherits", systemImage: "arrow.uturn.backward", style: .tonal) {
@@ -392,6 +395,8 @@ struct ControlInspector: View {
             return "Hold the button and roll the ball up, down, left or right. A quick press without rolling does the first action below."
         case ActionCatalog.press:
             return "A quick press does one thing. Holding the button for the time below does another, as soon as that time is up."
+        case ActionCatalog.ring:
+            return "Hold the button, move towards a slot and let go to run it. Let go in the middle to cancel."
         case ActionCatalog.haptic:
             return "Buzzes the Spotlight 2 with the chosen pattern. Pick one above, or try them all on the Devices page."
         case ActionCatalog.shell:
@@ -727,5 +732,121 @@ private struct PressEditor: View {
                                    format: "%.2f s", help: "How long the button must be held to count as a long press.")
             }
         }
+    }
+}
+
+
+// MARK: - Actions Ring
+
+/// Hold the button, flick towards a slot, let go to run it (MX4 Task 19): a small picture of where the slots sit, then each slot as a section with the
+/// shared action picker (the kinds a slot may not hold left out) and a Remove button, then Add Slot. A ring always keeps one slot, so the last slot's
+/// Remove is held back; it holds at most `ActionsRingSpec.maxSlots`, so Add Slot is held back at eight. Remove offers Undo through the snackbar.
+private struct RingEditor: View {
+    @Binding var row: ButtonRow
+
+    /// What a slot's picker leaves out besides the nested ones (gesture, press, ring, macro): any catalogue action whose kind a slot may not hold.
+    static let hiddenInSlot: Set<String> = Set(ActionCatalog.entries.compactMap { e in
+        e.spec.map { ActionsRingSpec.allowedInSlot($0.kind) ? nil : e.id } ?? nil
+    })
+
+    /// "Slot 1 (top)", "Slot 2": the words above each slot's picker.
+    static func title(_ index: Int) -> String { index == 0 ? "Slot 1 (top)" : "Slot \(index + 1)" }
+
+    private var count: Int { row.ring.slots.count }
+
+    private func slot(_ index: Int) -> Binding<ButtonRow> {
+        Binding(get: { row.ring.slots.indices.contains(index) ? row.ring.slots[index] : ButtonRow(actionID: ActionCatalog.disable) },
+                set: { if row.ring.slots.indices.contains(index) { row.ring.slots[index] = $0 } })
+    }
+
+    /// A new slot does nothing yet. It is made as Do nothing (disable), which is what an empty slot reads back as from the file, so the editor never
+    /// shows a change that is not there.
+    private func addSlot() {
+        guard count < ActionsRingSpec.maxSlots else { return }
+        row.ring.slots.append(ButtonRow(actionID: ActionCatalog.disable))
+    }
+
+    private func remove(_ index: Int) {
+        guard count > 1, row.ring.slots.indices.contains(index) else { return }
+        let removed = row.ring.slots.remove(at: index)
+        let binding = $row
+        ToastCenter.shared.offerUndo("Removed \(Self.title(index).lowercased())", symbol: "minus.circle") {
+            var now = binding.wrappedValue
+            guard now.actionID == ActionCatalog.ring, now.ring.slots.count < ActionsRingSpec.maxSlots else { return }
+            now.ring.slots.insert(removed, at: min(index, now.ring.slots.count))
+            binding.wrappedValue = now
+        }
+    }
+
+    @ViewBuilder private func slotSection(_ index: Int) -> some View {
+        let s = slot(index)
+        MaterialSettingsSection(Self.title(index)) {
+            MaterialListBlock(spacing: 6) {
+                HStack(spacing: 8) {
+                    // Named for its slot and what it does, so eight pickers never share a name; the words above it are the section heading.
+                    ActionPicker(row: s, defaultID: "", title: "\(Self.title(index)), \(s.wrappedValue.summary)", nested: true, hidden: Self.hiddenInSlot, showsTitle: false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MaterialButton(title: "Remove", systemImage: "minus.circle", style: .text) { remove(index) }
+                        .accessibilityLabel("Remove \(Self.title(index))")
+                        .disabled(count <= 1)
+                }
+            }
+            if ParameterEditor.hasContent(s.wrappedValue.actionID) { ParameterEditor(row: s, globalSlowPercent: 30, material: true) }
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            MaterialSettingsSection("Actions Ring") {
+                MaterialListBlock(spacing: 8) {
+                    HStack(spacing: 16) {
+                        RingSlotDiagram(count: count)
+                        Text("\(count) of \(ActionsRingSpec.maxSlots) slots, clockwise from the top.").fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                }
+            }
+            .searchAnchor("device.actions-ring")
+            ForEach(0..<count, id: \.self) { index in slotSection(index) }
+            MaterialSettingsSection(nil, footer: "Effects, pointer speed and scroll mode toggle when a slot runs.") {
+                MaterialListBlock {
+                    MaterialButton(title: "Add Slot", systemImage: "plus", style: .tonal) { addSlot() }
+                        .disabled(count >= ActionsRingSpec.maxSlots)
+                }
+            }
+        }
+    }
+}
+
+/// Where the slots sit: a small ring with each slot's number at its place, clockwise from the top (the overlay's own geometry, scaled down). A picture
+/// only, so it is one element that says what it shows and never a Tab stop.
+private struct RingSlotDiagram: View {
+    let count: Int
+    @Environment(\.material) private var material
+    @PerchTypeface private var interfaceFont
+    private static let side: CGFloat = 112, badge: CGFloat = 26
+
+    var body: some View {
+        let geometry = ActionsRingGeometry(slotCount: max(count, 1))
+        let scale = (Self.side / 2 - Self.badge / 2 - 2) / CGFloat(geometry.radius)
+        ZStack {
+            Circle().strokeBorder(material.color(.outlineVariant), lineWidth: 2)
+                .frame(width: Self.side - Self.badge, height: Self.side - Self.badge)
+            ForEach(0..<count, id: \.self) { i in
+                let c = geometry.bubbleCentre(i)
+                ZStack {
+                    Circle().fill(material.color(i == 0 ? .primaryContainer : .secondaryContainer))
+                    Text("\(i + 1)")
+                        .font(interfaceFont.materialFont(.labelLarge))
+                        .foregroundStyle(material.color(i == 0 ? .onPrimaryContainer : .onSecondaryContainer))
+                }
+                .frame(width: Self.badge, height: Self.badge)
+                .offset(x: c.x * scale, y: -c.y * scale)
+            }
+        }
+        .frame(width: Self.side, height: Self.side)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Where the slots sit: slot 1 at the top, the others clockwise")
+        .accessibilityAddTraits(.isImage)
     }
 }

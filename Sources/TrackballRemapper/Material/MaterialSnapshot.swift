@@ -226,6 +226,8 @@ enum MaterialSnapshot {
     enum ShellScreen: String, CaseIterable {
         case home, presenting = "hub-presenting", keepAwake = "keep-awake", keepAwakeScrolled = "keep-awake-scrolled", buttons, buttonsSheet = "buttons-sidesheet",
              buttonsPaneHidden = "buttons-pane-hidden", mx4Buttons = "mx4-buttons", search, gallery,
+             // MX4 Task 19: the MX Master 4's haptic panel (0x1A0) bound to the default Actions Ring, its editor in the pane (in the side sheet below 900).
+             ringEditor = "ring-editor",
              // Home with the demo data (`HomeDemo.pictures`): many devices, tiles lit, two attention cards; paused; and no quick actions chosen.
              homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty",
              // Task 13 (device pages): Home and Your devices with a new mouse found (the tonal new-device card), a device's Settings page (the MX Master 3S
@@ -448,6 +450,15 @@ enum MaterialSnapshot {
             nav.page = .buttons
             store.scope = BindingScope(device: .mxMaster4)
             nav.selected = Trigger(.control, LogitechControls.hapticPanel)
+        case .ringEditor:
+            nav.openHub(.devices)
+            nav.open(.mxMaster4)
+            nav.page = .buttons
+            store.scope = BindingScope(device: .mxMaster4)
+            let panel = Trigger(.control, LogitechControls.hapticPanel)
+            store.config.setRow(ButtonRow(actionID: ActionCatalog.ring), for: panel, in: store.scope)
+            nav.selected = panel
+            nav.detailOpen = width < 900
         case .search:
             nav.openHub(.shared)
             SearchPaletteHost.pictureQuery = "zoom"
@@ -552,7 +563,8 @@ enum MaterialSnapshot {
                 let tall: CGFloat = screen == .homeDemo || screen == .homePaused ? (width < 900 ? 2000 : 1500)
                     : screen == .deviceSettings ? 1900 : screen == .mx4Settings ? (width < 900 ? 3400 : 2900) : screen == .devices ? 1500 : screen == .mouseSetup ? 650
                     : screen == .wheel ? 3000 : screen == .trackpad ? (width < 900 ? 3400 : 2200)
-                    : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700 : 800
+                    : screen == .effects || screen == .effectsDevice || screen == .effectsMagnifier ? 1500 : screen == .effectsRing ? 2700
+                    : screen == .ringEditor ? 2600 : 800
                 let h = systemHeight(screen, width: width) ?? screen.keyboardScene.map { KeyboardPagesDemo.height($0, width: width) }
                     ?? screen.automationScene.map { AutomationPagesDemo.height($0, width: width) } ?? tall
                 var variants = [Variant(dark: false, width: width, height: h), Variant(dark: true, width: width, height: h)]

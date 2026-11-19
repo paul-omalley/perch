@@ -86,6 +86,17 @@ import Testing
         }
     }
 
+    /// The Actions Ring editor on a device's Buttons page: found by the names people give a radial menu. It is an action, not a setting, so it has no
+    /// automation key and no place in `automationSettingPlaces`.
+    @Test func actionsRingIsFound() {
+        for words in ["actions ring", "radial", "marking menu", "wheel menu"] {
+            #expect(SearchEngine.search(words, in: index).first?.entry.anchor == "device.actions-ring", "\(words) does not find the Actions Ring first")
+        }
+        #expect(SearchEngine.search("ring", in: index).contains { $0.entry.anchor == "device.actions-ring" })
+        #expect(SearchCatalog.settings.first { $0.id == "setting:device.actions-ring" }?.breadcrumb.last == "a mouse's Buttons page")
+        #expect(!SearchCatalog.automationSettingPlaces.values.contains { $0.anchor == "device.actions-ring" })
+    }
+
     // MARK: The pages carry the anchors
 
     /// Every anchor the catalogue names is attached to a row somewhere in the app's source, so renaming or removing a row cannot quietly break a result.
@@ -294,7 +305,7 @@ import Testing
 
     @Test func settingsThatOnlyLiveOnADevicePageOpenTheDevicesHub() {
         for id in ["device.app-profiles", "device.firmware", "device.heatmap", "device.never-pressed", "device.card-picture", "device.native-bytes",
-                   "device.scroll-force", "device.haptic-power-save", "device.panel-press", "device.easy-switch"] {
+                   "device.scroll-force", "device.haptic-power-save", "device.panel-press", "device.easy-switch", "device.actions-ring"] {
             guard let e = SearchCatalog.settings.first(where: { $0.id == "setting:\(id)" }) else { Issue.record("no \(id)"); continue }
             if case .hub("devices") = e.destination {} else { Issue.record("\(id) does not open the devices hub") }
             #expect(e.anchor == id)
