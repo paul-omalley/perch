@@ -181,6 +181,8 @@ final class Engine {
             let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
             self?.frontmostApp = app?.bundleIdentifier
             self?.resolvedCache.removeAll(keepingCapacity: true)
+            // Another app came forward (Command-Tab mid-hold): the ring is no longer about the app it opened over.
+            if app?.bundleIdentifier != Bundle.main.bundleIdentifier { self?.closeRing("another app came forward") }
         }
         // A held button's release can be lost across sleep, so start clean.
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -301,9 +303,7 @@ final class Engine {
             // A wheel notch has no release, so it is over as soon as it starts.
             runMacro(action, owner: trigger, down: down, instant: trigger.kind == .wheel)
         case .ring:
-            // The window that draws the ring and the runner that carries out its slot come later in this branch. Until then the
-            // button does nothing, as an empty binding would.
-            break
+            if down { beginRing(trigger, action.ring ?? .optionsPlusDefaults) } else { endRing(trigger) }
         case .none, .passthrough:
             break
         }
@@ -329,6 +329,81 @@ final class Engine {
         case .unset:
             break
         }
+    }
+
+    // MARK: Actions Ring
+
+    /// The ring that is open, the control holding it and the device it ticks on. At most one at a time.
+    private var ringHold = ActionsRingHold()
+    /// Play a hover tick (a haptic pattern) on the device whose button opened the ring. Set by the app, which owns the devices.
+    var onRingTick: ((DeviceKind?, Int) -> Void)?
+    /// The ring opened or its highlight changed (the session as it is now), or it closed (nil). For the window that draws it.
+    var onRingChanged: ((ActionsRingSession?) -> Void)?
+    /// Whether a device can play haptics, so a trackball's ring does not try to tick. Set by the app.
+    var deviceHasHaptics: ((DeviceKind?) -> Bool)?
+
+    /// The ring's button went down: open a ring at the pointer, on that screen. The pointer is not frozen or moved; slots
+    /// are chosen by how far it travels from here. A second ring press while one is open is ignored.
+    private func beginRing(_ trigger: Trigger, _ spec: ActionsRingSpec) {
+        guard !ringHold.isOpen else { Log.info("actions ring: already open, this press is ignored"); return }
+        let press = NSEvent.mouseLocation
+        let visible = (OverlaySession.screen(containing: press) ?? NSScreen.main)?.visibleFrame
+            ?? CGRect(x: press.x - 500, y: press.y - 500, width: 1000, height: 1000)
+        let device = activeDevice
+        let session = ActionsRingSession(spec: spec, press: press, visible: visible, startedAt: now,
+                                         haptics: deviceHasHaptics?(device) ?? false)
+        _ = ringHold.open(session, owner: trigger, device: device)
+        Log.info("actions ring: opened (\(spec.slots.count) slots)")
+        onRingChanged?(session)
+    }
+
+    /// The pointer moved while the ring is open. Watches only: the move itself is left alone.
+    private func ringMoved(to point: CGPoint) {
+        let events = ringHold.move(to: point, at: now)
+        guard !events.isEmpty else { return }
+        for event in events {
+            switch event {
+            case .highlight(let slot):
+                // The slot and its kind only: a slot's contents (typed text, a command) may be private.
+                let kind = slot.flatMap { s in ringHold.session.map { $0.spec.slots[s].kind.rawValue } } ?? "none"
+                Log.info("actions ring: \(slot.map { "slot \($0) (\(kind))" } ?? "no slot")")
+            case .tick(let waveform):
+                onRingTick?(ringHold.device, waveform)
+            }
+        }
+        onRingChanged?(ringHold.session)
+    }
+
+    /// The ring's button came up: close the ring, then run the highlighted slot as an instant press and release.
+    private func endRing(_ trigger: Trigger) {
+        guard let outcome = ringHold.release(owner: trigger) else { return }
+        onRingChanged?(nil)
+        switch outcome {
+        case .cancelled:
+            Log.info("actions ring: cancelled")
+        case .run(let slot, let action):
+            guard let oneShot = ActionsRingSpec.oneShot(action) else {
+                Log.info("actions ring: slot \(slot) (\(action.kind.rawValue)) cannot run from a ring")
+                return
+            }
+            Log.info("actions ring: runs slot \(slot) (\(action.kind.rawValue))")
+            fire(oneShot, allowMacro: true)
+        }
+    }
+
+    /// A control's press was cut short (its device went away) and its release follows at once. If it holds the ring, that
+    /// release cancels.
+    func controlInterrupted(_ trigger: Trigger) {
+        guard ringHold.interrupt(owner: trigger) else { return }
+        Log.info("actions ring: its button's device went away")
+        onRingChanged?(ringHold.session)
+    }
+
+    /// Close an open ring without running anything.
+    private func closeRing(_ reason: String) {
+        guard ringHold.close() else { return }
+        Log.info("actions ring: closed (\(reason))")
+        onRingChanged?(nil)
     }
 
     // MARK: Short and long press
@@ -992,6 +1067,7 @@ final class Engine {
     /// Return true to swallow the event.
     func tapEvent(type: CGEventType, event: CGEvent) -> Bool {
         MomentumService.observe(type: type, event: event, from: self)       // watches only; it never swallows
+        if ringHold.isOpen, Engine.isMove(type) { ringMoved(to: NSEvent.mouseLocation) }   // watches only too: the pointer moves as normal
         if ActionRunner.isOurs(event) {
             if isSlow, Engine.isMove(type) {
                 ownMovesSeen += 1
@@ -1339,7 +1415,7 @@ final class Engine {
 
     private func screensChanged() {
         refreshDisplays()
-        guard session != nil || gate.isDown || frozen || toggle.isOn else { return }
+        guard session != nil || gate.isDown || frozen || toggle.isOn || ringHold.isOpen else { return }
         Log.info("display configuration changed; dismissing effect")
         cancelEverything(fast: true)
     }
@@ -1371,6 +1447,7 @@ final class Engine {
         pressedBindings.removeAll()
         MacroPlayer.shared.stopAll()        // lets go of every key and button a macro holds, before this returns
         cancelPresses()
+        closeRing("reset")
         gesture = nil
         feedback?.finish(labelLinger: 0)
         feedback = nil

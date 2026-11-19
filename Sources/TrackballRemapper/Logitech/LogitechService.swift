@@ -23,6 +23,9 @@ final class LogitechService {
     var wanted: (DeviceKind) -> [Int: Bool] = { _ in [:] }
     /// A control went down or up.
     var onControl: ((DeviceKind, Int, Bool) -> Void)?
+    /// A held control is about to be let go because its device went away, not because the button came up: called before
+    /// that release, so what the press was choosing (an Actions Ring slot) is cancelled rather than run.
+    var onControlInterrupted: ((DeviceKind, Int) -> Void)?
     /// Raw movement reported while a gesture control is held.
     var onMotion: ((DeviceKind, Double, Double) -> Void)?
     var onConnectionsChanged: ((Set<DeviceKind>) -> Void)?
@@ -92,6 +95,9 @@ final class LogitechService {
         /// The profile a gaming mouse runs on its own: which sector, and which resolution step it starts on.
         var onboardProfile: (sector: Int, defaultStep: Int)?
         var thumbAccumulator = 0
+        /// Patterns this device lacks that the log has already said so for. An Actions Ring asks at pointer speed, so the
+        /// skip is logged once per pattern until the device's list is read again.
+        var skippedWaveforms: Set<Int> = []
         var ready = false
         var discovering = false
         init(link: Link, index: UInt8) {
@@ -512,7 +518,10 @@ final class LogitechService {
     /// A device went away or slept mid-press: let everything go so nothing sticks down.
     private func releaseHeld(_ dev: Dev) {
         guard let kind = dev.kind else { return }
-        for cid in dev.down { onControl?(kind, cid, false) }
+        for cid in dev.down {
+            onControlInterrupted?(kind, cid)
+            onControl?(kind, cid, false)
+        }
         dev.down.removeAll()
     }
 
@@ -759,6 +768,7 @@ final class LogitechService {
             if st.hapticCapabilities == nil, let r0 = await call(dev, 0x19B0, 0),        // what it can do: read once per device
                let caps = HIDPPHapticCapabilities(payload: HIDPP.payload(r0)) {
                 st.hapticCapabilities = caps
+                dev.skippedWaveforms.removeAll()        // a fresh list: say again what it lacks
                 let mask = caps.waveformMask.map { String($0, radix: 16, uppercase: true) } ?? "not given"
                 log("\(dev.name): haptics \(caps.powerSaveSupported ? "can" : "cannot") save battery, \(caps.levelsFormat == .allLevels ? "any level" : "set levels"), default \(caps.defaultLevel), patterns \(mask)")
             }
@@ -1080,7 +1090,9 @@ final class LogitechService {
         for dev in devices.values where dev.ready && dev.status.hasHaptics {
             if let kind, dev.kind != kind { continue }
             if let caps = dev.status.hapticCapabilities, !caps.supports(waveform) {
-                log("\(dev.name): haptic pattern \(waveform) is not in its list, so it was skipped")
+                if dev.skippedWaveforms.insert(waveform).inserted {
+                    log("\(dev.name): haptic pattern \(waveform) is not in its list, so it was skipped (said once)")
+                }
                 continue
             }
             Task {

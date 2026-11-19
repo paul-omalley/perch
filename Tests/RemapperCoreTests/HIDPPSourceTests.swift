@@ -189,4 +189,16 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
         #expect(!text.contains("where c.divertable") && !text.contains("?.divertable == true"), "applyDiverts reads divertable directly")
         #expect(text.components(separatedBy: "LogitechControls.mayTakeOver").count - 1 >= 3, "applyDiverts must ask mayTakeOver in its three selections")
     }
+
+    @Test func releaseHeldInterruptsBeforeReleasing() throws {
+        // A device that drops mid-press must not run what the press was choosing (an Actions Ring slot): releaseHeld says
+        // the control was interrupted before it reports the release, so the engine can cancel first.
+        let service = try logitechSource("LogitechService.swift")
+        let start = try #require(service.range(of: "private func releaseHeld("))
+        let end = try #require(service.range(of: "// MARK: Discovery", range: start.upperBound..<service.endIndex))
+        let body = service[start.upperBound..<end.lowerBound]
+        let interrupt = try #require(body.range(of: "onControlInterrupted?("), "releaseHeld does not call onControlInterrupted")
+        let release = try #require(body.range(of: "onControl?(kind, cid, false)"), "releaseHeld no longer releases with onControl?(kind, cid, false)")
+        #expect(interrupt.lowerBound < release.lowerBound, "releaseHeld releases a control before it says it was interrupted")
+    }
 }

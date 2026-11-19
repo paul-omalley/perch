@@ -214,6 +214,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.refreshDetected()
         }
         engine.onHaptic = { [weak self] waveform in self?.logitech.playHapticAction(waveform) }
+        // The Actions Ring ticks on the device whose button opened it, and only one that has haptics (playHaptic checks its list).
+        engine.onRingTick = { [weak self] kind, waveform in self?.logitech.playHaptic(waveform, on: kind) }
+        engine.deviceHasHaptics = { [weak self] kind in
+            guard let self, let kind else { return false }
+            return self.logitech.statuses.contains { $0.kind == kind && $0.hasHaptics }
+        }
+        logitech.onControlInterrupted = { [weak self] _, cid in self?.engine.controlInterrupted(Trigger(.control, cid)) }
         logitech.settingsFor = { [weak self] kind in self?.config.deviceSettings(for: kind) ?? DeviceSettings() }
         logitech.onStatusChanged = { [weak self] statuses in self?.store.logitechStatuses = statuses }
         logitech.wanted = { [weak self] kind in self?.controlsToTakeOver(for: kind) ?? [:] }

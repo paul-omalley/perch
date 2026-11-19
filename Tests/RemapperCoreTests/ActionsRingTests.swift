@@ -350,4 +350,84 @@ import Testing
             #expect(!ActionsRingSpec.allowedInSlot(ring))
         }
     }
+
+    // MARK: The engine's hold (who owns the open ring) and how a slot runs
+
+    private let ringButton = Trigger(.control, 0x1A0)
+    private let otherButton = Trigger(.control, 0x53)
+
+    @Test func aSecondPressWhileOpenIsIgnored() {
+        var hold = ActionsRingHold()
+        let first = hold.open(session(), owner: ringButton, device: .mxMaster4)
+        let second = hold.open(session(spec: ActionsRingSpec(slots: [ActionSpec(.none)])), owner: otherButton, device: nil)
+        #expect(first && !second)
+        #expect(hold.owner == ringButton && hold.device == .mxMaster4)
+        #expect(hold.session?.spec == .optionsPlusDefaults, "the second press replaced the open ring")
+        // The second button's release does not close or run the first one's ring.
+        let otherRelease = hold.release(owner: otherButton)
+        #expect(otherRelease == nil)
+        #expect(hold.isOpen)
+    }
+
+    @Test func releaseRunsTheHighlightedSlotAndCloses() {
+        var hold = ActionsRingHold()
+        let s = session()
+        _ = hold.open(s, owner: ringButton, device: nil)
+        _ = hold.move(to: point(s, degrees: 0), at: 1)
+        let outcome = hold.release(owner: ringButton)
+        #expect(outcome == .run(slot: 0, action: ActionsRingSpec.optionsPlusDefaults.slots[0]))
+        #expect(!hold.isOpen)
+        let again = hold.release(owner: ringButton)
+        #expect(again == nil, "a ring runs once")
+    }
+
+    @Test func interruptingTheOwnerCancelsTheRelease() {
+        // The device dropped mid-hold: releaseHeld interrupts, then releases. Nothing may run.
+        var hold = ActionsRingHold()
+        let s = session()
+        _ = hold.open(s, owner: ringButton, device: .mxMaster4)
+        _ = hold.move(to: point(s, degrees: 0), at: 1)
+        let byOther = hold.interrupt(owner: otherButton)
+        #expect(!byOther, "another control's interruption touched the ring")
+        #expect(hold.session?.highlighted == 0)
+        let byOwner = hold.interrupt(owner: ringButton)
+        #expect(byOwner)
+        let after = hold.move(to: point(s, degrees: 90), at: 2)
+        #expect(after.isEmpty)
+        let outcome = hold.release(owner: ringButton)
+        #expect(outcome == .cancelled)
+        #expect(!hold.isOpen)
+    }
+
+    @Test func movesOnlyCountWhileOpen() {
+        var hold = ActionsRingHold()
+        let closedMove = hold.move(to: CGPoint(x: 700, y: 600), at: 1)
+        #expect(closedMove.isEmpty)
+        let s = session()
+        _ = hold.open(s, owner: ringButton, device: nil)
+        let openMove = hold.move(to: point(s, degrees: 90), at: 1)
+        #expect(openMove == [.highlight(2), .tick(waveform: ActionsRingHaptics.hoverWaveform)])
+        let closed = hold.close()
+        let closedAgain = hold.close()
+        #expect(closed && !closedAgain, "closing twice says it was already closed")
+        let lateMove = hold.move(to: point(s, degrees: 180), at: 2)
+        #expect(lateMove.isEmpty)
+    }
+
+    @Test func aSlotRunsOnceAndNeverStartsAHold() {
+        // Hold-style kinds would begin a hold that nothing ends, so a slot runs them as one toggle.
+        for kind in [ActionSpec.Kind.effects, .pointerSpeed, .scrollMode] {
+            for mode in [ActivationMode.hold, .toggle, nil] {
+                #expect(ActionsRingSpec.oneShot(ActionSpec(kind, mode: mode))?.mode == .toggle, "\(kind) \(String(describing: mode))")
+            }
+        }
+        // An empty slot, and anything a slot may not hold, does nothing.
+        for kind in [ActionSpec.Kind.none, .passthrough, .gesture, .press, .ring] {
+            #expect(ActionsRingSpec.oneShot(ActionSpec(kind)) == nil, "\(kind)")
+        }
+        // The rest run as they are.
+        let paste = ActionSpec(.shortcut, keyCode: 9, modifiers: ["cmd"])
+        #expect(ActionsRingSpec.oneShot(paste) == paste)
+        #expect(ActionsRingSpec.oneShot(ActionSpec(.macro))?.kind == .macro)
+    }
 }

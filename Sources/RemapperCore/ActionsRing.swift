@@ -49,6 +49,16 @@ public struct ActionsRingSpec: Codable, Equatable, Sendable {
             return true
         }
     }
+
+    /// The action a slot runs, as one instant press and release, or nil when the slot does nothing (empty, or a kind a
+    /// slot may not hold). Effects, slow pointer and scroll mode would otherwise begin a hold that nothing ever ends, so
+    /// they run as a toggle: one slot turns them on, running it again turns them off.
+    public static func oneShot(_ action: ActionSpec) -> ActionSpec? {
+        guard action.kind != .none, allowedInSlot(action.kind) else { return nil }
+        var a = action
+        if [.effects, .pointerSpeed, .scrollMode].contains(a.kind) { a.mode = .toggle }
+        return a
+    }
 }
 
 /// Where the bubbles sit and which one a pointer offset is on.
@@ -185,5 +195,56 @@ public struct ActionsRingSession {
             return .cancelled
         }
         return .run(slot: slot, action: spec.slots[slot])
+    }
+}
+
+/// The open ring as the engine holds it: which control opened it and on which device, so a second press, or another
+/// control's release or interruption, leaves it alone.
+public struct ActionsRingHold {
+    public private(set) var session: ActionsRingSession?
+    public private(set) var owner: Trigger?
+    /// The device whose button opened the ring: its hover ticks play there.
+    public private(set) var device: DeviceKind?
+
+    public init() {}
+
+    public var isOpen: Bool { session != nil }
+
+    /// Opens the ring for `owner`. While one is open this does nothing and says false.
+    public mutating func open(_ session: ActionsRingSession, owner: Trigger, device: DeviceKind?) -> Bool {
+        guard self.session == nil else { return false }
+        self.session = session
+        self.owner = owner
+        self.device = device
+        return true
+    }
+
+    /// The pointer moved: what the open ring says about it (nothing when none is open).
+    public mutating func move(to point: CGPoint, at time: TimeInterval) -> [ActionsRingEvent] {
+        session?.move(to: point, at: time) ?? []
+    }
+
+    /// The owner's press was cut short (its device went away): the release that follows cancels. False for any other control.
+    public mutating func interrupt(owner: Trigger) -> Bool {
+        guard session != nil, self.owner == owner else { return false }
+        session?.interrupt()
+        return true
+    }
+
+    /// The owner came up: the ring closes and says what to run. Nil, and nothing changes, for any other control or none open.
+    public mutating func release(owner: Trigger) -> ActionsRingOutcome? {
+        guard var s = session, self.owner == owner else { return nil }
+        let outcome = s.release()
+        _ = close()
+        return outcome
+    }
+
+    /// Closes the ring without running anything. False when none was open.
+    public mutating func close() -> Bool {
+        guard session != nil else { return false }
+        session = nil
+        owner = nil
+        device = nil
+        return true
     }
 }
