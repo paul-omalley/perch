@@ -274,7 +274,7 @@ public enum SnapshotDiff {
         "dpi": "Resolution (DPI)", "wheelMode": "Wheel mode", "smartShift": "SmartShift", "smartShiftThreshold": "SmartShift threshold",
         "scrollForce": "Scroll force",
         "invertScroll": "Invert scroll", "invertThumbWheel": "Invert thumb wheel", "hapticsEnabled": "Haptics", "hapticLevel": "Haptic strength",
-        "hapticPowerSave": "Haptics battery saving",
+        "hapticPowerSave": "Haptics battery saving", "panelPress": "Panel press",
         "reportRate": "Report rate", "liftOffDistance": "Lift-off distance", "triggerActuation": "Click actuation", "triggerRapid": "Rapid trigger",
         "triggerHaptics": "Click haptics", "runOnMouse": "Run on the mouse", "reverseVerticalScroll": "Reverse vertical scroll",
         "reverseHorizontalScroll": "Reverse horizontal scroll", "cpiStages": "Resolution stages", "scrollDirection": "Scroll direction",

@@ -762,8 +762,23 @@ final class LogitechService {
                 log("\(dev.name): haptics \(caps.powerSaveSupported ? "can" : "cannot") save battery, \(caps.levelsFormat == .allLevels ? "any level" : "set levels"), default \(caps.defaultLevel), patterns \(mask)")
             }
         }
+        if st.forceButton == nil, let r0 = await call(dev, 0x19C0, 0), let count = HIDPP.payload(r0).first, count >= 1,      // the haptic panel's force range: read once per device
+           let r1 = await call(dev, 0x19C0, 1, [0]), let caps = HIDPPForceButtonCapabilities(payload: HIDPP.payload(r1)) {
+            st.forceButton = caps
+            log("\(dev.name): panel press \(caps.minForce) to \(caps.maxForce), default \(caps.defaultForce), force \(caps.canChangeForce ? "can" : "cannot") be changed")
+        }
+        if let caps = st.forceButton, let config = await readPanelForce(dev) {
+            st.panelForce = config.force
+            st.panelPress = PanelPressLevel(force: config.force, caps: caps)
+        }
         await readGamingStatus(dev, &st)
         dev.status = st
+    }
+
+    /// The haptic panel's force as the mouse reports it now (0x19C0 fn2, button 0). A getter only.
+    private func readPanelForce(_ dev: Dev) async -> HIDPPForceButtonConfig? {
+        guard let r = await call(dev, 0x19C0, 2, [0]) else { return nil }
+        return HIDPPForceButtonConfig(payload: HIDPP.payload(r))
     }
 
     /// "100 to 1000 by 50, 1000 to 44000 by 100": the steps between a list of values, for the log.
@@ -904,6 +919,24 @@ final class LogitechService {
                 dev.status.hapticPowerSave = h.powerSave
                 dev.status.hapticLevel = h.level
                 log("\(dev.name): haptics \(enabled ? "on" : "off") level \(level)\(canSavePower ? ", battery saving \(powerSave ? "on" : "off")" : ""), reads back \(h.enabled ? "on" : "off") / \(h.level)\(h.powerSave ? " (battery saving)" : "")")
+            }
+        }
+        // Panel press: written only to a mouse that has said its force can change, and only when the chosen level is not where the
+        // panel already is (read now, not as last read). Nothing is written on a read, and the force is read back to show what stuck.
+        if let want = s.panelPress, let caps = dev.status.forceButton, PanelPress.mayWrite(dev.status.forceButton) {
+            if let current = await readPanelForce(dev) {
+                let currentLevel = PanelPressLevel(force: current.force, caps: caps)
+                if want != currentLevel {
+                    let force = want.force(caps)
+                    _ = await call(dev, 0x19C0, 3, PanelPress.writeParams(button: caps.button, force: force))
+                    if let back = await readPanelForce(dev) {
+                        dev.status.panelForce = back.force
+                        dev.status.panelPress = PanelPressLevel(force: back.force, caps: caps)
+                        log("\(dev.name): panel press set to \(want.title) (\(force)), reads back \(back.force)\(dev.status.panelPress.map { " (\($0.title))" } ?? "")")
+                    }
+                }
+            } else {
+                log("\(dev.name): could not read the panel press, so it was left as it is")
             }
         }
     }

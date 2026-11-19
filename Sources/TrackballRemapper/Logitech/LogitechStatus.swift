@@ -64,6 +64,11 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
     var hapticLevel: Int?
     /// What the mouse says its haptics can do (battery saving, level format, the patterns it can play), read once with the device.
     var hapticCapabilities: HIDPPHapticCapabilities?
+    /// The haptic panel's force range and whether it can be changed (0x19C0 fn1, button 0), read once per device.
+    var forceButton: HIDPPForceButtonCapabilities?
+    /// The panel's force as the mouse reports it, and the named level it is exactly at (nil when between levels).
+    var panelPress: PanelPressLevel?
+    var panelForce: Int?
 }
 
 enum SettingsText {

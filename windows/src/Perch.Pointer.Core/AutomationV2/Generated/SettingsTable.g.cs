@@ -4208,6 +4208,38 @@ public static class SettingsTableData
  },
  {
   "default": null,
+  "description": "MX Master 4: how firmly the haptic panel must be pressed to click: light, medium (the default), hard or firm. Mice without a force-sensing panel ignore it. Empty leaves the panel as it is.",
+  "effects": [
+   "hardware-write"
+  ],
+  "enum": [
+   {
+    "value": "light"
+   },
+   {
+    "value": "medium"
+   },
+   {
+    "value": "hard"
+   },
+   {
+    "value": "firm"
+   }
+  ],
+  "key": "device.panelPress",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "guarded",
+  "title": "Panel press",
+  "type": "enum"
+ },
+ {
+  "default": null,
   "description": "Gaming mice: the report rate as Logitech's extended index (0 is 125 Hz, 1 is 250, 2 is 500, 3 is 1000, 4 is 2000, 5 is 4000, 6 is 8000).",
   "effects": [
    "hardware-write"
