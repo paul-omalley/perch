@@ -150,4 +150,61 @@ struct GestureTests {
         let spec = try JSONDecoder().decode(ActionSpec.self, from: Data(json.utf8))
         #expect(spec.gesture?.action(for: .up)?.systemAction == "missionControl")
     }
+
+    // MARK: Mouse style
+
+    @Test("A saved gesture with no style decodes as a ball gesture and keeps its settings")
+    func oldGestureRowDecodesAsBall() throws {
+        let json = #"{"kind":"gesture","gesture":{"threshold":140,"freezePointer":false,"showFeedback":true,"actions":{"up":{"kind":"system","systemAction":"missionControl"}}}}"#
+        let spec = try JSONDecoder().decode(ActionSpec.self, from: Data(json.utf8))
+        #expect(spec.gesture?.style == .ball)
+        #expect(spec.gesture?.threshold == 140)
+        #expect(spec.gesture?.freezePointer == false)
+        #expect(spec.gesture?.showFeedback == true)
+        #expect(spec.gesture?.action(for: .up)?.systemAction == "missionControl")
+    }
+
+    @Test("A ball gesture encodes with no style key, so older builds read it unchanged")
+    func ballRowEncodesWithoutStyle() throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(spec())
+        let text = String(decoding: data, as: UTF8.self)
+        #expect(!text.contains("\"style\""))
+        // An explicit ball is the same as the default.
+        var explicit = spec()
+        explicit.style = .ball
+        #expect(try encoder.encode(explicit) == data)
+    }
+
+    @Test("A mouse gesture keeps its style through a round trip")
+    func mouseRowRoundTrips() throws {
+        let mouse = GestureSpec.mouseDefaults(preset: .media)
+        let data = try JSONEncoder().encode(mouse)
+        #expect(String(decoding: data, as: UTF8.self).contains("\"style\":\"mouse\""))
+        let back = try JSONDecoder().decode(GestureSpec.self, from: data)
+        #expect(back == mouse)
+        #expect(back.style == .mouse)
+        // And inside a whole config file.
+        let c = AppConfig(bindings: [ButtonBinding(Trigger(.hidBit, 3), ActionSpec(.gesture, gesture: mouse))])
+        let decoded = try ConfigStore.decode(ConfigStore.encode(c))
+        #expect(decoded.bindings.first?.action.gesture?.style == .mouse)
+    }
+
+    @Test("Mouse defaults: 120 counts, pointer held still, no trail, the preset's actions")
+    func mouseDefaults() {
+        let m = GestureSpec.mouseDefaults()
+        #expect(m.style == .mouse)
+        #expect(m.threshold == 120)
+        #expect(m.freezePointer)
+        #expect(!m.showFeedback)
+        #expect(m.actions == GesturePreset.windowNavigation.actions)
+        #expect(GestureSpec.mouseDefaults(preset: .custom).actions.isEmpty)
+    }
+
+    @Test("A trackball behaves like a ball, anything else like a mouse")
+    func naturalStyleFollowsTrackball() {
+        #expect(GestureStyle.natural(isTrackball: true) == .ball)
+        #expect(GestureStyle.natural(isTrackball: false) == .mouse)
+    }
 }

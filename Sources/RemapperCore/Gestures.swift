@@ -16,6 +16,16 @@ public enum GestureDirection: String, Codable, CaseIterable, Sendable {
     }
 }
 
+/// How a gesture reads the movement. `ball` is the trackball's gesture and is exactly what Perch has always done: judge the
+/// whole swipe, optionally previewed with a trail. `mouse` is the mouse's: continuous, so a swipe fires the moment it is long
+/// enough and keeps firing while the movement goes on, tolerant of the small shift that pressing a button causes.
+public enum GestureStyle: String, Codable, CaseIterable, Sendable {
+    case ball, mouse
+
+    /// The style that suits a device: a trackball swipes like a ball, anything else like a mouse.
+    public static func natural(isTrackball: Bool) -> GestureStyle { isTrackball ? .ball : .mouse }
+}
+
 /// What a gesture button does: hold it, swipe the ball in one of four directions.
 ///
 /// This is Logi's gesture button: four directions plus a plain press. With the trail off the
@@ -33,13 +43,26 @@ public struct GestureSpec: Codable, Equatable, Sendable {
     public var showFeedback: Bool
     /// Actions by key: "tap" (released without a swipe) and "up", "down", "left", "right".
     public var actions: [String: ActionSpec]
+    /// How the movement is read. A file with no `style` is a ball gesture, and a ball gesture is written without one, so rows
+    /// that have not changed stay byte-for-byte what older builds wrote and read.
+    public var style: GestureStyle
 
     public init(threshold: Double = 100, freezePointer: Bool = true, showFeedback: Bool = true,
-                actions: [String: ActionSpec] = [:]) {
+                actions: [String: ActionSpec] = [:], style: GestureStyle = .ball) {
         self.threshold = threshold
         self.freezePointer = freezePointer
         self.showFeedback = showFeedback
         self.actions = actions
+        self.style = style
+    }
+
+    /// A mouse gesture as Logi Options+ sets one up: 120 counts, the pointer held still, no trail, and a preset's actions.
+    public static func mouseDefaults(preset: GesturePreset = .windowNavigation) -> GestureSpec {
+        GestureSpec(threshold: 120, freezePointer: true, showFeedback: false, actions: preset.actions, style: .mouse)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case threshold, freezePointer, showFeedback, actions, style
     }
 
     public init(from decoder: Decoder) throws {
@@ -48,7 +71,18 @@ public struct GestureSpec: Codable, Equatable, Sendable {
         freezePointer = try c.decodeIfPresent(Bool.self, forKey: .freezePointer) ?? true
         showFeedback = try c.decodeIfPresent(Bool.self, forKey: .showFeedback) ?? true
         actions = try c.decodeIfPresent([String: ActionSpec].self, forKey: .actions) ?? [:]
+        style = try c.decodeIfPresent(GestureStyle.self, forKey: .style) ?? .ball
         // Older files may carry a "sequences" list (multi-stroke patterns, since removed); it is ignored.
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(threshold, forKey: .threshold)
+        try c.encode(freezePointer, forKey: .freezePointer)
+        try c.encode(showFeedback, forKey: .showFeedback)
+        try c.encode(actions, forKey: .actions)
+        // Only a mouse gesture says so: a ball gesture is written as it always was.
+        if style == .mouse { try c.encode(style, forKey: .style) }
     }
 
     public func action(for direction: GestureDirection) -> ActionSpec? { actions[direction.rawValue] }
