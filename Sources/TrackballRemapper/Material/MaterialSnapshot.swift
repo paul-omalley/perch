@@ -225,7 +225,7 @@ enum MaterialSnapshot {
     /// The screens `--material-snapshot-shell` draws: the real shell (`SettingsShell`) with demo data, at each width.
     enum ShellScreen: String, CaseIterable {
         case home, presenting = "hub-presenting", keepAwake = "keep-awake", keepAwakeScrolled = "keep-awake-scrolled", buttons, buttonsSheet = "buttons-sidesheet",
-             buttonsPaneHidden = "buttons-pane-hidden", search, gallery,
+             buttonsPaneHidden = "buttons-pane-hidden", mx4Buttons = "mx4-buttons", search, gallery,
              // Home with the demo data (`HomeDemo.pictures`): many devices, tiles lit, two attention cards; paused; and no quick actions chosen.
              homeDemo = "home-demo", homePaused = "home-paused", homeEmpty = "home-empty",
              // Task 13 (device pages): Home and Your devices with a new mouse found (the tonal new-device card), a device's Settings page (the MX Master 3S
@@ -438,6 +438,13 @@ enum MaterialSnapshot {
             nav.selected = store.layout.controls.dropFirst(3).first?.trigger ?? nav.selected
             nav.detailOpen = screen == .buttonsSheet
             nav.paneHidden = screen == .buttonsPaneHidden
+        case .mx4Buttons:
+            // The MX Master 4's buttons page, with the haptic panel (pin 6) selected: for checking the pins sit on their controls.
+            nav.openHub(.devices)
+            nav.open(.mxMaster4)
+            nav.page = .buttons
+            store.scope = BindingScope(device: .mxMaster4)
+            nav.selected = Trigger(.control, LogitechControls.hapticPanel)
         case .search:
             nav.openHub(.shared)
             SearchPaletteHost.pictureQuery = "zoom"

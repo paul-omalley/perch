@@ -59,7 +59,7 @@ if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-gallery"), 
 
 // --material-snapshot-shell <folder> [screen ...]: draw the real settings shell (rail, expanded rail or drawer; top app bar; supporting pane or side sheet;
 // the Command-K search view) with demo data at widths 640, 900, 1280 and 1700, light and dark (and Increase Contrast at 640 and 1280), into PNGs in <folder>,
-// then exit. The screens are home, hub-presenting, keep-awake, keep-awake-scrolled, buttons, buttons-sidesheet, buttons-pane-hidden, search and gallery.
+// then exit. The screens are home, hub-presenting, keep-awake, keep-awake-scrolled, buttons, buttons-sidesheet, buttons-pane-hidden, mx4-buttons, search and gallery.
 // The same safety rules as --material-snapshot (see MaterialSnapshot): no engine, no config file, no log, no window on screen.
 if let i = CommandLine.arguments.firstIndex(of: "--material-snapshot-shell"), i + 1 < CommandLine.arguments.count {
     let local = URL(fileURLWithPath: FileManager.default.currentDirectoryPath).appendingPathComponent("Resources/Fonts/RobotoFlex-VariableFont.ttf")

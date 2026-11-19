@@ -661,3 +661,58 @@ struct MX4IdentityTests {
         #expect(DeviceKind.from(logitechModelID: try #require(ble.primaryModelID)) == .mxMaster4)
     }
 }
+
+@Suite("MX Master 4 controls and pins")
+struct MX4PinTests {
+    @Test func mx4PinsCoverTheEightControls() {
+        let pins = LogitechPins.mxMaster4
+        #expect(pins.map(\.cid) == [0x52, 0xC4, 0x56, 0x53, 0xC3, 0x1A0, 0xF001, 0xF002])
+        #expect(pins.map(\.label) == ["1", "2", "3", "4", "5", "6", "7", "8"])
+        #expect(Set(pins.map(\.cid)).count == pins.count && Set(pins.map(\.label)).count == pins.count)
+        #expect(pins.map(\.name).first == "Middle button (wheel click)")
+        #expect(pins.first { $0.cid == 0xC4 }?.name == "Top button (SmartShift)")
+        #expect(pins.first { $0.cid == 0x1A0 }?.name == "Haptic Sense Panel")
+    }
+
+    @Test func panelIsPinned() throws {
+        let panel = try #require(LogitechPins.mxMaster4.first { $0.cid == LogitechControls.hapticPanel })
+        #expect(panel.x == 30.4 && panel.y == 48.9)
+        #expect(panel.calloutX == nil && panel.calloutY == nil)
+    }
+
+    @Test func leftRightAndVirtualAreNotPinned() {
+        let cids = Set(LogitechPins.mxMaster4.map(\.cid))
+        for cid in [LogitechControls.leftClick, LogitechControls.rightClick, LogitechControls.virtualGesture] {
+            #expect(!cids.contains(cid), "0x\(String(cid, radix: 16)) must not have a pin")
+        }
+    }
+
+    @Test func pinsInsideTheImage() {
+        for p in LogitechPins.mxMaster4 {
+            for v in [p.x, p.y, p.calloutX, p.calloutY].compactMap({ $0 }) { #expect((0...100).contains(v), "\(p.name): \(v)") }
+            #expect((p.calloutX == nil) == (p.calloutY == nil))
+        }
+    }
+
+    @Test func thumbWheelPinsAreCalledOut() {
+        let thumbs = LogitechPins.mxMaster4.filter { $0.cid == LogitechControls.thumbLeft || $0.cid == LogitechControls.thumbRight }
+        #expect(thumbs.count == 2 && thumbs.allSatisfy { $0.calloutX != nil && $0.x == 56.5 && $0.y == 56.4 })
+    }
+
+    @Test func virtualGestureIsD7() {
+        #expect(LogitechControls.virtualGesture == 0xD7)
+        #expect(LogitechControls.hapticPanel == 0x1A0)
+    }
+
+    /// 0xD7 is divertable (flags 0x20) and virtual (flags 0x80) with forced raw movement: taking it over would feed
+    /// Perch a stream of movement nobody asked for, so it is never taken over, bound or not. The haptic panel is
+    /// divertable and not virtual, so it is an ordinary bindable control.
+    @Test func theVirtualGestureControlIsNeverTakenOver() throws {
+        let keys = try (0..<9).map { i in try #require(HIDPPKeyInfo(payload: try MX4Dump.payload(0x1B04, fn: 1, params: [UInt8(i)]))) }
+        let d7 = try #require(keys.first { $0.cid == 0xD7 })
+        #expect(d7.divertable && d7.isVirtual)
+        #expect(!LogitechControls.mayTakeOver(d7))
+        for k in keys where k.cid != 0xD7 { #expect(LogitechControls.mayTakeOver(k) == k.divertable, "0x\(String(k.cid, radix: 16))") }
+        #expect(LogitechControls.mayTakeOver(try #require(keys.first { $0.cid == 0x1A0 })))
+    }
+}

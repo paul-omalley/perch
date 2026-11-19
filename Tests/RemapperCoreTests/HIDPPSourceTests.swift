@@ -146,3 +146,14 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
         #expect(HIDPPPolicy.reservedSoftwareIDs.contains(UInt8(id)))
     }
 }
+
+@Suite struct LogitechTakeOverSourceTests {
+    /// Every place the service picks a control to take over or to clear asks `mayTakeOver`, so 0xD7 can never slip through.
+    @Test func serviceAsksTheTakeOverRuleEverywhere() throws {
+        let service = try logitechSource("LogitechService.swift")
+        let body = try #require(service.range(of: "private func applyDiverts"))
+        let text = String(service[body.lowerBound...].prefix(3600))
+        #expect(!text.contains("where c.divertable") && !text.contains("?.divertable == true"), "applyDiverts reads divertable directly")
+        #expect(text.components(separatedBy: "LogitechControls.mayTakeOver").count - 1 >= 3, "applyDiverts must ask mayTakeOver in its three selections")
+    }
+}

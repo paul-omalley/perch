@@ -108,6 +108,7 @@ struct DeviceLayout {
         switch device {
         case .huge: return .huge
         case .mxMaster3S: return .mxMaster3S
+        case .mxMaster4: return .mxMaster4
         case .spotlight1: return .spotlight1
         case .spotlight2: return .spotlight2
         case .proX2Superstrike: return .proX2Superstrike
@@ -181,6 +182,16 @@ extension DeviceLayout {
             .logi(LogitechControls.thumbLeft, "Thumb wheel: left", "6", x: 55, y: 50, pin: (x: 24, y: 47)),
             .logi(LogitechControls.thumbRight, "Thumb wheel: right", "7", x: 55, y: 53, pin: (x: 24, y: 54)),
         ])
+
+    /// Logitech MX Master 4 (Developer Edition picture). The haptic panel is a plain button until something is bound
+    /// to it. Left and right click and the virtual gesture control (0xD7) have no pin. Pins are LogitechPins.mxMaster4.
+    static let mxMaster4 = DeviceLayout(
+        name: "Logitech MX Master 4",
+        imageName: "MX-Master-4",
+        crop: CGRect(x: 0, y: 0, width: 1, height: 1),
+        controls: LogitechPins.mxMaster4.map { p in
+            .logi(p.cid, p.name, p.label, x: p.x, y: p.y, pin: p.calloutX.flatMap { cx in p.calloutY.map { (x: cx, y: $0) } })
+        })
 
     /// The original Logitech Spotlight (2018). Its next and back buttons are the long-press
     /// events: a short press still sends its ordinary key. Positions are from Logitech Options+.

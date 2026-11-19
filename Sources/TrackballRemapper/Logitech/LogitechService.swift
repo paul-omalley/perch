@@ -615,9 +615,9 @@ final class LogitechService {
         var wantedPlan: [Int: Bool] = [:]
         if let kind = dev.kind { wantedPlan = wanted(kind) }
         if divertEverything {
-            for c in dev.controls.values where c.divertable { target[c.cid] = (c.cid == LogitechControls.gestureButton) }
+            for c in dev.controls.values where LogitechControls.mayTakeOver(c) { target[c.cid] = (c.cid == LogitechControls.gestureButton) }
         } else if let kind = dev.kind {
-            for (cid, raw) in wanted(kind) where dev.controls[cid]?.divertable == true { target[cid] = raw }
+            for (cid, raw) in wanted(kind) where dev.controls[cid].map(LogitechControls.mayTakeOver) == true { target[cid] = raw }
         }
         // The thumb wheel is taken over only while a direction of it is bound.
         let wantsThumb = dev.status.hasThumbWheel
@@ -630,7 +630,7 @@ final class LogitechService {
         // settings on the device) is cleared unless it is wanted. Skipped while Options+ is
         // running, since it would only take them again.
         if !divertEverything, !Self.optionsPlusRunning() {
-            for c in dev.controls.values where c.divertable && target[c.cid] == nil && dev.applied[c.cid] == nil && !dev.cleared.contains(c.cid) {
+            for c in dev.controls.values where LogitechControls.mayTakeOver(c) && target[c.cid] == nil && dev.applied[c.cid] == nil && !dev.cleared.contains(c.cid) {
                 dev.cleared.insert(c.cid)
                 let state = await request(dev.link, dev.index, feature: rIdx, function: 2, params: [UInt8(c.cid >> 8), UInt8(c.cid & 0xFF)])
                 if (state?[6] ?? 0) & 0x01 != 0, await setReporting(dev, rIdx, c.cid, divert: false, raw: false) {
