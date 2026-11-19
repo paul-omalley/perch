@@ -78,6 +78,8 @@ final class LogitechService {
         var kind: DeviceKind?
         /// What the device says it is: 3 mouse, 5 trackball, 6 presenter and so on.
         var deviceType: UInt8?
+        /// The model ID the device reports (0x0003 fn0): the same over a receiver and over Bluetooth.
+        var modelID: Int?
         var features: [UInt16: UInt8] = [:]
         var controls: [Int: HIDPPKeyInfo] = [:]
         var down: Set<Int> = []
@@ -327,17 +329,15 @@ final class LogitechService {
         links.first { Unmanaged.passUnretained($0.device).toOpaque() == sender }
     }
 
-    /// Built-in models by name, or one Perch has registered.
-    private static func kind(forName name: String) -> DeviceKind? {
-        if let known = DeviceKind.from(logitechName: name) { return known }
-        let custom = DeviceKind.custom(logitechName: name)
-        return DeviceCatalog.shared.traits(for: custom) != nil ? custom : nil
+    /// Built-in models by model ID, then by name, or one Perch has registered.
+    private static func kind(modelID: Int?, name: String) -> DeviceKind? {
+        DeviceKind.resolveLogitech(modelID: modelID, name: name) { DeviceCatalog.shared.traits(for: $0) != nil }
     }
 
     /// The registry changed: devices already found take up (or lose) their registered identity.
     func refreshKinds() {
         for dev in devices.values where dev.ready {
-            let kind = Self.kind(forName: dev.name)
+            let kind = Self.kind(modelID: dev.modelID, name: dev.name)
             guard kind != dev.kind else { continue }
             dev.kind = kind
             dev.status.kind = kind
@@ -579,7 +579,10 @@ final class LogitechService {
         devices[key] = dev
         dev.name = String(decoding: name.prefix(Int(count)), as: UTF8.self)
         dev.deviceType = await request(link, index, feature: nameIdx, function: 2)?[4]
-        dev.kind = Self.kind(forName: dev.name)
+        // The model ID (0x0003 fn0) names the mouse the same way over a receiver and over Bluetooth. A device without the
+        // feature, or one that does not answer, is known by its name alone.
+        if let r = await call(dev, 0x0003, 0), let info = HIDPPModelInfo(payload: HIDPP.payload(r)) { dev.modelID = info.primaryModelID }
+        dev.kind = Self.kind(modelID: dev.modelID, name: dev.name)
 
         _ = await featureIndex(dev, 0x1D4B)
         if let rIdx = await featureIndex(dev, 0x1B04),
@@ -593,8 +596,10 @@ final class LogitechService {
         dev.ready = true
         dev.status.name = dev.name
         dev.status.kind = dev.kind
+        dev.status.modelID = dev.modelID
         dev.status.id = key
-        log("\(dev.name) found on \(link.connectionName), slot \(index) (\(dev.kind?.title ?? "not a supported model"), \(dev.controls.count) controls)")
+        let modelText = dev.modelID.map { String(format: "model 0x%04X", $0) } ?? "no model ID"
+        log("\(dev.name) found on \(link.connectionName), slot \(index) (\(dev.kind?.title ?? "not a supported model"), \(modelText), \(dev.controls.count) controls)")
         publishConnections()
         await readStatus(dev)           // first, so the takeover knows what the device has
         await applyDiverts(dev)

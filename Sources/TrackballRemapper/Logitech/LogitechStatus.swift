@@ -6,6 +6,8 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
     var id: String
     var kind: DeviceKind?
     var name: String
+    /// The model ID the device reports over HID++ (0x0003), when it answered.
+    var modelID: Int?
     var connection: String
     var batteryPercent: Int?
     var charging = false

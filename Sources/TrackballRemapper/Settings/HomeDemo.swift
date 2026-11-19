@@ -60,10 +60,11 @@ enum HomeDemo {
         let ergo = mouse("MX Ergo S", 0x046D, 0xB01D, trackball: true)
         _ = mouse("Razer Basilisk V3", 0x1532, 0x0099)       // away
 
-        store.connectedDevices = [.istPro, .mxMaster3S, .spotlight2, .proX2Superstrike, alice, q1, velvet, orbit, ergo]
+        store.connectedDevices = [.istPro, .mxMaster3S, .mxMaster4, .spotlight2, .proX2Superstrike, alice, q1, velvet, orbit, ergo]
         store.registryRevision += 1
         store.logitechStatuses = [
             LogitechDeviceStatus(id: "a", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82),
+            LogitechDeviceStatus(id: "e", kind: .mxMaster4, name: "MX Master 4", modelID: 0xB042, connection: "Connected over Bluetooth", batteryPercent: 60),
             LogitechDeviceStatus(id: "b", kind: .proX2Superstrike, name: "G PRO X2 Superstrike", connection: "Connected over Lightspeed", batteryPercent: 14),
             LogitechDeviceStatus(id: "c", kind: .spotlight2, name: "Spotlight 2", connection: "Connected", batteryPercent: 57, charging: true),
             LogitechDeviceStatus(id: "d", kind: ergo, name: "MX Ergo S", connection: "Connected over Bolt", batteryPercent: 63),

@@ -16,6 +16,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     public static let istPro = DeviceKind("istPro")
     public static let huge = DeviceKind("huge")
     public static let mxMaster3S = DeviceKind("mxMaster3S")
+    public static let mxMaster4 = DeviceKind("mxMaster4")
     public static let spotlight1 = DeviceKind("spotlight1")
     public static let spotlight2 = DeviceKind("spotlight2")
     public static let proX2Superstrike = DeviceKind("proX2Superstrike")
@@ -24,7 +25,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     public static let trackpad = DeviceKind("trackpad")
 
     /// The mice Perch has built-in support for, in the order they are listed.
-    public static let builtIn: [DeviceKind] = [.istPro, .huge, .mxMaster3S, .spotlight1, .spotlight2, .proX2Superstrike]
+    public static let builtIn: [DeviceKind] = [.istPro, .huge, .mxMaster3S, .mxMaster4, .spotlight1, .spotlight2, .proX2Superstrike]
 
     /// Every mouse Perch can show: the built-in ones, then any it has registered.
     public static var allCases: [DeviceKind] { builtIn + DeviceCatalog.shared.registeredKinds }
@@ -63,6 +64,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
         case .istPro: return "IST Pro"
         case .huge: return "HUGE"
         case .mxMaster3S: return "MX Master 3S"
+        case .mxMaster4: return "MX Master 4"
         case .spotlight1: return "Spotlight"
         case .spotlight2: return "Spotlight 2"
         case .proX2Superstrike: return "G PRO X2 Superstrike"
@@ -97,7 +99,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     }
 
     /// Whether the mouse can reverse its own wheel, so Perch does not have to.
-    public var reversesWheelInHardware: Bool { self == .mxMaster3S }
+    public var reversesWheelInHardware: Bool { self == .mxMaster3S || self == .mxMaster4 }
 
     /// A trackball: the ball can scroll, and Perch has a scroll mode for it.
     public var isTrackball: Bool {
@@ -109,6 +111,7 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
     /// A Logitech device by the name it reports over HID++.
     public static func from(logitechName name: String) -> DeviceKind? {
         let n = name.lowercased()
+        if n.contains("mx master 4") { return .mxMaster4 }
         if n.contains("mx master 3s") { return .mxMaster3S }
         if n.contains("superstrike") { return .proX2Superstrike }
         if n.contains("spotlight 2") { return .spotlight2 }
@@ -118,6 +121,25 @@ public struct DeviceKind: RawRepresentable, Hashable, Codable, Sendable {
 
     /// The IST Pro reaches the Mac through the Bridge G1000 dongle (or directly); the HUGE
     /// has its own receiver or cable.
+    /// A Logitech device by the model ID it reports (0x0003 function 0). The same over a receiver and over Bluetooth,
+    /// so it is the better key; a receiver's own product ID (0xC548 and so on) never names a mouse.
+    public static func from(logitechModelID id: Int) -> DeviceKind? {
+        switch id {
+        case 0xB042, 0xB048: return .mxMaster4
+        case 0xB034: return .mxMaster3S
+        default: return nil
+        }
+    }
+
+    /// Which kind a Logitech device is: its model ID first, then a built-in model by name, then one registered under the
+    /// name it reports. A built-in model is never shadowed by a registered one.
+    public static func resolveLogitech(modelID: Int?, name: String, isRegistered: (DeviceKind) -> Bool) -> DeviceKind? {
+        if let modelID, let known = from(logitechModelID: modelID) { return known }
+        if let known = from(logitechName: name) { return known }
+        let custom = custom(logitechName: name)
+        return isRegistered(custom) ? custom : nil
+    }
+
     public static func from(productID: Int) -> DeviceKind? {
         switch productID {
         case 0x01A9, 0x018A: return .istPro

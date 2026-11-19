@@ -218,7 +218,8 @@ struct DeviceIdentityTests {
     @Test func builtInMiceKeepTheirOldNamesAndRawValues() {
         #expect(DeviceKind.istPro.rawValue == "istPro")
         #expect(DeviceKind.proX2Superstrike.rawValue == "proX2Superstrike")
-        #expect(DeviceKind.builtIn.count == 6)
+        #expect(DeviceKind.builtIn.count == 7)
+        #expect(DeviceKind.builtIn.firstIndex(of: .mxMaster4) == DeviceKind.builtIn.firstIndex(of: .mxMaster3S).map { $0 + 1 })
         #expect(DeviceKind.builtIn.allSatisfy { $0.isBuiltIn })
     }
 
@@ -594,5 +595,69 @@ struct KeyboardMacroTests {
         var r = MacroRecorder()
         r.record(usage: 0xE1, isDown: true, at: 0)
         #expect(r.actions() == [.down(0xE1), .up(0xE1)])
+    }
+}
+
+
+@Suite("MX Master 4 identity")
+struct MX4IdentityTests {
+    @Test func mx4ByModelID() {
+        #expect(DeviceKind.from(logitechModelID: 0xB042) == .mxMaster4)
+        #expect(DeviceKind.from(logitechModelID: 0xB048) == .mxMaster4)
+        #expect(DeviceKind.from(logitechModelID: 0xB034) == .mxMaster3S)
+        #expect(DeviceKind.from(logitechModelID: 0xC548) == nil)
+    }
+
+    @Test func mx4ByName() {
+        #expect(DeviceKind.from(logitechName: "MX Master 4") == .mxMaster4)
+        #expect(DeviceKind.from(logitechName: "MX Master 4 for Business") == .mxMaster4)
+    }
+
+    @Test func threeSStaysThreeS() {
+        #expect(DeviceKind.from(logitechName: "MX Master 3S") == .mxMaster3S)
+        #expect(DeviceKind.from(logitechName: "MX Master 3S") != .mxMaster4)
+        // The model ID wins over the name.
+        #expect(DeviceKind.resolveLogitech(modelID: 0xB034, name: "MX Master 4", isRegistered: { _ in false }) == .mxMaster3S)
+        #expect(DeviceKind.resolveLogitech(modelID: 0xB042, name: "MX Master 3S", isRegistered: { _ in false }) == .mxMaster4)
+    }
+
+    @Test func builtInBeatsARegisteredOne() {
+        #expect(DeviceKind.resolveLogitech(modelID: nil, name: "MX Master 4", isRegistered: { _ in true }) == .mxMaster4)
+        #expect(DeviceKind.resolveLogitech(modelID: nil, name: "MX Master 4", isRegistered: { _ in true }) != DeviceKind("logi-mx-master-4"))
+    }
+
+    @Test func unknownStaysRegistered() {
+        let custom = DeviceKind("logi-mx-anywhere-3")
+        #expect(DeviceKind.resolveLogitech(modelID: nil, name: "MX Anywhere 3", isRegistered: { $0 == custom }) == custom)
+        #expect(DeviceKind.resolveLogitech(modelID: 0xC548, name: "MX Anywhere 3", isRegistered: { _ in false }) == nil)
+        // A model ID Perch does not know falls through to the name.
+        #expect(DeviceKind.resolveLogitech(modelID: 0xB0FF, name: "MX Master 4", isRegistered: { _ in false }) == .mxMaster4)
+    }
+
+    @Test func mx4Traits() {
+        let k = DeviceKind.mxMaster4
+        #expect(k.rawValue == "mxMaster4")
+        #expect(k.isBuiltIn && k.isLogitech && !k.isElecom)
+        #expect(!k.usesStandardButtons)
+        #expect(k.hasScrollWheel)
+        #expect(k.reversesWheelInHardware && DeviceKind.mxMaster3S.reversesWheelInHardware)
+        #expect(!DeviceKind.istPro.reversesWheelInHardware && !DeviceKind.spotlight2.reversesWheelInHardware)
+        #expect(k.title == "MX Master 4")
+        #expect(!k.isTrackball && !k.isKeyboard)
+        #expect(DeviceKind.allCases.contains(k))
+    }
+
+    @Test func receiverPIDNeverIdentifies() {
+        #expect(DeviceKind.from(logitechModelID: 0xC548) == nil)
+        #expect(DeviceKind.from(logitechModelID: 0xC52B) == nil)
+    }
+
+    @Test func modelIDIsTheSameOverBluetooth() throws {
+        var payload = try MX4Dump.payload(0x0003, fn: 0)
+        let bolt = try #require(HIDPPModelInfo(payload: payload))
+        payload[5] = 0x00; payload[6] = 0x04        // the transport bitmap, now Bluetooth
+        let ble = try #require(HIDPPModelInfo(payload: payload))
+        #expect(bolt.primaryModelID == 0xB042 && ble.primaryModelID == 0xB042)
+        #expect(DeviceKind.from(logitechModelID: try #require(ble.primaryModelID)) == .mxMaster4)
     }
 }

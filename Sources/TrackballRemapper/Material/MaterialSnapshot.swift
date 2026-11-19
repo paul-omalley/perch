@@ -298,8 +298,9 @@ enum MaterialSnapshot {
     static func shellFixture(_ screen: ShellScreen, width: CGFloat, actions: SettingsActions? = nil) -> (view: AnyView, nav: SettingsNavigation, store: SettingsStore) {
         let actions = actions ?? inertActions
         let store = SettingsStore(config: .default)       // in memory only: no file behind it, no onChange to save through
-        store.connectedDevices = [.mxMaster3S, .istPro]
-        store.logitechStatuses = [LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82)]
+        store.connectedDevices = [.mxMaster3S, .mxMaster4, .istPro]
+        store.logitechStatuses = [LogitechDeviceStatus(id: "demo", kind: .mxMaster3S, name: "MX Master 3S", connection: "Connected over Bolt", batteryPercent: 82),
+                                  LogitechDeviceStatus(id: "demo4", kind: .mxMaster4, name: "MX Master 4", modelID: 0xB042, connection: "Connected over Bluetooth", batteryPercent: 60)]
         SettingsNavigation.initialGeneral = false
         SettingsNavigation.initialPresenting = nil
         SettingsNavigation.initialGallery = false
