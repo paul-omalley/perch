@@ -25,6 +25,8 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
     public var hapticsEnabled: Bool?
     /// Haptic strength, 0 to 100.
     public var hapticLevel: Int?
+    /// MX Master 4: turn haptics off at 10 % battery. Mice that cannot switch it ignore it. Nil leaves the mouse's own choice alone.
+    public var hapticPowerSave: Bool?
     /// Gaming mice: report rate as Logitech's extended index (0 is 125 Hz ... 6 is 8000 Hz).
     public var reportRate: Int?
     /// Gaming mice: lift-off distance, 0 low, 1 medium, 2 high.
@@ -63,7 +65,8 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
                 triggerHaptics: [Int]? = nil, runOnMouse: Bool? = nil,
                 reverseVerticalScroll: Bool? = nil, reverseHorizontalScroll: Bool? = nil, cpiStages: [Int]? = nil,
                 scrollDirection: ScrollDirectionPreference? = nil, smoothScroll: SmoothScrollSettings? = nil,
-                trackpad: TrackpadGestureSettings? = nil, momentum: MomentumSettings? = nil, scrollForce: Int? = nil) {
+                trackpad: TrackpadGestureSettings? = nil, momentum: MomentumSettings? = nil, scrollForce: Int? = nil,
+                hapticPowerSave: Bool? = nil) {
         self.dpi = dpi; self.wheelMode = wheelMode; self.smartShift = smartShift
         self.smartShiftThreshold = smartShiftThreshold; self.invertScroll = invertScroll
         self.invertThumbWheel = invertThumbWheel; self.hapticsEnabled = hapticsEnabled
@@ -71,6 +74,7 @@ public struct DeviceSettings: Codable, Equatable, Sendable {
         self.triggerActuation = triggerActuation; self.triggerRapid = triggerRapid; self.triggerHaptics = triggerHaptics; self.runOnMouse = runOnMouse
         self.reverseVerticalScroll = reverseVerticalScroll; self.reverseHorizontalScroll = reverseHorizontalScroll; self.cpiStages = cpiStages; self.scrollDirection = scrollDirection
         self.smoothScroll = smoothScroll; self.trackpad = trackpad; self.momentum = momentum; self.scrollForce = scrollForce
+        self.hapticPowerSave = hapticPowerSave
     }
 
     /// The settings that are written to the device itself. The rest (smooth scrolling, and the software switches that flip a wheel

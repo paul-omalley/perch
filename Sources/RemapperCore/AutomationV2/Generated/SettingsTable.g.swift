@@ -4190,6 +4190,24 @@ public enum SettingsTableData {
  },
  {
   "default": null,
+  "description": "MX Master 4: turns haptics off at 10 % battery to save power. Mice that cannot switch it ignore it. Empty leaves the mouse's own choice alone.",
+  "effects": [
+   "hardware-write"
+  ],
+  "key": "device.hapticPowerSave",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "device"
+  },
+  "section": "device",
+  "tier": "guarded",
+  "title": "Haptics battery saving",
+  "type": "bool"
+ },
+ {
+  "default": null,
   "description": "Gaming mice: the report rate as Logitech's extended index (0 is 125 Hz, 1 is 250, 2 is 500, 3 is 1000, 4 is 2000, 5 is 4000, 6 is 8000).",
   "effects": [
    "hardware-write"

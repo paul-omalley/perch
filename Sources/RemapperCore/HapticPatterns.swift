@@ -123,6 +123,12 @@ extension HapticPattern {
         HapticPattern(id: 18, logiName: "timer", title: "Timer beeps",
                       suits: "Three even beeps. Logitech's own presentation timer alert.", category: .timer,
                       bursts: [Burst(0.08, 0.14, 0.85, .flat), Burst(0.38, 0.14, 0.85, .flat), Burst(0.68, 0.14, 0.85, .flat)]),
+
+        // Number 27 is in the MX Master 4's capability mask (bit 27), well past the 0 to 18 Logitech's Spotlight 2 list stops at.
+        // It sits last so the numbers stay in order; the picker groups by category, so it still shows with the taps.
+        HapticPattern(id: 27, logiName: "whisper_collision", title: "Whisper tap",
+                      suits: "Barely there: a tap you notice only if you are listening for it.", category: .taps,
+                      bursts: [Burst(0.10, 0.04, 0.2, .fall)]),
     ]
 
     /// The pattern with that number, if it is one the device is known to have.
@@ -135,6 +141,22 @@ extension HapticPattern {
 
     public static func patterns(in category: Category) -> [HapticPattern] { all.filter { $0.category == category } }
 
-    /// The pattern used when none has been chosen.
+    /// The pattern used when none has been chosen and no device has said what it can play.
     public static let defaultID = 17
+
+    /// The patterns any of the devices' capability masks (bit n is pattern n) says it can play. With no masks, every pattern.
+    public static func offered(masks: [UInt32]) -> [HapticPattern] {
+        guard !masks.isEmpty else { return all }
+        return all.filter { pattern in
+            guard (0..<32).contains(pattern.id) else { return false }
+            return masks.contains { $0 & (1 << UInt32(pattern.id)) != 0 }
+        }
+    }
+
+    /// The pattern to start from among those offered: Deep breath (17) when offered, else Light tap (4), else the first.
+    public static func defaultID(offered: [HapticPattern]) -> Int {
+        if offered.contains(where: { $0.id == 17 }) { return 17 }
+        if offered.contains(where: { $0.id == 4 }) { return 4 }
+        return offered.first?.id ?? defaultID
+    }
 }

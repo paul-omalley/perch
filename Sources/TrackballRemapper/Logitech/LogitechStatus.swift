@@ -62,6 +62,8 @@ struct LogitechDeviceStatus: Identifiable, Equatable {
     /// Flags bit 1: the mouse turns battery saving on by itself; writes must keep it as read.
     var hapticPowerSave: Bool?
     var hapticLevel: Int?
+    /// What the mouse says its haptics can do (battery saving, level format, the patterns it can play), read once with the device.
+    var hapticCapabilities: HIDPPHapticCapabilities?
 }
 
 enum SettingsText {

@@ -151,7 +151,7 @@ struct DeviceSettingsTests {
 @Suite("Haptic patterns")
 struct HapticPatternTests {
     @Test func catalogueCoversEveryNumberOnce() {
-        #expect(HapticPattern.all.map(\.id) == Array(0...18))
+        #expect(HapticPattern.all.map(\.id) == Array(0...18) + [27])
         #expect(Set(HapticPattern.all.map(\.logiName)).count == HapticPattern.all.count)
         #expect(Set(HapticPattern.all.map(\.title)).count == HapticPattern.all.count)
     }

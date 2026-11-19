@@ -755,6 +755,12 @@ final class LogitechService {
             st.hapticsEnabled = h.enabled
             st.hapticPowerSave = h.powerSave
             st.hapticLevel = h.level
+            if st.hapticCapabilities == nil, let r0 = await call(dev, 0x19B0, 0),        // what it can do: read once per device
+               let caps = HIDPPHapticCapabilities(payload: HIDPP.payload(r0)) {
+                st.hapticCapabilities = caps
+                let mask = caps.waveformMask.map { String($0, radix: 16, uppercase: true) } ?? "not given"
+                log("\(dev.name): haptics \(caps.powerSaveSupported ? "can" : "cannot") save battery, \(caps.levelsFormat == .allLevels ? "any level" : "set levels"), default \(caps.defaultLevel), patterns \(mask)")
+            }
         }
         await readGamingStatus(dev, &st)
         dev.status = st
@@ -886,16 +892,18 @@ final class LogitechService {
         if let invert = s.invertThumbWheel, dev.status.hasThumbWheel {
             await setThumbWheel(dev, divert: dev.thumbDiverted, invert: invert)
         }
-        if dev.status.hasHaptics, s.hapticsEnabled != nil || s.hapticLevel != nil {
+        // Battery saving is only changed on a mouse that can switch it; on any other the bit stays as the mouse has it.
+        let canSavePower = dev.status.hapticCapabilities?.powerSaveSupported == true
+        if dev.status.hasHaptics, s.hapticsEnabled != nil || s.hapticLevel != nil || (s.hapticPowerSave != nil && canSavePower) {
             let enabled = s.hapticsEnabled ?? dev.status.hapticsEnabled ?? true
             let level = min(max(s.hapticLevel ?? dev.status.hapticLevel ?? 60, 0), 100)
-            let powerSave = dev.status.hapticPowerSave ?? false     // Task 11 adds the hapticPowerSave setting
+            let powerSave = canSavePower ? (s.hapticPowerSave ?? dev.status.hapticPowerSave ?? false) : (dev.status.hapticPowerSave ?? false)
             _ = await call(dev, 0x19B0, 2, HIDPPHapticConfig.writeParams(enabled: enabled, powerSave: powerSave, level: level))
             if let r = await call(dev, 0x19B0, 1), let h = HIDPPHapticConfig(payload: HIDPP.payload(r)) {
                 dev.status.hapticsEnabled = h.enabled
                 dev.status.hapticPowerSave = h.powerSave
                 dev.status.hapticLevel = h.level
-                log("\(dev.name): haptics \(enabled ? "on" : "off") level \(level), reads back \(h.enabled ? "on" : "off") / \(h.level)\(h.powerSave ? " (battery saving)" : "")")
+                log("\(dev.name): haptics \(enabled ? "on" : "off") level \(level)\(canSavePower ? ", battery saving \(powerSave ? "on" : "off")" : ""), reads back \(h.enabled ? "on" : "off") / \(h.level)\(h.powerSave ? " (battery saving)" : "")")
             }
         }
     }
@@ -992,8 +1000,17 @@ final class LogitechService {
     nonisolated static let hapticPlayFunction: UInt8 = 4
 
     /// Play a haptic pattern on every device that can.
-    func playHaptic(_ waveform: Int) {
+    func playHaptic(_ waveform: Int) { playHaptic(waveform, on: nil) }
+
+    /// Play a haptic pattern on the devices of one kind (every kind when nil) that have haptics and list the pattern as one
+    /// they can play. A device whose list lacks it is skipped and the log says so; a device that did not give a list is tried.
+    func playHaptic(_ waveform: Int, on kind: DeviceKind?) {
         for dev in devices.values where dev.ready && dev.status.hasHaptics {
+            if let kind, dev.kind != kind { continue }
+            if let caps = dev.status.hapticCapabilities, !caps.supports(waveform) {
+                log("\(dev.name): haptic pattern \(waveform) is not in its list, so it was skipped")
+                continue
+            }
             Task {
                 let r = await self.call(dev, 0x19B0, Self.hapticPlayFunction, [UInt8(clamping: waveform), 0])
                 self.log("\(dev.name): haptic pattern \(waveform) \(r == nil ? "was refused" : "played")")
