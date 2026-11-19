@@ -1,0 +1,108 @@
+import Foundation
+import Testing
+@testable import RemapperCore
+
+// The Mac app target cannot be imported by these tests, so the rules about what the app may send to a mouse are held to
+// its source, the way MaterialThemeSourceTests holds the colour rules. The policy itself is HIDPPPolicy; these tests make
+// sure the two Logitech files that talk to a mouse stay inside it.
+
+private func logitechSource(_ name: String) throws -> String {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    return try String(contentsOf: root.appendingPathComponent("Sources/TrackballRemapper/Logitech/\(name)"), encoding: .utf8)
+}
+
+private func integer(_ text: String) -> Int? {
+    text.hasPrefix("0x") || text.hasPrefix("0X") ? Int(text.dropFirst(2), radix: 16) : Int(text)
+}
+
+/// Every `<opener>0xFEATURE, FUNCTION` in the text, as (feature, function).
+private func literalCalls(in text: String, opener: String) throws -> [(feature: UInt16, function: UInt8)] {
+    let pattern = try Regex(#"\#(opener)\s*(0[xX][0-9A-Fa-f]+)\s*,\s*(0[xX][0-9A-Fa-f]+|\d+)"#)
+    return text.matches(of: pattern).compactMap { m in
+        guard let f = m.output[1].substring.flatMap({ integer(String($0)) }),
+              let n = m.output[2].substring.flatMap({ integer(String($0)) }) else { return nil }
+        return (UInt16(f), UInt8(n))
+    }
+}
+
+@Suite struct HIDPPSourceTests {
+    @Test func everyCallInTheServiceIsAllowed() throws {
+        let service = try logitechSource("LogitechService.swift")
+        let calls = try literalCalls(in: service, opener: #"call\(dev,"#)
+        #expect(calls.count >= 30, "the pattern found only \(calls.count) calls; it has stopped matching the service")
+        for c in calls {
+            let call = HIDPPCall(feature: c.feature, function: c.function)
+            #expect(HIDPPPolicy.mayCall(call), "LogitechService sends 0x\(String(c.feature, radix: 16, uppercase: true)) fn\(c.function), which the policy does not allow")
+        }
+        // The one non-literal call: the haptic play. It is a constant, with no way to override it from the environment.
+        let decl = try #require(service.split(separator: "\n").first { $0.contains("static let hapticPlayFunction") }.map(String.init))
+        #expect(!decl.contains("environment") && !decl.contains("HIDPP_HAPTIC_FN"), "hapticPlayFunction can be overridden: \(decl)")
+        #expect(!service.contains("HIDPP_HAPTIC_FN"))
+        let fn = try #require(try Regex(#"hapticPlayFunction\s*(?::\s*UInt8)?\s*=\s*(?:UInt8\()?(\d+)\)?\s*$"#).firstMatch(in: decl)?.output[1].substring.flatMap { Int($0) })
+        #expect(HIDPPPolicy.mayCall(HIDPPCall(feature: 0x19B0, function: UInt8(fn))))
+        #expect(fn == 4, "the haptic play is 0x19B0 fn4")
+        // Direct requests that are not routed through call(): the feature index lookup is guarded, and so is every call.
+        #expect(service.contains("HIDPPPolicy.mayLookUp("), "featureIndex does not ask the policy")
+        #expect(service.contains("HIDPPPolicy.mayCall("), "call does not ask the policy")
+        #expect(service.contains("HIDPPPolicy.nextSoftwareID(after:"), "request does not skip the reserved software IDs")
+        #expect(!service.contains("swID % 15 + 1"))
+    }
+
+    @Test func noForbiddenFeatureLiteral() throws {
+        let hex = try Regex(#"0[xX]([0-9A-Fa-f]+)"#)
+        for name in ["LogitechService.swift", "HIDPPProbe.swift"] {
+            let text = try logitechSource(name)
+            for m in text.matches(of: hex) {
+                guard let digits = m.output[1].substring, let value = UInt16(digits, radix: 16) else { continue }
+                #expect(!HIDPPPolicy.forbiddenFeatures.contains(value), "\(name) has the literal 0x\(digits), a forbidden feature")
+            }
+        }
+    }
+
+    /// The text of the HIDPP_STATE block of the probe: from its environment test to the next block.
+    private func stateBlock() throws -> String {
+        let probe = try logitechSource("HIDPPProbe.swift")
+        let start = try #require(probe.range(of: "environment[\"HIDPP_STATE\"]"))
+        let end = try #require(probe.range(of: "HIDPP_TRY_DPI", range: start.upperBound..<probe.endIndex))
+        return String(probe[start.lowerBound..<end.lowerBound])
+    }
+
+    @Test func stateProbeOnlyReads() throws {
+        let block = try stateBlock()
+        let shows = try literalCalls(in: block, opener: #"show\("[^"]*","#)
+        #expect(shows.count >= 14, "the pattern found only \(shows.count) show calls in the HIDPP_STATE block")
+        for s in shows {
+            #expect(HIDPPPolicy.getters.contains(HIDPPCall(feature: s.feature, function: s.function)),
+                    "the HIDPP_STATE block reads 0x\(String(s.feature, radix: 16, uppercase: true)) fn\(s.function), which is not a getter")
+        }
+        // No loop that walks function numbers, which is how the forbidden fn5 of 0x19B0 was reached.
+        #expect(block.range(of: #"for\s+\w+\s+in\s+\d+\s*\.\.\."#, options: .regularExpression) == nil, "the HIDPP_STATE block loops over function numbers")
+        #expect(!block.contains("UInt8(f)"))
+        // show() itself refuses anything that is not a getter.
+        #expect(block.contains("HIDPPPolicy.getters.contains"), "show() does not check the getters")
+        // The specific functions the brief asks for.
+        let wanted: Set<[UInt16]> = [[0x19B0, 0], [0x19B0, 1], [0x19B0, 3], [0x19C0, 0], [0x19C0, 1], [0x19C0, 2],
+                                     [0x2111, 0], [0x2111, 1], [0x1814, 0], [0x1815, 0]]
+        let have = Set(shows.map { [$0.feature, UInt16($0.function)] })
+        #expect(wanted.isSubset(of: have), "missing: \(wanted.subtracting(have))")
+        #expect(!shows.contains { $0.feature == 0x19B0 && ![0, 1, 3].contains($0.function) })
+        #expect(!shows.contains { $0.feature == 0x19C0 && ![0, 1, 2].contains($0.function) })
+    }
+
+    @Test func probeFeatureLookupAndListingStayInsidePolicy() throws {
+        let probe = try logitechSource("HIDPPProbe.swift")
+        #expect(probe.contains("HIDPPPolicy.mayLookUp("), "the probe's featureIndex does not ask the policy")
+        #expect(probe.contains("HIDPPPolicy.isHiddenOrEngineering("), "the feature listing does not mark hidden and engineering features")
+        #expect(probe.contains("0x01A0: \"Haptic panel\"") || probe.contains("0x1A0: \"Haptic panel\""))
+        #expect(probe.contains("0xD7: \"Virtual gesture button\""))
+        #expect(!probe.contains("0xD7: \"DPI change\""))
+    }
+
+    @Test func probeSoftwareIDIsReserved() throws {
+        let probe = try logitechSource("HIDPPProbe.swift")
+        let m = try #require(try Regex(#"softwareID:\s*UInt8\s*=\s*(0[xX][0-9A-Fa-f]+|\d+)"#).firstMatch(in: probe))
+        let id = try #require(m.output[1].substring.flatMap { integer(String($0)) })
+        #expect(id == 0x0A)
+        #expect(HIDPPPolicy.reservedSoftwareIDs.contains(UInt8(id)))
+    }
+}

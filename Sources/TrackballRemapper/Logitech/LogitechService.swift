@@ -115,6 +115,12 @@ final class LogitechService {
     private func devKey(_ link: Link, _ index: UInt8) -> String { "\(ObjectIdentifier(link).hashValue):\(index)" }
     private func log(_ s: String) { Log.info("logitech: \(s)"); echo?(s) }
 
+    /// What the policy has refused so far, so each refusal is logged once and not on every poll.
+    private var refusals: Set<String> = []
+    private func logRefusal(_ message: String) {
+        if refusals.insert(message).inserted { log("refused: \(message)") }
+    }
+
     // MARK: Start and stop
 
     func start() {
@@ -346,7 +352,7 @@ final class LogitechService {
     /// Send one request and wait for its answer (nil on an error or no answer).
     private func request(_ link: Link, _ index: UInt8, feature: UInt8, function: UInt8,
                          params: [UInt8] = [], timeout: TimeInterval = 1.0) async -> [UInt8]? {
-        swID = swID % 15 + 1
+        swID = HIDPPPolicy.nextSoftwareID(after: swID)      // skips 0x0A and 0x0B, which the probe and the dump tool use
         let sw = swID
         var out = [UInt8](repeating: 0, count: 20)
         out[0] = 0x11; out[1] = index; out[2] = feature; out[3] = (function << 4) | sw
@@ -365,6 +371,11 @@ final class LogitechService {
     }
 
     private func featureIndex(_ dev: Dev, _ id: UInt16) async -> UInt8? {
+        // Nothing is sent for a feature the policy forbids, not even the IRoot lookup.
+        guard HIDPPPolicy.mayLookUp(id) else {
+            logRefusal("feature 0x\(String(id, radix: 16, uppercase: true)) is on the never-look-up list; nothing was sent")
+            return nil
+        }
         if let known = dev.features[id] { return known }
         guard let r = await request(dev.link, dev.index, feature: 0, function: 0, params: [UInt8(id >> 8), UInt8(id & 0xFF)]),
               r[4] != 0 else { return nil }
@@ -647,6 +658,10 @@ final class LogitechService {
 
     /// One call to a feature by its ID.
     private func call(_ dev: Dev, _ feature: UInt16, _ function: UInt8, _ params: [UInt8] = []) async -> [UInt8]? {
+        guard HIDPPPolicy.mayCall(HIDPPCall(feature: feature, function: function)) else {
+            logRefusal("0x\(String(feature, radix: 16, uppercase: true)) fn\(function) is not a documented getter or setter; nothing was sent")
+            return nil
+        }
         guard let idx = await featureIndex(dev, feature) else { return nil }
         return await request(dev.link, dev.index, feature: idx, function: function, params: params)
     }
@@ -911,14 +926,15 @@ final class LogitechService {
         }
     }
 
-    /// HapticFeedback function that plays a waveform (fn4; fn3 is a harmless query that answers with zeros).
-    nonisolated static let hapticPlayFunction = UInt8(ProcessInfo.processInfo.environment["HIDPP_HAPTIC_FN"] ?? "") ?? 4
+    /// HapticFeedback function that plays a waveform (fn4, `[waveform, 0]`; fn3 is a harmless query that answers with zeros).
+    /// A constant: fn5 stops a waveform and fn6 is not a function on the MX Master 4, so nothing may choose another one.
+    nonisolated static let hapticPlayFunction: UInt8 = 4
 
     /// Play a haptic pattern on every device that can.
     func playHaptic(_ waveform: Int) {
         for dev in devices.values where dev.ready && dev.status.hasHaptics {
             Task {
-                let r = await self.call(dev, 0x19B0, Self.hapticPlayFunction, [UInt8(clamping: waveform)])
+                let r = await self.call(dev, 0x19B0, Self.hapticPlayFunction, [UInt8(clamping: waveform), 0])
                 self.log("\(dev.name): haptic pattern \(waveform) \(r == nil ? "was refused" : "played")")
             }
         }

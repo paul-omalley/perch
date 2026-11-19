@@ -1,6 +1,7 @@
 import Foundation
 import IOKit
 import IOKit.hid
+import RemapperCore
 
 /// A read-only look at what Logitech devices on this Mac can do, using HID++ 2.0 over the
 /// receiver's vendor interface. It asks each paired device for its name, type and feature list
@@ -20,6 +21,7 @@ final class HIDPPProbe {
 
     private var links: [Link] = []
     private var inbox: [(Link, [UInt8])] = []
+    /// Reserved in HIDPPPolicy.reservedSoftwareIDs, so the app's own requests never use it and cannot be mixed up with the probe's.
     private let softwareID: UInt8 = 0x0A
 
     static let featureNames: [UInt16: String] = [
@@ -35,7 +37,7 @@ final class HIDPPProbe {
     /// Control IDs worth naming; the rest are shown as numbers.
     static let controlNames: [UInt16: String] = [
         0x50: "Left click", 0x51: "Right click", 0x52: "Middle click", 0x53: "Back", 0x56: "Forward",
-        0xC3: "Gesture button", 0xC4: "SmartShift button", 0xD7: "DPI change",
+        0xC3: "Gesture button", 0xC4: "SmartShift button", 0xD7: "Virtual gesture button", 0x1A0: "Haptic panel",
     ]
     static let deviceTypes = ["keyboard", "remote control", "numpad", "mouse", "trackpad", "trackball",
                               "presenter", "receiver", "headset", "webcam", "steering wheel", "joystick",
@@ -109,6 +111,8 @@ final class HIDPPProbe {
     }
 
     private func featureIndex(_ link: Link, _ index: UInt8, _ id: UInt16) -> UInt8? {
+        // Never a lookup for a feature the policy forbids (the hidden engineering ones and DFU), not even an IRoot request.
+        guard HIDPPPolicy.mayLookUp(id) else { print(String(format: "   (refused to look up feature 0x%04X)", id)); return nil }
         guard let r = request(link, index: index, feature: 0, function: 0, params: [UInt8(id >> 8), UInt8(id & 0xFF)]),
               r[4] != 0 else { return nil }
         return r[4]
@@ -146,15 +150,21 @@ final class HIDPPProbe {
             guard let r = request(link, index: index, feature: fsIdx, function: 1, params: [i]) else { continue }
             let id = UInt16(r[4]) << 8 | UInt16(r[5])
             let flags = r[6]
+            // Hidden and engineering features (and DFU) are listed by ID only: no name, no lookup, nothing sent to them.
+            if HIDPPPolicy.isHiddenOrEngineering(typeByte: flags) || !HIDPPPolicy.mayLookUp(id) {
+                print(String(format: "     index %2d  0x%04X  [hidden or engineering: listed only, never called]", i, id))
+                continue
+            }
             let name = HIDPPProbe.featureNames[id].map { "  \($0)" } ?? ""
-            print(String(format: "     index %2d  0x%04X%@%@", i, id, name,
-                         flags & 0x20 != 0 ? "  [hidden]" : (flags & 0x40 != 0 ? "  [engineering]" : "")))
+            print(String(format: "     index %2d  0x%04X%@", i, id, name))
         }
 
-        // Raw readings of the features Perch can configure. Read-only: functions that only report.
+        // Raw readings of the features Perch can configure. Read-only: show() sends only functions that
+        // HIDPPPolicy lists as getters, so a function that writes (or plays, or stops) cannot be asked for here.
         if ProcessInfo.processInfo.environment["HIDPP_STATE"] != nil {
             func show(_ label: String, _ feature: UInt16, _ function: UInt8, _ params: [UInt8] = []) {
-                guard let idx = featureIndex(link, index, feature) else { return }
+                guard HIDPPPolicy.getters.contains(HIDPPCall(feature: feature, function: function)),
+                      let idx = featureIndex(link, index, feature) else { return }
                 let r = request(link, index: index, feature: idx, function: function, params: params)
                 print("   \(label): " + (r.map { $0.dropFirst(4).prefix(12).map { String(format: "%02X", $0) }.joined(separator: " ") } ?? "no answer / error"))
             }
@@ -164,12 +174,20 @@ final class HIDPPProbe {
             show("DPI list (0x2201 fn1)", 0x2201, 1, [0])
             show("DPI now (0x2201 fn2)", 0x2201, 2, [0])
             show("SmartShift (0x2110 fn0)", 0x2110, 0)
+            show("SmartShift with torque capabilities (0x2111 fn0)", 0x2111, 0)
+            show("SmartShift with torque mode (0x2111 fn1)", 0x2111, 1)
             show("wheel capabilities (0x2121 fn0)", 0x2121, 0)
             show("wheel mode (0x2121 fn1)", 0x2121, 1)
             show("thumb wheel info (0x2150 fn0)", 0x2150, 0)
             show("thumb wheel status (0x2150 fn1)", 0x2150, 1)
-            for f in 0...5 { show("haptics fn\(f) (0x19B0)", 0x19B0, UInt8(f)) }
-            for f in 0...3 { show("force sensing fn\(f) (0x19C0)", 0x19C0, UInt8(f)) }
+            show("haptics capabilities (0x19B0 fn0)", 0x19B0, 0)
+            show("haptics config (0x19B0 fn1)", 0x19B0, 1)
+            show("haptics info (0x19B0 fn3)", 0x19B0, 3)
+            show("force sensing capabilities (0x19C0 fn0)", 0x19C0, 0)
+            show("force sensing button capabilities (0x19C0 fn1)", 0x19C0, 1, [0])
+            show("force sensing button config (0x19C0 fn2)", 0x19C0, 2, [0])
+            show("change host (0x1814 fn0)", 0x1814, 0)
+            show("hosts info (0x1815 fn0)", 0x1815, 0)
         }
 
         // HIDPP_TRY_DPI=<n>: set the resolution to n (host mode, held in the mouse's memory only), read it
