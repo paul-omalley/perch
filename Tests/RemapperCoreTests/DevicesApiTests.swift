@@ -267,6 +267,32 @@ struct DevicesApiTests {
 
     static func actx() -> BindingCodec.ActionContext { ctx }
 
+    @Test func exportRedactsATypedTextSlotOfARingAndItImportsBack() throws {
+        var c = Self.config()
+        c.setOwnBindings([ButtonBinding(Trigger(.hidBit, 2), ActionSpec(.ring, ring: ActionsRingSpec(slots: [
+            ActionSpec(.typeText, target: "ring-secret-1", preset: "text"), ActionSpec(.shell, target: "echo ring-secret-2"),
+            ActionSpec(.shortcut, keyCode: 8, modifiers: ["command"], preset: "copy")])))], in: BindingScope(device: .huge))
+        let records = BindingTable.records(try Self.snap(c)).filter { $0.scope.device != nil }
+        let ring = try #require(records.first { $0.id == "huge~~hidBit-2" })
+        // Without includeSensitive: the private text is gone, and named by slot.
+        let item = BindingPorts.exportItem(ring, controls: [], ctx: Self.ctx, includeSensitive: false).item
+        #expect(item["action"]?["slots"]?.asArray?[0]["target"]?.isNull == true)
+        #expect(item["action"]?["slots"]?.asArray?[1]["target"]?.isNull == true)
+        #expect(item["_redacted"] == ["action.slots.0.target", "action.slots.1.target"])
+        #expect(!item.jsonText.contains("ring-secret"))
+        // With it, the text is there and the file says so.
+        let full = BindingPorts.exportItem(ring, controls: [], ctx: Self.ctx, includeSensitive: true)
+        #expect(full.sensitive && full.item["action"]?["slots"]?.asArray?[0]["target"]?.asString == "ring-secret-1")
+        #expect(full.item["_redacted"] == nil)
+        // The redacted file imports with allowRedacted, the slots keeping their place with empty targets.
+        let file = BindingPorts.exportFile(items: [item], sensitive: true, includeSensitive: false, app: "Perch", version: "x", platform: "mac", exportedAt: "2026-10-27T09:00:00+11:00")
+        let out = try BindingPorts.plan(file: file, snap: BindingSnapshot(), knownDevices: ["huge"], onConflict: "skip", allowRedacted: true, ctx: Self.ctx,
+                                        normaliseApp: { $0 }, appExample: "com.apple.Safari", controlsOf: { _ in [] }).get()
+        #expect(out.created == 1, "\(out.plan)")
+        let slots = try #require(BindingTable.records(out.newSnap).first?.stored["action"]?["ring"]?["slots"]?.asArray)
+        #expect(slots.count == 3 && slots[0]["kind"]?.asString == "typeText" && slots[0]["target"]?.asString == "" && slots[2]["preset"]?.asString == "copy")
+    }
+
     @Test func exportRedactsAndImportRoundTrips() throws {
         let snap = try Self.snap(Self.config())
         var c = Self.config()

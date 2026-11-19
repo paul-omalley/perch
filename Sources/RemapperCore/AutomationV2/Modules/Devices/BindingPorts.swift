@@ -5,7 +5,7 @@ import Foundation
 public enum BindingPorts {
     // MARK: Export
 
-    /// Takes the text out of a stored-or-shown action's launch, shell and typed-text targets (also inside a gesture or press), and names where.
+    /// Takes the text out of a stored-or-shown action's launch, shell and typed-text targets (also inside a gesture, a press or an Actions Ring's slots), and names where.
     static func redact(_ action: JSONValue, path: String = "action") -> (JSONValue, [String]) {
         guard var o = action.asObject else { return (action, []) }
         var paths: [String] = []
@@ -18,6 +18,11 @@ public enum BindingPorts {
             var out: [String: JSONValue] = [:]
             for (k, v) in actions.sorted(by: { $0.key < $1.key }) { let (r, p) = redact(v, path: "\(path).actions.\(k)"); out[k] = r; paths += p }
             o["actions"] = .object(out)
+        }
+        if let slots = o["slots"]?.asArray {
+            var out: [JSONValue] = []
+            for (i, v) in slots.enumerated() { let (r, p) = redact(v, path: "\(path).slots.\(i)"); out.append(r); paths += p }
+            o["slots"] = .array(out)
         }
         return (.object(o), paths)
     }
