@@ -76,3 +76,17 @@ enum DeviceRegistryStore {
         try? FileManager.default.removeItem(at: artURL(for: name))
     }
 }
+
+/// Logitech kind moves the person has undone (`LogitechKindMigration`), by the old kind's ID. Kept in UserDefaults, not in the config,
+/// so the Undo's own restore of the config cannot wipe it and it is never synced or backed up into another Mac's file. A declined move
+/// is never offered again on this Mac.
+enum LogitechMigrationDeclines {
+    private static let key = "logitechKindMigrationDeclined"
+
+    static var kinds: Set<DeviceKind> { Set((UserDefaults.standard.stringArray(forKey: key) ?? []).map { DeviceKind($0) }) }
+
+    static func add(_ kinds: [DeviceKind]) {
+        let all = Set(UserDefaults.standard.stringArray(forKey: key) ?? []).union(kinds.map(\.rawValue))
+        UserDefaults.standard.set(all.sorted(), forKey: key)
+    }
+}

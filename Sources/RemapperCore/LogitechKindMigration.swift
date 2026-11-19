@@ -34,9 +34,10 @@ public enum LogitechKindMigration {
         public var unmapped: [String]
     }
 
-    /// Nil when no rule's `from` is registered as a Logitech mouse, so there is nothing to do.
-    public static func migrate(_ config: AppConfig, registered: [DeviceKind: DeviceTraits]) -> Outcome? {
-        let due = rules.filter { registered[$0.from]?.family == .logitech }
+    /// Nil when no rule's `from` is registered as a Logitech mouse, so there is nothing to do. A rule whose `from` is in `declined`
+    /// (the person undid that move once) is skipped for good.
+    public static func migrate(_ config: AppConfig, registered: [DeviceKind: DeviceTraits], declined: Set<DeviceKind> = []) -> Outcome? {
+        let due = rules.filter { registered[$0.from]?.family == .logitech && !declined.contains($0.from) }
         guard !due.isEmpty else { return nil }
         var out = Outcome(config: config, undo: ConfigUndo.capture([.profiles, .deviceSettings, .deviceOverrides], from: config),
                           forget: [], dropped: [], unmapped: [])

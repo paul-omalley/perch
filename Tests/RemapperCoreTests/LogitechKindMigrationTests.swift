@@ -124,6 +124,14 @@ struct LogitechKindMigrationTests {
         #expect(LogitechKindMigration.migrate(config, registered: [:]) == nil)
     }
 
+    @Test func declinedRuleDoesNothing() throws {
+        var config = AppConfig.default
+        config.deviceSettings[generic.rawValue] = DeviceSettings(hapticLevel: 40, runOnMouse: false)
+        config.profiles = [profile(generic, [bind(.hidBit, 3, 11)])]
+        #expect(LogitechKindMigration.migrate(config, registered: registered, declined: [generic]) == nil)
+        #expect(LogitechKindMigration.migrate(config, registered: registered, declined: [DeviceKind("logi-something-else")]) != nil)
+    }
+
     @Test func rulesTableIsTheMXMaster4() throws {
         let rule = try #require(LogitechKindMigration.rules.first)
         #expect(LogitechKindMigration.rules.count == 1)
@@ -183,6 +191,22 @@ struct LogitechKindMigrationWiringTests {
         #expect(fn.contains("reason: .manual") && fn.contains("note: \"Before Perch moved it to the built-in MX Master 4\""))
         #expect(fn.contains("symbol: \"arrow.uturn.backward\""))
         #expect(!fn.contains("removePhoto"))
+    }
+
+    /// An Undo is a decision: it is remembered outside the config (so Undo's own restore cannot wipe it), and the launch path skips a
+    /// declined rule before the backup or a pinned snapshot is taken.
+    @Test func undoIsRemembered() throws {
+        let app = try source("AppDelegate.swift")
+        let fn = try body(of: "migrateLogitechKinds", in: app)
+        let undoStart = try offset("ToastCenter.shared.offerUndo(", in: fn)
+        let undoBody = fn[fn.index(fn.startIndex, offsetBy: undoStart)...]
+        #expect(undoBody.contains("LogitechMigrationDeclines.add("))
+        let declined = try offset("declined: LogitechMigrationDeclines.kinds", in: fn)
+        let copy = try offset("copyItem(at: AppDelegate.configURL, to: backup)", in: fn)
+        let snapshot = try offset("ConfigHistory.shared.record(snapshot, force: true)", in: fn)
+        #expect(declined < copy && declined < snapshot)
+        let store = try source("DeviceRegistryStore.swift")
+        #expect(store.contains("enum LogitechMigrationDeclines") && store.contains("UserDefaults.standard"))
     }
 
     @Test func forgettingKeepsThePhoto() throws {

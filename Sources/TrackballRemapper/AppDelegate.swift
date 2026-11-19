@@ -889,7 +889,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let registryBefore = DeviceCatalog.shared.snapshot()
         let registered = Dictionary(uniqueKeysWithValues: registryBefore.entries.map { (DeviceKind($0.key), $0.value) })
         let before = store.config
-        guard let outcome = LogitechKindMigration.migrate(before, registered: registered) else { return }
+        // A move the person undid once stays undone: skipped here, before any backup or pinned snapshot is taken.
+        guard let outcome = LogitechKindMigration.migrate(before, registered: registered, declined: LogitechMigrationDeclines.kinds) else { return }
         let names = outcome.forget.map(\.rawValue).joined(separator: ", ")
 
         let backup = AppDelegate.configURL.deletingLastPathComponent().appendingPathComponent("config.before-mx-master-4.json")
@@ -917,6 +918,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let undo = outcome.undo, forgotten = outcome.forget
         ToastCenter.shared.offerUndo(LogitechKindMigration.toastText(for: outcome), symbol: "arrow.uturn.backward") { [weak self] in
+            LogitechMigrationDeclines.add(forgotten)      // remembered first, so the next launch never moves it back over later edits
             guard let self else { return }
             var restored = self.store.config
             undo.restore(into: &restored)
@@ -933,7 +935,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DeviceRegistryStore.save()
             self.store.registryRevision += 1
             self.store.onRegistryChanged?()
-            Log.info("\(names): the move to the built-in kind was undone")
+            Log.info("\(names): the move to the built-in kind was undone, and will not be offered again")
         }
     }
 
