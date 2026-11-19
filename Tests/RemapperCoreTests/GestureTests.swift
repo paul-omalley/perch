@@ -163,6 +163,17 @@ struct GestureTests {
         #expect(try JSONDecoder().decode(GestureStyle.self, from: Data(#""mouse""#.utf8)) == .mouse)
     }
 
+    @Test("A style that is not text at all (a number, null, an object) reads as ball, like an unknown word")
+    func aNonTextStyleFallsBackToBall() throws {
+        for style in ["3", "true", "null", "[]", #"{"a":1}"#, "1.5"] {
+            let json = #"{"threshold":150,"freezePointer":false,"showFeedback":false,"actions":{},"style":\#(style)}"#
+            let spec = try JSONDecoder().decode(GestureSpec.self, from: Data(json.utf8))
+            #expect(spec.style == .ball, "style \(style)")
+            #expect(spec.threshold == 150 && !spec.freezePointer, "style \(style) lost the rest of the gesture")
+        }
+        #expect(try JSONDecoder().decode(GestureStyle.self, from: Data("7".utf8)) == .ball)
+    }
+
     @Test("A saved gesture with no style decodes as a ball gesture and keeps its settings")
     func oldGestureRowDecodesAsBall() throws {
         let json = #"{"kind":"gesture","gesture":{"threshold":140,"freezePointer":false,"showFeedback":true,"actions":{"up":{"kind":"system","systemAction":"missionControl"}}}}"#

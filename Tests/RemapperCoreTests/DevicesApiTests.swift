@@ -191,6 +191,38 @@ struct DevicesApiTests {
         #expect(!BindingCodec.isSensitive(try #require(Self.built(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"]]]))))
     }
 
+    // MARK: Gesture style (Mac codec; the Windows codec has to accept and keep `style` too, see docs/parity-audit.md)
+
+    @Test func codecTakesAndShowsAGestureStyle() throws {
+        let mouse = try #require(Self.built(["kind": "gesture", "style": "mouse", "threshold": 120, "showFeedback": false,
+                                             "actions": ["tap": ["kind": "catalogue", "id": "missionControl"]]]))
+        #expect(mouse["gesture"]?["style"]?.asString == "mouse")
+        let decoded = try JSONDecoder().decode(ActionSpec.self, from: JSONEncoder().encode(mouse))
+        #expect(decoded.gesture?.style == .mouse && decoded.gesture?.threshold == 120)
+        // The view says so, and sends back as it was shown.
+        let view = BindingCodec.actionView(mouse, Self.ctx)
+        #expect(view["style"]?.asString == "mouse")
+        #expect(Self.built(view) == mouse)
+        // A ball gesture is stored and shown exactly as before: no style member either way.
+        for json in [["kind": "gesture", "threshold": 100], ["kind": "gesture", "style": "ball", "threshold": 100]] as [JSONValue] {
+            let ball = try #require(Self.built(json))
+            #expect(ball["gesture"]?["style"] == nil)
+            #expect(BindingCodec.actionView(ball, Self.ctx)["style"] == nil)
+        }
+        #expect(try JSONDecoder().decode(ActionSpec.self, from: JSONEncoder().encode(try #require(Self.built(["kind": "gesture", "style": "ball"])))).gesture?.style == .ball)
+    }
+
+    @Test func codecRefusesAnUnknownGestureStyle() {
+        for style in ["wibble", "Mouse", ""] as [JSONValue] {
+            let p = Self.ringProblems(["kind": "gesture", "style": style])
+            #expect(p.first?["code"]?.asString == "not-allowed" && p.first?["path"]?.asString == "action.style", "\(style)")
+            #expect(p.first?["allowed"]?.asArray?.compactMap(\.asString) == ["ball", "mouse"])
+        }
+        #expect(Self.ringProblems(["kind": "gesture", "style": 3]).first?["code"]?.asString == "not-allowed")
+        // Only a gesture takes it.
+        #expect(Self.ringProblems(["kind": "press", "style": "mouse"]).first?["code"]?.asString == "unknown-member")
+    }
+
     @Test func badActionsSayWhy() {
         func code(_ json: JSONValue) -> String? { if case .failure(let p) = BindingCodec.buildAction(json, Self.ctx) { return p.first?["code"]?.asString }; return nil }
         #expect(code(["kind": "fly"]) == "not-allowed")

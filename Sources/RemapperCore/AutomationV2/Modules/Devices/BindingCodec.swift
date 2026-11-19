@@ -187,6 +187,8 @@ public enum BindingCodec {
         case "gesture":
             let g = stored["gesture"]
             o["threshold"] = g?["threshold"] ?? 100; o["freezePointer"] = g?["freezePointer"] ?? true; o["showFeedback"] = g?["showFeedback"] ?? true
+            // Only a mouse gesture says so, as in the file: a ball gesture is shown as it always was.
+            if g?["style"]?.asString == "mouse" { o["style"] = "mouse" }
             var actions: [String: JSONValue] = [:]
             for (k, v) in g?["actions"]?.asObject ?? [:] where depth < 2 { actions[k] = actionView(v, ctx, depth: depth + 1) }
             o["actions"] = .object(actions)
@@ -219,7 +221,7 @@ public enum BindingCodec {
     static let actionMembers: [String: [String]] = [
         "catalogue": ["id"], "shortcut": ["shortcut", "keyCode", "modifiers"], "macro": ["target", "macro"], "effects": ["mode"], "pointerSpeed": ["mode", "speedPercent"], "scrollMode": ["mode"],
         "launch": ["target", "sensitive"], "shell": ["target", "sensitive"], "typeText": ["target", "sensitive"], "mouseClick": ["button", "clickCount"], "media": ["mediaKey"],
-        "scrollStep": ["direction"], "system": ["systemAction"], "haptic": ["waveform"], "gesture": ["threshold", "freezePointer", "showFeedback", "actions"],
+        "scrollStep": ["direction"], "system": ["systemAction"], "haptic": ["waveform"], "gesture": ["threshold", "freezePointer", "showFeedback", "style", "actions"],
         "press": ["longPressSeconds", "actions"], "ring": ["slots"], "none": [], "passthrough": [],
     ]
     public static var actionKinds: [String] { ["catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "ring", "none", "passthrough"] }
@@ -307,6 +309,12 @@ public enum BindingCodec {
             g["threshold"] = .number(t)
             g["freezePointer"] = .bool(o["freezePointer"]?.asBool ?? true)
             g["showFeedback"] = .bool(o["showFeedback"]?.asBool ?? true)
+            if let style = o["style"], !style.isNull {
+                guard let name = style.asString, GestureStyle.allCases.map(\.rawValue).contains(name) else {
+                    return .failure([problem("\(path).style", "not-allowed", "style is ball or mouse.", allowed: GestureStyle.allCases.map(\.rawValue))])
+                }
+                if name == GestureStyle.mouse.rawValue { g["style"] = .string(name) }      // a ball gesture is stored with no style, as before
+            }
             var actions: [String: JSONValue] = [:]
             for (k, v) in (o["actions"]?.asObject ?? [:]).sorted(by: { $0.key < $1.key }) {
                 guard ["tap", "up", "down", "left", "right"].contains(k) else { return .failure([problem("\(path).actions.\(k)", "not-allowed", "A gesture has tap, up, down, left and right.", allowed: ["tap", "up", "down", "left", "right"])]) }

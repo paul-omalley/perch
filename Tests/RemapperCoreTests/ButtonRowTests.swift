@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import RemapperCore
 
@@ -175,6 +176,40 @@ struct ButtonRowTests {
         c.bindings.append(ButtonBinding(Trigger(.key, 105), ActionSpec(.effects, mode: .toggle)))
         c.setRow(ButtonRow(actionID: ActionCatalog.disable), forBit: 4)
         #expect(c.binding(for: Trigger(.key, 105)) != nil)
+    }
+
+    // MARK: Gesture style
+
+    @Test("A mouse-style gesture survives the settings window's round trip, so an edit never turns it back into a ball gesture")
+    func mouseStyleSurvivesTheRoundTrip() throws {
+        var spec = GestureSpec.mouseDefaults(preset: .media)
+        spec.threshold = 90
+        let binding = ButtonBinding(trigger, ActionSpec(.gesture, gesture: spec), note: "Gesture")
+        let row = ButtonRow(binding: binding)
+        #expect(row.gesture.style == .mouse)
+        let back = try #require(row.makeBinding(trigger: trigger)?.action.gesture)
+        #expect(back.style == .mouse)
+        #expect(back.threshold == 90 && !back.showFeedback && back.freezePointer)
+        // The actions come back as the same choices (a catalogue action gains its preset label on the way, as it always has).
+        #expect(back.actions.mapValues { ButtonRow(action: $0).actionID } == spec.actions.mapValues { ButtonRow(action: $0).actionID })
+        #expect(Set(back.actions.keys) == ["tap", "up", "down", "left", "right"])
+        // Through the config the way the window does it.
+        var config = AppConfig(bindings: [])
+        config.setRow(row, for: trigger)
+        #expect(config.row(for: trigger).gesture.style == .mouse)
+        #expect(config.effectiveBinding(for: trigger, in: .everything)?.action.gesture?.style == .mouse)
+    }
+
+    @Test("A ball gesture stays a ball gesture through the round trip and is written with no style")
+    func ballStyleStaysBall() throws {
+        let binding = ButtonBinding(trigger, ActionSpec(.gesture, gesture: GestureSpec(threshold: 140, actions: ["left": ActionSpec(.none)])), note: "Gesture")
+        let row = ButtonRow(binding: binding)
+        #expect(row.gesture.style == .ball)
+        let out = try #require(row.makeBinding(trigger: trigger)?.action.gesture)
+        #expect(out.style == .ball && out.threshold == 140)
+        #expect(!String(decoding: try JSONEncoder().encode(out), as: UTF8.self).contains("\"style\""))
+        // A row that was never a gesture starts as a ball gesture (today's behaviour).
+        #expect(ButtonRow(actionID: ActionCatalog.gesture).gesture.style == .ball)
     }
 }
 

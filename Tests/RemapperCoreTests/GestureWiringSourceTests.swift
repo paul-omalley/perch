@@ -78,4 +78,24 @@ private func function(_ signature: String, in section: String) throws -> String 
         let body = rest.range(of: "\n    // MARK").map { rest[rest.startIndex..<$0.lowerBound] } ?? rest
         #expect(body.contains("gestureStepper = nil"), "a reset leaves a stepper behind")
     }
+
+    @Test func theStepperAndTheTickRunWhereTheMovementIsRead() throws {
+        let moved = try function("private func gestureMoved(", in: gesturesSection(engineSource()))
+        let step = try #require(moved.range(of: "stepper.move("), "gestureMoved no longer feeds the stepper")
+        let tick = try #require(moved.range(of: "gestureTick()"), "gestureMoved no longer ticks when a swipe fires")
+        #expect(step.lowerBound < tick.lowerBound, "the tick must follow the stepper's swipe, not come before it")
+        // The tick sits with the fire, inside the branch that only runs when the stepper returned a direction.
+        let guardDirection = try #require(moved.range(of: "guard let d = direction"), "a tick must only follow a swipe")
+        #expect(step.lowerBound < guardDirection.lowerBound && guardDirection.lowerBound < tick.lowerBound)
+    }
+
+    @Test func aTapFiresOnlyWhenNothingFiredAndItWasATap() throws {
+        let end = try function("private func endGesture(", in: gesturesSection(engineSource()))
+        let fired = try #require(end.range(of: "stepper.hasFired"), "endGesture no longer checks whether a swipe already ran")
+        let tap = try #require(end.range(of: "stepper.isTap(at:"), "endGesture no longer tests for a tap")
+        let tapAction = try #require(end.range(of: "tapAction"), "endGesture no longer reads the tap action")
+        let fire = try #require(end.range(of: "fire(action)", range: tap.upperBound..<end.endIndex), "endGesture no longer fires the tap action")
+        #expect(fired.lowerBound < tap.lowerBound, "hasFired must be checked before the tap test, so a swipe never also taps")
+        #expect(tap.lowerBound < tapAction.lowerBound && tapAction.lowerBound < fire.lowerBound, "the tap action is read and fired only inside the isTap branch")
+    }
 }

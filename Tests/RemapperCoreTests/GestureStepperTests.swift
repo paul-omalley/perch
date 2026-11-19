@@ -89,14 +89,29 @@ struct GestureStepperTests {
         #expect(s.move(dx: 1, dy: 0, at: 0.77) == nil)
     }
 
-    @Test("Movement during the pause is kept, up to one threshold, so the next repeat needs the pause and a threshold")
+    @Test("Movement during the pause is kept only up to one threshold, so a reversal inside it cancels no more than that")
     func pauseMovementIsCappedAtOneThreshold() {
+        // The cap is visible through a reversal. After a right fire, 300 counts right inside the pause are kept as 120 (one
+        // threshold), not 300. Then 130 counts left inside the same pause leave -10: the next right count after the pause is
+        // nowhere near a fire. Uncapped, 300 - 130 = 170 would be waiting and the first count after the pause would fire.
         var s = began()
         #expect(s.move(dx: 130, dy: 0, at: 0.3) == .right)
-        // A threshold's worth rolled during the pause is kept, but nothing fires until the pause is over.
+        #expect(s.move(dx: 300, dy: 0, at: 0.5) == nil)
+        #expect(s.netX == 120)
+        #expect(s.move(dx: -130, dy: 0, at: 0.6) == nil)
+        #expect(s.netX == -10)
+        #expect(s.move(dx: 1, dy: 0, at: 0.71) == nil)      // the pause is over, but nothing like a threshold is waiting
+        // A threshold of its own is still enough once the pause is over.
+        #expect(s.move(dx: 129, dy: 0, at: 0.8) == .right)
+    }
+
+    @Test("A full threshold kept during the pause fires on the first count after it")
+    func aThresholdKeptDuringThePauseFiresRightAfter() {
+        var s = began()
+        #expect(s.move(dx: 130, dy: 0, at: 0.3) == .right)
         #expect(s.move(dx: 100, dy: 0, at: 0.5) == nil)
         #expect(s.move(dx: 100, dy: 0, at: 0.6) == nil)
-        // The pause is over and a threshold is waiting: the next count fires.
+        #expect(s.netX == 120)
         #expect(s.move(dx: 1, dy: 0, at: 0.71) == .right)
     }
 

@@ -42,6 +42,8 @@ public struct ButtonRow: Equatable, Sendable {
         public var threshold = 100.0
         public var freezePointer = true
         public var showFeedback = true
+        /// How the movement is read. Carried through every round trip so an edit in the window never turns a mouse gesture back into a ball one.
+        public var style = GestureStyle.ball
         /// Keyed like `GestureSpec.actions`: "tap", "up", "down", "left", "right".
         public var actions: [String: ButtonRow] = [:]
         public init() {}
@@ -130,6 +132,7 @@ public struct ButtonRow: Equatable, Sendable {
                 gesture.threshold = g.threshold
                 gesture.freezePointer = g.freezePointer
                 gesture.showFeedback = g.showFeedback
+                gesture.style = g.style
                 gesture.actions = g.actions.mapValues { ButtonRow(action: $0) }
             }
         case .haptic:
@@ -189,7 +192,7 @@ public struct ButtonRow: Equatable, Sendable {
             return binding(ActionSpec(.none), "Disabled")
         case ActionCatalog.gesture:
             var spec = GestureSpec(threshold: gesture.threshold, freezePointer: gesture.freezePointer,
-                                   showFeedback: gesture.showFeedback)
+                                   showFeedback: gesture.showFeedback, style: gesture.style)
             let scratch = Trigger(.hidBit, 99)
             for (key, row) in gesture.actions {
                 if let action = row.makeBinding(trigger: scratch)?.action { spec.actions[key] = action }
