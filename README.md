@@ -1,7 +1,7 @@
 # Perch
 
 A menu-bar app (and a Windows tray app) that manages your peripherals and runs your presentation tools: ELECOM trackballs (HUGE,
-IST Pro), Logitech devices (MX Master 3S, Spotlight 2) and any other mouse, VIA/QMK keyboards and the trackpad, each with its own
+IST Pro), Logitech devices (MX Master 4, MX Master 3S, Spotlight 2) and any other mouse, VIA/QMK keyboards and the trackpad, each with its own
 profile and per-app overrides. It adds hold-to-activate screen effects (a spotlight dim, a magnifier and a cursor ring), a gesture
 button, short/long-press actions, macros, Keystrokes (key caps and keyboard sounds), Keep Awake, Hide Desktop, Focus Dim and Mirror,
 and it can all be driven from a Stream Deck, Apple Shortcuts, Power Automate Desktop, scripts and links. Perch replaces ELECOM Mouse
@@ -234,7 +234,7 @@ Light taps on a Force Touch trackpad (Perch Settings > Feel > Haptic feedback, o
 ## Profiles: per mouse and per app
 
 The Buttons page has two menus under the picture: **Device** (the ones connected right now: IST Pro,
-HUGE, MX Master 3S, Spotlight, Spotlight 2) and **App** (All Apps, or an app you have added). There
+HUGE, MX Master 4, MX Master 3S, Spotlight, Spotlight 2) and **App** (All Apps, or an app you have added). There
 is no "all devices" choice, because no two devices share a button layout. Whatever you edit is
 stored for that device (and app) only, and a narrower choice inherits from the wider one, so an app
 profile only holds what is different from the device's own settings. Order of precedence, most
@@ -326,7 +326,7 @@ Perch talks HID++ 2.0 to Logitech devices through a Bolt receiver (or Bluetooth)
   Every other button is left exactly as the device normally behaves. When Perch quits, or a binding
   is removed, the control is handed back and the device confirms it. A taken-over control with no
   binding in the current app does its normal job (Back still goes back).
-- **What can be remapped.** MX Master 3S: middle button, SmartShift (top) button, Forward, Back and
+- **What can be remapped.** MX Master 4: middle button, top (SmartShift) button, Forward, Back, the thumb gesture button, the Haptic Sense Panel and the thumb wheel left and right (eight pins on the Developer Edition picture). MX Master 3S: middle button, SmartShift (top) button, Forward, Back and
   the thumb gesture button (left and right click cannot be taken over). **Spotlight 2** (force-sensing
   highlight button, Back and Next side by side, side Action button): the highlight button's light and
   hard press, Back and Next with their long presses, and the Action button. Its artwork is Logitech's
@@ -350,6 +350,8 @@ it back to check (the log says what it read back). "Stop Managing These Settings
 
 - **MX Master 3S:** pointer resolution (200 to 8000 DPI), ratchet or free-spin wheel, SmartShift
   on/off and its sensitivity, scroll direction (Follow macOS / Natural / Traditional), reverse thumb-wheel direction.
+- **MX Master 4** (a built-in device on the Mac, identified by its model rather than its receiver, so it should be the same over a Bolt receiver, Bluetooth or the USB-C cable; the real mouse has not been hand-checked yet): pointer resolution, ratchet or free-spin wheel with SmartShift on/off, its sensitivity and Scroll force, a grid of 16 haptic patterns with strength (Subtle, Low, Medium, High) and Battery saving, the Haptic Sense Panel's press force (Light, Medium, Hard, Firm) and a read-out of the Easy-Switch channel and host names (nothing here ever switches the mouse). An old generic "MX Master 4" record moves across once, with Undo. Guide, safety rules and the hand-check list: `docs/mx-master-4.md`.
+- **Actions Ring** (any button on any device, built for the MX Master 4's panel): bind the action **Actions Ring** to a button, hold it, move towards one of up to eight bubbles and release to run that slot; releasing in the centre does nothing. On the MX Master 4 each bubble you cross ticks the haptic motor; the overlay is drawn by Perch in Material and a slot that types text or runs a script shows only its kind. Edit the slots on the Buttons page; the same action is `{kind: "ring", slots: [...]}` in the CLI and API. Mac only for now.
 - **Spotlight 2:** haptic feedback on/off and strength, and a grid of all 19 vibration patterns
   (click one to feel it), grouped as taps, alerts, effects, breathing and timer, each with a
   sketch of its shape.
@@ -363,8 +365,7 @@ it back to check (the log says what it read back). "Stop Managing These Settings
   from the terminal.
 
 Not built yet: the Spotlight's presentation timer and air-mouse motion, the force-sensing
-thresholds of the highlight button, and the MX Master 4 (it needs to be connected to read its
-controls).
+thresholds of the highlight button, a ratchet-toggle action for the MX Master 4's top button, Options+-style haptic event switches, and the MX Master 4 and the Actions Ring on Windows (see `docs/parity-audit.md`, A19).
 
 **Do not run Logi Options+ at the same time.** Its background agent (`logioptionsplus_agent`, launchd
 label `com.logi.cp-dev-mgr`) keeps its own settings on the devices (it holds Middle, Forward, SmartShift

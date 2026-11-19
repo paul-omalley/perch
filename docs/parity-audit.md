@@ -64,6 +64,8 @@ Method: Mac inventory from `README.md`, `docs/*.md`, `Sources/TrackballRemapper/
 | Magnifier: lens size presets | Yes | Zoom presets only | small | |
 | Cursor ring shortcut, lens key, 3D tilt, ripple, per-button colours | Yes | Equivalent | none | |
 | Logitech: MX Master 3S, Spotlight, Spotlight 2, Superstrike settings, haptics grid, on-mouse profile | Yes | Equivalent | none | Windows writes stored settings only where the device differs (safer). |
+| Logitech: MX Master 4 (built-in kind, eight pins, `0x2111` SmartShift, haptics, panel press force, Easy-Switch read-out, one claim per mouse, kind migration) | Yes (`docs/mx-master-4.md`) | **Not built** | **large** | Windows still treats it as the generic `logi-mx-master-4`. The list is the Windows follow-up at the end of A. |
+| **Actions Ring** (hold a button, flick to a bubble, release to run it; any button on any device; haptic ticks on the MX Master 4) | Yes (`ring` action, overlay, editor, API) | **Not built**, and the shared conformance case now lists `ring`, so the Windows conformance step "the ones that cannot run on their own" fails until A19 is done | **large** | Windows needs the action kind kept in its config first, then the overlay. |
 | Logitech gesture button with raw movement | HID++ raw XY | Not requested (`Diverts.cs`), gesture motion comes from Raw Input | small, unverified | May work through Raw Input attribution. Needs hardware to prove. |
 | Trackpad / touchpad gestures (16), thresholds, overlap warning | Yes | Equivalent | none | Windows only sees Precision Touchpads. See B. |
 | Macros (mouse macros): format, modes, record, test, stop all | Yes | Equivalent | none | |
@@ -164,6 +166,17 @@ Effort words: small (under a day), medium (one to three days), large (four days 
 
 18. **Check, do not build yet.** Logitech MX Master gesture button on Windows: confirm on hardware whether Raw Input attribution is enough. If not, request HID++ raw movement (`Diverts.ReportingParameters(raw: true)` already exists) for controls bound to a gesture and feed `PointerRuntime.OnRaw`.
 
+
+19. **MX Master 4 and the Actions Ring on Windows (tracked, not built; the Mac work is `docs/mx-master-4.md`).** *Large.* No Windows source was edited on the Mac branch (there is no dotnet on that Mac), so none of this is built or run:
+    * `DeviceKinds.MxMaster4` (`"mxMaster4"`) in `windows/src/Perch.Core/Config/Trigger.cs`, and `IsBuiltIn`.
+    * `Models.BuiltInKindForName` in `windows/src/Perch.Logitech.Core/Models.cs`: "mx master 4" before "mx master 3s"; a model-ID path (`0xB042`, `0xB048`) in `windows/src/Perch.Logitech.Core/Discovery.cs` reading `0x0003` fn0 first.
+    * `windows/tests/Perch.Logitech.Tests/ProtocolTests.cs` lines 222 and 224 assert "MX Master 4" maps to `logi-mx-master-4`; they change to `mxMaster4` (keep `CustomKind` for unknown names), and line 396's empty control list for `logi-mx-master-4` becomes the eight-control list for `mxMaster4`.
+    * `windows/src/Perch.Logitech.Core/LogitechControls.cs`: the MX Master 4 entry (`0x1A0`, `0xD7` renamed), pins reused from the Mac, art copied to `windows/src/Perch.Windows/Assets/VendorArt/` and `windows/src/Perch.Devices/Assets/`.
+    * The simulator `windows/tests/Perch.Logitech.Tests/SimMouse.cs`: features `0x0003` (model B042), `0x2111`, `0x19B0` caps and config, `0x19C0`, `0x1814`, `0x1815` and the nine controls, fed from the same dump (`docs/research/tools/mx4-dump/dump-2026-11-19.txt`); conformance cases for `device show mxMaster4` under `docs/conformance`.
+    * The two bug fixes (haptic bit 0 with battery saving kept, thumb invert bit 0), the safety policy and reserved software IDs, link de-duplication, `0x2111` SmartShift, haptic filter and levels, panel press, the Easy-Switch read-out, the `0x8100` banner logic and the migration, in `Features.cs`, `StatusReader.cs` and `SettingsApplier.cs`.
+    * The `ring` action kind: Windows Core must at least read and keep a config holding one (today an unknown kind would fail the file, as `macro` did for old builds), then the WPF overlay, the same session model, and parity tests.
+    * **The conformance break.** The Mac branch edited the shared case `docs/conformance/cases/windows/windows-actions.json` (it now lists `ring` among the actions that cannot run on their own). The Windows C# conformance test loads every file under `cases/`, so it fails the step "the ones that cannot run on their own" until the following is done: rerun `windows/tools/gen_catalog.py` so `windows/src/Perch.Core/Catalog/MacCatalog.g.cs` has `ring` (regenerating alone is not enough, Windows would list it as runnable); add `ring` to `HeldButton` in `windows/src/Perch.Core/.../WindowsActions.cs` with parameter `slots` (array, required) and the unavailable reason "Windows does not have the Actions Ring yet" until the overlay exists (the table then lists nine Windows-unavailable actions, not eight); mirror the codec's `ring` view and build in `BindingCodec.cs` (slots 1 to 8, each built `inside`, kinds from the slot rule, `ring` refused inside a gesture, press or ring, ring slots counted as sensitive; the Mac accepts a macro in a ring slot, so `BindingCodec.cs` must accept one too); and mirror the `BindingPorts` redaction in `BindingPorts.cs` (walk a ring's `slots`, naming `action.slots.N.target`).
+
 ---
 
 ## B. Differences that are fine or unavoidable
@@ -178,7 +191,7 @@ Effort words: small (under a day), medium (one to three days), large (four days 
 | ELECOM IST Pro and HUGE | Direct HID reading and Mac-side resolution writes | Uses Mouse Assistant's `ElecomAgentService.dll`, never bundled | Windows blocks mouse HID. Needs Mouse Assistant installed, which the Home notice only partly says (item A10). |
 | Trackpad / touchpad | MultitouchSupport, any pad | Raw Input, Precision Touchpads only | Platform limit. Pinch to zoom the lens has no Windows equivalent. |
 | Keep Awake | `caffeinate` | `SetThreadExecutionState` | Same modes. |
-| Window actions | Mac key shortcuts | Win keys and Perch helpers | Same ids. Eight Mac-only actions are marked unavailable with reasons. |
+| Window actions | Mac key shortcuts | Win keys and Perch helpers | Same ids. Eight Mac-only actions are marked unavailable with reasons, nine once the Actions Ring (`ring`) is in the Windows table (A19). |
 | OCR and colour picker | Built in | PowerToys shortcut | Needs PowerToys. Worth a one-line note in the picker. |
 | Shortcut storage | Key code and modifiers | `ctrl+alt+t` text in `Target` | Needs translation (A8), not a rewrite. |
 | App identity in profiles | Bundle id | Process name | Per-app profiles do not carry across platforms. Accepted. |
@@ -229,6 +242,7 @@ Kept short, nothing padded.
 | Backup and sync items | `Sources/TrackballRemapper/Sync/PerchItems.swift` | `windows/src/Perch.Sync.Core/ConfigItems.cs`, `Perch.Sync/BackupService.cs` |
 | Battery and History | `Sources/TrackballRemapper/Settings/HealthPage.swift` | `windows/src/Perch.Sync/HealthService.cs`, `HistoryPage.cs`, `Perch.Sync.Core/DeviceHealth.cs` |
 | Focus Dim blur | `Sources/TrackballRemapper/Presenting/DesktopService.swift` | `windows/src/Perch.Pointer.Core/Presenting.cs` (DimStyle, DimBlurRadius) |
+| MX Master 4 and the Actions Ring | `docs/mx-master-4.md`, `Sources/RemapperCore/HIDPP/`, `ActionsRing.swift` | not built (A19) |
 | Logitech divert and raw | `Sources/TrackballRemapper/Logitech/LogitechService.swift` | `windows/src/Perch.Logitech.Core/Diverts.cs` |
 | Shortcut handling | `Sources/RemapperCore/ActionCatalog.swift` | `windows/src/Perch.Core/Actions/ActionPlanner.cs`, `WindowsTable.cs` |
 | Keycode picker | `Sources/RemapperCore/QMKKeycodes.swift` | `windows/src/Perch.Keyboards.Core/QmkKeycodes.cs`, `Perch.Keyboards/NativePicker.cs` |

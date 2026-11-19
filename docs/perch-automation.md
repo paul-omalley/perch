@@ -304,7 +304,7 @@ What the `windows` area adds (contract `docs/cli-api-v2.md` section 9; shapes in
 
 | Route | Tier | What |
 |:--|:--|:--|
-| `GET /v2/actions[?category=&platform=&targetable=&runnable=&q=]`, `GET /v2/actions/{id}` | safe | the catalogue (143 ids) with category, `runnable` (and `notRunnableReason`), `targetable`, `platforms {mac, windows}`, `needs`, `parameters`, the readable `cli` command; `{id}` takes the lookup rule |
+| `GET /v2/actions[?category=&platform=&targetable=&runnable=&q=]`, `GET /v2/actions/{id}` | safe | the catalogue (143 ids, 144 on the Mac with `ring`) with category, `runnable` (and `notRunnableReason`), `targetable`, `platforms {mac, windows}`, `needs`, `parameters`, the readable `cli` command; `{id}` takes the lookup rule |
 | `POST /v2/actions/{id}/check` | safe | `{canRun, reasons[]}`: paused, missing permission, no such target, not runnable here; runs nothing |
 | `POST /v2/actions/{id}/run` | guarded | `{target?, dryRun?}`; window actions act on the target, others run as `action.run` does |
 | `GET /v2/displays[/{ref}]` | safe | id, index, name, `main`, `scale`, `frame` and `usable` (points), `pixels`, `windows` (ids) |
