@@ -855,7 +855,7 @@
         "kind"
       ],
       "additionalProperties": true,
-      "description": "What a control does. kind is catalogue (id from perch action list), shortcut (shortcut text such as ctrl+alt+t, or the stored keyCode and modifiers), macro (target: id or name), effects, pointerSpeed, scrollMode (mode hold|toggle, speedPercent), launch, shell, typeText (target; private), mouseClick, media, scrollStep, system, haptic, gesture (threshold, freezePointer, showFeedback, actions: tap, up, down, left, right), press (longPressSeconds, actions: short, long), none (swallow the control) or passthrough (leave it alone here). A shown action also has title and, when it holds private text, sensitive.",
+      "description": "What a control does. kind is catalogue (id from perch action list), shortcut (shortcut text such as ctrl+alt+t, or the stored keyCode and modifiers), macro (target: id or name), effects, pointerSpeed, scrollMode (mode hold|toggle, speedPercent), launch, shell, typeText (target; private), mouseClick, media, scrollStep, system, haptic, gesture (threshold, freezePointer, showFeedback, actions: tap, up, down, left, right), press (longPressSeconds, actions: short, long), ring (slots: 1 to 8 actions, clockwise from the top, each an action that is not a gesture, press, ring, macro or passthrough; an empty slot is none), none (swallow the control) or passthrough (leave it alone here). A shown action also has title and, when it holds private text, sensitive.",
       "properties": {
         "kind": {
           "enum": [
@@ -875,12 +875,22 @@
             "haptic",
             "gesture",
             "press",
+            "ring",
             "none",
             "passthrough"
           ]
         },
         "title": {
           "type": "string"
+        },
+        "slots": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "description": "For ring: what each slot of the Actions Ring does, clockwise from the top. A shown ring has the same members as it is sent with.",
+          "items": {
+            "$ref": "#/$defs/bindingAction"
+          }
         }
       }
     },

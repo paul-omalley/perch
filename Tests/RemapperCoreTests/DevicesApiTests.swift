@@ -96,6 +96,80 @@ struct DevicesApiTests {
         #expect(Self.built(["kind": "none"]) == ["kind": "none"])
     }
 
+    // MARK: Actions Ring
+
+    private static func ringProblems(_ json: JSONValue) -> [JSONValue] {
+        if case .failure(let p) = BindingCodec.buildAction(json, ctx) { return p }
+        return []
+    }
+
+    @Test func codecBuildsAndViewsARing() throws {
+        // The CLI's JSON: three slots, one of them empty, one a shortcut.
+        let json: JSONValue = ["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"], ["kind": "none"], ["kind": "shortcut", "shortcut": "ctrl+alt+t"]]]
+        let ring = try #require(Self.built(json))
+        #expect(ring["kind"]?.asString == "ring")
+        let slots = try #require(ring["ring"]?["slots"]?.asArray)
+        #expect(slots.count == 3)
+        #expect(slots[0]["preset"]?.asString == "copy" && slots[0]["kind"]?.asString == "shortcut")
+        #expect(slots[1] == ["kind": "none"])      // an empty slot keeps its place
+        #expect(slots[2]["keyCode"]?.asInt == 17)
+        // It is what the app stores: the same JSON as an ActionSpec for those slots.
+        let typed = try JSONValue.of(ActionSpec(.ring, ring: ActionsRingSpec(slots: [
+            ActionSpec(.shortcut, keyCode: 8, modifiers: ["command"], preset: "copy"), ActionSpec(.none),
+            ActionSpec(.shortcut, keyCode: 17, modifiers: ["control", "option"], preset: "shortcut")])))
+        #expect(ring == typed)
+        // The view reads back as the same ring, and can be sent back as it is.
+        let view = BindingCodec.actionView(ring, Self.ctx)
+        #expect(view["kind"]?.asString == "ring")
+        #expect(view["title"]?.asString == "Actions Ring, 2 actions")
+        let shown = try #require(view["slots"]?.asArray)
+        #expect(shown.count == 3)
+        #expect(shown[0]["kind"]?.asString == "catalogue" && shown[0]["id"]?.asString == "copy")
+        #expect(shown[1]["kind"]?.asString == "none")
+        #expect(Self.built(view) == ring)
+        // A ring with its slots is a decodable action.
+        #expect(try JSONDecoder().decode(ActionSpec.self, from: JSONEncoder().encode(ring)).ring?.slots.count == 3)
+        // One slot is enough, and so are eight.
+        #expect(Self.built(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"]]]) != nil)
+        #expect(Self.built(["kind": "ring", "slots": .array(Array(repeating: ["kind": "catalogue", "id": "copy"], count: 8))]) != nil)
+    }
+
+    @Test func codecRejectsNineSlots() {
+        let nine: JSONValue = ["kind": "ring", "slots": .array(Array(repeating: ["kind": "catalogue", "id": "copy"], count: 9))]
+        let problems = Self.ringProblems(nine)
+        #expect(problems.first?["code"]?.asString == "out-of-range")
+        #expect(problems.first?["path"]?.asString == "action.slots")
+        // No slots, and no slots member at all, are refused too: a ring with nothing to choose is no ring.
+        #expect(Self.ringProblems(["kind": "ring", "slots": []]).first?["code"]?.asString == "out-of-range")
+        #expect(Self.ringProblems(["kind": "ring"]).first?["code"]?.asString == "missing")
+        #expect(Self.ringProblems(["kind": "ring", "slots": "copy"]).first?["code"]?.asString == "unreadable")
+    }
+
+    @Test func codecRejectsAGestureInASlot() {
+        for kind in ["gesture", "press", "macro"] as [JSONValue] {
+            let p = Self.ringProblems(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"], ["kind": kind]]])
+            #expect(p.first?["code"]?.asString == "not-allowed", "\(kind)")
+            #expect(p.first?["path"]?.asString == "action.slots.1.kind", "\(kind)")
+        }
+        // A ring cannot sit inside a ring, nor inside a gesture or a short and long press, and a slot cannot be left alone.
+        #expect(Self.ringProblems(["kind": "ring", "slots": [["kind": "ring", "slots": [["kind": "none"]]]]]).first?["code"]?.asString == "not-allowed")
+        #expect(Self.ringProblems(["kind": "gesture", "actions": ["tap": ["kind": "ring", "slots": [["kind": "none"]]]]]).first?["code"]?.asString == "not-allowed")
+        #expect(Self.ringProblems(["kind": "press", "actions": ["long": ["kind": "ring", "slots": [["kind": "none"]]]]]).first?["code"]?.asString == "not-allowed")
+        #expect(Self.ringProblems(["kind": "ring", "slots": [["kind": "passthrough"]]]).first?["code"]?.asString == "not-allowed")
+        // A slot's own problems are named by slot.
+        let bad = Self.ringProblems(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"], ["kind": "mouseClick", "button": 9]]])
+        #expect(bad.first?["code"]?.asString == "out-of-range" && bad.first?["path"]?.asString == "action.slots.1.button")
+        // Only the ring's own members.
+        #expect(Self.ringProblems(["kind": "ring", "slots": [["kind": "none"]], "colour": "red"]).first?["code"]?.asString == "unknown-member")
+    }
+
+    @Test func aRingWithTypedTextInASlotIsSensitive() throws {
+        let ring = try #require(Self.built(["kind": "ring", "slots": [["kind": "typeText", "target": "hunter2"]]]))
+        #expect(BindingCodec.isSensitive(ring))
+        #expect(BindingCodec.defaultNote(ring, Self.ctx) == "Actions Ring, 1 action")
+        #expect(!BindingCodec.isSensitive(try #require(Self.built(["kind": "ring", "slots": [["kind": "catalogue", "id": "copy"]]]))))
+    }
+
     @Test func badActionsSayWhy() {
         func code(_ json: JSONValue) -> String? { if case .failure(let p) = BindingCodec.buildAction(json, Self.ctx) { return p.first?["code"]?.asString }; return nil }
         #expect(code(["kind": "fly"]) == "not-allowed")

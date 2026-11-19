@@ -64,9 +64,10 @@ public enum ActionTable {
         "toggleDock": "No equivalent of hiding the Dock",
         "lookUp": "No equivalent of Look Up",
         "screenshotTimer": "The Snipping Tool delay needs its own window",
+        "ring": "Windows does not have the Actions Ring yet",
     ]
 
-    static let heldButton: Set<String> = ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "haptic"]
+    static let heldButton: Set<String> = ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic"]
     static let needsParameter: Set<String> = ["shortcut", "launch", "shell", "text"]
 
     /// The readable CLI spelling of the actions that have one (docs/cli-api-v2.md section 9, "Readable aliases").
@@ -93,6 +94,7 @@ public enum ActionTable {
         case "highlighter", "slowPointer", "scrollMode": return [p("mode", "string", allowed: ["hold", "toggle"])]
         case "gesture": return [p("swipes", "object", required: true)]
         case "press": return [p("short", "object", required: true), p("long", "object", required: true)]
+        case "ring": return [p("slots", "array", required: true)]
         case "haptic": return [p("pattern", "string", required: true)]
         case "shortcut": return [p("keyCode", "integer", required: true), p("modifiers", "array", allowed: ["control", "option", "command", "shift"])]
         case "launch": return [p("target", "string", required: true)]

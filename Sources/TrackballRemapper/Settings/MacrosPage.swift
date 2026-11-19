@@ -431,10 +431,10 @@ private extension MacroStep.Content {
     }
 }
 
-/// The action kinds a step cannot be: the ones that are held or toggled, a gesture, a shell command or another macro.
+/// The action kinds a step cannot be: the ones that are held or toggled, a gesture, an Actions Ring, a shell command or another macro.
 private let actionStepHidden: Set<String> = [
     ActionCatalog.none, ActionCatalog.highlighter, ActionCatalog.slowPointer, ActionCatalog.scrollMode, ActionCatalog.gesture,
-    ActionCatalog.press, ActionCatalog.haptic, ActionCatalog.shell, ActionCatalog.macro, ActionCatalog.disable,
+    ActionCatalog.press, ActionCatalog.ring, ActionCatalog.haptic, ActionCatalog.shell, ActionCatalog.macro, ActionCatalog.disable,
 ]
 
 /// One step: its handle, its number, its type and, under them, its fields, in the same layout at every width (a layout that swapped with the width made

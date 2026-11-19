@@ -300,6 +300,10 @@ final class Engine {
         case .macro:
             // A wheel notch has no release, so it is over as soon as it starts.
             runMacro(action, owner: trigger, down: down, instant: trigger.kind == .wheel)
+        case .ring:
+            // The window that draws the ring and the runner that carries out its slot come later in this branch. Until then the
+            // button does nothing, as an empty binding would.
+            break
         case .none, .passthrough:
             break
         }

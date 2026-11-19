@@ -562,7 +562,7 @@ struct TrackpadGestureEditor: View {
     @ObservedObject var store: SettingsStore
 
     /// Actions that are held or toggled with a ball or a button (a trackpad gesture is over in an instant), or need a mouse.
-    static let hidden: Set<String> = [ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.haptic,
+    static let hidden: Set<String> = [ActionCatalog.gesture, ActionCatalog.press, ActionCatalog.ring, ActionCatalog.haptic,
                                       ActionCatalog.slowPointer, ActionCatalog.scrollMode]
 
     var body: some View {

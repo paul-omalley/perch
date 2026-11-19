@@ -35,14 +35,16 @@ public struct ActionsRingSpec: Codable, Equatable, Sendable {
         "cut", "copy", "paste", "navForward", "navBack", "undo", "redo", "openFinder",
     ].map { ActionCatalog.entry($0)?.spec ?? ActionSpec(.none) })
 
+    /// "Actions Ring, 3 actions": how the ring is named in a list, a snapshot and the API. `actions` counts the slots that do something.
+    public static func summary(actions: Int) -> String { "Actions Ring, \(actions) action\(actions == 1 ? "" : "s")" }
+    public var summary: String { Self.summary(actions: slots.filter { $0.kind != .none }.count) }
+
     /// Whether an action may sit in a slot. A slot runs when the button is released, so anything that holds, or
     /// decides between a short and a long press, makes no sense in one, and a ring inside a ring never would.
     public static func allowedInSlot(_ kind: ActionSpec.Kind) -> Bool {
         switch kind {
-        case .gesture, .press, .passthrough:
+        case .gesture, .press, .passthrough, .ring:
             return false
-        // TASK 16: when `ActionSpec.Kind.ring` is added, list it in the case above.
-        // `ActionsRingTests.ringInsideARingIsNotAllowedOnceTheKindExists` fails until it is.
         default:
             return true
         }

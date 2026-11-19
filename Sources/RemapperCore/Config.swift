@@ -235,6 +235,9 @@ public struct ActionSpec: Codable, Equatable, Sendable {
         /// Play a macro. `target` is the macro's id (see `PerchMacro`). Older versions of Perch do not know this kind and
         /// cannot read a file that has one.
         case macro
+        /// Hold, flick towards a bubble, release to run it. See `ring`. Older versions of Perch, and the Windows build, do
+        /// not know this kind and cannot read a file that has one.
+        case ring
     }
     public var kind: Kind
     /// macOS virtual key code, for `shortcut`.
@@ -268,17 +271,21 @@ public struct ActionSpec: Codable, Equatable, Sendable {
     public var press: PressSpec?
     /// For `haptic`: the pattern number.
     public var waveform: Int?
+    /// For `ring`: the actions the ring offers.
+    public var ring: ActionsRingSpec?
 
     public init(_ kind: Kind, keyCode: Int? = nil, modifiers: [String]? = nil,
                 mode: ActivationMode? = nil, speedFactor: Double? = nil, systemAction: String? = nil,
                 button: Int? = nil, clickCount: Int? = nil, mediaKey: String? = nil,
                 target: String? = nil, direction: String? = nil, preset: String? = nil,
-                gesture: GestureSpec? = nil, press: PressSpec? = nil, waveform: Int? = nil) {
+                gesture: GestureSpec? = nil, press: PressSpec? = nil, waveform: Int? = nil,
+                ring: ActionsRingSpec? = nil) {
         self.kind = kind; self.keyCode = keyCode; self.modifiers = modifiers
         self.mode = mode; self.speedFactor = speedFactor; self.systemAction = systemAction
         self.button = button; self.clickCount = clickCount; self.mediaKey = mediaKey
         self.target = target; self.direction = direction; self.preset = preset
         self.gesture = gesture; self.press = press; self.waveform = waveform
+        self.ring = ring
     }
 }
 

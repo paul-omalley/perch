@@ -22,11 +22,14 @@ public struct ButtonRow: Equatable, Sendable {
     public var press = PressRows()
     /// Haptic pattern number, when `actionID` is the haptic choice.
     public var waveform = HapticPattern.defaultID
+    /// Actions Ring settings, when `actionID` is the ring choice.
+    public var ring = RingRows()
 
     public init(actionID: String = ActionCatalog.none, mode: ActivationMode = .toggle,
                 speedPercent: Double? = nil, keyCode: Int? = nil,
                 modifiers: [String] = [], target: String = "") {
         self.actionID = actionID
+        if actionID == ActionCatalog.ring { ring = .defaults }
         self.mode = mode
         self.speedPercent = speedPercent
         self.keyCode = keyCode
@@ -53,6 +56,18 @@ public struct ButtonRow: Equatable, Sendable {
         public var actions: [String: ButtonRow] = [:]
         public init() {}
         public func row(_ key: String) -> ButtonRow { actions[key] ?? ButtonRow() }
+    }
+
+    /// The Actions Ring choice's own settings: what each slot does, clockwise from the top, as rows like any other control's.
+    /// A row that is not the ring holds none; choosing the ring fills in the Options+ defaults (`init(actionID:)`, or `.defaults`
+    /// where a row changes its choice to the ring). Not filled by default, since each default slot is itself a row.
+    public struct RingRows: Equatable, Sendable {
+        public var slots: [ButtonRow] = []
+        public init() {}
+        public init(spec: ActionsRingSpec) { slots = spec.slots.map { ButtonRow(action: $0) } }
+
+        /// Cut, Copy, Paste, Forward, Back, Undo, Redo and Open Finder.
+        public static var defaults: RingRows { RingRows(spec: .optionsPlusDefaults) }
     }
 
     public var supportsMode: Bool { ActionCatalog.modeIDs.contains(actionID) }
@@ -126,6 +141,9 @@ public struct ButtonRow: Equatable, Sendable {
                 press.longPressSeconds = p.longPressSeconds
                 press.actions = p.actions.mapValues { ButtonRow(action: $0) }
             }
+        case .ring:
+            self.init(actionID: ActionCatalog.ring)       // a ring with no slots stored is the defaults
+            if let r = a.ring { ring = RingRows(spec: r) }
         case .system, .mouseClick, .media, .scrollStep:
             var bare = a; bare.preset = nil
             if let match = ActionCatalog.entries.first(where: { $0.spec == bare }) {
@@ -186,6 +204,15 @@ public struct ButtonRow: Equatable, Sendable {
                 if let action = row.makeBinding(trigger: scratch)?.action { spec.actions[key] = action }
             }
             return binding(ActionSpec(.press, press: spec), "Short and long press")
+        case ActionCatalog.ring:
+            // An empty slot (nothing chosen) keeps its place as `.none`. A kind a slot cannot hold (a ring inside a ring, a gesture,
+            // a short and long press) is stored as an empty slot too, so the file never holds one.
+            let scratch = Trigger(.hidBit, 99)
+            let slots = ring.slots.map { row -> ActionSpec in
+                guard let action = row.makeBinding(trigger: scratch)?.action, ActionsRingSpec.allowedInSlot(action.kind) else { return ActionSpec(.none) }
+                return action
+            }
+            return binding(ActionSpec(.ring, ring: ActionsRingSpec(slots: slots)), "Actions Ring")
         default:
             guard var spec = ActionCatalog.entry(actionID)?.spec else { return nil }
             spec.preset = actionID

@@ -78,6 +78,7 @@ public enum ActionCatalog {
     public static let press = "press"
     public static let haptic = "haptic"
     public static let macro = "macro"
+    public static let ring = "ring"
 
     /// Choices that support hold versus toggle.
     public static let modeIDs: Set<String> = [highlighter, slowPointer, scrollMode]
@@ -100,6 +101,7 @@ public enum ActionCatalog {
             CatalogEntry(scrollMode, "Scroll mode (ball scrolls)", .pointer, nil),
             CatalogEntry(gesture, "Gesture button (swipe the ball)…", .pointer, nil),
             CatalogEntry(press, "Short press and long press…", .pointer, nil),
+            CatalogEntry(ring, "Actions Ring", .pointer, nil),
             CatalogEntry(haptic, "Haptic pulse (Spotlight 2)…", .pointer, nil),
             CatalogEntry("ringLens", "Cursor ring magnifier (hold)", .pointer, sys("ringLens")),
             CatalogEntry("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", .pointer, sys("ringLensToggle")),

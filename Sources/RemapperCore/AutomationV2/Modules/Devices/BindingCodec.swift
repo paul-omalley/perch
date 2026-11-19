@@ -198,6 +198,12 @@ public enum BindingCodec {
             for (k, v) in p?["actions"]?.asObject ?? [:] where depth < 2 { actions[k] = actionView(v, ctx, depth: depth + 1) }
             o["actions"] = .object(actions)
             return finish("Short and long press, \(actions.count) action\(actions.count == 1 ? "" : "s")")
+        case "ring":
+            // A ring stored without its slots is the Options+ defaults, as the app reads it.
+            let stored = stored["ring"]?["slots"]?.asArray ?? (try? JSONValue.of(ActionsRingSpec.optionsPlusDefaults))?["slots"]?.asArray ?? []
+            let slots = Array(stored.prefix(ActionsRingSpec.maxSlots))
+            o["slots"] = .array(depth < 2 ? slots.map { actionView($0, ctx, depth: depth + 1) } : [])
+            return finish(ActionsRingSpec.summary(actions: slots.filter { $0["kind"]?.asString != "none" }.count))
         case "passthrough": return finish("Normal behaviour")
         case "none": return finish("Nothing (swallow)")
         default: return finish(kind)
@@ -214,11 +220,11 @@ public enum BindingCodec {
         "catalogue": ["id"], "shortcut": ["shortcut", "keyCode", "modifiers"], "macro": ["target", "macro"], "effects": ["mode"], "pointerSpeed": ["mode", "speedPercent"], "scrollMode": ["mode"],
         "launch": ["target", "sensitive"], "shell": ["target", "sensitive"], "typeText": ["target", "sensitive"], "mouseClick": ["button", "clickCount"], "media": ["mediaKey"],
         "scrollStep": ["direction"], "system": ["systemAction"], "haptic": ["waveform"], "gesture": ["threshold", "freezePointer", "showFeedback", "actions"],
-        "press": ["longPressSeconds", "actions"], "none": [], "passthrough": [],
+        "press": ["longPressSeconds", "actions"], "ring": ["slots"], "none": [], "passthrough": [],
     ]
-    public static var actionKinds: [String] { ["catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "none", "passthrough"] }
+    public static var actionKinds: [String] { ["catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "ring", "none", "passthrough"] }
 
-    /// Builds the stored action from the API's. Problems name the member (`action.shortcut`). `inside` is true for the actions of a gesture or a short and long press, which cannot hold another gesture, press or macro.
+    /// Builds the stored action from the API's. Problems name the member (`action.shortcut`). `inside` is true for the actions of a gesture, a short and long press or an Actions Ring slot, which cannot hold another gesture, press, ring or macro.
     public static func buildAction(_ input: JSONValue?, path: String = "action", inside: Bool = false, lenient: Bool = false, _ ctx: ActionContext) -> Result<JSONValue, [JSONValue]> {
         if let text = input?.asString {
             guard let expanded = shorthand(text) else { return .failure([problem(path, "unreadable", "\"\(text)\" is not an action: give a catalogue id, kind:value (shortcut:ctrl+alt+t) or a JSON action.")]) }
@@ -231,8 +237,8 @@ public enum BindingCodec {
         var problems: [JSONValue] = []
         for k in o.keys.sorted() where k != "kind" && k != "title" && !members.contains(k) { problems.append(problem("\(path).\(k)", "unknown-member", "\(kind) actions do not take \(k).")) }
         if !problems.isEmpty { return .failure(problems) }
-        if inside, ["gesture", "press", "macro"].contains(kind) {
-            return .failure([problem("\(path).kind", "not-allowed", "A gesture or short and long press cannot hold a \(kind) action.")])
+        if inside, ["gesture", "press", "ring", "macro"].contains(kind) {
+            return .failure([problem("\(path).kind", "not-allowed", "A gesture, short and long press or Actions Ring cannot hold a \(kind) action.")])
         }
         func str(_ k: String) -> String? { o[k]?.asString }
         func fail(_ member: String, _ code: String, _ message: String) -> Result<JSONValue, [JSONValue]> { .failure([problem("\(path).\(member)", code, message)]) }
@@ -324,6 +330,26 @@ public enum BindingCodec {
             }
             p["actions"] = .object(actions)
             out["press"] = .object(p)
+        case "ring":
+            guard let list = o["slots"] else { return fail("slots", "missing", "Give slots: 1 to \(ActionsRingSpec.maxSlots) actions, clockwise from the top.") }
+            guard let items = list.asArray else { return fail("slots", "unreadable", "slots is a list of actions, clockwise from the top.") }
+            guard items.count >= 1, items.count <= ActionsRingSpec.maxSlots else {
+                return .failure([problem("\(path).slots", "out-of-range", "An Actions Ring has 1 to \(ActionsRingSpec.maxSlots) slots.", min: 1, max: Double(ActionsRingSpec.maxSlots))])
+            }
+            var slots: [JSONValue] = []
+            for (i, item) in items.enumerated() {
+                // An empty slot is `none` and stays in its place, unlike a gesture's or a press's, where nothing stores nothing.
+                switch buildAction(item, path: "\(path).slots.\(i)", inside: true, lenient: lenient, ctx) {
+                case .failure(let p): return .failure(p)
+                case .success(let a):
+                    let slotKind = a["kind"]?.asString ?? ""
+                    guard ActionSpec.Kind(rawValue: slotKind).map(ActionsRingSpec.allowedInSlot) == true else {
+                        return .failure([problem("\(path).slots.\(i).kind", "not-allowed", "A \(slotKind) action cannot sit in an Actions Ring slot.")])
+                    }
+                    slots.append(a)
+                }
+            }
+            out["ring"] = .object(["slots": .array(slots)])
         default: break      // none, passthrough
         }
         let stored = JSONValue.object(out)
@@ -355,12 +381,13 @@ public enum BindingCodec {
         return actionView(stored, ctx)["title"]?.asString
     }
 
-    /// Whether a stored action holds text that can be private (a launch target, a shell command, typed text), here or inside a gesture or press.
+    /// Whether a stored action holds text that can be private (a launch target, a shell command, typed text), here or inside a gesture, press or ring.
     public static func isSensitive(_ stored: JSONValue) -> Bool {
         if noteSensitiveKinds.contains(stored["kind"]?.asString ?? "") { return true }
         for key in ["gesture", "press"] {
             for (_, v) in stored[key]?["actions"]?.asObject ?? [:] where isSensitive(v) { return true }
         }
+        for v in stored["ring"]?["slots"]?.asArray ?? [] where isSensitive(v) { return true }
         return false
     }
 }

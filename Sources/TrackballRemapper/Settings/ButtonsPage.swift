@@ -459,6 +459,8 @@ struct ActionPicker: View {
     private var actionID: Binding<String> {
         Binding(get: { row.actionID }, set: { id in
             if id == ActionCatalog.haptic, row.actionID != id { row.waveform = HapticPattern.startingID(current: row.waveform, offered: hapticOffered) }
+            // A row that has never been a ring starts it on the Options+ actions; one that was keeps what it was set to.
+            if id == ActionCatalog.ring, row.ring.slots.isEmpty { row.ring = .defaults }
             row.actionID = id
         })
     }
@@ -470,7 +472,7 @@ struct ActionPicker: View {
                 Text("Nothing (default)").tag(ActionCatalog.none)
             }
             ForEach(CatalogCategory.allCases, id: \.self) { category in
-                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
+                let items = ActionCatalog.entries(in: category).filter { !(nested && ($0.id == ActionCatalog.gesture || $0.id == ActionCatalog.press || $0.id == ActionCatalog.ring || $0.id == ActionCatalog.macro)) && !hidden.contains($0.id) }
                 if !items.isEmpty {
                     Section(category.title) {
                         ForEach(items) { item in
@@ -643,6 +645,8 @@ extension ButtonRow {
         case ActionCatalog.press:
             let n = press.actions.values.filter { $0.actionID != ActionCatalog.none }.count
             return n == 0 ? "Short / long press (nothing set yet)" : "Short / long press · \(n) action\(n == 1 ? "" : "s")"
+        case ActionCatalog.ring:
+            return ActionsRingSpec.summary(actions: ring.slots.filter { $0.actionID != ActionCatalog.none && $0.actionID != ActionCatalog.disable }.count)
         case ActionCatalog.customShortcut:
             return keyCode == nil ? "Keyboard shortcut (not set)" : KeyNames.description(keyCode: keyCode, modifiers: modifiers)
         case ActionCatalog.launch, ActionCatalog.shell, ActionCatalog.typeText:

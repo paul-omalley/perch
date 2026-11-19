@@ -173,22 +173,22 @@ struct WindowsActionTests {
 
     @Test func theDescriptorsCoverTheWholeCatalogue() {
         #expect(all.map(\.id) == ActionCatalog.entries.map(\.id))
-        #expect(all.count == 146)
+        #expect(all.count == 147)
         #expect(Set(all.map(\.id)).count == all.count)
     }
 
-    @Test func windowsLacksExactlyTheEightTheContractNames() {
+    @Test func windowsLacksTheEightTheContractNamesAndTheActionsRing() {
         let missing = Set(all.filter { !$0.windowsAvailable }.map(\.id))
-        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer"])
+        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer", "ring"])
         #expect(all.allSatisfy { $0.macAvailable })
         #expect(all.filter { !$0.windowsAvailable }.allSatisfy { $0.windowsReason?.isEmpty == false })
     }
 
-    @Test func elevenEntriesCannotRunOnTheirOwnAndEachSaysWhy() {
+    @Test func twelveEntriesCannotRunOnTheirOwnAndEachSaysWhy() {
         let stuck = all.filter { !$0.runnable }
-        #expect(stuck.map(\.id) == ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "haptic", "shortcut", "launch", "shell", "text", "macro"])
-        #expect(Set(stuck.prefix(6).compactMap(\.notRunnableReason)) == ["needs-held-button"])
-        #expect(Set(stuck.dropFirst(6).prefix(4).compactMap(\.notRunnableReason)) == ["needs-parameter"])
+        #expect(stuck.map(\.id) == ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic", "shortcut", "launch", "shell", "text", "macro"])
+        #expect(Set(stuck.prefix(7).compactMap(\.notRunnableReason)) == ["needs-held-button"])
+        #expect(Set(stuck.dropFirst(7).prefix(4).compactMap(\.notRunnableReason)) == ["needs-parameter"])
         #expect(stuck.last?.notRunnableReason == "use-macro-run")
         #expect(stuck.allSatisfy { !$0.parameters.isEmpty })
         #expect(all.filter(\.runnable).allSatisfy { $0.parameters.isEmpty && $0.notRunnableReason == nil })

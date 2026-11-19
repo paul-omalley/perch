@@ -119,4 +119,17 @@ struct SnapshotTests {
         #expect(text.contains { $0.hasPrefix("Safari · Button 5:") && $0.contains("nothing") && $0.contains("type text") })
         #expect(!text.contains { $0.contains("my-password-123") })
     }
+
+    @Test func snapshotDescribesARing() {
+        #expect(SnapshotDiff.describe(ActionSpec(.ring, ring: ActionsRingSpec.optionsPlusDefaults)) == "Actions Ring, 8 actions")
+        #expect(SnapshotDiff.describe(ActionSpec(.ring, ring: ActionsRingSpec(slots: [ActionSpec(.none), ActionSpec(.shortcut, keyCode: 8)]))) == "Actions Ring, 1 action")
+        #expect(SnapshotDiff.describe(ActionSpec(.ring)) == "Actions Ring, 8 actions")      // no member: the defaults
+        // A change is worded with it, and what is typed into a slot is not repeated.
+        let secret = ActionSpec(.ring, ring: ActionsRingSpec(slots: [ActionSpec(.typeText, target: "my-password-123")]))
+        let a = MouseState(profiles: [BindingProfile(device: .istPro, app: nil, appName: nil, bindings: [ButtonBinding(Trigger(.hidBit, 4), ActionSpec(.none))])])
+        let b = MouseState(profiles: [BindingProfile(device: .istPro, app: nil, appName: nil, bindings: [ButtonBinding(Trigger(.hidBit, 4), secret)])])
+        let text = SnapshotDiff.between(snapshot(mouse: a), snapshot(mouse: b)).map(\.text)
+        #expect(text.contains { $0.contains("nothing") && $0.contains("Actions Ring, 1 action") })
+        #expect(!text.contains { $0.contains("my-password-123") })
+    }
 }

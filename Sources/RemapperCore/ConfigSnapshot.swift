@@ -322,6 +322,7 @@ public enum SnapshotDiff {
         case .mouseClick: return "a mouse click"
         case .none: return "nothing"
         case .passthrough: return "the button's normal action"
+        case .ring: return (action.ring ?? .optionsPlusDefaults).summary      // a count only: what a slot types or runs is not repeated
         default: return action.kind.rawValue
         }
     }

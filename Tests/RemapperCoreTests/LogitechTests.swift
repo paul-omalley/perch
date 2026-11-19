@@ -50,6 +50,78 @@ struct LogitechTests {
         #expect(back.press.row(PressSpec.longKey).actionID == "spaceRight")
     }
 
+    // MARK: Actions Ring
+
+    /// A slot as the Buttons page stores it: a catalogue pick carries its id as `preset`.
+    private func picked(_ id: String) -> ActionSpec {
+        var spec = ActionCatalog.entry(id)?.spec ?? ActionSpec(.none)
+        spec.preset = id
+        return spec
+    }
+
+    @Test("An Actions Ring survives a row round trip and the config file")
+    func ringRowRoundTrip() throws {
+        // Empty slots keep their place, and the held or toggled kinds a slot may hold come back as they went in.
+        let spec = ActionsRingSpec(slots: [
+            picked("copy"), picked("paste"), ActionSpec(.none), ActionSpec(.launch, target: "https://example.com"),
+            ActionSpec(.effects, mode: .toggle), ActionSpec(.pointerSpeed, mode: .hold, speedFactor: 0.25),
+            ActionSpec(.scrollMode, mode: .toggle), picked("undo"),
+        ])
+        let action = ActionSpec(.ring, ring: spec)
+
+        let row = ButtonRow(action: action)
+        #expect(row.actionID == ActionCatalog.ring)
+        #expect(row.ring.slots.map(\.actionID) == ["copy", "paste", ActionCatalog.disable, ActionCatalog.launch,
+                                                   ActionCatalog.highlighter, ActionCatalog.slowPointer, ActionCatalog.scrollMode, "undo"])
+        #expect(row.makeBinding(trigger: Trigger(.hidBit, 99))?.action == action)
+
+        var c = AppConfig(bindings: [])
+        let t = Trigger(.control, LogitechControls.hapticPanel)
+        c.setRow(row, for: t, in: BindingScope(device: .spotlight2))
+        let decoded = try ConfigStore.decode(ConfigStore.encode(c))
+        #expect(decoded == c)
+        let back = decoded.row(for: t, in: BindingScope(device: .spotlight2))
+        #expect(back == row)
+        #expect(decoded.effectiveBinding(for: t, in: BindingScope(device: .spotlight2))?.action.ring == spec)
+    }
+
+    @Test("A fresh Actions Ring row has the Options+ defaults, which all keep their catalogue ids")
+    func freshRingRowHasTheDefaults() throws {
+        let row = ButtonRow(actionID: ActionCatalog.ring)
+        #expect(row.ring.slots.map(\.actionID) == ["cut", "copy", "paste", "navForward", "navBack", "undo", "redo", "openFinder"])
+        // The same actions as the defaults. A row stores each catalogue pick with its id as `preset`, as every other row does.
+        let made = try #require(row.makeBinding(trigger: Trigger(.hidBit, 99))?.action.ring)
+        #expect(made.slots.map { slot -> ActionSpec in var bare = slot; bare.preset = nil; return bare } == ActionsRingSpec.optionsPlusDefaults.slots)
+        #expect(made.slots.map(\.preset) == ["cut", "copy", "paste", "navForward", "navBack", "undo", "redo", "openFinder"])
+        // Reading the defaults back from a stored action gives the same row.
+        #expect(ButtonRow(action: ActionSpec(.ring, ring: ActionsRingSpec.optionsPlusDefaults)) == row)
+        // A stored ring with no `ring` member is the defaults too.
+        let bare = try JSONDecoder().decode(ActionSpec.self, from: Data(#"{"kind":"ring"}"#.utf8))
+        #expect(ButtonRow(action: bare) == row)
+    }
+
+    @Test("A ring with fewer slots keeps only those, and a row of nothing but empty slots still stores them")
+    func ringKeepsItsLength() throws {
+        var row = ButtonRow(actionID: ActionCatalog.ring)
+        row.ring.slots = [ButtonRow(actionID: "copy"), ButtonRow()]       // nothing chosen is an empty slot, not a dropped one
+        let spec = try #require(row.makeBinding(trigger: Trigger(.hidBit, 99))?.action.ring)
+        #expect(spec.slots.count == 2)
+        #expect(spec.slots[1] == ActionSpec(.none))
+        row.ring.slots = Array(repeating: ButtonRow(actionID: "copy"), count: 12)
+        #expect(row.makeBinding(trigger: Trigger(.hidBit, 99))?.action.ring?.slots.count == ActionsRingSpec.maxSlots)
+    }
+
+    @Test("The catalogue offers the Actions Ring beside the gesture and press choices")
+    func catalogueHasTheRing() throws {
+        #expect(ActionCatalog.ring == "ring")
+        let entry = try #require(ActionCatalog.entry(ActionCatalog.ring))
+        #expect(entry.title == "Actions Ring")
+        #expect(entry.spec == nil)       // like the gesture and press choices, it carries its own settings
+        #expect(entry.category == ActionCatalog.entry(ActionCatalog.press)?.category)
+        #expect(entry.category == ActionCatalog.entry(ActionCatalog.gesture)?.category)
+        #expect(ActionCatalog.title(for: ActionCatalog.ring) == "Actions Ring")
+    }
+
     @Test("A press with missing fields still loads")
     func tolerantPress() throws {
         let spec = try JSONDecoder().decode(ActionSpec.self, from: Data(#"{"kind":"press","press":{}}"#.utf8))
