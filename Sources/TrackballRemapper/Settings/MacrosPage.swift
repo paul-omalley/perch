@@ -2,9 +2,15 @@ import AppKit
 import RemapperCore
 import SwiftUI
 
-/// Macros: named lists of steps that a button, wheel notch or gesture plays. They belong to Perch, not to a device, so they are made
-/// here and chosen from any control's action list ("Run a macro"). The format is shared with Perch for Windows
-/// (docs/perch-macros-format.md).
+// Macros: named lists of steps that a button, wheel notch or gesture plays (Task 15b: Material). They belong to Perch, not to a device, so they are made
+// here and chosen from any control's action list ("Run a macro"). The format is shared with Perch for Windows (docs/perch-macros-format.md).
+// What a macro is and does did not change (the same config, the same undoable Delete, the same recording session and the same three-second Test). What
+// changed is the look: the macros as a list whose chosen one is the secondary container, the editor as segmented sections, each step's controls named for
+// its place ("Step 2, text to type"), one layout per step at every width, the numbers typed and read only when committed, and the controls whose words
+// follow what they do (Record, Test, Capture) each ONE button, so keyboard focus stays on them. While pictures are being made (`AutomationPictures.active`)
+// Record, Test and Stop All write a line down instead of listening to the keyboard or playing anything.
+
+/// Macros: named lists of steps that a button, wheel notch or gesture plays.
 struct MacrosPage: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var nav: SettingsNavigation
@@ -14,76 +20,62 @@ struct MacrosPage: View {
 
     private var macros: [PerchMacro] { store.config.macroList }
     private var selected: PerchMacro? { selectedID.flatMap { store.config.macro(withID: $0) } }
+    private var running: Set<String> { AutomationPictures.macrosRunning ?? player.running }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                passwordWarning
-                let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 18)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
-                layout {
-                    list.frame(width: stacked ? nil : 250, height: stacked ? 230 : nil)
-                    Group {
-                        if let macro = selected {
-                            MacroEditor(macro: binding(for: macro.id), store: store).id(macro.id)
-                        } else {
-                            Text(macros.isEmpty ? "No macros yet. Choose New to make one, then choose it on a button or gesture with the action Run a macro."
-                                                : "Choose a macro on the left to edit it.")
-                                .foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 160)
-                        }
+        MaterialSettingsPage(column: .wide) {
+            PageNoticeCard(text: "Do not put passwords in macros: text is stored in plain text in your config and in backups.")
+            // One layout for the page's width, chosen once: side by side, or the list over the editor below 780.
+            let layout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 28)) : AnyLayout(HStackLayout(alignment: .top, spacing: 18))
+            layout {
+                list.frame(width: stacked ? nil : 260)
+                Group {
+                    if let macro = selected {
+                        MacroEditor(macro: binding(for: macro.id), store: store, running: running.contains(macro.id)).id(macro.id)
+                    } else {
+                        SystemStatusCard(tone: .quiet, symbol: "list.bullet.rectangle", title: macros.isEmpty ? "No macros yet" : "No macro chosen",
+                                         message: macros.isEmpty ? "Choose New to make one, then choose it on a button or gesture with the action Run a macro."
+                                                                 : "Choose a macro in the list to edit it.")
                     }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
-            .padding(.horizontal, 28).padding(.vertical, 18)
-            .frame(maxWidth: ShellLayout.contentMaxWidth(for: .wide), alignment: .leading).frame(maxWidth: .infinity)
         }
-        .pageHeader("Macros", detail: "Lists of keys, text, waits and clicks that a button, wheel notch or gesture can play.", nav: nav, column: ShellLayout.headerColumn(for: .wide, side: 28), side: 56) {
-            Button(role: .destructive) { player.stopAll() } label: { Label("Stop All Macros", systemImage: "stop.circle") }
-                .disabled(player.running.isEmpty)
-                .help("Stops every macro that is playing and lets go of every key and button it holds")
+        .pageHeader("Macros", detail: "Lists of keys, text, waits and clicks that a button, wheel notch or gesture can play.", nav: nav,
+                    column: ShellLayout.headerColumn(for: .wide, side: 28), side: 56) {
+            MaterialButton(title: "Stop All Macros", systemImage: "stop.circle", style: .tonal, size: .small, isDestructive: true) {
+                AutomationPictures.perform("macro.stopAll") { player.stopAll() }
+            }
+            .disabled(running.isEmpty)
+            .help("Stops every macro that is playing and lets go of every key and button it holds")
+            .fixedSize()
         }
         .onGeometryChange(for: Bool.self) { $0.size.width < 780 } action: { stacked = $0 }
         .onAppear { if selectedID == nil || selected == nil { selectedID = macros.first?.id } }
     }
 
-    private var passwordWarning: some View {
-        Label("Do not put passwords in macros: text is stored in plain text in your config and in backups.", systemImage: "exclamationmark.triangle.fill")
-            .perchFont(.callout).foregroundStyle(.orange)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: The list
 
     private var list: some View {
-        VStack(spacing: 8) {
+        MaterialSettingsSection("Macros") {
             ForEach(macros) { m in
-                Button { selectedID = m.id } label: {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(m.name).perchFont(.headline).lineLimit(1)
-                            Text(rowSubtitle(m)).perchFont(.caption).foregroundStyle(.perchSecondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                        if player.isRunning(m.id) { ProgressView().controlSize(.small).help("Playing now") }
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(selectedID == m.id ? Color.material(PerchRoles.accent).opacity(0.22) : Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                    .contentShape(Rectangle())
-                }
-                .perchPress(radius: 10, scale: false)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(selectedID == m.id ? .isSelected : [])
+                MaterialListItem(headline: m.name.isEmpty ? "Unnamed macro" : m.name, supporting: rowSubtitle(m), isSelected: selectedID == m.id, action: { selectedID = m.id }, trailing: {
+                    if running.contains(m.id) { SystemChip(text: "Playing", systemImage: "play.fill", tone: .good) }
+                })
+                .spokenValue(running.contains(m.id) ? "\(rowSubtitle(m)), Playing" : rowSubtitle(m))
                 .perchInsertRemove()
             }
-            HStack {
-                Button { newMacro() } label: { Label("New", systemImage: "plus") }
-                Button { duplicateSelected() } label: { Label("Duplicate", systemImage: "plus.square.on.square") }.disabled(selected == nil)
-                Button(role: .destructive) { deleteSelected() } label: { Label("Delete", systemImage: "trash") }.disabled(selected == nil)
+            if macros.isEmpty { MaterialNoteItem(text: "None yet.") }
+            SystemActionsBlock {
+                MaterialButton(title: "New", systemImage: "plus", style: .tonal, size: .small) { newMacro() }
+                    .accessibilityLabel("New macro")
+                MaterialButton(title: "Duplicate", systemImage: "plus.square.on.square", style: .text, size: .small) { duplicateSelected() }
+                    .accessibilityLabel(selected.map { "Duplicate \($0.name)" } ?? "Duplicate")
+                    .disabled(selected == nil)
+                MaterialButton(title: "Delete", systemImage: "trash", style: .text, size: .small, isDestructive: true) { deleteSelected() }
+                    .accessibilityLabel(selected.map { "Delete \($0.name)" } ?? "Delete")
+                    .disabled(selected == nil)
             }
-            .labelStyle(.iconOnly).buttonStyle(.bordered)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .help("New, duplicate or delete a macro")
         }
     }
 
@@ -126,7 +118,7 @@ struct MacrosPage: View {
 
     private func deleteSelected() {
         guard let id = selectedID, let macro = selected else { return }
-        player.stop(id)
+        AutomationPictures.perform("macro.stop \(id)") { player.stop(id) }
         let index = macros.firstIndex { $0.id == id } ?? 0
         let uses = store.config.bindingCount(forMacro: id)
         let name = macro.name.isEmpty ? "the macro" : "\"\(macro.name)\""
@@ -141,32 +133,28 @@ struct MacrosPage: View {
 private struct MacroEditor: View {
     @Binding var macro: PerchMacro
     @ObservedObject var store: SettingsStore
-    @ObservedObject private var player = MacroPlayer.shared
+    let running: Bool
     @StateObject private var recording = MacroRecordingSession()
     @State private var keepTiming = true
     @State private var countdown: Int?
     @State private var countdownTask: Task<Void, Never>?
     @State private var notice: String?
+    /// Pictures and the check: Record turns into Stop without listening to the keyboard.
+    @State private var pictureRecording = false
     /// A name for each step that stays with it when steps are moved, so a row that is dragged is the same row before and after.
     @State private var stepIDs: [Int] = []
     @State private var nextStepID = 1
 
-    private var running: Bool { player.isRunning(macro.id) }
+    private var isRecording: Bool { AutomationPictures.active ? pictureRecording : recording.isRecording }
     private var playable: Bool { !MacroPlanner.pass(macro).isEmpty }
+    private var name: String { macro.name.isEmpty ? "the macro" : macro.name }
+    private var hasAccessibility: Bool { AutomationPictures.macroAccessibility ?? Permissions.accessibility }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 28) {
             settings
-            stepsHeader
-            recordBar
-            stepList
-            testBar
-            let problems = macro.problems
-            if !problems.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(problems, id: \.self) { Label($0, systemImage: "info.circle").perchFont(.caption).foregroundStyle(.perchSecondary) }
-                }
-            }
+            steps
+            test
         }
         .onDisappear { recording.cancel(); countdownTask?.cancel() }
     }
@@ -174,49 +162,31 @@ private struct MacroEditor: View {
     // MARK: Settings
 
     private var settings: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            TextField("Name", text: $macro.name).textFieldStyle(.roundedBorder).perchFont(.title3, .semibold)
-
-            LabeledContent("When used") {
-                Picker("When used", selection: $macro.mode) {
-                    ForEach(MacroMode.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden().pickerStyle(.menu).fixedSize()
-            }
-            Text(modeHelp).perchFont(.caption).foregroundStyle(.perchSecondary)
-
+        MaterialSettingsSection("Macro", footer: macro.mode == .toggle ? "A macro that starts and stops with each press always stops when pressed again." : nil) {
+            MaterialListBlock { MaterialTextField(text: $macro.name, label: "Name") }
+            MaterialPickItem(title: "When used", supporting: modeHelp, options: MacroMode.allCases.map { ($0, $0.title) }, selection: $macro.mode)
             if macro.mode == .repeatCount {
-                LabeledContent("Repeat") {
-                    HStack {
-                        TextField("Times", value: Binding(get: { macro.repeatCount }, set: { macro.repeatCount = min(max($0, 1), MacroLimits.maxRepeatCount) }), format: .number)
-                            .textFieldStyle(.roundedBorder).frame(width: 70)
-                        Stepper("", value: $macro.repeatCount, in: 1...MacroLimits.maxRepeatCount).labelsHidden()
-                        Text("times")
-                    }
-                }
+                numberItem("Times to repeat", value: macro.repeatCount, range: 1...MacroLimits.maxRepeatCount, unit: "times", steps: true) { macro.repeatCount = $0 }
             }
             if macro.mode != .once {
-                LabeledContent("Pause between repeats") {
-                    HStack {
-                        TextField("ms", value: Binding(get: { macro.gapMs }, set: { macro.gapMs = min(max($0, 0), MacroLimits.maxGapMilliseconds) }), format: .number)
-                            .textFieldStyle(.roundedBorder).frame(width: 80)
-                        Text("ms")
-                    }
-                }
-                Text("Never less than 10 ms, so a loop cannot spin. A run always ends after 10 minutes.").perchFont(.caption).foregroundStyle(.perchSecondary)
+                numberItem("Pause between repeats", value: macro.gapMs, range: 0...MacroLimits.maxGapMilliseconds, unit: "ms",
+                           note: "Never less than 10 ms, so a loop cannot spin. A run always ends after 10 minutes.") { macro.gapMs = $0 }
             }
-            LabeledContent("If it is already playing") {
-                Picker("If it is already playing", selection: $macro.ifRunning) {
-                    ForEach(MacroIfRunning.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden().pickerStyle(.menu).fixedSize()
+            MaterialPickItem(title: "If it is already playing", options: MacroIfRunning.allCases.map { ($0, $0.title) }, selection: $macro.ifRunning)
                 .disabled(macro.mode == .toggle)
-            }
-            if macro.mode == .toggle {
-                Text("A macro that starts and stops with each press always stops when pressed again.").perchFont(.caption).foregroundStyle(.perchSecondary)
-            }
         }
-        .perchCard()
+    }
+
+    /// A number with its words: the typed field (read on Return or when focus leaves), and a minus and plus when `steps`.
+    private func numberItem(_ title: String, value: Int, range: ClosedRange<Int>, unit: String, steps: Bool = false, note: String? = nil, set: @escaping (Int) -> Void) -> some View {
+        MaterialListBlock(spacing: 6) {
+            HStack(spacing: 8) {
+                Text(title).accessibilityHidden(true).frame(maxWidth: .infinity, alignment: .leading)
+                MaterialTypedNumberField(label: "\(title), \(unit)", value: value, range: range, width: 140, commit: set)
+                if steps { KeyboardNumberSteps(label: title.lowercased(), value: value, range: range, set: set) }
+            }
+            if let note { MaterialRowNote(text: note) }
+        }
     }
 
     private var modeHelp: String {
@@ -230,39 +200,37 @@ private struct MacroEditor: View {
 
     // MARK: Steps
 
-    private var stepsHeader: some View {
-        HStack {
-            Text("Steps").perchFont(.headline)
-            Text("\(macro.steps.count) of \(MacroLimits.maxSteps)").perchFont(.caption).foregroundStyle(.perchSecondary)
-            Spacer()
-            Menu {
-                ForEach(StepKind.allCases) { kind in Button(kind.title) { addStep(kind.newStep()) } }
-            } label: { Label("Add Step", systemImage: "plus") }
-                .menuStyle(.borderlessButton).fixedSize()
-                .disabled(macro.steps.count >= MacroLimits.maxSteps)
-            Button(role: .destructive) { macro.steps = []; stepIDs = [] } label: { Label("Clear", systemImage: "trash") }
-                .disabled(macro.steps.isEmpty)
-        }
-    }
-
-    @ViewBuilder private var stepList: some View {
-        if macro.steps.isEmpty {
-            Text("Nothing here yet. Add a step, or press Record and type what you want it to do.")
-                .foregroundStyle(.perchSecondary).frame(maxWidth: .infinity, minHeight: 100)
-        } else {
-            // The steps can be dragged by their handle; the step numbers follow the new order.
-            ReorderableColumn(items: stepItems, spacing: 0, dividers: true, label: "steps", name: { "Step \($0.index + 1)" },
-                              move: { from, to in moveStep(from: from, to: to) }) { item in
-                MacroStepRow(step: stepBinding(item.index), number: item.index + 1,
-                             canAdd: macro.steps.count < MacroLimits.maxSteps,
-                             addBelow: { kind in insertStep(kind.newStep(), at: min(item.index + 1, macro.steps.count)) },
-                             remove: { removeStep(at: item.index) })
-                    .padding(.horizontal, 10).padding(.vertical, 4)
+    private var steps: some View {
+        MaterialSettingsSection("Steps (\(macro.steps.count) of \(MacroLimits.maxSteps))", footer: macro.problems.isEmpty ? nil : macro.problems.joined(separator: " ")) {
+            MaterialListBlock(spacing: 10) {
+                ChipFlow(spacing: 8, lineSpacing: 8) {
+                    MaterialActionMenuButton(look: .tonal(title: "Add Step", systemImage: "plus"), label: "Add Step to \(name)",
+                                             entries: { StepKind.allCases.map { .item(id: $0.rawValue, title: $0.title, enabled: macro.steps.count < MacroLimits.maxSteps) } },
+                                             choose: { id in if let kind = StepKind(rawValue: id) { addStep(kind.newStep()) } })
+                        .disabled(macro.steps.count >= MacroLimits.maxSteps)
+                    MaterialButton(title: "Clear", systemImage: "trash", style: .text, size: .small, isDestructive: true) { macro.steps = []; stepIDs = [] }
+                        .accessibilityLabel("Clear the steps of \(name)")
+                        .disabled(macro.steps.isEmpty).fixedSize()
+                }
+                recordBar
             }
-            .padding(.vertical, 6)
-            .background(.quaternary.opacity(0.3), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .onAppear(perform: reconcileStepIDs)
-            .onChange(of: macro.steps.count) { _, _ in reconcileStepIDs() }
+            if macro.steps.isEmpty {
+                MaterialNoteItem(text: "Nothing here yet. Add a step, or press Record and type what you want it to do.")
+            } else {
+                // The steps can be dragged by their handle; the step numbers follow the new order.
+                MaterialListBlock(spacing: 0) {
+                    ReorderableColumn(items: stepItems, spacing: 0, dividers: true, label: "steps", name: { "Step \($0.index + 1)" },
+                                      move: { from, to in moveStep(from: from, to: to) }) { item in
+                        MacroStepRow(step: stepBinding(item.index), number: item.index + 1,
+                                     canAdd: macro.steps.count < MacroLimits.maxSteps,
+                                     addBelow: { kind in insertStep(kind.newStep(), at: min(item.index + 1, macro.steps.count)) },
+                                     remove: { removeStep(at: item.index) })
+                            .padding(.vertical, 6)
+                    }
+                }
+                .onAppear(perform: reconcileStepIDs)
+                .onChange(of: macro.steps.count) { _, _ in reconcileStepIDs() }
+            }
         }
     }
 
@@ -313,48 +281,41 @@ private struct MacroEditor: View {
 
     // MARK: Recording
 
+    /// Record is ONE button whose words follow what it is doing (Record, then Stop), so keyboard focus stays on it.
     private var recordBar: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                Button {
-                    if recording.isRecording { stopRecording() } else { startRecording() }
-                } label: {
-                    Label(recording.isRecording ? "Stop" : "Record", systemImage: recording.isRecording ? "stop.circle.fill" : "record.circle")
-                        .foregroundStyle(recording.isRecording ? .red : .primary)
+            ChipFlow(spacing: 12, lineSpacing: 8) {
+                MaterialButton(title: isRecording ? "Stop" : "Record", systemImage: isRecording ? "stop.circle.fill" : "record.circle",
+                               style: .tonal, size: .small, isDestructive: isRecording) {
+                    if isRecording { stopRecording() } else { startRecording() }
                 }
-                .disabled(!recording.isRecording && (running || countdown != nil))
-                Toggle("Keep my timing", isOn: $keepTiming).toggleStyle(.checkbox).disabled(recording.isRecording)
-                if recording.isRecording {
-                    HStack(spacing: 6) {
-                        Circle().fill(recording.isPaused ? Color.orange : Color.red).frame(width: 8, height: 8)
-                        Text(recording.isPaused ? "Paused: a password field has the focus" : "Recording… \(recording.heard) keys heard, \(recording.secondsLeft) s left")
-                            .perchFont(.callout, .semibold)
-                            .foregroundStyle(recording.isPaused ? Color.orange : Color.red)
-                    }
-                    .accessibilityElement(children: .combine)
-                }
+                .accessibilityLabel(isRecording ? "Stop recording into \(name)" : "Record into \(name)")
+                .disabled(!isRecording && (running || countdown != nil))
+                .fixedSize()
+                KeyboardCheckItem(title: "Keep my timing", isOn: $keepTiming).disabled(isRecording)
             }
-            if recording.isRecording {
-                Text(recording.hearsEverything
+            if isRecording {
+                MaterialRowNote(text: recording.isPaused ? "Paused: a password field has the focus" : "Recording… \(recording.heard) keys heard, \(recording.secondsLeft) s left", warning: true)
+                MaterialRowNote(text: recording.hearsEverything
                      ? "Press the keys you want. They are captured, not sent to other apps, and nothing is saved until you press Stop. It stops by itself after 2 minutes."
                      : "Perch has no Accessibility permission, so it only hears keys pressed while this window is in front, and not system shortcuts such as Command-Space. Nothing is saved until you press Stop.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
             } else {
-                Text(keepTiming ? "Waits are the real pauses, rounded to 10 ms." : "Every step is 50 ms after the one before.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialRowNote(text: keepTiming ? "Waits are the real pauses, rounded to 10 ms." : "Every step is 50 ms after the one before.")
             }
-            if let notice { Text(notice).perchFont(.caption).foregroundStyle(.perchSecondary) }
+            if let notice { MaterialRowNote(text: notice) }
         }
         .onAppear { recording.onTimeUp = { stopRecording() } }
     }
 
     private func startRecording() {
         notice = nil
+        if AutomationPictures.active { AutomationPictures.record("macro.record \(macro.name)"); pictureRecording = true; return }
         recording.onTimeUp = { stopRecording() }
         recording.start()
     }
 
     private func stopRecording() {
+        if AutomationPictures.active { AutomationPictures.record("macro.stopRecording \(macro.name)"); pictureRecording = false; notice = "Nothing was recorded."; return }
         let steps = recording.finish(keepTiming: keepTiming)
         guard !steps.isEmpty else { notice = "Nothing was recorded."; return }
         let room = MacroLimits.maxSteps - macro.steps.count
@@ -365,26 +326,22 @@ private struct MacroEditor: View {
 
     // MARK: Test
 
-    private var testBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 12) {
-                if running {
-                    Button { player.stop(macro.id) } label: { Label("Running… Stop", systemImage: "stop.fill") }
-                        .buttonStyle(.borderedProminent).tint(.red)
-                } else if let countdown {
-                    Button { countdownTask?.cancel(); self.countdown = nil } label: { Label("Starting in \(countdown)… Cancel", systemImage: "xmark.circle") }
-                } else {
-                    Button { beginTest() } label: { Label("Test", systemImage: "play.fill") }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(!playable || recording.isRecording)
+    /// Test is ONE button whose words follow what it is doing (Test, Starting in 3… Cancel, Stop), so keyboard focus stays on it.
+    private var test: some View {
+        let title = running ? "Stop" : (countdown.map { "Starting in \($0)… Cancel" } ?? "Test")
+        return MaterialSettingsSection("Try it", footer: "Test waits 3 seconds so you can switch to the app you want to try it in, then plays the macro once for real. A repeat-while-held macro plays once in a test; a start-and-stop macro keeps going until you stop it.") {
+            MaterialListBlock(spacing: 8) {
+                MaterialButton(title: title, systemImage: running ? "stop.fill" : (countdown == nil ? "play.fill" : "xmark.circle"),
+                               style: running || countdown != nil ? .tonal : .filled, size: .small, isDestructive: running) {
+                    if running { AutomationPictures.perform("macro.stop \(macro.id)") { MacroPlayer.shared.stop(macro.id) } }
+                    else if countdown != nil { countdownTask?.cancel(); countdown = nil }
+                    else { beginTest() }
                 }
-                if !Permissions.accessibility {
-                    Label("Accessibility permission is needed to send keys and clicks.", systemImage: "exclamationmark.triangle.fill")
-                        .perchFont(.caption).foregroundStyle(.orange)
-                }
+                .accessibilityLabel(running ? "Stop \(name)" : countdown != nil ? "\(title) the test of \(name)" : "Test \(name)")
+                .disabled(!running && countdown == nil && (!playable || isRecording))
+                .fixedSize()
+                if !hasAccessibility { MaterialRowNote(text: "Accessibility permission is needed to send keys and clicks.", warning: true) }
             }
-            Text("Test waits 3 seconds so you can switch to the app you want to try it in, then plays the macro once for real. A repeat-while-held macro plays once in a test; a start-and-stop macro keeps going until you stop it.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
     }
 
@@ -398,6 +355,7 @@ private struct MacroEditor: View {
                 if Task.isCancelled { countdown = nil; return }
             }
             countdown = nil
+            if AutomationPictures.active { AutomationPictures.record("macro.play \(snapshot.name)"); return }
             if MacroPlayer.shared.start(snapshot, owner: nil, instant: true) == .ignored { notice = "Perch is paused, or the macro is already playing." }
         }
     }
@@ -463,48 +421,47 @@ private let actionStepHidden: Set<String> = [
     ActionCatalog.press, ActionCatalog.haptic, ActionCatalog.shell, ActionCatalog.macro, ActionCatalog.disable,
 ]
 
+/// One step: its handle, its number, its type and, under them, its fields, in the same layout at every width (a layout that swapped with the width made
+/// rows differ from each other and dropped keyboard focus when the window was resized). Every control is named for the step ("Step 2, key").
 private struct MacroStepRow: View {
     @Binding var step: MacroStep
     let number: Int
     let canAdd: Bool
     let addBelow: (StepKind) -> Void
     let remove: () -> Void
+    @PerchTypeface private var interfaceFont
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ReorderGrip().padding(.top, 1)
-            Text("\(number)").monospacedDigit().foregroundStyle(.perchSecondary).frame(width: 26, alignment: .trailing).padding(.top, 4)
-            VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                ReorderGrip()
+                Text("\(number)").monospacedDigit().foregroundStyle(.material(.onSurfaceVariant)).frame(width: 26, alignment: .trailing).accessibilityHidden(true)
                 if let kind = step.content.kind {
-                    // On one line when there is room; in a narrow window the fields drop under the type, so the row never forces the page wider.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(spacing: 8) { typePicker(kind); fields }
-                        VStack(alignment: .leading, spacing: 6) { typePicker(kind); HStack(spacing: 8) { fields } }
-                    }
+                    MaterialMenu(label: "Step \(number), type", items: StepKind.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title, systemImage: $0.symbol) },
+                                 selection: Binding(get: { kind.rawValue }, set: { id in if id != kind.rawValue, let new = StepKind(rawValue: id) { step.content = new.newStep().content } }),
+                                 width: 210)
                 } else {
-                    Text("A step this version of Perch does not understand. It is kept as it is, and skipped when the macro plays.")
-                        .foregroundStyle(.perchSecondary).padding(.top, 4)
+                    MaterialRowNote(text: "A step this version of Perch does not understand. It is kept as it is, and skipped when the macro plays.")
                 }
-                if case .action = step.content { actionEditor }
+                Spacer(minLength: 0)
+                MaterialActionMenuButton(look: .icon(systemImage: "plus.circle"), label: "Add a step below step \(number)",
+                                         entries: { StepKind.allCases.map { .item(id: $0.rawValue, title: $0.title) } },
+                                         choose: { id in if let kind = StepKind(rawValue: id) { addBelow(kind) } })
+                    .disabled(!canAdd)
+                MaterialIconButton(systemImage: "xmark.circle.fill", label: "Remove step \(number)", style: .standard, size: .small, action: remove)
+                    .help("Remove this step")
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 2) {
-                Menu {
-                    ForEach(StepKind.allCases) { kind in Button(kind.title) { addBelow(kind) } }
-                } label: { Image(systemName: "plus.circle") }
-                    .menuStyle(.borderlessButton).fixedSize().disabled(!canAdd).help("Add a step below")
-                Button(role: .destructive, action: remove) { Image(systemName: "xmark.circle.fill") }.help("Remove this step")
+            if step.content.kind != nil, step.content.kind != .action {
+                ChipFlow(spacing: 8, lineSpacing: 8) { fields }
+                    .padding(.leading, 48)
             }
-            .perchPress(radius: 6).foregroundStyle(.perchSecondary).padding(.top, 4)
+            if case .action = step.content { actionEditor.padding(.leading, 48) }
         }
-        .padding(.vertical, 2)
     }
 
-    private func typePicker(_ kind: StepKind) -> some View {
-        Picker("Step type", selection: Binding(get: { kind }, set: { if $0 != kind { step.content = $0.newStep().content } })) {
-            ForEach(StepKind.allCases) { Label($0.title, systemImage: $0.symbol).tag($0) }
-        }
-        .labelsHidden().pickerStyle(.menu).frame(width: 170)
+    private func word(_ text: String) -> some View {
+        Text(text).font(interfaceFont.materialFont(.bodyMedium)).foregroundStyle(.material(.onSurfaceVariant)).accessibilityHidden(true)
+            .frame(minHeight: 40)
     }
 
     // MARK: Fields for each type
@@ -512,37 +469,31 @@ private struct MacroStepRow: View {
     @ViewBuilder private var fields: some View {
         switch step.content {
         case .key(let usage, let action):
-            Picker("Key action", selection: Binding(get: { action }, set: { step.content = .key(usage: usage, action: $0) })) {
-                ForEach(MacroKeyAction.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .labelsHidden().pickerStyle(.menu).frame(width: 90)
-            MacroKeyField(usage: Binding(get: { usage }, set: { step.content = .key(usage: $0, action: action) }))
+            MaterialMenu(label: "Step \(number), key action", items: MacroKeyAction.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title) },
+                         selection: Binding(get: { action.rawValue }, set: { if let a = MacroKeyAction(rawValue: $0) { step.content = .key(usage: usage, action: a) } }), width: 130)
+            MacroKeyField(number: number, usage: Binding(get: { usage }, set: { step.content = .key(usage: $0, action: action) }))
         case .text(let text):
-            TextField("Text to type", text: Binding(get: { text }, set: { step.content = .text($0) })).textFieldStyle(.roundedBorder)
+            MaterialTextField(text: Binding(get: { text }, set: { step.content = .text($0) }), label: "Step \(number), text to type")
+                .frame(minWidth: 260)
         case .wait(let ms):
-            TextField("ms", value: Binding(get: { ms }, set: { step.content = .wait(ms: min(max($0, MacroLimits.minWaitMilliseconds), MacroLimits.maxWaitMilliseconds)) }), format: .number)
-                .textFieldStyle(.roundedBorder).frame(width: 80)
-            Text("ms").foregroundStyle(.perchSecondary)
+            MaterialTypedNumberField(label: "Step \(number), wait in ms", value: ms, range: MacroLimits.minWaitMilliseconds...MacroLimits.maxWaitMilliseconds, width: 160) {
+                step.content = .wait(ms: $0)
+            }
         case .mouse(let button, let action, let count):
-            Picker("Button", selection: Binding(get: { button }, set: { step.content = .mouse(button: $0, action: action, count: count) })) {
-                ForEach(MacroMouseButton.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .labelsHidden().pickerStyle(.menu).frame(width: 100)
-            Picker("Mouse action", selection: Binding(get: { action }, set: { step.content = .mouse(button: button, action: $0, count: count) })) {
-                ForEach(MacroMouseAction.allCases, id: \.self) { Text($0.title).tag($0) }
-            }
-            .labelsHidden().pickerStyle(.menu).frame(width: 90)
+            MaterialMenu(label: "Step \(number), button", items: MacroMouseButton.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title) },
+                         selection: Binding(get: { button.rawValue }, set: { if let b = MacroMouseButton(rawValue: $0) { step.content = .mouse(button: b, action: action, count: count) } }), width: 130)
+            MaterialMenu(label: "Step \(number), mouse action", items: MacroMouseAction.allCases.map { MaterialMenuItem(id: $0.rawValue, title: $0.title) },
+                         selection: Binding(get: { action.rawValue }, set: { if let a = MacroMouseAction(rawValue: $0) { step.content = .mouse(button: button, action: a, count: count) } }), width: 130)
             if action == .click {
-                Stepper("\(count) click\(count == 1 ? "" : "s")", value: Binding(get: { count }, set: { step.content = .mouse(button: button, action: action, count: $0) }),
-                        in: 1...MacroLimits.maxClickCount)
-                    .fixedSize()
+                word("\(count) click\(count == 1 ? "" : "s")")
+                KeyboardNumberSteps(label: "clicks for step \(number)", value: count, range: 1...MacroLimits.maxClickCount) {
+                    step.content = .mouse(button: button, action: action, count: $0)
+                }
             }
         case .scroll(let x, let y):
-            Text("Up").foregroundStyle(.perchSecondary)
-            TextField("lines", value: Binding(get: { y }, set: { step.content = .scroll(x: x, y: $0) }), format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-            Text("Right").foregroundStyle(.perchSecondary)
-            TextField("lines", value: Binding(get: { x }, set: { step.content = .scroll(x: $0, y: y) }), format: .number).textFieldStyle(.roundedBorder).frame(width: 60)
-            Text("lines").foregroundStyle(.perchSecondary).help("Negative numbers scroll down and left")
+            MaterialTypedNumberField(label: "Step \(number), lines up", value: y, range: -10_000...10_000, width: 150) { step.content = .scroll(x: x, y: $0) }
+            MaterialTypedNumberField(label: "Step \(number), lines right", value: x, range: -10_000...10_000, width: 150) { step.content = .scroll(x: $0, y: y) }
+            word("Negative numbers scroll down and left")
         case .action, .unknown:
             EmptyView()
         }
@@ -555,42 +506,51 @@ private struct MacroStepRow: View {
                 })
     }
 
+    /// The same choices and fields as a button's action list, without the ones a step cannot be, on a tier above the step (as the Trackpad page's editor).
     @ViewBuilder private var actionEditor: some View {
-        // The same choices and fields as a button's action list, without the ones a step cannot be.
-        VStack(alignment: .leading, spacing: 6) {
-            ActionPicker(row: actionRow, defaultID: "", title: "Action", hidden: actionStepHidden)
-            ParameterEditor(row: actionRow, globalSlowPercent: 30)
+        MaterialListSection(title: nil, tier: .high) {
+            MaterialListBlock(spacing: 6) {
+                Text("Action").accessibilityHidden(true)
+                ActionPicker(row: actionRow, defaultID: "", title: "Step \(number), action", hidden: actionStepHidden, showsTitle: false)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if ParameterEditor.hasContent(actionRow.wrappedValue.actionID) {
+                ParameterEditor(row: actionRow, globalSlowPercent: 30, material: true)
+            }
             if case .action(let spec) = step.content, !MacroPlanner.isPlayable(spec) {
-                Text("Fill this in. Until you do, this step is skipped.").perchFont(.caption).foregroundStyle(.orange)
+                MaterialNoteItem(text: "Fill this in. Until you do, this step is skipped.", warning: true)
             }
             if actionRow.wrappedValue.actionID != ActionCatalog.none, case .action(let spec) = step.content, spec.kind == .system || spec.kind == .launch {
-                Text("The macro does not wait for this to finish. Add a Wait step after it if the next step depends on it.")
-                    .perchFont(.caption).foregroundStyle(.perchSecondary)
+                MaterialNoteItem(text: "The macro does not wait for this to finish. Add a Wait step after it if the next step depends on it.")
             }
         }
-        .padding(.leading, 4)
     }
 }
 
 // MARK: - A key to press
 
-/// Shows the key a step uses. Click Press, then press the key to set it, or pick it from the list.
+/// Shows the key a step uses (the key button opens the list of keys). Capture is ONE button whose words follow (Capture, Press the key…): click it, then
+/// press the key to set it.
 private struct MacroKeyField: View {
+    let number: Int
     @Binding var usage: Int
     @State private var capturing = false
     @State private var monitor: Any?
 
     var body: some View {
         HStack(spacing: 6) {
-            MacroKeyButton(code: UInt16(clamping: usage)) { usage = Int($0) }
-            Button(capturing ? "Press the key…" : "Capture") { capturing ? stop() : start() }
+            MacroKeyButton(code: UInt16(clamping: usage), name: "Step \(number), key") { usage = Int($0) }
+            MaterialButton(title: capturing ? "Press the key…" : "Capture", style: .text, size: .small) { capturing ? stop() : start() }
+                .accessibilityLabel(capturing ? "Step \(number), press the key…" : "Capture the key for step \(number)")
                 .help("Click, then press the key you want")
+                .fixedSize()
         }
         .onDisappear { stop() }
     }
 
     private func start() {
         capturing = true
+        if AutomationPictures.active { AutomationPictures.record("macro.capture \(number)"); return }
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { event in
             guard let found = MacKeys.usage(forMacKeyCode: event.keyCode) else { return nil }
             if event.type == .flagsChanged {

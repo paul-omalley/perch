@@ -32,6 +32,9 @@ enum AutomationAccessibilityCheck {
         part("backup") { backup(check: check); backupStates(check: check); backupNumber(check: check) }
         part("sheets") { backupSheets(check: check) }
         part("settings") { perchSettings(check: check); perchSettingsMissing(check: check) }
+        part("macros") { macros(check: check) }
+        part("typing") { typing(check: check) }
+        part("welcome") { welcome(check: check) }
         part("rings") { focusRings(check: check) }
         part("contrast") { contrast(check: check) }
         AutomationPictures.reset()
@@ -548,6 +551,180 @@ enum AutomationAccessibilityCheck {
               "perch settings missing: Space again turns it on and focus is still on it (\(focused(host)), \(AutomationPictures.recorded.suffix(2)))")
     }
 
+    // MARK: Macros
+
+    private static func macros(check: Check) {
+        let (window, host, store) = fixture(.macros, height: 3000)
+        defer { window.contentView = nil; window.close() }
+        var all = nodes(host)
+        for n in ["Sign-off", "Zoom mute", "Paste three times"] { check(button(all, n) != nil, "macros: \(n) is a named item in the list") }
+        check(all.contains { $0.label == "Sign-off" && $0.selected }, "macros: the macro being edited says it is selected")
+        let buttons = ["New macro", "Duplicate Sign-off", "Delete Sign-off", "Add Step to Sign-off", "Clear the steps of Sign-off", "Record into Sign-off", "Test Sign-off",
+                       "Remove step 1", "Add a step below step 1", "Capture the key for step 3", "Stop All Macros"]
+        for n in buttons { check(button(all, n) != nil, "macros: \(n) is a named button") }
+        check(button(all, "Stop All Macros")?.enabled == false, "macros: Stop All Macros is held back while nothing plays")
+        for n in ["Name", "Step 1, text to type", "Step 2, wait in ms"] { check(all.contains { $0.label == n && $0.role == "AXTextField" }, "macros: \(n) is a named field") }
+        for n in ["When used", "If it is already playing", "Step 1, type", "Step 3, key action"] { check(control(all, n) != nil, "macros: \(n) is named (\(control(all, n)?.role ?? "-"))") }
+        check(button(all, "Step 3, key, A") != nil, "macros: a step's key button says the step and the key (\(all.filter { $0.label.hasPrefix("Step 3, key") }.map(\.label)))")
+        check(all.contains { $0.label == "Keep my timing" && isSwitch($0) }, "macros: Keep my timing is a named checkbox")
+        labelsHoldVisibleWords(all, what: "macros", minimum: 10, check: check)
+        let seen = cycle(window, host, check: check, what: "macros")
+        tabStops(seen, names: buttons.filter { $0 != "Stop All Macros" } + ["Sign-off", "Zoom mute", "Name", "When used", "Step 1, type", "Step 2, wait in ms", "Keep my timing"], what: "macros", check: check)
+        // Record and Test: ONE button each whose words follow; focus stays on it.
+        tab(until: { $0 == "Record into Sign-off" }, window, host)
+        space(window); settle(host, 6)
+        check(focused(host) == "Stop recording into Sign-off" && AutomationPictures.recorded == ["macro.record Sign-off"], "macros: Space on Record starts it (recorded, no key is heard) and focus stays on it, now Stop (\(focused(host)))")
+        space(window); settle(host, 6)
+        check(focused(host) == "Record into Sign-off" && AutomationPictures.recorded.last == "macro.stopRecording Sign-off", "macros: Space again stops it and focus is still on Record (\(focused(host)))")
+        tab(until: { $0 == "Test Sign-off" }, window, host)
+        space(window); settle(host, 4)
+        check(focused(host).hasPrefix("Starting in ") && focused(host).hasSuffix("Cancel the test of Sign-off"), "macros: Space on Test counts down and focus stays on it (\(focused(host)))")
+        space(window); settle(host, 4)
+        check(focused(host) == "Test Sign-off" && recorded("macro.play") == 0, "macros: Space again cancels it, nothing plays, focus is still on Test (\(focused(host)))")
+        // A wait is typed one character at a time and read on Return (and on leaving the field), then clamped.
+        func wait(_ i: Int) -> Int? { if case .wait(let ms) = store.config.macroList[0].steps[i].content { return ms }; return nil }
+        if let ed = type("25", into: "Step 2, wait in ms", window: window, host: host) {
+            ed.insertText("0", replacementRange: NSRange(location: NSNotFound, length: 0)); settle(host, 3)
+            check(ed.string == "250" && wait(1) == 100, "macros: 2, 5, 0 typed one at a time read 250 and the step still waits 100 (\"\(ed.string)\", \(wait(1) ?? -1))")
+            enter(window); settle(host, 4)
+            check(wait(1) == 250, "macros: Return keeps 250 ms (\(wait(1) ?? -1))")
+        } else { check(false, "macros: the wait field can be typed in") }
+        if type("1", into: "Step 2, wait in ms", window: window, host: host) != nil {
+            window.makeFirstResponder(nil); settle(host, 4)
+            check(wait(1) == MacroLimits.minWaitMilliseconds, "macros: 1, below the least, is clamped to \(MacroLimits.minWaitMilliseconds) ms when focus leaves (\(wait(1) ?? -1))")
+        }
+        // The Add Step menus: every kind, and a step added below a given one lands there.
+        if let add = PresentingPictures.menus["Add Step to Sign-off"] {
+            let ids = add.entries().flattenedIDs()
+            check(ids == ["key", "text", "wait", "mouse", "scroll", "action"], "macros: Add Step offers the six kinds (\(ids))")
+            let before = store.config.macroList[0].steps.count
+            for id in ids { add.choose(id) }
+            settle(host, 6)
+            let kinds = store.config.macroList[0].steps.suffix(6).map { "\($0.content)".prefix(4) }
+            check(store.config.macroList[0].steps.count == before + 6, "macros: choosing each adds that step at the end (\(before) to \(store.config.macroList[0].steps.count), \(kinds))")
+        } else { check(false, "macros: the Add Step menu registered itself") }
+        if let below = PresentingPictures.menus["Add a step below step 1"] {
+            below.choose("wait"); settle(host, 6)
+            check(wait(1) == 100, "macros: Add a step below step 1, Wait, puts a 100 ms wait second")
+        } else { check(false, "macros: a step's Add below menu registered itself") }
+        // Choosing another macro, New, and Delete with its Undo.
+        tab(until: { $0 == "Zoom mute" }, window, host)
+        space(window); settle(host, 6)
+        all = nodes(host)
+        check(all.contains { $0.label == "Zoom mute" && $0.selected } && button(all, "Test Zoom mute") != nil, "macros: Space on Zoom mute opens it in the editor")
+        let count = store.config.macroList.count
+        tab(until: { $0 == "New macro" }, window, host)
+        space(window); settle(host, 6)
+        check(store.config.macroList.count == count + 1 && nodes(host).contains { $0.label == "New macro" && $0.selected && $0.role == "AXButton" && $0.value.contains("not used") },
+              "macros: Space on New makes one and opens it (\(count) to \(store.config.macroList.count))")
+        let list = store.config.macroList
+        tab(until: { $0 == "Delete New macro" }, window, host)
+        space(window); settle(host, 6)
+        check(store.config.macroList.count == list.count - 1, "macros: Space on Delete removes it (\(list.count) to \(store.config.macroList.count))")
+        ToastCenter.shared.snackbars.performAction(); settle(host, 6)
+        check(store.config.macroList == list, "macros: the snackbar's Undo puts it back as it was")
+        // The repeat count is a typed number too.
+        tab(until: { $0 == "Paste three times" }, window, host)
+        space(window); settle(host, 6)
+        if type("7", into: "Times to repeat, times", window: window, host: host) != nil {
+            check(store.config.macroList[2].repeatCount == 3, "macros: the repeat count is not changed while it is typed")
+            enter(window); settle(host, 4)
+            check(store.config.macroList[2].repeatCount == 7, "macros: Return keeps 7 (\(store.config.macroList[2].repeatCount))")
+        } else { check(false, "macros: the repeat count can be typed in") }
+        check(button(nodes(host), "Increase times to repeat") != nil, "macros: the repeat count has a named minus and plus")
+
+        let (w2, h2, _) = fixture(.macrosRunning, height: 3000)
+        defer { w2.contentView = nil; w2.close() }
+        let run = nodes(h2)
+        check(button(run, "Stop All Macros")?.enabled == true && says(run, "Playing"), "macros playing: Stop All Macros can be pressed and the playing one says so")
+        check(button(run, "Stop Sign-off") != nil && says(run, "Accessibility permission is needed to send keys and clicks."), "macros playing: Test is Stop, and the missing permission is said")
+        tab(until: { $0 == "Stop All Macros" }, w2, h2)
+        space(w2); settle(h2, 3)
+        check(AutomationPictures.recorded == ["macro.stopAll"], "macros playing: Space on Stop All Macros stops them (recorded, nothing was playing) (\(AutomationPictures.recorded))")
+
+        let (w3, h3, _) = fixture(.macrosEmpty, height: 1000)
+        defer { w3.contentView = nil; w3.close() }
+        let none = nodes(h3)
+        check(says(none, "No macros yet") && button(none, "Duplicate")?.enabled == false && button(none, "Delete")?.enabled == false, "macros empty: the page says how to make one, Duplicate and Delete are held back")
+    }
+
+    // MARK: Typing Test
+
+    private static func typing(check: Check) {
+        let defaultsBefore = UserDefaults.standard.data(forKey: "typingTest.options"), keyboardBefore = UserDefaults.standard.object(forKey: "typingTest.showKeyboard") as? Bool
+        let (window, host, _) = fixture(.typing, height: 2200)
+        defer { window.contentView = nil; window.close() }
+        let all = nodes(host)
+        for g in ["Time", "Words"] { check(all.contains { $0.role == "AXGroup" && $0.label == g }, "typing: \(g) is a named group") }
+        for n in ["Numbers", "Punctuation", "Symbols", "Adaptive", "Show keyboard"] { check(all.contains { $0.label == n && isSwitch($0) }, "typing: \(n) is a named checkbox") }
+        check(button(all, "New test") != nil, "typing: New test is a named button")
+        check(all.contains { $0.label == "Time left" || $0.label.hasPrefix("Time left") } || says(all, "Time left"), "typing: the live numbers are read out")
+        labelsHoldVisibleWords(all, what: "typing", minimum: 1, check: check)   // New test (the start button shows only while the test has no focus)
+        let seen = cycle(window, host, check: check, what: "typing")
+        let times = ["15 s", "30 s", "60 s", "120 s"], words = ["10", "25", "50", "100"]
+        check(seen.filter { times.contains($0) }.count == 1 && seen.filter { words.contains($0) }.count == 1, "typing: each limit group is ONE Tab stop (\(seen.filter { times.contains($0) || words.contains($0) }))")
+        tabStops(seen, names: ["Numbers", "Show keyboard", "New test"], what: "typing", check: check)
+        // Tab is not a trap: with the test holding focus, Tab moves on to a named control.
+        func catcher(_ v: NSView) -> NSView? { if String(describing: Swift.type(of: v)).contains("CatcherView") { return v }; for s in v.subviews { if let c = catcher(s) { return c } }; return nil }
+        if let c = catcher(host), window.makeFirstResponder(c) {
+            settle(host, 3)
+            key(window, "\t", 48); settle(host, 4)
+            check(window.firstResponder !== c && focused(host) != "-" && focused(host) != "Content", "typing: Tab while the test has focus moves keyboard focus on, to \(focused(host)) (the test is not a keyboard trap)")
+        } else { check(false, "typing: the test's key view can take focus") }
+        // The time limits: Right moves, Space chooses.
+        tab(until: { times.contains($0) }, window, host)
+        right(window); settle(host, 3)
+        space(window); settle(host, 4)
+        check(AutomationPictures.typing?.options.limit == .seconds60, "typing: Right then Space in Time chooses 60 s (\(String(describing: AutomationPictures.typing?.options.limit)))")
+        tab(until: { $0 == "Numbers" }, window, host)
+        space(window); settle(host, 4)
+        check(AutomationPictures.typing?.options.numbers == true, "typing: Space on Numbers ticks it")
+        check(UserDefaults.standard.data(forKey: "typingTest.options") == defaultsBefore && (UserDefaults.standard.object(forKey: "typingTest.showKeyboard") as? Bool) == keyboardBefore,
+              "typing: a demo test writes none of the saved options")
+
+        let (w2, h2, _) = fixture(.typingResults, height: 2600)
+        defer { w2.contentView = nil; w2.close() }
+        let done = nodes(h2)
+        check(says(done, "WPM") && says(done, "Accuracy") && button(done, "Next test") != nil && says(done, "Keys you missed"), "typing results: the result, its keys and Next test are read out")
+        check(done.contains { $0.label.contains("words a minute") }, "typing results: each test in the history is one line VoiceOver reads whole")
+        tab(until: { $0 == "Clear history" }, w2, h2)
+        space(w2); settle(h2, 4)
+        check(AutomationPictures.typing?.store.history.isEmpty == true, "typing results: Clear history empties it (in the demo, nothing is written)")
+        tab(until: { $0 == "Next test" }, w2, h2)
+        enter(w2); settle(h2, 4)
+        check(AutomationPictures.typing?.phase == .ready, "typing results: Return on Next test starts a new one")
+    }
+
+    // MARK: Welcome
+
+    private static func welcome(check: Check) {
+        let (window, host, _) = fixture(.welcome, width: 540, height: 760)
+        defer { window.contentView = nil; window.close() }
+        let all = nodes(host)
+        check(all.contains { $0.role == "AXHeading" && $0.label == "Welcome to Perch" }, "welcome: the title is a heading")
+        for n in ["Allow… for Input Monitoring", "Allow… for Screen Recording", "Start Using Perch"] { check(button(all, n) != nil, "welcome: \(n) is a named button") }
+        check(button(all, "Allow… for Accessibility") == nil && says(all, "Granted"), "welcome: a granted permission says so and offers no button")
+        check(all.contains { $0.label == "Start at login" && isSwitch($0) }, "welcome: Start at login is a named switch")
+        labelsHoldVisibleWords(all, what: "welcome", minimum: 3, check: check)
+        tabStops(cycle(window, host, check: check, what: "welcome"), names: ["Allow… for Input Monitoring", "Allow… for Screen Recording", "Start at login", "Start Using Perch"], what: "welcome", check: check)
+        tab(until: { $0 == "Allow… for Input Monitoring" }, window, host)
+        space(window); settle(host, 3)
+        check(AutomationPictures.recorded == ["welcome.allow inputMonitoring"], "welcome: Space on Allow asks for that permission (recorded, macOS is not asked) (\(AutomationPictures.recorded))")
+        tab(until: { $0 == "Start at login" }, window, host)
+        space(window); settle(host, 4)
+        check(AutomationPictures.recorded.last == "welcome.login false" && focused(host) == "Start at login", "welcome: Space on Start at login hands it on, focus stays (\(AutomationPictures.recorded.last ?? "-"))")
+        tab(until: { $0 == "Start Using Perch" }, window, host)
+        enter(window); settle(host, 3)
+        check(AutomationPictures.recorded.last == "welcome.done", "welcome: Return on Start Using Perch closes the window (recorded)")
+
+        let (w2, h2, _) = fixture(.welcomeMissing, width: 540, height: 760)
+        defer { w2.contentView = nil; w2.close() }
+        let missing = nodes(h2)
+        check(button(missing, "Continue Without Accessibility") != nil && says(missing, "Without Accessibility, Perch cannot remap anything.") && button(missing, "Allow… for Accessibility") != nil,
+              "welcome missing: the button says it goes on without Accessibility, and why it matters")
+        check(says(missing, "Logi Options+ is running"), "welcome missing: Logi Options+ running is said on a card")
+    }
+
     // MARK: Focus rings
 
     private static func screenFrame(_ node: Node) -> NSRect? {
@@ -624,13 +801,28 @@ enum AutomationAccessibilityCheck {
             defer { window.contentView = nil; window.close() }
             for n in ["Perch green", "Roboto Flex (Material)", MenuBarIcon.allCases[0].title, "Open Perch at login"] { ringDrawn(n, in: window, host: host, what: "perch settings", check: check) }
         }
+        do {
+            let (window, host, _) = fixture(.macros, height: 3000)
+            defer { window.contentView = nil; window.close() }
+            for n in ["Sign-off", "Record into Sign-off", "Test Sign-off", "Step 1, type", "Remove step 1", "Step 2, wait in ms"] { ringDrawn(n, in: window, host: host, what: "macros", check: check) }
+        }
+        do {
+            let (window, host, _) = fixture(.typing, height: 2200)
+            defer { window.contentView = nil; window.close() }
+            for n in ["Numbers", "New test"] { ringDrawn(n, in: window, host: host, what: "typing", check: check) }
+        }
+        do {
+            let (window, host, _) = fixture(.welcome, width: 540, height: 760)
+            defer { window.contentView = nil; window.close() }
+            for n in ["Start Using Perch", "Allow… for Input Monitoring", "Start at login"] { ringDrawn(n, in: window, host: host, what: "welcome", check: check) }
+        }
     }
 
     // MARK: Increase Contrast and Reduce Motion
 
     private static func contrast(check: Check) {
         check(highScheme[.onSurfaceVariant] != scheme[.onSurfaceVariant] && highScheme[.outline] != scheme[.outline], "contrast: the scheme these pages are drawn with here is the high contrast one")
-        for (screen, label, minimum) in [(MaterialSnapshot.ShellScreen.automation, "automation", 5), (.backup, "backup", 15), (.perchSettings, "perch settings", 3)] {
+        for (screen, label, minimum) in [(MaterialSnapshot.ShellScreen.automation, "automation", 5), (.backup, "backup", 15), (.perchSettings, "perch settings", 3), (.macros, "macros", 10), (.typingResults, "typing results", 3)] {
             let (window, host, _) = fixture(screen, height: 3200, high: true) { view in
                 AnyView(view.environment(\.materialReduceMotionOverride, true).environment(\._colorSchemeContrast, .increased))
             }

@@ -13,8 +13,11 @@ enum AutomationPagesDemo {
         case backup, backupNew = "backup-new", backupFailed = "backup-failed", backupConflicts = "backup-conflicts"
         case backupConnection = "backup-connection", backupFirstSync = "backup-firstsync", backupConflictSheet = "backup-conflict-sheet", backupRestore = "backup-restore"
         case perchSettings = "perch-settings", perchSettingsMissing = "perch-settings-missing"
+        case macros, macrosRunning = "macros-running", macrosEmpty = "macros-empty"
+        case typing, typingResults = "typing-results"
+        case welcome, welcomeMissing = "welcome-missing"
 
-        var isSheet: Bool { [.backupConnection, .backupFirstSync, .backupConflictSheet, .backupRestore].contains(self) }
+        var isSheet: Bool { [.backupConnection, .backupFirstSync, .backupConflictSheet, .backupRestore, .welcome, .welcomeMissing].contains(self) }
     }
 
     /// Fills `AutomationPictures` for one scene and opens its page.
@@ -33,6 +36,16 @@ enum AutomationPagesDemo {
         case .perchSettings, .perchSettingsMissing:
             AutomationPictures.perchSettings = perchSettings(missing: scene == .perchSettingsMissing)
             nav.openPerchSettings()
+        case .macros, .macrosRunning, .macrosEmpty:
+            store.config.macroList = scene == .macrosEmpty ? [] : macros
+            AutomationPictures.macroAccessibility = scene != .macrosRunning
+            if scene == .macrosRunning { AutomationPictures.macrosRunning = ["demo-signoff"] }
+            nav.openHub(.shared); nav.openMacros()
+        case .typing, .typingResults:
+            AutomationPictures.typing = TypingTestModel(demo: scene == .typing ? "running" : "finished")
+            nav.openHub(.shared); nav.openTypingTest()
+        case .welcome, .welcomeMissing:
+            break
         }
     }
 
@@ -92,6 +105,7 @@ enum AutomationPagesDemo {
 
     /// A sheet drawn in a stand-in for its window (as the workspace sheets are), with made-up values and recording actions.
     static func sheetView(_ scene: Scene) -> (view: AnyView, width: CGFloat) {
+        if scene == .welcome || scene == .welcomeMissing { return welcomeView(scene) }
         let actions = BackupSyncPictures.actions
         let model = backup(scene)
         func stand<V: View>(_ title: String, width: CGFloat, _ content: V) -> (view: AnyView, width: CGFloat) {
@@ -114,12 +128,30 @@ enum AutomationPagesDemo {
     static func sheetVariant(_ scene: Scene, dark: Bool, contrast: MaterialContrast) -> MaterialSnapshot.Variant {
         let size: (w: CGFloat, h: CGFloat)
         switch scene {
+        case .welcome, .welcomeMissing: size = (540, 760)
         case .backupConnection: size = (560, 640)
         case .backupFirstSync: size = (520, 500)
         case .backupConflictSheet: size = (640, 580)
         default: size = (600, 620)
         }
         return MaterialSnapshot.Variant(dark: dark, contrast: contrast, width: size.w, height: size.h)
+    }
+
+    // MARK: Macros
+
+    /// Three macros: a sign-off that types, waits and presses a key; a mute that holds a shortcut; and one that repeats a click and a scroll.
+    static var macros: [PerchMacro] {
+        [PerchMacro(id: "demo-signoff", name: "Sign-off", steps: [.text("Kind regards,"), .wait(100), .key(0x04)]),
+         PerchMacro(id: "demo-mute", name: "Zoom mute", mode: .toggle, steps: [.key(0xE3, .down), .key(0x04), .key(0xE3, .up)]),
+         PerchMacro(id: "demo-paste", name: "Paste three times", mode: .repeatCount, repeatCount: 3, gapMs: 50,
+                    steps: [.mouse(.left, .click, count: 2), .scroll(y: -3), .action(ActionSpec(.shortcut))])]
+    }
+
+    // MARK: Welcome
+
+    static func welcomeView(_ scene: Scene) -> (view: AnyView, width: CGFloat) {
+        let model = WelcomeModel(accessibility: scene == .welcome, inputMonitoring: false, screenRecording: false, login: .on, logiRunning: scene == .welcomeMissing)
+        return (AnyView(WelcomeView(model: model, actions: .recording).frame(width: 540, height: 760)), 540)
     }
 
     // MARK: Perch Settings
@@ -141,6 +173,11 @@ enum AutomationPagesDemo {
         case .backupFailed: return narrow ? 2200 : 1900
         case .backupConflicts: return narrow ? 1700 : 1500
         case .perchSettings, .perchSettingsMissing: return narrow ? 3100 : 2150
+        case .macros: return narrow ? 1750 : 1650
+        case .macrosRunning: return narrow ? 1750 : 1650
+        case .macrosEmpty: return 900
+        case .typing: return narrow ? 1300 : 1200
+        case .typingResults: return narrow ? 1900 : 1550
         default: return 800
         }
     }

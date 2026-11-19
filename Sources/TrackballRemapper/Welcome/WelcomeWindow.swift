@@ -4,8 +4,9 @@ import IOKit.hid
 import RemapperCore
 import SwiftUI
 
-/// The first-run window, and the place to fix permissions later. It floats a few Liquid Glass
-/// cards over a soft backdrop and updates itself as each permission is granted in System Settings.
+/// The first-run window, and the place to fix permissions later (Task 15b: Material). It is a window of its own, not the settings shell: the app's icon,
+/// a welcome, the permissions Perch needs as a segmented list (each with its state in words and the button that asks for it), Start at login, and the one
+/// filled action. It updates itself as each permission is granted in System Settings, as before. What each button asks macOS for did not change.
 final class WelcomeWindowController {
     static let shownKey = "welcomeShown"
 
@@ -18,8 +19,7 @@ final class WelcomeWindowController {
 
     func show() {
         if window == nil {
-            // It draws its own backdrop, so it does not fill the surface.
-            let host = NSHostingController(rootView: WelcomeView(onDone: { [weak self] in self?.close() }).perchWindowRoot(fillsSurface: false))
+            let host = NSHostingController(rootView: WelcomeLive(onDone: { [weak self] in self?.close() }).perchWindowRoot())
             host.sizingOptions = []
             let w = NSWindow(contentViewController: host)
             w.title = "Welcome to Perch"
@@ -28,7 +28,7 @@ final class WelcomeWindowController {
             w.titleVisibility = .hidden
             w.isMovableByWindowBackground = true
             w.isReleasedWhenClosed = false
-            w.setContentSize(NSSize(width: 540, height: 660))
+            w.setContentSize(NSSize(width: 540, height: 760))
             w.center()
             window = w
         }
@@ -42,165 +42,121 @@ final class WelcomeWindowController {
     }
 }
 
-private struct WelcomeView: View {
-    let onDone: () -> Void
+/// What the Welcome window shows, as plain values: read from macOS every second in the app, made up in the pictures and the check.
+struct WelcomeModel: Equatable {
+    var accessibility: Bool
+    var inputMonitoring: Bool
+    var screenRecording: Bool
+    var login: LaunchAtLogin.State
+    /// Logi Options+ is running (it fights with Perch over Logitech buttons).
+    var logiRunning: Bool
+}
 
-    @State private var accessibility = Permissions.accessibility
-    @State private var inputMonitoring = Permissions.inputMonitoring == kIOHIDAccessTypeGranted
-    @State private var screenRecording = Permissions.screenRecording
-    @State private var loginState = LaunchAtLogin.state
-    @State private var loginError: String?
+/// What the Welcome window's buttons do. In the app they ask macOS; in the pictures and the check they only write a line down.
+@MainActor
+struct WelcomeActions {
+    var allow: (Permissions.Pane) -> Void
+    /// Turns Start at login on or off: nil, or the words of what went wrong.
+    var setLogin: (Bool) -> String?
+    var done: () -> Void
+
+    static var recording: WelcomeActions {
+        WelcomeActions(allow: { AutomationPictures.record("welcome.allow \($0)") }, setLogin: { AutomationPictures.record("welcome.login \($0)"); return nil },
+                       done: { AutomationPictures.record("welcome.done") })
+    }
+}
+
+/// The window on the live permissions, read again every second.
+private struct WelcomeLive: View {
+    let onDone: () -> Void
+    @State private var model = WelcomeLive.read()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private var required: Bool { accessibility }
+    var body: some View {
+        WelcomeView(model: model, actions: WelcomeActions(allow: { pane in
+            switch pane {
+            case .accessibility: Permissions.requestAccessibility()
+            case .inputMonitoring: Permissions.requestInputMonitoring()
+            case .screenRecording: Permissions.requestScreenRecording()
+            }
+            Permissions.openSettings(pane)
+        }, setLogin: { LaunchAtLogin.set($0) }, done: onDone))
+        .onReceive(tick) { _ in model = Self.read() }
+    }
+
+    static func read() -> WelcomeModel {
+        WelcomeModel(accessibility: Permissions.accessibility, inputMonitoring: Permissions.inputMonitoring == kIOHIDAccessTypeGranted,
+                     screenRecording: Permissions.screenRecording, login: LaunchAtLogin.state, logiRunning: LogitechService.optionsPlusRunning())
+    }
+}
+
+/// The window itself, drawn from the model.
+struct WelcomeView: View {
+    let model: WelcomeModel
+    let actions: WelcomeActions
+    @State private var login: LaunchAtLogin.State
+    @State private var loginError: String?
+    @PerchTypeface private var interfaceFont
+
+    init(model: WelcomeModel, actions: WelcomeActions) {
+        self.model = model; self.actions = actions
+        _login = State(initialValue: model.login)
+    }
+
+    private var required: Bool { model.accessibility }
 
     var body: some View {
-        ZStack {
-            Backdrop()
-
-            VStack(spacing: 22) {
+        ScrollView {
+            VStack(spacing: 18) {
                 VStack(spacing: 10) {
                     Image(nsImage: NSApp.applicationIconImage)
-                        .resizable().frame(width: 92, height: 92)
-                        .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
-                    Text("Welcome to Perch").perchFont(.largeTitle, .bold)
+                        .resizable().frame(width: 72, height: 72)
+                        .accessibilityHidden(true)
+                    Text("Welcome to Perch").font(interfaceFont.materialFont(.headlineMedium, emphasised: true)).foregroundStyle(.material(.onSurface))
+                        .accessibilityAddTraits(.isHeader)
                     Text("Your mice, trackballs and presenters, set up your way. Perch runs from the menu bar and replaces the vendors' own apps.")
-                        .perchFont(.body).foregroundStyle(.perchSecondary).multilineTextAlignment(.center)
-                        .frame(maxWidth: 400)
+                        .font(interfaceFont.materialFont(.bodyLarge)).foregroundStyle(.material(.onSurfaceVariant)).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: 420)
                 }
-                .padding(.top, 34)
+                .padding(.top, 24)
 
-                GlassEffectContainer(spacing: 14) {
-                    VStack(spacing: 12) {
-                        PermissionCard(symbol: "accessibility", title: "Accessibility",
-                                       detail: "Lets Perch change what a button does and hold the pointer still. Needed.",
-                                       granted: accessibility) { Permissions.requestAccessibility(); Permissions.openSettings(.accessibility) }
-                        PermissionCard(symbol: "keyboard", title: "Input Monitoring",
-                                       detail: "Lets Perch hear ELECOM buttons. Logitech devices don't need it.",
-                                       granted: inputMonitoring) { Permissions.requestInputMonitoring(); Permissions.openSettings(.inputMonitoring) }
-                        PermissionCard(symbol: "rectangle.on.rectangle", title: "Screen Recording",
-                                       detail: "Only for the magnifier, which has to see the screen. Optional.",
-                                       granted: screenRecording, optional: true) { Permissions.requestScreenRecording(); Permissions.openSettings(.screenRecording) }
-                        LoginCard(state: loginState, error: loginError) { on in
-                            loginError = LaunchAtLogin.set(on)
-                            loginState = LaunchAtLogin.state
-                        }
-                    }
+                MaterialListSection(title: nil) {
+                    PermissionItem(name: "Accessibility", detail: "Lets Perch change what a button does and hold the pointer still. Needed.", granted: model.accessibility,
+                                   actionTitle: "Allow…") { actions.allow(.accessibility) }
+                    PermissionItem(name: "Input Monitoring", detail: "Lets Perch hear ELECOM buttons. Logitech devices don't need it.", granted: model.inputMonitoring,
+                                   actionTitle: "Allow…") { actions.allow(.inputMonitoring) }
+                    PermissionItem(name: "Screen Recording", detail: "Only for the magnifier, which has to see the screen.", granted: model.screenRecording,
+                                   actionTitle: "Allow…", optional: true) { actions.allow(.screenRecording) }
+                    MaterialSwitchItem("Start at login", supporting: loginError ?? (login == .needsApproval
+                                        ? "Approve Perch under System Settings > General > Login Items."
+                                        : "So your buttons work as soon as you sit down."),
+                                       isOn: Binding(get: { login == .on || login == .needsApproval }, set: { on in
+                                           loginError = actions.setLogin(on)
+                                           login = on ? .on : .off
+                                       }))
                 }
-                .padding(.horizontal, 28)
 
-                Spacer(minLength: 0)
+                if model.logiRunning {
+                    PageNoticeCard(text: "Logi Options+ is running. Quit it so Perch can run your Logitech devices.")
+                }
 
                 VStack(spacing: 10) {
-                    if LogitechOptionsNote.isRunning {
-                        Label("Logi Options+ is running. Quit it so Perch can run your Logitech devices.", systemImage: "exclamationmark.triangle.fill")
-                            .perchFont(.callout).foregroundStyle(.orange)
-                    }
-                    Button(action: onDone) {
-                        Text(required ? "Start Using Perch" : "Continue Without Accessibility")
-                            .frame(maxWidth: 260)
-                    }
-                    .buttonStyle(.glassProminent)
-                    .tint(Color.material(PerchRoles.accent).mix(with: .black, by: 0.3))   // keeps the white label legible
-                    .controlSize(.large)
-                    .keyboardShortcut(.defaultAction)
+                    // ONE button whose words follow whether Accessibility is allowed, so keyboard focus stays on it as that changes.
+                    MaterialButton(title: required ? "Start Using Perch" : "Continue Without Accessibility", style: .filled, size: .medium) { actions.done() }
+                        .keyboardShortcut(.defaultAction)
+                        .fixedSize()
                     if !required {
                         Text("Without Accessibility, Perch cannot remap anything.")
-                            .perchFont(.caption).foregroundStyle(.perchSecondary)
+                            .font(interfaceFont.materialFont(.bodySmall)).foregroundStyle(.material(.onSurfaceVariant))
                     }
                 }
-                .padding(.bottom, 26)
+                .padding(.bottom, 22)
             }
+            .padding(.horizontal, 28)
+            .frame(maxWidth: .infinity)
         }
-        .onReceive(tick) { _ in
-            accessibility = Permissions.accessibility
-            inputMonitoring = Permissions.inputMonitoring == kIOHIDAccessTypeGranted
-            screenRecording = Permissions.screenRecording
-            loginState = LaunchAtLogin.state
-        }
+        .background(.material(AutomationPagesMetrics.welcomeWindow))
+        .onChange(of: model.login) { _, new in login = new }
     }
-}
-
-/// A soft wash of the accent colour for the glass to bend.
-private struct Backdrop: View {
-    var body: some View {
-        ZStack {
-            Rectangle().fill(.background)
-            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.30), .clear],
-                           center: UnitPoint(x: 0.5, y: 0.0), startRadius: 0, endRadius: 520)
-            RadialGradient(colors: [Color.material(PerchRoles.accent).opacity(0.14), .clear],
-                           center: UnitPoint(x: 1.0, y: 1.0), startRadius: 0, endRadius: 460)
-        }
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-}
-
-private struct PermissionCard: View {
-    let symbol: String
-    let title: String
-    let detail: String
-    let granted: Bool
-    var optional = false
-    let action: () -> Void
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: symbol)
-                .perchFont(.title2).frame(width: 34)
-                .foregroundStyle(granted ? Color.green : Color.material(PerchRoles.accent))
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 6) {
-                    Text(title).perchFont(.headline)
-                    if optional { Text("Optional").perchFont(.caption2, .medium).foregroundStyle(.perchSecondary)
-                        .padding(.horizontal, 6).padding(.vertical, 1).background(.quaternary, in: Capsule()) }
-                }
-                Text(detail).perchFont(.callout).foregroundStyle(.perchSecondary).fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            if granted {
-                Image(systemName: "checkmark.circle.fill").perchFont(.title2).foregroundStyle(.green)
-                    .accessibilityLabel("Granted")
-            } else {
-                Button("Allow…", action: action).buttonStyle(.glass)
-            }
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(granted ? "Granted" : "Not granted")
-    }
-}
-
-private struct LoginCard: View {
-    let state: LaunchAtLogin.State
-    let error: String?
-    let set: (Bool) -> Void
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: "power").perchFont(.title2).frame(width: 34).foregroundStyle(Color.material(PerchRoles.accent))
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Start at login").perchFont(.headline)
-                Text(error ?? (state == .needsApproval
-                               ? "Approve Perch under System Settings > General > Login Items."
-                               : "So your buttons work as soon as you sit down."))
-                    .perchFont(.callout).foregroundStyle(error == nil ? Color.perchSecondary : Color.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer(minLength: 8)
-            Toggle("Start at login", isOn: Binding(get: { state == .on || state == .needsApproval }, set: set))
-                .labelsHidden().toggleStyle(.switch)
-        }
-        .padding(.horizontal, 16).padding(.vertical, 12)
-        .frame(maxWidth: .infinity)
-        .glassEffect(.regular, in: .rect(cornerRadius: 18))
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Is Logi Options+ running? (It fights with Perch over Logitech buttons.)
-private enum LogitechOptionsNote {
-    static var isRunning: Bool { LogitechService.optionsPlusRunning() }
 }

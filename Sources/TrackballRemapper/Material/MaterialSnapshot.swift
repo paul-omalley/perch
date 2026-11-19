@@ -265,11 +265,14 @@ enum MaterialSnapshot {
              // file, the sync server, login items, a saved preference or System Settings.
              automation, automationOff = "automation-off", backup, backupNew = "backup-new", backupFailed = "backup-failed", backupConflicts = "backup-conflicts",
              backupConnection = "backup-connection", backupFirstSync = "backup-firstsync", backupConflictSheet = "backup-conflict-sheet", backupRestore = "backup-restore",
-             perchSettings = "perch-settings", perchSettingsMissing = "perch-settings-missing"
+             perchSettings = "perch-settings", perchSettingsMissing = "perch-settings-missing",
+             // Task 15b part 2: Macros (three macros; one playing with Accessibility off; none), the Typing Test (under way; finished, with a history) and the
+             // Welcome window (in a stand-in for its own window, 540 wide; also with Accessibility not yet allowed and Logi Options+ running).
+             macros, macrosRunning = "macros-running", macrosEmpty = "macros-empty", typing, typingResults = "typing-results", welcome, welcomeMissing = "welcome-missing"
 
         /// The system pages that are also pictured in the Soft palette (the spot-check of the second palette style).
         var wantsSoft: Bool { isHome || self == .kbKeys || self == .kbLighting || self == .kbMacros || self == .firmware || self == .firmwareFinished || self == .history || self == .historyFocus || self == .awake || self == .workspaces || self == .audio
-            || self == .automation || self == .backup || self == .perchSettings }
+            || self == .automation || self == .backup || self == .perchSettings || self == .macros || self == .typingResults }
         /// The app's own pages' scene (Task 15b), if this is one.
         var automationScene: AutomationPagesDemo.Scene? { AutomationPagesDemo.Scene(rawValue: rawValue) }
         /// The presenting pages' scene, if this is one.
@@ -420,7 +423,7 @@ enum MaterialSnapshot {
              .kbLighting, .kbLightingConfig, .kbLightingKeychron, .kbMacros, .kbMacrosNone, .kbTester, .keyTester, .keyTesterPermission:
             break      // handled above (`keyboardScene`)
         case .automation, .automationOff, .backup, .backupNew, .backupFailed, .backupConflicts, .backupConnection, .backupFirstSync, .backupConflictSheet,
-             .backupRestore, .perchSettings, .perchSettingsMissing:
+             .backupRestore, .perchSettings, .perchSettingsMissing, .macros, .macrosRunning, .macrosEmpty, .typing, .typingResults, .welcome, .welcomeMissing:
             break      // handled above (`automationScene`)
         case .presenting: nav.openHub(.presenting)
         case .keepAwake, .keepAwakeScrolled: nav.openHub(.presenting); nav.openPresenting(.keepAwake)

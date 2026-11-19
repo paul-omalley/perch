@@ -22,10 +22,16 @@ enum AutomationPictures {
     static var automation: AutomationModel?
     static var backup: BackupSyncModel?
     static var perchSettings: PerchSettingsModel?
+    /// The macros that are playing, as the Macros page shows them (nil: the real player's).
+    static var macrosRunning: Set<String>?
+    /// Accessibility permission as the Macros page sees it (nil: the real one).
+    static var macroAccessibility: Bool?
+    /// The Typing Test's model (a demo one: nothing typed is saved and no option is written).
+    static var typing: TypingTestModel?
 
     static func reset() {
         active = false; recorded = []
-        automation = nil; backup = nil; perchSettings = nil
+        automation = nil; backup = nil; perchSettings = nil; macrosRunning = nil; macroAccessibility = nil; typing = nil
     }
 
     static func record(_ what: String) { recorded.append(what) }

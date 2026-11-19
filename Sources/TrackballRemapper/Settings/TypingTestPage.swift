@@ -11,7 +11,7 @@ final class TypingTestModel: ObservableObject {
     enum Phase { case ready, running, finished }
 
     @Published var options: TypingOptions { didSet { if options != oldValue { saveOptions(); newTest() } } }
-    @Published var showKeyboard: Bool { didSet { UserDefaults.standard.set(showKeyboard, forKey: "typingTest.showKeyboard") } }
+    @Published var showKeyboard: Bool { didSet { if !demo { UserDefaults.standard.set(showKeyboard, forKey: "typingTest.showKeyboard") } } }
     @Published private(set) var session: TypingSession
     @Published private(set) var phase = Phase.ready
     @Published private(set) var result: TypingResult?
@@ -33,10 +33,11 @@ final class TypingTestModel: ObservableObject {
 
     init(demo: String? = ProcessInfo.processInfo.environment["PERCH_TYPING_DEMO"]) {
         self.demo = demo != nil
-        let saved = UserDefaults.standard.data(forKey: Self.optionsKey).flatMap { try? JSONDecoder().decode(TypingOptions.self, from: $0) } ?? TypingOptions()
+        // A demo test (the screenshot flag, the pictures and the accessibility check) never reads or writes the saved options or the history.
+        let saved = demo != nil ? TypingOptions() : UserDefaults.standard.data(forKey: Self.optionsKey).flatMap { try? JSONDecoder().decode(TypingOptions.self, from: $0) } ?? TypingOptions()
         options = saved
-        showKeyboard = UserDefaults.standard.object(forKey: "typingTest.showKeyboard") as? Bool ?? true
-        store = TypingStore.decode(try? Data(contentsOf: Self.storeURL))
+        showKeyboard = demo != nil ? true : UserDefaults.standard.object(forKey: "typingTest.showKeyboard") as? Bool ?? true
+        store = demo != nil ? TypingStore() : TypingStore.decode(try? Data(contentsOf: Self.storeURL))
         session = TypingSession(text: "", options: saved)
         newTest()
         if let demo { runDemo(demo) }
@@ -45,6 +46,7 @@ final class TypingTestModel: ObservableObject {
     deinit { ticker?.cancel() }
 
     private func saveOptions() {
+        guard !demo else { return }
         if let d = try? JSONEncoder().encode(options) { UserDefaults.standard.set(d, forKey: Self.optionsKey) }
     }
 
@@ -225,7 +227,9 @@ struct TypingKeyCatcher: NSViewRepresentable {
             if event.modifierFlags.contains(.command) || event.modifierFlags.contains(.control) { super.keyDown(with: event); return }
             switch event.keyCode {
             case 51: owner.onBackspace()                                       // delete
-            case 53, 48, 36, 76: owner.onRestart()                             // Esc, Tab, Return, Enter: a new test
+            // Tab and Shift-Tab move keyboard focus on, as everywhere else (Tab used to start a new text, which held keyboard users in the test).
+            case 48: event.modifierFlags.contains(.shift) ? window?.selectPreviousKeyView(self) : window?.selectNextKeyView(self)
+            case 53, 36, 76: owner.onRestart()                                 // Esc, Return, Enter: a new test
             default:
                 guard let s = event.characters, s.count == 1, let c = s.first, !c.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return }
                 owner.onCharacter(c)
@@ -237,143 +241,136 @@ struct TypingKeyCatcher: NSViewRepresentable {
 
 // MARK: - Page
 
+/// The Typing Test (Task 15b: Material). The test itself did not change: the same text, the same local key view (keys only from this window while it has
+/// focus), the same numbers and what is saved (the result numbers and a count per key, never what was typed). What changed is the chrome: the options as
+/// button groups (each ONE Tab stop) and checkboxes, the test, the results and the history as Material sections, the page's own top app bar, and the colours
+/// from the Material scheme (`AutomationPagesMetrics`). Tab no longer starts a new text (it moves focus on, so the test is not a keyboard trap); Esc and
+/// Return do.
 struct TypingTestPage: View {
     @ObservedObject var nav: SettingsNavigation
-    @StateObject private var model = TypingTestModel()
+    @StateObject private var model: TypingTestModel
     @State private var focused = false
     @State private var focusToken = 0
     @State private var showAllHistory = false
     @Environment(\.material) private var material      // an AttributedString takes a concrete Color
+    @PerchTypeface private var interfaceFont
+
+    init(nav: SettingsNavigation) {
+        self.nav = nav
+        _model = StateObject(wrappedValue: AutomationPictures.typing ?? TypingTestModel())
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                header
-                optionsCard
-                if model.phase == .finished, let r = model.result { resultsCard(r) } else { testCard }
-                if model.showKeyboard { keyboardCard }
-                historyCard
-                privacyNote
-            }
-            .padding(.horizontal, 28).padding(.vertical, 22)
-            .frame(maxWidth: 940, alignment: .leading).frame(maxWidth: .infinity)
+        MaterialSettingsPage(column: .wide) {
+            optionsSection
+            if model.phase == .finished, let r = model.result { resultsSection(r) } else { testSection }
+            if model.showKeyboard { keyboardSection }
+            historySection
+            privacySection
         }
         .background(
             TypingKeyCatcher(focusToken: focusToken,
                              onCharacter: { model.type($0) }, onBackspace: { model.backspace() },
                              onRestart: { model.newTest(); focusToken += 1 }, onFocusChange: { focused = $0 })
                 .frame(width: 1, height: 1)
+                .accessibilityHidden(true)
         )
-    }
-
-    // MARK: Header and options
-
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Typing Test").perchFont(.title2, .bold)
-            Spacer()
-            Button { model.newTest(); focusToken += 1 } label: { Label("New test", systemImage: "arrow.clockwise") }
-                .help("A new text (also Esc or Tab)")
+        .pageHeader("Typing Test", detail: "Words a minute and accuracy, typed in this window. Nothing you type is kept.", nav: nav,
+                    column: ShellLayout.headerColumn(for: .wide, side: 28), side: 56) {
+            MaterialButton(title: "New test", systemImage: "arrow.clockwise", style: .tonal, size: .small) { model.newTest(); focusToken += 1 }
+                .help("A new text (also Esc or Return while you type)")
+                .fixedSize()
         }
     }
 
-    private var optionsCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 22) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Time").perchFont(.caption).foregroundStyle(.perchSecondary)
-                    limitPicker([.seconds15, .seconds30, .seconds60, .seconds120], suffix: "s")
+    // MARK: Options
+
+    private static let times: [TypingLimit] = [.seconds15, .seconds30, .seconds60, .seconds120]
+    private static let words: [TypingLimit] = [.words10, .words25, .words50, .words100]
+
+    private var optionsSection: some View {
+        MaterialSettingsSection("Test") {
+            MaterialListBlock(spacing: 10) {
+                ChipFlow(spacing: 24, lineSpacing: 12) {
+                    limitGroup("Time", Self.times, suffix: " s")
+                    limitGroup("Words", Self.words, suffix: "")
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Words").perchFont(.caption).foregroundStyle(.perchSecondary)
-                    limitPicker([.words10, .words25, .words50, .words100], suffix: "")
+                ChipFlow(spacing: 16, lineSpacing: 8) {
+                    KeyboardCheckItem(title: "Numbers", isOn: bind(\.numbers))
+                    KeyboardCheckItem(title: "Punctuation", isOn: bind(\.punctuation))
+                    KeyboardCheckItem(title: "Symbols", isOn: bind(\.symbols)).help("Brackets, operators and snake_case or camelCase names, for programmers")
+                    KeyboardCheckItem(title: "Adaptive", isOn: bind(\.adaptive)).help("Picks more words with the keys you miss most, from the counts kept in Perch")
+                    KeyboardCheckItem(title: "Show keyboard", isOn: $model.showKeyboard).searchAnchor("typing.keyboard")
                 }
-                Spacer()
             }
-            HStack(spacing: 18) {
-                Toggle("Numbers", isOn: bind(\.numbers))
-                Toggle("Punctuation", isOn: bind(\.punctuation))
-                Toggle("Symbols", isOn: bind(\.symbols)).help("Brackets, operators and snake_case or camelCase names, for programmers")
-                Toggle("Adaptive", isOn: bind(\.adaptive)).help("Picks more words with the keys you miss most, from the counts kept in Perch")
-                Spacer()
-                Toggle("Show keyboard", isOn: $model.showKeyboard)
-                    .searchAnchor("typing.keyboard")
-            }
-            .toggleStyle(.checkbox)
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
     }
 
     private func bind(_ path: WritableKeyPath<TypingOptions, Bool>) -> Binding<Bool> {
         Binding(get: { model.options[keyPath: path] }, set: { model.options[keyPath: path] = $0; focusToken += 1 })
     }
 
-    private func limitPicker(_ limits: [TypingLimit], suffix: String) -> some View {
-        HStack(spacing: 6) {
-            ForEach(limits, id: \.self) { l in
-                let on = model.options.limit == l
-                Button { model.options.limit = l; focusToken += 1 } label: {
-                    Text(l.title + suffix).monospacedDigit().frame(minWidth: 38).padding(.vertical, 5).padding(.horizontal, 6)
-                        .background(on ? Color.material(PerchRoles.accent) : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 7))
-                        .foregroundStyle(on ? Color.white : Color.primary)
-                }
-                .perchPress(radius: 7)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
+    /// The time limits and the word counts are two groups of one choice between them: one Tab stop each, the arrows move, Space chooses.
+    private func limitGroup(_ title: String, _ limits: [TypingLimit], suffix: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(material.color(.onSurfaceVariant)).accessibilityHidden(true)
+            MaterialButtonGroup(label: title, items: limits.map { MaterialButtonGroupItem(id: $0, title: $0.title + suffix) },
+                                selected: Binding(get: { limits.contains(model.options.limit) ? model.options.limit : nil },
+                                                  set: { if let l = $0 { model.options.limit = l; focusToken += 1 } }))
+                .fixedSize()
         }
     }
 
     // MARK: The test
 
-    private var testCard: some View {
+    private var testSection: some View {
         let live = model.liveResult
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 28) {
-                stat(model.options.isTimed ? "Time left" : "Words", model.progressText, big: true)
-                stat("WPM", model.phase == .ready ? "0" : String(format: "%.0f", live.wpm), big: true)
-                stat("Accuracy", model.phase == .ready ? "100%" : String(format: "%.0f%%", live.accuracy), big: true)
-                Spacer()
-            }
-            ZStack(alignment: .topLeading) {
-                Text(attributed())
-                    .font(.system(size: 22, weight: .regular, design: .monospaced))
-                    .lineSpacing(10)
-                    .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 130, alignment: .topLeading)
-                    .clipped()
-                    .blur(radius: focused ? 0 : 2.5)
-                if !focused {
-                    Button { focusToken += 1 } label: {
-                        Label("Click here to start typing", systemImage: "cursorarrow.click").perchFont(.headline)
-                            .padding(.horizontal, 14).padding(.vertical, 8).perchMaterial(.thinMaterial, in: Capsule())
-                    }
-                    .perchPress(radius: 18)
-                    .frame(maxWidth: .infinity, minHeight: 130)
+        return MaterialSettingsSection("Type", footer: model.phase == .ready ? "The clock starts with your first key. Backspace fixes a slip, Esc or Return starts a new text." : "Esc or Return starts a new text.") {
+            MaterialListBlock(spacing: 12) {
+                HStack(spacing: 28) {
+                    stat(model.options.isTimed ? "Time left" : "Words", model.progressText, big: true)
+                    stat("WPM", model.phase == .ready ? "0" : String(format: "%.0f", live.wpm), big: true)
+                    stat("Accuracy", model.phase == .ready ? "100%" : String(format: "%.0f%%", live.accuracy), big: true)
+                    Spacer()
                 }
+                ZStack(alignment: .topLeading) {
+                    Text(attributed())
+                        .font(.system(size: 22, weight: .regular, design: .monospaced))
+                        .lineSpacing(10)
+                        .frame(maxWidth: .infinity, minHeight: 130, maxHeight: 130, alignment: .topLeading)
+                        .clipped()
+                        .blur(radius: focused ? 0 : 2.5)
+                        .accessibilityLabel("The text to type")
+                    if !focused {
+                        MaterialButton(title: "Click here to start typing", systemImage: "cursorarrow.click", style: .filled, size: .small) { focusToken += 1 }
+                            .fixedSize()
+                            .frame(maxWidth: .infinity, minHeight: 130)
+                    }
+                }
+                .contentShape(Rectangle())
+                .onTapGesture { focusToken += 1 }
             }
-            .contentShape(Rectangle())
-            .onTapGesture { focusToken += 1 }
-            Text(model.phase == .ready ? "The clock starts with your first key. Backspace fixes a slip, Esc or Tab starts a new text." : "Esc or Tab starts a new text.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
     }
 
-    /// The text with right keys in the normal colour, wrong ones red, the rest dimmed, and the caret as a highlight on the next character.
+    /// The text with right keys in the on-surface colour, wrong ones in the error colour, the rest in the supporting colour, and the caret as a tonal
+    /// highlight on the next character.
     private func attributed() -> AttributedString {
         var out = AttributedString()
         let chars = model.windowText
         let start = model.windowStart
+        let m = AutomationPagesMetrics.self
         for (i, ch) in chars.enumerated() {
             let index = start + i
             var piece = AttributedString(String(ch))
             switch model.session.state(at: index) {
-            case .correct: piece.foregroundColor = .primary
+            case .correct: piece.foregroundColor = material.color(m.correctText)
             case .wrong:
-                piece.foregroundColor = .red
-                if ch == " " { piece.backgroundColor = Color.red.opacity(0.35) }
-            case .untyped: piece.foregroundColor = Color.secondary.opacity(0.75)
+                piece.foregroundColor = material.color(m.wrongText)
+                if ch == " " { piece.backgroundColor = material.color(m.missedKey) }
+            case .untyped: piece.foregroundColor = material.color(m.untypedText)
             }
-            if index == model.session.caret { piece.backgroundColor = material.color(PerchRoles.accent).opacity(0.4) }
+            if index == model.session.caret { piece.backgroundColor = material.color(m.caret); piece.foregroundColor = material.color(m.caretText) }
             out.append(piece)
         }
         return out
@@ -381,111 +378,126 @@ struct TypingTestPage: View {
 
     private func stat(_ title: String, _ value: String, big: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(title).perchFont(.caption).foregroundStyle(.perchSecondary)
-            Text(value).font(.system(size: big ? 30 : 17, weight: .semibold, design: .rounded)).monospacedDigit().lineLimit(1)
+            Text(title).font(interfaceFont.materialFont(.labelMedium)).foregroundStyle(material.color(.onSurfaceVariant))
+            Text(value).font(interfaceFont.materialFont(big ? .headlineMedium : .titleMedium, emphasised: true)).monospacedDigit().lineLimit(1)
+                .foregroundStyle(material.color(.onSurface))
         }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Results
 
-    private func resultsCard(_ r: TypingResult) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .top, spacing: 36) {
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("WPM").perchFont(.caption).foregroundStyle(.perchSecondary)
-                    Text(String(format: "%.0f", r.wpm)).font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
+    private func resultsSection(_ r: TypingResult) -> some View {
+        MaterialSettingsSection("Result") {
+            MaterialListBlock(spacing: 16) {
+                ChipFlow(spacing: 36, lineSpacing: 12) {
+                    big("WPM", String(format: "%.0f", r.wpm))
+                    big("Accuracy", String(format: "%.1f%%", r.accuracy))
+                    MaterialButton(title: "Next test", systemImage: "arrow.clockwise", style: .filled, size: .small) { model.newTest(); focusToken += 1 }.fixedSize()
                 }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("Accuracy").perchFont(.caption).foregroundStyle(.perchSecondary)
-                    Text(String(format: "%.1f%%", r.accuracy)).font(.system(size: 64, weight: .bold, design: .rounded)).monospacedDigit()
+                ChipFlow(spacing: 30, lineSpacing: 12) {
+                    stat("Raw WPM", String(format: "%.0f", r.rawWpm))
+                    stat("Consistency", String(format: "%.0f%%", r.consistency))
+                    stat("Time", String(format: "%.0f s", r.seconds))
+                    stat("Characters", "\(r.correctChars) right of \(r.typedChars)")
+                    stat("Missed keys", "\(r.wrongKeystrokes) of \(r.keystrokes)")
                 }
-                Spacer()
-                Button { model.newTest(); focusToken += 1 } label: { Label("Next test", systemImage: "arrow.clockwise") }
             }
-            HStack(spacing: 30) {
-                stat("Raw WPM", String(format: "%.0f", r.rawWpm))
-                stat("Consistency", String(format: "%.0f%%", r.consistency))
-                stat("Time", String(format: "%.0f s", r.seconds))
-                stat("Characters", "\(r.correctChars) right of \(r.typedChars)")
-                stat("Missed keys", "\(r.wrongKeystrokes) of \(r.keystrokes)")
-            }
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Keys you missed").perchFont(.headline)
+            MaterialListBlock(spacing: 8) {
+                Text("Keys you missed").accessibilityAddTraits(.isHeader)
                 let worst = r.worstKeys
                 if worst.isEmpty {
-                    Text("None. A clean run.").foregroundStyle(.perchSecondary)
+                    MaterialRowNote(text: "None. A clean run.")
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 10, alignment: .leading)], alignment: .leading, spacing: 8) {
                         ForEach(Array(worst.prefix(16).enumerated()), id: \.offset) { _, k in
                             HStack(spacing: 8) {
                                 Text(k.key == " " ? "space" : String(k.key)).font(.system(size: 15, weight: .semibold, design: .monospaced)).frame(minWidth: 40)
-                                    .padding(.vertical, 3).padding(.horizontal, 6).background(Color.red.opacity(0.18), in: RoundedRectangle(cornerRadius: 6))
-                                Text("\(k.errors) missed of \(k.strokes)").monospacedDigit().foregroundStyle(.perchSecondary)
+                                    .foregroundStyle(material.color(AutomationPagesMetrics.missedKeyText))
+                                    .padding(.vertical, 3).padding(.horizontal, 6)
+                                    .background(material.color(AutomationPagesMetrics.missedKey), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                                Text("\(k.errors) missed of \(k.strokes)").monospacedDigit().foregroundStyle(material.color(.onSurfaceVariant))
                             }
+                            .accessibilityElement(children: .combine)
                         }
                     }
                 }
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
+    }
+
+    private func big(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(title).font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(material.color(.onSurfaceVariant))
+            Text(value).font(interfaceFont.materialFont(.displayMedium, emphasised: true)).monospacedDigit().foregroundStyle(material.color(.onSurface))
+        }
+        .accessibilityElement(children: .combine)
     }
 
     // MARK: Keyboard
 
-    private var keyboardCard: some View {
-        VStack(spacing: 6) {
-            TypingKeyboard(next: model.phase == .finished ? nil : model.nextCharacter, errors: model.phase == .finished ? (model.result?.errorsByKey ?? [:]) : [:])
-            if model.phase == .finished, model.result?.worstKeys.isEmpty == false {
-                Text("Keys you missed are shaded red.").perchFont(.caption).foregroundStyle(.perchSecondary)
+    private var keyboardSection: some View {
+        MaterialSettingsSection(nil, footer: model.phase == .finished && model.result?.worstKeys.isEmpty == false ? "Keys you missed are shaded in the error colour." : nil) {
+            MaterialListBlock {
+                // Centred when it fits; in a narrow window it scrolls sideways (it holds no control, so swapping the two loses no keyboard focus).
+                let board = TypingKeyboard(next: model.phase == .finished ? nil : model.nextCharacter, errors: model.phase == .finished ? (model.result?.errorsByKey ?? [:]) : [:])
+                ViewThatFits(in: .horizontal) {
+                    board.fixedSize()
+                    ScrollView(.horizontal, showsIndicators: false) { board.fixedSize() }
+                }
+                .frame(maxWidth: .infinity)
             }
         }
-        .padding(14).frame(maxWidth: .infinity).perchCardSurface()
     }
 
     // MARK: History
 
-    private var historyCard: some View {
+    private var historySection: some View {
         let all = model.store.history
         let shown = showAllHistory ? all : Array(all.prefix(8))
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text("History").perchFont(.headline)
-                Text("last \(TypingStore.maxHistory) tests").perchFont(.caption).foregroundStyle(.perchSecondary)
-                Spacer()
-                if all.count > 8 { Button(showAllHistory ? "Show fewer" : "Show all \(all.count)") { showAllHistory.toggle() } }
-                if !all.isEmpty { Button("Clear history") { model.clearHistory() } }
-            }
+        return MaterialSettingsSection("History (the last \(TypingStore.maxHistory) tests)") {
             if all.isEmpty {
-                Text("Finished tests are listed here with their date, mode, words a minute and accuracy.").foregroundStyle(.perchSecondary)
+                MaterialNoteItem(text: "Finished tests are listed here with their date, mode, words a minute and accuracy.")
             } else {
-                HStack {
-                    Text("When").frame(width: 150, alignment: .leading)
-                    Text("Mode").frame(maxWidth: .infinity, alignment: .leading)
-                    Text("WPM").frame(width: 60, alignment: .trailing)
-                    Text("Accuracy").frame(width: 80, alignment: .trailing)
-                }
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-                ForEach(shown) { e in
+                MaterialListBlock(spacing: 6) {
                     HStack {
-                        Text(e.when.formatted(date: .abbreviated, time: .shortened)).frame(width: 150, alignment: .leading)
-                        Text(e.label).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
-                        Text(String(format: "%.0f", e.wpm)).frame(width: 60, alignment: .trailing)
-                        Text(String(format: "%.0f%%", e.accuracy)).frame(width: 80, alignment: .trailing)
+                        Text("When").frame(width: 170, alignment: .leading)
+                        Text("Mode").frame(maxWidth: .infinity, alignment: .leading)
+                        Text("WPM").frame(width: 60, alignment: .trailing)
+                        Text("Accuracy").frame(width: 80, alignment: .trailing)
                     }
-                    .monospacedDigit()
+                    .font(interfaceFont.materialFont(.labelMedium)).foregroundStyle(material.color(.onSurfaceVariant))
+                    .accessibilityHidden(true)
+                    ForEach(shown) { e in
+                        let when = e.when.formatted(date: .abbreviated, time: .shortened)
+                        HStack {
+                            Text(when).frame(width: 170, alignment: .leading)
+                            Text(e.label).frame(maxWidth: .infinity, alignment: .leading).lineLimit(1)
+                            Text(String(format: "%.0f", e.wpm)).frame(width: 60, alignment: .trailing)
+                            Text(String(format: "%.0f%%", e.accuracy)).frame(width: 80, alignment: .trailing)
+                        }
+                        .monospacedDigit()
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("\(when), \(e.label), \(String(format: "%.0f", e.wpm)) words a minute, \(String(format: "%.0f", e.accuracy)) percent accurate")
+                    }
+                }
+                SystemActionsBlock {
+                    if all.count > 8 {
+                        MaterialButton(title: showAllHistory ? "Show fewer" : "Show all \(all.count)", style: .tonal, size: .small) { showAllHistory.toggle() }
+                    }
+                    MaterialButton(title: "Clear history", style: .text, size: .small, isDestructive: true) { model.clearHistory() }
                 }
             }
         }
-        .padding(16).frame(maxWidth: .infinity, alignment: .leading).perchCardSurface()
     }
 
-    private var privacyNote: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Perch only sees keys typed in this window while the test has focus. It never records what you type: only the result numbers and how often each key was missed are saved, on this Mac, in the typing-history file in Perch's data folder. The adaptive mode uses those counts.")
-                .perchFont(.caption).foregroundStyle(.perchSecondary)
-            if let note = model.loadNote { Label(note, systemImage: "exclamationmark.triangle").foregroundStyle(.orange).perchFont(.caption) }
-            if !model.store.errors.isEmpty { Button("Forget the key counts") { model.clearKeyCounts() }.perchFont(.caption) }
+    private var privacySection: some View {
+        MaterialSettingsSection(nil) {
+            MaterialNoteItem(text: "Perch only sees keys typed in this window while the test has focus. It never records what you type: only the result numbers and how often each key was missed are saved, on this Mac, in the typing-history file in Perch's data folder. The adaptive mode uses those counts.")
+            if let note = model.loadNote { MaterialNoteItem(text: note, warning: true) }
+            if !model.store.errors.isEmpty {
+                SystemActionsBlock { MaterialButton(title: "Forget the key counts", style: .text, size: .small) { model.clearKeyCounts() } }
+            }
         }
     }
 }
@@ -517,9 +529,9 @@ struct TypingKeyboard: View {
     private var maxErrors: Int { max(1, errors.values.max() ?? 1) }
 
     private func fill(_ c: Character) -> Color {
-        if let t = target, t.key == c { return Color.material(PerchRoles.accent) }
-        if let e = errors[c], e > 0 { return Color.red.opacity(0.25 + 0.55 * Double(e) / Double(maxErrors)) }
-        return Color.primary.opacity(0.08)
+        if let t = target, t.key == c { return Color.material(AutomationPagesMetrics.nextKey) }
+        if let e = errors[c], e > 0 { return Color.material(AutomationPagesMetrics.missedKey).opacity(0.45 + 0.55 * Double(e) / Double(maxErrors)) }
+        return Color.material(AutomationPagesMetrics.keyCap)
     }
 
     var body: some View {
@@ -541,11 +553,11 @@ struct TypingKeyboard: View {
         .accessibilityHidden(true)
     }
 
-    private var shiftKey: some View { cap("⇧", width: 46, fill: target?.shift == true ? Color.material(PerchRoles.accent).opacity(0.55) : Color.primary.opacity(0.08), lit: target?.shift == true) }
+    private var shiftKey: some View { cap("⇧", width: 46, fill: target?.shift == true ? Color.material(AutomationPagesMetrics.nextKey) : Color.material(AutomationPagesMetrics.keyCap), lit: target?.shift == true) }
 
     private func cap(_ label: String, width: CGFloat, fill: Color, lit: Bool) -> some View {
         Text(label).font(.system(size: 13, weight: .medium, design: .rounded))
-            .foregroundStyle(lit ? Color.white : Color.primary)
+            .foregroundStyle(Color.material(lit ? AutomationPagesMetrics.nextKeyText : AutomationPagesMetrics.keyCapText))
             .frame(width: width, height: 34)
             .background(fill, in: RoundedRectangle(cornerRadius: 7))
     }
