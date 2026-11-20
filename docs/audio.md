@@ -1,6 +1,6 @@
 # Audio: quick device switching and persistent mute (Mac)
 
-Status: built and unit-tested against a fake system. **Not yet tried on real hardware**: the hand-test checklist at the end is for that. The design is `docs/superpowers/specs/2026-11-18-audio-design.md`.
+Status: built and unit-tested against a fake system. **Not yet tried on real hardware**: the hand-test checklist at the end is for that. (The Wave Link connection has been checked read-only against a real Wave Link 3.5.0 with `--wavelink-probe`; no mute has been sent to a real Wave device.) The design is `docs/superpowers/specs/2026-11-18-audio-design.md`.
 
 ## What it does
 
@@ -39,6 +39,20 @@ Nothing is stored at the defaults. The settings are `audio.enabled` (on), `audio
 
 Some devices (many HDMI and USB displays, for example) have a volume control but no mute switch. For those Perch saves the current volume, sets the volume to 0, and puts the saved volume back when you unmute. It only restores while the volume is still 0, so a volume you set yourself in the meantime is never overwritten. The Audio page says "Muting sets the volume to 0" under such a device, and the panel's Mute row has the same note as its help text.
 
+## Wave devices (Elgato Wave XLR, Wave:3)
+
+CoreAudio cannot mute these. The Wave XLR MK.2 advertises a settable mute and volume on its input, accepts a write with no error, and ignores it: reading the level back gives the old value. Its real mute lives in Elgato's Wave Link app (`isMuted` on the device's input), so a mute written to CoreAudio left the microphone live while Perch said it was muted.
+
+So Perch mutes a Wave device's **input** through Wave Link's local API, while Wave Link is running:
+
+- Wave Link serves JSON-RPC over a WebSocket on `127.0.0.1` (port 1884, or the next free port up to 1893). Perch connects only while an Elgato Wave device is plugged in, asks `getApplicationInfo` to be sure it is talking to Wave Link, reads `getInputDevices`, then stays connected and follows Wave Link's `inputDeviceChanged` notifications. A Wave device on the CoreAudio list is matched to its Wave Link device by serial number (the last word of the Wave Link id is one part of the CoreAudio UID).
+- The Mute input toggle for the device works like any other: Perch mutes it now and keeps it muted if something unmutes it in Wave Link. If Wave Link quits, the toggle is greyed with "Open Wave Link to mute this device" and nothing is written; when Wave Link comes back, a device that is on the muted list is muted again.
+- Everything else about a Wave device is unchanged: its output (the Wave:3's headphones, say) still goes through CoreAudio, and so does every other device. Wave Link also lists ordinary devices (a webcam, the Mac's microphone) and mirrors their macOS mute; those stay on CoreAudio.
+- With no Wave device plugged in, Perch never connects. With one plugged in and Wave Link not running, it tries again every 5 seconds. A refusal from Wave Link is never retried in a loop: Perch reads Wave Link's state once, and does not send another mute to that device for 5 seconds.
+- Wave Link only completes the WebSocket handshake for a request with an `Origin` header it knows. Perch sends `streamdeck://`; with no `Origin`, or with `perch://`, Wave Link never answers the handshake (found against Wave Link 3.5.0).
+- Nothing about this is stored: no settings, no accounts. The muted list holds the device's UID as for any device.
+- `TrackballRemapper --wavelink-probe` connects, prints what Wave Link reports and how Perch would route each microphone, then quits. It is read-only and never sends a mute.
+
 ## The limits
 
 - **No mute control.** A device with neither a mute switch nor a volume control cannot be muted by anyone, so Perch does not pretend. Its Mute toggle on the Audio page is greyed out with "This device has no mute control", and the panel leaves out its Mute row. (If a device somehow already sits on the muted list, the toggle can still be switched off to clear it.)
@@ -61,7 +75,10 @@ Nothing below has been run. Test with a spare output you do not mind silencing, 
 - [ ] **Unmute from Perch.** Turn the Mute row off in the panel. The device is audible again, at the volume it had before.
 - [ ] **Unmute while unplugged.** Mute a headset, unplug it, untick its mute on the Audio page (it is in Remembered), plug it back in. It is unmuted once, and stays so.
 - [ ] **Hide a device.** On the Audio page untick **Show in menu** for a device (Zoom's virtual device is a good one). It leaves both pages. Make it the current default in System Settings: the page shows "Now: <name> (hidden)".
-- [ ] **A device that ignores the mute.** If you have one (the Elgato Wave XLR is one), try to mute its input from the Audio page: you get "Could not change", the toggle stays off and is then greyed with "macOS can't mute this device: it ignores the change", and the device is not on the muted list.
+- [ ] **A device that ignores the mute.** If you have another one (a Wave device is handled by Wave Link, below), try to mute its input from the Audio page: you get "Could not change", the toggle stays off and is then greyed with "macOS can't mute this device: it ignores the change", and the device is not on the muted list.
+- [ ] **Wave XLR mute.** With Wave Link running, mute the XLR's input from the Audio page or the panel: Wave Link shows the XLR muted, and Voice Memos (or a call) records silence. Unmute it in Wave Link: Perch mutes it again within a moment (with Keep muted devices muted on).
+- [ ] **Wave Link quits.** Quit Wave Link: the XLR's Mute input toggle greys with "Open Wave Link to mute this device". Reopen Wave Link: if the XLR is on the muted list it is muted again, and the toggle works again.
+- [ ] **Unplug and replug the XLR.** Perch lets go of Wave Link when it is unplugged and picks it up again, and mutes it if it is on the list, when it is plugged back in.
 - [ ] **A device with no mute control.** Find one if you can (an HDMI or USB display speaker). If it has only a volume control, Muting sets the volume to 0 and the previous volume comes back on unmute. If it has neither, the toggle is greyed with "This device has no mute control".
 - [ ] **Microphone mute.** Mute the built-in microphone from Input Device, open a call or Voice Memos, and confirm it records silence; then unmute.
 - [ ] **Master switch.** Turn **Show Output and Input in the menu bar** off: both pages go, and a muted device is left as it is. Turn it on again: the rule resumes.
@@ -70,8 +87,8 @@ Nothing below has been run. Test with a spare output you do not mind silencing, 
 
 ## Where the code is
 
-- `Sources/RemapperCore/Audio/`: the plain types, the settings, the menu model, the pure enforcement rules and the controller (tested against a fake in `Tests/RemapperCoreTests/Audio*Tests.swift`).
-- `Sources/TrackballRemapper/Audio/`: `CoreAudioHardware` (the only CoreAudio code), `UserDefaultsAudioStash` and `AudioRuntime`. The menu bar rows are drawn by the Material panel from `AudioMenuModel` (`MenuPanelModel`, docs/material.md).
+- `Sources/RemapperCore/Audio/`: the plain types, the settings, the menu model, the pure enforcement rules, the write check, the controller, and for Wave devices the Wave Link wire format and `RoutedAudioHardware` (tested against fakes in `Tests/RemapperCoreTests/Audio*Tests.swift`, `WaveLinkTests.swift` and `RoutedAudioHardwareTests.swift`).
+- `Sources/TrackballRemapper/Audio/`: `CoreAudioHardware` (the only CoreAudio code), `WaveLinkClient` (the only Wave Link socket), `UserDefaultsAudioStash` and `AudioRuntime`. The menu bar rows are drawn by the Material panel from `AudioMenuModel` (`MenuPanelModel`, docs/material.md).
 - `Sources/TrackballRemapper/Settings/AudioPage.swift`: the Audio page.
 - `docs/schemas/settings/audio.json`: the settings table entries. `perch` and the generated tables read these.
 - `--selftest-audio` prints every device, the two defaults and each level, then quits. It is read-only.

@@ -1090,6 +1090,43 @@ extension SelfTest {
     }
 }
 
+// MARK: Wave Link (read-only)
+
+extension SelfTest {
+    /// `--wavelink-probe`: connects the real `WaveLinkClient`, waits for the first snapshot, and prints it with the routing Perch would use
+    /// for each CoreAudio input. Strictly read-only: the client only ever sends `getApplicationInfo` and `getInputDevices` here, nothing
+    /// calls `setMuted`, and the CoreAudio side is only listed. The output names local hardware (and serial numbers), so it stays out of commits.
+    static func waveLinkProbeReport() -> String {
+        var lines: [String] = []
+        let client = WaveLinkClient()
+        let hardware = RoutedAudioHardware(base: CoreAudioHardware(), waveLink: client)
+        func describe(_ m: MuteControl) -> String {
+            switch m { case .mute: "mute"; case .volumeOnly: "volume only"; case .none: "none"; case .ignored: "ignored"; case .needsWaveLink: "needs Wave Link" }
+        }
+        // `wantsConnection` is only true when a Wave device is connected; the probe asks for a connection either way.
+        client.wantsConnection = true
+        let deadline = Date().addingTimeInterval(8)
+        while !client.isReachable, Date() < deadline { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
+        lines.append("Origin sent: \(WaveLinkClient.origin)")
+        lines.append("Reachable: \(client.isReachable)\(client.port.map { " (port \($0))" } ?? "")")
+        lines.append("Inputs that report a mute: \(client.inputs.count)")
+        for i in client.inputs {
+            lines.append("- \(i.deviceID)  input \(i.inputID)  \(i.isWaveDevice ? "Wave device" : "mirrors macOS")  \(i.isMuted ? "muted" : "not muted")")
+        }
+        lines.append("CoreAudio inputs as Perch would route them:")
+        for d in hardware.devices() where d.hasInput {
+            let key = AudioKey(uid: d.uid, scope: .input)
+            let level = hardware.level(key)
+            let muted = level.muted.map { $0 ? "muted" : "not muted" } ?? "mute unknown"
+            let wave = WaveLinkMatch.looksLikeWaveDevice(uid: d.uid, name: d.name) ? "Wave device" : "not a Wave device"
+            lines.append("- \(d.name)  [\(d.uid)]  \(wave)  control \(describe(d.inputMute))  \(muted)")
+        }
+        lines.append("A Wave device is connected: \(hardware.devices().contains { WaveLinkMatch.looksLikeWaveDevice(uid: $0.uid, name: $0.name) })")
+        lines.append("\nNothing was written.")
+        return lines.joined(separator: "\n") + "\n"
+    }
+}
+
 /// Takes the self-test's synthetic clicks and keys so nothing else receives them, and
 /// swallows them quietly (no error beep).
 private final class AbsorbingWindow: NSWindow {

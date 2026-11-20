@@ -113,7 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
         KeystrokeService.shared.apply(config.keystrokes)
         applyPresenting(config)
-        AudioRuntime.controller = AudioController(hardware: CoreAudioHardware(), stash: UserDefaultsAudioStash(), settings: config.audio,
+        // Wave devices (Elgato Wave XLR, Wave:3) ignore CoreAudio mute writes; their input mute goes to Wave Link's local API instead.
+        AudioRuntime.controller = AudioController(hardware: RoutedAudioHardware(base: CoreAudioHardware(), waveLink: WaveLinkClient()), stash: UserDefaultsAudioStash(), settings: config.audio,
                                                   settingsChanged: { [weak self] in self?.config.audio = $0 })
         GlobalHotKey.keepAwake.onPress = { KeepAwakeService.shared.toggle() }
         GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }

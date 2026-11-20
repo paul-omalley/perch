@@ -224,6 +224,12 @@ if CommandLine.arguments.contains("--selftest-audio") {
     print(MainActor.assumeIsolated { SelfTest.audioReport() }, terminator: "")
     exit(0)
 }
+// --wavelink-probe    connect to Wave Link, print what it reports and how Perch would route each CoreAudio input, then quit.
+//                     Read-only: it asks `getApplicationInfo` and `getInputDevices` and never sends a mute (testing).
+if CommandLine.arguments.contains("--wavelink-probe") {
+    print(MainActor.assumeIsolated { SelfTest.waveLinkProbeReport() }, terminator: "")
+    exit(0)
+}
 if CommandLine.arguments.contains("--keep-awake-check") {
     Task { @MainActor in
         await KeepAwakeCheck.run()
