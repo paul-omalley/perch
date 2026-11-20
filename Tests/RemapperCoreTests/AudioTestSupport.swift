@@ -18,6 +18,9 @@ final class FakeAudioHardware: AudioHardware {
     private(set) var writes: [Write] = []
     /// UIDs whose writes the system refuses.
     var refusing: Set<String> = []
+    /// Keys whose device accepts a write and ignores it, as the Wave XLR does. The write returns false and the key's control turns to
+    /// `.ignored` afterwards, with a change reported, the way `CoreAudioHardware` finds it out by reading the write back.
+    var ignoring: Set<AudioKey> = []
     /// After a mute or volume write, how many reads of that key still report the old level (the system catching up late).
     var staleReadsAfterWrite = 0
     private var stale: [AudioKey: (level: AudioLevel, reads: Int)] = [:]
@@ -52,6 +55,7 @@ final class FakeAudioHardware: AudioHardware {
     func setMuted(_ muted: Bool, key: AudioKey) -> Bool {
         writes.append(.setMuted(key, muted))
         guard !refusing.contains(key.uid) else { return false }
+        guard !noteIgnored(key) else { return false }
         write(key) { $0.muted = muted }
         return true
     }
@@ -59,7 +63,15 @@ final class FakeAudioHardware: AudioHardware {
     func setVolume(_ volume: Float, key: AudioKey) -> Bool {
         writes.append(.setVolume(key, volume))
         guard !refusing.contains(key.uid) else { return false }
+        guard !noteIgnored(key) else { return false }
         write(key) { $0.volume = volume }
+        return true
+    }
+
+    private func noteIgnored(_ key: AudioKey) -> Bool {
+        guard ignoring.contains(key), let i = connected.firstIndex(where: { $0.uid == key.uid }) else { return false }
+        if key.scope == .output { connected[i].outputMute = .ignored } else { connected[i].inputMute = .ignored }
+        onChange?()
         return true
     }
 

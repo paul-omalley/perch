@@ -143,6 +143,8 @@ enum PresentingPagesDemo {
          AudioPageRow(uid: "display", name: "Studio Display", connected: true, hasOutput: true, hasInput: false, outputMute: .volumeOnly, inputMute: .none, isHidden: false, isMutedOutput: true, isMutedInput: false),
          AudioPageRow(uid: "airpods", name: "AirPods Max", connected: true, hasOutput: true, hasInput: true, outputMute: .mute, inputMute: .mute, isHidden: false, isMutedOutput: false, isMutedInput: false),
          AudioPageRow(uid: "zoom", name: "Zoom Audio Device", connected: true, hasOutput: true, hasInput: true, outputMute: .none, inputMute: .none, isHidden: true, isMutedOutput: false, isMutedInput: false),
+         AudioPageRow(uid: "wavemic", name: "Wave XLR", connected: true, hasOutput: false, hasInput: true, outputMute: .none, inputMute: .needsWaveLink, isHidden: false, isMutedOutput: false, isMutedInput: false),
+         AudioPageRow(uid: "usbmic", name: "USB Microphone", connected: true, hasOutput: false, hasInput: true, outputMute: .none, inputMute: .ignored, isHidden: false, isMutedOutput: false, isMutedInput: false),
          AudioPageRow(uid: "soundcore", name: "Soundcore Q30", connected: false, hasOutput: true, hasInput: false, outputMute: .none, inputMute: .none, isHidden: true, isMutedOutput: true, isMutedInput: false)]
     }
 

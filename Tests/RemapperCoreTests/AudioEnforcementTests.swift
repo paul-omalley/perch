@@ -31,6 +31,17 @@ struct AudioEnforcementTests {
         #expect(AudioEnforcement.mutePlan(devices: [d], levels: [out("a"): AudioLevel(muted: nil, volume: 0)], settings: settings).isEmpty)
     }
 
+    @Test func aControlThatIsIgnoredOrNeedsWaveLinkGetsNothing() {
+        for control in [MuteControl.ignored, .needsWaveLink] {
+            let d = device("a", outMute: control, inMute: control)
+            let levels = [out("a"): AudioLevel(muted: false, volume: 0.5), inp("a"): AudioLevel(muted: false, volume: 0.5)]
+            let plan = AudioEnforcement.mutePlan(devices: [d], levels: levels, settings: AudioSettings(mutedOutputs: ["a"], mutedInputs: ["a"]))
+            #expect(plan.isEmpty)
+            #expect(AudioEnforcement.releasePlan(key: out("a"), device: d, level: AudioLevel(muted: true, volume: 0), saved: 0.6).isEmpty)
+            #expect(AudioEnforcement.releasePlan(key: inp("a"), device: d, level: AudioLevel(muted: true, volume: 0), saved: nil).isEmpty)
+        }
+    }
+
     @Test func noControlGetsNothing() {
         let d = device("a", outMute: .none)
         let plan = AudioEnforcement.mutePlan(devices: [d], levels: [out("a"): AudioLevel(muted: false, volume: 0.5)],

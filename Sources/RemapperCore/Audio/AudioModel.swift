@@ -7,7 +7,25 @@ import Foundation
 public enum AudioScope: String, Codable, Sendable { case output, input }
 
 /// How a device can be silenced in one scope: a real mute switch, a volume control only (set it to 0), or neither.
-public enum MuteControl: Sendable, Equatable { case mute, volumeOnly, none }
+/// `ignored` is a control the system advertises but the device does not obey (a write is accepted and the level never moves), found by
+/// reading a write back. `needsWaveLink` is a Wave device whose real mute lives in Wave Link's own API, which is not reachable right now.
+public enum MuteControl: Sendable, Equatable {
+    case mute, volumeOnly, none, ignored, needsWaveLink
+
+    /// Whether Perch can silence this scope now: only a real mute switch or a volume control that works.
+    public var canSilence: Bool { self == .mute || self == .volumeOnly }
+
+    /// Why Perch cannot silence this scope, in the words the Audio page shows; `nil` when it can. One place, so the page, its accessibility
+    /// hint and the accessibility check read the same text.
+    public var unavailableReason: String? {
+        switch self {
+        case .none: "This device has no mute control"
+        case .ignored: "macOS can't mute this device: it ignores the change"
+        case .needsWaveLink: "Open Wave Link to mute this device"
+        case .mute, .volumeOnly: nil
+        }
+    }
+}
 
 public struct AudioDevice: Identifiable, Sendable, Equatable {
     public var uid: String

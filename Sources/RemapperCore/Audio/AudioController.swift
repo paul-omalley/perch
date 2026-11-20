@@ -86,9 +86,9 @@ public final class AudioController {
         let name = displayName(uid)
         let key = AudioKey(uid: uid, scope: scope)
         let device = hardware.devices().first { $0.uid == uid }
-        // Only muting needs a control to write to. Unmuting a listed device that has none (or lacks the scope) just clears the list, so the
-        // page's toggle can always switch an entry off; the release path writes nothing for it.
-        if let device, muted, !device.has(scope) || device.muteControl(for: scope) == .none { return Self.couldNotChange(name) }
+        // Only muting needs a control that works. Unmuting a listed device that has none (or lacks the scope, or whose control is ignored or
+        // needs Wave Link) just clears the list, so the page's toggle can always switch an entry off; the release path writes nothing for it.
+        if let device, muted, !device.has(scope) || !device.muteControl(for: scope).canSilence { return Self.couldNotChange(name) }
 
         var next = settings
         var list = scope == .output ? settings.clamped.mutedOutputs : settings.clamped.mutedInputs
@@ -110,8 +110,25 @@ public final class AudioController {
         } else {
             ok = release(key)
         }
-        guard ok else { return Self.couldNotChange(name) }
+        guard ok else {
+            if muted { unlistIfControlStopped(key) }
+            return Self.couldNotChange(name)
+        }
         return muted ? "Muted \(name)" : "Unmuted \(name)"
+    }
+
+    /// After a refused mute: a device that ignores the write is found out by the write itself (its control reads as ignored afterwards), and
+    /// the key was listed before the write. It is taken off again, so the list never says "muted" for a mic that is still live. A control
+    /// that still works (the system merely refused this once) keeps the key listed, to be tried again when the device changes.
+    private func unlistIfControlStopped(_ key: AudioKey) {
+        let device = hardware.devices().first { $0.uid == key.uid }
+        guard let device, device.has(key.scope), !device.muteControl(for: key.scope).canSilence else { return }
+        var next = settings
+        if key.scope == .output { next.mutedOutputs.removeAll { $0 == key.uid } } else { next.mutedInputs.removeAll { $0 == key.uid } }
+        guard next != settings else { return }
+        settings = next
+        stash.setVolume(nil, for: key)
+        settingsChanged(next)
     }
 
     /// The rows for the Audio settings page.

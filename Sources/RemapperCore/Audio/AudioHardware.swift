@@ -13,9 +13,9 @@ public protocol AudioHardware: AnyObject {
     func setDefault(uid: String, scope: AudioScope) -> Bool
     /// What the system reports for the key right now.
     func level(_ key: AudioKey) -> AudioLevel
-    /// False when the system refused.
+    /// False when the system refused, or when it accepted the write and the device ignored it (the level read back did not move).
     func setMuted(_ muted: Bool, key: AudioKey) -> Bool
-    /// False when the system refused.
+    /// False when the system refused, or when it accepted the write and the device ignored it (the level read back did not move).
     func setVolume(_ volume: Float, key: AudioKey) -> Bool
     /// Fires on the main queue for any change to the device list, the defaults, or a mute or volume property.
     var onChange: (() -> Void)? { get set }

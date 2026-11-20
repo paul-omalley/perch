@@ -1052,7 +1052,7 @@ extension SelfTest {
             lines.append("\(ok ? "PASS" : "FAIL")  \(name)")
         }
         func describe(_ m: MuteControl) -> String {
-            switch m { case .mute: "mute"; case .volumeOnly: "volume only"; case .none: "none" }
+            switch m { case .mute: "mute"; case .volumeOnly: "volume only"; case .none: "none"; case .ignored: "ignored"; case .needsWaveLink: "needs Wave Link" }
         }
         func describe(_ l: AudioLevel) -> String {
             let muted = l.muted.map { $0 ? "muted" : "not muted" } ?? "mute unknown"

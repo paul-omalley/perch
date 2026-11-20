@@ -342,4 +342,71 @@ struct AudioControllerTests {
         #expect(rig.stash.pendingReleases.isEmpty)
         #expect(rig.hw.levels[Self.out("spk")]?.muted == true)
     }
+
+    // MARK: Writes a device ignores, and controls Perch cannot use
+
+    private static let xlr = AudioDevice(uid: "xlr", name: "Wave XLR", hasOutput: false, hasInput: true, outputMute: .none, inputMute: .mute)
+
+    @Test func aMuteTheDeviceIgnoresLeavesTheKeyOffTheList() {
+        let rig = Rig([Self.xlr], levels: [Self.inp("xlr"): Self.on], settings: AudioSettings()) { hw, _ in hw.ignoring = [Self.inp("xlr")] }
+        let text = rig.controller.setMuted(true, uid: "xlr", scope: .input)
+        #expect(text == "Could not change Wave XLR")
+        #expect(AudioController.isFailure(text))
+        // It was listed for the write and taken off again once the device turned out to ignore it: the list is never left saying "muted".
+        #expect(rig.saved.last == AudioSettings())
+        #expect(rig.saved.contains(AudioSettings(mutedInputs: ["xlr"])))
+        #expect(rig.controller.deviceRows().first?.isMutedInput == false)
+        #expect(rig.controller.deviceRows().first?.inputMute == .ignored)
+        #expect(rig.hw.levelWrites == [.setMuted(Self.inp("xlr"), true)])
+        // Nothing tries again: the control is ignored now, so enforcement plans no write.
+        rig.clock.advance(5)
+        rig.hw.fireChange()
+        #expect(rig.hw.levelWrites.count == 1)
+    }
+
+    @Test func aVolumeOnlyDeviceThatIgnoresTheVolumeLeavesTheKeyOffTheList() {
+        let rig = Rig([Self.tv], levels: [Self.out("tv"): AudioLevel(muted: nil, volume: 0.5)], settings: AudioSettings()) { hw, _ in
+            hw.ignoring = [Self.out("tv")]
+        }
+        #expect(AudioController.isFailure(rig.controller.setMuted(true, uid: "tv", scope: .output)))
+        #expect(rig.saved.last == AudioSettings())
+        #expect(rig.stash.volumes[Self.out("tv")] == nil)
+    }
+
+    @Test func aRefusedMuteOnAWorkingControlStaysListedToTryAgain() {
+        let rig = Rig([Self.speakers], levels: [Self.out("spk"): Self.on], settings: AudioSettings()) { hw, _ in hw.refusing = ["spk"] }
+        #expect(AudioController.isFailure(rig.controller.setMuted(true, uid: "spk", scope: .output)))
+        #expect(rig.saved.last == AudioSettings(mutedOutputs: ["spk"]))
+    }
+
+    @Test func mutingADeviceWhoseControlIsIgnoredOrNeedsWaveLinkIsRefusedWithoutTouchingTheList() {
+        for control in [MuteControl.ignored, .needsWaveLink] {
+            let d = AudioDevice(uid: "m", name: "Mic", hasOutput: false, hasInput: true, outputMute: .none, inputMute: control)
+            let rig = Rig([d], levels: [Self.inp("m"): Self.on], settings: AudioSettings())
+            let text = rig.controller.setMuted(true, uid: "m", scope: .input)
+            #expect(text == "Could not change Mic")
+            #expect(rig.saved.isEmpty)
+            #expect(rig.hw.levelWrites.isEmpty)
+        }
+    }
+
+    @Test func unmutingAListedDeviceWhoseControlIsIgnoredOrNeedsWaveLinkStillClearsTheList() {
+        for control in [MuteControl.ignored, .needsWaveLink] {
+            let d = AudioDevice(uid: "m", name: "Mic", hasOutput: false, hasInput: true, outputMute: .none, inputMute: control)
+            let rig = Rig([d], levels: [Self.inp("m"): Self.on], settings: AudioSettings(mutedInputs: ["m"]))
+            let text = rig.controller.setMuted(false, uid: "m", scope: .input)
+            #expect(text == "Unmuted Mic")
+            #expect(rig.saved.last == AudioSettings())
+            #expect(rig.hw.levelWrites.isEmpty)
+        }
+    }
+
+    @Test func aListedDeviceThatNeedsWaveLinkIsLeftAloneByEnforcement() {
+        let d = AudioDevice(uid: "m", name: "Mic", hasOutput: false, hasInput: true, outputMute: .none, inputMute: .needsWaveLink)
+        let rig = Rig([d], levels: [Self.inp("m"): Self.on], settings: AudioSettings(mutedInputs: ["m"]))
+        rig.clock.advance(5)
+        rig.hw.fireChange()
+        #expect(rig.hw.levelWrites.isEmpty)
+        #expect(rig.saved.isEmpty)
+    }
 }

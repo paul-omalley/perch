@@ -87,18 +87,13 @@ struct AudioPage: View {
         let control = scope == .output ? row.outputMute : row.inputMute
         let muted = scope == .output ? row.isMutedOutput : row.isMutedInput
         let title = scope == .output ? "Mute output" : "Mute input"
-        // A device with no mute control cannot be muted, but one that is already listed can still be cleared.
-        let supporting: String? = {
-            switch control {
-            case .none: return "This device has no mute control"
-            case .volumeOnly: return "Muting sets the volume to 0"
-            case .mute: return nil
-            }
-        }()
+        // A device Perch cannot silence (no control, one the device ignores, or a Wave device while Wave Link is not running) cannot be
+        // muted, but one that is already listed can still be cleared.
+        let supporting: String? = control == .volumeOnly ? "Muting sets the volume to 0" : control.unavailableReason
         MaterialListItem(headline: title, supporting: supporting, trailing: {
             MaterialSwitch(isOn: Binding(get: { muted }, set: { setMuted($0, row, scope) }), label: "\(title), \(row.name)")
-                .disabled(control == .none && !muted)
-                .accessibilityHint(control == .none ? "This device has no mute control" : (control == .volumeOnly ? "Muting sets the volume to 0" : ""))
+                .disabled(!control.canSilence && !muted)
+                .accessibilityHint(supporting ?? "")
         })
     }
 
@@ -172,7 +167,14 @@ struct AudioPage: View {
         if AudioController.isFailure(text) {
             let s = store.config.audio
             let tryAgain = s.enabled && s.keepMuted ? "It is saved as muted, and Perch tries again when the device changes." : "Check it is connected, then try again."
-            notice = muted ? "Perch could not mute \(row.name) just now. \(tryAgain)" : "Perch could not unmute \(row.name). Check it is connected, then try again."
+            // A device found to ignore the write (or to need Wave Link) was taken off the muted list, so there is nothing to try again.
+            let now = AudioRuntime.controller?.deviceRows().first { $0.uid == row.uid }
+            let reason = (scope == .output ? now?.outputMute : now?.inputMute)?.unavailableReason
+            if muted, let reason {
+                notice = "Perch could not mute \(row.name). \(reason)."
+            } else {
+                notice = muted ? "Perch could not mute \(row.name) just now. \(tryAgain)" : "Perch could not unmute \(row.name). Check it is connected, then try again."
+            }
             ToastCenter.shared.show("Could not change \(row.name)", symbol: "exclamationmark.triangle")
         } else {
             notice = nil

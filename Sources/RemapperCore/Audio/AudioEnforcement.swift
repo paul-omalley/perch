@@ -9,7 +9,8 @@ public enum AudioAction: Sendable, Equatable {
 
 public enum AudioEnforcement {
     /// What to write so every listed, connected device is silent. Devices are planned in the order given, output before input.
-    /// A level the device did not report is left alone: nothing is written on a guess.
+    /// A level the device did not report is left alone: nothing is written on a guess. A scope that cannot be silenced (no control, a control
+    /// the device ignores, or a Wave device while Wave Link is away) gets no write.
     public static func mutePlan(devices: [AudioDevice], levels: [AudioKey: AudioLevel], settings: AudioSettings) -> [AudioAction] {
         guard settings.enabled, settings.keepMuted else { return [] }
         let s = settings.clamped
@@ -24,7 +25,7 @@ public enum AudioEnforcement {
                     if level.muted == false { plan.append(.setMuted(key, true)) }
                 case .volumeOnly:
                     if let v = level.volume, v > 0 { plan.append(.setVolume(key, 0)) }
-                case .none:
+                case .none, .ignored, .needsWaveLink:
                     break
                 }
             }
@@ -41,7 +42,7 @@ public enum AudioEnforcement {
         case .volumeOnly:
             if let saved, level.volume == 0 { return [.setVolume(key, saved)] }
             return []
-        case .none:
+        case .none, .ignored, .needsWaveLink:
             return []
         }
     }

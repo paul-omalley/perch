@@ -375,7 +375,7 @@ extension MenuPanelModel {
                 choices.append(MenuPanelRow(id: "\(key).device.\(r.uid)", title: r.title, kind: .choice(r.isDefault), action: .chooseAudio(uid: r.uid, scope: scope)))
             }
             var sections = [MenuPanelSection(id: "\(key).devices", title: group, rows: choices)]
-            let mutes = rows.filter { $0.muteControl != .none }.map { r in
+            let mutes = rows.filter { $0.muteControl.canSilence }.map { r in
                 MenuPanelRow(id: "\(key).mute.\(r.uid)", title: "Mute \(r.title)", systemImage: scope == .output ? "speaker.slash" : "mic.slash", kind: .toggle(r.isMuted),
                              help: r.muteControl == .volumeOnly ? volumeOnlyMuteHelp : nil, action: .setAudioMuted(uid: r.uid, scope: scope, muted: !r.isMuted))
             }

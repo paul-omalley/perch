@@ -28,6 +28,13 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
     private var flushScheduled = false
     private var deviceListChanged = false
 
+    /// Keys whose device accepted a write and did not obey it (the level read back never moved), found out by `setMuted` and `setVolume`.
+    /// In memory only: a key leaves when its device is gone, so a replug or a new driver gets a fresh try.
+    private var ignored: Set<AudioKey> = []
+
+    /// How long to wait before reading a write back a second time, for a device that applies it a moment late.
+    static let readbackDelay: TimeInterval = 0.05
+
     /// The channels checked when a device has no mute or volume control on its main element (left and right).
     private static let channelElements: [AudioObjectPropertyElement] = [1, 2]
 
@@ -49,7 +56,16 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
     // MARK: AudioHardware
 
     func devices() -> [AudioDevice] {
-        Self.deviceIDs().compactMap(Self.device)
+        var list = Self.deviceIDs().compactMap(Self.device)
+        if !ignored.isEmpty {
+            let present = Set(list.map(\.uid))
+            ignored = ignored.filter { present.contains($0.uid) }
+            for i in list.indices {
+                if ignored.contains(AudioKey(uid: list[i].uid, scope: .output)), list[i].outputMute.canSilence { list[i].outputMute = .ignored }
+                if ignored.contains(AudioKey(uid: list[i].uid, scope: .input)), list[i].inputMute.canSilence { list[i].inputMute = .ignored }
+            }
+        }
+        return list
     }
 
     func defaultUID(_ scope: AudioScope) -> String? {
@@ -93,12 +109,29 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
 
     func setMuted(_ muted: Bool, key: AudioKey) -> Bool {
         guard let id = Self.visibleID(uid: key.uid) else { return false }
-        return Self.write(id, kAudioDevicePropertyMute, Self.scope(key.scope), UInt32(muted ? 1 : 0))
+        guard Self.write(id, kAudioDevicePropertyMute, Self.scope(key.scope), UInt32(muted ? 1 : 0)) else { return false }
+        return confirmed(key, "mute") { AudioWriteCheck.muteStuck(wanted: muted, read: self.level(key).muted) }
     }
 
     func setVolume(_ volume: Float, key: AudioKey) -> Bool {
         guard let id = Self.visibleID(uid: key.uid) else { return false }
-        return Self.write(id, kAudioDevicePropertyVolumeScalar, Self.scope(key.scope), Float32(min(max(volume, 0), 1)))
+        let wanted = min(max(volume, 0), 1)
+        guard Self.write(id, kAudioDevicePropertyVolumeScalar, Self.scope(key.scope), Float32(wanted)) else { return false }
+        return confirmed(key, "volume") { AudioWriteCheck.volumeStuck(wanted: wanted, read: self.level(key).volume) }
+    }
+
+    /// A write the system accepted is only a success when the level read back moved. A device that fails the check twice (the second a
+    /// moment later, for one that applies a write late) is remembered as ignoring writes in that scope, and one `onChange` is scheduled so
+    /// the controller sees its control change. Nothing is logged with the device's UID: it can hold a serial number.
+    private func confirmed(_ key: AudioKey, _ what: String, stuck: () -> Bool) -> Bool {
+        if stuck() { return true }
+        Thread.sleep(forTimeInterval: Self.readbackDelay)
+        if stuck() { return true }
+        if ignored.insert(key).inserted {
+            Log.info("audio: a device ignored a \(what) write on its \(key.scope.rawValue) (the level read back did not change), so Perch will not use it there")
+        }
+        changed(deviceList: false)
+        return false
     }
 
     // MARK: Change reporting
@@ -117,6 +150,8 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
         if deviceListChanged {
             deviceListChanged = false
             registerDeviceListeners()
+            let present = Set(Self.deviceIDs().compactMap { Self.string($0, Self.address(kAudioDevicePropertyDeviceUID)) })
+            ignored = ignored.filter { present.contains($0.uid) }
         }
         onChange?()
     }
