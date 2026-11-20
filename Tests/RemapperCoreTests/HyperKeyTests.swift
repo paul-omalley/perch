@@ -1,0 +1,268 @@
+import Foundation
+import Testing
+@testable import RemapperCore
+
+@Suite("Hyper key") struct HyperKeyTests {
+    // MARK: Settings
+
+    @Test func settingsAreOffAndCapsLockByDefault() {
+        let s = HyperKeySettings()
+        #expect(!s.enabled)
+        #expect(s.source == .capsLock)
+        #expect(s.tapAction == .nothing)
+        #expect(AppConfig.default.hyperKey == s)
+    }
+
+    @Test func settingsDecodeTolerantly() throws {
+        func decode(_ json: String) throws -> HyperKeySettings { try JSONDecoder().decode(HyperKeySettings.self, from: Data(json.utf8)) }
+        #expect(try decode("{}") == HyperKeySettings())
+        #expect(try decode("{\"enabled\":true}") == HyperKeySettings(enabled: true))
+        // A source from a newer build, a wrong kind of value and a tap action nobody knows fall back instead of failing the whole file.
+        #expect(try decode("{\"source\":\"leftBanana\"}").source == .capsLock)
+        #expect(try decode("{\"source\":7}").source == .capsLock)
+        #expect(try decode("{\"source\":\"usage:2\"}").source == .capsLock)
+        #expect(try decode("{\"source\":\"usage:300\"}").source == .capsLock)
+        #expect(try decode("{\"tapAction\":\"launchMissiles\"}").tapAction == .nothing)
+        #expect(try decode("{\"enabled\":\"yes\",\"tapAction\":\"escape\"}") == HyperKeySettings(enabled: false, source: .capsLock, tapAction: .escape))
+    }
+
+    @Test func sourcesEncodeAsStringsAndRoundTrip() throws {
+        let cases: [(HyperSource, String)] = [(.capsLock, "capsLock"), (.rightCommand, "rightCommand"), (.rightOption, "rightOption"), (.rightControl, "rightControl"),
+                                              (.rightShift, "rightShift"), (.key(usage: 0x3A), "usage:58")]
+        for (source, text) in cases {
+            #expect(source.encoded == text)
+            #expect(HyperSource(encoded: text) == source)
+            let data = try JSONEncoder().encode(HyperKeySettings(enabled: true, source: source, tapAction: .escape))
+            let json = try #require(String(data: data, encoding: .utf8))
+            #expect(json.contains("\"\(text)\""))
+            #expect(try JSONDecoder().decode(HyperKeySettings.self, from: data) == HyperKeySettings(enabled: true, source: source, tapAction: .escape))
+        }
+        // The same key is one value however it was written.
+        #expect(HyperSource(encoded: "usage:57") == .capsLock)
+        #expect(HyperSource(encoded: "usage:231") == .rightCommand)
+        #expect(HyperSource(encoded: "usage:3") == nil)
+    }
+
+    @Test func sourceUsagesAndTitles() {
+        #expect(HyperSource.capsLock.hidUsage == 0x39)
+        #expect(HyperSource.rightCommand.hidUsage == 0xE7)
+        #expect(HyperSource.rightOption.hidUsage == 0xE6)
+        #expect(HyperSource.rightControl.hidUsage == 0xE4)
+        #expect(HyperSource.rightShift.hidUsage == 0xE5)
+        #expect(HyperSource.presets.map(\.title) == ["Caps Lock", "Right Command", "Right Option", "Right Control", "Right Shift"])
+        #expect(HyperSource.key(usage: 0x3A).title == "F1")
+        #expect(HyperSource.key(usage: 0x6E).title == "F19")
+        #expect(HyperSource.key(usage: 0x04).title == "A")
+        #expect(HyperSource.key(usage: 0x65).title == "Key (usage 0x65)")
+    }
+
+    @Test func theConfigKeepsItAndSyncsIt() throws {
+        var config = AppConfig.default
+        config.hyperKey = HyperKeySettings(enabled: true, source: .rightOption, tapAction: .escape)
+        let back = try ConfigStore.decode(ConfigStore.encode(config))
+        #expect(back.hyperKey == config.hyperKey)
+        #expect(SyncItems.globalKeys.contains("global/hyperKey"))
+        let items = SyncItems.items(config: config, registry: [:], keyboards: [:])
+        #expect(items["global/hyperKey"] != nil)
+        var other = AppConfig.default
+        SyncItems.apply(items, to: &other)
+        #expect(other.hyperKey == config.hyperKey)
+        // A file written before this field existed reads as off, and an older build's file (no key) is not an error.
+        var json = try #require(JSONSerialization.jsonObject(with: ConfigStore.encode(config)) as? [String: Any])
+        json.removeValue(forKey: "hyperKey")
+        let old = try ConfigStore.decode(JSONSerialization.data(withJSONObject: json))
+        #expect(old.hyperKey == HyperKeySettings())
+        #expect(SyncItems.title("global/hyperKey", deviceName: { $0 }) == "Hyper key")
+    }
+
+    // MARK: The mapping entries
+
+    @Test func entriesMapTheKeyToF19() {
+        #expect(HyperKeyMapping.triggerKeyCode == 80)
+        #expect(HyperKeyMapping.triggerUsage == 0x6E)
+        let caps = HyperKeyMapping.mappingEntry(for: .capsLock)
+        #expect(caps[HyperKeyMapping.srcKey] == 0x7_0000_0039 && caps[HyperKeyMapping.dstKey] == 0x7_0000_006E)
+        #expect(caps[HyperKeyMapping.srcKey] == 30064771129)       // what `hidutil` prints for Caps Lock
+        #expect(caps[HyperKeyMapping.dstKey] == 30064771182)       // F19
+        for (source, usage) in [(HyperSource.rightCommand, 0xE7), (.rightOption, 0xE6), (.rightControl, 0xE4), (.rightShift, 0xE5), (.key(usage: 0x3A), 0x3A)] {
+            let e = HyperKeyMapping.mappingEntry(for: source)
+            #expect(e[HyperKeyMapping.srcKey] == 0x7_0000_0000 | usage && e[HyperKeyMapping.dstKey] == 0x7_0000_006E)
+            #expect(e.count == 2)
+        }
+    }
+
+    private func entry(_ src: Int, _ dst: Int) -> [String: Int] { [HyperKeyMapping.srcKey: src, HyperKeyMapping.dstKey: dst] }
+
+    @Test func mergedKeepsOtherEntriesAndReplacesTheSameKey() {
+        let brightness = entry(51539607663, 30064771179)
+        let capsToF18 = entry(30064771129, 30064771181)
+        let merged = HyperKeyMapping.merged(existing: [brightness, capsToF18], adding: .capsLock)
+        #expect(merged == [brightness, HyperKeyMapping.mappingEntry(for: .capsLock)])
+        // A different key leaves the Caps Lock entry alone.
+        #expect(HyperKeyMapping.merged(existing: [brightness, capsToF18], adding: .rightCommand) == [brightness, capsToF18, HyperKeyMapping.mappingEntry(for: .rightCommand)])
+        #expect(HyperKeyMapping.merged(existing: [], adding: .capsLock) == [HyperKeyMapping.mappingEntry(for: .capsLock)])
+        // Applying twice is the same as once.
+        let once = HyperKeyMapping.merged(existing: [brightness], adding: .capsLock)
+        #expect(HyperKeyMapping.merged(existing: once, adding: .capsLock) == once)
+        // Changing the key takes the old one away: the trigger is only ever sent by the key now chosen.
+        #expect(HyperKeyMapping.merged(existing: once, adding: .rightOption) == [brightness, HyperKeyMapping.mappingEntry(for: .rightOption)])
+    }
+
+    @Test func removedDropsOnlyPerchsEntries() {
+        let brightness = entry(51539607663, 30064771179)
+        let capsToF18 = entry(30064771129, 30064771181)
+        let ours = HyperKeyMapping.mappingEntry(for: .capsLock)
+        #expect(HyperKeyMapping.removed(existing: [brightness, ours, capsToF18]) == [brightness, capsToF18])
+        #expect(HyperKeyMapping.removed(existing: [ours]) == [])
+        #expect(HyperKeyMapping.removed(existing: [brightness]) == [brightness])
+        #expect(HyperKeyMapping.removed(existing: [HyperKeyMapping.mappingEntry(for: .rightShift), ours]) == [])
+        #expect(HyperKeyMapping.isPerchs(ours) && !HyperKeyMapping.isPerchs(brightness))
+    }
+
+    // MARK: Keys by number
+
+    @Test func aKeyPressedToChooseItMapsToItsUsage() {
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 0) == 0x04)       // A
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 122) == 0x3A)     // F1
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 105) == 0x68)     // F13
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 79) == 0x6D)      // F18
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 90) == 0x6F)      // F20
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 80) == nil, "F19 is the trigger itself and is never offered")
+        #expect(HyperKeyMapping.usage(forMacKeyCode: 999) == nil)
+        #expect(HyperKeyMapping.macKeyCode(forUsage: 0x04) == 0)
+        #expect(HyperKeyMapping.macKeyCode(forUsage: 0x39) == 57)
+        #expect(HyperKeyMapping.macKeyCode(forUsage: 0xE7) == 54)
+        #expect(HyperKeyMapping.macKeyCode(forUsage: 0x68) == 105)
+    }
+
+    @Test func warningsAreInPlainWords() {
+        #expect(HyperKeyMapping.warning(for: .capsLock, bindingKeyCodes: []) == nil)
+        #expect(HyperKeyMapping.warning(for: .capsLock, bindingKeyCodes: [0, 1]) == nil)
+        let f19 = HyperKeyMapping.warning(for: .key(usage: 0x6E), bindingKeyCodes: [])
+        #expect(f19 == "F19 is the key Perch uses inside to make Hyper work. Choose a different key.")
+        let used = HyperKeyMapping.warning(for: .key(usage: 0x3A), bindingKeyCodes: [122])
+        #expect(used?.contains("F1 already has a button binding") == true)
+        #expect(HyperKeyMapping.warning(for: .rightCommand, bindingKeyCodes: [54]) != nil)
+        for text in [f19, used].compactMap({ $0 }) { #expect(!text.contains("\u{2014}")) }
+    }
+
+    // MARK: What `hidutil` prints (captured from a real Mac, trimmed)
+
+    static let getOutput = """
+    RegistryID  Key                   Value
+    100000b49   UserKeyMapping   (null)
+    100059e87   UserKeyMapping   (
+            {
+            HIDKeyboardModifierMappingDst = 30064771179;
+            HIDKeyboardModifierMappingSrc = 51539607663;
+        },
+            {
+            HIDKeyboardModifierMappingDst = 30064771180;
+            HIDKeyboardModifierMappingSrc = 51539607664;
+        }
+    )
+    10003542f   UserKeyMapping   (
+            {
+            HIDKeyboardModifierMappingDst = 30064771181;
+            HIDKeyboardModifierMappingSrc = 30064771129;
+        },
+            {
+            HIDKeyboardModifierMappingDst = 30064771179;
+            HIDKeyboardModifierMappingSrc = 51539607663;
+        }
+    )
+    100035564   UserKeyMapping   (null)
+    """
+
+    static let listOutput = """
+    Services:
+    VendorID ProductID LocationID UsagePage Usage RegistryID  Transport Class                                Product                                      UserClass               Built-In
+    0x0      0x0       0x54503564 65280     5     0x100000b49 (null)    AppleSMCKeysEndpoint                 PMU tdev5                                    (null)                  1
+    0x5ac    0x24f     0x0        1         6     0x10003542f (null)    AppleHIDKeyboardEventDriver          Karabiner DriverKit VirtualHIDKeyboard 1.8.0 (null)                  0
+    0x0      0x0       0x6f       1         6     0x100000d4c FIFO      AppleHIDKeyboardEventDriverV2        Apple Internal Keyboard / Trackpad           (null)                  1
+    0x4f57   0x4110    0x2111200  1         6     0x100035564 USB       AppleUserHIDEventService             QK ALICE                                     AppleUserHIDEventDriver 0
+    0x4f57   0x4110    0x2111200  1         2     0x100035566 USB       AppleUserHIDEventService             QK ALICE                                     AppleUserHIDEventDriver 0
+
+    Devices:
+    0x46d    0xc548    0x2113000  1         6     0x100059e55 USB       AppleUserHIDDevice         USB Receiver                                 AppleUserUSBHostHIDDevice                       0
+    """
+
+    @Test func theGetTableIsReadServiceByService() {
+        let m = HyperKeyHID.parseMappings(Self.getOutput)
+        #expect(Set(m.keys) == ["100000b49", "100059e87", "10003542f", "100035564"])
+        #expect(m["100000b49"] == [] && m["100035564"] == [])
+        #expect(m["100059e87"] == [[HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179],
+                                   [HyperKeyMapping.srcKey: 51539607664, HyperKeyMapping.dstKey: 30064771180]])
+        #expect(m["10003542f"]?.first == [HyperKeyMapping.srcKey: 30064771129, HyperKeyMapping.dstKey: 30064771181])
+        #expect(HyperKeyHID.hasPerchsEntry(m) == false)
+        // Output that cannot be read is no mappings at all, never a crash.
+        #expect(HyperKeyHID.parseMappings("").isEmpty)
+        #expect(HyperKeyHID.parseMappings("hidutil: error\n").isEmpty)
+        // A bare array with no service rows is one service.
+        let bare = HyperKeyHID.parseMappings("(\n    {\n    HIDKeyboardModifierMappingDst = 5;\n    HIDKeyboardModifierMappingSrc = 6;\n}\n)")
+        #expect(bare[""] == [[HyperKeyMapping.srcKey: 6, HyperKeyMapping.dstKey: 5]])
+    }
+
+    @Test func theListIsReadForItsKeyboards() {
+        let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
+        #expect(keyboards.map(\.registryID) == ["10003542f", "100000d4c", "100035564"], "keyboards only, from the Services table only")
+        #expect(keyboards[1] == HIDKeyboardService(registryID: "100000d4c", vendorID: 0, productID: 0, locationID: 0x6f, usagePage: 1, usage: 6))
+        #expect(keyboards[2].vendorID == 0x4f57 && keyboards[2].productID == 0x4110 && keyboards[2].locationID == 0x2111200)
+        #expect(HyperKeyHID.parseKeyboards("").isEmpty)
+    }
+
+    @Test func thePlanChangesEachKeyboardOnItsOwnAndKeepsWhatItHad() throws {
+        let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
+        var mappings = HyperKeyHID.parseMappings(Self.getOutput)
+        mappings["100000d4c"] = [[HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179]]
+        let apply = HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: keyboards)
+        #expect(apply.count == 3)
+        let brightness = [HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179]
+        let ours = HyperKeyMapping.mappingEntry(for: .capsLock)
+        // The Apple keyboard keeps its own entry; the Karabiner one has its Caps Lock to F18 replaced; the third had nothing.
+        let apple = try #require(apply.first { $0.registryIDs == ["100000d4c"] })
+        #expect(apple.mapping == [brightness, ours])
+        let virtual = try #require(apply.first { $0.registryIDs == ["10003542f"] })
+        #expect(virtual.mapping == [brightness, ours])
+        #expect(try #require(apply.first { $0.registryIDs == ["100035564"] }).mapping == [ours])
+        #expect(apple.matching == "{\"VendorID\":0,\"ProductID\":0,\"LocationID\":111,\"PrimaryUsagePage\":1,\"PrimaryUsage\":6}")
+
+        // Once applied, the plan has nothing left to do; turning it off puts every other entry back as it was and clears the rest.
+        for change in apply { for id in change.registryIDs { mappings[id] = change.mapping } }
+        #expect(HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: keyboards).isEmpty)
+        #expect(HyperKeyHID.hasPerchsEntry(mappings))
+        let off = HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards)
+        #expect(off.count == 3)
+        #expect(try #require(off.first { $0.registryIDs == ["100000d4c"] }).mapping == [brightness])
+        #expect(try #require(off.first { $0.registryIDs == ["100035564"] }).mapping == [])
+        for change in off { for id in change.registryIDs { mappings[id] = change.mapping } }
+        #expect(HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards).isEmpty)
+        #expect(!HyperKeyHID.hasPerchsEntry(mappings))
+    }
+
+    @Test func aKeyboardWithNothingOfPerchsIsNotTouchedWhenTurningOff() {
+        let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
+        let mappings = HyperKeyHID.parseMappings(Self.getOutput)
+        #expect(HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards).isEmpty)
+    }
+
+    @Test func keyboardsThatMatchTheSameAreOneGroup() {
+        let a = HIDKeyboardService(registryID: "a1", vendorID: 1, productID: 2, locationID: 3, usagePage: 1, usage: 6)
+        let b = HIDKeyboardService(registryID: "b2", vendorID: 1, productID: 2, locationID: 3, usagePage: 1, usage: 6)
+        let other = [HyperKeyMapping.srcKey: 9, HyperKeyMapping.dstKey: 8]
+        let plan = HyperKeyHID.plan(source: .capsLock, mappings: ["a1": [other], "b2": []], keyboards: [a, b])
+        #expect(plan.count == 1)
+        #expect(plan[0].registryIDs == ["a1", "b2"])
+        #expect(plan[0].mapping == [other, HyperKeyMapping.mappingEntry(for: .capsLock)])
+        // A keyboard `list` shows but `get` did not answer for is left alone.
+        #expect(HyperKeyHID.plan(source: .capsLock, mappings: [:], keyboards: [a]).isEmpty)
+    }
+
+    @Test func theSetArgumentIsPlainJSON() throws {
+        #expect(HyperKeyHID.setArgument([]) == "{\"UserKeyMapping\":[]}")
+        let text = HyperKeyHID.setArgument([HyperKeyMapping.mappingEntry(for: .capsLock)])
+        #expect(text == "{\"UserKeyMapping\":[{\"HIDKeyboardModifierMappingDst\":30064771182,\"HIDKeyboardModifierMappingSrc\":30064771129}]}")
+        let parsed = try #require(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        #expect((parsed["UserKeyMapping"] as? [[String: Int]])?.count == 1)
+    }
+}

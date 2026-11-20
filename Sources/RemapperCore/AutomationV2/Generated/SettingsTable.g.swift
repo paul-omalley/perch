@@ -3129,6 +3129,87 @@ public enum SettingsTableData {
  },
  {
   "default": false,
+  "description": "Makes a key a Hyper key: held, it holds Command, Option, Control and Shift together. Turning it on remaps that key on every keyboard until Perch quits or it is turned off.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "hyperKey.enabled",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "hyperKey",
+  "tier": "guarded",
+  "title": "Hyper key",
+  "type": "bool"
+ },
+ {
+  "default": "capsLock",
+  "description": "The key that becomes Hyper. Another key (any one, chosen by pressing it) is set in the Perch app and reads back here as usage:<n>.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "label": "Caps Lock",
+    "value": "capsLock"
+   },
+   {
+    "label": "Right Command",
+    "value": "rightCommand"
+   },
+   {
+    "label": "Right Option",
+    "value": "rightOption"
+   },
+   {
+    "label": "Right Control",
+    "value": "rightControl"
+   },
+   {
+    "label": "Right Shift",
+    "value": "rightShift"
+   }
+  ],
+  "key": "hyperKey.source",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "hyperKey",
+  "tier": "guarded",
+  "title": "Hyper key",
+  "type": "enum"
+ },
+ {
+  "default": "nothing",
+  "description": "What the Hyper key does when it is pressed and let go on its own: nothing, or escape.",
+  "enum": [
+   {
+    "value": "nothing"
+   },
+   {
+    "value": "escape"
+   }
+  ],
+  "key": "hyperKey.tapAction",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "hyperKey",
+  "tier": "safe",
+  "title": "When the Hyper key is tapped on its own",
+  "type": "enum"
+ },
+ {
+  "default": false,
   "description": "Wraps the pointer from one edge of the display layout to the far edge.",
   "key": "pointerTools.wrapEnabled",
   "platforms": [

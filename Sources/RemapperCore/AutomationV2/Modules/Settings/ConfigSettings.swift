@@ -6,7 +6,7 @@ import Foundation
 /// A write decodes the changed section through the model's own tolerant decoder, so a value goes through exactly the types the app saves.
 public enum ConfigSettings {
     /// The sections that are stored in `config.json` as one struct each (the computer section is not).
-    public static let sections = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "pointerTools", "windowTools", "zoomTools", "device"]
+    public static let sections = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "pointerTools", "windowTools", "zoomTools", "device"]
 
     static func json<T: Encodable>(_ v: T) -> JSONValue { (try? JSONValue.of(v)) ?? [:] }
 
@@ -29,6 +29,7 @@ public enum ConfigSettings {
         case "desktop": return (json(c.desktop), true)
         case "mirror": return (json(c.mirror), true)
         case "audio": return (json(c.audio), true)
+        case "hyperKey": return (json(c.hyperKey), true)
         case "pointerTools": return (json(c.pointerTools), true)
         case "windowTools": return (json(c.windowTools), true)
         case "zoomTools": return (json(c.zoomTools), true)
@@ -64,6 +65,7 @@ public enum ConfigSettings {
         case "desktop": c.desktop = try j.decoded()
         case "mirror": c.mirror = try j.decoded()
         case "audio": c.audio = try j.decoded()
+        case "hyperKey": c.hyperKey = try j.decoded()
         case "pointerTools": c.pointerTools = try j.decoded()
         case "windowTools": c.windowTools = try j.decoded()
         case "zoomTools": c.zoomTools = try j.decoded()

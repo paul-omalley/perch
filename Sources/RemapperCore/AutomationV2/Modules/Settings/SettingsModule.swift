@@ -25,7 +25,7 @@ public enum SettingsModule {
 
     /// The fragment files under docs/schemas/settings (the generated table is their merge).
     public static let fragments = ["gate.json", "pointerSpeed.json", "scroll.json", "effects.json", "ring.json", "sharedWheel.json", "keystrokes.json", "keepAwake.json", "desktop.json",
-                                   "mirror.json", "audio.json", "pointerTools.json", "windowTools.json", "zoomTools.json", "device.json", "computer.json"]
+                                   "mirror.json", "audio.json", "hyperKey.json", "pointerTools.json", "windowTools.json", "zoomTools.json", "device.json", "computer.json"]
 
     /// The doctor check `settings.registry`: every default in the table passes its own rules, and every name is unique.
     public static func registryCheck(_ registry: SettingsRegistry = .standard) -> DoctorResult {
