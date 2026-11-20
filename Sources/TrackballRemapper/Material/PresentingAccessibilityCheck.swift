@@ -501,7 +501,7 @@ enum PresentingAccessibilityCheck {
         check(control(all, "Hyper key").map { $0.role == "AXButton" && $0.value.contains("Caps Lock") } == true, "hyper: the Hyper key menu is named and says Caps Lock (\(control(all, "Hyper key").map { $0.role + "|" + $0.value } ?? "missing"))")
         check(control(all, "When tapped on its own").map { $0.value.contains("Escape") } == true, "hyper: the tap action is named and says Escape")
         check(says(all, "Active"), "hyper: the status says Active")
-        check(says(all, "Karabiner-Elements is running. If it also remaps this key the two will fight; turn its rule off."), "hyper: the Karabiner note is read out")
+        check(says(all, "Karabiner-Elements is running. It grabs the physical keyboards before Perch does, so Hyper will not take effect. Quit Karabiner-Elements first, or remove its Caps Lock rule and then quit it."), "hyper: the Karabiner note is read out")
         check(says(all, "Hyper holds Command, Option, Control and Shift together. Caps Lock stops toggling capitals while this is on."), "hyper: the help text is read out")
         check(!all.contains { $0.label.contains("could not") }, "hyper: no failure is shown while it works")
         let seen = cycle(window, host)

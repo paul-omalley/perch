@@ -17,7 +17,9 @@ Recording uses an active event tap (session level, key down only) that swallows 
 2. **The event tap.** Perch's tap (the one it already has) takes F19 first. Key down posts Left Command, Option, Control and Shift going down, as real modifier events, so mouse clicks and every app see them. Key up posts them going up. F19 is swallowed and never reaches an app. Repeats of the held key are swallowed and do nothing more.
 3. **Tap.** Pressing and releasing Hyper with nothing else between does the tap action (nothing, or Escape). A key or mouse button pressed while Hyper is held makes it a chord, and no Escape follows.
 
-`hidutil property --get UserKeyMapping` prints one mapping **per HID service**, not one for the Mac: each keyboard has its own, and the system puts some there itself (the Apple keyboard's brightness and function keys, for one). So Perch reads every keyboard (`--matching '{"PrimaryUsagePage":1,"PrimaryUsage":6}'`), changes each one's list on its own, and writes it back to that keyboard with `--matching` on its vendor, product and location, keeping every entry that is not Perch's. Where Perch's key was already mapped to something else on a keyboard (some Macs map Caps Lock to F18), that one entry is replaced; it is not put back when Hyper is turned off.
+`hidutil property --get UserKeyMapping` prints one mapping **per HID service**, not one for the Mac: each keyboard has its own, and the system puts some there itself (the Apple keyboard's brightness and function keys, for one). So Perch reads every keyboard (`--matching '{"PrimaryUsagePage":1,"PrimaryUsage":6}'`), changes each one's list on its own, and writes it back to that keyboard with `--matching` on its vendor, product and location, keeping every entry that is not Perch's. Where Perch's key was already mapped to something else on a physical keyboard, that one entry is replaced; it is not put back when Hyper is turned off.
+
+**Karabiner-Elements' virtual keyboard is never touched.** Karabiner installs its own mapping on its "Karabiner DriverKit VirtualHIDKeyboard" service (Caps Lock to F18, and modifier fixes). Perch never reads, changes, clears or removes entries on any keyboard whose listing mentions Karabiner, in turning Hyper on, off or to another key, in the clean-up at launch, on quit, and when that keyboard appears; it is not counted in "Active on N keyboards" either.
 
 `hidutil` only changes the keyboards attached at the moment it runs. Perch therefore maps again when the Mac wakes and when a keyboard is connected.
 
@@ -32,9 +34,9 @@ Perch must never leave a keyboard broken.
 
 ## Conflicts
 
-* **Karabiner-Elements** takes over the keyboard before `hidutil`'s mapping applies. If it has a rule for the same key (a Caps Lock to Hyper rule, say), the two fight. The page says so while Karabiner is running; turn its rule off.
+* **Karabiner-Elements.** While it is running it grabs the physical keyboards first, so Perch's Hyper does not take effect. Quit Karabiner-Elements first (or remove its Caps Lock rule and then quit it). The page says so while Karabiner is running.
 * **F19.** While Hyper is on, a real F19 key press is swallowed too (it is the trigger). Anything else that maps a key to F19 is removed when Perch takes its own entries away.
-* **Hyperkey and similar apps** that map Caps Lock to F18 are replaced on that key while Perch's Hyper is on.
+* **Hyperkey and similar apps** that map Caps Lock to F18 on a physical keyboard are replaced on that key while Perch's Hyper is on.
 
 ## What it does not do
 

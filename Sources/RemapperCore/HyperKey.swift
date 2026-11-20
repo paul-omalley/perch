@@ -112,10 +112,16 @@ public struct HIDKeyboardService: Equatable, Sendable {
     public var locationID: Int
     public var usagePage: Int
     public var usage: Int
-    public init(registryID: String, vendorID: Int, productID: Int, locationID: Int, usagePage: Int, usage: Int) {
+    /// What `hidutil list` printed after the registry id (transport, class, product name and the rest of the row).
+    public var name: String
+    public init(registryID: String, vendorID: Int, productID: Int, locationID: Int, usagePage: Int, usage: Int, name: String = "") {
         self.registryID = registryID; self.vendorID = vendorID; self.productID = productID; self.locationID = locationID
-        self.usagePage = usagePage; self.usage = usage
+        self.usagePage = usagePage; self.usage = usage; self.name = name
     }
+
+    /// A keyboard Perch never reads, changes or clears: Karabiner-Elements' virtual keyboard. Karabiner installs its own mapping there (Caps Lock to F18
+    /// and modifier fixes) and owns it; it is not a physical keyboard, so there is no key of Perch's to map on it.
+    public var isOffLimits: Bool { name.lowercased().contains("karabiner") }
 }
 
 /// What to set on the keyboards that match one description: the whole list that keyboard should have.
@@ -298,9 +304,15 @@ public enum HyperKeyHID {
             let t = line.split(whereSeparator: { $0 == " " || $0 == "\t" })
             guard t.count >= 6, let v = number(t[0]), let p = number(t[1]), let l = number(t[2]), let page = number(t[3]), let usage = number(t[4]) else { continue }
             guard page == 1, usage == 6 else { continue }
-            out.append(HIDKeyboardService(registryID: normalisedID(String(t[5])), vendorID: v, productID: p, locationID: l, usagePage: page, usage: usage))
+            out.append(HIDKeyboardService(registryID: normalisedID(String(t[5])), vendorID: v, productID: p, locationID: l, usagePage: page, usage: usage,
+                                          name: t.dropFirst(6).joined(separator: " ")))
         }
         return out
+    }
+
+    /// The keyboards Perch maps: every keyboard `hidutil` lists that answered, without the ones it must leave alone.
+    public static func mappable(_ keyboards: [HIDKeyboardService], mappings: [String: [[String: Int]]]) -> [HIDKeyboardService] {
+        keyboards.filter { mappings[$0.registryID] != nil && !$0.isOffLimits }
     }
 
     /// What to change so that every keyboard has Perch's entry for `source` (or none, with `source` nil) and keeps everything else it had. Keyboards that
@@ -308,7 +320,8 @@ public enum HyperKeyHID {
     /// entries they have between them.
     public static func plan(source: HyperSource?, mappings: [String: [[String: Int]]], keyboards: [HIDKeyboardService]) -> [HIDMappingChange] {
         var groups: [(key: String, services: [HIDKeyboardService])] = []
-        for k in keyboards where mappings[k.registryID] != nil {
+        // A keyboard that is not Perch's to touch (Karabiner's virtual one) is never in a group, so it is never read-modified-written, cleared or counted.
+        for k in keyboards where mappings[k.registryID] != nil && !k.isOffLimits {
             let key = matching(for: k)
             if let i = groups.firstIndex(where: { $0.key == key }) { groups[i].services.append(k) } else { groups.append((key, [k])) }
         }

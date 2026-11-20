@@ -71,7 +71,7 @@ struct KeyboardPage: View {
                     }
                 }
                 if karabiner {
-                    MaterialNoteItem(text: "Karabiner-Elements is running. If it also remaps this key the two will fight; turn its rule off.", warning: true)
+                    MaterialNoteItem(text: "Karabiner-Elements is running. It grabs the physical keyboards before Perch does, so Hyper will not take effect. Quit Karabiner-Elements first, or remove its Caps Lock rule and then quit it.", warning: true)
                 }
             }
         }

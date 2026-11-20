@@ -4,7 +4,7 @@ import RemapperCore
 /// `--selftest-hyper` runs `HyperKeyController.perform` against a pretend `hidutil` that keeps three keyboards' mappings in memory and prints and takes
 /// the real tool's formats. It never runs the real tool, posts a key or makes a tap, so it is safe anywhere. Prints what it checked and exits 0 or 1.
 final class FakeHIDUtil: HIDUtilRunning, @unchecked Sendable {
-    struct Board { var id: String; var vendor: Int; var product: Int; var location: Int; var mapping: [[String: Int]]? }
+    struct Board { var id: String; var vendor: Int; var product: Int; var location: Int; var mapping: [[String: Int]]?; var product_name = "Board" }
     var boards: [Board]
     var failSets = false
     var sets: [String] = []
@@ -16,7 +16,7 @@ final class FakeHIDUtil: HIDUtilRunning, @unchecked Sendable {
         if arguments == ["list"] {
             var out = "Services:\nVendorID ProductID LocationID UsagePage Usage RegistryID  Transport Class Product UserClass Built-In\n"
             out += "0x0      0x0       0x54503564 65280     5     0x100000b49 (null)    AppleSMCKeysEndpoint  PMU tdev5  (null) 1\n"
-            for b in boards { out += "0x\(String(b.vendor, radix: 16))  0x\(String(b.product, radix: 16))  0x\(String(b.location, radix: 16)) 1 6 0x\(b.id) USB AppleUserHIDEventService Board (null) 0\n" }
+            for b in boards { out += "0x\(String(b.vendor, radix: 16))  0x\(String(b.product, radix: 16))  0x\(String(b.location, radix: 16)) 1 6 0x\(b.id) USB AppleUserHIDEventService \(b.product_name) (null) 0\n" }
             return (0, out + "\nDevices:\n")
         }
         guard arguments.count >= 5, arguments[0] == "property", arguments[1] == "--matching" else { return (1, "bad arguments") }
@@ -51,27 +51,28 @@ enum HyperKeySelfTest {
         let capsToF18 = [HyperKeyMapping.srcKey: 30064771129, HyperKeyMapping.dstKey: 30064771181]
         let fake = FakeHIDUtil(boards: [
             .init(id: "100000d4c", vendor: 0, product: 0, location: 0x6f, mapping: [brightness]),
-            .init(id: "10003542f", vendor: 0x5ac, product: 0x24f, location: 0, mapping: [capsToF18, brightness]),
+            .init(id: "10003542f", vendor: 0x5ac, product: 0x24f, location: 0, mapping: [capsToF18, brightness], product_name: "Karabiner DriverKit VirtualHIDKeyboard 1.8.0"),
             .init(id: "100035564", vendor: 0x4f57, product: 0x4110, location: 0x2111200, mapping: nil),
         ])
         let ours = HyperKeyMapping.mappingEntry(for: .capsLock)
         let on = HyperKeyController.perform(source: .capsLock, runner: fake, label: "selftest")
-        check(on == .active(keyboards: 3), "turning on reports Active on 3 keyboards (\(on))")
+        check(on == .active(keyboards: 2), "turning on reports Active on 2 keyboards, not counting Karabiner's (\(on))")
         check(fake.boards[0].mapping == [brightness, ours], "the Apple keyboard keeps its own entry and gains Perch's")
-        check(fake.boards[1].mapping == [brightness, ours], "the other keyboard's Caps Lock to F18 is replaced and its other entry kept")
+        check(fake.boards[1].mapping == [capsToF18, brightness], "Karabiner's virtual keyboard is left exactly as Karabiner set it")
         check(fake.boards[2].mapping == [ours], "a keyboard with no mapping gets only Perch's")
         let sets = fake.sets.count
-        check(HyperKeyController.perform(source: .capsLock, runner: fake, label: "selftest again") == .active(keyboards: 3) && fake.sets.count == sets, "turning on again writes nothing")
+        check(HyperKeyController.perform(source: .capsLock, runner: fake, label: "selftest again") == .active(keyboards: 2) && fake.sets.count == sets, "turning on again writes nothing")
         let changed = HyperKeyController.perform(source: .rightOption, runner: fake, label: "selftest change")
-        check(changed == .active(keyboards: 3) && fake.boards[2].mapping == [HyperKeyMapping.mappingEntry(for: .rightOption)], "changing the key takes the old entry away (\(changed))")
+        check(changed == .active(keyboards: 2) && fake.boards[2].mapping == [HyperKeyMapping.mappingEntry(for: .rightOption)], "changing the key takes the old entry away (\(changed))")
         let off = HyperKeyController.perform(source: nil, runner: fake, label: "selftest off")
-        check(off == .off && fake.boards[0].mapping == [brightness] && fake.boards[1].mapping == [brightness] && fake.boards[2].mapping == [], "turning off keeps every other entry and clears only Perch's (\(off))")
+        check(off == .off && fake.boards[0].mapping == [brightness] && fake.boards[1].mapping == [capsToF18, brightness] && fake.boards[2].mapping == [], "turning off keeps every other entry and clears only Perch's (\(off))")
         let sets2 = fake.sets.count
         check(HyperKeyController.perform(source: nil, runner: fake, label: "selftest nothing") == .off && fake.sets.count == sets2, "with nothing of Perch's to remove, nothing is written")
         fake.failSets = true
         let failed = HyperKeyController.perform(source: .capsLock, runner: fake, label: "selftest fail")
         check(failed.failureReason != nil, "a keyboard that will not take the change is reported (\(failed.text))")
         check(HyperKeyController.perform(source: .capsLock, runner: NoHIDUtil(), label: "selftest absent").failureReason != nil, "a hidutil that does not answer is reported")
+        check(!fake.sets.contains { $0.contains("\"VendorID\":\(0x5ac)") }, "no --set was ever sent for Karabiner's virtual keyboard (\(fake.sets.count) sets in all)")
         return ok
     }
 }

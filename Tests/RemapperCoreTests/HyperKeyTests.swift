@@ -206,43 +206,74 @@ import Testing
     @Test func theListIsReadForItsKeyboards() {
         let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
         #expect(keyboards.map(\.registryID) == ["10003542f", "100000d4c", "100035564"], "keyboards only, from the Services table only")
-        #expect(keyboards[1] == HIDKeyboardService(registryID: "100000d4c", vendorID: 0, productID: 0, locationID: 0x6f, usagePage: 1, usage: 6))
+        #expect(keyboards[1] == HIDKeyboardService(registryID: "100000d4c", vendorID: 0, productID: 0, locationID: 0x6f, usagePage: 1, usage: 6, name: keyboards[1].name))
+        #expect(keyboards[1].name.contains("Apple Internal Keyboard"))
         #expect(keyboards[2].vendorID == 0x4f57 && keyboards[2].productID == 0x4110 && keyboards[2].locationID == 0x2111200)
         #expect(HyperKeyHID.parseKeyboards("").isEmpty)
+        #expect(keyboards.map(\.isOffLimits) == [true, false, false], "only Karabiner's virtual keyboard is off limits")
+    }
+
+    private var brightness: [String: Int] { [HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179] }
+    private var capsToF18: [String: Int] { [HyperKeyMapping.srcKey: 30064771129, HyperKeyMapping.dstKey: 30064771181] }
+
+    /// The captured mappings, with the Apple keyboard given its own brightness entry.
+    private func capturedMappings() -> (mappings: [String: [[String: Int]]], keyboards: [HIDKeyboardService]) {
+        var mappings = HyperKeyHID.parseMappings(Self.getOutput)
+        mappings["100000d4c"] = [brightness]
+        return (mappings, HyperKeyHID.parseKeyboards(Self.listOutput))
     }
 
     @Test func thePlanChangesEachKeyboardOnItsOwnAndKeepsWhatItHad() throws {
-        let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
-        var mappings = HyperKeyHID.parseMappings(Self.getOutput)
-        mappings["100000d4c"] = [[HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179]]
-        let apply = HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: keyboards)
-        #expect(apply.count == 3)
-        let brightness = [HyperKeyMapping.srcKey: 51539607663, HyperKeyMapping.dstKey: 30064771179]
+        var (mappings, keyboards) = capturedMappings()
         let ours = HyperKeyMapping.mappingEntry(for: .capsLock)
-        // The Apple keyboard keeps its own entry; the Karabiner one has its Caps Lock to F18 replaced; the third had nothing.
-        let apple = try #require(apply.first { $0.registryIDs == ["100000d4c"] })
-        #expect(apple.mapping == [brightness, ours])
-        let virtual = try #require(apply.first { $0.registryIDs == ["10003542f"] })
-        #expect(virtual.mapping == [brightness, ours])
+        let apply = HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: keyboards)
+        #expect(apply.count == 2, "the Apple keyboard and the Alice; never Karabiner's virtual keyboard")
+        #expect(try #require(apply.first { $0.registryIDs == ["100000d4c"] }).mapping == [brightness, ours])
         #expect(try #require(apply.first { $0.registryIDs == ["100035564"] }).mapping == [ours])
-        #expect(apple.matching == "{\"VendorID\":0,\"ProductID\":0,\"LocationID\":111,\"PrimaryUsagePage\":1,\"PrimaryUsage\":6}")
+        #expect(!apply.contains { $0.registryIDs.contains("10003542f") })
+        #expect(apply.first { $0.registryIDs == ["100000d4c"] }?.matching == "{\"VendorID\":0,\"ProductID\":0,\"LocationID\":111,\"PrimaryUsagePage\":1,\"PrimaryUsage\":6}")
 
         // Once applied, the plan has nothing left to do; turning it off puts every other entry back as it was and clears the rest.
+        let karabinerBefore = mappings["10003542f"]
         for change in apply { for id in change.registryIDs { mappings[id] = change.mapping } }
         #expect(HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: keyboards).isEmpty)
-        #expect(HyperKeyHID.hasPerchsEntry(mappings))
+        #expect(HyperKeyHID.mappable(keyboards, mappings: mappings).count == 2, "Karabiner's keyboard is not counted")
         let off = HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards)
-        #expect(off.count == 3)
+        #expect(off.count == 2)
         #expect(try #require(off.first { $0.registryIDs == ["100000d4c"] }).mapping == [brightness])
         #expect(try #require(off.first { $0.registryIDs == ["100035564"] }).mapping == [])
         for change in off { for id in change.registryIDs { mappings[id] = change.mapping } }
         #expect(HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards).isEmpty)
-        #expect(!HyperKeyHID.hasPerchsEntry(mappings))
+        #expect(mappings["10003542f"] == karabinerBefore, "Karabiner's entries are byte for byte what they were")
+    }
+
+    @Test func karabinersVirtualKeyboardIsNeverChangedOrCleared() throws {
+        let (mappings, keyboards) = capturedMappings()
+        let karabiner = try #require(keyboards.first { $0.registryID == "10003542f" })
+        #expect(karabiner.isOffLimits && karabiner.vendorID == 0x5ac && karabiner.productID == 0x24f)
+        #expect(mappings["10003542f"]?.first == capsToF18, "it carries Caps Lock to F18 and a modifier fix, which are Karabiner's")
+        // On, off, changing the key, and the clean-up at launch (off, nothing of Perch's anywhere): never a change for it, whatever else is planned.
+        for source in [HyperSource.capsLock, .rightOption, .key(usage: 0x3A), nil] {
+            let plan = HyperKeyHID.plan(source: source, mappings: mappings, keyboards: keyboards)
+            #expect(!plan.contains { $0.registryIDs.contains("10003542f") }, "\(String(describing: source)): Karabiner's keyboard is left alone")
+            #expect(!plan.contains { $0.matching.contains("\"VendorID\":\(0x5ac)") }, "\(String(describing: source)): nothing is matched on Karabiner's vendor and product")
+        }
+        // Even with an entry of Perch's on it (nothing should have put one there), Perch does not take it off.
+        var odd = mappings
+        odd["10003542f"] = (mappings["10003542f"] ?? []) + [HyperKeyMapping.mappingEntry(for: .capsLock)]
+        #expect(HyperKeyHID.plan(source: nil, mappings: odd, keyboards: keyboards).allSatisfy { !$0.registryIDs.contains("10003542f") })
+        // With only Karabiner's keyboard present there is nothing to map, and nothing is counted.
+        let only = [karabiner]
+        #expect(HyperKeyHID.plan(source: .capsLock, mappings: mappings, keyboards: only).isEmpty)
+        #expect(HyperKeyHID.mappable(only, mappings: mappings).isEmpty)
+        // Anything listed with a Karabiner product and no transport is the same, however the row is spaced.
+        let other = HIDKeyboardService(registryID: "abc", vendorID: 1, productID: 2, locationID: 0, usagePage: 1, usage: 6, name: "(null) AppleUserHIDEventService Karabiner DriverKit VirtualHIDKeyboard 1.9 (null) 0")
+        #expect(other.isOffLimits)
+        #expect(HyperKeyHID.plan(source: .capsLock, mappings: ["abc": []], keyboards: [other]).isEmpty)
     }
 
     @Test func aKeyboardWithNothingOfPerchsIsNotTouchedWhenTurningOff() {
-        let keyboards = HyperKeyHID.parseKeyboards(Self.listOutput)
-        let mappings = HyperKeyHID.parseMappings(Self.getOutput)
+        let (mappings, keyboards) = capturedMappings()
         #expect(HyperKeyHID.plan(source: nil, mappings: mappings, keyboards: keyboards).isEmpty)
     }
 

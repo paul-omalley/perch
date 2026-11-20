@@ -200,7 +200,7 @@ final class HyperKeyController: ObservableObject {
         }
         guard let after = read() else { return source == nil ? .off : .failed("hidutil did not answer") }
         let remaining = HyperKeyHID.plan(source: source, mappings: after.mappings, keyboards: after.keyboards)
-        let count = after.keyboards.filter { after.mappings[$0.registryID] != nil }.count
+        let count = HyperKeyHID.mappable(after.keyboards, mappings: after.mappings).count
         Log.info("hyper key \(label): \(changes.count) keyboard group(s) changed, \(remaining.count) not as wanted, \(count) keyboard(s) seen")
         if source == nil { return remaining.isEmpty ? .off : .failed("a keyboard still has Perch's mapping") }
         if !remaining.isEmpty { return .failed(errors.first ?? "a keyboard did not take the change") }
