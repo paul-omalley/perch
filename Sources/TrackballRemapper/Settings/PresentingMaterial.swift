@@ -195,15 +195,15 @@ struct MaterialShortcutItem: View {
     }
 }
 
-/// Click, then press the key combination you want; Esc cancels. The same recording as `ShortcutRecorder` (a local key monitor that swallows the key), with
-/// Material buttons: the combination (or "Press a key combination…") is a tonal button, and Clear a text button. Two Tab stops, each named.
+/// Click, then press the key combination you want; Esc cancels. The same recording as `ShortcutRecorder` (`ShortcutCapture`, which catches all four modifiers),
+/// with Material buttons: the combination (or "Press a key combination…") is a tonal button, and Clear a text button. Two Tab stops, each named.
 struct MaterialShortcutRecorder: View {
     /// What the shortcut is for ("Shortcut to turn it on and off"), so VoiceOver can say it.
     let name: String
     @Binding var keyCode: Int?
     @Binding var modifiers: [String]
     @State private var recording = false
-    @State private var monitor: Any?
+    @State private var capture = ShortcutCapture()
 
     var body: some View {
         let description = KeyNames.description(keyCode: keyCode, modifiers: modifiers)
@@ -222,19 +222,15 @@ struct MaterialShortcutRecorder: View {
 
     private func start() {
         recording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            if event.keyCode == 53 { stop(); return nil }            // Esc cancels
-            keyCode = Int(event.keyCode)
-            modifiers = KeyNames.modifierNames(from: event.modifierFlags)
-            stop()
-            return nil                                                // swallowed, so it does not also type
+        capture.start { code, mods in
+            recording = false
+            if let code { keyCode = code; modifiers = mods }
         }
     }
 
     private func stop() {
         recording = false
-        if let monitor { NSEvent.removeMonitor(monitor) }
-        monitor = nil
+        capture.stop()
     }
 }
 

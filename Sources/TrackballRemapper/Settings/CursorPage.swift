@@ -31,7 +31,7 @@ struct CursorRingSections: View {
                 HStack {
                     Text("Shortcut to turn it on and off").fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 12)
-                    ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
+                    ShortcutRecorder(keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers), name: "Shortcut to turn it on and off", material: true)
                 }
                 MaterialRowNote(text: "It can also be turned on and off from the Perch menu bar panel, and from any button (Tools > Turn the ring around the pointer on or off). It is the same on every screen and in full-screen apps, and it travels with Backup & Sync.")
             }

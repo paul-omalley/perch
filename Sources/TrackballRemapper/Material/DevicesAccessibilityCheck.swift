@@ -24,6 +24,7 @@ enum DevicesAccessibilityCheck {
         mx4(check: check)
         ring(check: check)
         gesture(check: check)
+        shortcut(check: check)
         mouseSetup(check: check)
         HomeDemo.pictures = nil
         return failures
@@ -515,6 +516,109 @@ extension DevicesAccessibilityCheck {
         guard tab(until: { $0 == "-" }, window, host, limit: 40) else { check(false, "gesture: Tab lands on the Behaves like group again"); return }
         arrow(window, NSDownArrowFunctionKey, 125); settle(host, 6)
         check(spec()?.style == .ball, "gesture: Down chooses Trackball again (\(String(describing: spec()?.style)))")
+    }
+}
+
+/// The shortcut editor's state, for the check below.
+private final class ShortcutBox: ObservableObject {
+    @Published var keyCode: Int?
+    @Published var modifiers: [String]
+    init(keyCode: Int?, modifiers: [String]) { self.keyCode = keyCode; self.modifiers = modifiers }
+}
+
+private struct ShortcutHarness: View {
+    @ObservedObject var box: ShortcutBox
+    var body: some View {
+        VStack(alignment: .leading) { ShortcutRecorder(keyCode: $box.keyCode, modifiers: $box.modifiers, material: true) }.padding(24)
+    }
+}
+
+extension DevicesAccessibilityCheck {
+    // MARK: The shortcut editor (four modifiers and Hyper)
+
+    /// The shortcut editor the Buttons page's detail shows for "Keyboard shortcut": the recording button, Clear, four modifier chips (Control, Option, Shift,
+    /// Command) and Hyper. Each chip is one Tab stop named for its modifier and says whether it is on; Space on a chip changes the stored modifiers (kept in
+    /// the stored order); Hyper sets all four or clears them and is on only while all four are; and recording with all four modifiers held stores all four with
+    /// the key, Esc cancels, and a modifier-only press is ignored. Recording is run on the local key monitor (`ShortcutCapture.tapAllowed = false`): the
+    /// check never makes a real event tap, which would swallow real key presses while it ran. Nothing is saved.
+    fileprivate static func shortcut(check: (Bool, String) -> Void) {
+        let box = ShortcutBox(keyCode: 15, modifiers: ["command"])
+        // While a picture or a check is drawing, a menu button registers its entries (so a check can choose from it without opening a system menu).
+        let wasActive = PresentingPictures.active
+        PresentingPictures.active = true
+        defer { PresentingPictures.active = wasActive; PresentingPictures.menus = [:] }
+        let (window, host) = window(AnyView(ShortcutHarness(box: box)), width: 640, height: 260)
+        defer { window.contentView = nil; window.close() }
+        let chipNames = ["Control", "Option", "Shift", "Command", "Hyper"]
+        func chip(_ name: String) -> MaterialAccessibilityCheck.Node? { nodes(host).first { $0.role == "AXCheckBox" && $0.label == name } }
+        func on() -> [String] { chipNames.filter { chip($0)?.value == "on" } }
+        func press(_ name: String) { _ = tab(until: { $0 == name }, window, host, limit: 20); key(window, " ", 49); settle(host, 4) }
+
+        let all = nodes(host)
+        check(chipNames.allSatisfy { name in all.contains { $0.role == "AXCheckBox" && $0.label == name && ($0.value == "on" || $0.value == "off") } }, "shortcut: Control, Option, Shift, Command and Hyper are each a named toggle that says on or off")
+        check(on() == ["Command"], "shortcut: only Command reads as on for \u{2318}R (\(on()))")
+        check(all.contains { $0.role == "AXButton" && $0.label == "Shortcut, ⌘R" } && all.contains { $0.role == "AXButton" && $0.label == "Clear Shortcut" },
+              "shortcut: the recording button says the shortcut and Clear is named")
+        labelsHoldVisibleWords(all, what: "shortcut", minimum: 3, check: check)
+        check(all.contains { $0.role == "AXButton" && $0.label == "Key, R" }, "shortcut: the Key menu is a button named Key, R, after the key it shows")
+
+        var turn: [String] = []
+        for _ in 0..<30 { tab(window); settle(host, 1, 0.05); let f = focused(host); if turn.contains(f) && f == turn.first { break }; turn.append(f) }
+        for name in chipNames + ["Clear Shortcut", "Key, R"] { check(turn.filter { $0 == name }.count == 1, "shortcut: \(name) is one Tab stop (\(turn.filter { $0 == name }.count))") }
+        check(!turn.contains("-"), "shortcut: every Tab stop has a name (\(turn))")
+
+        press("Control")
+        check(box.modifiers == ["control", "command"] && on() == ["Control", "Command"], "shortcut: Space on Control adds it, in the stored order (\(box.modifiers), on: \(on()))")
+        press("Shift"); press("Option")
+        check(box.modifiers == ShortcutModifiers.hyper && on() == chipNames, "shortcut: with all four on, Hyper reads as on too (\(box.modifiers), on: \(on()))")
+        press("Shift")
+        check(box.modifiers == ["control", "option", "command"] && !on().contains("Hyper"), "shortcut: Space on Shift takes it off and Hyper goes off (\(box.modifiers))")
+        press("Hyper")
+        check(box.modifiers == ShortcutModifiers.hyper && box.keyCode == 15, "shortcut: Space on Hyper sets all four and keeps the key (\(box.modifiers))")
+        press("Hyper")
+        check(box.modifiers.isEmpty && box.keyCode == 15 && on().isEmpty, "shortcut: Space on Hyper again clears all four (\(box.modifiers))")
+
+        // The Key menu sets the key alone: every group is offered, the key now set is ticked, and choosing F1 leaves the modifiers as they were.
+        press("Command")
+        if let menu = PresentingPictures.menus["Key, R"] {
+            let ids = menu.entries().flattenedIDs()
+            check(ids.count == KeyPickerGroups.allKeyCodes.count && ids.contains("15") && ids.contains("122") && ids.contains("80"), "shortcut: the Key menu offers every key by group (\(ids.count))")
+            check(ShortcutKeyMenu.entries(current: 15).count == KeyPickerGroups.groups.count, "shortcut: and a submenu for each group")
+            let ticked = ShortcutKeyMenu.entries(current: 15).flatMap { entry -> [ActionMenuEntry] in if case .submenu(_, let inner, _) = entry { return inner } else { return [] } }
+                .compactMap { entry -> String? in if case .item(let id, _, true, _, _) = entry { return id } else { return nil } }
+            check(ticked == ["15"], "shortcut: only the key now set is ticked (\(ticked))")
+            let before = box.modifiers
+            menu.choose("122"); settle(host, 4)
+            check(box.keyCode == 122 && box.modifiers == before, "shortcut: choosing F1 sets the key and leaves the modifiers (\(String(describing: box.keyCode)), \(box.modifiers))")
+            check(nodes(host).contains { $0.role == "AXButton" && $0.label == "Key, F1" } && nodes(host).contains { $0.role == "AXButton" && $0.label == "Shortcut, ⌘F1" },
+                  "shortcut: and the menu's name and the summary both read F1")
+            menu.choose("15"); settle(host, 4)
+        } else { check(false, "shortcut: the Key menu registered itself") }
+        box.modifiers = []; settle(host, 3)
+
+        // Recording on the key monitor: the key and all four modifiers held, Esc, and a press of only a modifier.
+        ShortcutCapture.tapAllowed = false
+        defer { ShortcutCapture.tapAllowed = true }
+        func send(_ code: UInt16, _ flags: NSEvent.ModifierFlags, type: NSEvent.EventType = .keyDown) {
+            if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code) { NSApp.sendEvent(e) }
+            settle(host, 3, 0.05)
+        }
+        func record() -> Bool {
+            guard let button = nodes(host).first(where: { $0.role == "AXButton" && $0.label.hasPrefix("Shortcut, ") }) else { return false }
+            _ = MaterialAccessibilityCheck.performPress(button); settle(host, 4)
+            return nodes(host).contains { $0.role == "AXButton" && $0.label == "Shortcut, press a key combination" }
+        }
+        check(record(), "shortcut: pressing the recording button starts recording and says so")
+        send(55, [.command, .option, .control, .shift], type: .flagsChanged)
+        check(nodes(host).contains { $0.label == "Shortcut, press a key combination" } && box.modifiers.isEmpty, "shortcut: a press of only a modifier is ignored and recording goes on")
+        send(15, [.command, .option, .control, .shift])
+        check(box.keyCode == 15 && box.modifiers == ShortcutModifiers.hyper, "shortcut: recording with Command, Option, Control and Shift held stores all four (\(box.modifiers))")
+        check(nodes(host).contains { $0.role == "AXButton" && $0.label == "Shortcut, ⌃⌥⇧⌘R" }, "shortcut: and the button shows all four symbols")
+        box.keyCode = 15; box.modifiers = ["command"]; settle(host, 3)
+        check(record(), "shortcut: recording starts again")
+        send(53, [])
+        check(box.keyCode == 15 && box.modifiers == ["command"] && nodes(host).contains { $0.label == "Shortcut, ⌘R" }, "shortcut: Esc cancels and leaves the shortcut as it was (\(box.modifiers))")
     }
 }
 

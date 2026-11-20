@@ -583,7 +583,7 @@ struct ParameterEditor: View {
         case ActionCatalog.customShortcut:
             MaterialListBlock(spacing: 6) {
                 Text("Shortcut").accessibilityHidden(true)
-                ShortcutRecorder(keyCode: $row.keyCode, modifiers: $row.modifiers)
+                ShortcutRecorder(keyCode: $row.keyCode, modifiers: $row.modifiers, material: true)
             }
 
         case ActionCatalog.slowPointer:
