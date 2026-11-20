@@ -261,13 +261,27 @@ final class HyperKeyController: ObservableObject {
         switch type {
         case .keyDown, .keyUp:
             let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
-            return handle(keyCode: code, isDown: type == .keyDown, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+            let swallowed = handle(keyCode: code, isDown: type == .keyDown, isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+            if !swallowed { stampHyper(on: event) }
+            return swallowed
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             if machine.isHeld { _ = run(machine.handle(.otherKeyDown)) }
+            stampHyper(on: event)
+            return false
+        case .leftMouseUp, .rightMouseUp, .otherMouseUp:
+            stampHyper(on: event)
             return false
         default:
             return false
         }
+    }
+
+    /// Modifiers Perch posts are not part of the state the keyboard hardware stamps on its own keys, so a real key pressed while Hyper is held
+    /// arrives with no modifiers at all (the key watcher showed R with flags 0x100). The four are added to the event here, which the tap then
+    /// hands on, so Hyper+R is seen as Command+Option+Control+Shift+R by whatever receives it.
+    private func stampHyper(on event: CGEvent) {
+        guard machine.isHeld else { return }
+        event.flags.formUnion([.maskCommand, .maskAlternate, .maskControl, .maskShift])
     }
 
     /// The trigger key (F19) goes to the state machine and is swallowed; any other key while Hyper is held is a chord and is let through. True swallows.
