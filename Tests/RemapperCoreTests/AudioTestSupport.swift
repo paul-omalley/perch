@@ -147,3 +147,38 @@ final class TestClock {
         date = end
     }
 }
+
+/// A fake Wave Link. A test sets `reachable` and `snapshot` by hand; `setMuted` records the write and, when allowed, applies it to the
+/// snapshot like Wave Link does. Never opens a socket.
+final class FakeWaveLink: WaveLinkService {
+    struct Write: Equatable { var muted: Bool; var deviceID: String; var inputID: String }
+
+    var reachable = false
+    var snapshot: [WaveLinkInput] = []
+    /// When true, `setMuted` returns false and changes nothing.
+    var refusingWrites = false
+    private(set) var writes: [Write] = []
+    /// Every value `wantsConnection` was set to, in order.
+    private(set) var wantsHistory: [Bool] = []
+    var onChange: (() -> Void)?
+
+    var isReachable: Bool { reachable }
+    var inputs: [WaveLinkInput] { reachable ? snapshot : [] }
+    var wantsConnection = false { didSet { wantsHistory.append(wantsConnection) } }
+
+    func setMuted(_ muted: Bool, deviceID: String, inputID: String) -> Bool {
+        writes.append(Write(muted: muted, deviceID: deviceID, inputID: inputID))
+        guard reachable, !refusingWrites, let i = snapshot.firstIndex(where: { $0.deviceID == deviceID && $0.inputID == inputID }) else { return false }
+        snapshot[i].isMuted = muted
+        onChange?()
+        return true
+    }
+
+    // MARK: Simulated changes from outside Perch
+
+    func setReachable(_ value: Bool) { reachable = value; onChange?() }
+    func externally(deviceID: String, inputID: String, muted: Bool) {
+        if let i = snapshot.firstIndex(where: { $0.deviceID == deviceID && $0.inputID == inputID }) { snapshot[i].isMuted = muted }
+        onChange?()
+    }
+}
