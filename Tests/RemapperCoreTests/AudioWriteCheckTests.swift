@@ -39,6 +39,15 @@ struct AudioWriteCheckTests {
         #expect(!AudioWriteCheck.volumeStuck(wanted: 1, read: 0))
     }
 
+    @Test func aCoarseStepDeviceThatMovedTowardTheTargetIsNotIgnoring() {
+        // 16 steps: 0.39 restored from 0 lands on 0.375 or so, more than the tolerance from 0.45 but clearly moved.
+        #expect(AudioWriteCheck.volumeStuck(wanted: 0.45, read: 0.375, before: 0))
+    }
+
+    @Test func aLevelThatDidNotMoveAndIsOffTargetIsIgnoring() {
+        #expect(!AudioWriteCheck.volumeStuck(wanted: 0, read: 0.390625, before: 0.390625))
+    }
+
     @Test func aVolumeThatCannotBeReadIsTrusted() {
         #expect(AudioWriteCheck.volumeStuck(wanted: 0, read: nil))
     }

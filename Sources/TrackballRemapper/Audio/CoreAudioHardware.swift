@@ -116,8 +116,9 @@ final class CoreAudioHardware: AudioHardware, @unchecked Sendable {
     func setVolume(_ volume: Float, key: AudioKey) -> Bool {
         guard let id = Self.visibleID(uid: key.uid) else { return false }
         let wanted = min(max(volume, 0), 1)
+        let before = level(key).volume
         guard Self.write(id, kAudioDevicePropertyVolumeScalar, Self.scope(key.scope), Float32(wanted)) else { return false }
-        return confirmed(key, "volume") { AudioWriteCheck.volumeStuck(wanted: wanted, read: self.level(key).volume) }
+        return confirmed(key, "volume") { AudioWriteCheck.volumeStuck(wanted: wanted, read: self.level(key).volume, before: before) }
     }
 
     /// A write the system accepted is only a success when the level read back moved. A device that fails the check twice (the second a
