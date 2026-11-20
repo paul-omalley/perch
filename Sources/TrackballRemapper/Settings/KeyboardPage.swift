@@ -33,6 +33,18 @@ struct KeyboardPage: View {
         return list
     }
 
+    /// What a tap on its own can do (`HyperTapAction.offered`).
+    private var tapOptions: [(value: HyperTapAction, title: String)] {
+        HyperTapAction.offered(source: settings.source, saved: settings.tapAction).map { ($0, $0.title) }
+    }
+
+    private var tapKeyCode: Binding<Int?> {
+        Binding(get: { store.config.hyperKey.tapKeyCode }, set: { store.config.hyperKey.tapKeyCode = $0 })
+    }
+    private var tapModifiers: Binding<[String]> {
+        Binding(get: { store.config.hyperKey.tapModifiers }, set: { store.config.hyperKey.tapModifiers = $0 })
+    }
+
     var body: some View {
         let s = settings
         MaterialSettingsPage {
@@ -56,8 +68,27 @@ struct KeyboardPage: View {
                 if let chooseNotice { MaterialNoteItem(text: chooseNotice, warning: true) }
                 if let warning = HyperKeyMapping.warning(for: s.source, bindingKeyCodes: bindingKeyCodes) { MaterialNoteItem(text: warning, warning: true) }
                 MaterialPickItem(title: "When tapped on its own", supporting: "Pressed and let go with no other key between.",
-                                 options: HyperTapAction.allCases.map { ($0, $0.title) },
+                                 options: tapOptions,
                                  selection: Binding(get: { store.config.hyperKey.tapAction }, set: { store.config.hyperKey.tapAction = $0 }), anchor: "hyper.tap")
+                if s.tapAction == .capsLock {
+                    if s.source == .capsLock {
+                        MaterialNoteItem(text: "A quick tap toggles capitals and the keyboard light. Holding it, or pressing another key or a mouse button while it is down, is Hyper and leaves Caps Lock alone.")
+                    } else {
+                        MaterialNoteItem(text: "Caps Lock is chosen here, but Caps Lock is not the Hyper key now, so a tap does nothing. Choose another action, or make Caps Lock the Hyper key.", warning: true)
+                    }
+                }
+                if s.tapAction == .shortcut {
+                    MaterialListBlock(spacing: 8) {
+                        HStack {
+                            Text("Shortcut to press").fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 12)
+                            ShortcutRecorder(keyCode: tapKeyCode, modifiers: tapModifiers, name: "Shortcut to press", material: true)
+                        }
+                        MaterialRowNote(text: s.hasTapShortcut
+                                        ? "A quick tap presses \(KeyNames.description(keyCode: s.tapKeyCode, modifiers: s.tapModifiers)). Any of the four modifiers can be used."
+                                        : "No shortcut is set, so a tap does nothing. Record one, or choose its key and modifiers.")
+                    }
+                }
             }
 
             MaterialSettingsSection("Status") {

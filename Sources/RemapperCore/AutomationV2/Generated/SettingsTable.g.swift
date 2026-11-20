@@ -3187,13 +3187,23 @@ public enum SettingsTableData {
  },
  {
   "default": "nothing",
-  "description": "What the Hyper key does when it is pressed and let go on its own: nothing, or escape.",
+  "description": "What the Hyper key does when it is pressed and let go on its own: nothing, escape, capsLock (toggles Caps Lock, and only counts while Caps Lock is the Hyper key) or shortcut (presses the key set in hyperKey.tapKeyCode with the modifiers in hyperKey.tapModifiers).",
   "enum": [
    {
+    "label": "Does nothing",
     "value": "nothing"
    },
    {
+    "label": "Escape",
     "value": "escape"
+   },
+   {
+    "label": "Caps Lock",
+    "value": "capsLock"
+   },
+   {
+    "label": "Keyboard shortcut",
+    "value": "shortcut"
    }
   ],
   "key": "hyperKey.tapAction",
@@ -3207,6 +3217,61 @@ public enum SettingsTableData {
   "tier": "safe",
   "title": "When the Hyper key is tapped on its own",
   "type": "enum"
+ },
+ {
+  "default": null,
+  "description": "The key code of the shortcut the Hyper key presses when it is tapped on its own and hyperKey.tapAction is shortcut (a macOS virtual key code, 0 to 255). Empty means no shortcut, and the tap does nothing.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "hyperKey.tapKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "hyperKey",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Hyper key tap shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the Hyper key tap shortcut: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "hyperKey.tapModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "hyperKey",
+  "tier": "guarded",
+  "title": "Hyper key tap shortcut modifiers",
+  "type": "list"
  },
  {
   "default": false,

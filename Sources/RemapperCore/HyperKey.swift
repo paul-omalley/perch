@@ -6,10 +6,28 @@ import Foundation
 // state machine. The system calls are in `Sources/TrackballRemapper/HyperKeyController.swift`.
 
 /// What happens when the Hyper key is pressed and let go with nothing else pressed in between.
+/// The stored words are `nothing`, `escape`, `capsLock` and `shortcut`; a build that does not know one reads it as `nothing`.
 public enum HyperTapAction: String, Codable, Sendable, CaseIterable {
     case nothing, escape
+    /// Toggles Caps Lock (capitals and the keyboard light). Only while Caps Lock is the Hyper key: see `HyperKeySettings.effectiveTapAction`.
+    case capsLock
+    /// Presses the shortcut in `HyperKeySettings.tapKeyCode` and `tapModifiers`.
+    case shortcut
 
-    public var title: String { self == .nothing ? "Does nothing" : "Escape" }
+    public var title: String {
+        switch self {
+        case .nothing: return "Does nothing"
+        case .escape: return "Escape"
+        case .capsLock: return "Caps Lock"
+        case .shortcut: return "Keyboard shortcut"
+        }
+    }
+
+    /// What the settings page offers for a tap. Caps Lock is offered while Caps Lock is the Hyper key, and also while it is the saved choice (the key was
+    /// changed away from Caps Lock afterwards), so the picker still shows what is saved and the page can say why it does nothing.
+    public static func offered(source: HyperSource, saved: HyperTapAction) -> [HyperTapAction] {
+        allCases.filter { $0 != .capsLock || source == .capsLock || saved == .capsLock }
+    }
 }
 
 /// The physical key that becomes Hyper. Stored as a string: "capsLock", "rightCommand", "rightOption", "rightControl", "rightShift", or
@@ -89,9 +107,35 @@ public struct HyperKeySettings: Codable, Equatable, Sendable {
     public var enabled: Bool
     public var source: HyperSource
     public var tapAction: HyperTapAction
+    /// The shortcut a tap presses when `tapAction` is `.shortcut` (a macOS virtual key code; nil is not set, and then the tap does nothing), and the
+    /// modifiers held with it (control, option, shift, command: all four are allowed). Not used by any other tap action.
+    public var tapKeyCode: Int?
+    public var tapModifiers: [String]
 
-    public init(enabled: Bool = false, source: HyperSource = .capsLock, tapAction: HyperTapAction = .nothing) {
-        self.enabled = enabled; self.source = source; self.tapAction = tapAction
+    public init(enabled: Bool = false, source: HyperSource = .capsLock, tapAction: HyperTapAction = .nothing, tapKeyCode: Int? = nil, tapModifiers: [String] = []) {
+        self.enabled = enabled; self.source = source; self.tapAction = tapAction; self.tapKeyCode = tapKeyCode; self.tapModifiers = tapModifiers
+    }
+
+    private enum CodingKeys: String, CodingKey { case enabled, source, tapAction, tapKeyCode, tapModifiers }
+
+    /// What a tap really does. Caps Lock is only a tap action while Caps Lock is the Hyper key (any other key has no Caps Lock to toggle), so with another
+    /// key chosen it does nothing until the choice is changed; the saved choice is kept, so picking Caps Lock again brings it back.
+    public var effectiveTapAction: HyperTapAction {
+        tapAction == .capsLock && source != .capsLock ? .nothing : tapAction
+    }
+
+    /// Whether a shortcut is set for the `.shortcut` tap. Key code 0 (A) is a key.
+    public var hasTapShortcut: Bool { tapKeyCode != nil }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(enabled, forKey: .enabled)
+        try c.encode(source, forKey: .source)
+        try c.encode(tapAction, forKey: .tapAction)
+        // The key is written only when set. The modifiers are always written, as the settings registry reads every list from the model's own JSON
+        // (the same as the desktop shortcuts).
+        if let tapKeyCode { try c.encode(tapKeyCode, forKey: .tapKeyCode) }
+        try c.encode(tapModifiers, forKey: .tapModifiers)
     }
 
     public init(from decoder: Decoder) throws {
@@ -99,6 +143,8 @@ public struct HyperKeySettings: Codable, Equatable, Sendable {
         enabled = (try? c.decodeIfPresent(Bool.self, forKey: .enabled)) ?? false
         source = (try? c.decodeIfPresent(HyperSource.self, forKey: .source)) ?? .capsLock
         tapAction = (try? c.decodeIfPresent(HyperTapAction.self, forKey: .tapAction)) ?? .nothing
+        tapKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .tapKeyCode)) ?? nil
+        tapModifiers = (try? c.decodeIfPresent([String].self, forKey: .tapModifiers)) ?? []
     }
 }
 

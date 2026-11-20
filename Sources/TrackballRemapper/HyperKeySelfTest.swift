@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import RemapperCore
 
@@ -73,8 +74,56 @@ enum HyperKeySelfTest {
         check(failed.failureReason != nil, "a keyboard that will not take the change is reported (\(failed.text))")
         check(HyperKeyController.perform(source: .capsLock, runner: NoHIDUtil(), label: "selftest absent").failureReason != nil, "a hidutil that does not answer is reported")
         check(!fake.sets.contains { $0.contains("\"VendorID\":\(0x5ac)") }, "no --set was ever sent for Karabiner's virtual keyboard (\(fake.sets.count) sets in all)")
+        tapChecks(check)
         return ok
     }
+
+    /// The tap actions, driven through the controller with a fake Caps Lock and a fake key poster: nothing is toggled or posted for real.
+    private static func tapChecks(_ check: (Bool, String) -> Void) {
+        let caps = FakeCapsLock()
+        let keys = RecordingKeys()
+        let c = HyperKeyController(runner: NoHIDUtil(), capsLock: caps, keys: keys)
+        let trigger = HyperKeyMapping.triggerKeyCode
+        func tap(_ settings: HyperKeySettings, between chord: Int? = nil) {
+            keys.events = []; caps.toggles = 0
+            c.configureTap(settings)
+            _ = c.handle(keyCode: trigger, isDown: true, isRepeat: false)
+            if let chord { _ = c.handle(keyCode: chord, isDown: true, isRepeat: false); _ = c.handle(keyCode: chord, isDown: false, isRepeat: false) }
+            _ = c.handle(keyCode: trigger, isDown: false, isRepeat: false)
+        }
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .capsLock))
+        check(caps.toggles == 1, "a quick tap with Caps Lock chosen toggles Caps Lock once (\(caps.toggles))")
+        check(keys.events.count == 8 && keys.events.allSatisfy { $0.modifierKey }, "and posts only the four modifiers going down and up, nothing else (\(keys.events.count) events)")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .capsLock), between: 15)
+        check(caps.toggles == 0, "Hyper plus another key does not toggle Caps Lock")
+        tap(HyperKeySettings(enabled: true, source: .rightShift, tapAction: .capsLock))
+        check(caps.toggles == 0, "Caps Lock chosen but another key is Hyper: the tap does nothing")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .nothing))
+        check(caps.toggles == 0 && keys.events.count == 8, "Does nothing posts nothing beyond the modifiers")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .escape))
+        check(caps.toggles == 0 && keys.events.suffix(2).map { $0.keyCode } == [53, 53] && keys.events.suffix(2).map { $0.down } == [true, false], "Escape is a key down and up of code 53")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .shortcut, tapKeyCode: 15, tapModifiers: ["control", "option", "shift", "command"]))
+        let sc = Array(keys.events.suffix(2))
+        let all: CGEventFlags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
+        check(keys.events.count == 10 && sc.map { $0.keyCode } == [15, 15] && sc.map { $0.down } == [true, false] && sc.allSatisfy { $0.flags == all && !$0.modifierKey },
+              "a shortcut tap posts R down then up with all four modifiers as flags, after the Hyper modifiers are up (\(keys.events.count) events)")
+        check(keys.events[4..<8].allSatisfy { !$0.down && $0.flags.isSubset(of: all) } && keys.events[7].flags.isEmpty, "the Hyper modifiers are all up before the shortcut")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .shortcut, tapKeyCode: nil, tapModifiers: ["command"]))
+        check(keys.events.count == 8, "a shortcut tap with no key set posts nothing")
+        tap(HyperKeySettings(enabled: true, source: .capsLock, tapAction: .shortcut, tapKeyCode: 15, tapModifiers: ["command"]), between: 0)
+        check(keys.events.count == 8, "Hyper plus another key does not send the shortcut")
+    }
+}
+
+final class FakeCapsLock: CapsLockToggling {
+    var toggles = 0
+    func toggle() -> Bool? { toggles += 1; return toggles % 2 == 1 }
+}
+
+final class RecordingKeys: HyperKeyPosting {
+    struct Event { var keyCode: Int; var flags: CGEventFlags; var down: Bool; var modifierKey: Bool }
+    var events: [Event] = []
+    func post(keyCode: Int, flags: CGEventFlags, down: Bool, modifierKey: Bool) { events.append(.init(keyCode: keyCode, flags: flags, down: down, modifierKey: modifierKey)) }
 }
 
 private struct NoHIDUtil: HIDUtilRunning {

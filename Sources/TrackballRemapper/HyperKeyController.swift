@@ -46,6 +46,41 @@ struct SystemHIDUtil: HIDUtilRunning {
     }
 }
 
+/// Toggles the Mac's real Caps Lock state, the keyboard light included. A protocol so a check can stand a fake in its place: nothing in a test or a
+/// check ever toggles the real state.
+protocol CapsLockToggling {
+    /// Flips Caps Lock. The state it was set to (true is on), or nil when it could not be read or changed.
+    @discardableResult func toggle() -> Bool?
+}
+
+/// Caps Lock through IOKit: the HID system's modifier lock state, read and then set the other way. Setting it (and not posting a Caps Lock key) is what
+/// makes the driver light or put out the keyboard's Caps Lock light. A connection is opened for the call and closed again; a tap is rare.
+struct SystemCapsLock: CapsLockToggling {
+    @discardableResult func toggle() -> Bool? {
+        let service = IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(kIOHIDSystemClass))
+        guard service != 0 else { return nil }
+        defer { IOObjectRelease(service) }
+        var connect: io_connect_t = 0
+        guard IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &connect) == KERN_SUCCESS else { return nil }
+        defer { IOServiceClose(connect) }
+        var on = false
+        guard IOHIDGetModifierLockState(connect, Int32(kIOHIDCapsLockState), &on) == KERN_SUCCESS else { return nil }
+        guard IOHIDSetModifierLockState(connect, Int32(kIOHIDCapsLockState), !on) == KERN_SUCCESS else { return nil }
+        return !on
+    }
+}
+
+/// Posts a key event: what the Hyper key does for the modifiers, Escape and a tap shortcut. A protocol so a check can record instead of posting.
+protocol HyperKeyPosting {
+    func post(keyCode: Int, flags: CGEventFlags, down: Bool, modifierKey: Bool)
+}
+
+struct SystemKeyPoster: HyperKeyPosting {
+    func post(keyCode: Int, flags: CGEventFlags, down: Bool, modifierKey: Bool) {
+        ActionRunner.postKey(keyCode: keyCode, flags: flags, down: down, modifierKey: modifierKey)
+    }
+}
+
 /// Where the Hyper key stands, for the settings page.
 enum HyperKeyStatus: Equatable {
     case off
@@ -75,6 +110,8 @@ final class HyperKeyController: ObservableObject {
     /// Whether the trigger key is being handled. On from when the feature is turned on until it is turned off or Perch quits.
     private(set) var isRouting = false
     private var runner: HIDUtilRunning
+    private var capsLock: CapsLockToggling
+    private var keys: HyperKeyPosting
     /// One thing at a time: reading, changing and reading back never overlap.
     private let queue = DispatchQueue(label: "perch.hyperkey.hidutil")
     private var generation = 0
@@ -84,8 +121,10 @@ final class HyperKeyController: ObservableObject {
 
     static let timeout: TimeInterval = 3
 
-    init(runner: HIDUtilRunning = SystemHIDUtil()) {
+    init(runner: HIDUtilRunning = SystemHIDUtil(), capsLock: CapsLockToggling = SystemCapsLock(), keys: HyperKeyPosting = SystemKeyPoster()) {
         self.runner = runner
+        self.capsLock = capsLock
+        self.keys = keys
         let workspace = NSWorkspace.shared.notificationCenter
         observers.append(workspace.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: .main) { [weak self] _ in self?.releaseHeld() })
         observers.append(workspace.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -98,14 +137,20 @@ final class HyperKeyController: ObservableObject {
     /// For the check: a fake in place of `hidutil`.
     func useRunner(_ r: HIDUtilRunning) { runner = r }
 
+    /// What the tap does, from the settings: which tap action counts (Caps Lock only while Caps Lock is the key) and whether a shortcut is set.
+    func configureTap(_ new: HyperKeySettings) {
+        settings = new
+        machine.tapAction = new.effectiveTapAction
+        machine.shortcutConfigured = new.hasTapShortcut
+    }
+
     // MARK: Settings
 
     /// Called at launch and whenever the setting changes (main thread). Turning it on or changing the key remaps the keyboards; turning it off takes
     /// Perch's entries away (and at launch with it off, any a crash left behind).
     func apply(_ new: HyperKeySettings, launching: Bool = false) {
         let changed = new != settings
-        settings = new
-        machine.tapAction = new.tapAction
+        configureTap(new)
         if !new.enabled {
             releaseHeld()
             isRouting = false
@@ -256,29 +301,38 @@ final class HyperKeyController: ObservableObject {
         for output in outputs {
             switch output {
             case .swallow: swallowed = true
-            case .modifiersDown: Self.post(down: true)
-            case .modifiersUp: Self.post(down: false)
+            case .modifiersDown: Self.post(down: true, with: keys)
+            case .modifiersUp: Self.post(down: false, with: keys)
             case .tapEscape:
-                ActionRunner.postKey(keyCode: 53, modifiers: [], down: true)
-                ActionRunner.postKey(keyCode: 53, modifiers: [], down: false)
+                keys.post(keyCode: 53, flags: [], down: true, modifierKey: false)
+                keys.post(keyCode: 53, flags: [], down: false, modifierKey: false)
+            case .tapCapsLock:
+                let state = capsLock.toggle()
+                Log.info("hyper key: tapped, Caps Lock is \(state.map { $0 ? "on" : "off" } ?? "unchanged (could not be set)")")
+            case .tapShortcut:
+                // The Hyper modifiers are already up (the machine puts them first), so the shortcut carries only its own.
+                guard let code = settings.tapKeyCode else { break }
+                let flags = ActionRunner.flags(for: settings.tapModifiers)
+                keys.post(keyCode: code, flags: flags, down: true, modifierKey: false)
+                keys.post(keyCode: code, flags: flags, down: false, modifierKey: false)
             }
         }
         return swallowed
     }
 
     /// Command, Option, Control and Shift going down (each with the flags of those before it) or up (the reverse order, the flags falling away).
-    static func post(down: Bool) {
+    static func post(down: Bool, with keys: HyperKeyPosting) {
         var flags: CGEventFlags = []
         if down {
             for key in modifierKeys {
                 flags.insert(key.flag)
-                ActionRunner.postKey(keyCode: key.code, flags: flags, down: true, modifierKey: true)
+                keys.post(keyCode: key.code, flags: flags, down: true, modifierKey: true)
             }
         } else {
             flags = [.maskCommand, .maskAlternate, .maskControl, .maskShift]
             for key in modifierKeys.reversed() {
                 flags.remove(key.flag)
-                ActionRunner.postKey(keyCode: key.code, flags: flags, down: false, modifierKey: true)
+                keys.post(keyCode: key.code, flags: flags, down: false, modifierKey: true)
             }
         }
     }

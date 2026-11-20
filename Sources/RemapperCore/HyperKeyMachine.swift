@@ -22,18 +22,24 @@ public enum HyperKeyOutput: Equatable, Sendable {
     case modifiersUp
     /// Post an Escape key press (a Hyper key tapped on its own, when that is set).
     case tapEscape
+    /// Toggle Caps Lock (a Hyper key that is Caps Lock, tapped on its own, when that is set).
+    case tapCapsLock
+    /// Press the shortcut that is set for the tap (only ever sent when one is set).
+    case tapShortcut
     /// Do not let the event reach apps (the trigger key never does).
     case swallow
 }
 
 public struct HyperKeyMachine: Sendable {
     public var tapAction: HyperTapAction
+    /// Whether a shortcut is set for `.shortcut`. Without one that tap does nothing.
+    public var shortcutConfigured: Bool
     /// Whether Hyper is down now.
     public private(set) var isHeld = false
     /// Whether another key or button went down while Hyper was held, which makes the press a chord and not a tap.
     private var used = false
 
-    public init(tapAction: HyperTapAction) { self.tapAction = tapAction }
+    public init(tapAction: HyperTapAction, shortcutConfigured: Bool = false) { self.tapAction = tapAction; self.shortcutConfigured = shortcutConfigured }
 
     public mutating func handle(_ event: HyperKeyEvent) -> [HyperKeyOutput] {
         switch event {
@@ -45,10 +51,18 @@ public struct HyperKeyMachine: Sendable {
         case .triggerUp:
             guard isHeld else { return [.swallow] }
             isHeld = false
-            // The modifiers come up first, so the Escape is a plain Escape.
-            let tapped = !used && tapAction == .escape
+            // The modifiers come up first, so the tap is a plain key press and not one with Command, Option, Control and Shift on it.
+            var out: [HyperKeyOutput] = [.swallow, .modifiersUp]
+            if !used {
+                switch tapAction {
+                case .nothing: break
+                case .escape: out.append(.tapEscape)
+                case .capsLock: out.append(.tapCapsLock)
+                case .shortcut: if shortcutConfigured { out.append(.tapShortcut) }
+                }
+            }
             used = false
-            return tapped ? [.swallow, .modifiersUp, .tapEscape] : [.swallow, .modifiersUp]
+            return out
         case .otherKeyDown:
             if isHeld { used = true }
             return []

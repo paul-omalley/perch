@@ -26,6 +26,76 @@ import Testing
         #expect(try decode("{\"enabled\":\"yes\",\"tapAction\":\"escape\"}") == HyperKeySettings(enabled: false, source: .capsLock, tapAction: .escape))
     }
 
+    // MARK: The tap action (Caps Lock, shortcut)
+
+    @Test func tapActionsKeepTheirOldWordsAndGainTwoNew() {
+        #expect(HyperTapAction.nothing.rawValue == "nothing")
+        #expect(HyperTapAction.escape.rawValue == "escape")
+        #expect(HyperTapAction.capsLock.rawValue == "capsLock")
+        #expect(HyperTapAction.shortcut.rawValue == "shortcut")
+        #expect(HyperTapAction.allCases == [.nothing, .escape, .capsLock, .shortcut])
+        #expect(HyperTapAction.capsLock.title == "Caps Lock")
+        #expect(HyperTapAction.shortcut.title == "Keyboard shortcut")
+    }
+
+    @Test func theTapShortcutIsOptionalAndOffByDefault() throws {
+        let s = HyperKeySettings()
+        #expect(s.tapKeyCode == nil)
+        #expect(s.tapModifiers == [])
+        func decode(_ json: String) throws -> HyperKeySettings { try JSONDecoder().decode(HyperKeySettings.self, from: Data(json.utf8)) }
+        let full = try decode("{\"tapAction\":\"shortcut\",\"tapKeyCode\":15,\"tapModifiers\":[\"control\",\"option\",\"shift\",\"command\"]}")
+        #expect(full.tapAction == .shortcut && full.tapKeyCode == 15 && full.tapModifiers == ["control", "option", "shift", "command"])
+        // A file from before these fields, and wrong kinds of value, read as not set.
+        #expect(try decode("{\"tapAction\":\"escape\"}").tapKeyCode == nil)
+        #expect(try decode("{\"tapKeyCode\":\"R\"}").tapKeyCode == nil)
+        #expect(try decode("{\"tapModifiers\":\"command\"}").tapModifiers == [])
+        #expect(try decode("{\"tapModifiers\":[1,2]}").tapModifiers == [])
+    }
+
+    @Test func aTapActionThisBuildDoesNotKnowReadsAsNothing() throws {
+        func decode(_ json: String) throws -> HyperKeySettings { try JSONDecoder().decode(HyperKeySettings.self, from: Data(json.utf8)) }
+        #expect(try decode("{\"tapAction\":\"typeHello\",\"tapKeyCode\":15}").tapAction == .nothing)
+        #expect(try decode("{\"tapAction\":7}").tapAction == .nothing)
+    }
+
+    @Test func theTapShortcutRoundTripsAndTheKeyIsWrittenOnlyWhenSet() throws {
+        let plain = try JSONEncoder().encode(HyperKeySettings(enabled: true, tapAction: .escape))
+        let plainJSON = try #require(String(data: plain, encoding: .utf8))
+        #expect(!plainJSON.contains("tapKeyCode") && plainJSON.contains("\"tapModifiers\":[]"))
+        let set = HyperKeySettings(enabled: true, source: .capsLock, tapAction: .shortcut, tapKeyCode: 0, tapModifiers: ["command", "shift"])
+        let data = try JSONEncoder().encode(set)
+        let json = try #require(String(data: data, encoding: .utf8))
+        #expect(json.contains("tapKeyCode") && json.contains("tapModifiers") && json.contains("\"shortcut\""))
+        #expect(try JSONDecoder().decode(HyperKeySettings.self, from: data) == set)
+        // Key code 0 (A) is a key, not "not set".
+        #expect(set.tapKeyCode == 0)
+    }
+
+    @Test func capsLockAsTheTapOnlyCountsWhileCapsLockIsTheHyperKey() {
+        func effective(_ source: HyperSource) -> HyperTapAction { HyperKeySettings(source: source, tapAction: .capsLock).effectiveTapAction }
+        #expect(effective(.capsLock) == .capsLock)
+        for other in [HyperSource.rightCommand, .rightOption, .rightControl, .rightShift, .key(usage: 0x3A)] { #expect(effective(other) == .nothing) }
+        // The saved choice is kept, so choosing Caps Lock again brings it back.
+        #expect(HyperKeySettings(source: .rightShift, tapAction: .capsLock).tapAction == .capsLock)
+        #expect(HyperKeySettings(source: .rightShift, tapAction: .escape).effectiveTapAction == .escape)
+        #expect(HyperKeySettings(source: .rightShift, tapAction: .nothing).effectiveTapAction == .nothing)
+    }
+
+    @Test func theTapPickerOffersCapsLockOnlyWhileItCanWork() {
+        #expect(HyperTapAction.offered(source: .capsLock, saved: .nothing) == [.nothing, .escape, .capsLock, .shortcut])
+        #expect(HyperTapAction.offered(source: .rightCommand, saved: .escape) == [.nothing, .escape, .shortcut])
+        #expect(HyperTapAction.offered(source: .key(usage: 0x3A), saved: .shortcut) == [.nothing, .escape, .shortcut])
+        // Caps Lock saved and the key changed away: still listed, so the picker shows what is saved (the page then says it does nothing).
+        #expect(HyperTapAction.offered(source: .rightShift, saved: .capsLock) == [.nothing, .escape, .capsLock, .shortcut])
+    }
+
+    @Test func aShortcutTapWithNoKeyDoesNothing() {
+        #expect(HyperKeySettings(tapAction: .shortcut).effectiveTapAction == .shortcut)
+        #expect(!HyperKeySettings(tapAction: .shortcut).hasTapShortcut)
+        #expect(HyperKeySettings(tapAction: .shortcut, tapKeyCode: 15).hasTapShortcut)
+        #expect(HyperKeySettings(tapAction: .shortcut, tapKeyCode: 0).hasTapShortcut)
+    }
+
     @Test func sourcesEncodeAsStringsAndRoundTrip() throws {
         let cases: [(HyperSource, String)] = [(.capsLock, "capsLock"), (.rightCommand, "rightCommand"), (.rightOption, "rightOption"), (.rightControl, "rightControl"),
                                               (.rightShift, "rightShift"), (.key(usage: 0x3A), "usage:58")]

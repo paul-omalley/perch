@@ -94,3 +94,84 @@ import Testing
         #expect(m.handle(.triggerUp).contains(.tapEscape))
     }
 }
+
+// The two taps added later: Caps Lock and a keyboard shortcut. Same rules as Escape: only a release with nothing pressed in between, the modifiers up first.
+@Suite("Hyper key machine, Caps Lock and shortcut taps") struct HyperKeyMachineTapTests {
+    @Test func tappedAloneCapsLockTogglesAfterTheModifiersAreUp() {
+        var m = HyperKeyMachine(tapAction: .capsLock)
+        #expect(m.handle(.triggerDown) == [.swallow, .modifiersDown])
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp, .tapCapsLock])
+        #expect(!m.isHeld)
+    }
+
+    @Test func tappedAloneAShortcutIsSentAfterTheModifiersAreUp() {
+        var m = HyperKeyMachine(tapAction: .shortcut, shortcutConfigured: true)
+        _ = m.handle(.triggerDown)
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp, .tapShortcut])
+    }
+
+    @Test func aShortcutTapWithNoShortcutSetDoesNothing() {
+        var m = HyperKeyMachine(tapAction: .shortcut)
+        #expect(!m.shortcutConfigured)
+        _ = m.handle(.triggerDown)
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp])
+        // Setting one later takes effect on the next press.
+        m.shortcutConfigured = true
+        _ = m.handle(.triggerDown)
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp, .tapShortcut])
+    }
+
+    @Test func anotherKeyWhileHeldMakesItAChordAndNeitherTapFollows() {
+        for action in [HyperTapAction.capsLock, .shortcut] {
+            var m = HyperKeyMachine(tapAction: action, shortcutConfigured: true)
+            _ = m.handle(.triggerDown)
+            #expect(m.handle(.otherKeyDown) == [])
+            #expect(m.handle(.otherKeyUp) == [])
+            #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp], "\(action) must not fire after a chord")
+            // The next press is clean again.
+            _ = m.handle(.triggerDown)
+            #expect(m.handle(.triggerUp).count == 3)
+        }
+    }
+
+    @Test func aMouseButtonCountsAsAnotherKeyToo() {
+        // The controller reports a click while Hyper is held as `otherKeyDown`, so a Hyper-click never toggles capitals.
+        var m = HyperKeyMachine(tapAction: .capsLock)
+        _ = m.handle(.triggerDown)
+        _ = m.handle(.otherKeyDown)
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp])
+    }
+
+    @Test func repeatsOfTheHeldTriggerStillMakeItATap() {
+        var m = HyperKeyMachine(tapAction: .capsLock)
+        _ = m.handle(.triggerDown)
+        #expect(m.handle(.triggerDown) == [.swallow])
+        #expect(m.handle(.triggerUp) == [.swallow, .modifiersUp, .tapCapsLock])
+    }
+
+    @Test func aResetWhileHeldFiresNoTap() {
+        for action in [HyperTapAction.capsLock, .shortcut] {
+            var m = HyperKeyMachine(tapAction: action, shortcutConfigured: true)
+            _ = m.handle(.triggerDown)
+            #expect(m.handle(.reset) == [.modifiersUp])
+            // The key-up that follows a reset is a stray one, and does nothing.
+            #expect(m.handle(.triggerUp) == [.swallow])
+        }
+    }
+
+    @Test func theOldTapsAreUnchanged() {
+        var none = HyperKeyMachine(tapAction: .nothing, shortcutConfigured: true)
+        _ = none.handle(.triggerDown)
+        #expect(none.handle(.triggerUp) == [.swallow, .modifiersUp])
+        var esc = HyperKeyMachine(tapAction: .escape, shortcutConfigured: true)
+        _ = esc.handle(.triggerDown)
+        #expect(esc.handle(.triggerUp) == [.swallow, .modifiersUp, .tapEscape])
+    }
+
+    @Test func changingTheTapActionBetweenPressesTakesEffectAtOnce() {
+        var m = HyperKeyMachine(tapAction: .escape)
+        m.tapAction = .capsLock
+        _ = m.handle(.triggerDown)
+        #expect(m.handle(.triggerUp).contains(.tapCapsLock))
+    }
+}

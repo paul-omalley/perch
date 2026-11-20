@@ -20,6 +20,7 @@ enum PresentingPagesDemo {
         case workspaceCapture = "workspace-capture", workspaceAdd = "workspace-add", workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp"
         case audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable"
         case hyper, hyperFailed = "hyper-failed", hyperOff = "hyper-off"
+        case hyperCapsLock = "hyper-capslock", hyperCapsLockStale = "hyper-capslock-stale", hyperShortcut = "hyper-shortcut"
 
         /// The page this scene opens (nil for a sheet drawn on its own).
         var page: PresentingPage? {
@@ -32,7 +33,7 @@ enum PresentingPagesDemo {
             case .zoom, .zoomPermission: return .zoomDraw
             case .workspaces, .workspacesOrder, .workspacesRunning, .workspacesEmpty, .workspacesPermission: return .workspaces
             case .audio, .audioEmpty, .audioUnavailable: return .audio
-            case .hyper, .hyperFailed, .hyperOff: return .keyboard
+            case .hyper, .hyperFailed, .hyperOff, .hyperCapsLock, .hyperCapsLockStale, .hyperShortcut: return .keyboard
             case .keystrokes, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp: return nil
             }
         }
@@ -120,6 +121,19 @@ enum PresentingPagesDemo {
             PresentingPictures.hyperStatus = .failed("a keyboard did not take the change")
             PresentingPictures.karabiner = false
             PresentingPictures.accessibility = false
+        case .hyperCapsLock:
+            store.config.hyperKey = HyperKeySettings(enabled: true, source: .capsLock, tapAction: .capsLock)
+            PresentingPictures.hyperStatus = .active(keyboards: 2)
+            PresentingPictures.karabiner = false
+        case .hyperCapsLockStale:
+            // Caps Lock was chosen for the tap, and then another key was made Hyper: the tap does nothing, and the page says so.
+            store.config.hyperKey = HyperKeySettings(enabled: true, source: .rightShift, tapAction: .capsLock)
+            PresentingPictures.hyperStatus = .active(keyboards: 2)
+            PresentingPictures.karabiner = false
+        case .hyperShortcut:
+            store.config.hyperKey = HyperKeySettings(enabled: true, source: .capsLock, tapAction: .shortcut, tapKeyCode: 15, tapModifiers: ["control", "option", "shift", "command"])
+            PresentingPictures.hyperStatus = .active(keyboards: 2)
+            PresentingPictures.karabiner = false
         case .hyperOff:
             PresentingPictures.hyperStatus = .off
             PresentingPictures.karabiner = false

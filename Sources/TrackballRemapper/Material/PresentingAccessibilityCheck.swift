@@ -500,6 +500,7 @@ enum PresentingAccessibilityCheck {
         check(all.contains { $0.label == "Use a Hyper key" && isSwitch($0) } && switchIsOn(all, "Use a Hyper key") == true, "hyper: Use a Hyper key is a named switch and it is on")
         check(control(all, "Hyper key").map { $0.role == "AXButton" && $0.value.contains("Caps Lock") } == true, "hyper: the Hyper key menu is named and says Caps Lock (\(control(all, "Hyper key").map { $0.role + "|" + $0.value } ?? "missing"))")
         check(control(all, "When tapped on its own").map { $0.value.contains("Escape") } == true, "hyper: the tap action is named and says Escape")
+        check(!all.contains { $0.label.hasPrefix("Shortcut to press") } && !says(all, "A quick tap toggles capitals"), "hyper: no shortcut editor and no Caps Lock note while the tap is Escape")
         check(says(all, "Active"), "hyper: the status says Active")
         check(says(all, "Karabiner-Elements is running. It grabs the physical keyboards before Perch does, so Hyper will not take effect. Quit Karabiner-Elements first, or remove its Caps Lock rule and then quit it."), "hyper: the Karabiner note is read out")
         check(says(all, "Hyper holds Command, Option, Control and Shift together. Caps Lock stops toggling capitals while this is on."), "hyper: the help text is read out")
@@ -532,6 +533,60 @@ enum PresentingAccessibilityCheck {
         defer { w3.contentView = nil; w3.close() }
         all = nodes(h3)
         check(switchIsOn(all, "Use a Hyper key") == false && says(all, "Off") && button(all, "Try again") == nil, "hyper (off): the switch is off, the status says Off and there is nothing to retry")
+        hyperTapActions(check: check)
+    }
+
+    /// The tap actions added after Escape: Caps Lock (offered while Caps Lock is the Hyper key, and a plain note when it no longer is) and a keyboard shortcut
+    /// (the shortcut editor, named for the page, bound to the settings). Made-up scenes; nothing is recorded with a real event tap and nothing is posted: the
+    /// recording button is never pressed here (the shortcut editor's own check covers recording on the local monitor).
+    private static func hyperTapActions(check: Check) {
+        let (w4, h4, s4, _) = fixture(.hyperCapsLock, height: 1700)
+        defer { w4.contentView = nil; w4.close() }
+        var all = nodes(h4)
+        labelsHoldVisibleWords(all, what: "hyper (Caps Lock tap)", minimum: 0, check: check)
+        check(control(all, "When tapped on its own").map { $0.value.contains("Caps Lock") } == true, "hyper (Caps Lock tap): the tap action is named and says Caps Lock (\(control(all, "When tapped on its own").map(\.value) ?? "missing"))")
+        check(says(all, "A quick tap toggles capitals and the keyboard light. Holding it, or pressing another key or a mouse button while it is down, is Hyper and leaves Caps Lock alone."), "hyper (Caps Lock tap): the note on how a tap and a hold differ is read out")
+        check(!says(all, "Caps Lock is not the Hyper key now") && !all.contains { $0.label.hasPrefix("Shortcut to press") }, "hyper (Caps Lock tap): no warning and no shortcut editor")
+        check(s4.config.hyperKey.effectiveTapAction == .capsLock, "hyper (Caps Lock tap): the tap really is Caps Lock while Caps Lock is the key")
+        tabStops(cycle(w4, h4), names: ["Use a Hyper key", "Hyper key", "When tapped on its own"], what: "hyper (Caps Lock tap)", check: check)
+
+        let (w5, h5, s5, _) = fixture(.hyperCapsLockStale, height: 1700)
+        defer { w5.contentView = nil; w5.close() }
+        all = nodes(h5)
+        check(control(all, "When tapped on its own").map { $0.value.contains("Caps Lock") } == true, "hyper (stale Caps Lock): the picker still shows what is saved")
+        check(says(all, "Caps Lock is chosen here, but Caps Lock is not the Hyper key now, so a tap does nothing. Choose another action, or make Caps Lock the Hyper key."), "hyper (stale Caps Lock): a plain note says the tap does nothing")
+        check(!says(all, "A quick tap toggles capitals"), "hyper (stale Caps Lock): the toggle note is not shown")
+        check(s5.config.hyperKey.tapAction == .capsLock && s5.config.hyperKey.effectiveTapAction == .nothing, "hyper (stale Caps Lock): the saved choice is kept, and the tap does nothing")
+
+        let (w6, h6, s6, _) = fixture(.hyperShortcut, height: 1900)
+        defer { w6.contentView = nil; w6.close() }
+        all = nodes(h6)
+        let chips = ["Control", "Option", "Shift", "Command", "Hyper"].map { "Shortcut to press, \($0)" }
+        func chip(_ name: String) -> Node? { nodes(h6).first { $0.role == "AXCheckBox" && $0.label == name } }
+        labelsHoldVisibleWords(all, what: "hyper (shortcut tap)", minimum: 3, check: check)
+        check(control(all, "When tapped on its own").map { $0.value.contains("Keyboard shortcut") } == true, "hyper (shortcut tap): the tap action is named and says Keyboard shortcut")
+        check(chips.allSatisfy { name in all.contains { $0.role == "AXCheckBox" && $0.label == name && $0.value == "on" } }, "hyper (shortcut tap): all four modifier chips and Hyper are named for the shortcut and read as on")
+        check(all.contains { $0.role == "AXButton" && $0.label.hasPrefix("Shortcut to press") && $0.label.contains("R") && !$0.label.contains(", Key") && !$0.label.hasPrefix("Clear") },
+              "hyper (shortcut tap): the recording button is named for the shortcut and says its keys (\(all.filter { $0.label.contains("Shortcut to press") }.map { $0.role + ":" + $0.label }))")
+        check(all.contains { $0.role == "AXButton" && $0.label == "Shortcut to press, Key, R" }, "hyper (shortcut tap): the Key menu is named and says R")
+        check(says(all, "A quick tap presses ⌃⌥⇧⌘R. Any of the four modifiers can be used."), "hyper (shortcut tap): the summary says what a tap presses")
+        let seen = cycle(w6, h6)
+        tabStops(seen, names: ["Use a Hyper key", "Hyper key", "When tapped on its own"] + chips + ["Shortcut to press, Key, R"], what: "hyper (shortcut tap)", check: check)
+        let editor = seen.filter { $0.contains("hortcut to press") }
+        check(editor == ["Shortcut to press, ⌃⌥⇧⌘R", "Clear Shortcut to press"] + chips + ["Shortcut to press, Key, R"], "hyper (shortcut tap): the editor is the recording button, Clear, five chips and the Key menu, each one Tab stop, in that order (\(editor))")
+        // Space on a chip changes the saved modifiers in memory; Hyper clears and sets all four.
+        _ = tab(until: { $0 == "Shortcut to press, Shift" }, w6, h6)
+        space(w6); settle(h6, 4)
+        check(s6.config.hyperKey.tapModifiers == ["control", "option", "command"] && chip("Shortcut to press, Hyper")?.value == "off", "hyper (shortcut tap): Space on Shift takes it off in the settings and Hyper reads as off (\(s6.config.hyperKey.tapModifiers))")
+        _ = tab(until: { $0 == "Shortcut to press, Hyper" }, w6, h6)
+        space(w6); settle(h6, 4)
+        check(s6.config.hyperKey.tapModifiers == ShortcutModifiers.hyper && s6.config.hyperKey.tapKeyCode == 15, "hyper (shortcut tap): Space on Hyper sets all four and keeps the key (\(s6.config.hyperKey.tapModifiers))")
+        space(w6); settle(h6, 4)
+        check(s6.config.hyperKey.tapModifiers.isEmpty && s6.config.hyperKey.tapKeyCode == 15, "hyper (shortcut tap): and again clears all four, keeping the key")
+        // With no key set the page says the tap does nothing.
+        s6.config.hyperKey.tapKeyCode = nil; settle(h6, 4)
+        all = nodes(h6)
+        check(says(all, "No shortcut is set, so a tap does nothing.") && s6.config.hyperKey.hasTapShortcut == false, "hyper (shortcut tap): with no key set the page says a tap does nothing")
     }
 
     // MARK: Workspaces
