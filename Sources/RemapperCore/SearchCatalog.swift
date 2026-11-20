@@ -34,6 +34,7 @@ public enum SearchCatalog {
         page("pointer", "Pointer Speed", "cursorarrow.motionlines", .page("pointer"), [shared], ["dpi", "cpi", "slow pointer", "sniper", "sensitivity"]),
         page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", .page("wheel"), [shared], ["scroll", "natural", "smooth scrolling", "ball scroll"]),
         page("macros", "Macros", "list.bullet.rectangle", .page("macros"), [shared], ["record", "steps", "keys and clicks", "automate"]),
+        page("keyboard", "Keyboard", "keyboard.badge.ellipsis", .page("keyboard"), [shared], ["hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "command option control shift"]),
         page("keyTester", "Key Tester", "keyboard.badge.eye", .page("keyTester"), [shared], ["test keys", "chatter", "bounce", "repeat speed"]),
         page("typingTest", "Typing Test", "text.cursor", .page("typingTest"), [shared], ["words per minute", "wpm", "accuracy", "speed typing"]),
         page("automation", "Automation", "bolt.horizontal", .page("automation"), [shared], ["stream deck", "shortcuts", "scripts", "links", "perch tool"]),
@@ -75,6 +76,10 @@ public enum SearchCatalog {
         setting("awake.duration", "Keep Awake default time", "timer", .page("keepAwake"), [presenting, "Keep Awake"], ["for how long", "until turned off"]),
         setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", .page("keepAwake"), [presenting, "Keep Awake"], ["display sleep", "screen saver"]),
         setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", .page("keepAwake"), [presenting, "Keep Awake"], ["low power"]),
+        // Keyboard
+        setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["hyper", "caps lock", "caps lock as hyper", "command option control shift", "karabiner", "remap caps lock", "modifier"]),
+        setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["caps lock", "right command", "right option", "right control", "right shift", "another key", "hyper"]),
+        setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", .page("keyboard"), [shared, "Keyboard"], ["escape", "tap", "caps lock escape", "hyper"]),
         // Audio
         setting("audio.enabled", "Show Output and Input in the menu bar", "speaker.wave.2", .page("audio"), [presenting, "Audio"], ["audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled"]),
         setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", .page("audio"), [presenting, "Audio"], ["mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted"]),

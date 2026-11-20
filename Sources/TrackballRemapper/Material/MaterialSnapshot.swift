@@ -260,6 +260,8 @@ enum MaterialSnapshot {
              zoom, zoomPermission = "zoom-permission", keystrokes, workspaces, workspacesOrder = "workspaces-order", workspacesRunning = "workspaces-running",
              workspacesEmpty = "workspaces-empty", workspacesPermission = "workspaces-permission", workspaceCapture = "workspace-capture", workspaceAdd = "workspace-add",
              workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp", audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable",
+             // The Keyboard page (the Hyper key): on, with Karabiner running; failed, with a binding on the key and no Accessibility; off.
+             hyper, hyperFailed = "hyper-failed", hyperOff = "hyper-off",
              // Task 15a (the keyboard pages), all on pretend keyboards (`KeyboardPagesDemo`): nothing is sent to any hardware and nothing is written.
              kbKeys = "kb-keys", kbKeysLocked = "kb-keys-locked", kbKeysAlice = "kb-keys-alice", kbKeysOffline = "kb-keys-offline", kbKeysUnplugged = "kb-keys-unplugged",
              kbKeysReading = "kb-keys-reading", kbPicker = "kb-picker", kbSettings = "kb-settings", kbAdvanced = "kb-advanced", kbCombos = "kb-combos",
@@ -333,7 +335,7 @@ enum MaterialSnapshot {
                 let sheet = PresentingPagesDemo.sheetView(scene, store: store)
                 return (sheet.view, nav, store)
             }
-            if let page = scene.page { nav.openHub(.presenting); nav.openPresenting(page) } else { nav.openHub(.shared); nav.openKeystrokes() }
+            if let page = scene.page { nav.openHub(page == .keyboard ? .shared : .presenting); nav.openPresenting(page) } else { nav.openHub(.shared); nav.openKeystrokes() }
             return (AnyView(SettingsShell(store: store, nav: nav, actions: actions, initialWidth: width)), nav, store)
         }
         switch screen {
@@ -427,7 +429,7 @@ enum MaterialSnapshot {
             SystemPagesPictures.history = SystemPagesDemo.history(scene)
             openSystemPage(.history, keyboard: scene == .list ? nil : .q1, store: store, nav: nav)
         case .awake, .awakeOff, .desktop, .mirror, .mirrorNoCamera, .pointerTools, .pin, .pinPermission, .zoom, .zoomPermission, .keystrokes, .workspaces, .workspacesOrder,
-             .workspacesRunning, .workspacesEmpty, .workspacesPermission, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp, .audio, .audioEmpty, .audioUnavailable:
+             .workspacesRunning, .workspacesEmpty, .workspacesPermission, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp, .audio, .audioEmpty, .audioUnavailable, .hyper, .hyperFailed, .hyperOff:
             break      // handled above (`presentingScene`)
         case .kbKeys, .kbKeysLocked, .kbKeysAlice, .kbKeysOffline, .kbKeysUnplugged, .kbKeysReading, .kbPicker, .kbSettings, .kbAdvanced, .kbCombos, .kbComboEditor,
              .kbLighting, .kbLightingConfig, .kbLightingKeychron, .kbMacros, .kbMacrosNone, .kbTester, .keyTester, .keyTesterPermission:
@@ -540,6 +542,8 @@ enum MaterialSnapshot {
         case .workspacesEmpty: return 800
         case .audio: return narrow ? 1700 : 1400
         case .audioEmpty, .audioUnavailable: return 800
+        case .hyper, .hyperFailed: return narrow ? 1500 : 1200
+        case .hyperOff: return 900
         default: return nil
         }
     }

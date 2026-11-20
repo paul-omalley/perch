@@ -212,6 +212,7 @@ The config model, counted from the public stored properties of each struct (so a
 | `keepAwake` (incl. `schedules`) | `KeepAwakeSettings` (`Presenting.swift`) | 10 | `PresentingPages` | 1 |
 | `desktop` | `DesktopSettings` | 14 | `PresentingPages` | 2 |
 | `mirror` | `MirrorSettings` | 22 | `PresentingPages` | 0 |
+| `hyperKey` | `HyperKeySettings` (`HyperKey.swift`) | 3 | `KeyboardPage` | 3 (`hyperKey.enabled`, `hyperKey.source`, `hyperKey.tapAction`; Mac only) |
 | `pointerTools` | `PointerToolsSettings` (`PointerTools.swift`) | 19 | `PointerToolsPage` | 0 (toggles via commands only) |
 | `windowTools` | `WindowToolsSettings` | 9 | `AlwaysOnTopPage` | 0 |
 | `zoomTools` | `ZoomToolsSettings` | 18 | `ZoomDrawPage` | 0 |

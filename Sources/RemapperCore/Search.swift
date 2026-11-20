@@ -10,7 +10,7 @@ public enum SearchDestination: Equatable, Hashable, Sendable {
     /// One of the three hubs: `presenting`, `shared` or `devices`.
     case hub(String)
     /// A page of Perch's own, by name: `effects`, `pointer`, `wheel`, `macros`, `backup`, `keystrokes`, `automation`, `keyTester`,
-    /// `typingTest`, `perchSettings`, or a Presenting page: `keepAwake`, `desktop`, `mirror`, `pointerTools`, `alwaysOnTop`, `workspaces`, `zoomDraw`.
+    /// `typingTest`, `keyboard`, `perchSettings`, or a Presenting page: `keepAwake`, `desktop`, `mirror`, `pointerTools`, `alwaysOnTop`, `workspaces`, `zoomDraw`.
     case page(String)
     /// A device (its `DeviceKind` raw value) and, optionally, one of its pages (a `DevicePage` raw value).
     case device(String, page: String?)

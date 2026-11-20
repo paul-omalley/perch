@@ -19,6 +19,7 @@ enum PresentingPagesDemo {
         case workspaces, workspacesOrder = "workspaces-order", workspacesRunning = "workspaces-running", workspacesEmpty = "workspaces-empty", workspacesPermission = "workspaces-permission"
         case workspaceCapture = "workspace-capture", workspaceAdd = "workspace-add", workspaceRedesign = "workspace-redesign", workspaceAddApp = "workspace-addapp"
         case audio, audioEmpty = "audio-empty", audioUnavailable = "audio-unavailable"
+        case hyper, hyperFailed = "hyper-failed", hyperOff = "hyper-off"
 
         /// The page this scene opens (nil for a sheet drawn on its own).
         var page: PresentingPage? {
@@ -31,6 +32,7 @@ enum PresentingPagesDemo {
             case .zoom, .zoomPermission: return .zoomDraw
             case .workspaces, .workspacesOrder, .workspacesRunning, .workspacesEmpty, .workspacesPermission: return .workspaces
             case .audio, .audioEmpty, .audioUnavailable: return .audio
+            case .hyper, .hyperFailed, .hyperOff: return .keyboard
             case .keystrokes, .workspaceCapture, .workspaceAdd, .workspaceRedesign, .workspaceAddApp: return nil
             }
         }
@@ -108,6 +110,19 @@ enum PresentingPagesDemo {
         case .audioUnavailable:
             PresentingPictures.audioAvailable = false
             PresentingPictures.audioRows = []
+        case .hyper:
+            store.config.hyperKey = HyperKeySettings(enabled: true, source: .capsLock, tapAction: .escape)
+            PresentingPictures.hyperStatus = .active(keyboards: 3)
+            PresentingPictures.karabiner = true
+        case .hyperFailed:
+            store.config.hyperKey = HyperKeySettings(enabled: true, source: .key(usage: 0x3A), tapAction: .nothing)
+            store.config.bindings.append(ButtonBinding(Trigger(.key, 122), ActionSpec(.none)))
+            PresentingPictures.hyperStatus = .failed("a keyboard did not take the change")
+            PresentingPictures.karabiner = false
+            PresentingPictures.accessibility = false
+        case .hyperOff:
+            PresentingPictures.hyperStatus = .off
+            PresentingPictures.karabiner = false
         }
     }
 

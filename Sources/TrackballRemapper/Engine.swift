@@ -1131,6 +1131,9 @@ final class Engine {
 
     /// Return true to swallow the event.
     func tapEvent(type: CGEventType, event: CGEvent) -> Bool {
+        // The Hyper key's trigger (F19) is taken first, whatever else is going on: it is never passed on, and it works with Perch paused. Events Perch
+        // posted itself (the modifiers it holds down for Hyper) are not its business.
+        if HyperKeyController.shared.isRouting, !ActionRunner.isOurs(event), HyperKeyController.shared.tapEvent(type: type, event: event) { return true }
         MomentumService.observe(type: type, event: event, from: self)       // watches only; it never swallows
         if ringHold.isOpen, Engine.isMove(type) { ringMoved(to: NSEvent.mouseLocation) }   // watches only too: the pointer moves as normal
         if ActionRunner.isOurs(event) {

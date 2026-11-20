@@ -83,6 +83,7 @@ extension SettingsNavigation {
         case "workspaces": openPresenting(.workspaces)
         case "zoomDraw": openPresenting(.zoomDraw)
         case "audio": openPresenting(.audio)
+        case "keyboard": openPresenting(.keyboard)
         default: break
         }
     }

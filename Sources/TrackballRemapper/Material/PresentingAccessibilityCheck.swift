@@ -35,6 +35,7 @@ enum PresentingAccessibilityCheck {
         part("workspaces") { workspaces(check: check) }
         part("sheets") { workspaceSheets(check: check) }
         part("audio") { audio(check: check) }
+        part("hyper") { hyperKey(check: check) }
         part("menus") { menus(check: check); menuPaths(check: check) }
         part("rings") { focusRings(check: check) }
         part("motion") { motionAndContrast(check: check) }
@@ -485,6 +486,52 @@ enum PresentingAccessibilityCheck {
         let bellWas = store.config.keystrokes.returnBell
         space(window); settle(host, 4)
         check(bellWas == false && store.config.keystrokes.returnBell == true, "keystrokes: Space on a switch changes the setting in memory (\(bellWas) to \(store.config.keystrokes.returnBell))")
+    }
+
+    // MARK: The Keyboard page (the Hyper key)
+
+    /// The Keyboard page with made-up state: on (Active, Karabiner running), failed (a binding on the key, no Accessibility), off. Nothing here runs `hidutil`,
+    /// makes an event tap or posts a key: the status is the demo's, "Try again" and the permission button write a line down, and the key menu and the
+    /// recording of another key are the same system parts as elsewhere (`ShortcutCapture` is covered by the shortcut editor's check).
+    private static func hyperKey(check: Check) {
+        let (window, host, store, _) = fixture(.hyper, height: 1700)
+        defer { window.contentView = nil; window.close() }
+        var all = nodes(host)
+        check(all.contains { $0.label == "Use a Hyper key" && isSwitch($0) } && switchIsOn(all, "Use a Hyper key") == true, "hyper: Use a Hyper key is a named switch and it is on")
+        check(control(all, "Hyper key").map { $0.role == "AXButton" && $0.value.contains("Caps Lock") } == true, "hyper: the Hyper key menu is named and says Caps Lock (\(control(all, "Hyper key").map { $0.role + "|" + $0.value } ?? "missing"))")
+        check(control(all, "When tapped on its own").map { $0.value.contains("Escape") } == true, "hyper: the tap action is named and says Escape")
+        check(says(all, "Active"), "hyper: the status says Active")
+        check(says(all, "Karabiner-Elements is running. If it also remaps this key the two will fight; turn its rule off."), "hyper: the Karabiner note is read out")
+        check(says(all, "Hyper holds Command, Option, Control and Shift together. Caps Lock stops toggling capitals while this is on."), "hyper: the help text is read out")
+        check(!all.contains { $0.label.contains("could not") }, "hyper: no failure is shown while it works")
+        let seen = cycle(window, host)
+        tabStops(seen, names: ["Use a Hyper key", "Hyper key", "When tapped on its own"], what: "hyper", check: check)
+        tab(until: { $0 == "Use a Hyper key" }, window, host)
+        space(window); settle(host, 4)
+        all = nodes(host)
+        check(store.config.hyperKey.enabled == false && switchIsOn(all, "Use a Hyper key") == false, "hyper: Space on the switch turns it off in memory (\(store.config.hyperKey.enabled))")
+        check(says(all, "Off") && !says(all, "Active"), "hyper: and the status says Off, no longer Active")
+        store.config.hyperKey.enabled = true; settle(host, 4)
+
+        let (w2, h2, _, _) = fixture(.hyperFailed, height: 1700)
+        defer { w2.contentView = nil; w2.close() }
+        all = nodes(h2)
+        labelsHoldVisibleWords(all, what: "hyper (failed)", minimum: 1, check: check)
+        check(says(all, "Could not apply: a keyboard did not take the change"), "hyper: a failure is read out in the status")
+        check(says(all, "The Hyper key could not be set up: a keyboard did not take the change"), "hyper: and in a card at the top")
+        check(says(all, "F1 already has a button binding"), "hyper: a key a button binding already uses gets a plain warning")
+        check(control(all, "Hyper key").map { $0.value.contains("F1") } == true, "hyper: the chosen key, F1, is the menu's value (\(control(all, "Hyper key").map(\.value) ?? "missing"))")
+        check(button(all, "Open Accessibility settings") != nil && says(all, "Accessibility permission is off"), "hyper: the missing permission has its card and its button")
+        check(button(all, "Try again") != nil, "hyper: Try again is a named button")
+        check(!says(all, "Karabiner-Elements is running"), "hyper: no Karabiner note when it is not running")
+        tab(until: { $0 == "Try again" }, w2, h2)
+        space(w2); settle(h2, 3)
+        check(recorded("hyper.retry") == 1, "hyper: Space on Try again runs it (recorded, nothing is applied)")
+
+        let (w3, h3, _, _) = fixture(.hyperOff, height: 1700)
+        defer { w3.contentView = nil; w3.close() }
+        all = nodes(h3)
+        check(switchIsOn(all, "Use a Hyper key") == false && says(all, "Off") && button(all, "Try again") == nil, "hyper (off): the switch is off, the status says Off and there is nothing to retry")
     }
 
     // MARK: Workspaces

@@ -113,6 +113,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GlobalHotKey.shared.onPress = { [weak self] in self?.toggleRing() }
         KeystrokeService.shared.apply(config.keystrokes)
         applyPresenting(config)
+        // The Hyper key: map the key, or (with it off) take away anything a crash left behind. Never in the Home demo, which touches no keyboard.
+        if !HomeDemo.active { HyperKeyController.shared.apply(config.hyperKey, launching: true) }
         // Wave devices (Elgato Wave XLR, Wave:3) ignore CoreAudio mute writes; their input mute goes to Wave Link's local API instead.
         AudioRuntime.controller = AudioController(hardware: RoutedAudioHardware(base: CoreAudioHardware(), waveLink: WaveLinkClient()), stash: UserDefaultsAudioStash(), settings: config.audio,
                                                   settingsChanged: { [weak self] in self?.config.audio = $0 })
@@ -263,6 +265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.engine.wheel(direction)
         }
         tap.handler = { [weak self] type, event in self?.engine.tapEvent(type: type, event: event) ?? false }
+        tap.onDisabled = { HyperKeyController.shared.tapWasDisabled() }
 
         logPermissions(accessibility: Permissions.accessibility, inputMonitoring: Permissions.inputMonitoring, screenRecording: Permissions.screenRecording)
         // The Home demo (PERCH_DEMO_HOME) shows made-up devices, so it opens nothing: no HID, no keyboards, no event tap.
@@ -624,6 +627,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AutomationV2.shutdown()
         AutomationService.shared.stop()
         MainActor.assumeIsolated { HealthService.shared.flush() }      // key counts, if any are being kept
+        HyperKeyController.shared.shutdown()      // let go of Command, Option, Control and Shift if Hyper is held, and give Caps Lock back
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
         KeepAwakeService.shared.shutdown()
@@ -1031,6 +1035,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             CursorRingService.shared.apply(cfg.ring)
             KeystrokeService.shared.apply(cfg.keystrokes)
             self?.applyPresenting(cfg)
+            if !HomeDemo.active { HyperKeyController.shared.apply(cfg.hyperKey) }
             self?.reapplyDivertsIfNeeded(cfg)
             self?.deviceSettingsMayHaveChanged(cfg)
             self?.scheduleSave()

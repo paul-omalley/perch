@@ -10,6 +10,8 @@ import Foundation
 final class EventTap {
     /// Return true to swallow the event.
     var handler: ((CGEventType, CGEvent) -> Bool)?
+    /// The system disabled the tap (too slow, or user input): a held key's release may never arrive, so whatever was holding something lets go.
+    var onDisabled: (() -> Void)?
 
     private var port: CFMachPort?
     private var source: CFRunLoopSource?
@@ -61,6 +63,7 @@ final class EventTap {
     }
 
     func stop() {
+        if source != nil { onDisabled?() }       // the tap is going away: anything it was holding down is let go
         if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
         if let port { CGEvent.tapEnable(tap: port, enable: false) }
         port = nil
@@ -104,6 +107,7 @@ final class EventTap {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             Log.info("event tap disabled by system (\(type == .tapDisabledByTimeout ? "timeout" : "user input")); re-enabling")
             if let port { CGEvent.tapEnable(tap: port, enable: true) }
+            onDisabled?()
             return Unmanaged.passUnretained(event)
         }
         if handler?(type, event) == true { return nil }

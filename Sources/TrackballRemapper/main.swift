@@ -224,6 +224,10 @@ if CommandLine.arguments.contains("--selftest-audio") {
     print(MainActor.assumeIsolated { SelfTest.audioReport() }, terminator: "")
     exit(0)
 }
+// --selftest-hyper    run the Hyper key's keyboard mapping against a pretend hidutil, then quit. Never runs the real tool or posts a key (testing).
+if CommandLine.arguments.contains("--selftest-hyper") {
+    exit(HyperKeySelfTest.run() ? 0 : 1)
+}
 // --wavelink-probe    connect to Wave Link, print what it reports and how Perch would route each CoreAudio input, then quit.
 //                     Read-only: it asks `getApplicationInfo` and `getInputDevices` and never sends a mute (testing).
 if CommandLine.arguments.contains("--wavelink-probe") {
@@ -462,6 +466,7 @@ MainActor.assumeIsolated {
         if name == "pointertools" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .pointerTools }
         if name == "desktop" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .desktop }
         if name == "mirror" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .mirror }
+        if name == "keyboard" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .keyboard }
         if name == "zoomdraw" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .zoomDraw }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }

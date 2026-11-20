@@ -43,6 +43,9 @@ enum PresentingPictures {
     /// The Audio page's rows and whether its controller is running (nil: the real ones).
     static var audioRows: [AudioPageRow]?
     static var audioAvailable: Bool?
+    /// The Keyboard page's Hyper key status and whether Karabiner-Elements is running (nil: the real ones).
+    static var hyperStatus: HyperKeyStatus?
+    static var karabiner: Bool?
     /// Windows the workspace sheets list (see `WorkspaceSheetTest.sampleWindows`).
     static var sampleWindows = false
     /// The Workspaces page opens with "Change the order" unfolded.
@@ -54,7 +57,7 @@ enum PresentingPictures {
     static func reset() {
         active = false; recorded = []
         screenRecording = nil; accessibility = nil; keepAwake = nil; openApps = nil; desktop = nil; mirror = nil; pins = nil; pinMessage = nil
-        workspace = nil; soundPacks = nil; audioRows = nil; audioAvailable = nil; sampleWindows = false; orderOpen = false; menus = [:]
+        workspace = nil; soundPacks = nil; audioRows = nil; audioAvailable = nil; hyperStatus = nil; karabiner = nil; sampleWindows = false; orderOpen = false; menus = [:]
     }
 
     /// Runs `real`, or only writes `name` down while pictures are being made.
