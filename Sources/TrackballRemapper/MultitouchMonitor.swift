@@ -104,15 +104,22 @@ final class MultitouchMonitor {
     /// main thread, so the momentum brake lands at once. Whatever is set here must be tiny: no blocking, no allocation, no posting.
     /// Nothing is called while it is nil.
     var onContact: ((_ fingers: Int, _ time: Double) -> Void)? {
-        get { contactSink.withLockUnchecked { $0 } }
-        set { contactSink.withLockUnchecked { $0 = newValue } }
+        get { contactSink.withLock { $0 }?.call }
+        set { let box = newValue.map(ContactCallback.init); contactSink.withLock { $0 = box } }
+    }
+
+    /// The contact callback in a box. Held in the lock as a bare closure, every read re-wrapped it in another reabstraction thunk
+    /// (the lock is generic), one more layer per pad frame, until the call overflowed the multitouch queue's stack and Perch crashed.
+    private final class ContactCallback: Sendable {
+        nonisolated(unsafe) let call: (_ fingers: Int, _ time: Double) -> Void
+        init(_ call: @escaping (_ fingers: Int, _ time: Double) -> Void) { self.call = call }
     }
 
     private(set) var padCount = 0
     var isRunning: Bool { running.withLock { $0 } }
 
     private let running = OSAllocatedUnfairLock(initialState: false)
-    private let contactSink = OSAllocatedUnfairLock<((_ fingers: Int, _ time: Double) -> Void)?>(uncheckedState: nil)
+    private let contactSink = OSAllocatedUnfairLock<ContactCallback?>(initialState: nil)
     private let queue = DispatchQueue(label: "perch.multitouch", qos: .userInteractive)
     private var started: [MultitouchAPI.Pad] = []
     private var list: CFArray?
@@ -206,7 +213,7 @@ final class MultitouchMonitor {
         var recogniser = recognisers[key] ?? TrackpadGestureRecognizer(settings: settings)
         let events = recogniser.process(frame)
         recognisers[key] = recogniser
-        if let sink = contactSink.withLockUnchecked({ $0 }) {
+        if let sink = contactSink.withLock({ $0 })?.call {
             var touching = 0
             for r in recognisers.values { touching += r.fingerCount }
             sink(touching, frame.time)
