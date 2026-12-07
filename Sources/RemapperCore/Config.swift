@@ -337,6 +337,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var workspaces: [Workspace]
     /// Zoom, Draw and the Break Timer (the ZoomIt-style presenting tool) and their settings.
     public var zoomTools: ZoomToolsSettings
+    /// The Teleprompter (a floating script reader) and its settings.
+    public var teleprompter: TeleprompterSettings
     /// What Home shows: the quick actions and their order.
     public var home: HomeSettings
 
@@ -360,10 +362,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 windowTools: WindowToolsSettings = WindowToolsSettings(),
                 workspaces: [Workspace] = [],
                 zoomTools: ZoomToolsSettings = ZoomToolsSettings(),
+                teleprompter: TeleprompterSettings = TeleprompterSettings(),
                 home: HomeSettings = HomeSettings()) {
         self.home = home
         self.pointerTools = pointerTools
-        self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools
+        self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools; self.teleprompter = teleprompter
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror; self.audio = audio; self.hyperKey = hyperKey
         self.ring = ring
@@ -402,6 +405,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
         workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []
         zoomTools = (try? c.decodeIfPresent(ZoomToolsSettings.self, forKey: .zoomTools)) ?? ZoomToolsSettings()
+        teleprompter = (try? c.decodeIfPresent(TeleprompterSettings.self, forKey: .teleprompter)) ?? TeleprompterSettings()
         home = (try? c.decodeIfPresent(HomeSettings.self, forKey: .home)) ?? HomeSettings()
     }
 

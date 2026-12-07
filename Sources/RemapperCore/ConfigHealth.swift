@@ -28,6 +28,7 @@ public enum ConfigHealth {
         check("pointerTools", config.pointerTools, config.pointerTools.clamped)
         check("windowTools", config.windowTools, config.windowTools.clamped)
         check("zoomTools", config.zoomTools, config.zoomTools.clamped)
+        check("teleprompter", config.teleprompter, config.teleprompter.clamped)
         return out
     }
 
