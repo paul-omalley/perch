@@ -185,6 +185,13 @@ public struct TeleprompterProgress: Equatable, Sendable {
         remaining = totalSeconds - elapsed
     }
 
+    /// Seconds to read `wordCount` words at `wpm`: the same as `ScriptStats.seconds`, from a word count the caller already has, so the
+    /// window can work out the time every frame without splitting the script again. Zero for no words or a pace that is not above zero.
+    public static func totalSeconds(wordCount: Int, wpm: Int) -> Double {
+        guard wordCount > 0, wpm > 0 else { return 0 }
+        return Double(wordCount) / Double(wpm) * 60
+    }
+
     /// "m:ss", or "h:mm:ss" from an hour, rounded to the second. Anything negative or not a number is "0:00".
     public static func clock(_ seconds: Double) -> String {
         guard seconds.isFinite, seconds > 0 else { return "0:00" }

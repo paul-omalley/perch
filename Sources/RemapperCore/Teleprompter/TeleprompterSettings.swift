@@ -99,7 +99,7 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
     public var excludeFromCapture: Bool
     /// A short count in before the script starts moving.
     public var countdown: Bool
-    /// Jump to the top when a script is loaded.
+    /// Snap the window to the top centre of its display, under the camera.
     public var snapToTop: Bool
     /// A clicker press steps a sentence at a time rather than a line.
     public var clickerStepsBySentence: Bool

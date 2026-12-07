@@ -74,7 +74,9 @@ final class ScriptTextView: NSView {
 
     override func setFrameSize(_ newSize: NSSize) {
         super.setFrameSize(newSize)
-        if textWidth != laidOutWidth { layout(width: textWidth) }
+        // Only a width change lays the text out again; any change redraws, because the read-along line (a third of the height) moves
+        // with the height and the layer would otherwise be stretched from its old contents.
+        if textWidth != laidOutWidth { layout(width: textWidth) } else { needsDisplay = true }
     }
 
     private var textWidth: CGFloat { max(bounds.width - 2 * CGFloat(style.sideMargin), 60).rounded() }

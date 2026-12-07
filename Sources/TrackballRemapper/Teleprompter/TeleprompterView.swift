@@ -41,7 +41,9 @@ final class TeleprompterView: NSView {
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
-    override var needsPanelToBecomeKey: Bool { true }
+    // A click never makes the panel key by itself: only a plain click on the script does (see mouseDown), never a drag or a resize,
+    // so moving the window during a slideshow leaves the clicker's keys with the presentation.
+    override var needsPanelToBecomeKey: Bool { false }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
     override init(frame: NSRect) {
@@ -184,14 +186,16 @@ final class TeleprompterView: NSView {
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
-        window?.makeFirstResponder(self)
         let p = convert(event.locationInWindow, from: nil)
         if grip.frame.contains(p), let window {
             resizing = (NSEvent.mouseLocation, window.frame)
             return
         }
+        let mouseBefore = NSEvent.mouseLocation, frameBefore = window?.frame
         window?.performDrag(with: event)
-        settled()
+        let mouseAfter = NSEvent.mouseLocation
+        let moved = window?.frame != frameBefore || hypot(mouseAfter.x - mouseBefore.x, mouseAfter.y - mouseBefore.y) > 3
+        if moved { settled() } else { (window as? TeleprompterPanel)?.takeKeys() }
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -236,7 +240,8 @@ final class TeleprompterView: NSView {
         case 126: move(lines: -1)                              // Up
         case 121: move(lines: page)                            // Page Down
         case 116: move(lines: -page)                           // Page Up
-        default: super.keyDown(with: event)
+        case 53: (window as? TeleprompterPanel)?.giveBackKeys() // Escape: the keys go back to the presentation
+        default: break                                         // anything else is ignored quietly (no beep)
         }
     }
 

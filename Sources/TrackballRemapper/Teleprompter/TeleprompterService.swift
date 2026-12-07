@@ -53,6 +53,7 @@ final class TeleprompterService {
             // The one place recents are pruned: once, as Perch starts.
             library.pruneRecents(now: Date())
         } else if old.mode != settings.mode {
+            countdownStart = nil      // a count in belongs to the old mode; it must not set the new one running
             run.setMode(settings.mode)
         }
         let keys = settings.keys
@@ -91,7 +92,8 @@ final class TeleprompterService {
         if script == nil, let recent = library.list().first { open(recent, showing: false) }
         let p = ensurePanel()
         if !p.isVisible {
-            p.present(on: TeleprompterScreens.pointerScreen() ?? NSScreen.screens[0])
+            guard let screen = TeleprompterScreens.pointerScreen() else { return }      // no display at all: nothing to show on
+            p.present(on: screen)
             p.rememberFrame()
         }
         refresh()
@@ -101,6 +103,7 @@ final class TeleprompterService {
     func hide() {
         stopMoving()
         savePosition()
+        panel?.giveBackKeys()
         panel?.orderOut(nil)
         refresh()
     }
@@ -125,6 +128,7 @@ final class TeleprompterService {
         refresh()
     }
 
+    /// Pause during the 3-2-1 count cancels it. `countedInSinceLoad` stays true, so the next Play starts at once without counting again.
     func pause() {
         stopMoving()
         savePosition()
@@ -161,6 +165,8 @@ final class TeleprompterService {
         guard new != .voice else { flash?("Voice mode is not available yet"); return }
         var s = settings
         s.mode = new
+        // A count in belongs to the old mode: without this, a Pace count would finish and set Manual "running".
+        countdownStart = nil
         run.setMode(new)
         commit(s)
     }
@@ -273,7 +279,7 @@ final class TeleprompterService {
         let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace))
         driver.setRunning(moving)
         guard let panel else { return }
-        let total = ScriptStats.seconds(blocks: blocks, wpm: settings.wpm)
+        let total = TeleprompterProgress.totalSeconds(wordCount: wordCount, wpm: settings.wpm)      // cached count: runs every frame
         var d = TeleprompterDisplay()
         d.position = run.position
         d.isRunning = isRunning

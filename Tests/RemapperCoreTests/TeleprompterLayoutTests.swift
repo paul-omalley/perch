@@ -168,6 +168,16 @@ import Foundation
         #expect(TeleprompterProgress.clock(.nan) == "0:00")
     }
 
+    @Test func totalSecondsFromTheCachedWordCountMatchesScriptStats() {
+        let blocks: [ScriptBlock] = [.heading(level: 1, text: "Intro"), .spoken(text: "one two  three"), .direction(text: "pause"), .spoken(text: "four five")]
+        for wpm in [-5, 0, 60, 150, 300] {
+            #expect(TeleprompterProgress.totalSeconds(wordCount: ScriptStats.wordCount(blocks), wpm: wpm) == ScriptStats.seconds(blocks: blocks, wpm: wpm))
+        }
+        #expect(TeleprompterProgress.totalSeconds(wordCount: 150, wpm: 150) == 60)
+        #expect(TeleprompterProgress.totalSeconds(wordCount: 0, wpm: 150) == 0)
+        #expect(TeleprompterProgress.totalSeconds(wordCount: -3, wpm: 150) == 0)
+    }
+
     @Test func positionSavesAreSpacedOut() {
         var saver = PositionSaveDebounce(saved: 0, at: 0)
         #expect(saver.shouldSave(position: 0, now: 100) == false)          // nothing moved

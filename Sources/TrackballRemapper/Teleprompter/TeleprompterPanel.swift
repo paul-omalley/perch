@@ -60,7 +60,7 @@ final class TeleprompterPanel: NSPanel {
             let target = snapToTop ? TeleprompterPlacement.topCentre(size: frame.size, visible: visible) : TeleprompterPlacement.clamp(frame, into: visible)
             if target != frame { setFrame(target, display: true) }
         } else {
-            let screen = TeleprompterScreens.pointerScreen() ?? screens[0]
+            guard let screen = TeleprompterScreens.pointerScreen() else { return }
             setFrame(TeleprompterPlacement.restore(saved: TeleprompterFrames.saved(for: screen), visible: screen.visibleFrame, snapToTop: snapToTop), display: true)
         }
     }
@@ -81,6 +81,22 @@ final class TeleprompterPanel: NSPanel {
     private func currentScreen() -> NSScreen? {
         let screens = NSScreen.screens
         return TeleprompterPlacement.bestDisplay(for: frame, among: screens.map(\.visibleFrame)).map { screens[$0] }
+    }
+
+    /// Takes the keys, after a plain click on the script. Perch is never activated: a non-activating panel can be key on its own.
+    func takeKeys() {
+        makeKey()
+        makeFirstResponder(scriptView)
+    }
+
+    /// Gives the keys back to the app in front (the presentation), on Escape and on hide. Perch is never activated; the front app already is
+    /// the active one, so asking it to activate again hands its key window the keyboard back.
+    func giveBackKeys() {
+        guard isKeyWindow else { return }
+        resignKey()
+        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
+            front.activate()
+        }
     }
 
     /// Shows a menu from the panel. The panel sits above the menu level, so it steps down to the floating level while the menu is open.
