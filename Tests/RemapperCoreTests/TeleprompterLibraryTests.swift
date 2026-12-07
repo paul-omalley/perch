@@ -164,13 +164,22 @@ import Foundation
         #expect(text.contains("2027-01-15T08:00:00.000Z"))
 
         let id = UUID().uuidString
-        let odd = #"{"id":"\#(id)","position":"far","pinned":"yes","useRaw":3,"sourceModified":"yesterday","sourcePath":7}"#
+        let odd = #"{"id":"\#(id)","position":"far","useRaw":3,"sourceModified":"yesterday"}"#
         let loaded = try JSONDecoder().decode(StoredScript.self, from: Data(odd.utf8))
         #expect(loaded.position == 0)
-        #expect(loaded.pinned == false)
+        #expect(loaded.pinned == false)   // a missing key is still unpinned and unsourced
         #expect(loaded.useRaw == false)
         #expect(loaded.sourceModified == nil)
         #expect(loaded.sourcePath == nil)
+
+        // A pinned or sourcePath key that is present but unreadable is treated as protected (pinned), never as unpinned.
+        for bad in [#""pinned":"yes""#, #""pinned":{"v":2}"#, #""sourcePath":7"#, #""sourcePath":{"p":"/x"}"#] {
+            let protected = try JSONDecoder().decode(StoredScript.self, from: Data(#"{"id":"\#(id)",\#(bad)}"#.utf8))
+            #expect(protected.pinned, "\(bad) should decode as protected")
+        }
+        // null counts as missing.
+        let nulls = try JSONDecoder().decode(StoredScript.self, from: Data(#"{"id":"\#(id)","pinned":null,"sourcePath":null}"#.utf8))
+        #expect(!nulls.pinned && nulls.sourcePath == nil)
 
         let negative = try JSONDecoder().decode(StoredScript.self, from: Data(#"{"id":"\#(id)","position":-4}"#.utf8))
         #expect(negative.position == 0)
@@ -198,6 +207,35 @@ import Foundation
         }
     }
 
+    @Test func pruneNeverDeletesAFileWhosePinnedOrSourceKeyWasUnreadable() throws {
+        try withLibrary { library, dir in
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let wrongTyped = [#""pinned":{"v":2}"#, #""pinned":"yes""#, #""sourcePath":7"#, #""sourcePath":["/x"]"#]
+            var ids: [String] = []
+            for field in wrongTyped {
+                let id = UUID().uuidString
+                ids.append(id)
+                let json = #"{"id":"\#(id)","raw":"keep me",\#(field),"lastOpened":"2026-01-01T00:00:00Z"}"#
+                try Data(json.utf8).write(to: dir.appendingPathComponent("\(id).json"))
+            }
+            // A genuinely old, unpinned, unsourced file (missing keys) is still pruned.
+            let plain = UUID().uuidString
+            try Data(#"{"id":"\#(plain)","lastOpened":"2026-01-01T00:00:00Z"}"#.utf8).write(to: dir.appendingPathComponent("\(plain).json"))
+
+            library.pruneRecents(now: now)
+            for id in ids { #expect(FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(id).json").path)) }
+            #expect(!FileManager.default.fileExists(atPath: dir.appendingPathComponent("\(plain).json").path))
+
+            // Loading and saving such a script keeps it protected.
+            var reloaded = try #require(library.load(id: ids[0]))
+            reloaded.title = "Renamed"
+            try library.save(reloaded)
+            library.pruneRecents(now: now + 400 * 86_400)
+            #expect(library.load(id: ids[0])?.pinned == true)
+        }
+    }
+
     // MARK: Source link
 
     @Test func needsReloadOnlyWhenFileIsNewer() {
@@ -206,7 +244,9 @@ import Foundation
         #expect(ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(1)))
         #expect(!ScriptLibrary.needsReload(sourced, fileModified: saved))
         #expect(!ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(0.0004)))   // below the stored precision
-        #expect(!ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(-60)))
+        #expect(ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(-60)))   // restored from backup: older mtime
+        #expect(ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(-0.01)))
+        #expect(!ScriptLibrary.needsReload(sourced, fileModified: saved.addingTimeInterval(-0.0004)))
         #expect(!ScriptLibrary.needsReload(sourced, fileModified: nil))   // file is gone: keep the stored copy
 
         let pasted = script(sourcePath: nil, sourceModified: saved)

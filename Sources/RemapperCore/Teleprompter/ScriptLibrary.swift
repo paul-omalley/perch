@@ -50,11 +50,17 @@ public struct StoredScript: Codable, Equatable, Sendable {
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         raw = try c.decodeIfPresent(String.self, forKey: .raw) ?? ""
         sourcePath = (try? c.decodeIfPresent(String.self, forKey: .sourcePath)) ?? nil
+        var protectedByDoubt = Self.isUnreadable(c, .sourcePath, as: String.self)
         sourceModified = Self.date(c, .sourceModified)
         useRaw = (try? c.decodeIfPresent(Bool.self, forKey: .useRaw)) ?? false
         let decodedPosition = (try? c.decodeIfPresent(Double.self, forKey: .position)) ?? 0
         position = decodedPosition.isFinite && decodedPosition > 0 ? decodedPosition : 0
-        pinned = (try? c.decodeIfPresent(Bool.self, forKey: .pinned)) ?? false
+        protectedByDoubt = protectedByDoubt || Self.isUnreadable(c, .pinned, as: Bool.self)
+        // A `pinned` or `sourcePath` key that is present but unreadable (a type a newer build changed, say) means we
+        // cannot tell whether the script is protected from pruning. Doubt resolves to pinned, so `pruneRecents` keeps it
+        // and a later save writes `pinned: true` instead of silently dropping the protection. A missing or null key is
+        // still unpinned and unsourced.
+        pinned = ((try? c.decodeIfPresent(Bool.self, forKey: .pinned)) ?? false) || protectedByDoubt
         // No usable date means "just now", so a script is never pruned as ancient because a key was missing.
         lastOpened = Self.date(c, .lastOpened) ?? Date()
     }
@@ -70,6 +76,11 @@ public struct StoredScript: Codable, Equatable, Sendable {
         try c.encode(position, forKey: .position)
         try c.encode(pinned, forKey: .pinned)
         try c.encode(Self.iso(lastOpened), forKey: .lastOpened)
+    }
+
+    private static func isUnreadable<T: Decodable>(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys, as type: T.Type) -> Bool {
+        guard c.contains(key), (try? c.decodeNil(forKey: key)) == false else { return false }
+        return (try? c.decode(type, forKey: key)) == nil
     }
 
     // Dates are ISO 8601 strings (fractional seconds on write, so a round trip is exact to the millisecond; either form
@@ -146,14 +157,16 @@ public final class ScriptLibrary: Sendable {
         }
     }
 
-    /// True when the script came from a file, that file still exists (`fileModified` is not nil) and it changed since
-    /// the stored copy was read (by more than the millisecond precision kept on disk). With no recorded modification time the file counts as changed.
+    /// True when the script came from a file, that file still exists (`fileModified` is not nil) and its modification
+    /// time differs from the stored one by more than the millisecond precision kept on disk, in either direction (a file
+    /// restored from backup, `git checkout` or `cp -p` can have an older time). With no recorded modification time the
+    /// file counts as changed.
     public static func needsReload(_ s: StoredScript, fileModified: Date?) -> Bool {
         guard s.sourcePath != nil, let fileModified else { return false }
         guard let sourceModified = s.sourceModified else { return true }
         // Stored dates keep milliseconds, a file's modification time keeps more, so a difference under a millisecond is
         // just the rounding on the way to disk and must not cause a reload every time the script is opened.
-        return fileModified.timeIntervalSince(sourceModified) > 0.001
+        return abs(fileModified.timeIntervalSince(sourceModified)) > 0.001
     }
 
     // MARK: Files
