@@ -103,3 +103,19 @@ Settings round trip with missing and odd keys and clamping; cleaner (front matte
 
 ## Left to the builder
 Default WhisperKit model and the model list (benchmark tiny, base and small English models for accuracy against lag on this Mac; start from an English-only base or small model), exact aligner thresholds, scroll feel constants, how session-deck stores notes, the allow-list of callout titles, and file layout inside the module.
+
+## Spike 1 result
+Run on 2026-12-08, macOS 27.2.1 (build 26B131), with `swift tools/capture-spike/main.swift`. The script shows a 600 by 400 bright magenta borderless panel (`level = .screenSaver`) on the main display for about a second, captures the display with ScreenCaptureKit (`SCScreenshotManager.captureImage` with an `SCContentFilter(display:excludingWindows:[])`) and with `/usr/sbin/screencapture -x`, and counts magenta pixels. About 373 of the counted pixels are magenta already on the desktop, so the baseline is 373 and a visible panel adds 240,000.
+
+| Run | ScreenCaptureKit (in the script's own process) | `screencapture -x` (separate process) |
+|:--|:--|:--|
+| Control, `sharingType = .readOnly` | 240,373 | 240,373 |
+| Test, `sharingType = .none` | 373 | 373 |
+
+Verdict: works for both of these capture paths on this Mac. `sharingType = .none` removed the panel from both captures completely, and the control proved the panel was on screen and capturable.
+
+Limits of this result:
+- The ScreenCaptureKit capture ran in the same process that owns the panel, so it does not prove that another app's ScreenCaptureKit stream (Zoom, Meet, Teams, QuickTime) honours `.none`. `screencapture` is a separate process, which is a better sign, but it is still not a conferencing app.
+- Real-share check: NOT yet done. Paul could not test it at the time, so it stays a hand check for later: share the display in Zoom, show the panel with `.none`, and confirm the shared view omits it. Until then the page wording (Task 9) should not promise exclusion from other apps' shares, and "Test capture" ships either way (Task 8).
+- Perch's magnifier (`Sources/TrackballRemapper/Overlay/LiveCapture.swift`) excludes Perch's own windows from Perch's own ScreenCaptureKit stream with `SCContentFilter(display:excludingWindows:)`. That is a different mechanism from hiding a window from other apps' captures, so it does not carry over.
+- Gotcha for the real window: `NSScreen.main` is the screen with keyboard focus, not the display that capture tools default to. Match on `CGMainDisplayID()` when picking the display to test.
