@@ -109,17 +109,14 @@ final class TeleprompterControls: NSVisualEffectView {
 
     @objc private func showModes() {
         let menu = NSMenu()
-        for m in [TeleprompterMode.manual, .pace] {
+        // Voice is always offered; without a downloaded speech model the service says so instead of switching.
+        for m in [TeleprompterMode.manual, .pace, .voice] {
             let item = NSMenuItem(title: Self.title(m), action: #selector(pickMode(_:)), keyEquivalent: "")
             item.target = self
             item.representedObject = m.rawValue
             item.state = m == mode ? .on : .off
             menu.addItem(item)
         }
-        // Voice mode arrives with the speech model; until then it is listed but cannot be chosen.
-        let voice = NSMenuItem(title: "Voice (not available yet)", action: nil, keyEquivalent: "")
-        voice.isEnabled = false
-        menu.addItem(voice)
         pop(menu, from: modeButton)
     }
 

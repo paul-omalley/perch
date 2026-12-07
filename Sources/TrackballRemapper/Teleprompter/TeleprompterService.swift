@@ -1,10 +1,15 @@
 import AppKit
+import AVFoundation
 import QuartzCore
 import RemapperCore
 
 /// The teleprompter: the hot keys, the menu, automation and button entry points, the one floating window, and the run state behind it
-/// (`TeleprompterRun`: the mode and whether it is running, and the reading position as a spoken-word index). Manual and Pace work now;
-/// Voice arrives with the speech model. Nothing runs while the window is hidden, and the window never takes the focus from the app in front.
+/// (`TeleprompterRun`: the mode and whether it is running, and the reading position as a spoken-word index). Nothing runs while the window
+/// is hidden, and the window never takes the focus from the app in front.
+/// Voice mode: a `SpeechFollower` (WhisperKit) listens while Voice mode is running and the window shows; its rolling hypothesis goes through
+/// `VoiceFollowCore` (cleaning, the aligner) and the window glides to the matched place (`VoiceEase`). The microphone is asked for only
+/// when Voice mode first starts; Pause, leaving Voice mode, hiding and quitting close it. Every manual move re-anchors the aligner and
+/// clears the pending hypothesis. A failure pauses with a message and leaves the microphone closed.
 /// The position is saved per script in the library while it moves (at most every few seconds) and whenever it pauses, hides or changes script.
 final class TeleprompterService {
     static let shared = TeleprompterService()
@@ -33,6 +38,25 @@ final class TeleprompterService {
     private var applied = false
     private var reloads = ReloadTracker()
     private var observers: [NSObjectProtocol] = []
+
+    // Voice mode
+    /// The downloaded speech models.
+    let models = WhisperModelStore.shared
+    /// Makes the follower for an installed model (id and folder). Replaceable so the wiring can be driven without a microphone.
+    var makeFollower: (String, URL) -> SpeechFollower = { id, folder in
+        WhisperKitFollower(modelID: id, modelFolder: folder, tokenizerBase: WhisperModelStore.shared.tokenizerBase)
+    }
+    /// What Voice mode is doing, for the page's status line and its "Download a speech model first" prompt.
+    private(set) var voiceStatus: SpeechFollowerStatus = .idle
+    /// Called on the main thread whenever `voiceStatus` changes. Set by the page.
+    var onVoiceStatus: ((SpeechFollowerStatus) -> Void)?
+    private var spokenWords: [String] = []
+    private var voice = VoiceFollowCore(scriptWords: [], position: 0)
+    private var follower: SpeechFollower?
+    private var followerKey: String?           // model id and microphone the follower was made for
+    private var voiceSession = 0               // bumped whenever the follower is stopped, so a late start failure is ignored
+    private var voiceTarget: Double?           // where the window is gliding to after a match
+    private var microphoneRequestPending = false
 
     /// The scripts, one file each in Application Support (not synced: they can be large).
     let library = ScriptLibrary(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -79,6 +103,8 @@ final class TeleprompterService {
         bind(GlobalHotKey.teleprompterVoice, "voice") { [weak self] in self?.toggleVoice() }
         bind(GlobalHotKey.teleprompterClickThrough, "clickThrough") { [weak self] in self?.toggleClickThrough() }
         if old.cleaner != settings.cleaner, script != nil { rebuildBlocks() }
+        // A different model or microphone: let go of the old follower; if Voice is running, the refresh below starts the new one.
+        if old.voiceModel != settings.voiceModel || old.microphoneID != settings.microphoneID { releaseFollower() }
         applyToWindow()
         refresh()
     }
@@ -87,6 +113,7 @@ final class TeleprompterService {
     func shutdown() {
         reloads.invalidate()
         stopMoving()
+        releaseFollower()
         savePosition()
         driver.invalidate()
         for o in observers { NotificationCenter.default.removeObserver(o) }
@@ -123,9 +150,17 @@ final class TeleprompterService {
     /// changes the badge and what the clicker means. With nothing to read it does nothing.
     func play() {
         guard wordCount > 0 else { flash?("Nothing to read"); return }
-        if run.mode == .voice { flash?("Voice mode is not available yet"); return }
         if !isShowing { show() }
         guard !isRunning else { return }
+        if run.mode == .voice {
+            // Something other than the voice moved the place since it last listened: follow from here.
+            if abs(Int(run.position) - voice.position) > VoiceEase.lookAheadWords { _ = voice.moved(to: Int(run.position)) }
+            guard prepareVoice() else { return }
+            countedInSinceLoad = true
+            run.play()
+            refresh()
+            return
+        }
         if run.mode == .pace, run.position >= Double(wordCount) { run.seek(to: 0, wordCount: wordCount) }     // at the end: from the top
         if run.mode == .pace, settings.countdown, !countedInSinceLoad {
             countedInSinceLoad = true
@@ -171,17 +206,23 @@ final class TeleprompterService {
     }
 
     func setMode(_ new: TeleprompterMode) {
-        guard new != .voice else { flash?("Voice mode is not available yet"); return }
+        let enteringVoice = new == .voice && run.mode != .voice
+        // With no speech model, Voice mode is not entered: the page shows the prompt, and nothing is ever downloaded unasked.
+        if enteringVoice, let problem = voiceUnavailable() { reportVoice(problem); return }
+        let wasRunning = isRunning
         var s = settings
         s.mode = new
         // A count in belongs to the old mode: without this, a Pace count would finish and set Manual "running". Asking for the
         // mode already in use changes nothing, so the count carries on.
         if new != run.mode { countdownStart = nil }
+        // Running into Voice goes through Play, which checks the model and the microphone before anything listens.
+        if enteringVoice { stopMoving() }
         run.setMode(new)
         commit(s)
+        if enteringVoice, wasRunning { play() }
     }
 
-    func toggleVoice() { flash?("Voice mode is not available yet") }
+    func toggleVoice() { setMode(run.mode == .voice ? run.modeBeforeVoice : .voice) }
 
     func toggleClickThrough() {
         var s = settings
@@ -228,6 +269,7 @@ final class TeleprompterService {
         // loadScript only clamps at 0; seek clamps to the end too.
         run.loadScript(position: s.position)
         run.seek(to: s.position, wordCount: wordCount)
+        voiceMoved()
         persist(position: run.position)
         if showing { show() } else { refresh() }
         // The stored copy is on screen now; the file is read again in the background and swapped in when it is ready.
@@ -259,18 +301,26 @@ final class TeleprompterService {
             script = s
             rebuildBlocks()
             run.seek(to: carried, wordCount: wordCount)
+            voiceMoved()
             persist(position: run.position)
             refresh()
         }
     }
 
     private func rebuildBlocks() {
-        guard let s = script else { blocks = []; wordCount = 0; sentenceStops = []; sections = []; panel?.scriptView.setScript([], sections: []); return }
-        blocks = TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks
-        wordCount = ScriptStats.wordCount(blocks)
+        if let s = script {
+            blocks = TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks
+        } else {
+            blocks = []
+        }
+        // The aligner takes the raw spoken words, so its indices are the run's positions (wordCount is the same count).
+        spokenWords = ScriptStats.spokenWords(blocks)
+        wordCount = spokenWords.count
         sentenceStops = ScriptNavigation.sentenceStarts(blocks)
         sections = ScriptNavigation.sections(blocks)
         run.seek(to: run.position, wordCount: wordCount)
+        voiceTarget = nil
+        applyVoice(voice.load(scriptWords: spokenWords, position: Int(run.position)))
         panel?.scriptView.setScript(blocks, sections: sections)
     }
 
@@ -285,12 +335,14 @@ final class TeleprompterService {
 
     private func seek(_ target: Double) {
         run.seek(to: target, wordCount: wordCount)
+        voiceMoved()
         refresh()
     }
 
     private func nudge(_ words: Double) {
         guard words.isFinite, words != 0 else { return }
         run.nudge(by: words, wordCount: wordCount)
+        voiceMoved()
         refresh()
     }
 
@@ -307,12 +359,22 @@ final class TeleprompterService {
         let wasRunning = run.isRunning
         run.advance(dt: dt, wpm: settings.wpm, wordCount: wordCount)
         if wasRunning, !run.isRunning { savePosition() }          // reached the end
+        if let target = voiceTarget {
+            if run.mode == .voice, run.isRunning, target > run.position {
+                run.seek(to: VoiceEase.step(from: run.position, to: target, dt: dt), wordCount: wordCount)
+                if run.position >= target { voiceTarget = nil }
+            } else {
+                voiceTarget = nil
+            }
+        }
         refresh()
     }
 
     /// Pushes the state to the window, starts or stops the frame clock, and saves the position now and then while it moves.
     private func refresh() {
-        let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace))
+        syncVoice()
+        let gliding = voiceTarget != nil && run.isRunning && run.mode == .voice
+        let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace) || gliding)
         driver.setRunning(moving)
         guard let panel else { return }
         let total = TeleprompterProgress.totalSeconds(wordCount: wordCount, wpm: settings.wpm)      // cached count: runs every frame
@@ -326,6 +388,162 @@ final class TeleprompterService {
         d.hasWords = wordCount > 0
         panel.scriptView.update(d)
         if saver.shouldSave(position: run.position, now: CACurrentMediaTime()) { persist(position: run.position, markSaved: false) }
+    }
+
+    // MARK: Voice
+
+    /// Why Voice mode cannot run on this Mac or with these models, or nil when it can.
+    private func voiceUnavailable() -> String? {
+        #if arch(x86_64)
+        return SpeechFollowerError.needsAppleSilicon.message
+        #else
+        return WhisperModelCatalog.modelToRun(setting: settings.voiceModel, installed: models.installed) == nil
+            ? VoiceFollowCore.needsModelMessage : nil
+        #endif
+    }
+
+    /// Makes sure a follower for the chosen model exists and the microphone may be used. Returns false (with a message, or a
+    /// permission request under way that plays once allowed) when Voice mode cannot listen yet. The microphone is asked for here
+    /// only: when Voice mode first starts, never at launch or in Manual or Pace.
+    private func prepareVoice() -> Bool {
+        if let problem = voiceUnavailable(), problem != VoiceFollowCore.needsModelMessage { reportVoice(problem); return false }
+        let model = WhisperModelCatalog.modelToRun(setting: settings.voiceModel, installed: models.installed)
+        switch VoiceFollowCore.startStep(modelToRun: model, microphone: Self.microphoneAccess()) {
+        case .fail(let message):
+            reportVoice(message)
+            return false
+        case .requestMicrophone:
+            guard !microphoneRequestPending else { return false }
+            microphoneRequestPending = true
+            setVoiceStatus(.preparing("Waiting for permission to use the microphone"))
+            AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    self.microphoneRequestPending = false
+                    if granted {
+                        self.setVoiceStatus(.idle)
+                        if self.run.mode == .voice, self.isShowing, !self.isRunning { self.play() }
+                    } else {
+                        self.reportVoice(VoiceFollowCore.microphoneDeniedMessage)
+                    }
+                }
+            }
+            return false
+        case .start(let id):
+            let key = id + "\n" + settings.microphoneID
+            if follower == nil || followerKey != key {
+                releaseFollower()
+                guard let folder = models.path(for: id) else { reportVoice(VoiceFollowCore.needsModelMessage); return false }
+                let f = makeFollower(id, folder)
+                f.onTranscript = { [weak self] text in self?.heard(text) }
+                f.onStatus = { [weak self] status in self?.followerStatus(status) }
+                follower = f
+                followerKey = key
+            }
+            return true
+        }
+    }
+
+    private static func microphoneAccess() -> VoiceFollowCore.MicrophoneAccess {
+        switch AVCaptureDevice.authorizationStatus(for: .audio) {
+        case .authorized: return .authorised
+        case .notDetermined: return .notDetermined
+        default: return .denied
+        }
+    }
+
+    /// Brings the microphone in line with the mode, the run state and the window. Runs on every refresh, so it must stay cheap.
+    private func syncVoice() {
+        func conditions() -> VoiceFollowCore.Conditions {
+            VoiceFollowCore.Conditions(mode: run.mode, isRunning: run.isRunning, isShowing: isShowing, hasWords: wordCount > 0)
+        }
+        // Running in Voice with no follower (the mode came from the settings, or the model or microphone changed): set one up,
+        // or pause when that is not possible yet.
+        if VoiceFollowCore.shouldListen(conditions()), !voice.isListening, follower == nil, !prepareVoice() { stopMoving() }
+        applyVoice(voice.update(conditions()))
+        // Out of Voice mode or hidden: let the model go (it holds a few hundred megabytes); Pause keeps it for a quick resume.
+        if follower != nil, run.mode != .voice || !isShowing { releaseFollower() }
+    }
+
+    private func applyVoice(_ command: VoiceFollowCore.Command?) {
+        guard let command else { return }
+        switch command {
+        case .start:
+            guard let follower else { voice.failed(); return }
+            voiceSession += 1
+            let session = voiceSession
+            let microphone = settings.microphoneID
+            voiceTarget = nil
+            Task { @MainActor [weak self] in
+                do { try await follower.start(microphoneID: microphone) } catch { self?.voiceStartFailed(error, session: session) }
+            }
+        case .stop:
+            voiceSession += 1
+            voiceTarget = nil
+            follower?.stop()
+        case .clear:
+            follower?.clearHypothesis()
+        }
+    }
+
+    /// Stops listening and lets the follower go.
+    private func releaseFollower() {
+        applyVoice(voice.stopAll())
+        voiceSession += 1
+        follower?.stop()
+        follower = nil
+        followerKey = nil
+    }
+
+    /// Paul moved the place by hand: the aligner follows him there, and the hypothesis so far is thrown away while listening.
+    private func voiceMoved() {
+        voiceTarget = nil
+        applyVoice(voice.moved(to: Int(run.position)))
+    }
+
+    /// The latest hypothesis (main thread). Text and transcripts are never logged.
+    private func heard(_ text: String) {
+        guard run.mode == .voice, run.isRunning, let matched = voice.hear(text) else { return }
+        let target = VoiceEase.target(matched: matched, wordCount: wordCount)
+        guard target > run.position else { return }
+        voiceTarget = target
+        refresh()
+    }
+
+    private func followerStatus(_ status: SpeechFollowerStatus) {
+        if case .failed(let message) = status {
+            if voice.isListening { voiceFailed(message) } else { setVoiceStatus(status) }
+            return
+        }
+        setVoiceStatus(status)
+    }
+
+    private func voiceStartFailed(_ error: Error, session: Int) {
+        guard session == voiceSession, (error as? SpeechFollowerError) != .cancelled else { return }   // stopped meanwhile
+        voiceFailed((error as? LocalizedError)?.errorDescription ?? "Voice mode could not start")
+    }
+
+    /// Something went wrong while listening or starting: close the microphone, pause, and say what happened. Manual and Pace keep working.
+    private func voiceFailed(_ message: String) {
+        voice.failed()
+        voiceSession += 1
+        voiceTarget = nil
+        follower?.stop()
+        stopMoving()
+        savePosition()
+        reportVoice(message)
+        refresh()
+    }
+
+    private func reportVoice(_ message: String) {
+        setVoiceStatus(.failed(message))
+        flash?(message)
+    }
+
+    private func setVoiceStatus(_ status: SpeechFollowerStatus) {
+        guard status != voiceStatus else { return }
+        voiceStatus = status
+        onVoiceStatus?(status)
     }
 
     // MARK: Saving
