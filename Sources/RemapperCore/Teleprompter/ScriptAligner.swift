@@ -41,6 +41,8 @@ public struct ScriptAligner {
     static let longJumpMinRun = 4
     /// Heard words remembered at `reanchor`; anything up to them in later transcripts is treated as already heard.
     static let fenceLength = 4
+    /// Last fenced words that may be revised by the recogniser and still be recognised as the fence (two left to match).
+    static let fenceRevisable = 2
 
     // MARK: State
 
@@ -48,15 +50,19 @@ public struct ScriptAligner {
     public private(set) var position: Int
 
     private let count: Int
-    private let tokenIds: [Int]               // per script word, -1 when it normalises to nothing
+    private let spanEnd: [Int]                // per script word, the last word its token covers (a number said in words)
+    private let isContent: [Bool]             // per script word, false for function words ("and", "the", "one") and empties
     private let ids: [String: Int]            // token to id, for script tokens and adjacent script pairs joined
     private let postings: [[Int]]             // id to sorted script indices holding that token
     private let joinedPostings: [[Int]]       // id to sorted script indices k where tokens k and k+1 joined give it
     private var lastHeard: [String] = []      // normalised words of the last transcript tail
     private var fence: [String]?              // set by reanchor: words heard before it
 
+    /// True while words heard before the last `reanchor` are still being set aside (for tests).
+    var isFenced: Bool { fence != nil }
+
     public init(scriptWords: [String], startIndex: Int = 0) {
-        let tokens = Self.tokenise(scriptWords)
+        let (tokens, spanEnd) = Self.tokeniseWithSpans(scriptWords)
         var ids: [String: Int] = [:]
         var postings: [[Int]] = []
         var joined: [[Int]] = []
@@ -68,19 +74,18 @@ public struct ScriptAligner {
             joined.append([])
             return id
         }
-        var tokenIds = [Int](repeating: -1, count: tokens.count)
         for (k, token) in tokens.enumerated() where !token.isEmpty {
-            let id = intern(token)
-            tokenIds[k] = id
-            postings[id].append(k)
+            postings[intern(token)].append(k)
         }
-        if tokens.count > 1 {
-            for k in 0..<(tokens.count - 1) where !tokens[k].isEmpty && !tokens[k + 1].isEmpty {
-                joined[intern(tokens[k] + tokens[k + 1])].append(k)
+        for k in tokens.indices where !tokens[k].isEmpty {
+            let next = spanEnd[k] + 1
+            if next < tokens.count, !tokens[next].isEmpty {
+                joined[intern(tokens[k] + tokens[next])].append(k)
             }
         }
         self.count = tokens.count
-        self.tokenIds = tokenIds
+        self.spanEnd = spanEnd
+        self.isContent = tokens.map { !$0.isEmpty && !Self.functionWords.contains($0) }
         self.ids = ids
         self.postings = postings
         self.joinedPostings = joined
@@ -93,6 +98,9 @@ public struct ScriptAligner {
     /// (silence, unmatched speech, not enough evidence, or text already followed).
     public mutating func hear(_ transcript: String) -> Int? {
         let heard = Self.transcriptTail(transcript, words: Self.tailWords + Self.fenceLength)
+        // Silence, fillers only or a tag such as [BLANK_AUDIO]: nothing to follow, and the fence and the last words
+        // heard are kept (Pause stops the mic, so these arrive around every nudge).
+        guard !heard.isEmpty else { return nil }
         defer { lastHeard = heard }
         guard count > 0 else { return nil }
         var fresh = heard[...]
@@ -130,6 +138,7 @@ public struct ScriptAligner {
         var k0, k1: Int   // script word span (k1 = k0 + 1 when one heard word covers two script words)
         var score = 1     // matches in the best chain ending here
         var run = 1       // consecutive matches ending here
+        var ahead = 0     // content-word matches at or after `position` in the best chain ending here
     }
 
     private func bestMove(_ tail: [String]) -> Int? {
@@ -139,18 +148,25 @@ public struct ScriptAligner {
         guard lo < hi else { return nil }
 
         var matches: [Match] = []
+        func add(_ j0: Int, _ j1: Int, _ k0: Int, _ k1: Int, content: Bool) {
+            guard k1 < hi else { return }
+            var match = Match(j0: j0, j1: j1, k0: k0, k1: k1)
+            match.ahead = content && k0 >= position ? 1 : 0
+            matches.append(match)
+        }
         for j in 0..<m {
             if let id = ids[tail[j]] {
                 for k in Self.indices(postings[id], from: lo, below: hi) {
-                    matches.append(Match(j0: j, j1: j, k0: k, k1: k))
+                    add(j, j, k, spanEnd[k], content: isContent[k])
                 }
-                for k in Self.indices(joinedPostings[id], from: lo, below: hi - 1) {
-                    matches.append(Match(j0: j, j1: j, k0: k, k1: k + 1))
+                for k in Self.indices(joinedPostings[id], from: lo, below: hi) {
+                    let next = spanEnd[k] + 1
+                    add(j, j, k, spanEnd[next], content: isContent[k] || isContent[next])
                 }
             }
             if j + 1 < m, let id = ids[tail[j] + tail[j + 1]] {
                 for k in Self.indices(postings[id], from: lo, below: hi) {
-                    matches.append(Match(j0: j, j1: j + 1, k0: k, k1: k))
+                    add(j, j + 1, k, spanEnd[k], content: isContent[k])
                 }
             }
         }
@@ -165,7 +181,12 @@ public struct ScriptAligner {
                 let dj = cur.j0 - prev.j1
                 let dk = cur.k0 - prev.k1
                 if dj >= 1, dj <= Self.maxTranscriptGap, dk >= 1, dk <= Self.maxScriptGap {
-                    matches[p].score = max(matches[p].score, prev.score + 1)
+                    let score = prev.score + 1
+                    let ahead = prev.ahead + cur.ahead
+                    if score > matches[p].score || (score == matches[p].score && ahead > matches[p].ahead) {
+                        matches[p].score = score
+                        matches[p].ahead = ahead
+                    }
                     if dj == 1, dk == 1 { matches[p].run = max(matches[p].run, prev.run + 1) }
                 }
                 q -= 1
@@ -185,10 +206,11 @@ public struct ScriptAligner {
             guard advance > 0 else { continue }
             if stayFrom[match.j1] >= match.score { continue }   // the current place explains this speech just as well
             let enough: Bool
+            // Beyond a small step, function words alone ("and then we", "one of the") are not evidence: Paul ad-libs them.
             if advance > Self.longJump {
-                enough = match.run >= Self.longJumpMinRun
+                enough = match.run >= Self.longJumpMinRun && match.ahead >= 1
             } else if advance > Self.smallStep {
-                enough = match.run >= 2 && match.score >= Self.mediumMinMatches
+                enough = match.run >= 2 && match.score >= Self.mediumMinMatches && match.ahead >= 1
             } else {
                 enough = match.run >= 2
             }
@@ -209,11 +231,13 @@ public struct ScriptAligner {
         return sorted[a..<end]
     }
 
-    /// Where the fenced words end in `heard` (latest occurrence), or nil when they are gone. Tolerates the last fenced
-    /// word having been revised by treating the word after the shorter match as heard too.
+    /// Where the fenced words end in `heard` (latest occurrence), or nil when they are gone. Tolerates up to
+    /// `fenceRevisable` of the last fenced words having been revised: it matches a shorter start of the fence and
+    /// treats as many words after it as heard too.
     private static func end(of fence: [String], in heard: [String]) -> Int? {
-        if let e = lastEnd(of: fence[...], in: heard) { return e }
-        if fence.count >= 2, let e = lastEnd(of: fence.dropLast(), in: heard) { return min(e + 1, heard.count - 1) }
+        for dropped in 0...min(fenceRevisable, max(fence.count - 2, 0)) {
+            if let e = lastEnd(of: fence.dropLast(dropped), in: heard) { return min(e + dropped, heard.count - 1) }
+        }
         return nil
     }
 
@@ -230,6 +254,18 @@ public struct ScriptAligner {
 
     /// Hesitations Whisper writes out; never matched.
     static let fillers: Set<String> = ["um", "umm", "uh", "uhh", "uhm", "erm", "er", "ah", "ahh", "hmm", "hm", "mm", "mmm", "mhm"]
+
+    /// Everyday words (normalised) that do not count as evidence for a move of more than `smallStep` words, because
+    /// people ad-lib them all the time. "1" is "one" ("one of the").
+    static let functionWords: Set<String> = [
+        "a", "an", "the", "and", "or", "but", "so", "then", "if", "of", "to", "in", "on", "at", "by", "for", "from",
+        "with", "as", "into", "about", "up", "out", "over", "than", "too", "very", "also", "just", "now", "well",
+        "is", "it", "its", "was", "were", "be", "been", "being", "are", "am", "do", "does", "did", "have", "has", "had",
+        "i", "im", "we", "you", "youre", "he", "she", "they", "me", "us", "him", "her", "them", "my", "our",
+        "your", "their", "this", "that", "thats", "these", "those", "there", "theres", "here", "what", "which", "who",
+        "when", "where", "how", "why", "not", "no", "yes", "all", "can", "will", "would", "could", "should", "lets",
+        "dont", "like", "get", "got", "go", "going", "really", "okay", "ok", "right", "know", "think", "some", "any", "1",
+    ]
 
     /// The last `words` normalised words of a transcript, with fillers and bracketed tags removed.
     static func transcriptTail(_ transcript: String, words: Int) -> [String] {
@@ -258,21 +294,27 @@ public struct ScriptAligner {
 
     /// Normalised tokens, one per word (index aligned). A number said over several words ("one hundred and twenty")
     /// becomes one token on its first word and empty tokens on the rest, so it matches "120".
-    static func tokenise(_ words: [String]) -> [String] {
+    static func tokenise(_ words: [String]) -> [String] { tokeniseWithSpans(words).tokens }
+
+    /// As `tokenise`, plus for each word the index of the last word its token covers (the last word of a number said
+    /// over several words, otherwise the word itself), so a match on the number ends after the whole number.
+    static func tokeniseWithSpans(_ words: [String]) -> (tokens: [String], spanEnd: [Int]) {
         let lowered = words.map(fold)
         let plain = lowered.map(stripped)
         var out = [String](repeating: "", count: words.count)
+        var spanEnd = Array(words.indices)
         var i = 0
         while i < words.count {
             if let number = parseNumber(plain, i), number.next - i >= 2 {
                 out[i] = String(number.value)
+                for k in i..<number.next { spanEnd[k] = number.next - 1 }
                 i = number.next
             } else {
                 out[i] = normalise(lower: lowered[i], plain: plain[i])
                 i += 1
             }
         }
-        return out
+        return (out, spanEnd)
     }
 
     private static func normalise(lower: String, plain: String) -> String {

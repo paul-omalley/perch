@@ -165,6 +165,81 @@ import Foundation
         #expect(aligner.position == Self.words.count)
     }
 
+    @Test func reanchorSurvivesSilenceFillersAndTags() {
+        var aligner = ScriptAligner(scriptWords: Self.words)
+        Self.read(&aligner, 0..<100)
+        aligner.reanchor(at: 10)
+        // Pause stops the mic, so empty, filler-only and tag hypotheses around a nudge are normal.
+        #expect(aligner.hear("um") == nil)
+        #expect(aligner.hear("") == nil)
+        #expect(aligner.hear("[BLANK_AUDIO]") == nil)
+        #expect(aligner.isFenced)
+        #expect(aligner.hear(Self.spoken(0..<100)) == nil)
+        #expect(aligner.position == 10)
+    }
+
+    @Test func reanchorToleratesTwoRevisedWords() {
+        var aligner = ScriptAligner(scriptWords: Self.words)
+        Self.read(&aligner, 0..<100)
+        aligner.reanchor(at: 10)
+        let revised = Self.spoken(0..<98) + " the spikes"   // Whisper rewrote the last two words after the nudge
+        #expect(aligner.hear(revised) == nil)
+        #expect(aligner.position == 10)
+        Self.read(&aligner, base: revised, 10..<16)
+        #expect(aligner.position == 16)
+    }
+
+    @Test func readingAfterNudgeAdvancesAndFenceExpires() {
+        var aligner = ScriptAligner(scriptWords: Self.words)
+        Self.read(&aligner, 0..<100)
+        aligner.reanchor(at: 10)
+        #expect(aligner.isFenced)
+        let results = Self.read(&aligner, base: Self.spoken(0..<100), 10..<30)
+        #expect(results.prefix(3).contains { $0 != nil }, "advances within a few words of the nudge")
+        #expect(aligner.position == 30)
+        #expect(aligner.isFenced == false, "the fence expires once the old words roll out")
+    }
+
+    static let vendorScript = ScriptStats.spokenWords([.spoken(text: "We checked the logs first. The vendor said it was fine and then we found the leak in the cache layer.")])
+
+    @Test func functionWordAdLibDoesNotRaceAhead() {
+        for heard in ["and then we", "we checked the logs first and then we", "so and then we went"] {
+            var aligner = ScriptAligner(scriptWords: Self.vendorScript, startIndex: 5)
+            #expect(aligner.hear(heard) == nil, "\(heard)")
+            #expect(aligner.position == 5)
+        }
+        let others = [
+            ("Start here. Our team reviewed every alert before one of the outages hit.", "one of the"),
+            ("Start here. Our team reviewed every alert because it is a busy week.", "it is a"),
+        ]
+        for (text, heard) in others {
+            var aligner = ScriptAligner(scriptWords: ScriptStats.spokenWords([.spoken(text: text)]), startIndex: 2)
+            #expect(aligner.hear(heard) == nil, "\(heard)")
+            #expect(aligner.position == 2)
+        }
+    }
+
+    @Test func mediumJumpWithARareWordStillMoves() {
+        var aligner = ScriptAligner(scriptWords: Self.vendorScript, startIndex: 5)
+        #expect(aligner.hear("it was fine") == 11)
+    }
+
+    @Test func multiWordNumberKeepsAlignment() {
+        let script = ScriptStats.spokenWords([.spoken(text: "We moved one thousand two hundred and fifty hosts in two days across three regions")])
+        var aligner = ScriptAligner(scriptWords: script)
+        #expect(aligner.hear("we moved 1250") == 8)
+        #expect(aligner.hear("we moved 1250 hosts") == 9)
+        #expect(aligner.hear("we moved 1250 hosts in") == 10)
+        #expect(aligner.hear("we moved 1250 hosts in two days") == 12)
+    }
+
+    @Test func fourWordNumberKeepsAlignment() {
+        let script = ScriptStats.spokenWords([.spoken(text: "Latency dropped from three hundred and forty milliseconds to 85")])
+        var aligner = ScriptAligner(scriptWords: script)
+        #expect(aligner.hear("latency dropped from 340") == 7)
+        #expect(aligner.hear("latency dropped from 340 milliseconds") == 8)
+    }
+
     @Test func numbersAndPunctuationNormalise() {
         #expect(ScriptAligner.normalise("15") == ScriptAligner.normalise("fifteen"))
         #expect(ScriptAligner.normalise("Fifteen,") == "15")
