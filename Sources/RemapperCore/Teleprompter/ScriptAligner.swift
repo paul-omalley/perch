@@ -139,6 +139,7 @@ public struct ScriptAligner {
         var score = 1     // matches in the best chain ending here
         var run = 1       // consecutive matches ending here
         var ahead = 0     // content-word matches at or after `position` in the best chain ending here
+        var linked = false // some chain ending here starts at or behind `position` (continuous with the current place)
     }
 
     private func bestMove(_ tail: [String]) -> Int? {
@@ -152,6 +153,7 @@ public struct ScriptAligner {
             guard k1 < hi else { return }
             var match = Match(j0: j0, j1: j1, k0: k0, k1: k1)
             match.ahead = content && k0 >= position ? 1 : 0
+            match.linked = k1 < position
             matches.append(match)
         }
         for j in 0..<m {
@@ -188,6 +190,7 @@ public struct ScriptAligner {
                         matches[p].ahead = ahead
                     }
                     if dj == 1, dk == 1 { matches[p].run = max(matches[p].run, prev.run + 1) }
+                    if prev.linked { matches[p].linked = true }
                 }
                 q -= 1
             }
@@ -207,10 +210,13 @@ public struct ScriptAligner {
             if stayFrom[match.j1] >= match.score { continue }   // the current place explains this speech just as well
             let enough: Bool
             // Beyond a small step, function words alone ("and then we", "one of the") are not evidence: Paul ad-libs them.
+            // A chain that runs on from the current place (each step within the gap limits) is reading, not an
+            // ad-lib, so it needs no content word: this keeps chunked updates through function-word text in step.
+            let evidence = match.ahead >= 1 || match.linked
             if advance > Self.longJump {
-                enough = match.run >= Self.longJumpMinRun && match.ahead >= 1
+                enough = match.run >= Self.longJumpMinRun && evidence
             } else if advance > Self.smallStep {
-                enough = match.run >= 2 && match.score >= Self.mediumMinMatches && match.ahead >= 1
+                enough = match.run >= 2 && match.score >= Self.mediumMinMatches && evidence
             } else {
                 enough = match.run >= 2
             }

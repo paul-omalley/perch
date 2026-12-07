@@ -224,6 +224,43 @@ import Foundation
         #expect(aligner.hear("it was fine") == 11)
     }
 
+    static let functionWordScript = ScriptStats.spokenWords([.spoken(text: "Our story starts here. It is one of the things that we do and then we go on to what it is that they do, and so it is that we are here now with all of them in the room.")])
+
+    /// Feeds the cumulative transcript in chunks of `step` words and returns the lag (words said minus position) after each update.
+    static func chunkedLags(_ script: [String], step: Int) -> (lags: [Int], final: Int) {
+        let spoken = script.map { $0.lowercased().filter { $0.isLetter || $0.isNumber || $0 == "'" } }
+        var aligner = ScriptAligner(scriptWords: script)
+        var said = 0
+        var lags: [Int] = []
+        while said < script.count {
+            said = min(script.count, said + step)
+            _ = aligner.hear(spoken[0..<said].joined(separator: " "))
+            lags.append(said - aligner.position)
+        }
+        return (lags, aligner.position)
+    }
+
+    @Test func fiveWordChunksThroughFunctionWordsKeepUp() {
+        let result = Self.chunkedLags(Self.functionWordScript, step: 5)
+        #expect(result.lags.allSatisfy { $0 == 0 }, "lags \(result.lags)")
+        #expect(result.final == Self.functionWordScript.count)
+    }
+
+    @Test func sixWordChunksThroughFunctionWordsKeepUp() {
+        let result = Self.chunkedLags(Self.functionWordScript, step: 6)
+        #expect(result.lags.allSatisfy { $0 == 0 }, "lags \(result.lags)")
+        #expect(result.final == Self.functionWordScript.count)
+    }
+
+    @Test func fortyWordSkipRecoversOnFourthWord() {
+        var aligner = ScriptAligner(scriptWords: Self.words)
+        Self.read(&aligner, 0..<40)
+        let results = Self.read(&aligner, base: Self.spoken(0..<40), 80..<86)
+        #expect(results.prefix(3).allSatisfy { $0 == nil })
+        #expect(results[3] == 84)
+        #expect(aligner.position == 86)
+    }
+
     @Test func multiWordNumberKeepsAlignment() {
         let script = ScriptStats.spokenWords([.spoken(text: "We moved one thousand two hundred and fifty hosts in two days across three regions")])
         var aligner = ScriptAligner(scriptWords: script)
