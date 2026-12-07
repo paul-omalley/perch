@@ -82,8 +82,17 @@ import Testing
 
     // MARK: The library
 
-    private func script(_ title: String, source: String? = nil, pinned: Bool = false) -> StoredScript {
-        StoredScript(title: title, raw: "words", sourcePath: source, pinned: pinned, lastOpened: Date(timeIntervalSince1970: 1_000))
+    private func script(_ title: String, source: String? = nil, pinned: Bool = false) -> ScriptSummary {
+        ScriptSummary(StoredScript(title: title, raw: "words", sourcePath: source, pinned: pinned, lastOpened: Date(timeIntervalSince1970: 1_000)),
+                      sourceExists: true)
+    }
+
+    @Test func aSummaryKeepsWhatTheListShowsAndNotTheText() {
+        let full = StoredScript(title: "Talk", raw: String(repeating: "word ", count: 1000), sourcePath: "/x/t.md", useRaw: true, pinned: true,
+                                lastOpened: Date(timeIntervalSince1970: 5))
+        let s = ScriptSummary(full, sourceExists: false)
+        #expect(s.id == full.id && s.title == "Talk" && s.sourcePath == "/x/t.md" && s.pinned && s.useRaw && !s.sourceExists)
+        #expect(s.lastOpened == Date(timeIntervalSince1970: 5) && s.rawWordCount == 1000)
     }
 
     @Test func theLibraryIsGroupedPinnedThenFilesThenPastedKeepingTheOrder() {
@@ -126,6 +135,39 @@ import Testing
         #expect(TeleprompterPageText.recentNote(lastOpened: opened, now: opened + 29.2 * day) == "Removed in 1 day unless you pin it")
         #expect(TeleprompterPageText.recentNote(lastOpened: opened, now: opened + 31 * day) == "Removed when Perch next starts unless you pin it")
         #expect(TeleprompterPageText.recentNote(lastOpened: opened + day, now: opened) == "Removed in 30 days unless you pin it", "a clock that went back")
+    }
+
+    // MARK: Voice status line
+
+    @Test func theVoiceStatusLineDropsTheNeedsAModelWarningOnceOneIsInstalled() {
+        let needs = TeleprompterVoiceStatusText.Status.failed(VoiceFollowCore.needsModelMessage)
+        let installed = TeleprompterVoiceStatusText.line(needs, installed: ["small.en"], chosen: "small.en")
+        #expect(installed.text == TeleprompterVoiceStatusText.ready && !installed.warning)
+        let none = TeleprompterVoiceStatusText.line(needs, installed: [], chosen: "small.en")
+        #expect(none.text == TeleprompterVoiceStatusText.noModel && !none.warning)
+        let other = TeleprompterVoiceStatusText.line(needs, installed: ["base.en"], chosen: "small.en")
+        #expect(other.text == TeleprompterVoiceStatusText.chosenMissing && !other.warning)
+        // A real failure stays, model or not.
+        let denied = TeleprompterVoiceStatusText.line(.failed("The microphone is not allowed"), installed: ["small.en"], chosen: "small.en")
+        #expect(denied.text == "The microphone is not allowed" && denied.warning)
+        #expect(TeleprompterVoiceStatusText.line(.listening, installed: ["small.en"], chosen: "small.en").text == "Listening")
+        #expect(TeleprompterVoiceStatusText.line(.preparing("Loading the model"), installed: [], chosen: "small.en").text == "Loading the model")
+        #expect(TeleprompterVoiceStatusText.isNeedsModel(needs) && !TeleprompterVoiceStatusText.isNeedsModel(.idle))
+    }
+
+    // MARK: Cleaning changes keep the place
+
+    @Test func changingACleaningRuleKeepsThePlaceOnTheSameWords() {
+        // Switching Markdown stripping off adds the image and link words, so index 12 would point at other text without the carry.
+        let raw = "![chart](a.png) **Intro** here we go now. [Docs](https://x.y) Then the second part of the talk begins with this sentence about pricing and value for the customer."
+        let on = CleanerOptions(), off = CleanerOptions(markdown: false)
+        let before = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: false, options: on).blocks)
+        let after = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: false, options: off).blocks)
+        #expect(before.count != after.count, "the rule changes the word count (\(before.count) then \(after.count))")
+        let at = 12.0
+        let carried = PositionCarry.position(afterReloading: before, new: after, oldPosition: at)
+        #expect(after[Int(carried)] == before[Int(at)], "\(before[Int(at)]) stays under the reading line, not \(after[Int(at)])")
+        #expect(Array(after[Int(carried)..<Int(carried) + 5]) == Array(before[12..<17]))
     }
 
     // MARK: Speech models

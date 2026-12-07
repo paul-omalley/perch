@@ -38,13 +38,15 @@ struct TeleprompterPage: View {
         }
         .pageHeader("Teleprompter", detail: "Your script in a window over everything, at your pace or following your voice.", nav: nav)
         .onAppear { state.attach() }
+        .onDisappear { state.detach() }
     }
 }
 
 // MARK: - What the page shows
 
 /// The live state the page draws: the window, the open script, the library, Voice mode's status, the speech models, an import or a capture
-/// test in progress. One for the app, wired to the service the first time the page opens (never at launch).
+/// test in progress. One for the app, wired to the service only while the page is on screen (never at launch). Live state (showing, running,
+/// mode) is cheap to read; the library is read on a background queue, only when it may have changed, as summaries without the scripts' text.
 @MainActor
 final class TeleprompterPageState: ObservableObject {
     static let shared = TeleprompterPageState()
@@ -54,7 +56,9 @@ final class TeleprompterPageState: ObservableObject {
     @Published private(set) var mode: TeleprompterMode = .manual
     @Published private(set) var open: StoredScript?
     @Published private(set) var words = 0
-    @Published private(set) var scripts: [StoredScript] = []
+    @Published private(set) var scripts: [ScriptSummary] = []
+    /// Whether the open script's source file is still there (worked out with the library, off the main thread).
+    @Published private(set) var openSourceExists = true
     @Published private(set) var voiceStatus: SpeechFollowerStatus = .idle
 
     /// The name of the file being imported, while it is read.
@@ -71,19 +75,32 @@ final class TeleprompterPageState: ObservableObject {
     enum CaptureTest: Equatable { case idle, running, done(CaptureCheckResult) }
     @Published private(set) var capture: CaptureTest = .idle
 
-    private var attached = false
     private let service = TeleprompterService.shared
+    /// Library reads (every script file, decoded in full) and the source files' existence checks: never on the main thread, where Perch's
+    /// event tap runs.
+    private let libraryQueue = DispatchQueue(label: "au.trackballremapper.teleprompter.page-library", qos: .utility)
+    private var libraryGeneration = 0
 
+    /// The page came on screen: listen to the service, and read everything once.
     func attach() {
-        if !attached {
-            attached = true
-            service.onStateChange = { [weak self] in MainActor.assumeIsolated { self?.reload() } }
-            service.onVoiceStatus = { [weak self] status in MainActor.assumeIsolated { self?.voiceStatus = status } }
-        }
+        service.onStateChange = { [weak self] in MainActor.assumeIsolated { self?.reload() } }
+        service.onLibraryChange = { [weak self] in MainActor.assumeIsolated { self?.refreshLibrary() } }
+        service.onVoiceStatus = { [weak self] status in MainActor.assumeIsolated { self?.voiceStatus = status } }
+        capture = .idle
         reload()
+        refreshLibrary()
         refreshModels()
     }
 
+    /// The page went away: stop listening, so a hot key during a talk costs nothing here.
+    func detach() {
+        service.onStateChange = nil
+        service.onLibraryChange = nil
+        service.onVoiceStatus = nil
+        libraryGeneration += 1
+    }
+
+    /// The live state only: a few values from the service, no disk.
     func reload() {
         showing = service.isShowing
         running = service.isRunning
@@ -91,8 +108,46 @@ final class TeleprompterPageState: ObservableObject {
         open = service.currentScript
         words = service.openWordCount
         voiceStatus = service.voiceStatus
-        scripts = service.library.list()
     }
+
+    /// Reads the library on `libraryQueue` and publishes summaries on the main thread; a later refresh wins over an earlier one.
+    func refreshLibrary() {
+        libraryGeneration += 1
+        let generation = libraryGeneration
+        let library = service.library
+        let openPath = service.currentScript?.sourcePath
+        libraryQueue.async { [weak self] in
+            let fm = FileManager.default
+            let summaries = library.list().map { ScriptSummary($0, sourceExists: $0.sourcePath.map(fm.fileExists(atPath:)) ?? true) }
+            let openExists = openPath.map(fm.fileExists(atPath:)) ?? true
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, generation == self.libraryGeneration else { return }
+                    self.scripts = summaries
+                    self.openSourceExists = openExists
+                }
+            }
+        }
+    }
+
+    /// Opens a library script, reading its file off the main thread first.
+    func openScript(id: String) {
+        let library = service.library
+        libraryQueue.async { [weak self] in
+            let script = library.load(id: id)
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    if let script { self.service.open(script: script) } else { self.importMessage = "That script is no longer in the library" }
+                    self.reload()
+                    self.refreshLibrary()
+                }
+            }
+        }
+    }
+
+    /// "Exclude from screen sharing" changed: an earlier test result no longer says anything about the window.
+    func clearCapture() { if capture != .running { capture = .idle } }
 
     // MARK: Import
 
@@ -116,6 +171,7 @@ final class TeleprompterPageState: ObservableObject {
                     self.importMessage = (error as? LocalizedError)?.errorDescription ?? "That file could not be read"
                 }
                 self.reload()
+                self.refreshLibrary()
             }
         }
     }
@@ -126,6 +182,7 @@ final class TeleprompterPageState: ObservableObject {
         guard let text = ScriptImporter.importClipboard() else { importMessage = "There is no text on the clipboard to paste"; return }
         service.load(text: text.raw, title: text.title)
         reload()
+        refreshLibrary()
     }
 
     // MARK: Capture test
@@ -143,7 +200,13 @@ final class TeleprompterPageState: ObservableObject {
 
     func refreshModels() {
         let store = WhisperModelStore.shared
-        installed = Set(store.installed)
+        let now = Set(store.installed)
+        if now != installed { installed = now }
+        // With a model on disk, choosing Voice no longer needs the "Download a speech model first" prompt.
+        if !now.isEmpty {
+            service.clearNeedsModelPrompt()
+            voiceStatus = service.voiceStatus
+        }
         for id in installed where installedSizes[id] == nil {
             Task { @MainActor in if let size = await store.sizeDescription(for: id) { installedSizes[id] = size } }
         }

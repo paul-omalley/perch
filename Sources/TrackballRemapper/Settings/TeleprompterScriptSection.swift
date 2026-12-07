@@ -5,7 +5,8 @@ import UniformTypeIdentifiers
 
 /// The Script section: the open script (its words, time, where it came from, Use raw text and what the cleaner removed), the ways in (drop a
 /// file, Open file, Paste) and the library, grouped Pinned, From files and Pasted. Every file is read on the importer's queue, never on the
-/// main thread.
+/// main thread, and the view never touches the disk: the library and whether each source file still exists come from `TeleprompterPageState`'s
+/// background read.
 struct TeleprompterScriptSection: View {
     @ObservedObject var store: SettingsStore
     @ObservedObject var state: TeleprompterPageState
@@ -27,7 +28,7 @@ struct TeleprompterScriptSection: View {
     static let fileTypes: [UTType] = ["txt", "text", "md", "markdown", "docx", "rtf", "rtfd", "odt", "pdf", "pptx", "html", "htm"]
         .compactMap { UTType(filenameExtension: $0) } + [.plainText]
 
-    private var home: String { FileManager.default.homeDirectoryForCurrentUser.path }
+    private var home: String { NSHomeDirectory() }
 
     var body: some View {
         Group {
@@ -48,6 +49,7 @@ struct TeleprompterScriptSection: View {
                           confirmTitle: "Delete", isDestructive: true) {
                 TeleprompterService.shared.deleteScript(id: ref.id)
                 state.reload()
+                state.refreshLibrary()
             }
         }
     }
@@ -56,10 +58,9 @@ struct TeleprompterScriptSection: View {
 
     @ViewBuilder private var currentScript: some View {
         if let open = state.open {
-            let exists = open.sourcePath.map { FileManager.default.fileExists(atPath: $0) } ?? true
             MaterialListItem(headline: open.title,
                              supporting: TeleprompterPageText.summary(words: state.words, wpm: store.config.teleprompter.wpm) + "\n"
-                                 + TeleprompterPageText.source(path: open.sourcePath, home: home, exists: exists),
+                                 + TeleprompterPageText.source(path: open.sourcePath, home: home, exists: state.openSourceExists),
                              leading: { MaterialListIcon(systemImage: "text.alignleft") })
             MaterialSwitchItem("Use raw text", supporting: "Read this script exactly as it was imported, with no cleaning",
                                isOn: Binding(get: { state.open?.useRaw ?? false },
@@ -151,10 +152,10 @@ struct TeleprompterScriptSection: View {
 
     // MARK: The library
 
-    @ViewBuilder private func row(_ s: StoredScript) -> some View {
+    @ViewBuilder private func row(_ s: ScriptSummary) -> some View {
         let isOpen = s.id == state.open?.id
         if renaming == s.id {
-            MaterialListBlock { ScriptRenameField(id: s.id, name: s.title, editing: $renaming, done: { state.reload() }) }
+            MaterialListBlock { ScriptRenameField(id: s.id, name: s.title, editing: $renaming, done: { state.reload(); state.refreshLibrary() }) }
         } else {
             MaterialListItem(headline: s.title, supporting: supporting(s, isOpen: isOpen), isSelected: isOpen,
                              leading: { MaterialListIcon(systemImage: s.sourcePath == nil ? "doc.on.clipboard" : "doc.text") },
@@ -163,8 +164,7 @@ struct TeleprompterScriptSection: View {
                                      MaterialActionMenuButton(look: .icon(systemImage: "ellipsis"), label: "More for \(s.title)",
                                                               entries: { TeleprompterScriptMenu.entries(s) }) { choose($0, s) }
                                      MaterialButton(title: isOpen ? "Open now" : "Open", style: .tonal, size: .small) {
-                                         TeleprompterService.shared.open(scriptID: s.id)
-                                         state.reload()
+                                         state.openScript(id: s.id)
                                      }
                                      .accessibilityLabel(isOpen ? "\(s.title) is open" : "Open \(s.title)")
                                      .disabled(isOpen)
@@ -173,20 +173,20 @@ struct TeleprompterScriptSection: View {
         }
     }
 
-    private func supporting(_ s: StoredScript, isOpen: Bool) -> String {
-        var line = TeleprompterPageText.source(path: s.sourcePath, home: home,
-                                                exists: s.sourcePath.map { FileManager.default.fileExists(atPath: $0) } ?? true)
+    private func supporting(_ s: ScriptSummary, isOpen: Bool) -> String {
+        var line = TeleprompterPageText.source(path: s.sourcePath, home: home, exists: s.sourceExists)
         if s.sourcePath == nil, !s.pinned { line += ". " + TeleprompterPageText.recentNote(lastOpened: s.lastOpened, now: Date()) }
         if s.useRaw { line += ". Raw text" }
         return line
     }
 
-    private func choose(_ id: String, _ s: StoredScript) {
+    private func choose(_ id: String, _ s: ScriptSummary) {
         switch id {
         case "rename": renaming = s.id
         case "pin":
             TeleprompterService.shared.updateScript(id: s.id) { $0.pinned.toggle() }
             state.reload()
+            state.refreshLibrary()
         case "reload": TeleprompterService.shared.reloadFromFile(id: s.id)
         case "reveal": if let path = s.sourcePath { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)]) }
         case "delete": pendingDelete = ScriptRef(id: s.id, title: s.title, hasFile: s.sourcePath != nil)

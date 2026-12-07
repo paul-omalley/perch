@@ -15,7 +15,7 @@ struct TeleprompterPrivacySection: View {
         MaterialSettingsSection("Privacy", footer: Self.tested) {
             MaterialSwitchItem("Exclude from screen sharing",
                                supporting: "Asks macOS to leave the window out of screenshots, recordings and shares. On this Mac it stays out of screenshots and Perch's own test capture. Other apps can behave differently, so test your own share before you present.",
-                               isOn: Binding(get: { store.config.teleprompter.excludeFromCapture }, set: { store.config.teleprompter.excludeFromCapture = $0 }))
+                               isOn: Binding(get: { store.config.teleprompter.excludeFromCapture }, set: { store.config.teleprompter.excludeFromCapture = $0; state.clearCapture() }))
             MaterialListBlock(spacing: 8) {
                 HStack(spacing: 8) {
                     MaterialButton(title: state.capture == .running ? "Testing…" : "Test capture", systemImage: "camera.viewfinder", style: .tonal, size: .small) {

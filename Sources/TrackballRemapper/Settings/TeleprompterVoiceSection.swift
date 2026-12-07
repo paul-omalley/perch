@@ -12,7 +12,7 @@ struct TeleprompterVoiceSection: View {
     var body: some View {
         let s = store.config.teleprompter
         MaterialSettingsSection("Voice", footer: "Speech is turned into text on this Mac. Audio is never saved or sent anywhere. Downloading a model is the only time Voice mode uses the internet.") {
-            MaterialNoteItem(text: statusLine, warning: isProblem)
+            MaterialNoteItem(text: status.text, warning: status.warning)
             #if arch(x86_64)
             MaterialNoteItem(text: "Voice mode needs a Mac with Apple silicon. Manual and Pace work on this Mac.", warning: true)
             #endif
@@ -28,19 +28,17 @@ struct TeleprompterVoiceSection: View {
         .onAppear { microphones = Self.inputDevices() }
     }
 
-    private var isProblem: Bool { if case .failed = state.voiceStatus { return true } else { return false } }
-
-    private var statusLine: String {
+    /// The status line (TeleprompterVoiceStatusText): a "Download a speech model first" prompt gives way once a model is installed.
+    private var status: (text: String, warning: Bool) {
+        let plain: TeleprompterVoiceStatusText.Status
         switch state.voiceStatus {
-        case .preparing(let words): return words
-        case .listening: return "Listening"
-        case .failed(let message): return message
-        case .idle:
-            let chosen = TeleprompterModelText.chosen(setting: store.config.teleprompter.voiceModel)
-            if state.installed.isEmpty { return "Download a speech model to use Voice mode. Nothing is downloaded until you press Download." }
-            if !state.installed.contains(chosen) { return "The chosen model is not downloaded yet. Download it below, or choose one you have." }
-            return "Ready. Voice mode listens only while it is playing; the microphone is asked for the first time it starts."
+        case .idle: plain = .idle
+        case .preparing(let words): plain = .preparing(words)
+        case .listening: plain = .listening
+        case .failed(let message): plain = .failed(message)
         }
+        return TeleprompterVoiceStatusText.line(plain, installed: state.installed,
+                                                chosen: TeleprompterModelText.chosen(setting: store.config.teleprompter.voiceModel))
     }
 
     @ViewBuilder private func modelRow(_ model: WhisperModel) -> some View {

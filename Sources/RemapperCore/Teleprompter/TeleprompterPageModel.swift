@@ -159,17 +159,37 @@ public enum TeleprompterPageText {
     }
 }
 
+/// What the library list shows about one script, without its text: built on a background queue (with whether its source file is still
+/// there), so the page never holds every script's text or touches the disk from a view.
+public struct ScriptSummary: Equatable, Sendable {
+    public var id: String
+    public var title: String
+    public var sourcePath: String?
+    public var sourceExists: Bool
+    public var pinned: Bool
+    public var useRaw: Bool
+    public var lastOpened: Date
+    /// Words in the raw text (before cleaning), a rough size.
+    public var rawWordCount: Int
+
+    public init(_ s: StoredScript, sourceExists: Bool) {
+        id = s.id; title = s.title; sourcePath = s.sourcePath; self.sourceExists = sourceExists
+        pinned = s.pinned; useRaw = s.useRaw; lastOpened = s.lastOpened
+        rawWordCount = s.raw.split(whereSeparator: { $0.isWhitespace }).count
+    }
+}
+
 /// One group of the script library on the page.
 public struct TeleprompterLibraryGroup: Equatable, Sendable {
     public var id: String
     public var title: String
-    public var scripts: [StoredScript]
+    public var scripts: [ScriptSummary]
 }
 
 public enum TeleprompterLibraryGroups {
     /// Pinned scripts first, then those from files, then pasted ones (the "recents" that are pruned), each in the order given (the library's,
     /// most recently opened first). Empty groups are left out.
-    public static func make(_ scripts: [StoredScript]) -> [TeleprompterLibraryGroup] {
+    public static func make(_ scripts: [ScriptSummary]) -> [TeleprompterLibraryGroup] {
         let groups = [
             TeleprompterLibraryGroup(id: "pinned", title: "Pinned", scripts: scripts.filter(\.pinned)),
             TeleprompterLibraryGroup(id: "files", title: "From files", scripts: scripts.filter { !$0.pinned && $0.sourcePath != nil }),
@@ -181,13 +201,38 @@ public enum TeleprompterLibraryGroups {
 
 /// A library script's More menu.
 public enum TeleprompterScriptMenu {
-    public static func entries(_ s: StoredScript) -> [ActionMenuEntry] {
+    public static func entries(_ s: ScriptSummary) -> [ActionMenuEntry] {
         var out: [ActionMenuEntry] = [.item(id: "rename", title: "Rename"), .item(id: "pin", title: s.pinned ? "Unpin" : "Pin")]
         if s.sourcePath != nil {
             out += [.item(id: "reload", title: "Reload from file"), .item(id: "reveal", title: "Show the file in Finder")]
         }
         out += [.divider, .item(id: "delete", title: "Delete…", destructive: true)]
         return out
+    }
+}
+
+/// The Voice section's status line. The "Download a speech model first" failure (from choosing Voice with no model) is a prompt, not a
+/// fault: once a model is installed it gives way to the install state, so it never sticks after a download.
+public enum TeleprompterVoiceStatusText {
+    /// The Voice follower's status, as plain values (the app's `SpeechFollowerStatus`).
+    public enum Status: Equatable, Sendable { case idle, preparing(String), listening, failed(String) }
+
+    public static let noModel = "Download a speech model to use Voice mode. Nothing is downloaded until you press Download."
+    public static let chosenMissing = "The chosen model is not downloaded yet. Download it below, or choose one you have."
+    public static let ready = "Ready. Voice mode listens only while it is playing; the microphone is asked for the first time it starts."
+
+    public static func isNeedsModel(_ status: Status) -> Bool { status == .failed(VoiceFollowCore.needsModelMessage) }
+
+    public static func line(_ status: Status, installed: Set<String>, chosen: String) -> (text: String, warning: Bool) {
+        switch status {
+        case .preparing(let words): return (words, false)
+        case .listening: return ("Listening", false)
+        case .failed(let message) where !isNeedsModel(status): return (message, true)
+        case .idle, .failed:
+            if installed.isEmpty { return (noModel, false) }
+            if !installed.contains(chosen) { return (chosenMissing, false) }
+            return (ready, false)
+        }
     }
 }
 

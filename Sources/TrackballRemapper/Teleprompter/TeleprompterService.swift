@@ -20,15 +20,20 @@ final class TeleprompterService {
     var flash: ((String) -> Void)?
     /// A setting was changed from here (the speed, the mode, click-through). Set by the app, which saves it into the configuration.
     var onSettingsChange: ((TeleprompterSettings) -> Void)?
-    /// Called on the main thread when the window shows or hides, starts or stops, changes mode, or another script opens or changes, and when a
-    /// library script is changed or deleted. Set by the settings page's model.
+    /// Called on the main thread when the window shows or hides, starts or stops, changes mode, or the open script changes. Cheap for the
+    /// receiver: it must not touch the library (a hot key press during a talk lands here). Set by the settings page while it is on screen.
     var onStateChange: (() -> Void)?
+    /// Called on the main thread when the library's list may have changed: another script opened, the open one renamed, pinned or switched
+    /// to raw text, or a library script changed or deleted. The receiver reads the library off the main thread.
+    var onLibraryChange: (() -> Void)?
     private struct PublishedState: Equatable {
         var showing, running: Bool
         var mode: TeleprompterMode
         var scriptID, title: String?
         var useRaw, pinned: Bool
         var words: Int
+        /// What the library list shows of the open script.
+        var listed: [String?] { [scriptID, title, useRaw ? "raw" : nil, pinned ? "pinned" : nil] }
     }
     private var published: PublishedState?
     /// Reads a script's source file again as raw text, for a sourced script whose file changed. Set by the importer; with none, the stored copy is used.
@@ -113,7 +118,13 @@ final class TeleprompterService {
         bind(GlobalHotKey.teleprompterNextSection, "nextSection") { [weak self] in self?.jump(sections: 1) }
         bind(GlobalHotKey.teleprompterVoice, "voice") { [weak self] in self?.toggleVoice() }
         bind(GlobalHotKey.teleprompterClickThrough, "clickThrough") { [weak self] in self?.toggleClickThrough() }
-        if old.cleaner != settings.cleaner, script != nil { rebuildBlocks() }
+        if old.cleaner != settings.cleaner, script != nil {
+            // The words change with the rules, so the place is carried to the same words, as Use raw text does.
+            let oldWords = spokenWords, oldPosition = run.position
+            rebuildBlocks()
+            run.seek(to: PositionCarry.position(afterReloading: oldWords, new: spokenWords, oldPosition: oldPosition), wordCount: wordCount)
+            voiceMoved()
+        }
         // A different model or microphone: let go of the old follower; if Voice is running, the refresh below starts the new one.
         if old.voiceModel != settings.voiceModel || old.microphoneID != settings.microphoneID { releaseFollower() }
         applyToWindow()
@@ -351,7 +362,7 @@ final class TeleprompterService {
         } else if var s = library.load(id: id) {
             change(&s)
             do { try library.save(s) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
-            onStateChange?()
+            onLibraryChange?()
         }
     }
 
@@ -366,7 +377,7 @@ final class TeleprompterService {
             refresh()
         }
         library.delete(id: id)
-        onStateChange?()
+        onLibraryChange?()
     }
 
     /// Reads a sourced script's file again now ("Reload from file"), changed or not, off the main thread. The open script swaps in the new
@@ -393,7 +404,7 @@ final class TeleprompterService {
                 stored.raw = imported.raw
                 stored.sourceModified = modified
                 do { try self.library.save(stored) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
-                self.onStateChange?()
+                self.onLibraryChange?()
             }
         }
     }
@@ -410,8 +421,10 @@ final class TeleprompterService {
         let now = PublishedState(showing: isShowing, running: isRunning, mode: run.mode, scriptID: script?.id, title: script?.title,
                                  useRaw: script?.useRaw ?? false, pinned: script?.pinned ?? false, words: wordCount)
         guard now != published else { return }
+        let listChanged = now.listed != published?.listed
         published = now
         onStateChange?()
+        if listChanged { onLibraryChange?() }
     }
 
     private func rebuildBlocks() {
@@ -643,6 +656,11 @@ final class TeleprompterService {
         savePosition()
         reportVoice(message)
         refresh()
+    }
+
+    /// A speech model was downloaded: the "Download a speech model first" prompt no longer applies.
+    func clearNeedsModelPrompt() {
+        if voiceStatus == .failed(VoiceFollowCore.needsModelMessage) { setVoiceStatus(.idle) }
     }
 
     private func reportVoice(_ message: String) {
