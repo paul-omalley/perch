@@ -268,7 +268,7 @@ public enum TextExtraction {
 
     /// Decodes the entities a deck can contain: numeric (`&#10;`, `&#x41;`) and the common named ones.
     /// A single left-to-right pass, so `&amp;quot;` becomes the literal text `&quot;`.
-    private static func decodeEntities(_ s: String) -> String {
+    static func decodeEntities(_ s: String) -> String {
         guard s.contains("&") else { return s }
         let named: [String: String] = ["amp": "&", "lt": "<", "gt": ">", "quot": "\"", "apos": "'", "nbsp": " "]
         var out = String.UnicodeScalarView()

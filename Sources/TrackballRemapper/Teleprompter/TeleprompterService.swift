@@ -42,6 +42,12 @@ final class TeleprompterService {
     var mode: TeleprompterMode { run.mode }
     var currentScript: StoredScript? { script }
 
+    /// The window's frame, level, Spaces behaviour and sharing type while it is on screen, for the "Test capture" check; `nil` when hidden.
+    var liveWindow: (frame: CGRect, level: NSWindow.Level, collectionBehavior: NSWindow.CollectionBehavior, sharingType: NSWindow.SharingType)? {
+        guard let panel, panel.isVisible else { return nil }
+        return (panel.frame, panel.level, panel.collectionBehavior, panel.sharingType)
+    }
+
     // MARK: Settings
 
     func apply(_ new: TeleprompterSettings) {
@@ -50,6 +56,7 @@ final class TeleprompterService {
         if !applied {
             applied = true
             run = TeleprompterRun(mode: settings.mode)
+            if reimport == nil { reimport = { try ScriptImporter.importFile($0).raw } }
             // The one place recents are pruned: once, as Perch starts.
             library.pruneRecents(now: Date())
         } else if old.mode != settings.mode {
