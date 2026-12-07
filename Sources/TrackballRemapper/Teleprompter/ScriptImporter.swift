@@ -13,6 +13,20 @@ enum ScriptImporter {
     /// PDF text over this many characters stops the read (a text layer this long is not a script).
     private static let maximumPDFCharacters = 20_000_000
 
+    /// The one serial queue file imports run on, so PDFKit and the document readers are never used by two imports at once and an
+    /// import never runs on the main thread (Perch's event tap shares the main run loop, so a slow import there would stall the mouse
+    /// and keyboard system-wide). Callers on the main thread use `importFile(_:completion:)`.
+    static let queue = DispatchQueue(label: "au.trackballremapper.teleprompter.import", qos: .userInitiated)
+
+    /// Imports on `queue` and calls `completion` on the main thread.
+    static func importFile(_ url: URL, completion: @escaping (Result<(title: String, raw: String), Error>) -> Void) {
+        queue.async {
+            let result = Result { try importFile(url) }
+            DispatchQueue.main.async { completion(result) }
+        }
+    }
+
+    /// Reads the file now, on the calling thread. Call it from `queue` (or any background thread), never from the main thread.
     static func importFile(_ url: URL) throws -> (title: String, raw: String) {
         let format = ImportFormat.detect(pathExtension: url.pathExtension)
         if format == .pages { throw ImportError.pages }
@@ -126,6 +140,7 @@ enum ScriptImporter {
         guard let page = TextExtraction.decodeText(data) else { throw ImportError.empty }
         let slides = TextExtraction.deckNotes(html: page)
         if !slides.isEmpty { return ImportAssembler.raw(fromSlides: slides) }
+        if page.utf8.count > ImportText.maximumHTMLTextBytes { throw ImportError.tooLarge }      // a long page that is not a deck
         return ImportText.stripTags(page)
     }
 }

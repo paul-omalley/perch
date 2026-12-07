@@ -190,6 +190,13 @@ import Foundation
         #expect(!ZipPathGuard.isSafe("a/b\u{0}c.xml"))
     }
 
+    @Test func aLeadingDashIsNeverASafeEntryName() {
+        #expect(!ZipPathGuard.isSafe("-d"))
+        #expect(!ZipPathGuard.isSafe("-p"))
+        #expect(!ZipPathGuard.isSafe("--help"))
+        #expect(ZipPathGuard.isSafe("ppt/-dash.xml"))
+    }
+
     @Test func escapingProtectsUnzipWildcards() {
         #expect(ZipPathGuard.escapedForUnzip("word/document.xml") == "word/document.xml")
         #expect(ZipPathGuard.escapedForUnzip("a[1]*?.xml") == "a\\[1\\]\\*\\?.xml")
@@ -217,5 +224,49 @@ import Foundation
         var be = Data([0xFE, 0xFF])
         be.append(xml.data(using: .utf16BigEndian)!)
         #expect(!XMLGuard.isSafe(be))
+    }
+
+    // MARK: HTML scanner: unclosed constructs and speed
+
+    @Test func anUnclosedCommentIsPlainTextToTheEnd() {
+        #expect(ImportText.stripTags("<p>Before</p><!-- never closed <b>text</b>") == "Before\n\n<!-- never closed text")
+    }
+
+    @Test func anUnclosedTagWithNoGreaterThanIsPlainText() {
+        #expect(ImportText.stripTags("<p>One</p><a href=\"x\" and then words") == "One\n\n<a href=\"x\" and then words")
+    }
+
+    @Test func anUnclosedScriptDropsOnlyItsOpeningTag() {
+        #expect(ImportText.stripTags("<p>One</p><script>var a = 1;") == "One\n\nvar a = 1;")
+    }
+
+    @Test func aDeclarationAndClosedConstructsAreRemoved() {
+        let html = "<!DOCTYPE html><html><head><TITLE>Name</TITLE><Style>x{}</Style></head><body><P>Hi</P><SCRIPT type=\"x\">1</SCRIPT></body></html>"
+        #expect(ImportText.stripTags(html) == "Hi")
+    }
+
+    @Test func adversarialInputsFinishQuickly() {
+        let pieces = ["<!-- ", "<script ", "<a ", "<title", "<style ", "</", "<!", "<p ", "&", "<scr", "<!-", "<![CDATA[", "<script>", "<title>"]
+        for piece in pieces {
+            let html = String(repeating: piece, count: 1_000_000 / piece.count)
+            let start = Date()
+            let text = ImportText.stripTags(html)
+            let seconds = Date().timeIntervalSince(start)
+            #expect(seconds < 2.0, "\(piece.debugDescription) took \(seconds) s")
+            #expect(!text.isEmpty || piece.hasPrefix("<script>") || piece.hasPrefix("<title>"))
+        }
+    }
+
+    @Test func adversarialMixedBlocksFinishQuickly() {
+        let html = String(repeating: "<p>word <b>bold</b> &amp; <i>it</i></p>\n<!-- c --><script>x</script>", count: 20_000)
+        let start = Date()
+        let text = ImportText.stripTags(html)
+        #expect(Date().timeIntervalSince(start) < 2.0)
+        #expect(text.hasPrefix("word bold & it"))
+    }
+
+    @Test func theHTMLTextCapIsAFewMegabytes() {
+        #expect(ImportText.maximumHTMLTextBytes >= 1_000_000)
+        #expect(ImportText.maximumHTMLTextBytes <= 10_000_000)
     }
 }

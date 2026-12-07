@@ -26,21 +26,54 @@ import CoreGraphics
         #expect(CaptureProbe.presence(matching: 5, of: 0) == .absent)
     }
 
-    @Test func aStripThatShowsMeansVisible() {
-        #expect(CaptureProbe.outcome(excluded: false, test: .present, control: nil) == .visible)
-        #expect(CaptureProbe.outcome(excluded: true, test: .present, control: nil) == .visible)
-        #expect(CaptureProbe.outcome(excluded: true, test: .partial, control: nil) == .visible)
+    // Not excluded: one capture of the strip with sharing allowed.
+    @Test func withExclusionOffTheFirstStepIsATestCapture() {
+        #expect(CaptureProbe.nextStep(excluded: false, control: nil, tests: []) == .captureTest)
     }
 
-    @Test func absentWhenNotExcludedProvesNothing() {
-        #expect(CaptureProbe.outcome(excluded: false, test: .absent, control: nil) == .inconclusive)
+    @Test func withExclusionOffAStripThatShowsIsVisibleAsExpected() {
+        #expect(CaptureProbe.nextStep(excluded: false, control: nil, tests: [.present]) == .done(.visible(exclusionWasOn: false)))
+        #expect(CaptureProbe.nextStep(excluded: false, control: nil, tests: [.partial]) == .done(.visible(exclusionWasOn: false)))
     }
 
-    @Test func absentWhenExcludedNeedsAControlAndThenOnlyHiddenIfTheControlShows() {
-        #expect(CaptureProbe.outcome(excluded: true, test: .absent, control: nil) == .needsControl)
-        #expect(CaptureProbe.outcome(excluded: true, test: .absent, control: .present) == .hidden)
-        #expect(CaptureProbe.outcome(excluded: true, test: .absent, control: .absent) == .inconclusive)
-        #expect(CaptureProbe.outcome(excluded: true, test: .absent, control: .partial) == .inconclusive)
+    @Test func withExclusionOffAnAbsentStripProvesNothing() {
+        #expect(CaptureProbe.nextStep(excluded: false, control: nil, tests: [.absent]) == .done(.inconclusive))
+    }
+
+    // Excluded: control first (sharing allowed), then the test with exclusion on, twice if nothing showed.
+    @Test func withExclusionOnTheControlComesFirst() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: nil, tests: []) == .captureControl)
+    }
+
+    @Test func aControlThatDidNotShowTheStripIsInconclusive() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: .absent, tests: []) == .done(.inconclusive))
+        #expect(CaptureProbe.nextStep(excluded: true, control: .partial, tests: []) == .done(.inconclusive))
+    }
+
+    @Test func afterAGoodControlTheTestIsCaptured() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: []) == .captureTest)
+    }
+
+    @Test func aStripThatShowsWithExclusionOnMeansExclusionIsNotWorking() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: [.present]) == .done(.visible(exclusionWasOn: true)))
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: [.partial]) == .done(.visible(exclusionWasOn: true)))
+    }
+
+    @Test func oneAbsentTestIsConfirmedByASecondBeforeHidden() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: [.absent]) == .captureTest)
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: [.absent, .absent]) == .done(.hidden))
+    }
+
+    @Test func aSecondTestThatShowsTheStripIsVisibleNotHidden() {
+        #expect(CaptureProbe.nextStep(excluded: true, control: .present, tests: [.absent, .present]) == .done(.visible(exclusionWasOn: true)))
+    }
+
+    @Test func hiddenNeverComesWithoutAGoodControl() {
+        for control in [CaptureProbe.Presence.absent, .partial] {
+            for tests in [[], [.absent], [.absent, .absent]] as [[CaptureProbe.Presence]] {
+                #expect(CaptureProbe.nextStep(excluded: true, control: control, tests: tests) == .done(.inconclusive))
+            }
+        }
     }
 
     @Test func pixelRectFlipsYAndScalesToTheImage() {

@@ -8,14 +8,22 @@ public enum CaptureProbe {
     public enum Presence: Equatable { case present, partial, absent }
 
     public enum Outcome: Equatable {
-        /// The strip showed in the capture.
-        case visible
-        /// The strip was left out while the window was set to be excluded, and a control capture proved the strip could be captured.
+        /// The strip showed in a capture. With `exclusionWasOn` the window was set to be excluded and was captured anyway, which means
+        /// exclusion does not work here; without it, showing is what a window without exclusion should do.
+        case visible(exclusionWasOn: Bool)
+        /// With exclusion on, the strip was left out of two captures after a control capture (sharing allowed) had shown it.
         case hidden
-        /// The strip was left out: run the control capture (the same strip with exclusion off) before saying anything.
-        case needsControl
-        /// The strip did not show, but nothing proves that was the exclusion working (for example it never appeared at all).
+        /// Nothing can be said: the strip never showed in the control, or showed in no capture with exclusion off.
         case inconclusive
+    }
+
+    /// What the check does next.
+    public enum Step: Equatable {
+        /// Capture the strip with sharing allowed, to prove the strip can be captured at all.
+        case captureControl
+        /// Capture the strip with the window's own sharing setting.
+        case captureTest
+        case done(Outcome)
     }
 
     /// Bright magenta, with room for colour management and anti-aliased edges.
@@ -32,13 +40,19 @@ public enum CaptureProbe {
         return .partial
     }
 
-    /// Only a strip that was left out of the capture while exclusion was on, and that a control capture of the same strip with
-    /// exclusion off did show, counts as hidden. Anything that showed at all counts as visible, so the test never over-promises.
-    public static func outcome(excluded: Bool, test: Presence, control: Presence?) -> Outcome {
-        if test != .absent { return .visible }
-        guard excluded else { return .inconclusive }
-        guard let control else { return .needsControl }
-        return control == .present ? .hidden : .inconclusive
+    /// The order of captures, so that "hidden" can never come from a strip that was simply slow to appear. With exclusion on, the
+    /// control (sharing allowed) comes first and must show the strip; then the test (exclusion on) is captured, and a test that shows
+    /// nothing is captured once more before the strip counts as hidden. With exclusion off there is one capture, and a strip that
+    /// shows is `visible(exclusionWasOn: false)`. Anything that showed at all counts as visible, so the check never over-promises.
+    public static func nextStep(excluded: Bool, control: Presence?, tests: [Presence]) -> Step {
+        guard excluded else {
+            guard let first = tests.first else { return .captureTest }
+            return .done(first == .absent ? .inconclusive : .visible(exclusionWasOn: false))
+        }
+        guard let control else { return .captureControl }
+        guard control == .present else { return .done(.inconclusive) }
+        if tests.contains(where: { $0 != .absent }) { return .done(.visible(exclusionWasOn: true)) }
+        return tests.count >= 2 ? .done(.hidden) : .captureTest
     }
 
     /// The strip: centred in the panel, up to 60 points tall, inset up to 16 points at each side. Always inside `panel`.

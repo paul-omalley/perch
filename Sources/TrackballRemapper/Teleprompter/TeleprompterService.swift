@@ -16,6 +16,7 @@ final class TeleprompterService {
     /// A setting was changed from here (the speed, the mode, click-through). Set by the app, which saves it into the configuration.
     var onSettingsChange: ((TeleprompterSettings) -> Void)?
     /// Reads a script's source file again as raw text, for a sourced script whose file changed. Set by the importer; with none, the stored copy is used.
+    /// It runs on `ScriptImporter.queue` (never the main thread, where Perch's event tap also runs), and the result is applied when it arrives.
     var reimport: ((URL) throws -> String)?
 
     private var run = TeleprompterRun()
@@ -30,6 +31,7 @@ final class TeleprompterService {
     private var countedInSinceLoad = false
     private var saver = PositionSaveDebounce(saved: 0, at: 0)
     private var applied = false
+    private var reloads = ReloadTracker()
     private var observers: [NSObjectProtocol] = []
 
     /// The scripts, one file each in Application Support (not synced: they can be large).
@@ -83,6 +85,7 @@ final class TeleprompterService {
 
     /// Perch is quitting: save the place and leave nothing on screen.
     func shutdown() {
+        reloads.invalidate()
         stopMoving()
         savePosition()
         driver.invalidate()
@@ -207,21 +210,15 @@ final class TeleprompterService {
         stopMoving()
         savePosition()
         var s = incoming
+        // Every open takes a ticket, so a re-import still running for an earlier script can never be applied to this one.
+        let ticket = reloads.begin(scriptID: s.id)
+        var reload: (path: String, modified: Date)?
         if let path = s.sourcePath {
             let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-            if modified == nil {
+            if let modified {
+                if ScriptLibrary.needsReload(s, fileModified: modified), reimport != nil { reload = (path, modified) }
+            } else {
                 flash?("The script's file is missing, so the stored copy is shown")
-            } else if ScriptLibrary.needsReload(s, fileModified: modified), let reimport {
-                do {
-                    let raw = try reimport(URL(fileURLWithPath: path))
-                    let oldWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
-                    let newWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
-                    s.position = PositionCarry.position(afterReloading: oldWords, new: newWords, oldPosition: s.position)
-                    s.raw = raw
-                    s.sourceModified = modified
-                } catch {
-                    flash?("Could not read the script's file again, so the stored copy is shown")
-                }
             }
         }
         s.lastOpened = Date()
@@ -233,6 +230,38 @@ final class TeleprompterService {
         run.seek(to: s.position, wordCount: wordCount)
         persist(position: run.position)
         if showing { show() } else { refresh() }
+        // The stored copy is on screen now; the file is read again in the background and swapped in when it is ready.
+        if let reload { startReload(ticket, path: reload.path, modified: reload.modified) }
+    }
+
+    private func startReload(_ ticket: ReloadTracker.Ticket, path: String, modified: Date) {
+        guard let reimport else { return }
+        ScriptImporter.queue.async { [weak self] in
+            let result = Result { try reimport(URL(fileURLWithPath: path)) }
+            DispatchQueue.main.async { self?.finishReload(ticket, modified: modified, result) }
+        }
+    }
+
+    /// Main thread. Applies a finished re-import if its script is still the open one and nothing else was opened since; the place is
+    /// carried to the same words in the new text from wherever it is now (the script may have moved while the file was being read).
+    private func finishReload(_ ticket: ReloadTracker.Ticket, modified: Date, _ result: Result<String, Error>) {
+        guard reloads.accepts(ticket, openScriptID: script?.id), var s = script else { return }
+        switch result {
+        case .failure(let error):
+            let reason = (error as? LocalizedError)?.errorDescription ?? "the file could not be read"
+            flash?("Could not read the script's file again, so the stored copy is shown (\(reason))")
+        case .success(let raw):
+            let oldWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
+            let newWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
+            let carried = PositionCarry.position(afterReloading: oldWords, new: newWords, oldPosition: run.position)
+            s.raw = raw
+            s.sourceModified = modified
+            script = s
+            rebuildBlocks()
+            run.seek(to: carried, wordCount: wordCount)
+            persist(position: run.position)
+            refresh()
+        }
     }
 
     private func rebuildBlocks() {

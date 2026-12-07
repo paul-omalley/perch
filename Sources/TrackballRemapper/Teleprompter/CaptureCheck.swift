@@ -4,10 +4,12 @@ import RemapperCore
 
 /// What the "Test capture" button found.
 enum CaptureCheckResult: Equatable {
-    /// The test strip was left out of Perch's own screen capture, and a control capture of the same strip proved it could be captured.
+    /// With exclusion on, the test strip was left out of two of Perch's own screen captures after a control capture of the same strip
+    /// (sharing allowed) had shown it.
     case hidden
-    /// The strip showed up in the capture.
-    case visible
+    /// The strip showed up in the capture. `exclusionWasOn` says whether the window was set to be left out: if so, exclusion is not
+    /// working on this Mac.
+    case visible(exclusionWasOn: Bool)
     /// Perch could not capture the screen: Screen Recording is not allowed for it.
     case needsScreenRecording
     /// The test could not tell (no display, the strip never appeared, or the test was cancelled).
@@ -19,8 +21,10 @@ enum CaptureCheckResult: Equatable {
         switch self {
         case .hidden:
             return "The window stayed out of Perch's test capture. Other apps' screen sharing can behave differently, so try a short test share before you present."
-        case .visible:
-            return "The window showed up in the test capture, so a screen share is likely to show it too. Turn on \u{201C}Exclude from screen sharing\u{201D} and test again, or keep the window on a display you are not sharing."
+        case .visible(exclusionWasOn: false):
+            return "The window showed up in the test capture, which is what happens with \u{201C}Exclude from screen sharing\u{201D} off. Turn the setting on and test again."
+        case .visible(exclusionWasOn: true):
+            return "The window was still captured with \u{201C}Exclude from screen sharing\u{201D} on, so exclusion is not working on this Mac. Keep the teleprompter on a display that is not being shared."
         case .needsScreenRecording:
             return "Perch needs Screen Recording access to run this test. Allow it in System Settings, Privacy & Security, Screen & System Audio Recording, then test again."
         case .couldNotRun:
@@ -31,9 +35,10 @@ enum CaptureCheckResult: Equatable {
 
 /// The "Test capture" check. It puts a bright magenta strip inside the teleprompter window's frame (a separate, borderless window that
 /// shares the live window's level, Spaces behaviour and sharing type, so no script text is ever on show and nothing on the live window
-/// is touched), captures that display with ScreenCaptureKit, and counts the strip's magenta pixels. If the strip was left out while
-/// exclusion is on, it shows the strip again with sharing allowed to prove the strip can be captured at all, and only then says
-/// "hidden". The strip is removed afterwards whatever happens. Without Screen Recording it returns `.needsScreenRecording`.
+/// is touched), captures that display with ScreenCaptureKit, and counts the strip's magenta pixels. With exclusion on it first captures the
+/// strip with sharing allowed (a control, so a strip that was only slow to appear cannot read as hidden), then with exclusion on, and says
+/// "hidden" only when the control showed the strip and two captures with exclusion on did not. The strip is removed afterwards whatever
+/// happens. Without Screen Recording it returns `.needsScreenRecording`.
 @MainActor
 enum CaptureCheck {
     /// How long to wait after a window change for the window server to draw it before capturing.
@@ -60,20 +65,30 @@ enum CaptureCheck {
         }
         probe.orderFrontRegardless()
 
+        // The control (sharing allowed) is captured first, so a strip that was only slow to appear can never read as "hidden".
+        var control: CaptureProbe.Presence?
+        var tests: [CaptureProbe.Presence] = []
         do {
-            guard let test = try await measure(probe, target: target, screenFrame: screen.frame, strip: stripFrame) else {
-                return .needsScreenRecording
-            }
-            switch CaptureProbe.outcome(excluded: excluded, test: test, control: nil) {
-            case .visible: return .visible
-            case .hidden, .inconclusive: return .couldNotRun
-            case .needsControl:
-                probe.sharingType = .readOnly
-                guard let control = try await measure(probe, target: target, screenFrame: screen.frame, strip: stripFrame) else {
-                    return .needsScreenRecording
+            for _ in 0..<6 {
+                switch CaptureProbe.nextStep(excluded: excluded, control: control, tests: tests) {
+                case .captureControl:
+                    probe.sharingType = .readOnly
+                    guard let presence = try await measure(probe, target: target, screenFrame: screen.frame, strip: stripFrame) else {
+                        return .needsScreenRecording
+                    }
+                    control = presence
+                case .captureTest:
+                    probe.sharingType = excluded ? .none : .readOnly
+                    guard let presence = try await measure(probe, target: target, screenFrame: screen.frame, strip: stripFrame) else {
+                        return .needsScreenRecording
+                    }
+                    tests.append(presence)
+                case .done(.visible(let exclusionWasOn)): return .visible(exclusionWasOn: exclusionWasOn)
+                case .done(.hidden): return .hidden
+                case .done(.inconclusive): return .couldNotRun
                 }
-                return CaptureProbe.outcome(excluded: true, test: test, control: control) == .hidden ? .hidden : .couldNotRun
             }
+            return .couldNotRun
         } catch {
             return .couldNotRun      // cancelled while waiting; the strip is removed by the defer above
         }

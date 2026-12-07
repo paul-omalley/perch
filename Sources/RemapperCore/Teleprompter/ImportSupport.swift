@@ -93,27 +93,19 @@ public enum ImportText {
         return result
     }
 
-    /// Visible text of an HTML page, for pages that are not a session deck. Scripts, styles, the title and comments are removed;
-    /// block-level tags (and `<br>`) end a paragraph; other tags vanish without leaving a space; entities are decoded last, so an
-    /// escaped `&lt;p&gt;` stays text. Each line is whitespace-collapsed and the lines are joined with a blank line.
+    /// The most HTML text the tag-stripping path will take. The importer refuses a longer page with "That file is too large".
+    public static let maximumHTMLTextBytes = 5 * 1024 * 1024
+
+    /// Visible text of an HTML page, for pages that are not a session deck. Scripts, styles, the title, comments and declarations are
+    /// removed; block-level tags (and `<br>`) end a paragraph; other tags vanish without leaving a space; a construct that never
+    /// closes stays as plain text. One pass over the page (see `HTMLText`). Entities are decoded last, so an escaped `&lt;p&gt;` stays
+    /// text. Each line is whitespace-collapsed and the lines are joined with a blank line.
     public static func stripTags(_ html: String) -> String {
         guard !html.isEmpty else { return "" }
-        var s = html
-        for pattern in [#"<!--.*?-->"#, #"<script\b[^>]*>.*?</script\s*>"#, #"<style\b[^>]*>.*?</style\s*>"#, #"<title\b[^>]*>.*?</title\s*>"#] {
-            s = replace(pattern, in: s, with: "")
-        }
-        let blocks = "p|div|br|hr|h[1-6]|li|ul|ol|tr|table|section|article|header|footer|aside|nav|blockquote|pre|figure|figcaption|dd|dt|dl|main"
-        s = replace("</?(?:\(blocks))(?=[\\s/>])[^>]*>", in: s, with: "\n")
-        s = replace(#"</?[A-Za-z][^>]*>"#, in: s, with: "")
-        s = TextExtraction.decodeEntities(s)
-        let lines = s.components(separatedBy: CharacterSet(charactersIn: "\n\r"))
-            .map { replace(#"\s+"#, in: $0, with: " ").trimmingCharacters(in: .whitespaces) }
+        let text = TextExtraction.decodeEntities(HTMLText.strip(html))
+        let lines = text.components(separatedBy: CharacterSet(charactersIn: "\n\r"))
+            .map { $0.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ") }
         return join(lines)
-    }
-
-    private static func replace(_ pattern: String, in s: String, with template: String) -> String {
-        guard let rx = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return s }
-        return rx.stringByReplacingMatches(in: s, range: NSRange(s.startIndex..., in: s), withTemplate: template)
     }
 
     // MARK: Titles
@@ -161,9 +153,9 @@ public enum ImportText {
 
 /// Rules for zip entry names, applied both to names found in an archive listing and to names asked for.
 public enum ZipPathGuard {
-    /// A name is safe when it is relative, has no `..` anywhere, no backslash, and no control characters.
+    /// A name is safe when it is relative, does not start with a dash (so `unzip` can never read it as an option), has no `..` anywhere, no backslash, and no control characters.
     public static func isSafe(_ path: String) -> Bool {
-        guard !path.isEmpty, path.utf8.count <= 1024, !path.hasPrefix("/"), !path.contains("..") else { return false }
+        guard !path.isEmpty, path.utf8.count <= 1024, !path.hasPrefix("/"), !path.hasPrefix("-"), !path.contains("..") else { return false }
         for scalar in path.unicodeScalars where scalar.value < 0x20 || scalar.value == 0x7F || scalar == "\\" { return false }
         return true
     }
