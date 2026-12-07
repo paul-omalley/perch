@@ -20,6 +20,17 @@ final class TeleprompterService {
     var flash: ((String) -> Void)?
     /// A setting was changed from here (the speed, the mode, click-through). Set by the app, which saves it into the configuration.
     var onSettingsChange: ((TeleprompterSettings) -> Void)?
+    /// Called on the main thread when the window shows or hides, starts or stops, changes mode, or another script opens or changes, and when a
+    /// library script is changed or deleted. Set by the settings page's model.
+    var onStateChange: (() -> Void)?
+    private struct PublishedState: Equatable {
+        var showing, running: Bool
+        var mode: TeleprompterMode
+        var scriptID, title: String?
+        var useRaw, pinned: Bool
+        var words: Int
+    }
+    private var published: PublishedState?
     /// Reads a script's source file again as raw text, for a sourced script whose file changed. Set by the importer; with none, the stored copy is used.
     /// It runs on `ScriptImporter.queue` (never the main thread, where Perch's event tap also runs), and the result is applied when it arrives.
     var reimport: ((URL) throws -> String)?
@@ -306,6 +317,103 @@ final class TeleprompterService {
         }
     }
 
+    // MARK: The library, from the settings page
+
+    /// A file the page imported (on `ScriptImporter.queue`): a library script that remembers its file and its modification time, shown at once.
+    /// Importing a file already in the library updates that entry (its title, pin and Use raw text stay) and carries the place by matching text.
+    func openImported(title: String, raw: String, sourcePath: String, sourceModified: Date?) {
+        var s = StoredScript(title: title, raw: raw, sourcePath: sourcePath, sourceModified: sourceModified)
+        let existing = script?.sourcePath == sourcePath ? script : library.list().first { $0.sourcePath == sourcePath }
+        if let existing {
+            s.id = existing.id; s.title = existing.title; s.pinned = existing.pinned; s.useRaw = existing.useRaw
+            let old = existing.id == script?.id ? spokenWords : Self.words(existing.raw, useRaw: existing.useRaw, options: settings.cleaner)
+            let place = existing.id == script?.id ? run.position : existing.position
+            s.position = PositionCarry.position(afterReloading: old, new: Self.words(raw, useRaw: s.useRaw, options: settings.cleaner), oldPosition: place)
+        }
+        open(s, showing: true)
+    }
+
+    /// Changes a library script in place (rename, pin, Use raw text). The open script is changed in memory too; when Use raw text changes, its
+    /// blocks are rebuilt and the place is carried to the same words.
+    func updateScript(id: String, _ change: (inout StoredScript) -> Void) {
+        if var s = script, s.id == id {
+            let useRawBefore = s.useRaw
+            change(&s)
+            script = s
+            if s.useRaw != useRawBefore {
+                let oldWords = spokenWords, oldPosition = run.position
+                rebuildBlocks()
+                run.seek(to: PositionCarry.position(afterReloading: oldWords, new: spokenWords, oldPosition: oldPosition), wordCount: wordCount)
+                voiceMoved()
+            }
+            persist(position: run.position)
+            refresh()
+        } else if var s = library.load(id: id) {
+            change(&s)
+            do { try library.save(s) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
+            onStateChange?()
+        }
+    }
+
+    /// Deletes a library script. When it is the one open, it is closed first (and nothing still running for it, a re-import or a save, can
+    /// bring it back).
+    func deleteScript(id: String) {
+        if script?.id == id {
+            reloads.invalidate()
+            stopMoving()
+            script = nil
+            rebuildBlocks()
+            refresh()
+        }
+        library.delete(id: id)
+        onStateChange?()
+    }
+
+    /// Reads a sourced script's file again now ("Reload from file"), changed or not, off the main thread. The open script swaps in the new
+    /// text when it arrives with its place carried by matching text; another script is updated in the library the same way.
+    func reloadFromFile(id: String) {
+        guard let s = script?.id == id ? script : library.load(id: id), let path = s.sourcePath else { return }
+        guard let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date else {
+            flash?("The script's file is missing, so the stored copy is kept")
+            return
+        }
+        if script?.id == id {
+            startReload(reloads.begin(scriptID: id), path: path, modified: modified)
+            return
+        }
+        ScriptImporter.importFile(URL(fileURLWithPath: path)) { [weak self] result in
+            guard let self, self.script?.id != id, var stored = self.library.load(id: id) else { return }
+            switch result {
+            case .failure(let error):
+                self.flash?("Could not read the script's file, so the stored copy is kept (\((error as? LocalizedError)?.errorDescription ?? "the file could not be read"))")
+            case .success(let imported):
+                let options = self.settings.cleaner
+                stored.position = PositionCarry.position(afterReloading: Self.words(stored.raw, useRaw: stored.useRaw, options: options),
+                                                         new: Self.words(imported.raw, useRaw: stored.useRaw, options: options), oldPosition: stored.position)
+                stored.raw = imported.raw
+                stored.sourceModified = modified
+                do { try self.library.save(stored) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
+                self.onStateChange?()
+            }
+        }
+    }
+
+    /// The spoken words of the open script (for the page's word count, time estimate and "finish in" pace).
+    var openWordCount: Int { wordCount }
+
+    private static func words(_ raw: String, useRaw: Bool, options: CleanerOptions) -> [String] {
+        ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: useRaw, options: options).blocks)
+    }
+
+    /// Tells the page and the menu bar when what they show changed. Cheap enough for every frame: it compares a few values.
+    private func publishState() {
+        let now = PublishedState(showing: isShowing, running: isRunning, mode: run.mode, scriptID: script?.id, title: script?.title,
+                                 useRaw: script?.useRaw ?? false, pinned: script?.pinned ?? false, words: wordCount)
+        guard now != published else { return }
+        published = now
+        onStateChange?()
+    }
+
     private func rebuildBlocks() {
         if let s = script {
             blocks = TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks
@@ -375,6 +483,7 @@ final class TeleprompterService {
         let gliding = voiceTarget != nil && run.isRunning && run.mode == .voice
         let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace) || gliding)
         driver.setRunning(moving)
+        publishState()
         guard let panel else { return }
         let total = TeleprompterProgress.totalSeconds(wordCount: wordCount, wpm: settings.wpm)      // cached count: runs every frame
         var d = TeleprompterDisplay()

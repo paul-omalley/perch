@@ -468,6 +468,7 @@ MainActor.assumeIsolated {
         if name == "mirror" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .mirror }
         if name == "keyboard" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .keyboard }
         if name == "zoomdraw" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .zoomDraw }
+        if name == "teleprompter" { SettingsNavigation.initialGeneral = true; SettingsNavigation.initialPresenting = .teleprompter }
         if let hub = HomeHub(rawValue: name) { SettingsNavigation.initialDevice = nil; SettingsNavigation.initialHub = hub }       // --page presenting|shared|devices
     }
     if let i = CommandLine.arguments.firstIndex(of: "--snapshot-overlay"), i + 1 < CommandLine.arguments.count {

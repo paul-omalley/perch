@@ -21,6 +21,7 @@ struct HomeView: View {
                     HubTile("Pointer tools", "Cursor wrap, auto hide and Mouse Jump", "cursorarrow.rays") { nav.openPresenting(.pointerTools) }
                     HubTile("Find my pointer", "Double tap a key to light up where the pointer is", "flashlight.on.fill") { nav.openPresenting(.pointerTools, anchor: "find.toggle") }
                     HubTile("Zoom and Draw", "Zoom, pan and draw on a still of the screen, and a break timer", "plus.magnifyingglass") { nav.openPresenting(.zoomDraw) }
+                    HubTile("Teleprompter", "Your script over everything, at your pace or following your voice", "text.alignleft") { nav.openPresenting(.teleprompter) }
                 }
                 HubGroup("Keep running") {
                     HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }

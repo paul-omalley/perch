@@ -73,6 +73,13 @@ import Testing
         #expect(TeleprompterPageText.ruleTitle("someday") == "Other")
     }
 
+    @Test func theCleaningRowsNameTheirTitlesAsAList() {
+        #expect(TeleprompterPageText.orList(["Script", "Say"]) == "Script or Say")
+        #expect(TeleprompterPageText.orList(["Related", "Links", "References"]) == "Related, Links or References")
+        #expect(TeleprompterPageText.orList(["Notes"]) == "Notes")
+        #expect(TeleprompterPageText.orList([]) == "(none set)")
+    }
+
     // MARK: The library
 
     private func script(_ title: String, source: String? = nil, pinned: Bool = false) -> StoredScript {

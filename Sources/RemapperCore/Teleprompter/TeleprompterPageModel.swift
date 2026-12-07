@@ -133,6 +133,12 @@ public enum TeleprompterPageText {
         return parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1]
     }
 
+    /// "Script or Say", "Related, Links or References": the callout titles and headings a cleaning rule names.
+    public static func orList(_ parts: [String]) -> String {
+        guard parts.count > 1 else { return parts.first ?? "(none set)" }
+        return parts.dropLast().joined(separator: ", ") + " or " + parts[parts.count - 1]
+    }
+
     // MARK: The library
 
     /// Where a script came from: "Pasted text", or its file's path with the home folder as "~", saying so when the file has gone.
