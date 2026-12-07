@@ -153,8 +153,7 @@ final class TeleprompterService {
         if !isShowing { show() }
         guard !isRunning else { return }
         if run.mode == .voice {
-            // Something other than the voice moved the place since it last listened: follow from here.
-            if abs(Int(run.position) - voice.position) > VoiceEase.lookAheadWords { _ = voice.moved(to: Int(run.position)) }
+            // Where the aligner follows from is decided when listening starts (`VoiceFollowCore.update(_:anchor:)`).
             guard prepareVoice() else { return }
             countedInSinceLoad = true
             run.play()
@@ -460,7 +459,9 @@ final class TeleprompterService {
         // Running in Voice with no follower (the mode came from the settings, or the model or microphone changed): set one up,
         // or pause when that is not possible yet.
         if VoiceFollowCore.shouldListen(conditions()), !voice.isListening, follower == nil, !prepareVoice() { stopMoving() }
-        applyVoice(voice.update(conditions()))
+        // Every route into listening (Play, a switch into Voice while running, a restart after a settings change) anchors the
+        // aligner at the run's place, since Pace and other movers never re-anchor it while they run.
+        applyVoice(voice.update(conditions(), anchor: Int(run.position)))
         // Out of Voice mode or hidden: let the model go (it holds a few hundred megabytes); Pause keeps it for a quick resume.
         if follower != nil, run.mode != .voice || !isShowing { releaseFollower() }
     }

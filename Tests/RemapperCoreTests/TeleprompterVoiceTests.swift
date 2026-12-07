@@ -36,6 +36,36 @@ import Foundation
     }
 }
 
+@Suite struct VoiceTranscriptTidyTests {
+    @Test func signOffSuffixesAreStrippedAfterRealWords() {
+        #expect(VoiceTranscript.speech(from: "and that is our roadmap. Thank you for watching this video.") == "and that is our roadmap.")
+        #expect(VoiceTranscript.speech(from: "the release went out. Please subscribe.") == "the release went out.")
+        #expect(VoiceTranscript.speech(from: "the fix took one line. Thanks for watching! Please subscribe") == "the fix took one line.")
+        #expect(VoiceTranscript.speech(from: "the fix took one line, thank you.") == "the fix took one line,")
+    }
+
+    @Test func signOffWordsInTheMiddleOfSpeechStay() {
+        #expect(VoiceTranscript.speech(from: "thank you for watching the latency graph with me") == "thank you for watching the latency graph with me")
+        #expect(VoiceTranscript.speech(from: "Thank you, and I am happy to take questions.") == "Thank you, and I am happy to take questions.")
+    }
+
+    @Test func aSignOffTheScriptExpectsIsKept() {
+        let expected: ([String]) -> Bool = { $0 == ["thank", "you"] }
+        #expect(VoiceTranscript.speech(from: "the whole story and thank you", keepSignOff: expected) == "the whole story and thank you")
+        #expect(VoiceTranscript.speech(from: "Thank you.", keepSignOff: expected) == "Thank you.")
+        #expect(VoiceTranscript.speech(from: "the whole story. Thanks for watching", keepSignOff: expected) == "the whole story.")
+        // A lone "you" is always noise, whatever the script says.
+        #expect(VoiceTranscript.speech(from: "you", keepSignOff: { _ in true }) == nil)
+    }
+
+    @Test func repetitionLoopsCollapse() {
+        #expect(VoiceTranscript.speech(from: "the the the the checkout page") == "the checkout page")
+        #expect(VoiceTranscript.speech(from: "it was very very slow") == "it was very very slow")
+        #expect(VoiceTranscript.speech(from: "slow, slow. Slow slow") == "slow,")
+        #expect(VoiceTranscript.speech(from: "you you you") == nil)
+    }
+}
+
 @Suite struct WhisperModelCatalogTests {
     @Test func catalogueListsTheEnglishModelsInSizeOrder() {
         let ids = WhisperModelCatalog.models.map(\.id)
@@ -199,10 +229,33 @@ import Foundation
         #expect(v.hear("can find the cause of a slow") == 25)
     }
 
-    @Test func aMoveToTheSamePlaceChangesNothing() {
+    @Test func aManualMoveToTheCurrentPlaceWhileListeningClearsAndReanchors() {
         var v = listening()
         _ = v.hear("Good morning everyone and thanks for joining")
+        #expect(v.moved(to: 7) == .clear)
+        #expect(v.position == 7)
+        // Re-anchored: the words heard before the move are fenced off, so the same text cannot move the cursor on.
+        #expect(v.hear("Good morning everyone and thanks for joining") == nil)
+        // New speech after the fenced words still moves it on.
+        #expect(v.hear("and thanks for joining today I want to walk you") == 13)
+    }
+
+    @Test func aManualMoveWhileNotListeningReanchorsWithNoClear() {
+        var v = VoiceFollowCore(scriptWords: words, position: 7)
         #expect(v.moved(to: 7) == nil)
+        #expect(v.moved(to: 3) == nil)
+        #expect(v.position == 3)
+    }
+
+    @Test func aNudgeBackOntoTheMatchedWordIsNotUndoneByTheSameSpeech() {
+        // The aligner matched to 7 and the window glided to 9 (look-ahead). Paul nudges back 2 words, onto 7 exactly.
+        var v = listening()
+        #expect(v.hear("Good morning everyone and thanks for joining") == 7)
+        #expect(VoiceEase.target(matched: 7, wordCount: words.count) == 9)
+        #expect(v.moved(to: 7) == .clear)
+        // The rolling text still holds the same words: nothing may pull the window forward again.
+        #expect(v.hear("Good morning everyone and thanks for joining") == nil)
+        #expect(v.hear("morning everyone and thanks for joining") == nil)
         #expect(v.position == 7)
     }
 
@@ -213,6 +266,53 @@ import Foundation
         #expect(v.load(scriptWords: other, position: 2) == .clear)
         #expect(v.position == 2)
         #expect(v.hear("Thank you all for coming along") == 6)
+    }
+
+    @Test func startingToListenAnchorsAtTheRunsPlace() {
+        // Pace ran on to word 20 while the aligner was still at 0; a switch to Voice while running must follow from 20.
+        var v = VoiceFollowCore(scriptWords: words, position: 0)
+        let on = VoiceFollowCore.Conditions(mode: .voice, isRunning: true, isShowing: true, hasWords: true)
+        #expect(v.update(on, anchor: 20) == .start)
+        #expect(v.position == 20)
+        #expect(v.hear("the cause of a slow checkout") == 26)
+    }
+
+    @Test func startingAgainInsideTheGlideKeepsTheAlignersPlace() {
+        // Pause then Play with the window up to the look-ahead past the last match: no words are skipped.
+        var v = listening()
+        _ = v.hear("Good morning everyone and thanks for joining")
+        let off = VoiceFollowCore.Conditions(mode: .voice, isRunning: false, isShowing: true, hasWords: true)
+        let on = VoiceFollowCore.Conditions(mode: .voice, isRunning: true, isShowing: true, hasWords: true)
+        _ = v.update(off, anchor: 9)
+        #expect(v.update(on, anchor: 9) == .start)
+        #expect(v.position == 7)
+        // Further away (or behind) it re-anchors at the run's place.
+        _ = v.update(off, anchor: 15)
+        #expect(v.update(on, anchor: 15) == .start)
+        #expect(v.position == 15)
+        _ = v.update(off, anchor: 2)
+        #expect(v.update(on, anchor: 2) == .start)
+        #expect(v.position == 2)
+    }
+
+    @Test func enteringVoiceFromAnotherModeAnchorsToo() {
+        var v = VoiceFollowCore(scriptWords: words, position: 0)
+        let pace = VoiceFollowCore.Conditions(mode: .pace, isRunning: true, isShowing: true, hasWords: true)
+        #expect(v.update(pace, anchor: 12) == nil)
+        #expect(v.position == 0)        // not listening: nothing to anchor yet
+        #expect(v.update(VoiceFollowCore.Conditions(mode: .voice, isRunning: true, isShowing: true, hasWords: true), anchor: 18) == .start)
+        #expect(v.position == 18)
+    }
+
+    @Test func aHallucinatedSignOffIsNotFollowedButAScriptedOneIs() {
+        let ending = "So that is the whole story and thank you".split(separator: " ").map(String.init)
+        var v = VoiceFollowCore(scriptWords: ending, position: 4)
+        _ = v.update(VoiceFollowCore.Conditions(mode: .voice, isRunning: true, isShowing: true, hasWords: true), anchor: 4)
+        // "thank you" is the script's own ending here, so it is kept and followed.
+        #expect(v.hear("the whole story and thank you") == 9)
+        var w = listening()
+        // Not in the script near the place: the sign-off is dropped and only the real words count.
+        #expect(w.hear("Good morning everyone and thanks for joining. Thanks for watching!") == 7)
     }
 
     @Test func aFailureStopsListeningUntilAskedAgain() {
