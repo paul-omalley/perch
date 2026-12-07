@@ -1148,6 +1148,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.zoomShortcut = zs.zoomKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.zoomModifiers) }
         s.drawShortcut = zs.drawKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.drawModifiers) }
         s.breakShortcut = zs.breakKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.breakModifiers) }
+        let t = TeleprompterService.shared, tk = t.settings.keys
+        s.teleprompterShowing = t.isShowing; s.teleprompterRunning = t.isRunning; s.teleprompterMode = t.mode
+        s.teleprompterScript = t.currentScript?.title
+        s.teleprompterShowShortcut = tk["show"]?.keyCode.map { KeyNames.description(keyCode: $0, modifiers: tk["show"]?.modifiers ?? []) }
+        s.teleprompterPlayShortcut = tk["playPause"]?.keyCode.map { KeyNames.description(keyCode: $0, modifiers: tk["playPause"]?.modifiers ?? []) }
         s.ringOn = config.ring.alwaysOn
         s.keystrokesOn = config.keystrokes.enabled
         let awake = KeepAwakeService.shared
@@ -1191,6 +1196,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .toggleDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() }
         case .toggleBreak: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() }
         case .startBreak(let minutes): DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.startBreak(minutes: minutes) }
+        case .toggleTeleprompter: TeleprompterService.shared.toggle()
+        case .toggleTeleprompterPlay: TeleprompterService.shared.togglePlay()
         case .toggleRing: toggleRing()
         case .toggleKeystrokes: toggleKeystrokes()
         case .keepAwakeFor(let minutes):

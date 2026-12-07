@@ -126,7 +126,9 @@ struct MenuPanelModelTests {
     ]
 
     /// Rows the panel has that the old menu did not, by id pattern.
-    static let panelOnly: [String] = ["keepAwake.whileOpen.none"]
+    static let panelOnly: [String] = ["keepAwake.whileOpen.none",
+                                      // The teleprompter (2026-12-08) came after the old menu.
+                                      "teleprompter", "teleprompter.script", "teleprompter.show", "teleprompter.play", "teleprompter.mode"]
 
     /// Row ids of a dynamic family: one member of each family is in the inventory, the rest are the same item for another device, app or workspace.
     static func family(_ id: String) -> String {
@@ -304,7 +306,7 @@ struct MenuPanelModelTests {
 
     @Test func rowOrderIsStable() {
         let expected = ["header", "devices.device.ist-pro", "devices.logitech.mx-master-3s", "devices.optionsPlus", "devices.quitMouseAssistant", "devices.pending.1234-abcd",
-                        "enabled", "macros.stopAll", "workspaces", "pin", "pin.unpinAll", "zoom",
+                        "enabled", "macros.stopAll", "workspaces", "pin", "pin.unpinAll", "zoom", "teleprompter",
                         "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror",
                         "permissions.accessibility", "permissions.inputMonitoring", "permissions.open", "advanced", "settings", "quit"]
         #expect(MenuPanelModel.make(.fixtureFull).topRowIDs == expected)
@@ -331,6 +333,57 @@ struct MenuPanelModelTests {
         // Choice rows sit in a section named for the choice, so VoiceOver hears a named group.
         #expect(m.row(id: "audio.output")?.pageSections.first { $0.rows.contains { $0.id == "audio.output.device.spk" } }?.title == "Output device")
         #expect(m.row(id: "audio.input")?.pageSections.first { $0.rows.contains { $0.id == "audio.input.device.mic" } }?.title == "Input device")
+    }
+
+    // MARK: Teleprompter
+
+    private func teleprompter(showing: Bool, running: Bool, mode: TeleprompterMode, script: String?) -> MenuPanelModel {
+        var s = MenuPanelState.fixtureFull
+        s.teleprompterShowing = showing; s.teleprompterRunning = running; s.teleprompterMode = mode; s.teleprompterScript = script
+        s.teleprompterShowShortcut = "⌃⌥T"; s.teleprompterPlayShortcut = nil
+        return MenuPanelModel.make(s)
+    }
+
+    @Test func theTeleprompterIsAPageAfterZoomAndDraw() {
+        let m = teleprompter(showing: true, running: true, mode: .pace, script: "Quarterly review")
+        let controls = m.section(id: "controls")?.rows.map(\.id) ?? []
+        #expect(controls.last == "teleprompter" && controls.dropLast().last == "zoom", "\(controls)")
+        let row = m.row(id: "teleprompter")
+        #expect(row?.title == "Teleprompter" && row?.kind.isPage == true && row?.systemImage == "text.alignleft")
+        #expect(row?.pageRows.map(\.id) == ["teleprompter.script", "teleprompter.show", "teleprompter.play", "teleprompter.mode"])
+    }
+
+    @Test func theTeleprompterPageSaysTheScriptTheModeAndWhetherItRuns() {
+        let on = teleprompter(showing: true, running: true, mode: .pace, script: "Quarterly review")
+        #expect(on.row(id: "teleprompter.script")?.title == "Quarterly review" && on.row(id: "teleprompter.script")?.kind == .info)
+        #expect(on.row(id: "teleprompter.show")?.kind == .toggle(true) && on.row(id: "teleprompter.show")?.title == "Show the teleprompter")
+        #expect(on.row(id: "teleprompter.show")?.shortcutHint == "⌃⌥T" && on.row(id: "teleprompter.play")?.shortcutHint == nil)
+        #expect(on.row(id: "teleprompter.play")?.kind == .toggle(true) && on.row(id: "teleprompter.play")?.title == "Pause the script")
+        #expect(on.row(id: "teleprompter.mode")?.title == "Mode: Pace" && on.row(id: "teleprompter.mode")?.kind == .info)
+        #expect(on.row(id: "teleprompter")?.detail == "Running in Pace")
+
+        let paused = teleprompter(showing: true, running: false, mode: .voice, script: "Quarterly review")
+        #expect(paused.row(id: "teleprompter.play")?.kind == .toggle(false) && paused.row(id: "teleprompter.play")?.title == "Play the script")
+        #expect(paused.row(id: "teleprompter.mode")?.title == "Mode: Voice" && paused.row(id: "teleprompter")?.detail == "Paused in Voice")
+
+        let hidden = teleprompter(showing: false, running: false, mode: .manual, script: nil)
+        #expect(hidden.row(id: "teleprompter.script")?.title == "No script open")
+        #expect(hidden.row(id: "teleprompter.show")?.kind == .toggle(false) && hidden.row(id: "teleprompter.mode")?.title == "Mode: Manual")
+        #expect(hidden.row(id: "teleprompter")?.detail == nil, "nothing to say while the window is hidden")
+        #expect(hidden.row(id: "teleprompter.play")?.isEnabled == false && hidden.activate("teleprompter.play") == nil, "no script, nothing to play")
+    }
+
+    @Test func theTeleprompterRowsFireTheirActionsAndKeepThePanelOpen() {
+        let m = teleprompter(showing: true, running: false, mode: .pace, script: "Quarterly review")
+        #expect(m.activate("teleprompter.show") == .toggleTeleprompter)
+        #expect(m.activate("teleprompter.play") == .toggleTeleprompterPlay)
+        #expect(m.activate("teleprompter.script") == nil && m.activate("teleprompter.mode") == nil)
+        #expect(!MenuPanelAction.toggleTeleprompter.closesPanel && !MenuPanelAction.toggleTeleprompterPlay.closesPanel)
+        #expect(!MenuPanelAction.toggleTeleprompter.startsAfterClosing)
+    }
+
+    @Test func theModeHasAShortName() {
+        #expect(TeleprompterMode.manual.title == "Manual" && TeleprompterMode.pace.title == "Pace" && TeleprompterMode.voice.title == "Voice")
     }
 
     // MARK: Keyboard focus

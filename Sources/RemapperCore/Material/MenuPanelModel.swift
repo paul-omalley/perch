@@ -56,6 +56,14 @@ public struct MenuPanelState: Equatable, Sendable {
     public var zoomShortcut: String?
     public var drawShortcut: String?
     public var breakShortcut: String?
+    // The teleprompter.
+    public var teleprompterShowing = false
+    public var teleprompterRunning = false
+    public var teleprompterMode: TeleprompterMode = .manual
+    /// The open script's title; nil when none is open.
+    public var teleprompterScript: String?
+    public var teleprompterShowShortcut: String?
+    public var teleprompterPlayShortcut: String?
 
     // Presenting.
     public var ringOn = false
@@ -96,6 +104,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     case setUpNewMouse, quitMouseAssistant
     case toggleEnabled, stopAllMacros, runWorkspace(String), openWorkspaces, togglePin, unpinAll
     case toggleZoom, toggleDraw, toggleBreak, startBreak(minutes: Int)
+    case toggleTeleprompter, toggleTeleprompterPlay
     case toggleRing, toggleKeystrokes
     case keepAwakeFor(minutes: Int), keepAwakeUntil, keepAwakeWhileOpen(pid: Int32), toggleKeepAwakeDisplaySleep, toggleKeepAwake
     case chooseAudio(uid: String, scope: AudioScope), setAudioMuted(uid: String, scope: AudioScope, muted: Bool)
@@ -109,7 +118,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     public var closesPanel: Bool {
         switch self {
         case .toggleEnabled, .toggleRing, .toggleKeystrokes, .toggleHideDesktop, .toggleFocusDim, .toggleMirror, .toggleKeepAwakeDisplaySleep,
-             .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros:
+             .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros, .toggleTeleprompter, .toggleTeleprompterPlay:
             return false
         default:
             return true
@@ -275,6 +284,8 @@ extension MenuPanelModel {
             controls.append(MenuPanelRow(id: "pin.unpinAll", title: "Unpin all \(s.pinCount) windows", systemImage: "pin.slash", kind: .action, action: .unpinAll))
         }
         controls.append(MenuPanelRow(id: "zoom", title: "Zoom and Draw", systemImage: "plus.magnifyingglass", kind: .page(zoomPage(s))))
+        controls.append(MenuPanelRow(id: "teleprompter", title: "Teleprompter", systemImage: "text.alignleft", kind: .page(teleprompterPage(s)),
+                                     detail: s.teleprompterShowing ? "\(s.teleprompterRunning ? "Running" : "Paused") in \(s.teleprompterMode.title)" : nil))
         out.append(MenuPanelSection(id: "controls", rows: controls))
 
         // The presenting tools.
@@ -339,6 +350,20 @@ extension MenuPanelModel {
             rows.append(MenuPanelRow(id: "zoom.breakFor", title: "Start a break for", systemImage: "hourglass", kind: .page([MenuPanelSection(id: "zoom.breakFor.list", rows: lengths)])))
         }
         return [MenuPanelSection(id: "zoom.tools", rows: rows)]
+    }
+
+    /// The teleprompter: the open script, show or hide, play or pause, and the mode. Play needs a script.
+    private static func teleprompterPage(_ s: MenuPanelState) -> [MenuPanelSection] {
+        let rows = [
+            MenuPanelRow(id: "teleprompter.script", title: s.teleprompterScript ?? "No script open", systemImage: "doc.text", kind: .info),
+            MenuPanelRow(id: "teleprompter.show", title: "Show the teleprompter", systemImage: "macwindow", kind: .toggle(s.teleprompterShowing),
+                         shortcutHint: s.teleprompterShowShortcut, action: .toggleTeleprompter),
+            MenuPanelRow(id: "teleprompter.play", title: s.teleprompterRunning ? "Pause the script" : "Play the script", systemImage: "playpause",
+                         kind: .toggle(s.teleprompterRunning), isEnabled: s.teleprompterScript != nil, shortcutHint: s.teleprompterPlayShortcut,
+                         action: .toggleTeleprompterPlay),
+            MenuPanelRow(id: "teleprompter.mode", title: "Mode: \(s.teleprompterMode.title)", systemImage: "dial.medium", kind: .info),
+        ]
+        return [MenuPanelSection(id: "teleprompter.controls", rows: rows)]
     }
 
     private static func keepAwakePage(_ s: MenuPanelState) -> [MenuPanelSection] {
