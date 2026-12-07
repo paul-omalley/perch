@@ -1,0 +1,357 @@
+import AppKit
+import QuartzCore
+import RemapperCore
+
+/// The teleprompter: the hot keys, the menu, automation and button entry points, the one floating window, and the run state behind it
+/// (`TeleprompterRun`: the mode and whether it is running, and the reading position as a spoken-word index). Manual and Pace work now;
+/// Voice arrives with the speech model. Nothing runs while the window is hidden, and the window never takes the focus from the app in front.
+/// The position is saved per script in the library while it moves (at most every few seconds) and whenever it pauses, hides or changes script.
+final class TeleprompterService {
+    static let shared = TeleprompterService()
+
+    private(set) var settings = TeleprompterSettings()
+
+    /// Shows a short message on screen. Set by the app.
+    var flash: ((String) -> Void)?
+    /// A setting was changed from here (the speed, the mode, click-through). Set by the app, which saves it into the configuration.
+    var onSettingsChange: ((TeleprompterSettings) -> Void)?
+    /// Reads a script's source file again as raw text, for a sourced script whose file changed. Set by the importer; with none, the stored copy is used.
+    var reimport: ((URL) throws -> String)?
+
+    private var run = TeleprompterRun()
+    private var script: StoredScript?
+    private var blocks: [ScriptBlock] = []
+    private var wordCount = 0
+    private var sentenceStops: [Int] = []
+    private var sections: [ScriptNavigation.Section] = []
+    private var panel: TeleprompterPanel?
+    private let driver = ScrollDriver()
+    private var countdownStart: CFTimeInterval?
+    private var countedInSinceLoad = false
+    private var saver = PositionSaveDebounce(saved: 0, at: 0)
+    private var applied = false
+    private var observers: [NSObjectProtocol] = []
+
+    /// The scripts, one file each in Application Support (not synced: they can be large).
+    let library = ScriptLibrary(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("TrackballRemapper/Teleprompter", isDirectory: true))
+
+    var isShowing: Bool { panel?.isVisible ?? false }
+    /// Running, or counting in to run.
+    var isRunning: Bool { run.isRunning || countdownStart != nil }
+    var mode: TeleprompterMode { run.mode }
+    var currentScript: StoredScript? { script }
+
+    // MARK: Settings
+
+    func apply(_ new: TeleprompterSettings) {
+        let old = settings
+        settings = new.clamped
+        if !applied {
+            applied = true
+            run = TeleprompterRun(mode: settings.mode)
+            // The one place recents are pruned: once, as Perch starts.
+            library.pruneRecents(now: Date())
+        } else if old.mode != settings.mode {
+            run.setMode(settings.mode)
+        }
+        let keys = settings.keys
+        func bind(_ hotKey: GlobalHotKey, _ name: String, _ action: @escaping () -> Void) {
+            hotKey.onPress = action
+            hotKey.register(keyCode: keys[name]?.keyCode, modifiers: keys[name]?.modifiers ?? [])
+        }
+        bind(GlobalHotKey.teleprompterShow, "show") { [weak self] in self?.toggle() }
+        bind(GlobalHotKey.teleprompterPlayPause, "playPause") { [weak self] in self?.togglePlay() }
+        bind(GlobalHotKey.teleprompterFaster, "faster") { [weak self] in self?.faster() }
+        bind(GlobalHotKey.teleprompterSlower, "slower") { [weak self] in self?.slower() }
+        bind(GlobalHotKey.teleprompterBack, "back") { [weak self] in self?.jump(sentences: -1) }
+        bind(GlobalHotKey.teleprompterNextSection, "nextSection") { [weak self] in self?.jump(sections: 1) }
+        bind(GlobalHotKey.teleprompterVoice, "voice") { [weak self] in self?.toggleVoice() }
+        bind(GlobalHotKey.teleprompterClickThrough, "clickThrough") { [weak self] in self?.toggleClickThrough() }
+        if old.cleaner != settings.cleaner, script != nil { rebuildBlocks() }
+        applyToWindow()
+        refresh()
+    }
+
+    /// Perch is quitting: save the place and leave nothing on screen.
+    func shutdown() {
+        stopMoving()
+        savePosition()
+        driver.invalidate()
+        for o in observers { NotificationCenter.default.removeObserver(o) }
+        observers = []
+        panel?.orderOut(nil)
+        panel = nil
+    }
+
+    // MARK: Entry points (hot keys, the menu, automation and button actions)
+
+    /// Shows the window on the display with the pointer, opening the most recent script if none is open.
+    func show() {
+        if script == nil, let recent = library.list().first { open(recent, showing: false) }
+        let p = ensurePanel()
+        if !p.isVisible {
+            p.present(on: TeleprompterScreens.pointerScreen() ?? NSScreen.screens[0])
+            p.rememberFrame()
+        }
+        refresh()
+    }
+
+    /// Hides the window. Anything moving stops (nothing scrolls unseen) and the place is saved.
+    func hide() {
+        stopMoving()
+        savePosition()
+        panel?.orderOut(nil)
+        refresh()
+    }
+
+    func toggle() { isShowing ? hide() : show() }
+
+    /// Starts the script: in Pace, after the 3-2-1 count when that is on and the script has not run since it was opened. In Manual it only
+    /// changes the badge and what the clicker means. With nothing to read it does nothing.
+    func play() {
+        guard wordCount > 0 else { flash?("Nothing to read"); return }
+        if run.mode == .voice { flash?("Voice mode is not available yet"); return }
+        if !isShowing { show() }
+        guard !isRunning else { return }
+        if run.mode == .pace, run.position >= Double(wordCount) { run.seek(to: 0, wordCount: wordCount) }     // at the end: from the top
+        if run.mode == .pace, settings.countdown, !countedInSinceLoad {
+            countedInSinceLoad = true
+            countdownStart = CACurrentMediaTime()
+        } else {
+            countedInSinceLoad = true
+            run.play()
+        }
+        refresh()
+    }
+
+    func pause() {
+        stopMoving()
+        savePosition()
+        refresh()
+    }
+
+    func togglePlay() { isRunning ? pause() : play() }
+
+    func setSpeed(wpm: Int) {
+        var s = settings
+        s.wpm = min(max(wpm, TeleprompterSettings.wpmRange.lowerBound), TeleprompterSettings.wpmRange.upperBound)
+        guard s.wpm != settings.wpm else { panel?.scriptView.showToast("\(s.wpm) words a minute"); return }
+        commit(s)
+        panel?.scriptView.showToast("\(s.wpm) words a minute")
+    }
+
+    func faster() { setSpeed(wpm: TeleprompterRun.stepped(settings.wpm, by: 1)) }
+    func slower() { setSpeed(wpm: TeleprompterRun.stepped(settings.wpm, by: -1)) }
+
+    /// Back (negative) or forward by whole sentences.
+    func jump(sentences: Int) {
+        guard wordCount > 0 else { return }
+        seek(ScriptNavigation.target(from: run.position, stops: sentenceStops, steps: sentences, wordCount: wordCount))
+    }
+
+    /// Back (negative) or forward by sections (headings).
+    func jump(sections steps: Int) {
+        guard wordCount > 0 else { return }
+        let stops = Array(Set(sections.map(\.word).filter { $0 < wordCount })).sorted()
+        seek(ScriptNavigation.target(from: run.position, stops: stops, steps: steps, wordCount: wordCount))
+    }
+
+    func setMode(_ new: TeleprompterMode) {
+        guard new != .voice else { flash?("Voice mode is not available yet"); return }
+        var s = settings
+        s.mode = new
+        run.setMode(new)
+        commit(s)
+    }
+
+    func toggleVoice() { flash?("Voice mode is not available yet") }
+
+    func toggleClickThrough() {
+        var s = settings
+        s.clickThrough.toggle()
+        commit(s)
+        flash?(s.clickThrough ? "Teleprompter: clicks now pass through. Press the shortcut again to use the window." : "Teleprompter: the window takes clicks again")
+    }
+
+    func open(scriptID: String) {
+        guard let s = library.load(id: scriptID) else { flash?("That script is not in the library"); return }
+        open(script: s)
+    }
+
+    func open(script: StoredScript) { open(script, showing: true) }
+
+    /// Loads pasted or given text as a new library script (a "recent", with no source file) and shows it.
+    func load(text: String, title: String?) {
+        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let s = StoredScript(title: given.isEmpty ? Self.title(for: text, options: settings.cleaner) : given, raw: text)
+        open(s, showing: true)
+    }
+
+    // MARK: Opening a script
+
+    private func open(_ incoming: StoredScript, showing: Bool) {
+        stopMoving()
+        savePosition()
+        var s = incoming
+        if let path = s.sourcePath {
+            let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+            if modified == nil {
+                flash?("The script's file is missing, so the stored copy is shown")
+            } else if ScriptLibrary.needsReload(s, fileModified: modified), let reimport {
+                do {
+                    let raw = try reimport(URL(fileURLWithPath: path))
+                    let oldWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
+                    let newWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
+                    s.position = PositionCarry.position(afterReloading: oldWords, new: newWords, oldPosition: s.position)
+                    s.raw = raw
+                    s.sourceModified = modified
+                } catch {
+                    flash?("Could not read the script's file again, so the stored copy is shown")
+                }
+            }
+        }
+        s.lastOpened = Date()
+        script = s
+        countedInSinceLoad = false
+        rebuildBlocks()
+        // loadScript only clamps at 0; seek clamps to the end too.
+        run.loadScript(position: s.position)
+        run.seek(to: s.position, wordCount: wordCount)
+        persist(position: run.position)
+        if showing { show() } else { refresh() }
+    }
+
+    private func rebuildBlocks() {
+        guard let s = script else { blocks = []; wordCount = 0; sentenceStops = []; sections = []; panel?.scriptView.setScript([], sections: []); return }
+        blocks = TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks
+        wordCount = ScriptStats.wordCount(blocks)
+        sentenceStops = ScriptNavigation.sentenceStarts(blocks)
+        sections = ScriptNavigation.sections(blocks)
+        run.seek(to: run.position, wordCount: wordCount)
+        panel?.scriptView.setScript(blocks, sections: sections)
+    }
+
+    private static func title(for text: String, options: CleanerOptions) -> String {
+        let r = TeleprompterBlocks.blocks(raw: text, useRaw: false, options: options)
+        if let t = r.title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
+        let words = ScriptStats.spokenWords(r.blocks).prefix(6)
+        return words.isEmpty ? "Untitled script" : words.joined(separator: " ")
+    }
+
+    // MARK: Moving
+
+    private func seek(_ target: Double) {
+        run.seek(to: target, wordCount: wordCount)
+        refresh()
+    }
+
+    private func nudge(_ words: Double) {
+        guard words.isFinite, words != 0 else { return }
+        run.nudge(by: words, wordCount: wordCount)
+        refresh()
+    }
+
+    private func stopMoving() {
+        countdownStart = nil
+        run.pause()
+    }
+
+    private func tick(_ dt: Double) {
+        if let start = countdownStart, TeleprompterCountdown.value(elapsed: CACurrentMediaTime() - start) == nil {
+            countdownStart = nil
+            run.play()
+        }
+        let wasRunning = run.isRunning
+        run.advance(dt: dt, wpm: settings.wpm, wordCount: wordCount)
+        if wasRunning, !run.isRunning { savePosition() }          // reached the end
+        refresh()
+    }
+
+    /// Pushes the state to the window, starts or stops the frame clock, and saves the position now and then while it moves.
+    private func refresh() {
+        let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace))
+        driver.setRunning(moving)
+        guard let panel else { return }
+        let total = ScriptStats.seconds(blocks: blocks, wpm: settings.wpm)
+        var d = TeleprompterDisplay()
+        d.position = run.position
+        d.isRunning = isRunning
+        d.mode = run.mode
+        d.wpm = settings.wpm
+        d.countdown = countdownStart.flatMap { TeleprompterCountdown.value(elapsed: CACurrentMediaTime() - $0) }
+        d.progress = TeleprompterProgress(position: run.position, wordCount: wordCount, totalSeconds: total)
+        d.hasWords = wordCount > 0
+        panel.scriptView.update(d)
+        if saver.shouldSave(position: run.position, now: CACurrentMediaTime()) { persist(position: run.position, markSaved: false) }
+    }
+
+    // MARK: Saving
+
+    /// Saves the position now when it changed since the script was last written.
+    private func savePosition() {
+        guard let s = script, abs(s.position - run.position) > 0.001 else { return }
+        persist(position: run.position)
+    }
+
+    private func persist(position: Double, markSaved: Bool = true) {
+        guard var s = script else { return }
+        s.position = position
+        script = s
+        if markSaved { saver.markSaved(position: position, now: CACurrentMediaTime()) }
+        do { try library.save(s) } catch { Log.info("teleprompter: could not save the script's place (\(type(of: error)))") }
+    }
+
+    // MARK: Settings from here
+
+    private func commit(_ s: TeleprompterSettings) {
+        settings = s.clamped
+        applyToWindow()
+        refresh()
+        onSettingsChange?(settings)
+    }
+
+    // MARK: The window
+
+    private func applyToWindow() {
+        panel?.apply(settings)
+        panel?.scriptView.apply(settings)
+    }
+
+    @discardableResult
+    private func ensurePanel() -> TeleprompterPanel {
+        if let panel { return panel }
+        let p = TeleprompterPanel()
+        panel = p
+        p.apply(settings)
+        p.scriptView.apply(settings)
+        p.scriptView.setScript(blocks, sections: sections)
+        p.scriptView.onAction = { [weak self] action in self?.handle(action) }
+        driver.attach(to: p.scriptView)
+        driver.onTick = { [weak self] dt in self?.tick(dt) }
+        let centre = NotificationCenter.default
+        // A display was added, removed or rearranged: keep the window on a connected display.
+        observers.append(centre.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, let panel = self.panel, panel.isVisible else { return }
+            panel.ensureOnScreen()
+            panel.rememberFrame()
+        })
+        // However the window moved or changed size, remember it for its display.
+        for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
+            observers.append(centre.addObserver(forName: name, object: p, queue: .main) { [weak p] _ in p?.rememberFrame() })
+        }
+        return p
+    }
+
+    private func handle(_ action: TeleprompterAction) {
+        switch action {
+        case .playPause: togglePlay()
+        case .slower: slower()
+        case .faster: faster()
+        case .close: hide()
+        case .mode(let m): setMode(m)
+        case .section(let i): if sections.indices.contains(i) { seek(Double(sections[i].word)) }
+        case .nudge(let words): nudge(words)
+        }
+    }
+}

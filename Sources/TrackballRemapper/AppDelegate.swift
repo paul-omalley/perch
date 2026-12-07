@@ -142,6 +142,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.onFlash = { [weak self] text in self?.flash(text) }
         SystemActions.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text) } }
         ZoomToolsService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
+        TeleprompterService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
+        TeleprompterService.shared.onSettingsChange = { [weak self] settings in self?.config.teleprompter = settings }
 
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
         let executor = AutomationExecutor(store: store, engine: engine, flash: { [weak self] text in self?.flash(text) })
@@ -634,6 +636,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
         ZoomToolsService.shared.shutdown()
+        TeleprompterService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
         hid.stop()
@@ -1262,6 +1265,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PointerToolsService.shared.apply(cfg.pointerTools)
         AlwaysOnTopService.shared.apply(cfg.windowTools)
         ZoomToolsService.shared.apply(cfg.zoomTools)
+        TeleprompterService.shared.apply(cfg.teleprompter)
         AudioRuntime.controller?.apply(settings: cfg.audio)
     }
 

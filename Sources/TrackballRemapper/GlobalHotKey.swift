@@ -20,6 +20,15 @@ final class GlobalHotKey {
     static let zoomStill = GlobalHotKey(id: 9, name: "Zoom")
     static let zoomDraw = GlobalHotKey(id: 10, name: "Draw")
     static let breakTimer = GlobalHotKey(id: 11, name: "Break timer")
+    /// The teleprompter's eight shortcuts.
+    static let teleprompterShow = GlobalHotKey(id: 12, name: "Teleprompter show")
+    static let teleprompterPlayPause = GlobalHotKey(id: 13, name: "Teleprompter play and pause")
+    static let teleprompterFaster = GlobalHotKey(id: 14, name: "Teleprompter faster")
+    static let teleprompterSlower = GlobalHotKey(id: 15, name: "Teleprompter slower")
+    static let teleprompterBack = GlobalHotKey(id: 16, name: "Teleprompter back a sentence")
+    static let teleprompterNextSection = GlobalHotKey(id: 17, name: "Teleprompter next section")
+    static let teleprompterVoice = GlobalHotKey(id: 18, name: "Teleprompter voice")
+    static let teleprompterClickThrough = GlobalHotKey(id: 19, name: "Teleprompter click-through")
 
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false
