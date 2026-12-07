@@ -103,8 +103,7 @@ final class TeleprompterService {
     func hide() {
         stopMoving()
         savePosition()
-        panel?.giveBackKeys()
-        panel?.orderOut(nil)
+        panel?.orderOut(nil)      // ordering out gives up key status, so the keys go back to the app in front
         refresh()
     }
 
@@ -165,8 +164,9 @@ final class TeleprompterService {
         guard new != .voice else { flash?("Voice mode is not available yet"); return }
         var s = settings
         s.mode = new
-        // A count in belongs to the old mode: without this, a Pace count would finish and set Manual "running".
-        countdownStart = nil
+        // A count in belongs to the old mode: without this, a Pace count would finish and set Manual "running". Asking for the
+        // mode already in use changes nothing, so the count carries on.
+        if new != run.mode { countdownStart = nil }
         run.setMode(new)
         commit(s)
     }

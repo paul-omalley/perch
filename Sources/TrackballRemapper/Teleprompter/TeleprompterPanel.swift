@@ -89,14 +89,23 @@ final class TeleprompterPanel: NSPanel {
         makeFirstResponder(scriptView)
     }
 
-    /// Gives the keys back to the app in front (the presentation), on Escape and on hide. Perch is never activated; the front app already is
-    /// the active one, so asking it to activate again hands its key window the keyboard back.
+    /// Gives the keys back to the app in front (the presentation) on Escape, while the panel stays on screen. (Hide needs nothing more:
+    /// `orderOut` gives up key status by itself.)
+    ///
+    /// `resignKey()` must not be called for this: it is the notification AppKit sends a window when it has already lost key status, and
+    /// calling it does not take the status away. What does: ordering the panel out (AppKit moves key status back to the active app's key
+    /// window) and straight back in with `orderFrontRegardless()`, which shows a window without making it key. Both happen in the same run
+    /// loop turn, so the window server shows no gap. Nothing else changes: the frame, level, opacity, sharing type and click-through are
+    /// window properties that ordering leaves alone, the service observes no key, close or visibility notifications (only screen changes,
+    /// moves and resizes, none of which fire), and the display link keeps ticking, so a count in or a scroll carries on.
+    /// Perch is never activated, and nothing happens while Perch itself is active or is the front app (keys then belong to Perch anyway).
     func giveBackKeys() {
         guard isKeyWindow else { return }
-        resignKey()
-        if let front = NSWorkspace.shared.frontmostApplication, front.processIdentifier != ProcessInfo.processInfo.processIdentifier {
-            front.activate()
-        }
+        makeFirstResponder(nil)
+        guard !NSApp.isActive,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        orderOut(nil)
+        orderFrontRegardless()
     }
 
     /// Shows a menu from the panel. The panel sits above the menu level, so it steps down to the floating level while the menu is open.
