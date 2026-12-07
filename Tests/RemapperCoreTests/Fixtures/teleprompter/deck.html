@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="UTF-8">
+<title>Lighthouse Keeping 101 (invented test deck)</title>
+<style>
+  :root { --stage-w: 1920px; --stage-h: 1080px; }
+  .slide { position: absolute; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- ═══ SLIDE 00 · HOLD ═══ -->
+  <section class="slide slide--divider" data-slide="•" data-section="hold"
+      data-notes="Hold on this slide until the room settles.">
+    <div class="content"><h2 class="div-title stg">Lighthouse Keeping 101</h2></div>
+  </section>
+
+  <!-- <section class="slide slide--content" data-slide="99" data-notes="Commented out, must never appear."> -->
+
+  <section class="slide slide--title" data-slide="1" data-section="cover" data-decode
+      data-notes="Good morning, everyone.&#10;&#10;Today we keep the light on. It's &quot;simple&quot;, but it isn't easy &amp; it never was.">
+    <div class="content">
+      <h1 class="series-name" data-target="Lighthouse Keeping 101">Lighthouse Keeping 101</h1>
+    </div>
+  </section>
+
+  <section class="slide slide--content" data-slide="2" data-section="why">
+    <div class="content"><h2 class="stg">No notes on this slide at all</h2></div>
+  </section>
+
+  <section class="slide slide--content" data-slide="3" data-section="blank" data-notes="   &#10;  ">
+    <div class="content"><h2 class="stg">Whitespace-only notes count as none</h2></div>
+  </section>
+
+  <section class="slide slide--big-statement" data-slide="4" data-section="story"
+    data-notes='Single quoted attribute: the "story" of the Fastnet rock. 5 &lt; 6 &gt; 4.'>
+    <div class="content"><p class="stg">The light must never go out.</p></div>
+  </section>
+
+  <section class="slide slide--demo" data-slide="5" data-section="demo" data-notes="Trim the wick.&#10;Check the oil.&#10;Polish the lens.">
+    <div class="content"><p class="stg">Demo</p></div>
+  </section>
+
+</div>
+
+<aside id="notes-panel" aria-hidden="true"><div id="notes-body">No speaker notes for this slide.</div></aside>
+
+<script>
+const slides = Array.from(document.querySelectorAll('.slide'));
+const example = '<section class="slide" data-slide="98" data-notes="Inside a script, must never appear.">';
+</script>
+</body>
+</html>
