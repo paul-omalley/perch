@@ -45,6 +45,8 @@
 	<string>Perch reads raw button reports from your ELECOM trackball and talks to your Logitech devices, so it can see and remap buttons macOS hides.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Perch listens to you read your script so the teleprompter can keep up. Audio stays on this Mac.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Perch uses the camera to show the Mirror: your picture in a small window on the desktop, for checking how you look before a call or including yourself in a recording. Nothing is recorded or saved.</string>
 </dict>

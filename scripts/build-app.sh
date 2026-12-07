@@ -50,6 +50,14 @@ mkdir -p "$APP/Contents/Resources/schemas"
 cp docs/schemas/*.schema.json "$APP/Contents/Resources/schemas/"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 mkdir -p "$APP/Contents/Resources"
+# SwiftPM resource bundles from the build products (WhisperKit 1.1.1 and its ArgmaxCore have none today, so this copies nothing).
+# Caution for a future dependency that adds one: SwiftPM's generated `Bundle.module` looks next to the app (Perch.app/<name>.bundle,
+# where codesign refuses unsealed content) and then in the build folder, not in Contents/Resources, so such a package must find its
+# bundle through Bundle.main's resource URL or it will only work on the Mac that built it.
+for bundle in "$(dirname "$BIN")"/*.bundle; do
+  [ -d "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
+done
+
 # ELECOM artwork for the settings window (personal use only; kept in the private repository).
 for img in Resources/VendorArt/*.png; do
   [ -e "$img" ] && cp "$img" "$APP/Contents/Resources/"
@@ -136,9 +144,11 @@ if [ -z "$IDENTITY" ] && [ "${USE_DEV_CERT:-0}" = "1" ]; then
 fi
 
 if [ -n "$IDENTITY" ]; then
-  echo "Signing with identity: $IDENTITY"
-  codesign --force --options runtime --sign "$IDENTITY" "$APP"
+  # The hardened runtime blocks the microphone unless the app is entitled to it (Voice mode); see scripts/Perch.entitlements.
+  echo "Signing with identity: $IDENTITY (hardened runtime, scripts/Perch.entitlements)"
+  codesign --force --options runtime --entitlements scripts/Perch.entitlements --sign "$IDENTITY" "$APP"
 else
+  # Ad hoc: no hardened runtime, so no entitlements are needed (the microphone works after the usual permission prompt).
   echo "No signing identity found: ad-hoc signing with a pinned designated requirement"
   codesign --force --sign - -r="designated => identifier \"$BUNDLE_ID\"" "$APP"
 fi

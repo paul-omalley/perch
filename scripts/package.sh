@@ -43,6 +43,7 @@ Drag Perch to Applications and open it. It lives in the menu bar.
 
 Perch needs three permissions, which macOS asks for the first time they are needed
 (System Settings > Privacy & Security): Accessibility, Input Monitoring, and Screen Recording (only for the magnifier).
+The teleprompter's Voice mode also asks for the Microphone the first time it starts (Apple silicon only).
 Your settings are kept in ~/Library/Application Support/TrackballRemapper.
 TXT
 else
@@ -56,7 +57,8 @@ Perch $VERSION
      - in Terminal:  xattr -dr com.apple.quarantine /Applications/Perch.app
    (Copying it over a network share, Google Drive or a USB stick does not add the warning; AirDrop and downloads do.)
 3. Perch lives in the menu bar. Grant it Accessibility, Input Monitoring, and (for the magnifier) Screen Recording when it asks
-   (System Settings > Privacy & Security). These grants belong to this Mac, so every Mac needs them once.
+   (System Settings > Privacy & Security). The teleprompter's Voice mode asks for the Microphone the first time it starts
+   (Apple silicon only). These grants belong to this Mac, so every Mac needs them once.
 
 Your settings are kept in ~/Library/Application Support/TrackballRemapper. To bring them from another Mac, use
 Backup & Sync inside Perch.
