@@ -7,7 +7,7 @@ Built 2026-12-08 on branch `teleprompter` without launching the app, using the m
 - Deleting a script while its "Reload from file" is still reading (a non-open script, slow file) can bring the script back; delete it again.
 - Deleting any script cancels a pending open; renaming or pinning a script during its pending open can be lost; `teleprompter.show` immediately followed by `teleprompter.play` from automation can answer "There is no script open".
 - Cleaner edge cases: an escaped pipe in a Markdown table breaks `[[Note\|Alias]]`; `- [a] option` lines are treated as tasks and dropped (reported in "What was removed"); `` `=...` `` code spans and `2*3*4` lose characters.
-- Speaker labels: a heading-like word and colon alone on its line ("Overview:") is removed in a transcript that already puts its repeated speaker names alone on their lines; a repeated "Time:" or "Topic:" style label with text after it is treated as a speaker. Turn the rule off for such notes.
+- Speaker labels: a capitalised word and colon that repeats (for instance "Datadog:" or "Customer:") is treated as a speaker. Common structure words (Note, Time, Topic, Pros, Cons, Overview, Next steps and similar) are never treated as speakers. Turn the rule off for notes that use other repeated labels.
 - Voice mode was benchmarked from synthesised speech on an M4 Max (`small.en` recommended, 487 MB); real-voice lag is the GATING check below. Hardened-runtime signing was not verified (no developer identity on the build Mac).
 - Windows: the Windows search catalogue lists the teleprompter ids as Mac only (data-only edit, not compiled here); no Windows teleprompter and no Home shortcut until there is one.
 

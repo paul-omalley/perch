@@ -373,6 +373,8 @@ private final class Cleaner {
         "note", "notes", "tip", "tips", "warning", "caution", "important", "remember", "example", "examples", "step", "steps", "summary", "todo",
         "reminder", "idea", "question", "answer", "answers", "goal", "goals", "agenda", "action", "actions", "result", "results", "context",
         "background", "objective", "objectives", "script", "say", "hint", "update", "status", "link", "links", "source", "sources", "quote", "definition",
+        "time", "topic", "problem", "solution", "pros", "cons", "title", "name", "overview", "description", "details", "outcome", "outcomes",
+        "takeaway", "takeaways", "next steps", "action items", "key points", "talking points",
     ]
 
     /// The speaker and the text after the label when `line` (already trimmed, list marker removed) starts with one, else nil. The text is
