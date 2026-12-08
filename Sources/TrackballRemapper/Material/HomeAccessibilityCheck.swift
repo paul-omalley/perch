@@ -88,6 +88,14 @@ enum HomeAccessibilityCheck {
         let all = nodes(host)
         func node(_ label: String) -> MaterialAccessibilityCheck.Node? { all.first { $0.label == label } }
 
+        // The title bar strip (double-click an empty spot at the top to zoom) is there: the title bar's height, along the very top of the window. Which clicks reach
+        // it, and the double-click itself, are not exercised here (events sent to an offscreen window do not make SwiftUI recognise a tap).
+        func anchors(_ v: NSView) -> [NSView] { (String(describing: type(of: v)).hasSuffix("Anchor") ? [v] : []) + v.subviews.flatMap(anchors) }
+        let stripFrames = anchors(host).map { host.convert($0.bounds, from: $0) }
+        let atTop = { (f: NSRect) in abs((host.isFlipped ? f.minY : host.bounds.height - f.maxY)) < 0.5 }
+        check(stripFrames.contains { abs($0.height - TitleBarDoubleClick.stripHeight) < 0.5 && $0.width >= width - 0.5 && atTop($0) },
+              "\(w): the title bar double-click strip is \(Int(TitleBarDoubleClick.stripHeight)) points tall along the very top (\(stripFrames.map(\.integral)))")
+
         // What VoiceOver is told.
         let keepAwake = all.first { $0.label == "Keep Awake" && $0.subrole == "AXToggle" }
         check(keepAwake?.value.hasPrefix("on") == true && keepAwake?.value.contains("17:00") == true,

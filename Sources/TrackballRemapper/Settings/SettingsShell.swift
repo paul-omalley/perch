@@ -108,6 +108,8 @@ struct SettingsShell: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
             }
         }
+        // Behind everything, so a control wins; an empty spot of the title bar strip zooms the window on a double-click (see TitleBarStrip.swift).
+        .titleBarDoubleClick()
         .animation(reduceMotion ? PerchMotion.reducedFade : PerchMotion.animation(.defaultSpatial), value: detail == .supportingPane && !nav.paneHidden)
         // While the side sheet shows, the shell behind it is out of the window's key view loop (disabled), so Tab goes round the sheet alone, native
         // controls and all; the sheet then needs no focus guards (see `MaterialSheet.trapsFocus`). Focus goes back to the opener when it closes.
