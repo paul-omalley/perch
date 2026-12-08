@@ -150,6 +150,16 @@ public enum TeleprompterPageText {
         return exists ? shown : shown + " (the file is missing, so the stored copy is used)"
     }
 
+    /// The open script's place, for the page's "Start from the top" row: "At the top", "Resume at 42%" (rounded down, never 0% or 100%
+    /// in between), "At the end", or "Nothing to read".
+    public static func place(position: Double, wordCount: Int) -> String {
+        guard wordCount > 0 else { return "Nothing to read" }
+        guard position.isFinite, position > 0 else { return "At the top" }
+        if position >= Double(wordCount) { return "At the end" }
+        let percent = min(max(Int((position / Double(wordCount) * 100).rounded(.down)), 1), 99)
+        return "Resume at \(percent)%"
+    }
+
     /// When an unpinned pasted script is pruned (30 days after it was last opened, checked as Perch starts).
     public static func recentNote(lastOpened: Date, now: Date) -> String {
         let left = ScriptLibrary.recentsLifetime - max(now.timeIntervalSince(lastOpened), 0)

@@ -21,6 +21,9 @@ public struct ReloadTracker {
     /// Makes every ticket stale (the window was closed, or Perch is quitting).
     public mutating func invalidate() { generation += 1 }
 
+    /// True while nothing has begun or invalidated since `ticket` (an open, whose script is not known until it is read, uses this).
+    public func isLatest(_ ticket: Ticket) -> Bool { ticket.generation == generation }
+
     public func accepts(_ ticket: Ticket, openScriptID: String?) -> Bool {
         ticket.generation == generation && ticket.scriptID == openScriptID
     }

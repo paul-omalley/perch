@@ -181,6 +181,8 @@ public struct VoiceFollowCore {
     }
 
     public static let needsModelMessage = "Download a speech model first"
+    /// The same, flashed on screen (from the Voice hot key, say), where it must also say where the models are.
+    public static let needsModelFlash = "Download a speech model first (Teleprompter settings, Voice)."
     public static let microphoneDeniedMessage = "Voice mode needs the microphone. Allow Perch in System Settings > Privacy & Security > Microphone."
 
     private var aligner: ScriptAligner

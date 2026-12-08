@@ -4807,8 +4807,8 @@ public static class SettingsTableData
   "type": "bool"
  },
  {
-  "default": true,
-  "description": "Puts the window at the top centre of its display, under the camera.",
+  "default": false,
+  "description": "Puts the window at the top centre of its display, under the camera, whenever it is let go.",
   "key": "teleprompter.snapToTop",
   "platforms": [
    "mac"

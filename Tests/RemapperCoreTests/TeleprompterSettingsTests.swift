@@ -8,7 +8,7 @@ import Foundation
         #expect(d.keys.isEmpty && d.mode == .manual && d.wpm == 150 && d.opacity == 0.9)
         #expect(d.fontSize == 56 && d.lineSpacing == 1.4 && d.sideMargin == 40)
         #expect(d.textColor == RGBA(1, 1, 1, 1) && d.backgroundColor == RGBA(0, 0, 0, 1))
-        #expect(!d.mirror && d.guideBand && !d.clickThrough && d.excludeFromCapture && d.countdown && d.snapToTop && d.clickerStepsBySentence)
+        #expect(!d.mirror && d.guideBand && !d.clickThrough && d.excludeFromCapture && d.countdown && !d.snapToTop && d.clickerStepsBySentence)
         #expect(d.voiceModel.isEmpty && d.microphoneID.isEmpty)
         #expect(d.cleaner == CleanerOptions())
         #expect(d.cleaner.frontMatter && d.cleaner.comments && d.cleaner.callouts && d.cleaner.codeAndQueries && d.cleaner.wikiLinks)
@@ -24,7 +24,7 @@ import Foundation
         s.mode = .voice; s.wpm = 180; s.opacity = 0.6; s.fontSize = 72; s.lineSpacing = 1.8; s.sideMargin = 90
         s.textColor = RGBA(0.9, 0.9, 0.2, 1); s.backgroundColor = RGBA(0.1, 0.1, 0.3, 1)
         s.mirror = true; s.guideBand = false; s.clickThrough = true; s.excludeFromCapture = false; s.countdown = false
-        s.snapToTop = false; s.clickerStepsBySentence = false; s.voiceModel = "small"; s.microphoneID = "mic-1"
+        s.snapToTop = true; s.clickerStepsBySentence = false; s.voiceModel = "small"; s.microphoneID = "mic-1"
         s.cleaner.comments = false; s.cleaner.relatedHeadings = ["See also"]; s.cleaner.scriptCalloutTitles = ["Talk"]
         #expect(try JSONDecoder().decode(TeleprompterSettings.self, from: JSONEncoder().encode(s)) == s)
     }

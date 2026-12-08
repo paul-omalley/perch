@@ -9,6 +9,8 @@ public enum ImportError: LocalizedError, Equatable {
     case noPDFText
     case protectedOrDamaged
     case tooLarge
+    /// The text taken out of the file is over `ScriptLimits.maximumTextBytes`.
+    case tooLong
     case pages
 
     public var errorDescription: String? {
@@ -17,6 +19,7 @@ public enum ImportError: LocalizedError, Equatable {
         case .noPDFText: return "This PDF has no text I can read (scanned pages are not supported)"
         case .protectedOrDamaged: return "That file is protected or damaged"
         case .tooLarge: return "That file is too large"
+        case .tooLong: return ScriptLimits.tooLongMessage
         case .pages: return "Pages files are not supported: export to Word or PDF"
         }
     }

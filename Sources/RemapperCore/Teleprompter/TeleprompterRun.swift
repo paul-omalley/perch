@@ -98,6 +98,11 @@ public struct TeleprompterRun: Equatable, Sendable {
     }
 
     /// Steps the WPM by 5 per step (negative steps go down), clamped to 60...300.
+    /// The top of a script ("Start from the top", the Home key).
+    public static let top = 0.0
+    /// The end of a script of `wordCount` spoken words (the End key).
+    public static func end(wordCount: Int) -> Double { Double(max(wordCount, 0)) }
+
     public static func stepped(_ wpm: Int, by steps: Int) -> Int {
         let range = TeleprompterSettings.wpmRange
         // Step first, then clamp; the step count is held to a sane size and the add reports overflow instead of trapping.

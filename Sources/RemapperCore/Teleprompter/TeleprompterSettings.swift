@@ -99,7 +99,8 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
     public var excludeFromCapture: Bool
     /// A short count in before the script starts moving.
     public var countdown: Bool
-    /// Snap the window to the top centre of its display, under the camera.
+    /// Snap the window to the top centre of its display, under the camera, whenever it is let go. Off to start with: a window that
+    /// jumps back after you drag it looks broken until you know why.
     public var snapToTop: Bool
     /// A clicker press steps a sentence at a time rather than a line.
     public var clickerStepsBySentence: Bool
@@ -123,7 +124,7 @@ public struct TeleprompterSettings: Codable, Equatable, Sendable {
                 fontSize: Double = 56, lineSpacing: Double = 1.4, sideMargin: Double = 40,
                 textColor: RGBA = TeleprompterSettings.defaultTextColor, backgroundColor: RGBA = TeleprompterSettings.defaultBackgroundColor,
                 mirror: Bool = false, guideBand: Bool = true, clickThrough: Bool = false, excludeFromCapture: Bool = true, countdown: Bool = true,
-                snapToTop: Bool = true, clickerStepsBySentence: Bool = true, voiceModel: String = "", microphoneID: String = "",
+                snapToTop: Bool = false, clickerStepsBySentence: Bool = true, voiceModel: String = "", microphoneID: String = "",
                 cleaner: CleanerOptions = CleanerOptions()) {
         self.keys = keys; self.mode = mode; self.wpm = wpm; self.opacity = opacity
         self.fontSize = fontSize; self.lineSpacing = lineSpacing; self.sideMargin = sideMargin

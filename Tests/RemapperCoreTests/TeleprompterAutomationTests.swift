@@ -2,7 +2,7 @@ import Foundation
 @testable import RemapperCore
 import Testing
 
-/// The teleprompter's automation: the tiers, the link rule, argument checks, the button actions, the state feature and the Home tile (docs/teleprompter.md).
+/// The teleprompter's automation: the tiers, the link rule, argument checks, the button actions, and the state feature (docs/teleprompter.md).
 @Suite("Teleprompter automation")
 struct TeleprompterAutomationTests {
     static let safe = ["teleprompter.show", "teleprompter.hide", "teleprompter.toggle", "teleprompter.play", "teleprompter.pause",
@@ -94,7 +94,7 @@ struct TeleprompterAutomationTests {
         #expect(limit == 1_000_000)
         #expect(problem("teleprompter.load", ["text": .string(String(repeating: "a", count: limit))]) == nil)
         let tooLong = problem("teleprompter.load", ["text": .string(String(repeating: "a", count: limit + 1))])
-        #expect(tooLong == "That text is too long to load (the limit is 1 MB). Save it to a file and use --file instead.")
+        #expect(tooLong == "That script is too long to load (the limit is 1 MB of text).")
         // Bytes, not characters: "\u{00E9}" is two bytes, so 500,000 of them fit and one more does not.
         #expect(problem("teleprompter.load", ["text": .string(String(repeating: "\u{00E9}", count: limit / 2))]) == nil)
         #expect(problem("teleprompter.load", ["text": .string(String(repeating: "\u{00E9}", count: limit / 2) + "a")]) != nil)
