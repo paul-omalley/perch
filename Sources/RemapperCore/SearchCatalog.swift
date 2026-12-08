@@ -29,6 +29,7 @@ public enum SearchCatalog {
         page("pointerTools", "Pointer tools", "cursorarrow.rays", .page("pointerTools"), [presenting], ["cursor wrap", "auto hide", "find my pointer", "mouse jump"]),
         page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [presenting], ["pin a window", "float", "picture in picture"]),
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
+        page("teleprompter", "Teleprompter", "text.alignleft", .page("teleprompter"), [presenting], ["autocue", "script", "prompter", "speaker notes", "read a talk", "cue"]),
         page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [presenting], ["windows", "layout", "arrange", "apps", "capture"]),
         // Shared settings
         page("pointer", "Pointer Speed", "cursorarrow.motionlines", .page("pointer"), [shared], ["dpi", "cpi", "slow pointer", "sniper", "sensitivity"]),
@@ -118,6 +119,14 @@ public enum SearchCatalog {
         setting("draw.colour", "Pen colour", "pencil.tip", .page("zoomDraw"), [presenting, "Zoom and Draw", "Draw"], ["color", "ink"]),
         setting("draw.width", "Pen width", "pencil.tip", .page("zoomDraw"), [presenting, "Zoom and Draw", "Draw"], ["thickness", "ink", "stroke"]),
         setting("break.length", "Break timer length", "timer", .page("zoomDraw"), [presenting, "Zoom and Draw", "Break timer"], ["minutes", "countdown", "pomodoro"]),
+        // Teleprompter
+        setting("teleprompter.mode", "Teleprompter mode", "text.alignleft", .page("teleprompter"), [presenting, "Teleprompter"], ["manual", "pace", "voice", "scroll", "follow my voice"]),
+        setting("teleprompter.pace", "Teleprompter pace", "text.alignleft", .page("teleprompter"), [presenting, "Teleprompter"], ["words a minute", "wpm", "speed", "scroll speed", "finish in"]),
+        setting("teleprompter.clicker", "Teleprompter clicker step", "text.alignleft", .page("teleprompter"), [presenting, "Teleprompter"], ["presenter remote", "a sentence", "a paragraph", "next line"]),
+        setting("teleprompter.look", "Teleprompter text size and colours", "textformat.size", .page("teleprompter"), [presenting, "Teleprompter", "Appearance"], ["font size", "opacity", "line spacing", "margins", "mirror", "colour"]),
+        setting("teleprompter.capture", "Hide the teleprompter from screen sharing", "eye.slash", .page("teleprompter"), [presenting, "Teleprompter", "Privacy"], ["zoom share", "recording", "exclude from capture", "screen share"]),
+        setting("teleprompter.voice", "Teleprompter Voice mode", "mic", .page("teleprompter"), [presenting, "Teleprompter", "Voice mode"], ["speech model", "microphone", "whisper", "follow my voice"]),
+        setting("teleprompter.shortcuts", "Teleprompter shortcuts", "keyboard", .page("teleprompter"), [presenting, "Teleprompter", "Keyboard shortcuts"], ["hotkey", "keys", "play pause"]),
         // Keystrokes
         setting("keys.enabled", "Keystrokes on or off", "keyboard", .page("keystrokes"), [presenting, "Keystrokes"], ["key caps", "sounds"]),
         setting("keys.show", "Show the keys on screen", "keyboard", .page("keystrokes"), [presenting, "Keystrokes", "Key caps"], ["key caps", "display keys"]),
@@ -204,9 +213,9 @@ public enum SearchCatalog {
     ]
 
     /// Commands that are safe to run straight from the palette: harmless ones, so choosing one just does it. Reading and changing a setting by key is
-    /// for scripts, so those two are left out (the settings themselves are found as settings).
+    /// for scripts, so those two are left out (the settings themselves are found as settings), as are the teleprompter commands that need an argument.
     public static func runnableCommands() -> [AutomationCommandInfo] {
-        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set"].contains($0.id) }
+        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open"].contains($0.id) }
     }
 
     /// The command entries: what the automation commands are called on the Automation page, found by what they do.
@@ -235,6 +244,7 @@ public enum SearchCatalog {
         case "zoom": return "plus.magnifyingglass"
         case "draw": return "pencil.tip"
         case "break": return "timer"
+        case "teleprompter": return "text.alignleft"
         case "perch": return "pause.circle"
         default: return "bolt"
         }

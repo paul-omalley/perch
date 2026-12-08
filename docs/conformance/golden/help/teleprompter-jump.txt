@@ -1,0 +1,33 @@
+perch teleprompter jump: Move the script by sentences or sections
+
+Usage:
+  perch teleprompter jump [options]
+
+Moves the open script by whole sentences or by sections (headings). Give one of
+them; a negative number goes back.
+
+[Mac only]
+
+Options:
+      --sentences <n>  Sentences to move (negative goes back)
+      --sections <n>   Sections to move (negative goes back)
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch teleprompter jump --sentences -1
+      Back a sentence
+  perch teleprompter jump --sections 1
+      To the next heading
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

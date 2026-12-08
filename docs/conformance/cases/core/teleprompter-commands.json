@@ -1,0 +1,254 @@
+{
+  "id": "teleprompter-commands",
+  "kind": "router",
+  "area": "core",
+  "description": "The teleprompter commands (Mac): the nine safe ones run from a link, teleprompter.load is guarded, and the arguments are checked strictly",
+  "host": "default",
+  "steps": [
+    {
+      "name": "a link plays or pauses",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.toggle-play"
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "ok": true,
+          "data": {
+            "message": "Ran teleprompter.toggle-play"
+          }
+        }
+      }
+    },
+    {
+      "name": "a link opens a library script by name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.open",
+          "args": {
+            "name": "Team update"
+          }
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a link may not load a file",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.load",
+          "args": {
+            "file": "/Users/me/talk.md"
+          }
+        },
+        "channel": "link"
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "tier-denied",
+            "message": "$string",
+            "details": {
+              "tier": "guarded",
+              "channel": "link"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "the server loads text with the token",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.load",
+          "args": {
+            "text": "Good morning, everyone.",
+            "title": "Welcome"
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "a pace outside the range is held, not refused",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.speed",
+          "args": {
+            "wpm": 500
+          }
+        }
+      },
+      "expect": {
+        "status": 200
+      }
+    },
+    {
+      "name": "speed needs wpm",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.speed"
+        }
+      },
+      "expect": {
+        "status": 400,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "invalid-argument",
+            "message": "$string",
+            "details": {
+              "reason": "missing-argument",
+              "member": "args.wpm"
+            }
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "jump takes one of sentences or sections",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.jump",
+          "args": {
+            "sentences": 1,
+            "sections": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "jump in whole numbers",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.jump",
+          "args": {
+            "sentences": 1.5
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "open needs a name or an id",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.open"
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    },
+    {
+      "name": "load needs a full path",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "teleprompter.load",
+          "args": {
+            "file": "talk.md"
+          }
+        }
+      },
+      "expect": {
+        "status": 422,
+        "body": {
+          "ok": false,
+          "error": {
+            "code": "validation-failed",
+            "message": "$string"
+          },
+          "meta": {
+            "apiVersion": "2.0",
+            "platform": "mac",
+            "requestId": "$requestid"
+          }
+        }
+      }
+    }
+  ],
+  "platforms": [
+    "mac"
+  ]
+}

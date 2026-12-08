@@ -173,13 +173,15 @@ struct WindowsActionTests {
 
     @Test func theDescriptorsCoverTheWholeCatalogue() {
         #expect(all.map(\.id) == ActionCatalog.entries.map(\.id))
-        #expect(all.count == 147)
+        #expect(all.count == 155)
         #expect(Set(all.map(\.id)).count == all.count)
     }
 
     @Test func windowsLacksTheEightTheContractNamesAndTheActionsRing() {
         let missing = Set(all.filter { !$0.windowsAvailable }.map(\.id))
-        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer", "ring"])
+        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer", "ring",
+                            "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward",
+                            "teleprompterPrevSection", "teleprompterNextSection"])
         #expect(all.allSatisfy { $0.macAvailable })
         #expect(all.filter { !$0.windowsAvailable }.allSatisfy { $0.windowsReason?.isEmpty == false })
     }

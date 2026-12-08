@@ -1,0 +1,36 @@
+perch teleprompter load: Load a file or some text as a new script
+
+Usage:
+  perch teleprompter load [options]
+
+Reads a file (give its full path: Markdown, text, Word, PowerPoint notes, PDF
+and more) or takes text, adds it to the library and shows it. Text becomes a
+recent script, kept for 30 days unless you pin it.
+
+[guarded] [Mac only]
+
+Options:
+      --file <file>   The full path of the file to read
+      --text <text>   The script's text
+      --title <text>  A title for the script (the first heading or words without
+                      it)
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch teleprompter load --file "$PWD/talk.md"
+      Read a note from this folder
+  perch teleprompter load --text "Good morning, everyone." --title Welcome
+      A short script from text
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

@@ -4143,6 +4143,909 @@ public enum SettingsTableData {
  },
  {
   "default": null,
+  "description": "The key code of the teleprompter shortcut for show or hide (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.show.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Show or hide shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for show or hide: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.show.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Show or hide shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for play or pause (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.playPause.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Play or pause shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for play or pause: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.playPause.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Play or pause shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for faster (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.faster.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Faster shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for faster: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.faster.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Faster shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for slower (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.slower.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Slower shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for slower: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.slower.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Slower shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for back a sentence (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.back.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Back a sentence shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for back a sentence: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.back.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Back a sentence shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for next section (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.nextSection.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Next section shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for next section: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.nextSection.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Next section shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for voice mode on or off (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.voice.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Voice mode on or off shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for voice mode on or off: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.voice.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Voice mode on or off shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the teleprompter shortcut for click-through on or off (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "teleprompter.keys.clickThrough.keyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Click-through on or off shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the teleprompter shortcut for click-through on or off: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "teleprompter.keys.clickThrough.modifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Click-through on or off shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": "manual",
+  "description": "How the script moves: manual (by hand), pace (a steady speed) or voice (follows your voice; needs a speech model).",
+  "enum": [
+   {
+    "value": "manual"
+   },
+   {
+    "value": "pace"
+   },
+   {
+    "value": "voice"
+   }
+  ],
+  "key": "teleprompter.mode",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Mode",
+  "type": "enum"
+ },
+ {
+  "default": 150,
+  "description": "Words a minute in Pace mode, from 60 to 300.",
+  "key": "teleprompter.wpm",
+  "max": 300,
+  "min": 60,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 1,
+  "tier": "safe",
+  "title": "Pace",
+  "type": "int",
+  "unit": "wpm"
+ },
+ {
+  "default": 0.9,
+  "description": "How solid the window is, from 0.2 to 1 (20 to 100 percent).",
+  "key": "teleprompter.opacity",
+  "max": 1,
+  "min": 0.2,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 0.05,
+  "tier": "safe",
+  "title": "Opacity",
+  "type": "number"
+ },
+ {
+  "default": 56,
+  "description": "The size of the script's text in points, from 24 to 160.",
+  "key": "teleprompter.fontSize",
+  "max": 160,
+  "min": 24,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 2,
+  "tier": "safe",
+  "title": "Text size",
+  "type": "number",
+  "unit": "pt"
+ },
+ {
+  "default": 1.4,
+  "description": "The height of a line as a multiple of the text size, from 1 to 2.5.",
+  "key": "teleprompter.lineSpacing",
+  "max": 2.5,
+  "min": 1,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 0.1,
+  "tier": "safe",
+  "title": "Line spacing",
+  "type": "number",
+  "unit": "x"
+ },
+ {
+  "default": 40,
+  "description": "The space either side of the text in points, from 0 to 200.",
+  "key": "teleprompter.sideMargin",
+  "max": 200,
+  "min": 0,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "step": 5,
+  "tier": "safe",
+  "title": "Side margins",
+  "type": "number",
+  "unit": "pt"
+ },
+ {
+  "default": "#FFFFFF",
+  "description": "The colour of the script's text (opacity is always full; the window has its own).",
+  "key": "teleprompter.textColor",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Text colour",
+  "type": "color"
+ },
+ {
+  "default": "#000000",
+  "description": "The window's background colour (opacity is always full; the window has its own).",
+  "key": "teleprompter.backgroundColor",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Background colour",
+  "type": "color"
+ },
+ {
+  "default": false,
+  "description": "Flips the text left to right, for a mirror in front of a camera lens.",
+  "key": "teleprompter.mirror",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Mirror the text",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "A band that marks the line being read.",
+  "key": "teleprompter.guideBand",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Reading band",
+  "type": "bool"
+ },
+ {
+  "default": false,
+  "description": "Lets clicks pass through the window to what is behind it.",
+  "key": "teleprompter.clickThrough",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Click-through",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Keeps the window out of screen shares, recordings and screenshots, so only you see the script. Guarded: turning it off from a link would show the script in a share.",
+  "key": "teleprompter.excludeFromCapture",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "guarded",
+  "title": "Hide from screen sharing",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Counts 3, 2, 1 before Pace mode starts moving after a script is opened.",
+  "key": "teleprompter.countdown",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Count 3, 2, 1",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Puts the window at the top centre of its display, under the camera.",
+  "key": "teleprompter.snapToTop",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Snap to the top",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "On: a clicker press (Back and Forward) moves a sentence. Off: it moves a paragraph.",
+  "key": "teleprompter.clickerStepsBySentence",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "A clicker press moves a sentence",
+  "type": "bool"
+ },
+ {
+  "default": "",
+  "description": "The id of the speech model Voice mode uses. Empty means the recommended model.",
+  "key": "teleprompter.voiceModel",
+  "maxLength": 128,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Speech model",
+  "type": "string"
+ },
+ {
+  "default": "",
+  "description": "The id of the microphone Voice mode listens to. Empty means the system default.",
+  "key": "teleprompter.microphoneID",
+  "maxLength": 256,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Microphone",
+  "type": "string"
+ },
+ {
+  "default": true,
+  "description": "Removes the --- properties block at the top of a note.",
+  "key": "teleprompter.cleaner.frontMatter",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove the properties at the top",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Removes Obsidian comments (between %% marks) and HTML comments.",
+  "key": "teleprompter.cleaner.comments",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove comments",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Removes callouts, keeping the content of the script callouts (the titles set in scriptCalloutTitles).",
+  "key": "teleprompter.cleaner.callouts",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove callouts",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Removes code, Dataview and Tasks blocks.",
+  "key": "teleprompter.cleaner.codeAndQueries",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove code, Dataview and Tasks blocks",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Reads [[Note|Alias]] as Alias; embeds are removed.",
+  "key": "teleprompter.cleaner.wikiLinks",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Turn wiki links into words",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Turns bold, lists, quotes, tables, links and images into plain words.",
+  "key": "teleprompter.cleaner.markdown",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Strip Markdown formatting",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Shows [square bracket] notes as stage directions: dimmed, not read in Voice mode and not counted in the pace.",
+  "key": "teleprompter.cleaner.directions",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Show [square bracket] notes as stage directions",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Removes tags, task boxes and footnotes.",
+  "key": "teleprompter.cleaner.tagsAndTasks",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove tags, task boxes and footnotes",
+  "type": "bool"
+ },
+ {
+  "default": true,
+  "description": "Removes the sections whose headings are listed in relatedHeadings.",
+  "key": "teleprompter.cleaner.relatedSections",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove related sections",
+  "type": "bool"
+ },
+ {
+  "default": [
+   "Related",
+   "Links",
+   "References"
+  ],
+  "description": "The headings whose sections are removed when relatedSections is on (each up to 64 characters, at most 20).",
+  "itemType": "string",
+  "key": "teleprompter.cleaner.relatedHeadings",
+  "maxItems": 20,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Related section headings",
+  "type": "list"
+ },
+ {
+  "default": [
+   "Script",
+   "Say"
+  ],
+  "description": "The callout titles whose content is kept as the script when callouts are removed (each up to 64 characters, at most 20).",
+  "itemType": "string",
+  "key": "teleprompter.cleaner.scriptCalloutTitles",
+  "maxItems": 20,
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Script callout titles",
+  "type": "list"
+ },
+ {
+  "default": null,
   "description": "The sensor resolution in dots per inch. Empty leaves the device as it is. The device may accept a narrower range.",
   "effects": [
    "hardware-write"

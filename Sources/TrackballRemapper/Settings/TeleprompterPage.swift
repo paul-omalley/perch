@@ -300,5 +300,6 @@ struct TeleprompterShortcutsSection: View {
                 MaterialShortcutItem(title: Self.titles[name] ?? name, keyCode: keyCode(name), modifiers: modifiers(name))
             }
         }
+        .searchAnchor("teleprompter.shortcuts")
     }
 }

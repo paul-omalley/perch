@@ -6,7 +6,7 @@ import Foundation
 /// A write decodes the changed section through the model's own tolerant decoder, so a value goes through exactly the types the app saves.
 public enum ConfigSettings {
     /// The sections that are stored in `config.json` as one struct each (the computer section is not).
-    public static let sections = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "pointerTools", "windowTools", "zoomTools", "device"]
+    public static let sections = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "pointerTools", "windowTools", "zoomTools", "teleprompter", "device"]
 
     static func json<T: Encodable>(_ v: T) -> JSONValue { (try? JSONValue.of(v)) ?? [:] }
 
@@ -33,6 +33,7 @@ public enum ConfigSettings {
         case "pointerTools": return (json(c.pointerTools), true)
         case "windowTools": return (json(c.windowTools), true)
         case "zoomTools": return (json(c.zoomTools), true)
+        case "teleprompter": return (json(c.teleprompter), true)
         case "device":
             guard let device else { return nil }
             let own = c.deviceSettings[device]
@@ -69,6 +70,7 @@ public enum ConfigSettings {
         case "pointerTools": c.pointerTools = try j.decoded()
         case "windowTools": c.windowTools = try j.decoded()
         case "zoomTools": c.zoomTools = try j.decoded()
+        case "teleprompter": c.teleprompter = try j.decoded()
         case "device":
             guard let device else { throw Failure.invalidSetting("A device is needed.") }
             var v: DeviceSettings = try j.decoded()

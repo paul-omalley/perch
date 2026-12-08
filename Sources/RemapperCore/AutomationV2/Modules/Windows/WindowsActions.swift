@@ -65,6 +65,10 @@ public enum ActionTable {
         "lookUp": "No equivalent of Look Up",
         "screenshotTimer": "The Snipping Tool delay needs its own window",
         "ring": "Windows does not have the Actions Ring yet",
+        "teleprompterToggle": "The teleprompter is Mac only", "teleprompterPlayPause": "The teleprompter is Mac only",
+        "teleprompterFaster": "The teleprompter is Mac only", "teleprompterSlower": "The teleprompter is Mac only",
+        "teleprompterBack": "The teleprompter is Mac only", "teleprompterForward": "The teleprompter is Mac only",
+        "teleprompterPrevSection": "The teleprompter is Mac only", "teleprompterNextSection": "The teleprompter is Mac only",
     ]
 
     static let heldButton: Set<String> = ["highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic"]

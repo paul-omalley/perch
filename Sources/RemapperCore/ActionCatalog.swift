@@ -229,6 +229,14 @@ public enum ActionCatalog {
             CatalogEntry("zoomStill", "Zoom the screen (a still picture you can pan, zoom and draw on)", .tools, sys("zoomStill")),
             CatalogEntry("zoomDraw", "Draw on the screen", .tools, sys("zoomDraw")),
             CatalogEntry("breakTimer", "Start or end a break timer", .tools, sys("breakTimer")),
+            CatalogEntry("teleprompterToggle", "Show or hide the teleprompter", .tools, sys("teleprompterToggle")),
+            CatalogEntry("teleprompterPlayPause", "Play or pause the teleprompter", .tools, sys("teleprompterPlayPause")),
+            CatalogEntry("teleprompterFaster", "Teleprompter faster (Pace mode)", .tools, sys("teleprompterFaster")),
+            CatalogEntry("teleprompterSlower", "Teleprompter slower (Pace mode)", .tools, sys("teleprompterSlower")),
+            CatalogEntry("teleprompterBack", "Teleprompter back a step (a sentence or a paragraph, as set)", .tools, sys("teleprompterBack")),
+            CatalogEntry("teleprompterForward", "Teleprompter forward a step (a sentence or a paragraph, as set)", .tools, sys("teleprompterForward")),
+            CatalogEntry("teleprompterPrevSection", "Teleprompter to the previous section", .tools, sys("teleprompterPrevSection")),
+            CatalogEntry("teleprompterNextSection", "Teleprompter to the next section", .tools, sys("teleprompterNextSection")),
             CatalogEntry("toggleAlwaysOnTop", "Keep the front window on top (pin or unpin it)", .windows, sys("toggleAlwaysOnTop")),
 
             // Media & display

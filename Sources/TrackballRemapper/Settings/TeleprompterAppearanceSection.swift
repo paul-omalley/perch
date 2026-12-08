@@ -20,6 +20,7 @@ struct TeleprompterReadingSection: View {
             MaterialChoiceItem(title: "Mode", choices: [(TeleprompterMode.manual, "Manual"), (.pace, "Pace"), (.voice, "Voice")],
                                selection: Binding(get: { store.config.teleprompter.mode }, set: { TeleprompterService.shared.setMode($0); state.reload() }),
                                note: modeNote(s.mode))
+                .searchAnchor("teleprompter.mode")
             MaterialListBlock(spacing: 6) {
                 HStack(spacing: 8) {
                     Text("Pace")
@@ -33,6 +34,7 @@ struct TeleprompterReadingSection: View {
                 }
                 MaterialRowNote(text: "Used in Pace mode, from 60 to 300 words a minute. The faster and slower shortcuts change it in steps of 5 while you read.")
             }
+            .searchAnchor("teleprompter.pace")
             MaterialListBlock(spacing: 8) {
                 HStack(alignment: .center, spacing: 8) {
                     MaterialTextField(text: $finishText, label: "Finish in (minutes)", placeholder: "8 or 7:30")
@@ -48,6 +50,7 @@ struct TeleprompterReadingSection: View {
             }
             MaterialSwitchItem("Count 3, 2, 1 before Pace starts", isOn: binding(\.countdown))
             MaterialChoiceItem(title: "A clicker press moves", choices: [(true, "A sentence"), (false, "A paragraph")], selection: binding(\.clickerStepsBySentence))
+                .searchAnchor("teleprompter.clicker")
         }
     }
 
@@ -92,6 +95,7 @@ struct TeleprompterAppearanceSection: View {
         MaterialSettingsSection("Appearance") {
             MaterialSliderItem(title: "Opacity", value: Binding(get: { s.opacity * 100 }, set: { store.config.teleprompter.opacity = $0 / 100 }),
                                range: 20...100, step: 5, format: "%.0f%%", defaultValue: d.opacity * 100)
+                .searchAnchor("teleprompter.look")
             MaterialSliderItem(title: "Text size", value: binding(\.fontSize), range: TeleprompterSettings.fontSizeRange, step: 2, format: "%.0f pt", defaultValue: d.fontSize)
             MaterialSliderItem(title: "Line spacing", value: binding(\.lineSpacing), range: TeleprompterSettings.lineSpacingRange, step: 0.1, format: "%.1fx",
                                defaultValue: d.lineSpacing)

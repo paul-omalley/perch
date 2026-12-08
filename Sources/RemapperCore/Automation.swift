@@ -103,6 +103,17 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "draw.show", title: "Draw on the screen", safety: .safe, summary: "Freeze the display under the pointer and draw on it (or leave, if it is showing)"))
         list.append(AutomationCommandInfo(id: "break.start", title: "Start a break timer", safety: .safe, args: ["minutes"], summary: "Show a full-screen countdown on the pointer's display (minutes is 1 to 180; the setting is used without it)"))
         list.append(AutomationCommandInfo(id: "break.stop", title: "End the break timer", safety: .safe, summary: "End the break timer"))
+        // The teleprompter (Mac; docs/teleprompter.md). Loading reads a file or takes text, so it is guarded; the rest only move what is open.
+        list.append(AutomationCommandInfo(id: "teleprompter.show", title: "Show the teleprompter", safety: .safe, summary: "Show the teleprompter on the pointer's display, with the last script"))
+        list.append(AutomationCommandInfo(id: "teleprompter.hide", title: "Hide the teleprompter", safety: .safe, summary: "Hide the teleprompter (it stops moving and keeps its place)"))
+        list.append(AutomationCommandInfo(id: "teleprompter.toggle", title: "Show or hide the teleprompter", safety: .safe, summary: "Show the teleprompter, or hide it if it is showing"))
+        list.append(AutomationCommandInfo(id: "teleprompter.play", title: "Play the teleprompter", safety: .safe, summary: "Start the open script (Pace scrolls, Voice listens, Manual only changes the badge)"))
+        list.append(AutomationCommandInfo(id: "teleprompter.pause", title: "Pause the teleprompter", safety: .safe, summary: "Pause the open script"))
+        list.append(AutomationCommandInfo(id: "teleprompter.toggle-play", title: "Play or pause the teleprompter", safety: .safe, summary: "Play the open script, or pause it if it is running"))
+        list.append(AutomationCommandInfo(id: "teleprompter.speed", title: "Set the teleprompter's pace", safety: .safe, args: ["wpm"], summary: "Set the Pace mode speed in words a minute (wpm is held to 60 to 300)"))
+        list.append(AutomationCommandInfo(id: "teleprompter.jump", title: "Move the teleprompter's script", safety: .safe, args: ["sentences", "sections"], summary: "Move by whole sentences or sections (one of them; negative goes back)"))
+        list.append(AutomationCommandInfo(id: "teleprompter.open", title: "Open a teleprompter script", safety: .safe, args: ["name", "id"], summary: "Open a script from the teleprompter's library by its name or id"))
+        list.append(AutomationCommandInfo(id: "teleprompter.load", title: "Load a teleprompter script", safety: .guarded, args: ["file", "text", "title"], summary: "Read a file (its full path) or take text as a new teleprompter script and show it"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
@@ -199,6 +210,8 @@ public enum Automation {
             }
         case "workspace.run":
             if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "workspace.run needs an id or a name." }
+        case let id where id.hasPrefix("teleprompter."):
+            return TeleprompterAutomation.problem(with: invocation)
         default: break
         }
         return nil

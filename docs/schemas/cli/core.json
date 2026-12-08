@@ -1809,6 +1809,358 @@
   },
   {
     "path": [
+      "teleprompter"
+    ],
+    "summary": "Teleprompter: a floating script reader for presenting",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "The teleprompter: show or hide it, play or pause the open script, set the pace, move through it, and open or load scripts. Verbs: show, hide, toggle, play, pause, toggle-play, speed, jump, open, load."
+  },
+  {
+    "path": [
+      "teleprompter",
+      "show"
+    ],
+    "summary": "Show the teleprompter",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Shows the teleprompter on the pointer's display, with the last script if none is open.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.show"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "teleprompter",
+      "hide"
+    ],
+    "summary": "Hide the teleprompter",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Hides the teleprompter. Anything moving stops and the place is kept.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.hide"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "teleprompter",
+      "toggle"
+    ],
+    "summary": "Show or hide the teleprompter",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.toggle"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "teleprompter",
+      "play"
+    ],
+    "summary": "Play the open script",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Starts the open script: Pace scrolls (after the 3, 2, 1 count when that is on), Voice listens, and Manual only changes the badge.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.play"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "teleprompter",
+      "pause"
+    ],
+    "summary": "Pause the open script",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.pause"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "teleprompter",
+      "toggle-play"
+    ],
+    "summary": "Play the open script, or pause it",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.toggle-play"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch teleprompter toggle-play",
+        "description": "What a clicker's play button does"
+      }
+    ]
+  },
+  {
+    "path": [
+      "teleprompter",
+      "speed"
+    ],
+    "summary": "Set the Pace mode speed",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Sets the pace in words a minute. A value outside 60 to 300 is held to the nearest end.",
+    "options": [
+      {
+        "name": "wpm",
+        "type": "int",
+        "required": true,
+        "description": "Words a minute, 60 to 300"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.speed"
+      },
+      "body": {
+        "wpm": "wpm"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch teleprompter speed --wpm 160",
+        "description": "A little faster than the usual 150"
+      }
+    ]
+  },
+  {
+    "path": [
+      "teleprompter",
+      "jump"
+    ],
+    "summary": "Move the script by sentences or sections",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Moves the open script by whole sentences or by sections (headings). Give one of them; a negative number goes back.",
+    "options": [
+      {
+        "name": "sentences",
+        "type": "int",
+        "description": "Sentences to move (negative goes back)"
+      },
+      {
+        "name": "sections",
+        "type": "int",
+        "description": "Sections to move (negative goes back)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.jump"
+      },
+      "body": {
+        "sentences": "sentences",
+        "sections": "sections"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch teleprompter jump --sentences -1",
+        "description": "Back a sentence"
+      },
+      {
+        "command": "perch teleprompter jump --sections 1",
+        "description": "To the next heading"
+      }
+    ]
+  },
+  {
+    "path": [
+      "teleprompter",
+      "open"
+    ],
+    "summary": "Open a script from the library",
+    "tier": "safe",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Opens a script from the teleprompter's library and shows it: by its name (a part of the name works when only one script matches) or by its id with --script-id.",
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "The script's name in the library"
+      },
+      {
+        "name": "script-id",
+        "type": "string",
+        "description": "The script's id"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.open"
+      },
+      "body": {
+        "name": "name",
+        "id": "script-id"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch teleprompter open --name \"Team update\"",
+        "description": "Open a script by its name"
+      }
+    ]
+  },
+  {
+    "path": [
+      "teleprompter",
+      "load"
+    ],
+    "summary": "Load a file or some text as a new script",
+    "tier": "guarded",
+    "platforms": [
+      "mac"
+    ],
+    "area": "core",
+    "description": "Reads a file (give its full path: Markdown, text, Word, PowerPoint notes, PDF and more) or takes text, adds it to the library and shows it. Text becomes a recent script, kept for 30 days unless you pin it.",
+    "options": [
+      {
+        "name": "file",
+        "type": "path",
+        "description": "The full path of the file to read"
+      },
+      {
+        "name": "text",
+        "type": "string",
+        "description": "The script's text"
+      },
+      {
+        "name": "title",
+        "type": "string",
+        "description": "A title for the script (the first heading or words without it)"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "teleprompter.load"
+      },
+      "body": {
+        "file": "file",
+        "text": "text",
+        "title": "title"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch teleprompter load --file \"$PWD/talk.md\"",
+        "description": "Read a note from this folder"
+      },
+      {
+        "command": "perch teleprompter load --text \"Good morning, everyone.\" --title Welcome",
+        "description": "A short script from text"
+      }
+    ]
+  },
+  {
+    "path": [
       "perch"
     ],
     "summary": "Pause and resume Perch itself",

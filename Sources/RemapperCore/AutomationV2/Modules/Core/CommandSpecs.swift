@@ -19,6 +19,15 @@ extension Automation {
         case "action.run": return [CommandArg("id", .string, required: true, summary: "An action id from the catalogue, for example snapLeft")]
         case "macro.run": return [CommandArg("id", .string, required: true, summary: "A macro id or name")]
         case "workspace.run": return [CommandArg("id", .string, summary: "A workspace id or name"), CommandArg("name", .string, summary: "A workspace name")]
+        // No min or max on wpm: a pace outside 60 to 300 is held to the nearest end, not refused (TeleprompterAutomation.wpm).
+        case "teleprompter.speed": return [CommandArg("wpm", .integer, required: true, summary: "Words a minute, 60 to 300 (held to the nearest end)")]
+        case "teleprompter.jump":
+            return [CommandArg("sentences", .integer, summary: "Whole sentences to move, negative to go back (one of sentences or sections)"),
+                    CommandArg("sections", .integer, summary: "Sections (headings) to move, negative to go back")]
+        case "teleprompter.open": return [CommandArg("name", .string, summary: "The script's name in the library"), CommandArg("id", .string, summary: "The script's id")]
+        case "teleprompter.load":
+            return [CommandArg("file", .string, summary: "The full path of a file to read (one of file or text)"), CommandArg("text", .string, summary: "The script's text"),
+                    CommandArg("title", .string, summary: "A title for the new script (the first heading or words are used without it)")]
         default: return []
         }
     }

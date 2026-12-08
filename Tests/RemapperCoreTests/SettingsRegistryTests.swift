@@ -89,6 +89,11 @@ final class SettingsRegistryTests: XCTestCase {
             let key = prefix + "." + label
             // Momentum's sliders sit in `tuning` in the model, but their keys are flat (device.momentum.cursor.glide).
             if label == "tuning", let tuning = child.value as? MomentumTuning { leaves(tuning, prefix: prefix, nested: nested, into: &out); continue }
+            // The teleprompter's hot keys are a dictionary by name; each name has a key code and modifiers (teleprompter.keys.show.keyCode).
+            if key == "teleprompter.keys", child.value is [String: TeleprompterKey] {
+                for name in TeleprompterSettings.keyNames { out.insert("\(key).\(name).keyCode"); out.insert("\(key).\(name).modifiers") }
+                continue
+            }
             if let inner = nested[key] { leaves(inner, prefix: key, nested: nested, into: &out) } else { out.insert(key) }
         }
     }
@@ -97,9 +102,9 @@ final class SettingsRegistryTests: XCTestCase {
         ("gate", GateConfig()), ("pointerSpeed", PointerSpeedSettings()), ("scroll", ScrollSettings()), ("effects", EffectSettings()), ("ring", RingSettings()),
         ("sharedWheel", SharedWheelSettings()), ("keystrokes", KeystrokeSettings()), ("keepAwake", KeepAwakeSettings()), ("desktop", DesktopSettings()),
         ("mirror", MirrorSettings()), ("audio", AudioSettings()), ("hyperKey", HyperKeySettings()), ("pointerTools", PointerToolsSettings()), ("windowTools", WindowToolsSettings()), ("zoomTools", ZoomToolsSettings()),
-        ("home", HomeSettings()), ("device", DeviceSettings()),
+        ("teleprompter", TeleprompterSettings()), ("home", HomeSettings()), ("device", DeviceSettings()),
     ]
-    static let nested: [String: Any] = ["sharedWheel.smoothScroll": SmoothScrollSettings(), "device.smoothScroll": SmoothScrollSettings(), "device.trackpad": TrackpadGestureSettings(),
+    static let nested: [String: Any] = ["teleprompter.cleaner": CleanerOptions(), "sharedWheel.smoothScroll": SmoothScrollSettings(), "device.smoothScroll": SmoothScrollSettings(), "device.trackpad": TrackpadGestureSettings(),
                                   "device.momentum": MomentumSettings(), "device.momentum.cursor": CursorMomentum(), "device.momentum.scroll": ScrollMomentum(),
                                   "sharedWheel.momentum": MomentumSettings(), "sharedWheel.momentum.cursor": CursorMomentum(), "sharedWheel.momentum.scroll": ScrollMomentum()]
 
@@ -138,7 +143,8 @@ final class SettingsRegistryTests: XCTestCase {
         case "effects": base = json(EffectSettings()); case "ring": base = json(RingSettings()); case "sharedWheel": base = json(SharedWheelSettings())
         case "keystrokes": base = json(KeystrokeSettings()); case "keepAwake": base = json(KeepAwakeSettings()); case "desktop": base = json(DesktopSettings())
         case "mirror": base = json(MirrorSettings()); case "audio": base = json(AudioSettings()); case "hyperKey": base = json(HyperKeySettings()); case "pointerTools": base = json(PointerToolsSettings()); case "windowTools": base = json(WindowToolsSettings())
-        case "zoomTools": base = json(ZoomToolsSettings()); case "device": base = json(DeviceSettings()); default: return d.defaultValue
+        case "zoomTools": base = json(ZoomToolsSettings()); case "teleprompter": base = json(TeleprompterSettings())
+        case "device": base = json(DeviceSettings()); default: return d.defaultValue
         }
         var cur: JSONValue? = base
         let path = ConfigSettings.path(d)
@@ -151,8 +157,10 @@ final class SettingsRegistryTests: XCTestCase {
         return v
     }
 
-    /// Switches the model stores as absent (nil) when off, which the table and API read as false.
-    static let absentMeansOff: [String: JSONValue] = ["sharedWheel.momentumOnTrackpad": .bool(false)]
+    /// Switches the model stores as absent (nil) when off, which the table and API read as false; and a teleprompter hot key that is not in
+    /// the dictionary, which has no modifiers.
+    static let absentMeansOff: [String: JSONValue] = Dictionary(uniqueKeysWithValues: TeleprompterSettings.keyNames.map { ("teleprompter.keys.\($0).modifiers", JSONValue.array([])) })
+        .merging(["sharedWheel.momentumOnTrackpad": .bool(false)]) { a, _ in a }
 
     func testEveryDefaultIsTheModelsDefault() {
         for d in Self.registry.descriptors where d.scopeKind != .computer && d.platforms.contains("mac") {
@@ -180,6 +188,8 @@ final class SettingsRegistryTests: XCTestCase {
         try holds("pointerTools", { $0.pointerTools }, { $0.clamped })
         try holds("windowTools", { $0.windowTools }, { $0.clamped })
         try holds("zoomTools", { $0.zoomTools }, { $0.clamped })
+        try holds("teleprompter", { $0.teleprompter }, { $0.clamped })
+        XCTAssertEqual(TeleprompterSettings.wpmRange, 60...300)
         XCTAssertEqual(SmoothScrollSettings.smoothnessRange, 0...1)
         XCTAssertEqual(SmoothScrollSettings.distanceRange, 0.4...3)
         XCTAssertEqual(ElecomIstPro.cpiRange, 100...12000)

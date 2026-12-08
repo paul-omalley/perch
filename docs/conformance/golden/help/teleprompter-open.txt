@@ -1,0 +1,31 @@
+perch teleprompter open: Open a script from the library
+
+Usage:
+  perch teleprompter open [options]
+
+Opens a script from the teleprompter's library and shows it: by its name (a part
+of the name works when only one script matches) or by its id with --script-id.
+
+[Mac only]
+
+Options:
+      --name <text>       The script's name in the library
+      --script-id <text>  The script's id
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch teleprompter open --name "Team update"
+      Open a script by its name
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

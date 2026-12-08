@@ -20,6 +20,7 @@ struct TeleprompterVoiceSection: View {
                              options: WhisperModelCatalog.models.map { ($0.id, $0.displayName) },
                              selection: Binding(get: { TeleprompterModelText.chosen(setting: store.config.teleprompter.voiceModel) },
                                                 set: { store.config.teleprompter.voiceModel = $0 }))
+                .searchAnchor("teleprompter.voice")
             ForEach(WhisperModelCatalog.models, id: \.id) { model in modelRow(model) }
             if let message = state.downloadMessage { MaterialNoteItem(text: message, warning: true) }
             MaterialPickItem(title: "Microphone", options: microphoneOptions(s.microphoneID),

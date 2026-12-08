@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRAGMENTS = os.path.join(ROOT, "docs", "schemas", "settings")
 SWIFT_OUT = os.path.join(ROOT, "Sources", "RemapperCore", "AutomationV2", "Generated", "SettingsTable.g.swift")
 CS_OUT = os.path.join(ROOT, "windows", "src", "Perch.Pointer.Core", "AutomationV2", "Generated", "SettingsTable.g.cs")
-ORDER = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "pointerTools", "windowTools", "zoomTools", "device", "computer"]
+ORDER = ["gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "pointerTools", "windowTools", "zoomTools", "teleprompter", "device", "computer"]
 TYPES = {"bool", "int", "number", "string", "enum", "color", "duration-ms", "list"}
 KNOWN = {"key", "aliases", "section", "title", "description", "type", "enum", "min", "max", "step", "unit", "maxLength", "default", "scope", "tier", "secret", "platforms",
          "effects", "since", "itemType", "minItems", "maxItems", "allowed", "readOnly"}

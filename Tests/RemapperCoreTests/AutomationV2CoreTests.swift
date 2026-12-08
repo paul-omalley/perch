@@ -132,8 +132,9 @@ struct AutomationV2PrimitivesTests {
 
     @Test func commandDescriptorsCoverEveryLegacyCommand() {
         let d = Automation.descriptors()
-        #expect(d.count == Automation.commands.count && d.count == 50)
-        #expect(Set(d.filter { $0.tier == .guarded }.map(\.id)) == ["action.run", "macro.run", "workspace.run"])
+        #expect(d.count == Automation.commands.count && d.count == 60)
+        #expect(Set(d.filter { $0.tier == .guarded }.map(\.id)) == ["action.run", "macro.run", "workspace.run", "teleprompter.load"])
+        #expect(d.first { $0.id == "teleprompter.jump" }?.args.map(\.name) == ["sentences", "sections"])
         #expect(d.first { $0.id == "keep-awake.on" }?.args.map(\.name) == ["minutes", "until", "app"])
     }
 }
@@ -365,7 +366,7 @@ struct RouterTests {
             return rig.v1.handle(V2Request(method: m, target: p, headers: h, body: body?.serialized() ?? Data()))
         }
         #expect(v1("GET", "/ping", auth: false).json?["apiVersion"]?.asString == "2.0")
-        #expect(v1("GET", "/v1/commands").json?.asArray?.count == 50)
+        #expect(v1("GET", "/v1/commands").json?.asArray?.count == 60)
         #expect(v1("POST", "/v1/state").status == 405 && v1("POST", "/v1/state").headers["Allow"] == "GET")
         rig.host.runResults["action.run"] = .failure(AutomationError("Perch is paused.", kind: .busy))
         #expect(v1("POST", "/v1/command", body: ["command": "action.run", "args": ["id": "snapLeft"]]).status == 409)

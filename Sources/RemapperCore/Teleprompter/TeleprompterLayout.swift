@@ -103,6 +103,18 @@ public enum ScriptNavigation {
         return starts
     }
 
+    /// The first word of each spoken block (a paragraph), for a clicker set to step a paragraph at a time.
+    public static func paragraphStarts(_ blocks: [ScriptBlock]) -> [Int] {
+        var starts: [Int] = []
+        var index = 0
+        for case .spoken(let text) in blocks {
+            let count = text.split(whereSeparator: { $0.isWhitespace }).count
+            if count > 0 { starts.append(index) }
+            index += count
+        }
+        return starts
+    }
+
     /// Each heading, with the spoken word it leads to.
     public static func sections(_ blocks: [ScriptBlock]) -> [Section] {
         var sections: [Section] = []

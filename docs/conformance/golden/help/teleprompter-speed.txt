@@ -1,0 +1,30 @@
+perch teleprompter speed: Set the Pace mode speed
+
+Usage:
+  perch teleprompter speed [options] --wpm <n>
+
+Sets the pace in words a minute. A value outside 60 to 300 is held to the
+nearest end.
+
+[Mac only]
+
+Options:
+      --wpm <n>  Words a minute, 60 to 300
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch teleprompter speed --wpm 160
+      A little faster than the usual 150
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found
