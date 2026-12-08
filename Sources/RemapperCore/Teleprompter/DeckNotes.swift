@@ -125,6 +125,32 @@ enum DeckNotes {
     /// Each key occurrence with a string-literal (or array-of-literals) value is one slide, in document order; one whose value is
     /// empty, or is a template with `${...}` in it, is counted and then omitted.
     static func scriptNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
+        scanScripts(bytes) { scanner, start, end in scanner.scan(from: start, to: end) }
+    }
+
+    // MARK: Talk tracks keyed by slide number
+
+    private static let talkTrackNames: Set<String> = [
+        "script", "talktrack", "talk_track", "teleprompter", "speakerscript", "speaker_script", "spokenscript", "spoken_script",
+    ]
+    private static let cueMapNames: Set<String> = ["notes", "speakernotes", "speaker_notes", "presenternotes"]
+
+    /// A deck whose full spoken talk track is an object literal keyed by slide number: `const SCRIPT = { 0: `...`, 1: `...` }`
+    /// (the P teleprompter of a deck built that way). The key is the slide number, so a slide with no talk track leaves a gap.
+    static func talkTrackNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
+        scanScripts(bytes) { scanner, start, end in scanner.scanIndexed(from: start, to: end, names: talkTrackNames) }
+    }
+
+    /// The same shape under a notes name, `const NOTES = { 1: ['cue', 'cue'] }` (a notes pane's quick cues). Only used when the deck
+    /// has no talk track and no `notes:` keys, because cues are shorter than what is said.
+    static func cueMapNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
+        scanScripts(bytes) { scanner, start, end in scanner.scanIndexed(from: start, to: end, names: cueMapNames) }
+    }
+
+    /// Runs `scan` over the body of every `<script>` in the page (comments and other raw-text elements skipped) and returns what it found.
+    private static func scanScripts(
+        _ bytes: [UInt8], _ scan: (inout ScriptScanner, _ start: Int, _ end: Int) -> Void
+    ) -> [(slide: Int, notes: String)] {
         var scanner = ScriptScanner(bytes: bytes)
         let n = bytes.count
         var i = 0
@@ -138,7 +164,7 @@ enum DeckNotes {
             guard let raw = TextExtraction.rawTextTag(in: bytes, at: i) else { i += 1; continue }
             guard let tag = TextExtraction.parseTag(bytes, nameStart: i + 1 + raw.utf8.count) else { break }
             let close = TextExtraction.find("</\(raw)", in: bytes, from: tag.end)       // a script with no end tag runs to the end of the page
-            if raw == "script" { scanner.scan(from: tag.end, to: close ?? n) }
+            if raw == "script" { scan(&scanner, tag.end, close ?? n) }
             guard let close else { break }
             i = close + 2 + raw.utf8.count
         }
@@ -217,6 +243,116 @@ enum DeckNotes {
                     p = v                                                                // a variable, a call, a number
                 }
             }
+        }
+
+        // MARK: Objects keyed by slide number
+
+        /// Finds `const NAME = {` (or `let`, `var`, `window.NAME =`) for a name in `names`, any case, and reads the object as
+        /// `{ 3: 'text', 4: [ 'beat', 'beat' ] }` into `result` with the key as the slide number. One pass: a name is looked at once and
+        /// a read object is skipped over.
+        mutating func scanIndexed(from start: Int, to end: Int, names: Set<String>) {
+            blockCommentUnclosedFrom = Int.max
+            lineSearched = (0, -1)
+            var p = start
+            while p < end {
+                let c = b[p]
+                if c == UInt8(ascii: "/"), p + 1 < end, Self.opensComment(after: p > start ? b[p - 1] : 0) {
+                    if b[p + 1] == UInt8(ascii: "/") { p = lineEnd(from: p, end); continue }
+                    if b[p + 1] == UInt8(ascii: "*") { p = blockCommentEnd(from: p, end) ?? end; continue }
+                }
+                guard isIdentifierByte(c) else { p += 1; continue }
+                var q = p
+                while q < end, isIdentifierByte(b[q]) { q += 1 }                       // whole words only, so each byte is read once
+                defer { p = max(p, q) }
+                guard q - p <= 16, q - p >= 5, Self.nameInitials.contains(TextExtraction.lower(b[p])),
+                      names.contains(String(decoding: b[p..<q].map(TextExtraction.lower), as: UTF8.self)),
+                      isDeclaration(ofNameAt: p, scriptStart: start) else { continue }
+                let eq = skipTrivia(q, end)
+                guard eq + 1 < end, b[eq] == UInt8(ascii: "="), b[eq + 1] != UInt8(ascii: "=") else { continue }
+                let open = skipTrivia(eq + 1, end)
+                guard open < end, b[open] == UInt8(ascii: "{") else { continue }
+                q = max(readIndexedObject(at: open, end: end), open + 1)
+            }
+        }
+
+        /// First letters of every name looked for (script, talktrack, teleprompter, speaker…, spoken…, notes, presenternotes): most words are
+        /// ruled out by their first byte, without building a string.
+        private static let nameInitials: Set<UInt8> = Set("stnp".utf8)
+
+        /// `const`, `let` or `var` before the name, or `window.`, `globalThis.` or `self.`.
+        private func isDeclaration(ofNameAt p: Int, scriptStart: Int) -> Bool {
+            var k = p - 1
+            if k >= scriptStart, b[k] == UInt8(ascii: ".") {
+                return ["window", "globalThis", "self"].contains(word(endingAt: k, scriptStart: scriptStart))
+            }
+            guard k >= scriptStart, TextExtraction.isSpace(b[k]) else { return false }
+            while k >= scriptStart, TextExtraction.isSpace(b[k]) { k -= 1 }
+            return ["const", "let", "var"].contains(word(endingAt: k + 1, scriptStart: scriptStart))
+        }
+
+        /// The identifier that ends just before `end`.
+        private func word(endingAt end: Int, scriptStart: Int) -> String {
+            var s = end
+            while s > scriptStart, end - s < 16, isIdentifierByte(b[s - 1]) { s -= 1 }
+            return String(decoding: b[s..<end], as: UTF8.self)
+        }
+
+        /// Reads `{ key: value, ... }` from the brace at `s`; returns where reading stopped. A key must be a whole number (quoted or
+        /// not) and a value a string literal or an array of them; the first thing that is not stops the object, keeping what was read.
+        private mutating func readIndexedObject(at s: Int, end: Int) -> Int {
+            var k = s + 1
+            while true {
+                k = skipTrivia(k, end)
+                guard k < end else { return end }
+                if b[k] == UInt8(ascii: "}") { return k + 1 }
+
+                var quote: UInt8 = 0
+                if b[k] == UInt8(ascii: "'") || b[k] == UInt8(ascii: "\"") { quote = b[k]; k += 1 }
+                var number = 0
+                var digits = 0
+                while k < end, b[k] >= 48, b[k] <= 57, digits < 6 { number = number * 10 + Int(b[k] - 48); digits += 1; k += 1 }
+                guard digits > 0 else { return k }
+                if quote != 0 {
+                    guard k < end, b[k] == quote else { return k }
+                    k += 1
+                }
+                k = skipTrivia(k, end)
+                guard k < end, b[k] == UInt8(ascii: ":") else { return k }
+                k = skipTrivia(k + 1, end)
+                guard k < end else { return end }
+
+                var note: String?
+                switch b[k] {
+                case UInt8(ascii: "'"), UInt8(ascii: "\""), UInt8(ascii: "`"):
+                    switch parseString(at: k, end: end) {
+                    case let .text(text, dynamic, next):
+                        note = dynamic ? nil : Self.noteText(text)
+                        k = next
+                    case let .unterminated(resume):
+                        return max(resume, k + 1)
+                    }
+                case UInt8(ascii: "["):
+                    switch parseArray(at: k, end: end) {
+                    case let .array(texts, next):
+                        note = texts.isEmpty ? nil : texts.joined(separator: "\n\n")
+                        k = next
+                    case let .notLiterals(resume), let .unterminated(resume):
+                        return max(resume, k + 1)
+                    }
+                default:
+                    return k
+                }
+                k = skipTrivia(k, end)
+                guard k < end else { return end }
+                guard b[k] == UInt8(ascii: ",") || b[k] == UInt8(ascii: "}") else { return k }          // `'a' + b` is not a plain literal
+                if let note, !Self.isStageDirection(note) { result.append((slide: number, notes: note)) }
+                if b[k] == UInt8(ascii: ",") { k += 1 }
+            }
+        }
+
+        /// A note that is only one bracketed instruction, such as `[Opening hold. Nothing to say here.]`, has nothing to read out.
+        private static func isStageDirection(_ note: String) -> Bool {
+            note.hasPrefix("[") && note.hasSuffix("]") && note.filter { $0 == "[" }.count == 1
         }
 
         // MARK: Reading values

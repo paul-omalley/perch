@@ -396,7 +396,7 @@ import Foundation
         let elapsed = clock.measure {
             for page in pages { _ = TextExtraction.deckNotes(html: page) }
         }
-        // Linear time takes a few seconds in a debug build; the quadratic scans this guards against take minutes.
-        #expect(elapsed < .seconds(20))
+        // Linear time takes 10 to 15 seconds in a debug build; the quadratic scans this guards against take minutes.
+        #expect(elapsed < .seconds(40))
     }
 }

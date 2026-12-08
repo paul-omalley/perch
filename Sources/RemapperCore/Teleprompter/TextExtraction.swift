@@ -85,7 +85,9 @@ public enum TextExtraction {
     /// Other decks keep their notes elsewhere, so when that finds nothing the page is tried in two more ways,
     /// and the first that finds any notes wins (so the slide text never comes back when there are notes):
     /// notes written as HTML (`<aside class="notes">`, the `speaker-notes` family of classes, `data-speaker-notes`
-    /// and friends), then a `notes` key in a script (a `SLIDES` array, a per-scene array of beats, a JSON island).
+    /// and friends), then a talk track keyed by slide number (`const SCRIPT = { 1: `...` }`, the P teleprompter of
+    /// such a deck), then a `notes` key in a script (a `SLIDES` array, a per-scene array of beats, a JSON island), and
+    /// last a notes map keyed by slide number (`const NOTES = { 1: ['cue'] }`).
     /// A page with notes in none of these gives `[]`. See `DeckNotes`.
     public static func deckNotes(html: String) -> [(slide: Int, notes: String)] {
         let bytes = Array(html.utf8)
@@ -93,7 +95,11 @@ public enum TextExtraction {
         if !sessionDeck.isEmpty { return sessionDeck }
         let markup = DeckNotes.markupNotes(bytes)
         if !markup.isEmpty { return markup }
-        return DeckNotes.scriptNotes(bytes)
+        let talkTrack = DeckNotes.talkTrackNotes(bytes)
+        if !talkTrack.isEmpty { return talkTrack }
+        let keyed = DeckNotes.scriptNotes(bytes)
+        if !keyed.isEmpty { return keyed }
+        return DeckNotes.cueMapNotes(bytes)
     }
 
     /// The session-deck format: `data-notes` on `<section class="slide">`.
