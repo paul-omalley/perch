@@ -1,0 +1,400 @@
+import Foundation
+
+/// Speaker notes of HTML decks that are not session-decks, found in one pass over the page's bytes (so no page, however broken,
+/// takes more than linear time). `TextExtraction.deckNotes` tries the session-deck format first, then these two, in this order:
+///
+/// 1. `markupNotes`: notes written as HTML. An element whose class list has `notes`, `speaker-notes`, `speaker-note` or
+///    `presenter-notes` (reveal.js is `<aside class="notes">`), and an element with a `data-speaker-notes`,
+///    `data-presenter-notes` or `data-notes` attribute. Matching is on the class or attribute only, never on an `id`, so the empty
+///    `<div id="notes">` and `<aside id="notes-panel">` panels that a deck's own script fills in are not notes.
+/// 2. `scriptNotes`: an object key called `notes`, `speakerNotes`, `speaker_notes` or `presenterNotes` in a `<script>`, whose value is
+///    a string literal or an array of them (a `SLIDES` array of `{ title, notes: `...` }`, a scene's `notes: [ 'beat', ... ]`, a JSON
+///    island). Anything else, such as `R.def.notes[R.bt]` or `$('notes')`, is not a note.
+///
+/// Notes are not cleaned further here: the cleaner does that downstream.
+enum DeckNotes {
+    // MARK: Notes written as HTML
+
+    private static let noteClasses: Set<Substring> = ["notes", "speaker-notes", "speaker-note", "presenter-notes"]
+    private static let noteAttributes = ["data-speaker-notes", "data-presenter-notes", "data-notes"]
+    private static let voidTags: Set<String> = [
+        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr", "param",
+    ]
+
+    private struct OpenElement {
+        var name: String
+        /// 1-based slide number when this is the outermost notes element being read, else 0.
+        var slide: Int
+        var contentStart: Int
+    }
+
+    /// Slide numbers are the order in which note elements and note attributes appear, counting empty ones. Empty notes are omitted.
+    /// A notes element inside another one is part of the outer one. One that never closes before the page ends gives nothing.
+    static func markupNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
+        let n = bytes.count
+        var result: [(slide: Int, notes: String)] = []
+        var slideCount = 0
+        var stack: [OpenElement] = []
+        var openCounts: [String: Int] = [:]
+        var inNotes = false
+        var i = 0
+
+        while i < n {
+            guard bytes[i] == UInt8(ascii: "<") else { i += 1; continue }
+
+            if TextExtraction.matches("<!--", in: bytes, at: i) {
+                guard let end = TextExtraction.find("-->", in: bytes, from: i + 4) else { break }
+                i = end + 3
+                continue
+            }
+            if let raw = TextExtraction.rawTextTag(in: bytes, at: i) {
+                guard let close = TextExtraction.find("</\(raw)", in: bytes, from: i + 1 + raw.utf8.count) else { break }
+                i = close + 2 + raw.utf8.count
+                continue
+            }
+
+            let closing = i + 1 < n && bytes[i + 1] == UInt8(ascii: "/")
+            var j = i + (closing ? 2 : 1)
+            guard j < n, isLetter(bytes[j]) else { i += 1; continue }
+            let nameStart = j
+            while j < n, isNameByte(bytes[j]) { j += 1 }
+            let name = String(decoding: bytes[nameStart..<j].map(TextExtraction.lower), as: UTF8.self)
+
+            if closing {
+                guard let gt = TextExtraction.find(">", in: bytes, from: j) else { break }
+                if let count = openCounts[name], count > 0 {
+                    while let top = stack.popLast() {
+                        openCounts[top.name, default: 1] -= 1
+                        if top.slide != 0 {
+                            inNotes = false
+                            if let text = elementText(bytes, from: top.contentStart, to: i) { result.append((slide: top.slide, notes: text)) }
+                        }
+                        if top.name == name { break }
+                    }
+                }
+                i = gt + 1
+                continue
+            }
+
+            guard let tag = TextExtraction.parseTag(bytes, nameStart: j) else { break }
+            i = tag.end
+            var slide = 0
+            if !inNotes {
+                // `data-notes` on a `<section>` is the session-deck format, which only counts on a `section.slide` (and that is read first).
+                let attributes = name == "section" ? noteAttributes.filter { $0 != "data-notes" } : noteAttributes
+                if let attribute = attributes.first(where: { tag.attributes[$0] != nil }), let value = tag.attributes[attribute] {
+                    slideCount += 1
+                    let text = TextExtraction.decodeEntities(value).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !text.isEmpty { result.append((slide: slideCount, notes: text)) }
+                } else if let classes = tag.attributes["class"],
+                          classes.split(whereSeparator: { $0.isWhitespace }).contains(where: { noteClasses.contains($0) }) {
+                    slideCount += 1
+                    slide = slideCount
+                }
+            }
+            if voidTags.contains(name) || bytes[tag.end - 2] == UInt8(ascii: "/") { continue }      // `<br>` and `<x/>` hold nothing
+            stack.append(OpenElement(name: name, slide: slide, contentStart: tag.end))
+            openCounts[name, default: 0] += 1
+            if slide != 0 { inNotes = true }
+        }
+        return result
+    }
+
+    /// The visible text of an element's content: block tags end a paragraph, entities decoded, blank lines collapsed to one.
+    private static func elementText(_ bytes: [UInt8], from start: Int, to end: Int) -> String? {
+        guard start < end else { return nil }
+        let stripped = HTMLText.strip(String(decoding: bytes[start..<end], as: UTF8.self))
+        let decoded = TextExtraction.decodeEntities(stripped)
+        var lines: [Substring] = []
+        for line in decoded.split(separator: "\n", omittingEmptySubsequences: false) {
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            if trimmed.isEmpty, lines.last?.isEmpty ?? true { continue }       // no leading blank lines, no run of them
+            lines.append(Substring(trimmed))
+        }
+        let text = lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.isEmpty ? nil : text
+    }
+
+    // MARK: Notes inside scripts
+
+    /// Each key occurrence with a string-literal (or array-of-literals) value is one slide, in document order; one whose value is
+    /// empty, or is a template with `${...}` in it, is counted and then omitted.
+    static func scriptNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
+        var scanner = ScriptScanner(bytes: bytes)
+        let n = bytes.count
+        var i = 0
+        while i < n {
+            guard bytes[i] == UInt8(ascii: "<") else { i += 1; continue }
+            if TextExtraction.matches("<!--", in: bytes, at: i) {
+                guard let end = TextExtraction.find("-->", in: bytes, from: i + 4) else { break }
+                i = end + 3
+                continue
+            }
+            guard let raw = TextExtraction.rawTextTag(in: bytes, at: i) else { i += 1; continue }
+            guard let tag = TextExtraction.parseTag(bytes, nameStart: i + 1 + raw.utf8.count) else { break }
+            let close = TextExtraction.find("</\(raw)", in: bytes, from: tag.end)       // a script with no end tag runs to the end of the page
+            if raw == "script" { scanner.scan(from: tag.end, to: close ?? n) }
+            guard let close else { break }
+            i = close + 2 + raw.utf8.count
+        }
+        return scanner.result
+    }
+
+    private struct ScriptScanner {
+        private static let keys: [[UInt8]] = ["notes", "speakerNotes", "speaker_notes", "presenterNotes"].map { Array($0.utf8) }
+
+        let b: [UInt8]
+        var result: [(slide: Int, notes: String)] = []
+        private var count = 0
+
+        init(bytes: [UInt8]) { b = bytes }
+
+        /// One left-to-right pass: every byte is looked at once for a key, and a value that is read is skipped over, so a key written
+        /// inside a note's own text is not a second key. Nothing is scanned twice but the few bytes of a key that turns out not to be one.
+        mutating func scan(from start: Int, to end: Int) {
+            var p = start
+            while p < end {
+                let c = b[p]
+                guard c == UInt8(ascii: "n") || c == UInt8(ascii: "s") || c == UInt8(ascii: "p") else { p += 1; continue }
+                let previous: UInt8 = p > start ? b[p - 1] : 0
+                if isIdentifierByte(previous) || previous == UInt8(ascii: ".") { p += 1; continue }
+                guard let length = Self.keys.first(where: { matches($0, at: p, end: end) })?.count else { p += 1; continue }
+
+                var q = p + length
+                if previous == UInt8(ascii: "'") || previous == UInt8(ascii: "\"") {       // a quoted key: `"notes"`
+                    guard q < end, b[q] == previous else { p += 1; continue }
+                    q += 1
+                } else if q < end, isIdentifierByte(b[q]) {                                // `notesPanel`
+                    p += 1
+                    continue
+                }
+                q = skipTrivia(q, end)
+                guard q < end, b[q] == UInt8(ascii: ":") else { p += 1; continue }
+                let v = skipTrivia(q + 1, end)
+                guard v < end else { return }
+
+                switch b[v] {
+                case UInt8(ascii: "'"), UInt8(ascii: "\""), UInt8(ascii: "`"):
+                    switch parseString(at: v, end: end) {
+                    case let .text(text, dynamic, next):
+                        let after = skipTrivia(next, end)
+                        if after >= end || [UInt8(ascii: ","), UInt8(ascii: "}"), UInt8(ascii: "]"), UInt8(ascii: ";")].contains(b[after]) {
+                            count += 1
+                            if !dynamic, let note = Self.noteText(text) { result.append((slide: count, notes: note)) }
+                            p = next
+                        } else {
+                            p = v                                                        // `'a' + b`: not a plain literal
+                        }
+                    case let .unterminated(resume):
+                        p = max(resume, v + 1)
+                    }
+                case UInt8(ascii: "["):
+                    switch parseArray(at: v, end: end) {
+                    case let .array(texts, next):
+                        count += 1
+                        let note = texts.joined(separator: "\n\n")
+                        if !note.isEmpty { result.append((slide: count, notes: note)) }
+                        p = next
+                    case let .notLiterals(resume), let .unterminated(resume):
+                        p = max(resume, v + 1)
+                    }
+                default:
+                    p = v                                                                // a variable, a call, a number
+                }
+            }
+        }
+
+        // MARK: Reading values
+
+        private enum Literal {
+            case text(String, dynamic: Bool, next: Int)
+            case unterminated(resume: Int)
+        }
+
+        private enum ArrayValue {
+            case array([String], next: Int)
+            case notLiterals(resume: Int)
+            case unterminated(resume: Int)
+        }
+
+        /// A `[ 'a', "b", `c` ]` of string literals, comma-separated, with comments allowed between the parts. A template with `${`
+        /// is left out of the beats.
+        private func parseArray(at s: Int, end: Int) -> ArrayValue {
+            var items: [String] = []
+            var k = s + 1
+            while true {
+                k = skipTrivia(k, end)
+                guard k < end else { return .unterminated(resume: end) }
+                if b[k] == UInt8(ascii: "]") { return .array(items, next: k + 1) }
+                guard b[k] == UInt8(ascii: "'") || b[k] == UInt8(ascii: "\"") || b[k] == UInt8(ascii: "`") else { return .notLiterals(resume: k) }
+                switch parseString(at: k, end: end) {
+                case let .text(text, dynamic, next):
+                    if !dynamic, let note = Self.noteText(text) { items.append(note) }
+                    k = skipTrivia(next, end)
+                case let .unterminated(resume):
+                    return .unterminated(resume: resume)
+                }
+                guard k < end else { return .unterminated(resume: end) }
+                if b[k] == UInt8(ascii: ",") { k += 1 } else if b[k] != UInt8(ascii: "]") { return .notLiterals(resume: k) }
+            }
+        }
+
+        /// A JS string literal starting at the opening quote `s`. Escapes are decoded; a raw line break ends an unterminated `'...'` or
+        /// `"..."`, and an unterminated template runs to `end`. `${` inside a template marks it dynamic.
+        private func parseString(at s: Int, end: Int) -> Literal {
+            let quote = b[s]
+            let isTemplate = quote == UInt8(ascii: "`")
+            var out: [UInt8] = []
+            var dynamic = false
+            var k = s + 1
+            while k < end {
+                let c = b[k]
+                if c == quote { return .text(String(decoding: out, as: UTF8.self), dynamic: dynamic, next: k + 1) }
+                if c == UInt8(ascii: "\\") {
+                    guard k + 1 < end else { return .unterminated(resume: end) }
+                    k = appendEscape(at: k, end: end, to: &out)
+                    continue
+                }
+                if c == 10 || c == 13 {
+                    guard isTemplate else { return .unterminated(resume: k) }
+                    out.append(10)                                       // a template's line breaks are `\n` whatever the file used
+                    k += (c == 13 && k + 1 < end && b[k + 1] == 10) ? 2 : 1
+                    continue
+                }
+                if isTemplate, c == UInt8(ascii: "$"), k + 1 < end, b[k + 1] == UInt8(ascii: "{") { dynamic = true }
+                out.append(c)
+                k += 1
+            }
+            return .unterminated(resume: end)
+        }
+
+        /// Decodes the escape that starts at the backslash `k` into `out`; returns where reading goes on.
+        private func appendEscape(at k: Int, end: Int, to out: inout [UInt8]) -> Int {
+            let e = b[k + 1]
+            switch e {
+            case UInt8(ascii: "n"): out.append(10)
+            case UInt8(ascii: "r"): out.append(13)
+            case UInt8(ascii: "t"): out.append(9)
+            case UInt8(ascii: "b"): out.append(8)
+            case UInt8(ascii: "f"): out.append(12)
+            case UInt8(ascii: "v"): out.append(11)
+            case UInt8(ascii: "0"): out.append(0)
+            case UInt8(ascii: "x"):
+                if let value = hex(at: k + 2, count: 2, end: end) {
+                    Self.appendScalar(value, to: &out)
+                    return k + 4
+                }
+                out.append(e)
+            case UInt8(ascii: "u"):
+                return appendUnicodeEscape(at: k, end: end, to: &out)
+            case 10:                                                      // a backslash before a line break continues the string
+                return k + 2
+            case 13:
+                return k + 2 + ((k + 2 < end && b[k + 2] == 10) ? 1 : 0)
+            case 0xE2 where k + 3 < end && b[k + 2] == 0x80 && (b[k + 3] == 0xA8 || b[k + 3] == 0xA9):
+                return k + 4                                              // U+2028 and U+2029 count as line breaks too
+            default:
+                out.append(e)                                             // `\'` `\"` `\`` `\\` `\/` and any other
+            }
+            return k + 2
+        }
+
+        /// `\uXXXX` (with a following `\uXXXX` to complete a surrogate pair) or `\u{X...}`. A lone surrogate becomes U+FFFD.
+        private func appendUnicodeEscape(at k: Int, end: Int, to out: inout [UInt8]) -> Int {
+            if k + 2 < end, b[k + 2] == UInt8(ascii: "{") {
+                var j = k + 3
+                var value: UInt32 = 0
+                var digits = 0
+                while j < end, let d = Self.hexDigit(b[j]), digits < 8 { value = value << 4 | d; digits += 1; j += 1 }
+                if digits > 0, j < end, b[j] == UInt8(ascii: "}") {
+                    Self.appendScalar(value, to: &out)
+                    return j + 1
+                }
+                out.append(UInt8(ascii: "u"))
+                return k + 2
+            }
+            guard let unit = hex(at: k + 2, count: 4, end: end) else { out.append(UInt8(ascii: "u")); return k + 2 }
+            if (0xD800...0xDBFF).contains(unit) {
+                if k + 11 < end, b[k + 6] == UInt8(ascii: "\\"), b[k + 7] == UInt8(ascii: "u"),
+                   let low = hex(at: k + 8, count: 4, end: end), (0xDC00...0xDFFF).contains(low) {
+                    Self.appendScalar(0x10000 + ((unit - 0xD800) << 10) + (low - 0xDC00), to: &out)
+                    return k + 12
+                }
+                Self.appendScalar(0xFFFD, to: &out)
+            } else {
+                Self.appendScalar(unit, to: &out)                        // a lone low surrogate is not a scalar: it becomes U+FFFD
+            }
+            return k + 6
+        }
+
+        private func hex(at k: Int, count: Int, end: Int) -> UInt32? {
+            guard k + count <= end else { return nil }
+            var value: UInt32 = 0
+            for j in k..<(k + count) {
+                guard let d = Self.hexDigit(b[j]) else { return nil }
+                value = value << 4 | d
+            }
+            return value
+        }
+
+        private static func hexDigit(_ x: UInt8) -> UInt32? {
+            switch x {
+            case 48...57: return UInt32(x - 48)
+            case 65...70: return UInt32(x - 55)
+            case 97...102: return UInt32(x - 87)
+            default: return nil
+            }
+        }
+
+        private static func appendScalar(_ value: UInt32, to out: inout [UInt8]) {
+            let scalar = Unicode.Scalar(value) ?? "\u{FFFD}"
+            out.append(contentsOf: Array(String(Character(scalar)).utf8))
+        }
+
+        // MARK: Scanning helpers
+
+        /// Whitespace and `//` and `/* */` comments.
+        private func skipTrivia(_ from: Int, _ end: Int) -> Int {
+            var k = from
+            while k < end {
+                let c = b[k]
+                if TextExtraction.isSpace(c) {
+                    k += 1
+                } else if c == UInt8(ascii: "/"), k + 1 < end, b[k + 1] == UInt8(ascii: "/") {
+                    while k < end, b[k] != 10 { k += 1 }
+                } else if c == UInt8(ascii: "/"), k + 1 < end, b[k + 1] == UInt8(ascii: "*") {
+                    var j = k + 2
+                    while j + 1 < end, !(b[j] == UInt8(ascii: "*") && b[j + 1] == UInt8(ascii: "/")) { j += 1 }
+                    guard j + 1 < end else { return end }
+                    k = j + 2
+                } else {
+                    break
+                }
+            }
+            return k
+        }
+
+        private func matches(_ literal: [UInt8], at p: Int, end: Int) -> Bool {
+            guard p + literal.count <= end else { return false }
+            for k in 0..<literal.count where b[p + k] != literal[k] { return false }
+            return true
+        }
+
+        private func isIdentifierByte(_ x: UInt8) -> Bool {
+            isLetter(x) || (x >= 48 && x <= 57) || x == UInt8(ascii: "_") || x == UInt8(ascii: "$") || x >= 0x80
+        }
+
+        /// The text of one note: inline HTML to text, entities decoded, trimmed; `nil` when nothing is left.
+        private static func noteText(_ raw: String) -> String? {
+            let withoutTags = raw.utf8.contains(UInt8(ascii: "<")) ? HTMLText.strip(raw) : raw
+            let text = TextExtraction.decodeEntities(withoutTags).trimmingCharacters(in: .whitespacesAndNewlines)
+            return text.isEmpty ? nil : text
+        }
+    }
+}
+
+private func isLetter(_ x: UInt8) -> Bool { (x >= 65 && x <= 90) || (x >= 97 && x <= 122) }
+
+private func isNameByte(_ x: UInt8) -> Bool {
+    isLetter(x) || (x >= 48 && x <= 57) || x == UInt8(ascii: ":") || x == UInt8(ascii: "-")
+}

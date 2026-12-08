@@ -136,7 +136,9 @@ enum ScriptImporter {
         return ImportAssembler.raw(fromSlides: slides)
     }
 
-    /// A session-deck page gives its speaker notes, one section per slide; any other page gives its visible text.
+    /// A deck page gives its speaker notes, one section per slide, and nothing else (session-deck `data-notes`, reveal.js `<aside class="notes">`,
+    /// `speaker-notes` classes and `data-speaker-notes` attributes, a `notes` key in a script: see `TextExtraction.deckNotes`). A page with
+    /// no notes in any of those gives its visible text.
     private static func html(_ file: URL) throws -> String {
         let data = try readData(file)
         if ImportText.looksBinary(data) { throw ImportError.protectedOrDamaged }

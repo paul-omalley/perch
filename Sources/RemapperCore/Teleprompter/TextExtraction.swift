@@ -81,8 +81,23 @@ public enum TextExtraction {
     /// which is the number the deck's own notes panel shows (a `data-slide` label can be a bullet on a
     /// hold slide, so it is not used). Slides without notes, or with whitespace-only notes, are omitted.
     /// HTML comments and `<script>`/`<style>` blocks are skipped.
+    ///
+    /// Other decks keep their notes elsewhere, so when that finds nothing the page is tried in two more ways,
+    /// and the first that finds any notes wins (so the slide text never comes back when there are notes):
+    /// notes written as HTML (`<aside class="notes">`, the `speaker-notes` family of classes, `data-speaker-notes`
+    /// and friends), then a `notes` key in a script (a `SLIDES` array, a per-scene array of beats, a JSON island).
+    /// A page with notes in none of these gives `[]`. See `DeckNotes`.
     public static func deckNotes(html: String) -> [(slide: Int, notes: String)] {
         let bytes = Array(html.utf8)
+        let sessionDeck = sessionDeckNotes(bytes)
+        if !sessionDeck.isEmpty { return sessionDeck }
+        let markup = DeckNotes.markupNotes(bytes)
+        if !markup.isEmpty { return markup }
+        return DeckNotes.scriptNotes(bytes)
+    }
+
+    /// The session-deck format: `data-notes` on `<section class="slide">`.
+    private static func sessionDeckNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
         let n = bytes.count
         var result: [(slide: Int, notes: String)] = []
         var slideCount = 0
@@ -190,45 +205,51 @@ public enum TextExtraction {
 
     // MARK: HTML scanning helpers
 
-    private static func lower(_ b: UInt8) -> UInt8 { (b >= 65 && b <= 90) ? b + 32 : b }
+    static func lower(_ b: UInt8) -> UInt8 { (b >= 65 && b <= 90) ? b + 32 : b }
 
-    private static func isSpace(_ b: UInt8) -> Bool { b == 32 || b == 9 || b == 10 || b == 13 || b == 12 }
+    static func isSpace(_ b: UInt8) -> Bool { b == 32 || b == 9 || b == 10 || b == 13 || b == 12 }
 
     /// Case-insensitive prefix match of an ASCII literal at `i`.
-    private static func matches(_ literal: String, in bytes: [UInt8], at i: Int) -> Bool {
+    static func matches(_ literal: String, in bytes: [UInt8], at i: Int) -> Bool {
         let lit = Array(literal.utf8)
         guard i + lit.count <= bytes.count else { return false }
         for k in 0..<lit.count where lower(bytes[i + k]) != lower(lit[k]) { return false }
         return true
     }
 
-    private static func find(_ literal: String, in bytes: [UInt8], from start: Int) -> Int? {
-        let lit = Array(literal.utf8)
+    static func find(_ literal: String, in bytes: [UInt8], from start: Int) -> Int? {
+        let lit = Array(literal.utf8).map(lower)
         guard !lit.isEmpty, bytes.count >= lit.count, start <= bytes.count - lit.count else { return nil }
-        var i = start
-        while i <= bytes.count - lit.count {
-            if matches(literal, in: bytes, at: i) { return i }
+        let first = lit[0]
+        var i = max(start, 0)
+        let last = bytes.count - lit.count
+        while i <= last {
+            if lower(bytes[i]) == first {
+                var k = 1
+                while k < lit.count, lower(bytes[i + k]) == lit[k] { k += 1 }
+                if k == lit.count { return i }
+            }
             i += 1
         }
         return nil
     }
 
     /// `<name` followed by whitespace, `/` or `>`.
-    private static func isOpenTag(_ name: String, in bytes: [UInt8], at i: Int) -> Bool {
+    static func isOpenTag(_ name: String, in bytes: [UInt8], at i: Int) -> Bool {
         guard matches("<" + name, in: bytes, at: i) else { return false }
         let after = i + 1 + name.utf8.count
         guard after < bytes.count else { return false }
         return isSpace(bytes[after]) || bytes[after] == UInt8(ascii: "/") || bytes[after] == UInt8(ascii: ">")
     }
 
-    private static func rawTextTag(in bytes: [UInt8], at i: Int) -> String? {
+    static func rawTextTag(in bytes: [UInt8], at i: Int) -> String? {
         for name in ["script", "style"] where isOpenTag(name, in: bytes, at: i) { return name }
         return nil
     }
 
     /// Parses attributes from just after the tag name to the closing `>`, respecting quoted values (a
     /// `>` inside a quoted `data-notes` value does not end the tag). `nil` when the tag is cut off.
-    private static func parseTag(_ bytes: [UInt8], nameStart: Int) -> (attributes: [String: String], end: Int)? {
+    static func parseTag(_ bytes: [UInt8], nameStart: Int) -> (attributes: [String: String], end: Int)? {
         let n = bytes.count
         var j = nameStart
         var attributes: [String: String] = [:]
