@@ -23,12 +23,13 @@ enum DeckNotes {
 
     private struct OpenElement {
         var name: String
-        /// 1-based slide number when this is the outermost notes element being read, else 0.
-        var slide: Int
+        /// True for the outermost notes element being read.
+        var isNotes: Bool
         var contentStart: Int
     }
 
-    /// Slide numbers are the order in which note elements and note attributes appear, counting empty ones. Empty notes are omitted.
+    /// Slide numbers are the order in which the notes appear. An empty note element is not a note and does not take a number, so an
+    /// empty `class="notes"` shell cannot shift the real ones.
     /// A notes element inside another one is part of the outer one. One that never closes before the page ends gives nothing.
     static func markupNotes(_ bytes: [UInt8]) -> [(slide: Int, notes: String)] {
         let n = bytes.count
@@ -65,9 +66,12 @@ enum DeckNotes {
                 if let count = openCounts[name], count > 0 {
                     while let top = stack.popLast() {
                         openCounts[top.name, default: 1] -= 1
-                        if top.slide != 0 {
+                        if top.isNotes {
                             inNotes = false
-                            if let text = elementText(bytes, from: top.contentStart, to: i) { result.append((slide: top.slide, notes: text)) }
+                            if let text = elementText(bytes, from: top.contentStart, to: i) {
+                                slideCount += 1
+                                result.append((slide: slideCount, notes: text))
+                            }
                         }
                         if top.name == name { break }
                     }
@@ -78,24 +82,25 @@ enum DeckNotes {
 
             guard let tag = TextExtraction.parseTag(bytes, nameStart: j) else { break }
             i = tag.end
-            var slide = 0
+            var isNotes = false
             if !inNotes {
                 // `data-notes` on a `<section>` is the session-deck format, which only counts on a `section.slide` (and that is read first).
                 let attributes = name == "section" ? noteAttributes.filter { $0 != "data-notes" } : noteAttributes
                 if let attribute = attributes.first(where: { tag.attributes[$0] != nil }), let value = tag.attributes[attribute] {
-                    slideCount += 1
                     let text = TextExtraction.decodeEntities(value).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !text.isEmpty { result.append((slide: slideCount, notes: text)) }
+                    if !text.isEmpty {
+                        slideCount += 1
+                        result.append((slide: slideCount, notes: text))
+                    }
                 } else if let classes = tag.attributes["class"],
                           classes.split(whereSeparator: { $0.isWhitespace }).contains(where: { noteClasses.contains($0) }) {
-                    slideCount += 1
-                    slide = slideCount
+                    isNotes = true
                 }
             }
             if voidTags.contains(name) || bytes[tag.end - 2] == UInt8(ascii: "/") { continue }      // `<br>` and `<x/>` hold nothing
-            stack.append(OpenElement(name: name, slide: slide, contentStart: tag.end))
+            stack.append(OpenElement(name: name, isNotes: isNotes, contentStart: tag.end))
             openCounts[name, default: 0] += 1
-            if slide != 0 { inNotes = true }
+            if isNotes { inNotes = true }
         }
         return result
     }
@@ -146,23 +151,33 @@ enum DeckNotes {
         let b: [UInt8]
         var result: [(slide: Int, notes: String)] = []
         private var count = 0
+        /// A `/*` that found no `*/` before the end of the script: no later one will either, so the search is not repeated.
+        private var blockCommentUnclosedFrom = Int.max
+        /// The end of the line most recently searched for: a search that starts inside `from...to` ends at `to`.
+        private var lineSearched: (from: Int, to: Int) = (0, -1)
 
         init(bytes: [UInt8]) { b = bytes }
 
         /// One left-to-right pass: every byte is looked at once for a key, and a value that is read is skipped over, so a key written
         /// inside a note's own text is not a second key. Nothing is scanned twice but the few bytes of a key that turns out not to be one.
         mutating func scan(from start: Int, to end: Int) {
+            blockCommentUnclosedFrom = Int.max
+            lineSearched = (0, -1)
             var p = start
             while p < end {
                 let c = b[p]
+                if c == UInt8(ascii: "/"), p + 1 < end, Self.opensComment(after: p > start ? b[p - 1] : 0) {
+                    if b[p + 1] == UInt8(ascii: "/") { p = lineEnd(from: p, end); continue }
+                    if b[p + 1] == UInt8(ascii: "*") { p = blockCommentEnd(from: p, end) ?? end; continue }
+                }
                 guard c == UInt8(ascii: "n") || c == UInt8(ascii: "s") || c == UInt8(ascii: "p") else { p += 1; continue }
                 let previous: UInt8 = p > start ? b[p - 1] : 0
-                if isIdentifierByte(previous) || previous == UInt8(ascii: ".") { p += 1; continue }
+                if isIdentifierByte(previous) || previous == UInt8(ascii: ".") || previous == UInt8(ascii: "-") { p += 1; continue }
                 guard let length = Self.keys.first(where: { matches($0, at: p, end: end) })?.count else { p += 1; continue }
 
                 var q = p + length
                 if previous == UInt8(ascii: "'") || previous == UInt8(ascii: "\"") {       // a quoted key: `"notes"`
-                    guard q < end, b[q] == previous else { p += 1; continue }
+                    guard q < end, b[q] == previous, startsMember(beforeQuoteAt: p - 1, scriptStart: start) else { p += 1; continue }
                     q += 1
                 } else if q < end, isIdentifierByte(b[q]) {                                // `notesPanel`
                     p += 1
@@ -219,7 +234,7 @@ enum DeckNotes {
 
         /// A `[ 'a', "b", `c` ]` of string literals, comma-separated, with comments allowed between the parts. A template with `${`
         /// is left out of the beats.
-        private func parseArray(at s: Int, end: Int) -> ArrayValue {
+        private mutating func parseArray(at s: Int, end: Int) -> ArrayValue {
             var items: [String] = []
             var k = s + 1
             while true {
@@ -354,24 +369,58 @@ enum DeckNotes {
         // MARK: Scanning helpers
 
         /// Whitespace and `//` and `/* */` comments.
-        private func skipTrivia(_ from: Int, _ end: Int) -> Int {
+        private mutating func skipTrivia(_ from: Int, _ end: Int) -> Int {
             var k = from
             while k < end {
                 let c = b[k]
                 if TextExtraction.isSpace(c) {
                     k += 1
                 } else if c == UInt8(ascii: "/"), k + 1 < end, b[k + 1] == UInt8(ascii: "/") {
-                    while k < end, b[k] != 10 { k += 1 }
+                    k = lineEnd(from: k, end)
                 } else if c == UInt8(ascii: "/"), k + 1 < end, b[k + 1] == UInt8(ascii: "*") {
-                    var j = k + 2
-                    while j + 1 < end, !(b[j] == UInt8(ascii: "*") && b[j + 1] == UInt8(ascii: "/")) { j += 1 }
-                    guard j + 1 < end else { return end }
-                    k = j + 2
+                    guard let after = blockCommentEnd(from: k, end) else { return end }
+                    k = after
                 } else {
                     break
                 }
             }
             return k
+        }
+
+        /// Where the line that `k` is on ends (the line break, or `end`). The last answer is kept, so many comment openers on one long
+        /// line cost one search, not one each.
+        private mutating func lineEnd(from k: Int, _ end: Int) -> Int {
+            if k >= lineSearched.from, k <= lineSearched.to { return lineSearched.to }
+            var j = k
+            while j < end, b[j] != 10 { j += 1 }
+            lineSearched = (k, j)
+            return j
+        }
+
+        /// The position after the `*/` that closes the `/*` at `k`, or `nil` when it is never closed (remembered).
+        private mutating func blockCommentEnd(from k: Int, _ end: Int) -> Int? {
+            if k >= blockCommentUnclosedFrom { return nil }
+            var j = k + 2
+            while j + 1 < end {
+                if b[j] == UInt8(ascii: "*"), b[j + 1] == UInt8(ascii: "/") { return j + 2 }
+                j += 1
+            }
+            blockCommentUnclosedFrom = k
+            return nil
+        }
+
+        /// A `/` starts a comment where a token may start: not inside `http://` or after an identifier or a quote.
+        private static func opensComment(after previous: UInt8) -> Bool {
+            previous == 0 || TextExtraction.isSpace(previous) || [UInt8(ascii: ";"), UInt8(ascii: ","), UInt8(ascii: "{"), UInt8(ascii: "}"),
+                                                                 UInt8(ascii: "("), UInt8(ascii: ")"), UInt8(ascii: "["), UInt8(ascii: "]")].contains(previous)
+        }
+
+        /// A quoted key is an object member: the quote at `quote` follows `{` or `,` (or starts the script). A string in `c ? 'notes' : x`
+        /// or `f('notes')` is not one.
+        private func startsMember(beforeQuoteAt quote: Int, scriptStart: Int) -> Bool {
+            var k = quote - 1
+            while k >= scriptStart, TextExtraction.isSpace(b[k]) { k -= 1 }
+            return k < scriptStart || b[k] == UInt8(ascii: "{") || b[k] == UInt8(ascii: ",")
         }
 
         private func matches(_ literal: [UInt8], at p: Int, end: Int) -> Bool {

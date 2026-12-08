@@ -186,12 +186,15 @@ import Foundation
         #expect(notes(html).isEmpty)
     }
 
-    @Test func emptyNoteElementsStillCountForNumbering() {
+    @Test func emptyNoteElementsDoNotShiftNumbering() {
         let html = """
+        <aside class="notes"></aside>
         <section><aside class="notes"> <p></p> </aside></section>
-        <section><aside class="notes">Second slide note</aside></section>
+        <div data-speaker-notes="  "></div>
+        <section><aside class="notes">First real note</aside></section>
+        <section><aside class="notes">Second real note</aside></section>
         """
-        #expect(notes(html) == ["2|Second slide note"])
+        #expect(notes(html) == ["1|First real note", "2|Second real note"])
     }
 
     @Test func nestedNotesElementsGiveOneNote() {
@@ -292,6 +295,43 @@ import Foundation
         #expect(notes(html) == ["1|Say this then\npause & breathe. 5 < 6."])
     }
 
+    @Test func commentsInScriptsAreNotNotes() {
+        let html = #"""
+        <script>
+        var a = [
+          // { notes: 'old line comment', },
+          /* { notes: "old block comment" } */
+          { notes: 'live one' },
+        ];
+        var url = { href: 'http://example.com/x', notes: 'after a url on the same line' };
+        </script>
+        """#
+        #expect(notes(html) == ["1|live one", "2|after a url on the same line"])
+    }
+
+    @Test func quotedKeyNeedsAnObjectContext() {
+        let html = #"""
+        <script>
+        var label = cond ? 'notes' : 'slides';
+        var other = cond ? "notes" : "Speaker view";
+        var ok = { "id": 1, "notes": "json style" };
+        var ok2 = {'notes': 'single quoted key'};
+        </script>
+        """#
+        #expect(notes(html) == ["1|json style", "2|single quoted key"])
+    }
+
+    @Test func dashedNamesAreNotKeys() {
+        let html = #"""
+        <script>
+        var css = { 'data-notes': 'x' };
+        el.style = "--notes: 'x'";
+        var v = { data-notes: 'y', notes: 'real' };
+        </script>
+        """#
+        #expect(notes(html) == ["1|real"])
+    }
+
     // MARK: Broken input
 
     @Test func unterminatedStringsGiveUpOnThatKeyOnly() {
@@ -338,12 +378,25 @@ import Foundation
         """#
         let reps = 5_000_000 / chunk.utf8.count
         let body = String(repeating: chunk + "\n", count: reps)
-        // Unclosed script, many openers that never close, quotes that never match: all must finish and not crash.
-        _ = TextExtraction.deckNotes(html: "<script>" + body)
-        _ = TextExtraction.deckNotes(html: "<html>" + body)
-        _ = TextExtraction.deckNotes(html: "<script>" + body + "</script><script>" + body)
+        let blockComments = String(repeating: "notes/*x ", count: 5_000_000 / 9)       // every key runs into an unclosed block comment
+        let lineComments = String(repeating: "notes//x ", count: 5_000_000 / 9)        // ... or a line comment on one long line
+        let commentStarts = String(repeating: "/*x //y ", count: 5_000_000 / 8)
         let unclosedTags = String(repeating: "<div class=\"notes\"><span x=\"y\"> notes: 'a' </b></i></div2>", count: 60_000)
-        _ = TextExtraction.deckNotes(html: unclosedTags)
-        #expect(Bool(true))
+        let pages = [
+            "<script>" + body,                                  // unclosed script, unterminated quotes
+            "<html>" + body,                                    // many openers that never close
+            "<script>" + body + "</script><script>" + body,
+            "<script>" + blockComments,
+            "<script>" + lineComments,
+            "<script>" + commentStarts,
+            "<script>{" + String(repeating: "\"notes\" /*", count: 500_000),
+            unclosedTags,
+        ]
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            for page in pages { _ = TextExtraction.deckNotes(html: page) }
+        }
+        // Linear time takes a few seconds in a debug build; the quadratic scans this guards against take minutes.
+        #expect(elapsed < .seconds(20))
     }
 }
