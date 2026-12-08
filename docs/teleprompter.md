@@ -25,6 +25,16 @@ Run them with the `perch` tool, `POST /v2/command`, a `perch://` link or Apple S
 
 Every way a script comes in shares one cap of 1,000,000 bytes of UTF-8 text (`ScriptLimits`, about 170,000 words): a file import (the text taken out of the file, so a large Word or PowerPoint file with little text is fine), a PDF's text layer, Paste and Command-V, a drop, `teleprompter.load --text` and `--file`, and a reload from the file. Anything longer is refused with "That script is too long to load (the limit is 1 MB of text)." From the server and the CLI the reply waits for the result (up to 12 seconds, then "still working on it" and the result is shown on screen instead); a failed read replies with the importer's own message (`ImportError`). From a link the reply says it has started, and a failure is shown on screen. Every entry point runs on the main thread, because `TeleprompterService` is not main-actor isolated.
 
+## HTML decks (import and `load --file`)
+
+An `.html` or `.htm` file that holds speaker notes gives only the notes, one `# Slide N` section per slide, never the slide text. `TextExtraction.deckNotes` (`Sources/RemapperCore/Teleprompter/TextExtraction.swift`, with the new formats in `DeckNotes.swift`) tries these in order and uses the first that finds any notes:
+
+1. Session-deck: `data-notes` on `<section class="slide">` (the slide number is the section's position among the slide sections).
+2. Notes written as HTML: reveal.js `<aside class="notes">`, any element whose class list has `notes`, `speaker-notes`, `speaker-note` or `presenter-notes`, and any element with a `data-speaker-notes`, `data-presenter-notes` or `data-notes` attribute (a `<section>` is left to format 1: its `data-notes` counts only on a `section.slide`). Matching is on class or attribute, never on `id` alone, and an element with no visible text is ignored, so the empty `<div id="notes">` and `<aside id="notes-panel">` panels that a deck's script fills in are not notes. The slide number is the order the notes appear in.
+3. Notes in a `<script>` (any type, so a JSON island counts): an object key `notes`, `speakerNotes`, `speaker_notes` or `presenterNotes`, with a string literal ('..', "..", or a template literal) or an array of string literals for a value. A per-slide `{ title, notes: `...` }` object gives one slide; a per-scene `notes: [ 'beat', ... ]` array gives one slide whose beats are joined with a blank line. Each key is one slide, in document order. Escapes (`\n`, `\'`, `\u00e9`, line continuations) are decoded and inline tags (`<em>`, `<br>`) become text. A value that is not a literal (`R.def.notes[R.bt]`, a variable, a call) and a template with `${...}` in it are skipped.
+
+A page with notes in none of these gives its visible text, as before. The scan is one pass over the bytes, so an unterminated string, an unclosed script or a very large page is safe.
+
 ## Links
 
 `perch://teleprompter/open?name=Team%20update` (safe) opens a library script. Any other command works the same way (`perch://teleprompter/toggle-play`). `perch://teleprompter/load?file=...` is guarded, so a link may run it only when "Let links run any command" is on, as for `action.run` and `workspace.run`.
