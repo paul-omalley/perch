@@ -1,6 +1,6 @@
 # Teleprompter (design, Mac only)
 
-Status: approved by Paul 2026-12-08; built and merged into main (not yet released or versioned). A new module in Perch, in the Presenting hub next to Zoom and Draw.
+Status: approved by Paul 2026-12-08; built and released in 2.13.0. A new module in Perch, in the Presenting hub next to Zoom and Draw.
 
 ## Intent
 Paul presents often (Datadog enablement sessions, screen-share calls, recorded videos). His current app (Joe Allen's Teleprompter 3.93) has a lot of hidden features and none of the ones he wants most. He wants one script window that is always on top, can be see-through, does not appear in screen share, can scroll by itself at a set pace, can follow his voice, and can be paused instantly when someone asks a question. Scripts should come from wherever they already live (pasted text, Markdown notes with properties, Word files, speaker notes in decks) without manual tidying.
