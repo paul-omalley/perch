@@ -5004,6 +5004,21 @@ public static class SettingsTableData
   "type": "bool"
  },
  {
+  "default": true,
+  "description": "Removes the \"Name:\" at the start of each speaker's turn in a pasted transcript, only for names that start at least two lines (a one-off \"Summary:\" is kept).",
+  "key": "teleprompter.cleaner.speakerLabels",
+  "platforms": [
+   "mac"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "teleprompter",
+  "tier": "safe",
+  "title": "Remove speaker names",
+  "type": "bool"
+ },
+ {
   "default": [
    "Related",
    "Links",

@@ -257,6 +257,7 @@ struct TeleprompterCleaningSection: View {
             MaterialSwitchItem("Show [square bracket] notes as stage directions", supporting: "Dimmed, not read in Voice mode and not counted in the pace", isOn: rule(\.directions))
             MaterialSwitchItem("Remove tags, task boxes and footnotes", isOn: rule(\.tagsAndTasks))
             MaterialSwitchItem("Remove sections headed \(TeleprompterPageText.orList(c.relatedHeadings))", isOn: rule(\.relatedSections))
+            MaterialSwitchItem("Remove speaker names from transcripts", supporting: "Strips the \"Name:\" at the start of each speaker's turn (only names that repeat)", isOn: rule(\.speakerLabels))
         }
     }
 }
