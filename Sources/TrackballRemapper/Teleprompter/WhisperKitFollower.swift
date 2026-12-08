@@ -241,9 +241,10 @@ final class WhisperKitFollower: SpeechFollower, @unchecked Sendable {
 
     /// Greedy English decoding with no retries (speed matters more than a second try on a few seconds of audio). The log
     /// probability thresholds are off: with them on, about a third of the windows that start mid-word came back empty in the
-    /// benchmark, which left the cursor still for seconds at a time. Silence is handled instead by WhisperKit's no-speech
-    /// threshold (left at its default, 0.6, which suppresses segments it judges silent), the loudness gate and the hallucination
-    /// guard (`VoiceTranscript`: sign-offs cut from the end, decoding loops collapsed).
+    /// benchmark, which left the cursor still for seconds at a time. WhisperKit's no-speech threshold does not help here: its
+    /// text decoder never fills in the no-speech probability (it stays 0), so the threshold never fires. The real defences
+    /// against silence and noise are the loudness gate (quiet windows are never transcribed) and the hallucination guard
+    /// (`VoiceTranscript`: sign-offs cut from the end, decoding loops collapsed).
     static let decodingOptions = DecodingOptions(
         task: .transcribe, language: "en", temperature: 0, temperatureFallbackCount: 0, sampleLength: 96,
         usePrefillPrompt: true, skipSpecialTokens: true, withoutTimestamps: true, suppressBlank: true,

@@ -7,6 +7,8 @@ import RemapperCore
 final class TeleprompterPanel: NSPanel {
     let scriptView = TeleprompterView()
     private var snapToTop = false
+    /// Above everything, as the cursor ring sits.
+    private static let topLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
 
     init() {
         super.init(contentRect: CGRect(origin: .zero, size: TeleprompterPlacement.defaultSize),
@@ -14,7 +16,7 @@ final class TeleprompterPanel: NSPanel {
         isOpaque = false
         backgroundColor = .clear
         hasShadow = true
-        level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.maximumWindow)))
+        level = Self.topLevel
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isReleasedWhenClosed = false
         hidesOnDeactivate = false
@@ -106,6 +108,12 @@ final class TeleprompterPanel: NSPanel {
               NSWorkspace.shared.frontmostApplication?.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         orderOut(nil)
         orderFrontRegardless()
+    }
+
+    /// While a system prompt is on its way (the microphone permission), the panel steps down to the floating level so the prompt shows
+    /// above it, and back up when the answer comes.
+    func yieldToSystemPrompts(_ yield: Bool) {
+        level = yield ? .floating : Self.topLevel
     }
 
     /// Shows a menu from the panel. The panel sits above the menu level, so it steps down to the floating level while the menu is open.

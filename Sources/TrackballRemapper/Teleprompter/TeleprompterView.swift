@@ -11,12 +11,15 @@ struct TeleprompterDisplay: Equatable {
     var countdown: Int?
     var progress = TeleprompterProgress(position: 0, wordCount: 0, totalSeconds: 0)
     var hasWords = false
+    /// A script is being read in the background and none is shown yet.
+    var loading = false
 }
 
 /// The window's content: the script, the reading-guide band (drawn by the script view), the PAUSED badge, the count in, "Nothing to read",
 /// a progress bar with elapsed and remaining time, and the controls that fade in on hover and out when idle. Drag anywhere on the script to
 /// move the window, drag the corner grip to resize it. The wheel and the Up, Down and Page keys move the script; Space plays and pauses
-/// once the window has been clicked.
+/// once the window has been clicked, Home goes to the top and End to the end, and Command-V pastes the clipboard's text as a new script.
+/// A file or text dropped on the window is imported (off the main thread); a drop never makes the window key or brings Perch forward.
 final class TeleprompterView: NSView {
     var onAction: ((TeleprompterAction) -> Void)?
 
@@ -72,6 +75,7 @@ final class TeleprompterView: NSView {
         grip.alphaValue = 0
         addSubview(grip)
         addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+        registerForDraggedTypes([.fileURL, .string])
         apply(TeleprompterSettings())
         update(display)
     }
@@ -106,6 +110,8 @@ final class TeleprompterView: NSView {
         display = new
         text.position = new.position
         controls.update(isRunning: new.isRunning, mode: new.mode, wpm: new.wpm, hasWords: new.hasWords)      // it only touches what changed
+        let empty = new.loading ? "Loading\u{2026}" : "Nothing to read"
+        if emptyLabel.stringValue != empty { emptyLabel.stringValue = empty }
         emptyLabel.isHidden = new.hasWords
         text.isHidden = !new.hasWords
         countdownLabel.isHidden = new.countdown == nil
@@ -233,6 +239,10 @@ final class TeleprompterView: NSView {
     // MARK: Keys (only once the window has been clicked; it never takes the keys by itself)
 
     override func keyDown(with event: NSEvent) {
+        if event.modifierFlags.intersection([.command, .shift, .option, .control]) == .command, event.charactersIgnoringModifiers?.lowercased() == "v" {
+            onAction?(.paste)
+            return
+        }
         let page = Swift.max((bounds.height * 0.8) / Swift.max(text.lineHeight, 1), 1)
         switch Int(event.keyCode) {
         case 49: onAction?(.playPause)                         // Space
@@ -240,9 +250,37 @@ final class TeleprompterView: NSView {
         case 126: move(lines: -1)                              // Up
         case 121: move(lines: page)                            // Page Down
         case 116: move(lines: -page)                           // Page Up
+        case 115: if display.hasWords { onAction?(.top) }      // Home: start from the top
+        case 119: if display.hasWords { onAction?(.end) }      // End
         case 53: (window as? TeleprompterPanel)?.giveBackKeys() // Escape: the keys go back to the presentation
         default: break                                         // anything else is ignored quietly (no beep)
         }
+    }
+
+    /// Edit > Paste (Command-V) when the app's menu sends it here rather than as a key press.
+    @objc func paste(_ sender: Any?) { onAction?(.paste) }
+
+    // MARK: Drops (a file or text; the window is not made key and Perch is not activated)
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        let board = sender.draggingPasteboard      // only the types are looked at while dragging, never the text itself
+        let takes = board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) || board.availableType(from: [.string]) != nil
+        return takes ? .copy : []
+    }
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        guard let drop = Self.dropped(sender.draggingPasteboard) else { return false }
+        onAction?(drop)
+        return true
+    }
+
+    private static func dropped(_ board: NSPasteboard) -> TeleprompterAction? {
+        if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first {
+            return .importFile(url)
+        }
+        if let text = board.string(forType: .string), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return .loadText(text) }
+        return nil
     }
 
     private func move(lines: CGFloat) {

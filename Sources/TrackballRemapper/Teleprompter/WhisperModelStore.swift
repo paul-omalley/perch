@@ -16,6 +16,9 @@ final class WhisperModelStore {
     private let fm = FileManager.default
     private let lock = NSLock()
     private var downloading: Set<String> = []
+    /// What `installed` last found on disk. The Voice hot key reads it on the main thread (where Perch's event tap runs), so the
+    /// folders are looked at once (`warm()`, off the main thread as Perch starts) and again only after a download or a removal.
+    private var cachedInstalled: [String]?
 
     /// The files a usable model folder holds.
     static let requiredModelFiles = ["AudioEncoder.mlmodelc", "MelSpectrogram.mlmodelc", "TextDecoder.mlmodelc", "config.json"]
@@ -26,8 +29,19 @@ final class WhisperModelStore {
         self.directory = directory
     }
 
-    /// The installed models, in catalogue order.
-    var installed: [String] { WhisperModelCatalog.models.map(\.id).filter(isInstalled) }
+    /// The installed models, in catalogue order (remembered: see `cachedInstalled`).
+    var installed: [String] {
+        if let cached = lock.withLock({ cachedInstalled }) { return cached }
+        let found = WhisperModelCatalog.models.map(\.id).filter(isInstalled)
+        lock.withLock { cachedInstalled = found }
+        return found
+    }
+
+    /// Looks at the model folders now, on a background queue, so the first Voice press does not.
+    func warm() { DispatchQueue.global(qos: .utility).async { [self] in _ = installed } }
+
+    /// The models on disk may have changed (a download started or finished, a model was removed).
+    private func forgetInstalled() { lock.withLock { cachedInstalled = nil } }
 
     func isInstalled(_ model: String) -> Bool {
         guard let folder = modelFolder(model), let tokenizer = tokenizerFolder(model) else { return false }
@@ -37,7 +51,7 @@ final class WhisperModelStore {
     }
 
     /// The model's folder when it is installed.
-    func path(for model: String) -> URL? { isInstalled(model) ? modelFolder(model) : nil }
+    func path(for model: String) -> URL? { installed.contains(model) ? modelFolder(model) : nil }
 
     /// Where WhisperKit looks for the tokenizers (the models folder itself).
     var tokenizerBase: URL { directory }
@@ -62,9 +76,10 @@ final class WhisperModelStore {
         #if arch(arm64)
         let claimed = lock.withLock { downloading.insert(model).inserted }
         guard claimed else { throw SpeechFollowerError(message: "That speech model is already downloading") }
-        defer { lock.withLock { _ = downloading.remove(model) } }
+        defer { lock.withLock { _ = downloading.remove(model) }; forgetInstalled() }
         try fm.createDirectory(at: directory, withIntermediateDirectories: true)
         try? fm.removeItem(at: folder.appendingPathComponent(Self.marker))
+        forgetInstalled()
         let report: @Sendable (Double) -> Void = { value in DispatchQueue.main.async { progress(min(max(value, 0), 1)) } }
         do {
             _ = try await WhisperKit.download(variant: entry.folderName, downloadBase: directory, from: WhisperModelCatalog.repository) { p in
@@ -99,6 +114,7 @@ final class WhisperModelStore {
     /// Deletes a downloaded model (its tokenizer is small and may be shared, so it stays).
     func remove(_ model: String) throws {
         guard let folder = modelFolder(model), !isDownloading(model) else { return }
+        defer { forgetInstalled() }
         if fm.fileExists(atPath: folder.path) { try fm.removeItem(at: folder) }
     }
 

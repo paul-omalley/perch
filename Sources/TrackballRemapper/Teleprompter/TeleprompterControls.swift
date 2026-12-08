@@ -9,13 +9,20 @@ enum TeleprompterAction {
     case section(Int)
     /// Move by this many words (negative goes back); from the wheel, the arrow keys and the Page keys.
     case nudge(Double)
+    /// "Start from the top" (the section menu, the Home key), and the End key.
+    case top, end
+    /// Command-V in the window: the clipboard's text as a new script.
+    case paste
+    /// A file or some text dropped on the window.
+    case importFile(URL)
+    case loadText(String)
 }
 
 /// The strip of controls along the top of the window, shown while the pointer is over it: play or pause, slower, the speed, faster, the mode,
 /// the section list and close. Menus open through the panel, which steps below the menu level while they are open.
 final class TeleprompterControls: NSVisualEffectView {
     var onAction: ((TeleprompterAction) -> Void)?
-    var sections: [ScriptNavigation.Section] = [] { didSet { sectionsButton.isEnabled = !sections.isEmpty } }
+    var sections: [ScriptNavigation.Section] = []
 
     static let height: CGFloat = 36
 
@@ -24,7 +31,7 @@ final class TeleprompterControls: NSVisualEffectView {
     private let fasterButton = TeleprompterControls.symbolButton("plus", "Faster")
     private let speedLabel = NSTextField(labelWithString: "")
     private let modeButton = NSButton(title: "Manual", target: nil, action: nil)
-    private let sectionsButton = TeleprompterControls.symbolButton("list.bullet", "Sections")
+    private let sectionsButton = TeleprompterControls.symbolButton("list.bullet", "Start from the top, or go to a section")
     private let closeButton = TeleprompterControls.symbolButton("xmark", "Hide the teleprompter")
     private var mode: TeleprompterMode = .manual
 
@@ -61,6 +68,7 @@ final class TeleprompterControls: NSVisualEffectView {
             playButton.toolTip = tip
         }
         playButton.isEnabled = hasWords
+        sectionsButton.isEnabled = hasWords      // "Start from the top" is there even with no headings
         let speed = "\(wpm) wpm"
         if speedLabel.stringValue != speed { speedLabel.stringValue = speed }
         let paced = mode == .pace
@@ -126,8 +134,11 @@ final class TeleprompterControls: NSVisualEffectView {
     }
 
     @objc private func showSections() {
-        guard !sections.isEmpty else { return }
         let menu = NSMenu()
+        let top = NSMenuItem(title: "Start from the top", action: #selector(startFromTop), keyEquivalent: "")
+        top.target = self
+        menu.addItem(top)
+        if !sections.isEmpty { menu.addItem(.separator()) }
         for (i, s) in sections.enumerated() {
             let title = String(repeating: "    ", count: max(min(s.level, 6) - 1, 0)) + s.title
             let item = NSMenuItem(title: title, action: #selector(pickSection(_:)), keyEquivalent: "")
@@ -139,6 +150,7 @@ final class TeleprompterControls: NSVisualEffectView {
     }
 
     @objc private func pickSection(_ item: NSMenuItem) { onAction?(.section(item.tag)) }
+    @objc private func startFromTop() { onAction?(.top) }
 
     private func pop(_ menu: NSMenu, from button: NSView) {
         let point = CGPoint(x: button.frame.minX, y: button.frame.maxY + 2)

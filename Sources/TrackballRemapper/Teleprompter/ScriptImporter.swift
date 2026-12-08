@@ -5,13 +5,14 @@ import RemapperCore
 /// Turns a file (or the clipboard) into a script title and its raw text, ready for the cleaner. The parsing of Word, PowerPoint and HTML
 /// parts is in `RemapperCore` (`TextExtraction`, `ImportAssembler`, `ImportText`) and tested there; this file only reads files.
 ///
-/// Every failure is an `ImportError` with the message to show. Nothing here logs script text; only error types are ever logged.
+/// Every failure is an `ImportError` with the message to show. Nothing here logs script text; only error types are ever logged. The text
+/// taken out of any file is held to the one cap every way in shares (`ScriptLimits`, 1 MB of UTF-8), so a reload inherits it too.
 /// Importing reads the whole file and can take a moment for a large deck or PDF, so call it off the main thread when the file is big.
 enum ScriptImporter {
     /// Files over this size are refused before they are read.
     static let maximumFileBytes = 100 * 1024 * 1024
-    /// PDF text over this many characters stops the read (a text layer this long is not a script).
-    private static let maximumPDFCharacters = 20_000_000
+    /// A PDF's page text over this many bytes stops the read early (twice the cap: the paragraphs come out a little shorter than the pages).
+    private static let maximumPDFBytes = 2 * ScriptLimits.maximumTextBytes
 
     /// The one serial queue file imports run on, so PDFKit and the document readers are never used by two imports at once and an
     /// import never runs on the main thread (Perch's event tap shares the main run loop, so a slow import there would stall the mouse
@@ -57,15 +58,17 @@ enum ScriptImporter {
         case .pages: throw ImportError.pages
         }
         guard !raw.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw ImportError.empty }
+        if ScriptLimits.problem(raw) != nil { throw ImportError.tooLong }
         return (ImportText.title(fromFilename: url.lastPathComponent), raw)
     }
 
-    /// The text on the general pasteboard as a new script, or `nil` when there is none.
-    static func importClipboard() -> (title: String, raw: String)? {
+    /// The text on the general pasteboard, or `nil` when there is none. Text over the cap throws `ImportError.tooLong`. The title is
+    /// made from it off the main thread (by the service).
+    static func clipboardText() throws -> String? {
         guard let text = NSPasteboard.general.string(forType: .string),
-              text.utf8.count <= maximumFileBytes,
               !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        return (ImportText.title(fromText: text), text)
+        if ScriptLimits.problem(text) != nil { throw ImportError.tooLong }
+        return text
     }
 
     // MARK: Formats
@@ -100,12 +103,12 @@ enum ScriptImporter {
         guard let document = PDFDocument(url: file) else { throw ImportError.protectedOrDamaged }
         if document.isLocked, !document.unlock(withPassword: "") { throw ImportError.protectedOrDamaged }
         var pages: [String] = []
-        var characters = 0
+        var bytes = 0
         for index in 0..<document.pageCount {
             guard let page = document.page(at: index) else { continue }
             let text = page.string ?? ""
-            characters += text.count
-            if characters > maximumPDFCharacters { throw ImportError.tooLarge }
+            bytes += text.utf8.count
+            if bytes > maximumPDFBytes { throw ImportError.tooLong }
             pages.append(text)
         }
         let paragraphs = ImportText.pdfParagraphs(pages: pages)

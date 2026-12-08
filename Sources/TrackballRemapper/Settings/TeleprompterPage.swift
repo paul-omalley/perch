@@ -56,6 +56,8 @@ final class TeleprompterPageState: ObservableObject {
     @Published private(set) var mode: TeleprompterMode = .manual
     @Published private(set) var open: StoredScript?
     @Published private(set) var words = 0
+    /// The open script's place (a spoken-word index), for "Resume at 42%".
+    @Published private(set) var position = 0.0
     @Published private(set) var scripts: [ScriptSummary] = []
     /// Whether the open script's source file is still there (worked out with the library, off the main thread).
     @Published private(set) var openSourceExists = true
@@ -86,13 +88,14 @@ final class TeleprompterPageState: ObservableObject {
         service.onStateChange = { [weak self] in MainActor.assumeIsolated { self?.reload() } }
         service.onLibraryChange = { [weak self] in MainActor.assumeIsolated { self?.refreshLibrary() } }
         service.onVoiceStatus = { [weak self] status in MainActor.assumeIsolated { self?.voiceStatus = status } }
-        capture = .idle
+        clearCapture()
         reload()
         refreshLibrary()
         refreshModels()
     }
 
-    /// The page went away: stop listening, so a hot key during a talk costs nothing here.
+    /// The page went away (or its window closed, which may not send `onDisappear`): stop listening, so a hot key during a talk costs
+    /// nothing here. Coming back to the page attaches again.
     func detach() {
         service.onStateChange = nil
         service.onLibraryChange = nil
@@ -107,6 +110,7 @@ final class TeleprompterPageState: ObservableObject {
         mode = service.mode
         open = service.currentScript
         words = service.openWordCount
+        position = service.position
         voiceStatus = service.voiceStatus
     }
 
@@ -114,9 +118,10 @@ final class TeleprompterPageState: ObservableObject {
     func refreshLibrary() {
         libraryGeneration += 1
         let generation = libraryGeneration
-        let library = service.library
+        let library = service.library, writer = service.writer
         let openPath = service.currentScript?.sourcePath
         libraryQueue.async { [weak self] in
+            writer.waitUntilWritten()          // never an older copy than the one last saved
             let fm = FileManager.default
             let summaries = library.list().map { ScriptSummary($0, sourceExists: $0.sourcePath.map(fm.fileExists(atPath:)) ?? true) }
             let openExists = openPath.map(fm.fileExists(atPath:)) ?? true
@@ -130,18 +135,14 @@ final class TeleprompterPageState: ObservableObject {
         }
     }
 
-    /// Opens a library script, reading its file off the main thread first.
+    /// Opens a library script; the service reads it off the main thread.
     func openScript(id: String) {
-        let library = service.library
-        libraryQueue.async { [weak self] in
-            let script = library.load(id: id)
-            DispatchQueue.main.async { [weak self] in
-                MainActor.assumeIsolated {
-                    guard let self else { return }
-                    if let script { self.service.open(script: script) } else { self.importMessage = "That script is no longer in the library" }
-                    self.reload()
-                    self.refreshLibrary()
-                }
+        service.open(scriptID: id) { [weak self] message in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                if let message { self.importMessage = message }
+                self.reload()
+                self.refreshLibrary()
             }
         }
     }
@@ -151,38 +152,34 @@ final class TeleprompterPageState: ObservableObject {
 
     // MARK: Import
 
-    /// Reads a file on the importer's own queue (never here on the main thread, where Perch's event tap runs), then opens it. On failure
-    /// the open script stays as it was and the importer's message is shown.
+    /// Reads a file on the importer's own queue (never here on the main thread, where Perch's event tap runs: not even its modification
+    /// time), then opens it. On failure the open script stays as it was and the importer's message is shown.
     func importFile(_ url: URL) {
         guard importing == nil else { return }
-        let file = url.standardizedFileURL
-        importing = file.lastPathComponent
+        importing = url.lastPathComponent
         importMessage = nil
-        // The time is taken before the read, so a file that changes while it is read is read again the next time it is opened.
-        let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
-        ScriptImporter.importFile(file) { [weak self] result in
+        service.importFile(url) { [weak self] message in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.importing = nil
-                switch result {
-                case .success(let imported):
-                    self.service.openImported(title: imported.title, raw: imported.raw, sourcePath: file.path, sourceModified: modified)
-                case .failure(let error):
-                    self.importMessage = (error as? LocalizedError)?.errorDescription ?? "That file could not be read"
-                }
+                self.importMessage = message
                 self.reload()
                 self.refreshLibrary()
             }
         }
     }
 
-    /// The clipboard's text as a new pasted script.
+    /// The clipboard's text as a new pasted script (built off the main thread).
     func paste() {
         importMessage = nil
-        guard let text = ScriptImporter.importClipboard() else { importMessage = "There is no text on the clipboard to paste"; return }
-        service.load(text: text.raw, title: text.title)
-        reload()
-        refreshLibrary()
+        service.pasteClipboard { [weak self] message in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.importMessage = message
+                self.reload()
+                self.refreshLibrary()
+            }
+        }
     }
 
     // MARK: Capture test

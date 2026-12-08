@@ -31,7 +31,7 @@
 
 ---
 
-### Task 1: Spike 1 — does `sharingType = .none` hide a window from capture on macOS 27?
+### Task 1: Spike 1: does `sharingType = .none` hide a window from capture on macOS 27?
 
 **Files:**
 - Create: `tools/capture-spike/main.swift` (single-file script, run with `swift tools/capture-spike/main.swift`; not part of the package)

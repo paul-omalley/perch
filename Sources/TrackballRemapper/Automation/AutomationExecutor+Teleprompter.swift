@@ -46,7 +46,8 @@ extension AutomationExecutor {
             guard let text = inv.string("text"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return .failure(AutomationError("text is empty: there is nothing to read.", kind: .validation))
             }
-            // Callers check this first (problem(with:)); it is held here too, because the script is built and saved on the main thread.
+            // Callers check this first (problem(with:)); it is held here too (the one size cap). The script is built and saved off the
+            // main thread.
             if let problem = Automation.problem(with: inv) { return .failure(AutomationError(problem, kind: .validation)) }
             // A new library entry with no source file: a "recent", pruned after 30 days unless it is pinned.
             t.load(text: text, title: inv.string("title"))
@@ -57,7 +58,8 @@ extension AutomationExecutor {
     }
 
     /// Opens a library script (`teleprompter.open`) or reads a file (`teleprompter.load --file`) off the main thread, then calls `completion` on the
-    /// main thread with what happened. The file is read with the importer's asynchronous call, never here: the event tap shares the main run loop.
+    /// main thread with what happened. The file is checked and read off the main thread, never here: the event tap shares the main run loop
+    /// (even `fileExists` can hang for seconds on a path on a disconnected share).
     func runInBackground(_ inv: AutomationInvocation, completion: @escaping (Result<AutomationReply, AutomationError>) -> Void) {
         let t = TeleprompterService.shared
         if inv.command == "teleprompter.open" {
@@ -70,13 +72,11 @@ extension AutomationExecutor {
             completion(.failure(AutomationError("file needs the full path of the file, for example ~/Documents/talk.md.", kind: .validation)))
             return
         }
-        guard FileManager.default.fileExists(atPath: path) else {
-            completion(.failure(AutomationError("There is no file at that path.", kind: .notFound)))
-            return
-        }
         t.load(file: URL(fileURLWithPath: path), title: inv.string("title")) { result in
             switch result {
             case .success: completion(.success(AutomationReply("Opened the file in the teleprompter")))
+            case .failure(let error) where (error as? TeleprompterService.OpenError) == .noFile:
+                completion(.failure(AutomationError("There is no file at that path.", kind: .notFound)))
             case .failure(let error): completion(.failure(AutomationError((error as? LocalizedError)?.errorDescription ?? "That file could not be read", kind: .invalid)))
             }
         }

@@ -11,6 +11,13 @@ import RemapperCore
 /// when Voice mode first starts; Pause, leaving Voice mode, hiding and quitting close it. Every manual move re-anchors the aligner and
 /// clears the pending hypothesis. A failure pauses with a message and leaves the microphone closed.
 /// The position is saved per script in the library while it moves (at most every few seconds) and whenever it pauses, hides or changes script.
+///
+/// The main thread never touches the library or a script's file (Perch's event tap shares the main run loop, so a slow read there stalls the
+/// mouse and keyboard system-wide; a source on an unmounted share or a stuck File Provider can hang a `stat` for seconds). Opening a script
+/// (the Show hot key, the page, automation, a link or a Shortcut) picks and reads it on `work`, cleans it and builds its words there
+/// (`BuiltScript`), and applies the result here only while its ticket is still the latest (`opens`), so a late result never lands on another
+/// script and a delete or quitting drops it. The source file is checked afterwards on another background queue and re-read on
+/// `ScriptImporter.queue`; saves go through `writer`, which coalesces them on its own serial queue. Only the text layout is done here.
 final class TeleprompterService {
     static let shared = TeleprompterService()
 
@@ -32,6 +39,8 @@ final class TeleprompterService {
         var scriptID, title: String?
         var useRaw, pinned: Bool
         var words: Int
+        /// The place, in whole percent: the page's "Resume at 42%" follows it.
+        var percent: Int
         /// What the library list shows of the open script.
         var listed: [String?] { [scriptID, title, useRaw ? "raw" : nil, pinned ? "pinned" : nil] }
     }
@@ -47,6 +56,12 @@ final class TeleprompterService {
     private var sentenceStops: [Int] = []
     private var paragraphStops: [Int] = []
     private var sections: [ScriptNavigation.Section] = []
+    /// Tickets for opens being read on `work`: only the latest may be applied.
+    private var opens = ReloadTracker()
+    /// An open is being read; the window says "Loading…" while no script is shown.
+    private var openPending = false
+    /// Bumped whenever the open script's text or how it is built changes, so a rebuild started before is dropped.
+    private var contentVersion = 0
     private var panel: TeleprompterPanel?
     private let driver = ScrollDriver()
     private var countdownStart: CFTimeInterval?
@@ -76,14 +91,26 @@ final class TeleprompterService {
     private var microphoneRequestPending = false
 
     /// The scripts, one file each in Application Support (not synced: they can be large).
-    let library = ScriptLibrary(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        .appendingPathComponent("TrackballRemapper/Teleprompter", isDirectory: true))
+    let library: ScriptLibrary
+    /// Every save and delete goes through here, off the main thread.
+    let writer: ScriptLibraryWriter
+    /// Library reads and building scripts (cleaning, word lists). Never a source file: those are read on `ScriptImporter.queue`, so a
+    /// stuck file cannot hold up opening a library script.
+    private let work = DispatchQueue(label: "au.trackballremapper.teleprompter.library", qos: .userInitiated)
+
+    init() {
+        library = ScriptLibrary(directory: FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("TrackballRemapper/Teleprompter", isDirectory: true))
+        writer = ScriptLibraryWriter(library: library)
+    }
 
     var isShowing: Bool { panel?.isVisible ?? false }
     /// Running, or counting in to run.
     var isRunning: Bool { run.isRunning || countdownStart != nil }
     var mode: TeleprompterMode { run.mode }
     var currentScript: StoredScript? { script }
+    /// The open script's place, a spoken-word index (for the page's "Resume at 42%").
+    var position: Double { run.position }
 
     /// The window's frame, level, Spaces behaviour and sharing type while it is on screen, for the "Test capture" check; `nil` when hidden.
     var liveWindow: (frame: CGRect, level: NSWindow.Level, collectionBehavior: NSWindow.CollectionBehavior, sharingType: NSWindow.SharingType)? {
@@ -100,8 +127,10 @@ final class TeleprompterService {
             applied = true
             run = TeleprompterRun(mode: settings.mode)
             if reimport == nil { reimport = { try ScriptImporter.importFile($0).raw } }
-            // The one place recents are pruned: once, as Perch starts.
-            library.pruneRecents(now: Date())
+            // The one place recents are pruned: once, as Perch starts, on `work` (ahead of any open there).
+            let library = self.library
+            work.async { library.pruneRecents(now: Date()) }
+            models.warm()
         } else if old.mode != settings.mode {
             countdownStart = nil      // a count in belongs to the old mode; it must not set the new one running
             run.setMode(settings.mode)
@@ -119,13 +148,8 @@ final class TeleprompterService {
         bind(GlobalHotKey.teleprompterNextSection, "nextSection") { [weak self] in self?.jump(sections: 1) }
         bind(GlobalHotKey.teleprompterVoice, "voice") { [weak self] in self?.toggleVoice() }
         bind(GlobalHotKey.teleprompterClickThrough, "clickThrough") { [weak self] in self?.toggleClickThrough() }
-        if old.cleaner != settings.cleaner, script != nil {
-            // The words change with the rules, so the place is carried to the same words, as Use raw text does.
-            let oldWords = spokenWords, oldPosition = run.position
-            rebuildBlocks()
-            run.seek(to: PositionCarry.position(afterReloading: oldWords, new: spokenWords, oldPosition: oldPosition), wordCount: wordCount)
-            voiceMoved()
-        }
+        // The words change with the rules: rebuilt off the main thread, the place carried to the same words when it arrives.
+        if old.cleaner != settings.cleaner, script != nil { requestRebuild() }
         // A different model or microphone: let go of the old follower; if Voice is running, the refresh below starts the new one.
         if old.voiceModel != settings.voiceModel || old.microphoneID != settings.microphoneID { releaseFollower() }
         applyToWindow()
@@ -135,9 +159,14 @@ final class TeleprompterService {
     /// Perch is quitting: save the place and leave nothing on screen.
     func shutdown() {
         reloads.invalidate()
+        opens.invalidate()
+        openPending = false
+        contentVersion += 1
         stopMoving()
         releaseFollower()
         savePosition()
+        // The one wait on the main thread: the last place must be on disk before the process ends (a write of at most 1 MB).
+        writer.waitUntilWritten()
         driver.invalidate()
         for o in observers { NotificationCenter.default.removeObserver(o) }
         observers = []
@@ -147,9 +176,10 @@ final class TeleprompterService {
 
     // MARK: Entry points (hot keys, the menu, automation and button actions)
 
-    /// Shows the window on the display with the pointer, opening the most recent script if none is open.
+    /// Shows the window on the display with the pointer at once. With no script open, the most recent one is read in the background and
+    /// arrives a moment later (the window says "Loading…" until then); an empty library leaves "Nothing to read".
     func show() {
-        if script == nil, let recent = library.list().first { open(recent, showing: false) }
+        if script == nil, !openPending { request(.pick(.mostRecent), showing: false) }
         let p = ensurePanel()
         if !p.isVisible {
             guard let screen = TeleprompterScreens.pointerScreen() else { return }      // no display at all: nothing to show on
@@ -172,7 +202,7 @@ final class TeleprompterService {
     /// Starts the script: in Pace, after the 3-2-1 count when that is on and the script has not run since it was opened. In Manual it only
     /// changes the badge and what the clicker means. With nothing to read it does nothing.
     func play() {
-        guard wordCount > 0 else { flash?("Nothing to read"); return }
+        guard wordCount > 0 else { flash?(openPending && script == nil ? "The script is still loading" : "Nothing to read"); return }
         if !isShowing { show() }
         guard !isRunning else { return }
         if run.mode == .voice {
@@ -233,6 +263,19 @@ final class TeleprompterService {
         seek(ScriptNavigation.target(from: run.position, stops: stops, steps: steps, wordCount: wordCount))
     }
 
+    /// "Start from the top" (the window's section menu, the page's open script row, the Home key). A reopened script carries on from its
+    /// saved place; this is the way back to the start. The mode and whether it runs stay as they are.
+    func startFromTop() {
+        guard wordCount > 0 else { return }
+        seek(TeleprompterRun.top)
+    }
+
+    /// The End key: the end of the script.
+    func goToEnd() {
+        guard wordCount > 0 else { return }
+        seek(TeleprompterRun.end(wordCount: wordCount))
+    }
+
     func setMode(_ new: TeleprompterMode) {
         let enteringVoice = new == .voice && run.mode != .voice
         // With no speech model, Voice mode is not entered: the page shows the prompt, and nothing is ever downloaded unasked.
@@ -259,189 +302,410 @@ final class TeleprompterService {
         flash?(s.clickThrough ? "Teleprompter: clicks now pass through. Press the shortcut again to use the window." : "Teleprompter: the window takes clicks again")
     }
 
-    func open(scriptID: String) {
-        guard let s = library.load(id: scriptID) else { flash?("That script is not in the library"); return }
-        open(script: s)
+    /// Opens the library script with this id (read off the main thread) and shows it. `completion` (main thread) says why not, or nil.
+    func open(scriptID: String, completion: ((String?) -> Void)? = nil) {
+        request(.pick(.id(scriptID)), showing: true) { [weak self] result in
+            guard case .failure(let error) = result else { completion?(nil); return }
+            let message = Self.message(error)
+            if let completion { completion(message) } else { self?.flash?(message) }
+        }
     }
 
-    func open(script: StoredScript) { open(script, showing: true) }
+    /// Shows a script already in hand (built off the main thread first).
+    func open(script: StoredScript) { request(.script(script), showing: true) }
 
-    /// Loads pasted or given text as a new library script (a "recent", with no source file) and shows it.
-    func load(text: String, title: String?) {
-        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let s = StoredScript(title: given.isEmpty ? Self.title(for: text, options: settings.cleaner) : given, raw: text)
-        open(s, showing: true)
+    /// Loads pasted or given text as a new library script (a "recent", with no source file) and shows it. Text over the one cap is refused.
+    func load(text: String, title: String?, completion: ((String?) -> Void)? = nil) {
+        request(.text(text, title: title), showing: true) { [weak self] result in
+            guard case .failure(let error) = result else { completion?(nil); return }
+            if let completion { completion(Self.message(error)) } else { self?.flash?(Self.message(error)) }
+        }
     }
 
-    /// Automation's `teleprompter.open`: finds a library script by id or name and shows it. The library is read on the importer's queue (never the
-    /// main thread, where the event tap runs); the script is opened and `completion` called on the main thread. The open script is just shown.
+    /// The clipboard's text as a new pasted script (the page's Paste, Command-V in the window). `completion` (main thread) gets the
+    /// message to show when there is nothing to paste or the text is over the cap, or nil once it is on its way.
+    func pasteClipboard(completion: @escaping (String?) -> Void) {
+        let text: String?
+        do { text = try ScriptImporter.clipboardText() } catch { completion(Self.message(error)); return }
+        guard let text else { completion("There is no text on the clipboard to paste"); return }
+        request(.pasted(text), showing: true) { result in
+            if case .failure(let error) = result { completion(Self.message(error)) } else { completion(nil) }
+        }
+    }
+
+    /// Reads a file (the page's Import or a drop on the page or the window) on the importer's queue and opens it as a library script that
+    /// remembers its file. `completion` (main thread) gets the importer's message on failure, or nil once it is open.
+    func importFile(_ url: URL, completion: @escaping (String?) -> Void) {
+        request(.file(url, title: nil), showing: true) { result in
+            if case .failure(let error) = result { completion(Self.message(error)) } else { completion(nil) }
+        }
+    }
+
+    /// Automation's `teleprompter.open`: finds a library script by id or name off the main thread and shows it. The open script is just
+    /// shown. `completion` runs on the main thread.
     func openScript(name: String?, id: String?, completion: @escaping (Result<StoredScript, AutomationError>) -> Void) {
-        let library = self.library
-        ScriptImporter.queue.async {
-            let found = TeleprompterAutomation.match(library.list(), name: name, id: id)
-            DispatchQueue.main.async { [weak self] in
-                if let self, case .success(let s) = found {
-                    if self.script?.id == s.id { self.show() } else { self.open(script: s) }
-                }
-                completion(found)
-            }
+        request(.pick(.match(name: name, id: id)), showing: true) { result in
+            completion(result.mapError { error in
+                if case .pick(.automation(let e))? = error as? OpenError { return e }
+                return AutomationError(Self.message(error), kind: .failed)
+            })
         }
     }
 
-    /// Automation's `teleprompter.load --file`: reads the file with the importer's asynchronous call and opens it as a library script that remembers
-    /// its file (as the page's Import does), with `title` in place of the file's own when one is given. `completion` runs on the main thread.
+    /// Automation's `teleprompter.load --file`: reads the file off the main thread (checking it is there first, also off the main thread)
+    /// and opens it as a library script that remembers its file, with `title` in place of the file's own when one is given. `completion`
+    /// runs on the main thread; a missing file fails with `OpenError.noFile`.
     func load(file url: URL, title: String?, completion: @escaping (Result<Void, Error>) -> Void) {
-        let file = url.standardizedFileURL
-        // The time is taken before the read, so a file that changes while it is read is read again the next time it is opened.
-        let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
-        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        ScriptImporter.importFile(file) { [weak self] result in
-            if let self, case .success(let imported) = result {
-                self.openImported(title: given.isEmpty ? imported.title : given, raw: imported.raw, sourcePath: file.path, sourceModified: modified)
-            }
-            completion(result.map { _ in () })
-        }
+        request(.file(url, title: title), showing: true) { result in completion(result.map { _ in () }) }
     }
 
     // MARK: Opening a script
 
-    private func open(_ incoming: StoredScript, showing: Bool) {
+    /// Why an open did not happen. The words are what the person sees.
+    enum OpenError: LocalizedError, Equatable {
+        case pick(ScriptOpening.PickError)
+        case noFile
+        case superseded
+        case tooLong
+
+        var errorDescription: String? {
+            switch self {
+            case .pick(.empty): return "The teleprompter's library is empty"
+            case .pick(.notFound): return "That script is not in the library"
+            case .pick(.automation(let e)): return e.message
+            case .noFile: return "There is no file at that path"
+            case .superseded: return "Another script was opened first"
+            case .tooLong: return ScriptLimits.tooLongMessage
+            }
+        }
+    }
+
+    private static func message(_ error: Error) -> String {
+        (error as? LocalizedError)?.errorDescription ?? "That script could not be opened"
+    }
+
+    /// What an open starts from.
+    private enum OpenSource {
+        /// A library script, chosen on `work`.
+        case pick(ScriptOpening.Pick)
+        /// A script value already in hand.
+        case script(StoredScript)
+        /// New text (`teleprompter.load --text`, a drop of text), titled from the note or its first words.
+        case text(String, title: String?)
+        /// The clipboard's text, titled from its first line.
+        case pasted(String)
+        /// A file to read on the importer's queue (Import, a drop, `teleprompter.load --file`).
+        case file(URL, title: String?)
+    }
+
+    /// A script ready to show, built on a background queue.
+    private struct Prepared {
+        var script: StoredScript
+        var built: BuiltScript
+        /// Chosen from the library: when it is the script already open, it is only shown (the open copy is newer than the stored one).
+        var picked: Bool
+        /// An import of the open script's own file: the place is carried from where the open script is when this arrives.
+        var carryFromOpen: Bool
+    }
+
+    /// Starts an open. Main thread. The old script's place is saved first (the writer keeps the order, and the read waits for it), then
+    /// the script is chosen, read and built in the background and `finishOpen` applies it if nothing else was opened meanwhile.
+    private func request(_ source: OpenSource, showing: Bool, completion: ((Result<StoredScript, Error>) -> Void)? = nil) {
+        savePosition()
+        let ticket = opens.begin(scriptID: "")
+        openPending = true
+        let options = settings.cleaner
+        let openScript = script
+        let library = self.library, writer = self.writer
+        let finish: (Result<Prepared, Error>) -> Void = { [weak self] result in
+            DispatchQueue.main.async { self?.finishOpen(ticket, result, showing: showing, completion: completion) }
+        }
+        if case .file(let url, let title) = source {
+            // The file is checked and read on the importer's queue (PDFKit and the document readers live there), then matched with
+            // the library entry it updates there too.
+            ScriptImporter.queue.async {
+                let file = url.standardizedFileURL
+                guard FileManager.default.fileExists(atPath: file.path) else { finish(.failure(OpenError.noFile)); return }
+                // The time is taken before the read, so a file that changes while it is read is read again the next time it is opened.
+                let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+                finish(Result {
+                    let imported = try ScriptImporter.importFile(file)
+                    let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    writer.waitUntilWritten()
+                    return Self.prepareImported(title: given.isEmpty ? imported.title : given, raw: imported.raw, sourcePath: file.path,
+                                                sourceModified: modified, open: openScript, library: library, options: options)
+                })
+            }
+            return
+        }
+        work.async {
+            finish(Result {
+                writer.waitUntilWritten()
+                return try Self.prepare(source, library: library, options: options)
+            })
+        }
+    }
+
+    /// On `work`.
+    private static func prepare(_ source: OpenSource, library: ScriptLibrary, options: CleanerOptions) throws -> Prepared {
+        func ready(_ s: StoredScript, picked: Bool = false) -> Prepared {
+            Prepared(script: s, built: BuiltScript.build(raw: s.raw, useRaw: s.useRaw, options: options), picked: picked, carryFromOpen: false)
+        }
+        switch source {
+        case .pick(.id(let id)):
+            // One file, not the whole library.
+            guard let s = library.load(id: id) else { throw OpenError.pick(.notFound) }
+            return ready(s, picked: true)
+        case .pick(let pick):
+            switch ScriptOpening.pick(pick, from: library.list()) {
+            case .success(let s): return ready(s, picked: true)
+            case .failure(let e): throw OpenError.pick(e)
+            }
+        case .script(let s):
+            return ready(s)
+        case .text(let text, let title):
+            if ScriptLimits.problem(text) != nil { throw OpenError.tooLong }
+            let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return ready(StoredScript(title: given.isEmpty ? BuiltScript.title(for: text, options: options) : given, raw: text))
+        case .pasted(let text):
+            if ScriptLimits.problem(text) != nil { throw OpenError.tooLong }
+            return ready(StoredScript(title: ImportText.title(fromText: text), raw: text))
+        case .file:
+            preconditionFailure("files are read on the importer's queue")
+        }
+    }
+
+    /// A file just read (on `ScriptImporter.queue`): a library script that remembers its file and its modification time. Importing a file
+    /// already in the library updates that entry (its title, pin and Use raw text stay) and carries the place by matching text.
+    private static func prepareImported(title: String, raw: String, sourcePath: String, sourceModified: Date?, open: StoredScript?,
+                                        library: ScriptLibrary, options: CleanerOptions) -> Prepared {
+        var s = StoredScript(title: title, raw: raw, sourcePath: sourcePath, sourceModified: sourceModified)
+        let fromOpen = open?.sourcePath == sourcePath
+        guard let existing = fromOpen ? open : ScriptOpening.existing(sourcePath: sourcePath, in: library.list()) else {
+            return Prepared(script: s, built: BuiltScript.build(raw: raw, useRaw: false, options: options), picked: false, carryFromOpen: false)
+        }
+        s.id = existing.id; s.title = existing.title; s.pinned = existing.pinned; s.useRaw = existing.useRaw
+        let built = BuiltScript.build(raw: raw, useRaw: s.useRaw, options: options)
+        if !fromOpen {
+            let old = BuiltScript.build(raw: existing.raw, useRaw: existing.useRaw, options: options).spokenWords
+            s.position = PositionCarry.position(afterReloading: old, new: built.spokenWords, oldPosition: existing.position)
+        }
+        return Prepared(script: s, built: built, picked: false, carryFromOpen: fromOpen)
+    }
+
+    /// Main thread. Applies a finished open if its ticket is still the latest (nothing else was opened, deleted or quit since).
+    private func finishOpen(_ ticket: ReloadTracker.Ticket, _ result: Result<Prepared, Error>, showing: Bool,
+                            completion: ((Result<StoredScript, Error>) -> Void)?) {
+        guard opens.isLatest(ticket) else { completion?(.failure(OpenError.superseded)); return }
+        openPending = false
+        switch result {
+        case .failure(let error):
+            refresh()
+            completion?(.failure(error))
+        case .success(let prepared):
+            if prepared.picked, let open = script, open.id == prepared.script.id {
+                if showing { show() } else { refresh() }
+                completion?(.success(open))
+                return
+            }
+            apply(prepared)
+            if showing { show() } else { refresh() }
+            completion?(.success(prepared.script))
+            if let s = script { checkSource(s) }
+        }
+    }
+
+    /// Main thread: puts a prepared script on screen at its place. Only the text layout happens here.
+    private func apply(_ prepared: Prepared) {
         stopMoving()
         savePosition()
-        var s = incoming
-        // Every open takes a ticket, so a re-import still running for an earlier script can never be applied to this one.
-        let ticket = reloads.begin(scriptID: s.id)
-        var reload: (path: String, modified: Date)?
-        if let path = s.sourcePath {
-            let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
-            if let modified {
-                if ScriptLibrary.needsReload(s, fileModified: modified), reimport != nil { reload = (path, modified) }
-            } else {
-                flash?("The script's file is missing, so the stored copy is shown")
-            }
+        var s = prepared.script
+        if prepared.carryFromOpen, let open = script, open.id == s.id {
+            s.position = PositionCarry.position(afterReloading: spokenWords, new: prepared.built.spokenWords, oldPosition: run.position)
         }
         s.lastOpened = Date()
         script = s
+        reloads.invalidate()          // a re-import still running for the previous script must not land on this one
+        contentVersion += 1
         countedInSinceLoad = false
-        rebuildBlocks()
+        install(prepared.built)
         // loadScript only clamps at 0; seek clamps to the end too.
         run.loadScript(position: s.position)
         run.seek(to: s.position, wordCount: wordCount)
         voiceMoved()
         persist(position: run.position)
-        if showing { show() } else { refresh() }
-        // The stored copy is on screen now; the file is read again in the background and swapped in when it is ready.
-        if let reload { startReload(ticket, path: reload.path, modified: reload.modified) }
+        // The rules changed while it was being built: build it again with the new ones.
+        if prepared.built.options != settings.cleaner { requestRebuild() }
     }
 
+    /// After an open: checks the script's source file off the main thread (a `stat` on a dead share can take seconds) and, when it
+    /// changed, reads it again on the importer's queue. The stored copy stays on screen until then.
+    private func checkSource(_ s: StoredScript) {
+        guard let path = s.sourcePath else { return }
+        let ticket = reloads.begin(scriptID: s.id)
+        let canReimport = reimport != nil
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+            switch ScriptOpening.sourceCheck(s, fileModified: modified, canReimport: canReimport) {
+            case .current:
+                return
+            case .missing:
+                DispatchQueue.main.async {
+                    guard let self, self.reloads.accepts(ticket, openScriptID: self.script?.id) else { return }
+                    self.flash?("The script's file is missing, so the stored copy is shown")
+                }
+            case .reload:
+                guard let modified else { return }
+                DispatchQueue.main.async { self?.startReload(ticket, path: path, modified: modified) }
+            }
+        }
+    }
+
+    /// Main thread. Reads the file again on the importer's queue and builds it there once; `finishReload` applies it.
     private func startReload(_ ticket: ReloadTracker.Ticket, path: String, modified: Date) {
-        guard let reimport else { return }
+        guard let reimport, reloads.accepts(ticket, openScriptID: script?.id), let s = script else { return }
+        let useRaw = s.useRaw, options = settings.cleaner
         ScriptImporter.queue.async { [weak self] in
-            let result = Result { try reimport(URL(fileURLWithPath: path)) }
+            let result = Result { () -> (raw: String, built: BuiltScript) in
+                let raw = try reimport(URL(fileURLWithPath: path))
+                return (raw, BuiltScript.build(raw: raw, useRaw: useRaw, options: options))
+            }
             DispatchQueue.main.async { self?.finishReload(ticket, modified: modified, result) }
         }
     }
 
     /// Main thread. Applies a finished re-import if its script is still the open one and nothing else was opened since; the place is
     /// carried to the same words in the new text from wherever it is now (the script may have moved while the file was being read).
-    private func finishReload(_ ticket: ReloadTracker.Ticket, modified: Date, _ result: Result<String, Error>) {
+    private func finishReload(_ ticket: ReloadTracker.Ticket, modified: Date, _ result: Result<(raw: String, built: BuiltScript), Error>) {
         guard reloads.accepts(ticket, openScriptID: script?.id), var s = script else { return }
         switch result {
         case .failure(let error):
-            let reason = (error as? LocalizedError)?.errorDescription ?? "the file could not be read"
-            flash?("Could not read the script's file again, so the stored copy is shown (\(reason))")
-        case .success(let raw):
-            let oldWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
-            let newWords = ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: s.useRaw, options: settings.cleaner).blocks)
-            let carried = PositionCarry.position(afterReloading: oldWords, new: newWords, oldPosition: run.position)
-            s.raw = raw
+            flash?("Could not read the script's file again, so the stored copy is shown (\(Self.message(error)))")
+        case .success(let new):
+            s.raw = new.raw
             s.sourceModified = modified
             script = s
-            rebuildBlocks()
-            run.seek(to: carried, wordCount: wordCount)
-            voiceMoved()
+            contentVersion += 1           // a rebuild of the old text must not land
+            if new.built.useRaw == s.useRaw, new.built.options == settings.cleaner {
+                let carried = PositionCarry.position(afterReloading: spokenWords, new: new.built.spokenWords, oldPosition: run.position)
+                install(new.built)
+                run.seek(to: carried, wordCount: wordCount)
+                voiceMoved()
+            } else {
+                requestRebuild()
+            }
             persist(position: run.position)
             refresh()
+        }
+    }
+
+    /// Main thread: builds the open script again on `work` (the cleaner's rules or Use raw text changed) and swaps it in when it arrives,
+    /// with the place carried to the same words from wherever it is then.
+    private func requestRebuild() {
+        guard let s = script else { return }
+        contentVersion += 1
+        let version = contentVersion, id = s.id, raw = s.raw, useRaw = s.useRaw, options = settings.cleaner
+        work.async { [weak self] in
+            let built = BuiltScript.build(raw: raw, useRaw: useRaw, options: options)
+            DispatchQueue.main.async {
+                guard let self, version == self.contentVersion, self.script?.id == id else { return }
+                let carried = PositionCarry.position(afterReloading: self.spokenWords, new: built.spokenWords, oldPosition: self.run.position)
+                self.install(built)
+                self.run.seek(to: carried, wordCount: self.wordCount)
+                self.voiceMoved()
+                self.savePosition()
+                self.refresh()
+            }
         }
     }
 
     // MARK: The library, from the settings page
 
-    /// A file the page imported (on `ScriptImporter.queue`): a library script that remembers its file and its modification time, shown at once.
-    /// Importing a file already in the library updates that entry (its title, pin and Use raw text stay) and carries the place by matching text.
-    func openImported(title: String, raw: String, sourcePath: String, sourceModified: Date?) {
-        var s = StoredScript(title: title, raw: raw, sourcePath: sourcePath, sourceModified: sourceModified)
-        let existing = script?.sourcePath == sourcePath ? script : library.list().first { $0.sourcePath == sourcePath }
-        if let existing {
-            s.id = existing.id; s.title = existing.title; s.pinned = existing.pinned; s.useRaw = existing.useRaw
-            let old = existing.id == script?.id ? spokenWords : Self.words(existing.raw, useRaw: existing.useRaw, options: settings.cleaner)
-            let place = existing.id == script?.id ? run.position : existing.position
-            s.position = PositionCarry.position(afterReloading: old, new: Self.words(raw, useRaw: s.useRaw, options: settings.cleaner), oldPosition: place)
-        }
-        open(s, showing: true)
-    }
-
-    /// Changes a library script in place (rename, pin, Use raw text). The open script is changed in memory too; when Use raw text changes, its
-    /// blocks are rebuilt and the place is carried to the same words.
-    func updateScript(id: String, _ change: (inout StoredScript) -> Void) {
+    /// Changes a library script in place (rename, pin, Use raw text). The open script is changed in memory and saved in the background; when
+    /// Use raw text changes, it is rebuilt off the main thread and the place carried to the same words. Another script is read, changed and
+    /// saved on `work`.
+    func updateScript(id: String, _ change: @escaping (inout StoredScript) -> Void) {
         if var s = script, s.id == id {
             let useRawBefore = s.useRaw
             change(&s)
             script = s
-            if s.useRaw != useRawBefore {
-                let oldWords = spokenWords, oldPosition = run.position
-                rebuildBlocks()
-                run.seek(to: PositionCarry.position(afterReloading: oldWords, new: spokenWords, oldPosition: oldPosition), wordCount: wordCount)
-                voiceMoved()
-            }
             persist(position: run.position)
+            if s.useRaw != useRawBefore { requestRebuild() }
             refresh()
-        } else if var s = library.load(id: id) {
+            return
+        }
+        let library = self.library, writer = self.writer
+        work.async { [weak self] in
+            writer.waitUntilWritten()
+            guard var s = library.load(id: id) else { return }
             change(&s)
-            do { try library.save(s) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
-            onLibraryChange?()
+            writer.save(s)
+            DispatchQueue.main.async { self?.onLibraryChange?() }
         }
     }
 
-    /// Deletes a library script. When it is the one open, it is closed first (and nothing still running for it, a re-import or a save, can
-    /// bring it back).
+    /// Deletes a library script. When it is the one open, it is closed first, and nothing still running for it (a re-import, a save, an open
+    /// being read) can bring it back.
     func deleteScript(id: String) {
         if script?.id == id {
             reloads.invalidate()
             stopMoving()
             script = nil
-            rebuildBlocks()
-            refresh()
+            contentVersion += 1
+            install(.empty)
         }
-        library.delete(id: id)
+        // An open still being read may be this script; it is dropped (its caller hears "Another script was opened first").
+        if openPending { opens.invalidate(); openPending = false }
+        writer.delete(id: id)
+        refresh()
         onLibraryChange?()
     }
 
     /// Reads a sourced script's file again now ("Reload from file"), changed or not, off the main thread. The open script swaps in the new
     /// text when it arrives with its place carried by matching text; another script is updated in the library the same way.
     func reloadFromFile(id: String) {
-        guard let s = script?.id == id ? script : library.load(id: id), let path = s.sourcePath else { return }
-        guard let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date else {
-            flash?("The script's file is missing, so the stored copy is kept")
+        if let s = script, s.id == id {
+            guard let path = s.sourcePath else { return }
+            let ticket = reloads.begin(scriptID: id)
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
+                DispatchQueue.main.async {
+                    guard let self, self.reloads.accepts(ticket, openScriptID: self.script?.id) else { return }
+                    guard let modified else { self.flash?("The script's file is missing, so the stored copy is kept"); return }
+                    self.startReload(ticket, path: path, modified: modified)
+                }
+            }
             return
         }
-        if script?.id == id {
-            startReload(reloads.begin(scriptID: id), path: path, modified: modified)
-            return
-        }
-        ScriptImporter.importFile(URL(fileURLWithPath: path)) { [weak self] result in
-            guard let self, self.script?.id != id, var stored = self.library.load(id: id) else { return }
-            switch result {
-            case .failure(let error):
-                self.flash?("Could not read the script's file, so the stored copy is kept (\((error as? LocalizedError)?.errorDescription ?? "the file could not be read"))")
-            case .success(let imported):
-                let options = self.settings.cleaner
-                stored.position = PositionCarry.position(afterReloading: Self.words(stored.raw, useRaw: stored.useRaw, options: options),
-                                                         new: Self.words(imported.raw, useRaw: stored.useRaw, options: options), oldPosition: stored.position)
-                stored.raw = imported.raw
-                stored.sourceModified = modified
-                do { try self.library.save(stored) } catch { Log.info("teleprompter: could not save a script (\(type(of: error)))") }
-                self.onLibraryChange?()
+        let library = self.library, writer = self.writer, options = settings.cleaner
+        ScriptImporter.queue.async { [weak self] in
+            writer.waitUntilWritten()
+            guard var stored = library.load(id: id), let path = stored.sourcePath else { return }
+            let outcome: Result<StoredScript, Error>
+            if let modified = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date {
+                outcome = Result {
+                    let raw = try ScriptImporter.importFile(URL(fileURLWithPath: path)).raw
+                    stored.position = PositionCarry.position(
+                        afterReloading: BuiltScript.build(raw: stored.raw, useRaw: stored.useRaw, options: options).spokenWords,
+                        new: BuiltScript.build(raw: raw, useRaw: stored.useRaw, options: options).spokenWords, oldPosition: stored.position)
+                    stored.raw = raw
+                    stored.sourceModified = modified
+                    return stored
+                }
+            } else {
+                outcome = .failure(OpenError.noFile)
+            }
+            DispatchQueue.main.async {
+                guard let self, self.script?.id != id else { return }      // opened meanwhile: the open copy wins
+                switch outcome {
+                case .failure(let error) where (error as? OpenError) == .noFile:
+                    self.flash?("The script's file is missing, so the stored copy is kept")
+                case .failure(let error):
+                    self.flash?("Could not read the script's file, so the stored copy is kept (\(Self.message(error)))")
+                case .success(let updated):
+                    self.writer.save(updated)
+                    self.onLibraryChange?()
+                }
             }
         }
     }
@@ -449,14 +713,11 @@ final class TeleprompterService {
     /// The spoken words of the open script (for the page's word count, time estimate and "finish in" pace).
     var openWordCount: Int { wordCount }
 
-    private static func words(_ raw: String, useRaw: Bool, options: CleanerOptions) -> [String] {
-        ScriptStats.spokenWords(TeleprompterBlocks.blocks(raw: raw, useRaw: useRaw, options: options).blocks)
-    }
-
     /// Tells the page and the menu bar when what they show changed. Cheap enough for every frame: it compares a few values.
     private func publishState() {
         let now = PublishedState(showing: isShowing, running: isRunning, mode: run.mode, scriptID: script?.id, title: script?.title,
-                                 useRaw: script?.useRaw ?? false, pinned: script?.pinned ?? false, words: wordCount)
+                                 useRaw: script?.useRaw ?? false, pinned: script?.pinned ?? false, words: wordCount,
+                                 percent: wordCount > 0 ? Int(run.position / Double(wordCount) * 100) : 0)
         guard now != published else { return }
         let listChanged = now.listed != published?.listed
         published = now
@@ -464,29 +725,19 @@ final class TeleprompterService {
         if listChanged { onLibraryChange?() }
     }
 
-    private func rebuildBlocks() {
-        if let s = script {
-            blocks = TeleprompterBlocks.blocks(raw: s.raw, useRaw: s.useRaw, options: settings.cleaner).blocks
-        } else {
-            blocks = []
-        }
+    /// Main thread: puts a built script in place (or `.empty` for none) and lays its text out, the one step that has to be here.
+    private func install(_ built: BuiltScript) {
+        blocks = built.blocks
         // The aligner takes the raw spoken words, so its indices are the run's positions (wordCount is the same count).
-        spokenWords = ScriptStats.spokenWords(blocks)
-        wordCount = spokenWords.count
-        sentenceStops = ScriptNavigation.sentenceStarts(blocks)
-        paragraphStops = ScriptNavigation.paragraphStarts(blocks)
-        sections = ScriptNavigation.sections(blocks)
+        spokenWords = built.spokenWords
+        wordCount = built.wordCount
+        sentenceStops = built.sentenceStops
+        paragraphStops = built.paragraphStops
+        sections = built.sections
         run.seek(to: run.position, wordCount: wordCount)
         voiceTarget = nil
         applyVoice(voice.load(scriptWords: spokenWords, position: Int(run.position)))
         panel?.scriptView.setScript(blocks, sections: sections)
-    }
-
-    private static func title(for text: String, options: CleanerOptions) -> String {
-        let r = TeleprompterBlocks.blocks(raw: text, useRaw: false, options: options)
-        if let t = r.title?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty { return t }
-        let words = ScriptStats.spokenWords(r.blocks).prefix(6)
-        return words.isEmpty ? "Untitled script" : words.joined(separator: " ")
     }
 
     // MARK: Moving
@@ -545,6 +796,7 @@ final class TeleprompterService {
         d.countdown = countdownStart.flatMap { TeleprompterCountdown.value(elapsed: CACurrentMediaTime() - $0) }
         d.progress = TeleprompterProgress(position: run.position, wordCount: wordCount, totalSeconds: total)
         d.hasWords = wordCount > 0
+        d.loading = openPending && script == nil
         panel.scriptView.update(d)
         if saver.shouldSave(position: run.position, now: CACurrentMediaTime()) { persist(position: run.position, markSaved: false) }
     }
@@ -574,11 +826,15 @@ final class TeleprompterService {
         case .requestMicrophone:
             guard !microphoneRequestPending else { return false }
             microphoneRequestPending = true
+            // The system's prompt opens near the top of the screen, where the window snaps: the window steps down below it until
+            // the answer comes, whatever the answer.
+            panel?.yieldToSystemPrompts(true)
             setVoiceStatus(.preparing("Waiting for permission to use the microphone"))
             AVCaptureDevice.requestAccess(for: .audio) { [weak self] granted in
                 DispatchQueue.main.async {
                     guard let self else { return }
                     self.microphoneRequestPending = false
+                    self.panel?.yieldToSystemPrompts(false)
                     if granted {
                         self.setVoiceStatus(.idle)
                         if self.run.mode == .voice, self.isShowing, !self.isRunning { self.play() }
@@ -703,7 +959,8 @@ final class TeleprompterService {
 
     private func reportVoice(_ message: String) {
         setVoiceStatus(.failed(message))
-        flash?(message)
+        // On screen, away from the page, the prompt also says where the models are.
+        flash?(message == VoiceFollowCore.needsModelMessage ? VoiceFollowCore.needsModelFlash : message)
     }
 
     private func setVoiceStatus(_ status: SpeechFollowerStatus) {
@@ -725,7 +982,8 @@ final class TeleprompterService {
         s.position = position
         script = s
         if markSaved { saver.markSaved(position: position, now: CACurrentMediaTime()) }
-        do { try library.save(s) } catch { Log.info("teleprompter: could not save the script's place (\(type(of: error)))") }
+        // Encoded and written on the writer's queue, never here: the 5 second saves while Pace runs rewrite the whole script.
+        writer.save(s)
     }
 
     // MARK: Settings from here
@@ -749,6 +1007,7 @@ final class TeleprompterService {
         if let panel { return panel }
         let p = TeleprompterPanel()
         panel = p
+        if microphoneRequestPending { p.yieldToSystemPrompts(true) }
         p.apply(settings)
         p.scriptView.apply(settings)
         p.scriptView.setScript(blocks, sections: sections)
@@ -778,6 +1037,11 @@ final class TeleprompterService {
         case .mode(let m): setMode(m)
         case .section(let i): if sections.indices.contains(i) { seek(Double(sections[i].word)) }
         case .nudge(let words): nudge(words)
+        case .top: startFromTop()
+        case .end: goToEnd()
+        case .paste: pasteClipboard { [weak self] message in if let message { self?.flash?(message) } }
+        case .importFile(let url): importFile(url) { [weak self] message in if let message { self?.flash?(message) } }
+        case .loadText(let text): load(text: text, title: nil)
         }
     }
 }

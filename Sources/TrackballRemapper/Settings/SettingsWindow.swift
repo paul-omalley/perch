@@ -23,6 +23,7 @@ final class SettingsWindowController {
     }()
     private var lastDevice: DeviceKind?
     private var lastPlace = ""
+    private var closeObserver: NSObjectProtocol?
 
     func show(store: SettingsStore, actions: SettingsActions) {
         if window == nil {
@@ -51,6 +52,13 @@ final class SettingsWindowController {
         w.setContentSize(NSSize(width: 1280, height: 800))
         w.minSize = NSSize(width: ShellLayout.minimumWindowWidth, height: 520)
         w.center()
+
+        // Closing the window may not send the page's onDisappear, so the Teleprompter page lets go of the service's callbacks here too (a
+        // hot key during a talk then costs nothing on the page). Opening the window again starts from Home, and coming back to the
+        // page attaches it again (its onAppear).
+        closeObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: w, queue: .main) { _ in
+            MainActor.assumeIsolated { TeleprompterPageState.shared.detach() }
+        }
 
         // Everything about the window follows where you are: any change of screen, device or page. (Sent before the change lands, so look again after it.)
         nav.objectWillChange

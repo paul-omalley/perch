@@ -62,6 +62,16 @@ struct TeleprompterScriptSection: View {
                              supporting: TeleprompterPageText.summary(words: state.words, wpm: store.config.teleprompter.wpm) + "\n"
                                  + TeleprompterPageText.source(path: open.sourcePath, home: home, exists: state.openSourceExists),
                              leading: { MaterialListIcon(systemImage: "text.alignleft") })
+            MaterialListItem(headline: TeleprompterPageText.place(position: state.position, wordCount: state.words),
+                             supporting: "Opening a script again carries on from where you left it.",
+                             leading: { MaterialListIcon(systemImage: "arrow.up.to.line") },
+                             trailing: {
+                                 MaterialButton(title: "Start from the top", style: .tonal, size: .small) {
+                                     TeleprompterService.shared.startFromTop()
+                                     state.reload()
+                                 }
+                                 .disabled(state.words == 0 || state.position <= 0)
+                             })
             MaterialSwitchItem("Use raw text", supporting: "Read this script exactly as it was imported, with no cleaning",
                                isOn: Binding(get: { state.open?.useRaw ?? false },
                                              set: { on in TeleprompterService.shared.updateScript(id: open.id) { $0.useRaw = on }; state.reload() }))
