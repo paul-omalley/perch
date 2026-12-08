@@ -288,7 +288,7 @@ complete -c perch -n '__fish_seen_subcommand_from jump' -l sections -r -d 'Secti
 complete -c perch -n '__fish_seen_subcommand_from open' -l name -r -d 'The script\'s name in the library'
 complete -c perch -n '__fish_seen_subcommand_from open' -l script-id -r -d 'The script\'s id'
 complete -c perch -n '__fish_seen_subcommand_from load' -l file -r -d 'The full path of the file to read'
-complete -c perch -n '__fish_seen_subcommand_from load' -l text -r -d 'The script\'s text'
+complete -c perch -n '__fish_seen_subcommand_from load' -l text -r -d 'The script\'s text (at most 1 MB; use --file for more)'
 complete -c perch -n '__fish_seen_subcommand_from load' -l title -r -d 'A title for the script (the first heading or words without it)'
 complete -c perch -n '__fish_seen_subcommand_from list' -l prefix -r -d 'Only keys that start with this'
 complete -c perch -n '__fish_seen_subcommand_from list' -l section -r -d 'Only this section, for example ring'

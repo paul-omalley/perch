@@ -2130,7 +2130,7 @@ public enum CliTableData {
     "type": "path"
    },
    {
-    "description": "The script's text",
+    "description": "The script's text (at most 1 MB; use --file for more)",
     "name": "text",
     "type": "string"
    },

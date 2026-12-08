@@ -46,6 +46,8 @@ extension AutomationExecutor {
             guard let text = inv.string("text"), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 return .failure(AutomationError("text is empty: there is nothing to read.", kind: .validation))
             }
+            // Callers check this first (problem(with:)); it is held here too, because the script is built and saved on the main thread.
+            if let problem = Automation.problem(with: inv) { return .failure(AutomationError(problem, kind: .validation)) }
             // A new library entry with no source file: a "recent", pruned after 30 days unless it is pinned.
             t.load(text: text, title: inv.string("title"))
             return ok("Loaded the text into the teleprompter as a new script")

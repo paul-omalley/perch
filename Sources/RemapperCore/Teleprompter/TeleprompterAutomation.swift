@@ -9,6 +9,8 @@ public enum TeleprompterAutomation {
     public static let jumpLimit = 1000
     /// The longest title `teleprompter.load` takes.
     public static let titleLimit = 200
+    /// The most text `teleprompter.load` takes, in bytes of UTF-8. The script is built and saved on the main thread, where the event tap runs.
+    public static let textLimitBytes = 1_000_000
 
     public enum Jump: Equatable, Sendable { case sentences(Int), sections(Int) }
 
@@ -62,6 +64,9 @@ public enum TeleprompterAutomation {
             if hasFile == hasText { return hasFile ? "Give only one of file or text." : "teleprompter.load needs a file (its full path) or some text." }
             if hasFile, filePath(inv) == nil { return "file needs the full path of the file, for example ~/Documents/talk.md." }
             if hasText, (inv.string("text") ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "text is empty: there is nothing to read." }
+            if hasText, (inv.string("text") ?? "").utf8.count > textLimitBytes {
+                return "That text is too long to load (the limit is 1 MB). Save it to a file and use --file instead."
+            }
             if let title = inv.string("title"), title.count > titleLimit { return "title is at most \(titleLimit) characters." }
         default: break
         }
