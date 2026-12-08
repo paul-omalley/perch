@@ -50,14 +50,16 @@ Differences: a wrong method on a known path is 405 on Windows and 404 on Mac. Bo
 
 Only two exist (`AutomationSafety` in `Automation.swift` and `Automation.cs`):
 
-* `safe` (all toggles, `zoom.show`, `draw.show`, `break.*`, `perch.*`, `setting.get`, `setting.set`, `spotlight.show`, `mouse-jump.show`, `always-on-top.*`). Allowed from the server with the token, and from `perch://` links when "Allow perch:// links" is on (default on).
-* `guarded` (`action.run`, `macro.run`, `workspace.run`). Server with token; links only if "Let links run any command" is on (default off). Apple Shortcuts asks for confirmation per action unless that switch is on (`Automation.shortcutDecision`).
+* `safe` (all toggles, `zoom.show`, `draw.show`, `break.*`, `perch.*`, `setting.get`, `setting.set`, `spotlight.show`, `mouse-jump.show`, `always-on-top.*`, and on the Mac every `teleprompter.*` but `teleprompter.load`). Allowed from the server with the token, and from `perch://` links when "Allow perch:// links" is on (default on).
+* `guarded` (`action.run`, `macro.run`, `workspace.run`, and on the Mac `teleprompter.load`). Server with token; links only if "Let links run any command" is on (default off). Apple Shortcuts asks for confirmation per action unless that switch is on (`Automation.shortcutDecision`).
 
 There is no read-only tier, no destructive tier, and no per-setting tier. `setting.set` is `safe`, so a `perch://setting/set` link can change any key in the settings list without a confirmation. Today that is ten harmless keys; extending the list to the rest of the config would let a web page open a link that changes, for example, a sync folder. See section 4.6.
 
 ### 1.5 Commands today (36 toggle ids plus 14 others = 50 ids)
 
 Source: `Automation.commands` (identical ids in `Automation.cs`). 12 toggle features each give `.on`, `.off`, `.toggle`: `keep-awake`, `focus-dim`, `hide-desktop`, `mirror`, `keystrokes`, `cursor-ring`, `key-caps`, `key-sound`, `cursor-wrap`, `auto-hide-cursor`, `spotlight` ("Find my pointer"), `always-on-top` (36 ids). Plus `spotlight.show`, `mouse-jump.show`, `zoom.show`, `draw.show`, `break.start`, `break.stop`, `perch.pause`, `perch.resume`, `perch.toggle`, `setting.get`, `setting.set`, `action.run`, `workspace.run`, `macro.run` (14 ids). 50 ids in all.
+
+Added later, Mac only (docs/teleprompter.md): `teleprompter.show`, `.hide`, `.toggle`, `.play`, `.pause`, `.toggle-play`, `.speed`, `.jump`, `.open` (safe) and `.load` (guarded), so the Mac has 60 ids and Windows keeps 50.
 
 Arguments the server understands: `keep-awake.on` takes one of `minutes` (1 to 10080), `until` (typed time such as `5pm`), `app` (an open app name); `break.start` takes `minutes` 1 to 180; `setting.*` takes `key` and `value`; `action.run` and `macro.run` take `id`; `workspace.run` takes `id` or `name`. **Unknown argument names are silently ignored** (`Automation.problem(with:)` only checks the arguments it knows), so `perch keep-awake on --minuts 30` turns Keep Awake on for the default time and reports success.
 
@@ -298,6 +300,7 @@ Missing operations (14): per-command help, version, uniform `--json`, structured
 | Focus Dim, Hide Desktop | `DesktopSettings` (14) | toggles; 2 settings | **Settings via schema** | none beyond (d) |
 | Home quick actions | `HomeSettings.quickActions`, `HomeCatalog.actions` | none | **Yes, small** | `home list`, `home add|remove|move <id>`, `home reset`; ids already shared with Windows |
 | Zoom, Draw, break timer | `ZoomToolsSettings` (18), `ZoomToolsService` | `zoom.show`, `draw.show`, `break.*` | **Status plus settings** | `break status`, display choice (section (e)), settings via (d) |
+| Teleprompter (Mac only, added later) | `TeleprompterSettings` (44 keys), `TeleprompterService` | `teleprompter.*` (docs/teleprompter.md) | **Done** | `perch teleprompter ...`, settings via (d), `teleprompter` in `/v2/state` |
 | Tray or menu bar pictures | Mac menu bar picture (6 choices, `Settings/MenuBarIcon.swift`), Windows single icon plus Keep Awake style (`Perch.Core/Tray`) | none | **Low value** | settings only, per-computer scope |
 | Always On Top, Pointer tools | covered in (e) and (d) | toggles | covered | |
 | Trackpad gestures | `TrackpadGestureSettings` (8), gesture bindings | none | **via (c) and (d)** | no separate command |

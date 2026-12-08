@@ -37,7 +37,7 @@ Anything slow (running a workspace or macro, a backup, a sync, a history restore
 
 ## The commands
 
-* **Toggles and the old forms:** `perch keep-awake on --minutes 30|--until 5pm|--app Keynote`, `focus-dim`, `hide-desktop`, `mirror`, `keystrokes`, `cursor-ring`, `spotlight`, `always-on-top` with `on|off|toggle`; `perch zoom show`, `draw show`, `break start|stop`, `perch perch pause|resume`; `perch state`, `perch commands`.
+* **Toggles and the old forms:** `perch keep-awake on --minutes 30|--until 5pm|--app Keynote`, `focus-dim`, `hide-desktop`, `mirror`, `keystrokes`, `cursor-ring`, `spotlight`, `always-on-top` with `on|off|toggle`; `perch zoom show`, `draw show`, `break start|stop`, `perch perch pause|resume`; on the Mac `perch teleprompter show|hide|toggle|play|pause|toggle-play`, `teleprompter speed --wpm 160`, `teleprompter jump --sentences -1|--sections 1`, `teleprompter open --name "Team update"` and `teleprompter load --file <full path>|--text <text>` (guarded; docs/teleprompter.md); `perch state`, `perch commands`.
 * **Settings:** `perch setting list|describe|get|set|reset|validate|apply|diff|export|import` (`perch help settings`).
 * **Workspaces and macros:** `perch workspace list|show|create|run|plan|capture|export|import ...`, `perch macro list|show|run|stop|export|import ...`.
 * **Windows and displays:** `perch window snap left`, `perch window place`, `perch display list`, `perch action list|run`.

@@ -116,6 +116,7 @@ Method: Mac inventory from `README.md`, `docs/*.md`, `Sources/TrackballRemapper/
 | Mirror (shapes, quality, adjustments) | Yes | Equivalent | none | |
 | Pointer tools (Cursor Wrap, Auto Hide, Find my pointer, Mouse Jump) | Yes | Equivalent | none | |
 | Zoom, Draw, break timer | Yes | Equivalent | none | |
+| Teleprompter | No | Mac only | large | See item 21 and `docs/teleprompter.md`. |
 | Always On Top | Live copy panel | Real topmost window | none | See B and C. |
 | Workspaces: capture, run, edit, redesign, duplicate | Yes | Equivalent | none | |
 | Workspace item: "only a window whose title contains", "minimise after placing" | Editable | Runs from config, no way to set | small | Windows shows the title rule read-only. |
@@ -182,6 +183,10 @@ Effort words: small (under a day), medium (one to three days), large (four days 
     * The config fields `hyperKey.enabled`, `hyperKey.source`, `hyperKey.tapAction`, `hyperKey.tapKeyCode` and `hyperKey.tapModifiers` are additive. The Windows config reader must keep them through any edit it makes (the settings table lists them as Mac-only, so the Windows API refuses them, but a Mac config that carries them must round trip).
     * Windows approach for the Hyper key itself: a low-level keyboard hook (`WH_KEYBOARD_LL`) that turns the chosen key (Caps Lock by default) into held Left Win, Alt, Ctrl and Shift with `SendInput`, and the same pure state machine (`HyperKeyMachine`: hold, swallow repeats, chord against tap, release on reset). No registry remap is needed. Release everything when the hook is removed or the session locks.
     * The shortcut editor on Windows (`Perch.Pointer/Pages/ShortcutRecorder.cs`, item 8) should get the same four modifier chips, Hyper chip and key menu, and translate a Mac-recorded Hyper (Command, Option, Control, Shift) to Win, Alt, Ctrl and Shift with `MacKeyMap`.
+
+21. **The Teleprompter (Mac only; see `docs/teleprompter.md`).** *Large, not planned.* No Windows source was edited for it.
+    * The shared item `global/teleprompter` is carried through untouched by Windows sync (it is not one of `ConfigItems.Globals`), and the generated settings table lists its 44 keys as Mac-only, so the Windows API refuses them.
+    * Windows follow-ups when its tables are next refreshed: the Mac's new search ids (`page:teleprompter` and the seven `setting:teleprompter.*` entries) belong in `SearchCatalog.MacOnlyPages` and `MacOnlySettings`, the eight `teleprompter*` button actions reach `MacCatalog.g.cs` through `windows/tools/gen_catalog.py` and belong in the unsupported list of `WindowsTable.cs`, and the ten `teleprompter.*` command rows (Mac only) reach the Windows CLI table with `tools/gen_automation_tables.py --cs-out`.
 
 ---
 
