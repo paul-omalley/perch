@@ -58,6 +58,7 @@ Perch has no `sharingType` use today. The magnifier does not hide itself that wa
 - Markdown emphasis, lists, quotes and tables stripped to readable text; headings kept as section markers (jump list and a visible divider).
 - Square-bracket stage directions (`[pause]`, `[click]`, `[show slide 3]`) become `direction` blocks.
 - Task checkboxes, tags (`#tag`), footnote markers, and "Related" or "Links" sections (configurable heading names) removed.
+- Speaker labels in pasted transcripts: the `Name:` at the start of a turn (also `[00:12] Name:`, `Name (00:12):`, `**Name:**`, and after a list marker) is removed, and each turn becomes its own paragraph. A name counts only when it starts at least two lines, one to four capitalised words of two letters or more, and is not a common label such as Note, Summary or Warning; a label alone on its line is also removed when the transcript puts its labels that way. Each speaker is reported once.
 - The cleaning report lists each removal with counts and a toggle to show what was removed; "Use raw text" switches cleaning off for that script.
 
 ### Import
