@@ -19,7 +19,7 @@ Run them with the `perch` tool, `POST /v2/command`, a `perch://` link or Apple S
 | `teleprompter.speed` | `wpm` | safe | sets the Pace mode speed; a value outside 60 to 300 is held to the nearest end, steps of 1 are allowed | `perch teleprompter speed --wpm 160` |
 | `teleprompter.jump` | exactly one of `sentences` or `sections` | safe | moves by whole sentences or sections (headings); negative goes back; held to 1000 either way | `perch teleprompter jump --sentences -1` |
 | `teleprompter.open` | `name` or `id` | safe | opens a library script: by id, else by name (any case), else by the one name that contains the text; several matches or none is an error that lists no titles | `perch teleprompter open --name "Team update"` (`--script-id` for an id) |
-| `teleprompter.load` | `file` (a full path; `~` is the home folder) or `text`, and an optional `title` | guarded | reads the file (as the page's Import does, so the script remembers its file) or takes the text as a new library script with no source (a recent, pruned 30 days after it was last opened unless pinned), and shows it | `perch teleprompter load --file "$PWD/talk.md"` |
+| `teleprompter.load` | `file` (a full path; `~` is the home folder) or `text` (at most 1,000,000 bytes of UTF-8; longer text is refused with "That text is too long to load (the limit is 1 MB). Save it to a file and use --file instead."), and an optional `title` | guarded | reads the file (as the page's Import does, so the script remembers its file) or takes the text as a new library script with no source (a recent, pruned 30 days after it was last opened unless pinned), and shows it | `perch teleprompter load --file "$PWD/talk.md"` |
 
 `teleprompter.open` and `teleprompter.load --file` read the library or the file off the main thread (the event tap shares the main run loop): the file goes through `ScriptImporter.importFile(_:completion:)`. From the server and the CLI the reply waits for the result (up to 12 seconds, then "still working on it" and the result is shown on screen instead); a failed read replies with the importer's own message (`ImportError`). From a link the reply says it has started, and a failure is shown on screen. Every entry point runs on the main thread, because `TeleprompterService` is not main-actor isolated.
 
@@ -39,7 +39,7 @@ Play or Pause the Teleprompter (play, pause, or play or pause), Show or Hide the
 
 ## Home and Search
 
-The Home quick action `teleprompter` runs `teleprompter.toggle`. Search finds the Teleprompter page and its main settings (mode, pace, clicker step, text size and colours, hiding from screen sharing, Voice mode, shortcuts); the commands that need an argument (`speed`, `jump`, `open`) are not offered as palette commands.
+There is no Home quick action for the teleprompter yet: Windows holds its Home catalogue to the Mac's id for id and has no list of Mac-only tiles, so a Home shortcut waits until Windows has a teleprompter. The Presenting hub tile and the menu bar rows are the ways in. Search finds the Teleprompter page and its main settings (mode, pace, clicker step, text size and colours, hiding from screen sharing, Voice mode, shortcuts); the commands that need an argument (`speed`, `jump`, `open`) are not offered as palette commands.
 
 ## State
 

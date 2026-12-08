@@ -89,6 +89,24 @@ struct TeleprompterAutomationTests {
                 == FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("talk.md").path)
     }
 
+    @Test func textIsCappedAtOneMegabyteOfUTF8() {
+        let limit = TeleprompterAutomation.textLimitBytes
+        #expect(limit == 1_000_000)
+        #expect(problem("teleprompter.load", ["text": .string(String(repeating: "a", count: limit))]) == nil)
+        let tooLong = problem("teleprompter.load", ["text": .string(String(repeating: "a", count: limit + 1))])
+        #expect(tooLong == "That text is too long to load (the limit is 1 MB). Save it to a file and use --file instead.")
+        // Bytes, not characters: "\u{00E9}" is two bytes, so 500,000 of them fit and one more does not.
+        #expect(problem("teleprompter.load", ["text": .string(String(repeating: "\u{00E9}", count: limit / 2))]) == nil)
+        #expect(problem("teleprompter.load", ["text": .string(String(repeating: "\u{00E9}", count: limit / 2) + "a")]) != nil)
+        // Every path checks it: the strict /v2 check, links and Shortcuts all go through `problem(with:)`.
+        let big = String(repeating: "b", count: limit + 1)
+        if case .success = Automation.strictInvocation(command: "teleprompter.load", args: ["text": .string(big)]) { Issue.record("/v2 accepted it") }
+        if case .refused(let why) = Automation.shortcutDecision(for: AutomationInvocation(command: "teleprompter.load", args: ["text": .string(big)]),
+                                                                 automationEnabled: true, linksMayRunAnything: true) {
+            #expect(!why.contains("bbbb"))
+        } else { Issue.record("a shortcut was not refused") }
+    }
+
     @Test func theProblemsNeverRepeatTheScriptText() {
         let secret = "Our numbers for the quarter are"
         for p in [problem("teleprompter.load", ["text": .string(secret), "file": .string("/a.md")]),
@@ -147,10 +165,10 @@ struct TeleprompterAutomationTests {
         #expect(start.map { all[$0 - 1] } == "breakTimer")
     }
 
-    @Test func homeHasATeleprompterTileThatRunsARealCommand() {
-        let tile = HomeCatalog.actions.first { $0.id == "teleprompter" }
-        #expect(tile?.command == "teleprompter.toggle" && tile?.kind == .act)
-        #expect(tile.map { Automation.info($0.command) != nil } == true)
+    /// Windows holds its Home catalogue to the Mac's id for id and has no list of Mac-only tiles, so there is no Teleprompter tile until Windows
+    /// has a teleprompter (docs/teleprompter.md).
+    @Test func homeHasNoTeleprompterTileYet() {
+        #expect(!HomeCatalog.actions.contains { $0.id == "teleprompter" || $0.command.hasPrefix("teleprompter.") })
     }
 
     @Test func searchFindsThePageAndItsSettingsButDoesNotRunCommandsThatNeedArguments() {

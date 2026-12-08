@@ -222,12 +222,20 @@ public static class SearchCatalog
         ["audio.enabled"] = "Audio switching is Mac only for now",
         ["audio.keepMuted"] = "Audio switching is Mac only for now",
         ["audio.show"] = "Audio switching is Mac only for now",
+        ["teleprompter.mode"] = "The teleprompter is Mac only for now",
+        ["teleprompter.pace"] = "The teleprompter is Mac only for now",
+        ["teleprompter.clicker"] = "The teleprompter is Mac only for now",
+        ["teleprompter.look"] = "The teleprompter is Mac only for now",
+        ["teleprompter.capture"] = "The teleprompter is Mac only for now",
+        ["teleprompter.voice"] = "The teleprompter is Mac only for now",
+        ["teleprompter.shortcuts"] = "The teleprompter is Mac only for now",
     };
 
     /// <summary>The Mac pages Windows does not have, with why (a test holds this list to the Mac's page ids).</summary>
     public static readonly IReadOnlyDictionary<string, string> MacOnlyPages = new Dictionary<string, string>
     {
         ["audio"] = "Audio switching is Mac only for now",
+        ["teleprompter"] = "The teleprompter is Mac only for now",
     };
 
     /// <summary>The settings entries only Windows has (the Mac has no row for them), with why. A test holds this list to the Mac's ids the other way round.</summary>

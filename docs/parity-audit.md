@@ -186,7 +186,9 @@ Effort words: small (under a day), medium (one to three days), large (four days 
 
 21. **The Teleprompter (Mac only; see `docs/teleprompter.md`).** *Large, not planned.* No Windows source was edited for it.
     * The shared item `global/teleprompter` is carried through untouched by Windows sync (it is not one of `ConfigItems.Globals`), and the generated settings table lists its 44 keys as Mac-only, so the Windows API refuses them.
-    * Windows follow-ups when its tables are next refreshed: the Mac's new search ids (`page:teleprompter` and the seven `setting:teleprompter.*` entries) belong in `SearchCatalog.MacOnlyPages` and `MacOnlySettings`, the eight `teleprompter*` button actions reach `MacCatalog.g.cs` through `windows/tools/gen_catalog.py` and belong in the unsupported list of `WindowsTable.cs`, and the ten `teleprompter.*` command rows (Mac only) reach the Windows CLI table with `tools/gen_automation_tables.py --cs-out`.
+    * Windows follow-ups when its tables are next refreshed: the eight `teleprompter*` button actions reach `MacCatalog.g.cs` through `windows/tools/gen_catalog.py` and belong in the unsupported list of `WindowsTable.cs`, and the ten `teleprompter.*` command rows (Mac only) reach the Windows CLI table with `tools/gen_automation_tables.py --cs-out`.
+    * A Home quick action for the teleprompter is deferred until Windows has a teleprompter: Windows' `HomeCatalog.Actions` must match the Mac's ids one for one and there is no Mac-only list for Home tiles.
+    * Done on the Mac branch as a data-only edit: `page:teleprompter` is in `SearchCatalog.MacOnlyPages` and the seven `setting:teleprompter.*` ids are in `MacOnlySettings`.
 
 ---
 
