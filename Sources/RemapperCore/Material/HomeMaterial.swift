@@ -5,9 +5,10 @@ import CoreGraphics
 // Sources/TrackballRemapper/Settings/HomePage.swift and HomeParts.swift. Home is where the page spends its expressive size, shape and colour
 // contrast (docs/superpowers/specs/2026-11-18-material-expressive-design.md, Pages); everything else on it stays calm.
 //
-// Official values used: the large button (96 tall, `MaterialButtonMetrics`), its square shape and the selected shape swap (square becomes a pill)
-// and the pressed corner (large, 16), the filled toggle button's roles (`MaterialButtonRoles`), the corner scale and the segmented list's 2 point
-// gap and corners (`MaterialListMetrics`). Everything marked "Perch's own" below is a call made for Home, not a Material token.
+// Official values used: the filled toggle button's roles (`MaterialButtonRoles`), the corner scale and the segmented list's 2 point gap and corners
+// (`MaterialListMetrics`). The tiles take the large button's chrome but not its 96 point height or its square-to-pill shape swap: those made a lit
+// tile a pill whose corners cut into its words (Paul's feedback, 2026-12-08), so the tile's height and corners are Perch's own below. Everything
+// marked "Perch's own" is a call made for Home, not a Material token.
 
 /// A quick tile: what it is now.
 public enum HomeTileKind: Equatable, Sendable {
@@ -21,28 +22,62 @@ public enum HomeTileKind: Equatable, Sendable {
 
 /// The quick tiles and their grid.
 public enum HomeTileMetrics {
-    /// The tiles are large toggle buttons: 96 points tall at least (Material's large button), taller when the title wraps.
+    /// The chrome the tiles are drawn on is the large toggle button's (its filled colours, state layer and focus ring); the height and the corners are
+    /// replaced by `minimumHeight` and `corner(kind:pressed:reduceMotion:)` below.
     public static let size: MaterialButtonSize = .large
-    /// They rest square (the large square corner, extra large 28); a tile that is on swaps to a pill and a pressed one goes to large (16).
     public static let shape: MaterialButtonShape = .square
 
     /// The narrowest a tile may be, in points. Perch's own: three across at the narrowest window (640, a 512 point column), the titles still on
-    /// one or two lines.
+    /// one or two lines (the content is `contentWidth(forTileWidth:)` of it, 126 points).
     public static let minimumWidth: CGFloat = 156
     /// The most tiles across, however wide the window. Perch's own: six at the widest Home column (1000).
     public static let maximumColumns = 6
     /// The space between tiles, across and down. Perch's own (the old grid's 12).
     public static let spacing: CGFloat = 12
 
-    /// The space inside a tile, in points. Perch's own: far enough in that the content stays clear of a pill's corners when the tile is on.
-    public static let leadingSpace: CGFloat = 22
-    public static let trailingSpace: CGFloat = 18
-    public static let verticalSpace: CGFloat = 18
-    /// The symbol, in points. Perch's own (the large button's icon is 32; a tile carries text under it, so it is a little smaller).
-    public static let iconSize: CGFloat = 26
-    /// The title and the state line.
-    public static let titleRole: MaterialTypeRole = .titleMedium
-    public static let lineRole: MaterialTypeRole = .labelLarge
+    /// The least a tile is tall, in points. Perch's own (was 112, and 96 for the large button): the height of a tile with a one line title at the
+    /// usual text size (`naturalHeight(titleLines: 1)`), so the floor is the usual height. A two line title, a larger text size or a longer state
+    /// line makes the tile taller, and the tiles in a row share the tallest.
+    public static let minimumHeight: CGFloat = 86
+
+    /// The space inside a tile, in points. Perch's own: the corner is 16 at most, so the content sits outside the corner's arc.
+    public static let leadingSpace: CGFloat = 16
+    public static let trailingSpace: CGFloat = 14
+    public static let verticalSpace: CGFloat = 12
+    /// The space between the symbol row and the title, at least. Perch's own.
+    public static let rowSpace: CGFloat = 4
+    /// The symbol, in points. Perch's own (the large button's icon is 32; a tile carries text under it, so it is smaller).
+    public static let iconSize: CGFloat = 22
+    /// The title and the state line. Perch's own: title small (14, was title medium 16) and label medium (12, was label large 14), so a two line
+    /// title and the state line fit 126 points of content.
+    public static let titleRole: MaterialTypeRole = .titleSmall
+    public static let lineRole: MaterialTypeRole = .labelMedium
+    /// The most lines a title takes before it is cut. Two at the usual text size; the third is room for the largest text sizes, which would
+    /// otherwise lose the end of "Show or hide the teleprompter".
+    public static let titleLineLimit = 3
+
+    /// The width the words have in a tile `tileWidth` points wide.
+    public static func contentWidth(forTileWidth tileWidth: CGFloat) -> CGFloat { max(0, tileWidth - leadingSpace - trailingSpace) }
+
+    /// The height of the symbol row: the symbol, or the play mark of an action tile if that is taller.
+    public static var symbolRowHeight: CGFloat { max(iconSize, playMarkSize) }
+
+    /// How tall a tile is with its content at the usual text size and a title of `titleLines` lines (and a one line state line).
+    public static func naturalHeight(titleLines: Int) -> CGFloat {
+        2 * verticalSpace + symbolRowHeight + rowSpace
+            + CGFloat(max(titleLines, 1)) * MaterialTextStyle.style(titleRole).lineHeight + MaterialTextStyle.style(lineRole).lineHeight
+    }
+
+    /// Whether the content's top leading, top trailing, bottom leading and bottom trailing corners sit clear of a tile corner of `radius`: either past
+    /// the arc along one side, or at least `margin` points inside it. A pill corner (half of the minimum height, 43) and the extra large corner (28)
+    /// fail it; the large corner (16) passes with room to spare, so the symbol, the play mark and the state line never touch a curve.
+    public static func contentClearsCorner(radius: CGFloat, margin: CGFloat = 10) -> Bool {
+        func clear(_ dx: CGFloat, _ dy: CGFloat) -> Bool {
+            if dx >= radius || dy >= radius { return true }
+            return radius - ((radius - dx) * (radius - dx) + (radius - dy) * (radius - dy)).squareRoot() >= margin
+        }
+        return clear(leadingSpace, verticalSpace) && clear(trailingSpace, verticalSpace)
+    }
 
     /// How many tiles go across a grid `width` points wide: as many as fit at `minimumWidth`, at least one, at most `maximumColumns`.
     public static func columns(forWidth width: CGFloat) -> Int {
@@ -51,10 +86,11 @@ public enum HomeTileMetrics {
         return min(max(fit, 1), maximumColumns)
     }
 
-    /// The corner a tile has now, from the button rules (square at rest, a pill when on, large while pressed, no change on press with Reduce Motion).
-    /// An action tile is never on, so it never takes the pill.
+    /// The corner a tile has now. Perch's own: never a pill. Every state rests on the large corner (16), so a lit tile is the same shape as an unlit
+    /// one and differs by its colour, its filled symbol and its tick; pressed goes one step tighter (medium, 12), and with Reduce Motion a press
+    /// changes nothing about the shape. An action tile is never on.
     public static func corner(kind: HomeTileKind, pressed: Bool, reduceMotion: Bool) -> MaterialCorner {
-        MaterialButtonMetrics.corner(shape: shape, size: size, selected: kind == .on, pressed: pressed, reduceMotion: reduceMotion)
+        pressed && !reduceMotion ? .medium : .large
     }
 
     /// What a tile draws with. The container and the state layer's colour are the filled toggle button's (off: surface container and
@@ -80,7 +116,7 @@ public enum HomeTileMetrics {
     /// The play mark on an action tile: a small circle of primary container with the glyph in on-primary-container. Perch's own.
     public static let playMarkContainer: MaterialRole = .primaryContainer
     public static let playMark: MaterialRole = .onPrimaryContainer
-    public static let playMarkSize: CGFloat = 28
+    public static let playMarkSize: CGFloat = 22
     /// An off or action tile's symbol: primary, the one touch of colour on a tile at rest. Perch's own. (A lit tile's symbol is on-primary.)
     public static let offIcon: MaterialRole = .primary
 }

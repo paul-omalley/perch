@@ -129,11 +129,11 @@ struct QuickActionGrid: View {
     }
 }
 
-/// One quick tile: a large Material toggle button (the filled toggle's chrome, `MaterialButtonChrome`, at the large size and square shape) with
-/// a symbol, a title and a state line. Off it rests square on surface container; on it swaps to a pill in primary, the symbol fills, and the
-/// state line carries a tick as well as its words, so "on" never depends on colour. Pressing squeezes the corners (the pressed corner) and springs
-/// back. An action tile (Zoom, a workspace) looks like an off tile with a play mark, and is never lit. With Reduce Motion the press does not change
-/// the shape and the symbol does not bounce; on and off still differ.
+/// One quick tile: a toggle button (the filled toggle's chrome, `MaterialButtonChrome`, with the tile's own height and corners) with a symbol, a
+/// title and a state line. Off it rests on surface container; on it is primary, the symbol fills, and the state line carries a tick as well as its
+/// words, so "on" never depends on colour. The corner is the same modest one on and off (never a pill: a pill cut into the words); pressing tightens
+/// it one step and it springs back. An action tile (Zoom, a workspace) looks like an off tile with a play mark, and is never lit. With Reduce Motion
+/// the press does not change the shape and the symbol does not bounce; on and off still differ.
 struct QuickActionTile: View {
     let tile: QuickTileModel
     let run: () -> Void
@@ -142,7 +142,10 @@ struct QuickActionTile: View {
     var body: some View {
         Button(action: run) { QuickTileLabel(tile: tile) }
             .buttonStyle(MaterialButtonChrome(style: .filled, size: HomeTileMetrics.size, shape: HomeTileMetrics.shape, destructive: false,
-                                              selected: tile.kind == .on, forced: forcedState))
+                                              selected: tile.kind == .on, forced: forcedState, minimumHeight: HomeTileMetrics.minimumHeight,
+                                              corner: { selected, pressed, reduceMotion in
+                                                  HomeTileMetrics.corner(kind: selected ? .on : .off, pressed: pressed, reduceMotion: reduceMotion)
+                                              }))
             .modifier(QuickTileAccessibility(tile: tile))
     }
 }
@@ -179,7 +182,7 @@ private struct QuickTileLabel: View {
         let roles = HomeTileMetrics.roles(tile.kind)
         let on = tile.kind == .on
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .top, spacing: 8) {
+            HStack(alignment: .center, spacing: 8) {
                 Group {
                     if tile.working {
                         ProgressView().controlSize(.small).tint(material.color(roles.icon))
@@ -192,33 +195,32 @@ private struct QuickTileLabel: View {
                     }
                 }
                 .foregroundStyle(material.color(on ? roles.icon : HomeTileMetrics.offIcon))
-                .frame(height: HomeTileMetrics.iconSize + 4, alignment: .leading)
+                .frame(height: HomeTileMetrics.symbolRowHeight, alignment: .leading)
                 Spacer(minLength: 0)
                 if tile.kind == .act {
-                    Image(systemName: "play.fill").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "play.fill").font(.system(size: 9, weight: .bold))
                         .foregroundStyle(material.color(HomeTileMetrics.playMark))
                         .frame(width: HomeTileMetrics.playMarkSize, height: HomeTileMetrics.playMarkSize)
                         .background(material.color(HomeTileMetrics.playMarkContainer), in: Circle())
                 }
             }
-            Spacer(minLength: 12)
+            Spacer(minLength: HomeTileMetrics.rowSpace)
             Text(tile.action.title)
                 .font(interfaceFont.materialFont(HomeTileMetrics.titleRole, emphasised: on))
                 .foregroundStyle(material.color(roles.title))
-                .lineLimit(2).multilineTextAlignment(.leading)
+                .lineLimit(HomeTileMetrics.titleLineLimit).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 4) {
-                if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .heavy)) }
-                Text(tile.working ? "Working" : tile.line).lineLimit(1)
+                if on { Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)) }
+                Text(tile.working ? "Working" : tile.line).lineLimit(1).truncationMode(.tail)
             }
             .font(interfaceFont.materialFont(HomeTileMetrics.lineRole))
             .foregroundStyle(material.color(roles.line))
-            .padding(.top, 2)
         }
         .padding(.leading, HomeTileMetrics.leadingSpace)
         .padding(.trailing, HomeTileMetrics.trailingSpace)
         .padding(.vertical, HomeTileMetrics.verticalSpace)
-        .frame(maxWidth: .infinity, minHeight: 112, maxHeight: .infinity, alignment: .topLeading)       // 112: Perch's own, room for two lines under the symbol
+        .frame(maxWidth: .infinity, minHeight: HomeTileMetrics.minimumHeight, maxHeight: .infinity, alignment: .topLeading)
         .animation(reduceMotion ? nil : PerchMotion.state, value: on)
     }
 }

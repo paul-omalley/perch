@@ -160,10 +160,14 @@ struct MaterialButtonChrome: ButtonStyle {
     var forced: MaterialForcedState?
     /// For a member of a connected group: where it is, so its corners come from the group's rules.
     var connected: (index: Int, count: Int)?
+    /// For a button that is not drawn at its size's height and corners (the Home quick tiles): the least height in points, and the corner for a
+    /// selected state, a pressed state and Reduce Motion. Nil for every ordinary button, which takes both from its size and shape.
+    var minimumHeight: CGFloat?
+    var corner: ((_ selected: Bool, _ pressed: Bool, _ reduceMotion: Bool) -> MaterialCorner)?
 
     func makeBody(configuration: Configuration) -> some View {
         MaterialButtonChromeBody(configuration: configuration, style: style, size: size, shape: shape, destructive: destructive,
-                                 selected: selected, forced: forced, connected: connected)
+                                 selected: selected, forced: forced, connected: connected, minimumHeight: minimumHeight, corner: corner)
     }
 }
 
@@ -176,6 +180,8 @@ private struct MaterialButtonChromeBody: View {
     let selected: Bool?
     let forced: MaterialForcedState?
     let connected: (index: Int, count: Int)?
+    let minimumHeight: CGFloat?
+    let corner: ((_ selected: Bool, _ pressed: Bool, _ reduceMotion: Bool) -> MaterialCorner)?
 
     @Environment(\.material) private var material
     @MaterialReduceMotion private var reduceMotion
@@ -196,7 +202,7 @@ private struct MaterialButtonChromeBody: View {
         let on = selected == true
         let roles = MaterialButtonRoles.colours(style: style, selected: selected, destructive: destructive, increasedContrast: contrast == .increased)
 
-        let height = max(MaterialButtonMetrics.height(for: size), measuredHeight)
+        let height = max(minimumHeight ?? MaterialButtonMetrics.height(for: size), measuredHeight)
         let radii = cornerRadii(height: height, selected: on, pressed: pressed)
         let outline = UnevenRoundedRectangle(cornerRadii: radii, style: .circular)
         let ringPad = MaterialStateLayer.focusRingOffset + MaterialStateLayer.focusRingThickness
@@ -266,8 +272,9 @@ private struct MaterialButtonChromeBody: View {
             // In a right to left layout the members run the other way, and the corners follow: SwiftUI's leading and trailing do that already.
             return RectangleCornerRadii(topLeading: leading, bottomLeading: leading, bottomTrailing: trailing, topTrailing: trailing)
         }
-        let corner = MaterialButtonMetrics.corner(shape: shape, size: size, selected: selected, pressed: pressed, reduceMotion: reduceMotion)
-        let r = corner.radius(forHeight: height)
+        let resolved = corner?(selected, pressed, reduceMotion)
+            ?? MaterialButtonMetrics.corner(shape: shape, size: size, selected: selected, pressed: pressed, reduceMotion: reduceMotion)
+        let r = resolved.radius(forHeight: height)
         return RectangleCornerRadii(topLeading: r, bottomLeading: r, bottomTrailing: r, topTrailing: r)
     }
 }

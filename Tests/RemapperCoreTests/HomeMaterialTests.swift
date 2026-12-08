@@ -1,18 +1,73 @@
 import CoreGraphics
 import Testing
+#if canImport(AppKit)
+import AppKit
+#endif
 @testable import RemapperCore
 
 @Suite struct HomeMaterialTests {
-    @Test func tilesAreLargeSquareTogglesThatTakeThePillWhenOn() {
-        #expect(HomeTileMetrics.size == .large && MaterialButtonMetrics.height(for: HomeTileMetrics.size) == 96)
-        #expect(HomeTileMetrics.corner(kind: .off, pressed: false, reduceMotion: false) == .extraLarge)
-        #expect(HomeTileMetrics.corner(kind: .on, pressed: false, reduceMotion: false) == .full)
-        #expect(HomeTileMetrics.corner(kind: .act, pressed: false, reduceMotion: false) == .extraLarge, "an action tile is never on")
-        #expect(HomeTileMetrics.corner(kind: .off, pressed: true, reduceMotion: false) == .large)
-        #expect(HomeTileMetrics.corner(kind: .on, pressed: true, reduceMotion: false) == .large)
-        // Reduce Motion: a press does not change the shape (on and off still differ: that is a state, not a movement, and it is not animated).
-        #expect(HomeTileMetrics.corner(kind: .off, pressed: true, reduceMotion: true) == .extraLarge)
-        #expect(HomeTileMetrics.corner(kind: .on, pressed: true, reduceMotion: true) == .full)
+    @Test func tilesAreCalmRoundedRectanglesInEveryState() {
+        // No state is ever a pill: the corner of an on tile used to be `.full`, which cut into the symbol and the words.
+        for kind in [HomeTileKind.off, .on, .act] {
+            for pressed in [false, true] {
+                for reduceMotion in [false, true] {
+                    let corner = HomeTileMetrics.corner(kind: kind, pressed: pressed, reduceMotion: reduceMotion)
+                    #expect(corner != .full, "\(kind) pressed \(pressed) reduceMotion \(reduceMotion)")
+                    #expect(corner.radius(forHeight: HomeTileMetrics.minimumHeight) <= MaterialCorner.large.radius(forHeight: 0))
+                }
+            }
+        }
+        // On and off share the one corner (the difference between them is colour, the filled symbol and the tick, not a change of shape).
+        #expect(HomeTileMetrics.corner(kind: .off, pressed: false, reduceMotion: false) == .large)
+        #expect(HomeTileMetrics.corner(kind: .on, pressed: false, reduceMotion: false) == .large)
+        #expect(HomeTileMetrics.corner(kind: .act, pressed: false, reduceMotion: false) == .large, "an action tile is never on")
+        // Pressed goes one step tighter.
+        #expect(HomeTileMetrics.corner(kind: .off, pressed: true, reduceMotion: false) == .medium)
+        #expect(HomeTileMetrics.corner(kind: .on, pressed: true, reduceMotion: false) == .medium)
+        // Reduce Motion: a press does not change the shape.
+        #expect(HomeTileMetrics.corner(kind: .off, pressed: true, reduceMotion: true) == .large)
+        #expect(HomeTileMetrics.corner(kind: .on, pressed: true, reduceMotion: true) == .large)
+    }
+
+    @Test func tilesAreShorterThanTheLargeButton() {
+        #expect(HomeTileMetrics.minimumHeight >= 84 && HomeTileMetrics.minimumHeight <= 88)
+        #expect(HomeTileMetrics.minimumHeight < MaterialButtonMetrics.height(for: HomeTileMetrics.size))
+        // A one line title with its state line fits the minimum, so the floor is the usual height; a two line title grows the tile by one line.
+        #expect(HomeTileMetrics.naturalHeight(titleLines: 1) <= HomeTileMetrics.minimumHeight)
+        #expect(HomeTileMetrics.naturalHeight(titleLines: 2) > HomeTileMetrics.minimumHeight)
+        #expect(HomeTileMetrics.naturalHeight(titleLines: 2) < 112, "a two line tile is still shorter than the old minimum")
+    }
+
+    @Test func tileContentSitsInsideTheRoundedCorners() {
+        // The content's nearest corners (symbol top leading, play mark top trailing, state line bottom leading) clear the arc of the largest corner a tile has.
+        let radius = MaterialCorner.large.radius(forHeight: HomeTileMetrics.minimumHeight)
+        #expect(HomeTileMetrics.contentClearsCorner(radius: radius))
+        // The check can fail: a pill's corner on the minimum height does cut into the content.
+        #expect(!HomeTileMetrics.contentClearsCorner(radius: MaterialCorner.full.radius(forHeight: HomeTileMetrics.minimumHeight)))
+        #expect(!HomeTileMetrics.contentClearsCorner(radius: 28))
+    }
+
+    @Test func tileTextFitsTheNarrowestTile() {
+        // Narrowest tile: 156 across, so at least 120 points for words, with the title one step smaller than before and the state line small.
+        #expect(HomeTileMetrics.contentWidth(forTileWidth: HomeTileMetrics.minimumWidth) >= 120)
+        #expect(HomeTileMetrics.titleRole == .titleSmall && MaterialTextStyle.style(HomeTileMetrics.titleRole, emphasised: true).size == 14)
+        #expect(HomeTileMetrics.lineRole == .labelMedium && MaterialTextStyle.style(HomeTileMetrics.lineRole).size == 12)
+        // Measured: the longest title the quick actions use ("Show or hide the teleprompter"), set bold at the title size in the system face, breaks into
+        // at most two lines of the content width less 8 percent (room for a wider typeface than the system's), and the state line (a tick and
+        // "Until 5:00 pm") is one line. The app's own typefaces are checked in the Home pictures (`--material-snapshot-shell home-demo`).
+        #if canImport(AppKit)
+        let content = HomeTileMetrics.contentWidth(forTileWidth: HomeTileMetrics.minimumWidth) * 0.92
+        func lines(_ text: String, size: CGFloat, weight: NSFont.Weight) -> Int {
+            let font = NSFont.systemFont(ofSize: size, weight: weight)
+            let box = (text as NSString).boundingRect(with: CGSize(width: content, height: .greatestFiniteMagnitude),
+                                                      options: .usesLineFragmentOrigin, attributes: [.font: font])
+            return Int((box.height / (font.ascender - font.descender + font.leading)).rounded())
+        }
+        #expect(lines("Show or hide the teleprompter", size: 14, weight: .bold) <= 2)
+        #expect(lines("Conference talk", size: 14, weight: .bold) <= 2)
+        #expect(lines("\u{2713}  Until 5:00 pm", size: 12, weight: .medium) == 1)
+        #expect(lines("\u{2713}  2 pinned", size: 12, weight: .medium) == 1)
+        #endif
     }
 
     @Test func tileRolesAreTheFilledToggleButtons() {
