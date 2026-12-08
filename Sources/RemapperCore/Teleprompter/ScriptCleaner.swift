@@ -6,8 +6,8 @@ import Foundation
 // Every removal is reported with the name of its rule (a `CleanerOptions` field) so nothing disappears silently.
 //
 // One line-oriented pass, in this order: front matter, fenced code and query blocks, comments, callouts,
-// then each remaining line (headings and Related sections, tasks, tables, lists, inline rules), then paragraph joining.
-// Each non-empty paragraph becomes one `.spoken` block; a list item or table row is its own block.
+// then each remaining line (headings and Related sections, tasks, tables, lists, speaker labels, inline rules), then paragraph joining.
+// Each non-empty paragraph becomes one `.spoken` block; a list item, table row or speaker's turn is its own block.
 
 public enum ScriptCleaner {
     public static func clean(_ raw: String, options: CleanerOptions) -> CleanResult {
@@ -35,6 +35,9 @@ private enum Rx {
     static let listMarker = make(#"^(?:[-*+]|\d{1,3}[.)])\s+(.*)$"#)
     static let bareMarker = make(#"^(?:[-*+]|\d{1,3}[.)])$"#)
     static let tableSeparatorCell = make(#"^:?-+:?$"#)
+    /// A speaker label at the start of a line: an optional leading `[00:12]`, an optional bold wrap, 1 to 4 capitalised words of 2+ characters
+    /// (group 1), an optional `(00:12)`, a colon inside or outside the bold wrap, then whitespace and the text (group 2) or the end of the line.
+    static let speakerLabel = make(#"^(?:[\[(]\d{1,2}(?::\d{2}){1,2}[\])]\s+)?(?:\*\*|__)?(\p{Lu}[\p{L}'’.\-]+(?:\s+\p{Lu}[\p{L}'’.\-]+){0,3})(?:\s*[\[(]\d{1,2}(?::\d{2}){1,2}[\])])?(?::(?:\*\*|__)?|(?:\*\*|__):)(?:\s+(.*))?$"#)
 
     static let wikiLink = make(#"(!?)\[\[([^\[\]\n]*)\]\]"#)
     static let inlineQuery = make(#"`\$?=[^`\n]*`"#)
@@ -287,6 +290,8 @@ private final class Cleaner {
         // With front matter left in, a leading YAML block stays as plain text.
         let verbatimEnd = o.frontMatter ? -1 : (Cleaner.frontMatterClose(lines) ?? -1)
         var related: (level: Int, lines: [String])?
+        let speakers = o.speakerLabels ? repeatedSpeakers(lines, from: verbatimEnd + 1) : Speakers()
+        var reportedSpeakers = Set<String>()
 
         func closeRelated() {
             if let r = related { note("relatedSections", r.lines.joined(separator: "\n")) }
@@ -347,10 +352,67 @@ private final class Cleaner {
                 work = (work as NSString).substring(with: m.range(at: 1))
                 startsItem = true
             }
+            if !speakers.isEmpty, let label = Cleaner.speakerLabel(work), speakers.accepts(label.name, text: label.text) {
+                if reportedSpeakers.insert(label.name).inserted { note("speakerLabels", label.name + ":") }
+                // A speaker's turn is its own paragraph; a label with no text on its line is just the break before the next lines.
+                flush()
+                if label.text.isEmpty { continue }
+                work = label.text
+                startsItem = true
+            }
             add(inline(work), startsItem: startsItem)
         }
         flush()
         closeRelated()
+    }
+
+    // MARK: Speaker labels
+
+    /// Names that are not people when they start a line before a colon.
+    private static let notSpeakers: Set<String> = [
+        "note", "notes", "tip", "tips", "warning", "caution", "important", "remember", "example", "examples", "step", "steps", "summary", "todo",
+        "reminder", "idea", "question", "answer", "answers", "goal", "goals", "agenda", "action", "actions", "result", "results", "context",
+        "background", "objective", "objectives", "script", "say", "hint", "update", "status", "link", "links", "source", "sources", "quote", "definition",
+    ]
+
+    /// The speaker and the text after the label when `line` (already trimmed, list marker removed) starts with one, else nil. The text is
+    /// empty for a label alone on its line. Whether the name repeats is for the caller to decide.
+    private static func speakerLabel(_ line: String) -> (name: String, text: String)? {
+        guard line.contains(":"), let m = Rx.speakerLabel.firstMatch(in: line, options: [], range: Rx.speakerLabel.fullRange(line)) else { return nil }
+        let ns = line as NSString
+        let name = collapse(ns.substring(with: m.range(at: 1))).replacingOccurrences(of: "\u{2019}", with: "'")
+        guard name.count <= 40, !notSpeakers.contains(name.lowercased()) else { return nil }
+        let text = m.range(at: 2).location == NSNotFound ? "" : ns.substring(with: m.range(at: 2))
+        return (name, text)
+    }
+
+    /// Which labels count as speakers: the names that start at least two lines (a name that turns up once is prose, like "Summary: ..."), and,
+    /// in a transcript that puts its labels alone on their lines, any other name alone on a line (a short excerpt may hear a speaker once).
+    private struct Speakers {
+        var repeating = Set<String>()
+        var labelsAloneOnTheirLines = false
+        var isEmpty: Bool { repeating.isEmpty && !labelsAloneOnTheirLines }
+        func accepts(_ name: String, text: String) -> Bool { repeating.contains(name) || (text.isEmpty && labelsAloneOnTheirLines) }
+    }
+
+    private func repeatedSpeakers(_ lines: [String], from start: Int) -> Speakers {
+        var counts: [String: Int] = [:]
+        var alone: [String: Int] = [:]
+        guard start < lines.count else { return Speakers() }
+        for line in lines[start...] {
+            guard line.contains(":") else { continue }
+            var work = line.trimmingCharacters(in: .whitespaces)
+            if o.markdown {
+                while work.hasPrefix(">") { work = String(work.dropFirst()).trimmingCharacters(in: .whitespaces) }
+                if let m = Rx.listMarker.firstMatch(in: work, options: [], range: Rx.listMarker.fullRange(work)) {
+                    work = (work as NSString).substring(with: m.range(at: 1))
+                }
+            }
+            guard let label = Cleaner.speakerLabel(work) else { continue }
+            counts[label.name, default: 0] += 1
+            if label.text.isEmpty { alone[label.name, default: 0] += 1 }
+        }
+        return Speakers(repeating: Set(counts.filter { $0.value >= 2 }.keys), labelsAloneOnTheirLines: alone.values.contains { $0 >= 2 })
     }
 
     private static func heading(_ line: String) -> (level: Int, text: String)? {

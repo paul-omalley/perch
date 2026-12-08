@@ -35,6 +35,8 @@ public struct CleanerOptions: Codable, Equatable, Sendable {
     public var directions: Bool
     public var tagsAndTasks: Bool
     public var relatedSections: Bool
+    /// Strips the "Name:" at the start of a speaker's turn in a pasted transcript (only names that repeat).
+    public var speakerLabels: Bool
     /// Headings whose section is dropped when `relatedSections` is on.
     public var relatedHeadings: [String]
     /// Callout titles whose content is kept as the script when `callouts` is on.
@@ -45,10 +47,10 @@ public struct CleanerOptions: Codable, Equatable, Sendable {
 
     public init(frontMatter: Bool = true, comments: Bool = true, callouts: Bool = true, codeAndQueries: Bool = true, wikiLinks: Bool = true,
                 markdown: Bool = true, directions: Bool = true, tagsAndTasks: Bool = true, relatedSections: Bool = true,
-                relatedHeadings: [String] = CleanerOptions.defaultRelatedHeadings, scriptCalloutTitles: [String] = CleanerOptions.defaultScriptCalloutTitles) {
+                speakerLabels: Bool = true, relatedHeadings: [String] = CleanerOptions.defaultRelatedHeadings, scriptCalloutTitles: [String] = CleanerOptions.defaultScriptCalloutTitles) {
         self.frontMatter = frontMatter; self.comments = comments; self.callouts = callouts; self.codeAndQueries = codeAndQueries
         self.wikiLinks = wikiLinks; self.markdown = markdown; self.directions = directions; self.tagsAndTasks = tagsAndTasks
-        self.relatedSections = relatedSections; self.relatedHeadings = relatedHeadings; self.scriptCalloutTitles = scriptCalloutTitles
+        self.relatedSections = relatedSections; self.speakerLabels = speakerLabels; self.relatedHeadings = relatedHeadings; self.scriptCalloutTitles = scriptCalloutTitles
     }
 
     public init(from decoder: Decoder) throws {
@@ -58,6 +60,7 @@ public struct CleanerOptions: Codable, Equatable, Sendable {
         frontMatter = get(.frontMatter, d.frontMatter); comments = get(.comments, d.comments); callouts = get(.callouts, d.callouts)
         codeAndQueries = get(.codeAndQueries, d.codeAndQueries); wikiLinks = get(.wikiLinks, d.wikiLinks); markdown = get(.markdown, d.markdown)
         directions = get(.directions, d.directions); tagsAndTasks = get(.tagsAndTasks, d.tagsAndTasks); relatedSections = get(.relatedSections, d.relatedSections)
+        speakerLabels = get(.speakerLabels, d.speakerLabels)
         relatedHeadings = get(.relatedHeadings, d.relatedHeadings); scriptCalloutTitles = get(.scriptCalloutTitles, d.scriptCalloutTitles)
     }
 

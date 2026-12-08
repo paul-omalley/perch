@@ -68,9 +68,14 @@ import Testing
         #expect(TeleprompterPageText.removedSummary([RemovedItem(rule: "markdown", text: "![a](b)"), RemovedItem(rule: "relatedSections", text: "## Links"),
                                                      RemovedItem(rule: "someday", text: "?")])
                 == "Removed 1 image or link reference, 1 related or links section and 1 other item.")
+        #expect(TeleprompterPageText.removedSummary([RemovedItem(rule: "speakerLabels", text: "Paul:"), RemovedItem(rule: "speakerLabels", text: "Alex:")])
+                == "Removed 2 speaker names.")
+        #expect(TeleprompterPageText.removedSummary([RemovedItem(rule: "relatedSections", text: "## Links"), RemovedItem(rule: "speakerLabels", text: "Paul:")])
+                == "Removed 1 related or links section and 1 speaker name.")
         // Each item's heading in the list.
         #expect(TeleprompterPageText.ruleTitle("frontMatter") == "Front matter" && TeleprompterPageText.ruleTitle("wikiLinks") == "Embed")
         #expect(TeleprompterPageText.ruleTitle("someday") == "Other")
+        #expect(TeleprompterPageText.ruleTitle("speakerLabels") == "Speaker label")
     }
 
     @Test func theCleaningRowsNameTheirTitlesAsAList() {

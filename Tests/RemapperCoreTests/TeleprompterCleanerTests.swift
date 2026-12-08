@@ -359,4 +359,127 @@ import Foundation
         #expect(spokenText(result).contains("Line 3999 of prose"))
         #expect(ScriptStats.wordCount(result.blocks) >= 4_000 * 4)
     }
+
+    // MARK: Speaker labels
+
+    private func spokenBlocks(_ result: CleanResult) -> [String] {
+        result.blocks.compactMap { if case .spoken(let t) = $0 { return t } else { return nil } }
+    }
+
+    @Test func speakerLabelsAreStrippedWhenTheNameRepeats() {
+        let r = clean("Paul: Hello there.\nAlex: Hi Paul.\nPaul: Great.\nAlex: Yes.")
+        // Each labelled line is a new turn, so it starts its own block even with no blank line between turns.
+        #expect(spokenBlocks(r) == ["Hello there.", "Hi Paul.", "Great.", "Yes."])
+        #expect(!allText(r).contains("Paul:") && !allText(r).contains("Alex:"))
+        let blank = clean("Paul: Hello there.\n\nAlex: Hi Paul.\n\nPaul: Great.\n\nAlex: Yes.")
+        #expect(spokenBlocks(blank) == ["Hello there.", "Hi Paul.", "Great.", "Yes."])
+    }
+
+    @Test func fullNamesAndApostrophesAreSpeakerLabels() {
+        let r = clean("Paul O'Malley: One.\n\nAlex Kim: Two.\n\nPaul O\u{2019}Malley: Three.\n\nAlex Kim: Four.\n\nPaul O'Malley: Five.")
+        #expect(spokenBlocks(r) == ["One.", "Two.", "Three.", "Four.", "Five."])
+        let titled = clean("Dr. Smith: Yes.\n\nMary-Jane Lee: No.\n\nDr. Smith: Maybe.\n\nMary-Jane Lee: Ok.\n\nALICE: Hi.\n\nALICE: Bye.")
+        #expect(spokenBlocks(titled) == ["Yes.", "No.", "Maybe.", "Ok.", "Hi.", "Bye."])
+    }
+
+    @Test func timestampsAndBoldWrapAroundALabelAreStripped() {
+        #expect(spokenBlocks(clean("[00:01] Paul: a\n\n[00:02] Alex: b\n\n[00:03] Paul: c\n\n[00:04] Alex: d")) == ["a", "b", "c", "d"])
+        #expect(spokenBlocks(clean("(00:01) Paul: a\n\n(00:02) Paul: b")) == ["a", "b"])
+        #expect(spokenBlocks(clean("Paul (00:12): a\n\nPaul (00:20): b")) == ["a", "b"])
+        #expect(spokenBlocks(clean("Paul [01:02:33]: a\n\nPaul [01:02:40]: b")) == ["a", "b"])
+        #expect(spokenBlocks(clean("**Paul:** a\n\n**Paul:** b")) == ["a", "b"])
+        #expect(spokenBlocks(clean("**Paul**: a\n\n**Paul**: b")) == ["a", "b"])
+        #expect(spokenBlocks(clean("__Paul:__ a\n\n__Paul:__ b")) == ["a", "b"])
+        // A timestamp is not a label of its own, so a timestamp that is not counted does not leave a stray bracket behind.
+        #expect(!allText(clean("[00:01] Paul: a\n\n[00:02] Paul: b")).contains("00:0"))
+    }
+
+    @Test func speakerLabelsAreStrippedAfterAListMarker() {
+        let r = clean("- Paul: a\n- Paul: b")
+        #expect(spokenBlocks(r) == ["a", "b"])
+    }
+
+    @Test func aLabelThatOccursOnceIsProse() {
+        #expect(spokenText(clean("Paul: only once")) == "Paul: only once")
+        #expect(spokenText(clean("Paul: only once\nAlex: me too")) == "Paul: only once Alex: me too")
+    }
+
+    @Test func commonNonNameLabelsAreKeptEvenWhenTheyRepeat() {
+        #expect(spokenText(clean("Note: remember this.\n\nThen go on.")) == "Note: remember this.\nThen go on.")
+        #expect(spokenBlocks(clean("Note: a\n\nNote: b")) == ["Note: a", "Note: b"])
+        #expect(spokenBlocks(clean("WARNING: a\n\nwarning: b\n\nSummary: c\n\nSummary: d")).count == 4)
+        #expect(clean("Note: a\n\nNote: b").removed.isEmpty)
+    }
+
+    @Test func aColonInsideASentenceIsNotALabel() {
+        #expect(spokenText(clean("Steps are: one, two.")) == "Steps are: one, two.")
+        #expect(spokenBlocks(clean("The plan: do it.\n\nThe plan: again.")) == ["The plan: do it.", "The plan: again."])
+        // A lower-case start is not a name, and neither is a word with a digit or a long run of words.
+        #expect(spokenBlocks(clean("paul: a\n\npaul: b")) == ["paul: a", "paul: b"])
+        #expect(spokenBlocks(clean("Room 5: a\n\nRoom 5: b")) == ["Room 5: a", "Room 5: b"])
+        #expect(spokenBlocks(clean("One Two Three Four Five: a\n\nOne Two Three Four Five: b")).count == 2)
+        #expect(spokenBlocks(clean("One Two Three Four Five: a\n\nOne Two Three Four Five: b"))[0].hasPrefix("One Two"))
+        // A time or a URL is not a label either.
+        #expect(spokenBlocks(clean("Meet at 10:30 today.\n\nMeet at 10:30 tomorrow.")) == ["Meet at 10:30 today.", "Meet at 10:30 tomorrow."])
+        #expect(spokenBlocks(clean("Paul:hello\n\nPaul:again")) == ["Paul:hello", "Paul:again"])
+    }
+
+    @Test func singleLetterLabelsAreNotSpeakers() {
+        let r = clean("Q: x\nQ: y\nA: z\nA: w")
+        #expect(spokenText(r) == "Q: x Q: y A: z A: w")
+        #expect(r.removed.isEmpty)
+    }
+
+    @Test func aLabelOnItsOwnLineEndsTheParagraphAndIsRemoved() {
+        let r = clean("Paul:\nHello there.\nAlex:\nHi.\nPaul:\nBye.")
+        #expect(spokenBlocks(r) == ["Hello there.", "Hi.", "Bye."])
+        // The same with a bold wrap.
+        #expect(spokenBlocks(clean("**Paul:**\nOne.\n**Alex:**\nTwo.\n**Paul:**\nThree.")) == ["One.", "Two.", "Three."])
+    }
+
+    @Test func aLabelAloneOnItsLineIsOnlyASpeakerInATranscriptThatDoesThat() {
+        // "Alex:" is heard once, but the transcript puts every label on its own line, so it is a speaker too.
+        let r = clean("Paul:\nHello there.\nAlex:\nHi.\nPaul:\nBye.")
+        #expect(r.removed.map(\.text) == ["Paul:", "Alex:"])
+        // Headings written as a word and a colon are left alone when nothing repeats.
+        let recipe = "Ingredients:\n- flour\n- eggs\n\nMethod:\nMix well.\n\nPaul: one-off remark"
+        #expect(spokenText(clean(recipe)).contains("Ingredients:") && spokenText(clean(recipe)).contains("Method:") && spokenText(clean(recipe)).contains("Paul: one-off remark"))
+        #expect(clean(recipe).removed.isEmpty)
+        // A single repeated label alone on its line is not enough to start treating other names that way when they have text.
+        #expect(spokenBlocks(clean("Paul:\nOne.\nPaul:\nTwo.\n\nAlex: Hi")).contains("Alex: Hi"))
+    }
+
+    @Test func eachSpeakerIsReportedOnceNotOncePerTurn() {
+        let raw = (0..<50).map { $0 % 2 == 0 ? "Paul: line \($0)" : "Alex Kim: line \($0)" }.joined(separator: "\n")
+        let r = clean(raw)
+        let reported = r.removed.filter { $0.rule == "speakerLabels" }
+        #expect(reported.count == 2)
+        #expect(reported.map(\.text) == ["Paul:", "Alex Kim:"])
+        #expect(r.removed.count == 2)
+        #expect(spokenBlocks(r).prefix(3) == ["line 0", "line 1", "line 2"])
+    }
+
+    @Test func speakerLabelsCanBeSwitchedOff() {
+        let raw = "Paul: Hello there.\nAlex: Hi Paul.\nPaul: Great.\nAlex: Yes."
+        let r = clean(raw, CleanerOptions(speakerLabels: false))
+        #expect(spokenText(r) == "Paul: Hello there. Alex: Hi Paul. Paul: Great. Alex: Yes.")
+        #expect(r.removed.isEmpty)
+    }
+
+    @Test func aLabelThatNeedsTwoLinesIsCountedAfterOtherRulesHaveRun() {
+        // The second "Paul:" sits inside a code fence, which is removed first, so the one left in the prose is a one-off.
+        let r = clean("Paul: only here\n\n```\nPaul: in code\n```")
+        #expect(spokenText(r) == "Paul: only here")
+    }
+
+    @Test func aLargeTranscriptCleansQuickly() {
+        let raw = (0..<20_000).map { i in
+            let who = ["Paul O'Malley", "Alex Kim", "Sam"][i % 3]
+            return "[00:\(String(format: "%02d", i % 60))] \(who): This is turn number \(i), said at some length with a comma, and a stop."
+        }.joined(separator: "\n")
+        let r = clean(raw)
+        #expect(r.removed.filter { $0.rule == "speakerLabels" }.count == 3)
+        #expect(spokenText(r).hasPrefix("This is turn number 0"))
+        #expect(!spokenText(r).contains("Alex Kim:"))
+    }
 }

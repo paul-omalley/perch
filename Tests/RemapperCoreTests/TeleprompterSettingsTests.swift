@@ -12,9 +12,18 @@ import Foundation
         #expect(d.voiceModel.isEmpty && d.microphoneID.isEmpty)
         #expect(d.cleaner == CleanerOptions())
         #expect(d.cleaner.frontMatter && d.cleaner.comments && d.cleaner.callouts && d.cleaner.codeAndQueries && d.cleaner.wikiLinks)
-        #expect(d.cleaner.markdown && d.cleaner.directions && d.cleaner.tagsAndTasks && d.cleaner.relatedSections)
+        #expect(d.cleaner.markdown && d.cleaner.directions && d.cleaner.tagsAndTasks && d.cleaner.relatedSections && d.cleaner.speakerLabels)
         #expect(d.cleaner.relatedHeadings == ["Related", "Links", "References"] && d.cleaner.scriptCalloutTitles == ["Script", "Say"])
         #expect(AppConfig.default.teleprompter == d)
+    }
+
+    @Test func aCleanerWrittenBeforeSpeakerLabelsExistedReadsThemAsOn() throws {
+        let old = try JSONDecoder().decode(TeleprompterSettings.self, from: Data(#"{"cleaner":{"frontMatter":false,"relatedSections":false}}"#.utf8))
+        #expect(old.cleaner.speakerLabels && !old.cleaner.frontMatter && !old.cleaner.relatedSections)
+        let off = try JSONDecoder().decode(TeleprompterSettings.self, from: Data(#"{"cleaner":{"speakerLabels":false}}"#.utf8))
+        #expect(!off.cleaner.speakerLabels && off.cleaner.markdown)
+        let odd = try JSONDecoder().decode(TeleprompterSettings.self, from: Data(#"{"cleaner":{"speakerLabels":"no"}}"#.utf8))
+        #expect(odd.cleaner.speakerLabels)
     }
 
     @Test func settingsRoundTrip() throws {

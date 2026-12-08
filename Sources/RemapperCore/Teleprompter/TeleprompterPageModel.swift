@@ -107,6 +107,7 @@ public enum TeleprompterPageText {
         ("directions", "Stage direction", "stage direction", "stage directions"),
         ("tagsAndTasks", "Tag, task or footnote", "tag, task or footnote", "tags, tasks or footnotes"),
         ("relatedSections", "Related section", "related or links section", "related or links sections"),
+        ("speakerLabels", "Speaker label", "speaker name", "speaker names"),
     ]
 
     /// One sentence for the cleaning report: "Removed the front matter, 3 comments and 1 callout." or "Nothing was removed."
