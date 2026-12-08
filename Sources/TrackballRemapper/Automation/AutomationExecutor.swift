@@ -6,7 +6,7 @@ import RemapperCore
 final class AutomationExecutor {
     private let store: SettingsStore
     private let engine: Engine
-    private let flash: (String) -> Void
+    let flash: (String) -> Void
 
     init(store: SettingsStore, engine: Engine, flash: @escaping (String) -> Void) {
         self.store = store; self.engine = engine; self.flash = flash
@@ -58,6 +58,7 @@ final class AutomationExecutor {
             guard ZoomToolsService.shared.isBreakRunning else { return .success(AutomationReply("The break timer is not running")) }
             ZoomToolsService.shared.stopBreak(); return .success(AutomationReply("Break timer ended"))
         case "always-on-top": return alwaysOnTop(verb)
+        case "teleprompter": return teleprompter(verb, inv)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)

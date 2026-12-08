@@ -150,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         automation = executor
         AutomationV2.configure(store: store, executor: executor, engine: engine)      // API v2: router, jobs, events, config revision (docs/cli-api-v2.md)
         AutomationService.shared.execute = { invocation in AutomationV2.bridge?.runLocal(invocation, source: "shortcut") ?? executor.run(invocation) }
+        AutomationService.shared.executeLater = { invocation, done in executor.runInBackground(invocation, completion: done) }
         AutomationService.shared.snapshot = { executor.state() }
         AutomationService.shared.workspaceNames = { [weak self] in self?.store.config.workspaces.map(\.name) ?? [] }
         AutomationService.shared.start()

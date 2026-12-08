@@ -130,6 +130,51 @@ struct ShowDrawIntent: AppIntent {
     }
 }
 
+struct TeleprompterPlayPauseIntent: AppIntent {
+    static let title: LocalizedStringResource = "Play or Pause the Teleprompter"
+    static let description = IntentDescription("Plays the script open in Perch's teleprompter, or pauses it.", categoryName: "Perch")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Action", default: .togglePlay) var choice: TeleprompterPlayChoice
+
+    static var parameterSummary: some ParameterSummary { Summary("\(\.$choice) the teleprompter") }
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let text = try await PerchIntentBridge.run(AutomationInvocation(command: "teleprompter.\(choice.rawValue)")) { _ in }
+        return .result(value: text, dialog: "\(text)")
+    }
+}
+
+struct TeleprompterShowHideIntent: AppIntent {
+    static let title: LocalizedStringResource = "Show or Hide the Teleprompter"
+    static let description = IntentDescription("Shows Perch's teleprompter on the pointer's display with the last script, or hides it.", categoryName: "Perch")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Action", default: .toggle) var choice: TeleprompterShowChoice
+
+    static var parameterSummary: some ParameterSummary { Summary("\(\.$choice) the teleprompter") }
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let text = try await PerchIntentBridge.run(AutomationInvocation(command: "teleprompter.\(choice.rawValue)")) { _ in }
+        return .result(value: text, dialog: "\(text)")
+    }
+}
+
+struct OpenTeleprompterScriptIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open a Teleprompter Script"
+    static let description = IntentDescription("Opens a script from Perch's teleprompter library by its name and shows it.", categoryName: "Perch")
+    static let openAppWhenRun = false
+
+    @Parameter(title: "Script", optionsProvider: TeleprompterScriptOptions()) var script: String
+
+    static var parameterSummary: some ParameterSummary { Summary("Open the teleprompter script \(\.$script)") }
+
+    @MainActor func perform() async throws -> some IntentResult & ReturnsValue<String> & ProvidesDialog {
+        let text = try await PerchIntentBridge.run(AutomationInvocation(command: "teleprompter.open", args: ["name": .string(script)])) { _ in }
+        return .result(value: text, dialog: "\(text)")
+    }
+}
+
 struct StartBreakTimerIntent: AppIntent {
     static let title: LocalizedStringResource = "Start a Break Timer"
     static let description = IntentDescription("Shows a full-screen countdown on the pointer's display. Without minutes it uses the length set in Perch.", categoryName: "Perch")

@@ -24,6 +24,9 @@ final class AutomationService {
 
     /// Run one command (on the main thread) and say what happened.
     var execute: (@MainActor (AutomationInvocation) -> Result<AutomationReply, AutomationError>)?
+    /// Run a command whose work is done in the background (opening a teleprompter script, reading a file) and say what happened when it is done.
+    /// Both closures run on the main thread.
+    var executeLater: (@MainActor (AutomationInvocation, @escaping (Result<AutomationReply, AutomationError>) -> Void) -> Void)?
     /// What Perch is doing now (on the main thread).
     var snapshot: (@MainActor () -> AutomationState)?
     /// The names of the workspaces (on the main thread), for the Shortcuts action that runs one.

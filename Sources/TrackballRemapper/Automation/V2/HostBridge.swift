@@ -58,6 +58,9 @@ final class HostBridge: AutomationHost {
                 out["workspace"] = .object(ws)
                 out["macros"] = ["running": .array(MacroPlayer.shared.running.sorted().map { .string($0) })]
                 out["breakTimer"] = ["on": .bool(ZoomToolsService.shared.isBreakRunning)]
+                // The teleprompter (Mac): showing, running, the mode and the open script's title. Never its text.
+                let t = TeleprompterService.shared
+                out["teleprompter"] = TeleprompterAutomation.stateFeature(showing: t.isShowing, running: t.isRunning, mode: t.mode, script: t.currentScript?.title)
                 // Additive detail for /v2/state (docs/cli-api-v2.md section 9.1): how the tools are set, and whether the first-run window has been seen.
                 let c = self.store.config
                 var mirror: [String: JSONValue] = [:]
@@ -72,7 +75,30 @@ final class HostBridge: AutomationHost {
     }
 
     func run(_ invocation: AutomationInvocation, channel: AutomationChannel, source: String) -> Result<AutomationReply, AutomationError> {
-        onMain { MainActor.assumeIsolated { self.runLocal(invocation, source: source) } } ?? .failure(AutomationError("Perch's main thread did not answer in time.", kind: .busy))
+        if TeleprompterAutomation.runsInBackground(invocation), !Thread.isMainThread { return runAndWait(invocation, source: source) }
+        return onMain { MainActor.assumeIsolated { self.runLocal(invocation, source: source) } } ?? .failure(AutomationError("Perch's main thread did not answer in time.", kind: .busy))
+    }
+
+    /// How long a caller waits for a teleprompter script to open or a file to be read (under the perch tool's own 15 second wait).
+    static let backgroundWait: TimeInterval = 12
+
+    /// `teleprompter.open` and `teleprompter.load --file` from the server: the work starts on the main thread and runs in the background, and this
+    /// (server) thread waits for the answer, so the main thread is never blocked. When the wait runs out the work carries on, and its outcome is
+    /// shown on screen instead.
+    private func runAndWait(_ invocation: AutomationInvocation, source: String) -> Result<AutomationReply, AutomationError> {
+        let waiter = BackgroundReply()
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let (previous, _) = self.swapSource(source)
+                defer { _ = self.swapSource(previous) }
+                let flash = self.executor.flash
+                self.executor.runInBackground(invocation) { result in
+                    if !waiter.deliver(result), case .failure(let e) = result { flash(e.message) }
+                }
+            }
+        }
+        if let result = waiter.wait(seconds: Self.backgroundWait) { return result }
+        return .failure(AutomationError("Perch is still working on it. The script shows in the teleprompter when it is ready.", kind: .busy))
     }
 
     func schema(named name: String) -> Data? {
@@ -174,6 +200,30 @@ final class HostBridge: AutomationHost {
         for kind in now.subtracting(lastConnected).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.connected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
         for kind in lastConnected.subtracting(now).sorted(by: { $0.rawValue < $1.rawValue }) { services.events.publish("device.disconnected", ["device": DeviceRecords.eventDevice(id: kind.rawValue, name: kind.title, family: DevicesHostAdapter.eventFamily(kind))]) }
         lastConnected = now
+    }
+}
+
+/// One answer handed from the main thread to a waiting server thread. `deliver` is false when the waiter has already given up.
+private final class BackgroundReply: @unchecked Sendable {
+    private let lock = NSLock()
+    private let done = DispatchSemaphore(value: 0)
+    private var result: Result<AutomationReply, AutomationError>?
+    private var abandoned = false
+
+    func deliver(_ r: Result<AutomationReply, AutomationError>) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard !abandoned else { return false }
+        result = r
+        done.signal()
+        return true
+    }
+
+    func wait(seconds: TimeInterval) -> Result<AutomationReply, AutomationError>? {
+        if done.wait(timeout: .now() + seconds) == .success { lock.lock(); defer { lock.unlock() }; return result }
+        lock.lock(); defer { lock.unlock() }
+        if let result { return result }       // delivered just as the wait ran out
+        abandoned = true
+        return nil
     }
 }
 

@@ -18,6 +18,14 @@ enum PerchIntentBridge {
             try await confirm("Perch wants to \(title.lowercased()). Allow it?")
         case .allowed: break
         }
+        // Opening a teleprompter script or reading a file is done in the background: wait for what happened rather than "started".
+        if TeleprompterAutomation.runsInBackground(invocation), let later = AutomationService.shared.executeLater {
+            let result: Result<AutomationReply, AutomationError> = await withCheckedContinuation { done in later(invocation) { done.resume(returning: $0) } }
+            switch result {
+            case .success(let reply): return reply.message
+            case .failure(let error): throw PerchIntentError.failed(error.message)
+            }
+        }
         guard let execute = AutomationService.shared.execute else { throw PerchIntentError.failed("Perch is still starting. Try again in a moment.") }
         switch execute(invocation) {
         case .success(let reply): return reply.message
@@ -45,6 +53,14 @@ struct WorkspaceNameOptions: DynamicOptionsProvider {
     @MainActor func results() async throws -> [String] { PerchIntentBridge.workspaceNames() }
 }
 
+/// The teleprompter library's script names, read off the main thread (the library can hold large scripts).
+struct TeleprompterScriptOptions: DynamicOptionsProvider {
+    func results() async throws -> [String] {
+        let library = TeleprompterService.shared.library
+        return await Task.detached(priority: .userInitiated) { library.list().map(\.title) }.value
+    }
+}
+
 struct SettingKeyOptions: DynamicOptionsProvider {
     func results() async throws -> [String] { Automation.settings.map(\.key) }
 }
@@ -67,6 +83,18 @@ enum PerchSwitch: String, AppEnum {
     case on, off, toggle
     static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "State")
     static let caseDisplayRepresentations: [PerchSwitch: DisplayRepresentation] = [.on: "On", .off: "Off", .toggle: "Toggle"]
+}
+
+enum TeleprompterPlayChoice: String, AppEnum {
+    case play, pause, togglePlay = "toggle-play"
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Play or pause")
+    static let caseDisplayRepresentations: [TeleprompterPlayChoice: DisplayRepresentation] = [.play: "Play", .pause: "Pause", .togglePlay: "Play or pause"]
+}
+
+enum TeleprompterShowChoice: String, AppEnum {
+    case show, hide, toggle
+    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "Show or hide")
+    static let caseDisplayRepresentations: [TeleprompterShowChoice: DisplayRepresentation] = [.show: "Show", .hide: "Hide", .toggle: "Show or hide"]
 }
 
 enum PinChoice: String, AppEnum {

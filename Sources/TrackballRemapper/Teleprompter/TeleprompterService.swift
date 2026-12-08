@@ -45,6 +45,7 @@ final class TeleprompterService {
     private var blocks: [ScriptBlock] = []
     private var wordCount = 0
     private var sentenceStops: [Int] = []
+    private var paragraphStops: [Int] = []
     private var sections: [ScriptNavigation.Section] = []
     private var panel: TeleprompterPanel?
     private let driver = ScrollDriver()
@@ -219,6 +220,12 @@ final class TeleprompterService {
         seek(ScriptNavigation.target(from: run.position, stops: sentenceStops, steps: sentences, wordCount: wordCount))
     }
 
+    /// A clicker's step back (negative) or forward: a sentence or a paragraph, as "A clicker press moves" says (`clickerStepsBySentence`).
+    func step(by steps: Int) {
+        guard wordCount > 0 else { return }
+        seek(ScriptNavigation.target(from: run.position, stops: settings.clickerStepsBySentence ? sentenceStops : paragraphStops, steps: steps, wordCount: wordCount))
+    }
+
     /// Back (negative) or forward by sections (headings).
     func jump(sections steps: Int) {
         guard wordCount > 0 else { return }
@@ -264,6 +271,36 @@ final class TeleprompterService {
         let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let s = StoredScript(title: given.isEmpty ? Self.title(for: text, options: settings.cleaner) : given, raw: text)
         open(s, showing: true)
+    }
+
+    /// Automation's `teleprompter.open`: finds a library script by id or name and shows it. The library is read on the importer's queue (never the
+    /// main thread, where the event tap runs); the script is opened and `completion` called on the main thread. The open script is just shown.
+    func openScript(name: String?, id: String?, completion: @escaping (Result<StoredScript, AutomationError>) -> Void) {
+        let library = self.library
+        ScriptImporter.queue.async {
+            let found = TeleprompterAutomation.match(library.list(), name: name, id: id)
+            DispatchQueue.main.async { [weak self] in
+                if let self, case .success(let s) = found {
+                    if self.script?.id == s.id { self.show() } else { self.open(script: s) }
+                }
+                completion(found)
+            }
+        }
+    }
+
+    /// Automation's `teleprompter.load --file`: reads the file with the importer's asynchronous call and opens it as a library script that remembers
+    /// its file (as the page's Import does), with `title` in place of the file's own when one is given. `completion` runs on the main thread.
+    func load(file url: URL, title: String?, completion: @escaping (Result<Void, Error>) -> Void) {
+        let file = url.standardizedFileURL
+        // The time is taken before the read, so a file that changes while it is read is read again the next time it is opened.
+        let modified = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate] as? Date
+        let given = title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        ScriptImporter.importFile(file) { [weak self] result in
+            if let self, case .success(let imported) = result {
+                self.openImported(title: given.isEmpty ? imported.title : given, raw: imported.raw, sourcePath: file.path, sourceModified: modified)
+            }
+            completion(result.map { _ in () })
+        }
     }
 
     // MARK: Opening a script
@@ -437,6 +474,7 @@ final class TeleprompterService {
         spokenWords = ScriptStats.spokenWords(blocks)
         wordCount = spokenWords.count
         sentenceStops = ScriptNavigation.sentenceStarts(blocks)
+        paragraphStops = ScriptNavigation.paragraphStarts(blocks)
         sections = ScriptNavigation.sections(blocks)
         run.seek(to: run.position, wordCount: wordCount)
         voiceTarget = nil
