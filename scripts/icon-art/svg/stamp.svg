@@ -1,22 +1,88 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024"><defs>
-<linearGradient id="ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f26a3f"/><stop offset="1" stop-color="#d94a24"/></linearGradient>
-<filter id="inkRough" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-  <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
-  <feDisplacementMap in="SourceGraphic" in2="g" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
-  <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="2" result="m"/>
-  <feColorMatrix in="m" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.3 0 0 0 -0.36" result="speck"/>
-  <feComposite in="d" in2="speck" operator="arithmetic" k1="0.25" k2="0.8" k3="0" k4="0"/></filter>
-</defs><g filter="url(#inkRough)" opacity="0.97">
-<mask id="inkmask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
-  <rect width="1024" height="1024" fill="#000"/>
-  <g fill="#fff">
-    <polygon points="579.6,633.0 589.9,628.3 599.8,623.7 609.6,619.3 619.1,614.9 628.4,610.7 637.5,606.7 646.4,602.8 655.1,599.0 663.5,595.5 671.8,592.1 679.8,588.9 687.7,586.0 695.3,583.3 702.8,580.9 710.1,578.7 717.1,576.7 724.1,575.1 730.8,573.8 737.3,572.8 743.7,572.1 749.9,571.7 755.9,571.7 761.8,572.1 767.5,572.8 767.5,572.8 766.3,579.6 764.4,586.1 762.0,592.6 758.9,598.9 755.3,605.1 751.2,611.2 746.5,617.1 741.4,622.8 735.7,628.3 729.5,633.7 722.9,638.9 715.9,643.9 708.4,648.6 700.5,653.2 692.2,657.6 683.5,661.7 674.4,665.6 665.0,669.2 655.3,672.6 645.2,675.8 634.9,678.6 624.2,681.2 613.3,683.5 602.2,685.6"/>
-    <circle cx="506.0" cy="648.0" r="124"/>
-    <polygon points="472.9,539.8 457.9,487.2 501.5,526.3"/>
-    <polygon points="500.7,530.8 506.0,472.1 536.1,530.8"/>
-    <polygon points="385.8,627.0 318.1,646.5 384.3,667.5"/>
+<radialGradient id="bBody" cx="36%" cy="26%" r="85%"><stop offset="0" stop-color="#ffa57a"/><stop offset="0.45" stop-color="#f6764b"/><stop offset="1" stop-color="#cf4a22"/></radialGradient>
+<radialGradient id="bBelly" cx="40%" cy="30%" r="85%"><stop offset="0" stop-color="#fffaf0"/><stop offset="0.6" stop-color="#ffe8cc"/><stop offset="1" stop-color="#f6c79c"/></radialGradient>
+<linearGradient id="bWing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0693c"/><stop offset="1" stop-color="#b93d18"/></linearGradient>
+<linearGradient id="bTail1" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#e65a2f"/><stop offset="1" stop-color="#b73a16"/></linearGradient>
+<linearGradient id="bTail2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f3703f"/><stop offset="1" stop-color="#cf4a22"/></linearGradient>
+<linearGradient id="bBeak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="0.5" stop-color="#ffc13a"/><stop offset="1" stop-color="#e8921a"/></linearGradient>
+<clipPath id="bBodyClip"><circle r="100"/></clipPath>
+<filter id="bBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+<filter id="bBlur2" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
+<filter id="bWhite" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1 0"/></filter>
+
+<filter id="inkLift" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="g"/>
+  <feDisplacementMap in="SourceGraphic" in2="g" scale="1.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="pad" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="dilate" radius="2"/><feGaussianBlur stdDeviation="1"/></filter></defs><g filter="url(#inkLift)"><g transform="translate(500,600) rotate(-6) scale(1.22)" opacity="0.92"><g filter="url(#pad)"><g filter="url(#bWhite)">
+<g id="birdBack">
+  <path d="M60,34 C122,46 182,64 236,98 C196,108 130,90 82,66 Z" fill="url(#bTail1)"/>
+  <path d="M62,-10 C124,-30 196,-38 252,-24 C248,10 184,24 108,24 Z" fill="url(#bTail2)"/>
+  <path d="M66,12 C132,8 204,18 258,40 C234,66 164,64 96,50 Z" fill="url(#bTail1)"/>
+  <path d="M74,-2 C140,-12 200,-14 244,-8" fill="none" stroke="#8f2c0e" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M86,30 C146,28 204,34 246,42" fill="none" stroke="#8f2c0e" stroke-opacity="0.3" stroke-width="2.5" stroke-linecap="round"/>
+  <g stroke="#e89a1c" stroke-width="7.5" stroke-linecap="round" fill="none">
+    <path d="M-26,92 L-28,140"/><path d="M30,96 L28,142"/>
+    <path d="M-28,140 L-52,148" stroke-width="5.5"/><path d="M-28,140 L-34,152" stroke-width="5.5"/><path d="M-28,140 L-12,150" stroke-width="5.5"/>
+    <path d="M28,142 L4,150" stroke-width="5.5"/><path d="M28,142 L22,154" stroke-width="5.5"/><path d="M28,142 L44,152" stroke-width="5.5"/>
   </g>
-  <g fill="none" stroke="#7a7a7a"><ellipse cx="546.6" cy="666.0" rx="81.2" ry="48.1" transform="rotate(-26 546.6 666.0)" stroke-width="6.8"/></g>
-  <circle cx="435.4" cy="610.4" r="22.5" fill="#000"/>
-</mask>
-<g mask="url(#inkmask)"><rect width="1024" height="1024" fill="url(#ink)"/></g></g></svg>
+</g>
+<g id="birdFront">
+  <circle r="100" fill="url(#bBody)"/>
+  <g clip-path="url(#bBodyClip)">
+    <ellipse cx="-34" cy="46" rx="76" ry="62" fill="url(#bBelly)"/>
+    <ellipse cx="38" cy="78" rx="110" ry="60" fill="#7a2208" opacity="0.22" filter="url(#bBlur)"/>
+    <ellipse cx="-30" cy="-72" rx="46" ry="16" fill="#fff" opacity="0.28" filter="url(#bBlur)" transform="rotate(-18 -30 -72)"/>
+    <ellipse cx="-62" cy="-2" rx="24" ry="14" fill="#ff5a5a" opacity="0.30" filter="url(#bBlur)"/>
+  </g>
+  <path d="M-34,-24 C14,-54 86,-36 104,18 C112,60 62,88 8,72 C-34,58 -56,10 -34,-24 Z" fill="url(#bWing)"/>
+  <path d="M-34,-24 C14,-54 86,-36 104,18" fill="none" stroke="#ffb08a" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+  <path d="M-8,4 C26,-8 62,0 84,26" fill="none" stroke="#7a2208" stroke-opacity="0.38" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M-12,28 C20,16 54,24 76,48" fill="none" stroke="#7a2208" stroke-opacity="0.38" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M-8,50 C18,42 42,48 58,64" fill="none" stroke="#7a2208" stroke-opacity="0.34" stroke-width="3" stroke-linecap="round"/>
+  <path d="M-30,-95 C-40,-128 -20,-152 6,-158 C2,-132 -2,-112 -4,-97 Z" fill="#d94f26"/>
+  <path d="M-8,-99 C-6,-134 18,-152 46,-150 C34,-128 26,-110 20,-96 Z" fill="#c9431c"/>
+  <path d="M-22,-100 C-26,-124 -14,-140 -2,-146" fill="none" stroke="#ff9d78" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M-92,-16 L-152,8 L-94,22 Z" fill="url(#bBeak)"/>
+  <path d="M-94,6 L-148,8" stroke="#a85f06" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M-96,-12 L-140,4" stroke="#fff6c8" stroke-opacity="0.8" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="-54" cy="-28" r="17" fill="#fff6ea" opacity="0.9"/>
+  <circle cx="-54" cy="-28" r="14" fill="#1c2430"/>
+  <circle cx="-60" cy="-35" r="5.6" fill="#fff"/><circle cx="-48" cy="-22" r="2.6" fill="#fff" opacity="0.85"/>
+</g>
+</g></g></g><g transform="translate(500,600) rotate(-6) scale(1.22)" opacity="0.96">
+<g id="birdBack">
+  <path d="M60,34 C122,46 182,64 236,98 C196,108 130,90 82,66 Z" fill="url(#bTail1)"/>
+  <path d="M62,-10 C124,-30 196,-38 252,-24 C248,10 184,24 108,24 Z" fill="url(#bTail2)"/>
+  <path d="M66,12 C132,8 204,18 258,40 C234,66 164,64 96,50 Z" fill="url(#bTail1)"/>
+  <path d="M74,-2 C140,-12 200,-14 244,-8" fill="none" stroke="#8f2c0e" stroke-opacity="0.35" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M86,30 C146,28 204,34 246,42" fill="none" stroke="#8f2c0e" stroke-opacity="0.3" stroke-width="2.5" stroke-linecap="round"/>
+  <g stroke="#e89a1c" stroke-width="7.5" stroke-linecap="round" fill="none">
+    <path d="M-26,92 L-28,140"/><path d="M30,96 L28,142"/>
+    <path d="M-28,140 L-52,148" stroke-width="5.5"/><path d="M-28,140 L-34,152" stroke-width="5.5"/><path d="M-28,140 L-12,150" stroke-width="5.5"/>
+    <path d="M28,142 L4,150" stroke-width="5.5"/><path d="M28,142 L22,154" stroke-width="5.5"/><path d="M28,142 L44,152" stroke-width="5.5"/>
+  </g>
+</g>
+<g id="birdFront">
+  <circle r="100" fill="url(#bBody)"/>
+  <g clip-path="url(#bBodyClip)">
+    <ellipse cx="-34" cy="46" rx="76" ry="62" fill="url(#bBelly)"/>
+    <ellipse cx="38" cy="78" rx="110" ry="60" fill="#7a2208" opacity="0.22" filter="url(#bBlur)"/>
+    <ellipse cx="-30" cy="-72" rx="46" ry="16" fill="#fff" opacity="0.28" filter="url(#bBlur)" transform="rotate(-18 -30 -72)"/>
+    <ellipse cx="-62" cy="-2" rx="24" ry="14" fill="#ff5a5a" opacity="0.30" filter="url(#bBlur)"/>
+  </g>
+  <path d="M-34,-24 C14,-54 86,-36 104,18 C112,60 62,88 8,72 C-34,58 -56,10 -34,-24 Z" fill="url(#bWing)"/>
+  <path d="M-34,-24 C14,-54 86,-36 104,18" fill="none" stroke="#ffb08a" stroke-opacity="0.55" stroke-width="3" stroke-linecap="round"/>
+  <path d="M-8,4 C26,-8 62,0 84,26" fill="none" stroke="#7a2208" stroke-opacity="0.38" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M-12,28 C20,16 54,24 76,48" fill="none" stroke="#7a2208" stroke-opacity="0.38" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M-8,50 C18,42 42,48 58,64" fill="none" stroke="#7a2208" stroke-opacity="0.34" stroke-width="3" stroke-linecap="round"/>
+  <path d="M-30,-95 C-40,-128 -20,-152 6,-158 C2,-132 -2,-112 -4,-97 Z" fill="#d94f26"/>
+  <path d="M-8,-99 C-6,-134 18,-152 46,-150 C34,-128 26,-110 20,-96 Z" fill="#c9431c"/>
+  <path d="M-22,-100 C-26,-124 -14,-140 -2,-146" fill="none" stroke="#ff9d78" stroke-opacity="0.5" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M-92,-16 L-152,8 L-94,22 Z" fill="url(#bBeak)"/>
+  <path d="M-94,6 L-148,8" stroke="#a85f06" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M-96,-12 L-140,4" stroke="#fff6c8" stroke-opacity="0.8" stroke-width="2.4" stroke-linecap="round"/>
+  <circle cx="-54" cy="-28" r="17" fill="#fff6ea" opacity="0.9"/>
+  <circle cx="-54" cy="-28" r="14" fill="#1c2430"/>
+  <circle cx="-60" cy="-35" r="5.6" fill="#fff"/><circle cx="-48" cy="-22" r="2.6" fill="#fff" opacity="0.85"/>
+</g>
+</g></g></svg>

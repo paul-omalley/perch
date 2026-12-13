@@ -211,9 +211,7 @@ def main():
     # the colour bird is not a template: it keeps its own colours
     cb = bird(512, 480, 190, colour=True); cb = cb.crop(cb.getbbox())
     side = max(cb.size); sq = Image.new("RGBA", (side, side), (0, 0, 0, 0)); sq.paste(cb, ((side - cb.width) // 2, (side - cb.height) // 2))
-    sq.resize((px, px), Image.LANCZOS).save(f"{bar}/menubar-bird-colour.png")
-    template(bar_bag(False), px).save(f"{bar}/menubar-bag.png")
-    template(bar_bag(True), px).save(f"{bar}/menubar-bag-beans.png")
+    # menubar-bag.png, menubar-bag-beans.png and menubar-bird-colour.png come from scripts/icon-art/make_menubar.py (VectorCraft renders them)
     print("wrote", assets, "and", bar)
 
 

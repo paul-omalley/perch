@@ -199,48 +199,17 @@ def plastic_svg():
 
 
 # ---------------------------------------------------------------------------------------------------- stamp
-def bird_group(cx, cy, r):
-    f = r / 165
-
-    def P(x, y): return (cx + (x - 512) * f, cy + (y - 400) * f)
-    def pts(lst): return " ".join("%.1f,%.1f" % P(*p) for p in lst)
-
-    def bez(p0, p1, p2, p3, n=24):
-        out = []
-        for i in range(n + 1):
-            t = i / n
-            out.append(((1-t)**3*p0[0]+3*(1-t)**2*t*p1[0]+3*(1-t)*t*t*p2[0]+t**3*p3[0], (1-t)**3*p0[1]+3*(1-t)**2*t*p1[1]+3*(1-t)*t*t*p2[1]+t**3*p3[1]))
-        return out
-    tail = bez((610, 380), (720, 330), (800, 290), (860, 300)) + bez((860, 300), (850, 372), (760, 430), (640, 450))
-    ex, ey = P(566, 424)
-    x0, y0 = P(418, 350)
-    return f'''
-<mask id="inkmask" maskUnits="userSpaceOnUse" x="0" y="0" width="{W}" height="{W}">
-  <rect width="{W}" height="{W}" fill="#000"/>
-  <g fill="#fff">
-    <polygon points="{pts(tail)}"/>
-    <circle cx="{P(512,400)[0]:.1f}" cy="{P(512,400)[1]:.1f}" r="{r}"/>
-    <polygon points="{pts([(468,256),(448,186),(506,238)])}"/>
-    <polygon points="{pts([(505,244),(512,166),(552,244)])}"/>
-    <polygon points="{pts([(352,372),(262,398),(350,426)])}"/>
-  </g>
-  <g fill="none" stroke="#7a7a7a"><ellipse cx="{ex:.1f}" cy="{ey:.1f}" rx="{108*f:.1f}" ry="{64*f:.1f}" transform="rotate(-26 {ex:.1f} {ey:.1f})" stroke-width="{max(9*f,5):.1f}"/></g>
-  <circle cx="{x0:.1f}" cy="{y0:.1f}" r="{30*f:.1f}" fill="#000"/>
-</mask>
-<g mask="url(#inkmask)"><rect width="{W}" height="{W}" fill="url(#ink)"/></g>'''
-
-
 def stamp_svg():
-    defs = '''
-<linearGradient id="ink" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f26a3f"/><stop offset="1" stop-color="#d94a24"/></linearGradient>
-<filter id="inkRough" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
-  <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="9" result="g"/>
-  <feDisplacementMap in="SourceGraphic" in2="g" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
-  <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="3" seed="2" result="m"/>
-  <feColorMatrix in="m" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  1.3 0 0 0 -0.36" result="speck"/>
-  <feComposite in="d" in2="speck" operator="arithmetic" k1="0.25" k2="0.8" k3="0" k4="0"/></filter>
-'''
-    body = f'<g filter="url(#inkRough)" opacity="0.97">{bird_group(506, 648, 124)}</g>'
+    """The bird printed on the film: a white backing coat first (as screen printing on clear plastic does) so the colours stay vivid over the beans, then the colour."""
+    from bird import bird_defs, bird_shapes
+    defs = bird_defs() + '''
+<filter id="inkLift" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency="0.7" numOctaves="2" seed="5" result="g"/>
+  <feDisplacementMap in="SourceGraphic" in2="g" scale="1.4" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="pad" x="-10%" y="-10%" width="120%" height="120%"><feMorphology operator="dilate" radius="2"/><feGaussianBlur stdDeviation="1"/></filter>'''
+    t = "translate(500,600) rotate(-6) scale(1.22)"
+    body = (f'<g filter="url(#inkLift)"><g transform="{t}" opacity="0.92"><g filter="url(#pad)"><g filter="url(#bWhite)">{bird_shapes()}</g></g></g>'
+            f'<g transform="{t}" opacity="0.96">{bird_shapes()}</g></g>')
     return svg(body, defs)
 
 
