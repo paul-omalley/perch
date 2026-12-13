@@ -1,16 +1,16 @@
 {
   "fill": {
-    "automatic-gradient": "extended-srgb:0.07000,0.32000,0.38000,1.00000"
+    "automatic-gradient": "extended-srgb:0.97000,0.96000,0.94000,1.00000"
   },
   "groups": [
     {
       "layers": [
         {
           "glass": false,
-          "image-name": "bird.png",
-          "name": "bird",
+          "image-name": "stamp.png",
+          "name": "stamp",
           "position": {
-            "scale": 1,
+            "scale": 1.12,
             "translation-in-points": [
               0,
               0
@@ -19,10 +19,10 @@
         },
         {
           "glass": true,
-          "image-name": "mouse.png",
-          "name": "mouse",
+          "image-name": "bag.png",
+          "name": "bag",
           "position": {
-            "scale": 1,
+            "scale": 1.12,
             "translation-in-points": [
               0,
               0
@@ -49,7 +49,7 @@
     {
       "appearance": "dark",
       "value": {
-        "automatic-gradient": "extended-srgb:0.03000,0.16000,0.22000,1.00000"
+        "automatic-gradient": "extended-srgb:0.88000,0.88000,0.87000,1.00000"
       }
     }
   ]

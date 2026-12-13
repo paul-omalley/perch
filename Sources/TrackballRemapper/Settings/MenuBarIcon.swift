@@ -5,7 +5,7 @@ import SwiftUI
 /// The picture Perch shows in the menu bar. A preference of this Mac, kept in the app's defaults. The monochrome ones are
 /// "template" images, so macOS tints them to suit a light or dark menu bar; the colour bird keeps its own colours.
 enum MenuBarIcon: String, CaseIterable, Identifiable {
-    case bird, birdOnMouse, birdColour, mouse, trackball, keyboard
+    case bird, birdOnMouse, birdColour, bag, mouse, trackball, keyboard
     var id: String { rawValue }
 
     var title: String {
@@ -13,6 +13,7 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
         case .bird: return "Bird"
         case .birdOnMouse: return "Bird on mouse"
         case .birdColour: return "Colour bird"
+        case .bag: return "Zip bag"
         case .mouse: return "Mouse"
         case .trackball: return "Trackball"
         case .keyboard: return "Keyboard"
@@ -35,6 +36,7 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
         case .bird: return "menubar-bird"
         case .birdOnMouse: return "menubar-bird-on-mouse"
         case .birdColour: return "menubar-bird-colour"
+        case .bag: return "menubar-bag"
         default: return nil
         }
     }
@@ -51,8 +53,11 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
     var isTemplate: Bool { self != .birdColour }
 
     /// The picture at 18 points (it is drawn at four times that, so it stays sharp on any display).
-    func image() -> NSImage {
-        if let name = fileName, let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) {
+    func image() -> NSImage { image(named: fileName) }
+
+    /// The named picture from the app, at 18 points (or this choice's symbol when the file is missing).
+    private func image(named name: String?) -> NSImage {
+        if let name, let url = Bundle.main.url(forResource: name, withExtension: "png"), let image = NSImage(contentsOf: url) {
             image.size = NSSize(width: 18, height: 18)
             image.isTemplate = isTemplate
             return image
@@ -66,7 +71,7 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
 
 /// How the menu bar picture shows that Keep Awake is on. A preference of this Mac.
 enum AwakeIconStyle: String, CaseIterable, Identifiable {
-    case birdOnCup, cupBadge, filled, none
+    case birdOnCup, cupBadge, filled, beans, none
     var id: String { rawValue }
 
     var title: String {
@@ -74,8 +79,14 @@ enum AwakeIconStyle: String, CaseIterable, Identifiable {
         case .birdOnCup: return "Bird on a cup"
         case .cupBadge: return "Cup badge"
         case .filled: return "Solid"
+        case .beans: return "Coffee beans"
         case .none: return "No change"
         }
+    }
+
+    /// The styles offered for a menu bar picture. The zip bag fills with beans or stays as it is; every other picture takes any style.
+    static func offered(for icon: MenuBarIcon) -> [AwakeIconStyle] {
+        icon == .bag ? [.beans, .none] : allCases
     }
 
     private static let key = "menuBarAwakeStyle"
@@ -95,6 +106,8 @@ extension MenuBarIcon {
     /// The picture with Keep Awake's mark when it is on (or the plain picture when it is off or the style is "No change").
     func image(awake: Bool, style: AwakeIconStyle = AwakeIconStyle.saved) -> NSImage {
         guard awake, style != .none else { return image() }
+        // The zip bag has its own full picture: the same bag filled with coffee beans, whichever style is saved (only "No change" keeps it empty).
+        if self == .bag { return image(named: "menubar-bag-beans") }
         let base = image()
         let template = isTemplate
         let size = NSSize(width: 18, height: 18)
@@ -120,6 +133,12 @@ extension MenuBarIcon {
                 } else {
                     base.draw(in: rect.insetBy(dx: 2.6, dy: 2.6), from: .zero, operation: .sourceOver, fraction: 1)
                 }
+            case .beans:
+                base.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
+                NSGraphicsContext.current?.compositingOperation = .clear
+                NSBezierPath(ovalIn: NSRect(x: 7.5, y: -1.5, width: 12, height: 12)).fill()
+                NSGraphicsContext.current?.compositingOperation = .sourceOver
+                Self.drawBean(in: NSRect(x: 8.9, y: 0.6, width: 8.2, height: 6.2), ink: ink)
             case .none:
                 break
             }
@@ -127,6 +146,24 @@ extension MenuBarIcon {
         }
         out.isTemplate = template
         return out
+    }
+
+    /// A single coffee bean (an oval with a curved seam cut through it) fitted into `rect`, tilted a little.
+    private static func drawBean(in rect: NSRect, ink: NSColor) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        let transform = NSAffineTransform()
+        transform.translateX(by: rect.midX, yBy: rect.midY); transform.rotate(byDegrees: 24); transform.translateX(by: -rect.midX, yBy: -rect.midY)
+        transform.concat()
+        ink.setFill()
+        NSBezierPath(ovalIn: rect).fill()
+        NSGraphicsContext.current?.compositingOperation = .clear
+        let seam = NSBezierPath()
+        seam.lineWidth = max(rect.height * 0.14, 0.8); seam.lineCapStyle = .round
+        seam.move(to: NSPoint(x: rect.minX + rect.width * 0.12, y: rect.midY - rect.height * 0.06))
+        seam.curve(to: NSPoint(x: rect.maxX - rect.width * 0.12, y: rect.midY + rect.height * 0.06),
+                   controlPoint1: NSPoint(x: rect.midX - rect.width * 0.1, y: rect.maxY - rect.height * 0.1), controlPoint2: NSPoint(x: rect.midX + rect.width * 0.1, y: rect.minY + rect.height * 0.1))
+        seam.stroke()
     }
 
     /// A small coffee cup (body, rim and handle) fitted into `rect`.
@@ -178,7 +215,7 @@ struct MenuBarIconPicker: View {
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text("When Keep Awake is on").font(interfaceFont.materialFont(.labelLarge)).foregroundStyle(.material(.onSurfaceVariant)).accessibilityHidden(true)
-                MaterialChoiceCards(label: "When Keep Awake is on", ids: AwakeIconStyle.allCases, name: { "Keep Awake icon: \($0.title)" }, selection: $awake,
+                MaterialChoiceCards(label: "When Keep Awake is on", ids: AwakeIconStyle.offered(for: icon), name: { "Keep Awake icon: \($0.title)" }, selection: awakeChoice,
                                     arrangement: .grid(minimum: 100, maximum: 120), corner: 10) { style, isSelected in
                     VStack(spacing: 6) {
                         HStack(spacing: 4) {
@@ -196,6 +233,11 @@ struct MenuBarIconPicker: View {
                 }
             }
         }
+    }
+
+    /// The Keep Awake choice as shown: the zip bag only has "Coffee beans" and "No change", so any other saved style reads as beans there.
+    private var awakeChoice: Binding<AwakeIconStyle> {
+        Binding(get: { icon == .bag && awake != .none ? .beans : awake }, set: { awake = $0 })
     }
 
     /// The well a picture sits in: a tier above the item, with a primary edge when it is the one chosen.
