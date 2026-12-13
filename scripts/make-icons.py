@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws Perch's artwork with Pillow (pip install pillow):
 
-  Resources/AppIcon.icon/Assets/bag.png, stamp.png    the two layers of the app icon: a zip bag with the bird stamped on it (Icon Composer format)
+  (the app icon layers are made by scripts/icon-art/make_art.py and rendered with VectorCraft)
   Resources/MenuBar/menubar-*.png                      menu bar icons: monochrome "template" silhouettes and a colour bird
 
 Everything is drawn from shapes at twice the size and scaled down, so the edges are smooth. Run from the project folder:
@@ -199,8 +199,7 @@ def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     assets = f"{root}/Resources/AppIcon.icon/Assets"; bar = f"{root}/Resources/MenuBar"
     os.makedirs(assets, exist_ok=True); os.makedirs(bar, exist_ok=True)
-    bag_layer().resize((1024, 1024), Image.LANCZOS).save(f"{assets}/bag.png")
-    stamp_layer().resize((1024, 1024), Image.LANCZOS).save(f"{assets}/stamp.png")
+    # the app icon layers come from scripts/icon-art (VectorCraft renders them), not from here
 
     px = 72   # drawn for an 18-point icon at up to 4x
     # the bird alone, and the bird on a mouse (a gap is cut round the bird so the two stay readable at 18 points)

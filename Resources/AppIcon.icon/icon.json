@@ -7,10 +7,10 @@
       "layers": [
         {
           "glass": false,
-          "image-name": "stamp.png",
-          "name": "stamp",
+          "image-name": "gloss.png",
+          "name": "gloss",
           "position": {
-            "scale": 1.12,
+            "scale": 1.18,
             "translation-in-points": [
               0,
               0
@@ -18,11 +18,35 @@
           }
         },
         {
-          "glass": true,
-          "image-name": "bag.png",
-          "name": "bag",
+          "glass": false,
+          "image-name": "stamp.png",
+          "name": "stamp",
           "position": {
-            "scale": 1.12,
+            "scale": 1.18,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "glass": false,
+          "image-name": "plastic.png",
+          "name": "plastic",
+          "position": {
+            "scale": 1.18,
+            "translation-in-points": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "glass": false,
+          "image-name": "beans.png",
+          "name": "beans",
+          "position": {
+            "scale": 1.18,
             "translation-in-points": [
               0,
               0
@@ -35,8 +59,8 @@
         "opacity": 0.5
       },
       "translucency": {
-        "enabled": true,
-        "value": 0.4
+        "enabled": false,
+        "value": 0
       }
     }
   ],
