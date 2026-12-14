@@ -5,7 +5,7 @@ import SwiftUI
 /// The picture Perch shows in the menu bar. A preference of this Mac, kept in the app's defaults. The monochrome ones are
 /// "template" images, so macOS tints them to suit a light or dark menu bar; the colour bird keeps its own colours.
 enum MenuBarIcon: String, CaseIterable, Identifiable {
-    case bird, birdOnMouse, birdColour, bag, mouse, trackball, keyboard
+    case bird, birdOnMouse, birdColour, bag, bagColour, mouse, trackball, keyboard
     var id: String { rawValue }
 
     var title: String {
@@ -14,6 +14,7 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
         case .birdOnMouse: return "Bird on mouse"
         case .birdColour: return "Colour bird"
         case .bag: return "Zip bag"
+        case .bagColour: return "Zip bag (colour)"
         case .mouse: return "Mouse"
         case .trackball: return "Trackball"
         case .keyboard: return "Keyboard"
@@ -37,6 +38,7 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
         case .birdOnMouse: return "menubar-bird-on-mouse"
         case .birdColour: return "menubar-bird-colour"
         case .bag: return "menubar-bag"
+        case .bagColour: return "menubar-bag-colour"
         default: return nil
         }
     }
@@ -50,7 +52,10 @@ enum MenuBarIcon: String, CaseIterable, Identifiable {
         }
     }
 
-    var isTemplate: Bool { self != .birdColour }
+    /// Both zip bags (mono and colour) have their own picture for Keep Awake: the same bag filled with coffee beans.
+    var isBag: Bool { self == .bag || self == .bagColour }
+
+    var isTemplate: Bool { self != .birdColour && self != .bagColour }
 
     /// The picture at 18 points (it is drawn at four times that, so it stays sharp on any display).
     func image() -> NSImage { image(named: fileName) }
@@ -86,7 +91,7 @@ enum AwakeIconStyle: String, CaseIterable, Identifiable {
 
     /// The styles offered for a menu bar picture. The zip bag fills with beans or stays as it is; every other picture takes any style.
     static func offered(for icon: MenuBarIcon) -> [AwakeIconStyle] {
-        icon == .bag ? [.beans, .none] : allCases
+        icon.isBag ? [.beans, .none] : allCases
     }
 
     private static let key = "menuBarAwakeStyle"
@@ -107,7 +112,7 @@ extension MenuBarIcon {
     func image(awake: Bool, style: AwakeIconStyle = AwakeIconStyle.saved) -> NSImage {
         guard awake, style != .none else { return image() }
         // The zip bag has its own full picture: the same bag filled with coffee beans, whichever style is saved (only "No change" keeps it empty).
-        if self == .bag { return image(named: "menubar-bag-beans") }
+        if isBag { return image(named: self == .bagColour ? "menubar-bag-beans-colour" : "menubar-bag-beans") }
         let base = image()
         let template = isTemplate
         let size = NSSize(width: 18, height: 18)
@@ -237,7 +242,7 @@ struct MenuBarIconPicker: View {
 
     /// The Keep Awake choice as shown: the zip bag only has "Coffee beans" and "No change", so any other saved style reads as beans there.
     private var awakeChoice: Binding<AwakeIconStyle> {
-        Binding(get: { icon == .bag && awake != .none ? .beans : awake }, set: { awake = $0 })
+        Binding(get: { icon.isBag && awake != .none ? .beans : awake }, set: { awake = $0 })
     }
 
     /// The well a picture sits in: a tier above the item, with a primary edge when it is the one chosen.

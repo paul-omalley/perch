@@ -6123,6 +6123,9 @@ public enum SettingsTableData {
     "value": "bag"
    },
    {
+    "value": "bagColour"
+   },
+   {
     "value": "mouse"
    },
    {
