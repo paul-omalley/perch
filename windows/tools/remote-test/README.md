@@ -24,6 +24,8 @@ For testing new builds on a real Windows PC on the same network, driven from the
 
 ## Using it from the Mac
 
+The Mac's key `~/.ssh/perch_test_pc` has a passphrase (Datadog IT requires one) stored in the macOS Keychain, and `ptest.sh` loads it into the system ssh-agent on each run. If the Keychain entry is ever lost, make a new key and re-run `setup-ssh.ps1` on the PC with the new public key.
+
 ```bash
 export PTEST_HOST=you@192.168.1.50
 windows/tools/remote-test/ptest.sh ping
