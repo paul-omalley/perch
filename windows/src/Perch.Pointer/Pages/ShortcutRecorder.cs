@@ -26,11 +26,19 @@ internal sealed class ShortcutRecorder : StackPanel
         box.Click += (_, _) => Begin();
         box.PreviewKeyDown += OnKey;
         box.LostKeyboardFocus += (_, _) => { if (recording) End(); };
+        var hyper = Ui.ButtonFor("Hyper", () =>
+        {
+            var isHyper = Perch.Pointer.Core.HyperKey.ShortcutModifiers.IsHyper(modifiers);
+            modifiers = isHyper ? Array.Empty<string>() : Perch.Pointer.Core.HyperKey.ShortcutModifiers.Hyper.ToList();
+            End();
+            if (code != null) changed(code, modifiers);
+        });
+        hyper.Margin = new Thickness(8, 0, 0, 0);
         var clear = Ui.ButtonFor("Clear", () => { code = null; modifiers = Array.Empty<string>(); End(); changed(null, modifiers); });
         clear.Margin = new Thickness(8, 0, 0, 0);
         Orientation = Orientation.Vertical;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(box); row.Children.Add(clear);
+        row.Children.Add(box); row.Children.Add(hyper); row.Children.Add(clear);
         Children.Add(row); Children.Add(note);
         End();
     }

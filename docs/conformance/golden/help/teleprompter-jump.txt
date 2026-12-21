@@ -6,8 +6,6 @@ Usage:
 Moves the open script by whole sentences or by sections (headings). Give one of
 them; a negative number goes back.
 
-[Mac only]
-
 Options:
       --sentences <n>  Sentences to move (negative goes back)
       --sections <n>   Sections to move (negative goes back)

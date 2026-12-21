@@ -82,7 +82,7 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
         var stored = DeviceSettingsStore.For(Host.Config, kind) ?? new DeviceSettingsDto();
 
         if (st.Asleep) body.Add(Ui.Notice("It did not answer the last time Perch looked, so it is probably asleep. Move it to wake it, then press Refresh. What is shown may be out of date.", StatusTone.Warning));
-        if (Models.UsesStandardButtons(kind) && st.HasOnboardProfiles && st.RunsOnboard == true)
+        if (st.HasOnboardProfiles && st.RunsOnboard == true)
             body.Add(Ui.Notice("This mouse is running the profile stored in it. Changing a setting below switches it to host mode (Perch in charge) for as long as Perch runs; Perch puts it back on its own profile when it quits.", StatusTone.Info));
 
         body.Add(Ui.Section("Device", null, DeviceRows(st)));
@@ -93,6 +93,8 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
         if (st.HasHaptics)
             body.Add(Ui.Section($"{st.Name} haptic patterns", "Press a pattern to feel it on the device. The shapes are a sketch of each one, not a measurement. Bind any of them to a button with the Haptic pulse action (Controls page).",
                 PageParts.PatternGrid(id => Svc.PlayHaptic(id))));
+        if (st.HasForceButton && st.ForceButtonCapabilities is { } fcaps)
+            body.Add(Ui.Section("Haptic Sense panel", "How firmly the thumb panel must be pressed to click.", PanelPressRows(st, stored, fcaps)));
         if (st.HasReportRate) body.Add(Ui.Section("Report rate", null, ReportRateRows(st, stored)));
         if (st.HasAnalogButtons) body.Add(Ui.Section($"{st.Name} triggers", "The left and right buttons use hall-effect sensors, so their feel is adjustable. These apply while Perch is in charge of the mouse.", TriggerRows(st, stored)));
         if (st.HasOnboardProfiles) body.Add(OnboardSection(st, stored));
@@ -119,8 +121,10 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
             Ui.Row("Battery", null, PageParts.Value(PageParts.Percent(st.BatteryPercent, st.Charging))),
             Ui.Row("Firmware", "As the device reports it.", PageParts.Value(st.Firmware ?? "Not reported")),
             Ui.Row("Wheel", "As the device reports it. Perch only reads this; it changes the wheel only if you choose to above.", PageParts.Value(SettingsText.WheelLine(st))),
-            Ui.Row("Read it again", "Look at the device now.", Ui.ButtonFor("Refresh", Look, SymbolRegular.ArrowClockwise24)),
         };
+        if (st.EasySwitch is { } es)
+            rows.Add(Ui.Row("Easy-Switch", "Read only: Perch never switches host channels.", PageParts.Value(es.Summary)).Anchor("device.easy-switch"));
+        rows.Add(Ui.Row("Read it again", "Look at the device now.", Ui.ButtonFor("Refresh", Look, SymbolRegular.ArrowClockwise24)));
         return rows.ToArray();
     }
 
@@ -162,6 +166,12 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
                     Edit(d => d.WheelModeValue = m, true);
                     if (smartSection != null) smartSection.Visibility = m == WheelStyle.Ratchet ? Visibility.Visible : Visibility.Collapsed;
                 }));
+            if (st.SmartShiftCapabilities is { TunableTorque: true } scaps)
+            {
+                var torque = Clamp(stored.ScrollForce ?? st.SmartShiftTorque ?? scaps.DefaultTorque, 1, 100);
+                scroll.Add(Ui.SliderRow("Scroll force", "How firm each ratchet notch feels on the wheel.",
+                    1, 100, torque, v => Edit(d => d.ScrollForce = (int)Math.Round(v), false), v => $"{(int)v}%", 1).Anchor("device.scroll-force"));
+            }
             sensitivityRow = Ui.SliderRow("SmartShift sensitivity", "Lower switches to free spin on a gentler flick.", 1, 50, Math.Max(1, threshold),
                 v => Edit(d => d.SmartShiftThreshold = (int)Math.Round(v), false), v => $"{(int)v}", 1);
             sensitivityRow.Visibility = smartOn ? Visibility.Visible : Visibility.Collapsed;
@@ -186,12 +196,40 @@ internal sealed class LogitechSettingsPage : LogitechPageBase
 
     private UIElement[] HapticRows(LogitechStatus st, DeviceSettingsDto stored)
     {
-        var level = stored.HapticLevel ?? st.HapticLevel ?? 60;
-        return new UIElement[]
+        var level = stored.HapticLevel ?? st.HapticLevel ?? st.HapticCapabilities?.DefaultLevel ?? 60;
+        var rows = new List<UIElement>
         {
             Ui.ToggleRow("Haptic feedback", null, stored.HapticsEnabled ?? st.HapticsEnabled ?? true, on => Edit(d => d.HapticsEnabled = on, true)),
-            Ui.SliderRow("Haptic strength", null, 0, 100, Clamp(level, 0, 100), v => Edit(d => d.HapticLevel = (int)Math.Round(v), false), v => $"{(int)v}%", 5),
         };
+        var named = HapticLevels.Named(kind, st.HapticCapabilities?.LevelsFormat);
+        if (named != null)
+        {
+            var idx = Math.Max(0, named.ToList().FindIndex(l => l.Value == HapticLevels.Snap(level, named)));
+            rows.Add(Ui.ComboRow("Haptic strength", null, named, idx, l => HapticLevels.Title(l.Value, named), l => Edit(d => d.HapticLevel = l.Value, true)));
+        }
+        else
+        {
+            rows.Add(Ui.SliderRow("Haptic strength", null, 0, 100, Clamp(level, 0, 100), v => Edit(d => d.HapticLevel = (int)Math.Round(v), false), v => $"{(int)v}%", 5));
+        }
+        if (st.HapticCapabilities?.PowerSaveSupported == true)
+        {
+            rows.Add(Ui.ToggleRow("Battery saving for haptics", "Lets the mouse reduce haptic feedback automatically when battery is low.",
+                stored.HapticPowerSave ?? st.HapticPowerSave ?? false, on => Edit(d => d.HapticPowerSave = on, true)).Anchor("device.haptic-power-save"));
+        }
+        return rows.ToArray();
+    }
+
+    private UIElement[] PanelPressRows(LogitechStatus st, DeviceSettingsDto stored, HidppForceButtonCapabilities fcaps)
+    {
+        var current = PanelPress.Parse(stored.PanelPress)
+            ?? (st.ForceButtonForce is { } f ? PanelPress.FromForce(f, fcaps) : null)
+            ?? PanelPressLevel.Medium;
+        var choices = PanelPress.All;
+        var idx = Math.Max(0, choices.ToList().IndexOf(current));
+        var row = Ui.ComboRow("Press force", PanelPress.MayWrite(fcaps) ? "How firmly the panel must be pressed to register a click." : "This mouse reports a fixed press force.",
+            choices, idx, PanelPress.Title, l => Edit(d => d.PanelPress = PanelPress.Id(l), true));
+        row.IsEnabled = PanelPress.MayWrite(fcaps);
+        return new UIElement[] { row.Anchor("device.panel-press") };
     }
 
     private UIElement[] ReportRateRows(LogitechStatus st, DeviceSettingsDto stored)

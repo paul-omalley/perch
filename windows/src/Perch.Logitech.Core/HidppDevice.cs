@@ -20,9 +20,10 @@ public interface IHidppLine
 /// <summary>A remappable control as the device describes it (REPROG_CONTROLS_V4).</summary>
 public sealed record ControlInfo(int Cid, byte Flags, byte Extra)
 {
-    /// <summary>Key flags: 0x10 is reprogrammable, 0x20 can be diverted.</summary>
+    /// <summary>Key flags: 0x10 is reprogrammable, 0x20 can be diverted, 0x80 is virtual (not a physical button).</summary>
     public bool Divertable => (Flags & 0x20) != 0;
     public bool Reprogrammable => (Flags & 0x10) != 0;
+    public bool IsVirtual => (Flags & 0x80) != 0;
     /// <summary>Extended flags: 0x01 can report raw movement.</summary>
     public bool RawMovement => (Extra & 0x01) != 0;
 }
@@ -32,6 +33,8 @@ public sealed class DeviceState
 {
     public string Name = "";
     public string? Kind;
+    /// <summary>Primary model ID reported by DeviceFwInfo (0x0003 fn0), if available.</summary>
+    public int? ModelId;
     /// <summary>What the device says it is: 3 mouse, 5 trackball, 6 presenter and so on.</summary>
     public int? DeviceType;
     public Dictionary<ushort, byte> Features = new();
@@ -65,7 +68,7 @@ public sealed class DeviceState
             {
                 return new DeviceState
                 {
-                    Name = Name, Kind = Kind, DeviceType = DeviceType, Ready = Ready, Writing = Writing,
+                    Name = Name, Kind = Kind, ModelId = ModelId, DeviceType = DeviceType, Ready = Ready, Writing = Writing,
                     Features = new Dictionary<ushort, byte>(Features), Absent = new HashSet<ushort>(Absent),
                     Controls = new Dictionary<int, ControlInfo>(Controls), Down = new HashSet<int>(Down),
                     Applied = new Dictionary<int, bool>(Applied), Attempted = new Dictionary<int, bool>(Attempted),
@@ -106,6 +109,11 @@ public sealed class HidppDevice
     /// <summary>The device's index for a feature id, or null if it does not have the feature (or did not answer).</summary>
     public async Task<byte?> FeatureIndex(ushort id)
     {
+        if (!HidppPolicy.MayLookUp(id))
+        {
+            Log($"policy refused lookup of forbidden feature 0x{id:X4}");
+            return null;
+        }
         if (S.Features.TryGetValue(id, out var known)) return known;
         if (S.Absent.Contains(id)) return null;
         var r = await Request(0, 0, new[] { (byte)(id >> 8), (byte)(id & 0xFF) }).ConfigureAwait(false);
@@ -124,6 +132,11 @@ public sealed class HidppDevice
     /// <summary>The same with a timeout of your choosing (not a params method, so it can never be mistaken for <see cref="Call"/>).</summary>
     public async Task<byte[]?> CallTimed(ushort feature, int function, int timeoutMs, int[] parameters)
     {
+        if (!HidppPolicy.MayCall(new HidppCall(feature, (byte)function)))
+        {
+            Log($"policy refused call 0x{feature:X4} fn{function}");
+            return null;
+        }
         var idx = await FeatureIndex(feature).ConfigureAwait(false);
         if (idx == null) return null;
         return await Request(idx.Value, function, Hidpp.Bytes(parameters), timeoutMs).ConfigureAwait(false);

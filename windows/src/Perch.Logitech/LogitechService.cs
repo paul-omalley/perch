@@ -101,6 +101,7 @@ internal sealed class LogitechService
         started = true;
         LogitechRegistration.RegisterKinds();
         host.RegisterActionHandler(new HapticActionHandler(this));
+        host.RegisterHaptics(HasHaptics, (kind, waveform) => PlayHaptic(waveform, kind));
         lastSettings = DeviceSettingsStore.ReadRaw(host.Config);       // what is stored at start-up is not "a change"
         host.ConfigChanged += OnConfigChanged;
         host.AppChanged += OnAppChanged;
@@ -440,8 +441,8 @@ internal sealed class LogitechService
     {
         var current = DeviceSettingsStore.For(host.Config, kind) ?? new DeviceSettingsDto();
         edit(current);
-        // A gaming mouse ignores these while it runs its own profile, so changing one means Perch takes charge.
-        if (Models.UsesStandardButtons(kind) && current.RunOnMouse == null && (DeviceSettingsStore.Stored(current) & ~SettingGroups.Mode) != SettingGroups.None)
+        // A device with onboard profiles ignores host settings while it runs its own profile, so changing one means Perch takes charge.
+        if (StatusFor(kind)?.HasOnboardProfiles == true && current.RunOnMouse == null && (DeviceSettingsStore.Stored(current) & ~SettingGroups.Mode) != SettingGroups.None)
             current.RunOnMouse = false;
         host.UpdateConfig(DeviceSettingsStore.With(host.Config, kind, current));
     }
@@ -536,7 +537,12 @@ internal sealed class LogitechService
         if (ld.Dev.S.Kind is not { } kind) return;
         List<int> held;
         lock (ld.NoticeGate) { held = ld.Dev.S.Down.ToList(); ld.Dev.S.Down.Clear(); }
-        foreach (var cid in held) host.Fire(new TriggerEvent(kind, new Trigger(Trigger.Control, cid), false, false));
+        foreach (var cid in held)
+        {
+            var trigger = new Trigger(Trigger.Control, cid);
+            host.InterruptTrigger(trigger);
+            host.Fire(new TriggerEvent(kind, trigger, false, false));
+        }
     }
 
     /// <summary>Let one control go if it is held (it was handed back, so its release will never come).</summary>
@@ -545,7 +551,12 @@ internal sealed class LogitechService
         if (ld.Dev.S.Kind is not { } kind) return;
         bool was;
         lock (ld.NoticeGate) was = ld.Dev.S.Down.Remove(cid);
-        if (was) host.Fire(new TriggerEvent(kind, new Trigger(Trigger.Control, cid), false, false));
+        if (was)
+        {
+            var trigger = new Trigger(Trigger.Control, cid);
+            host.InterruptTrigger(trigger);
+            host.Fire(new TriggerEvent(kind, trigger, false, false));
+        }
     }
 
     /// <summary>The PC woke or was unlocked: a release may have been missed while it slept, so nothing is left held. Taken-over controls are looked at again.</summary>
@@ -737,6 +748,21 @@ internal sealed class LogitechService
     /// on another mouse, the pattern picker) it goes to every connected device that can. Returns at once; the devices are asked in the
     /// background, one operation at a time on each, and a device busy for more than a couple of seconds is skipped.
     /// </summary>
+    /// <summary>Whether a ready haptic device matching <paramref name="sourceKind"/> (or any ready haptic device) allows haptic ticks right now.</summary>
+    public bool HasHaptics(string? sourceKind = null)
+    {
+        List<LogitechDevice> targets;
+        lock (gate) targets = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Status.HasHaptics).ToList();
+        if (sourceKind != null && targets.Any(d => d.Dev.S.Kind == sourceKind))
+            targets = targets.Where(d => d.Dev.S.Kind == sourceKind).ToList();
+        return targets.Any(d =>
+        {
+            var kind = d.Dev.S.Kind;
+            var setting = kind != null ? DeviceSettingsStore.For(host.Config, kind)?.HapticsEnabled : null;
+            return d.Dev.S.Status.HasHaptics && d.Dev.S.Status.HapticsEnabled != false && setting != false;
+        });
+    }
+
     public void PlayHaptic(int waveform, string? sourceKind = null)
     {
         List<LogitechDevice> targets;

@@ -30,7 +30,7 @@ internal sealed class DevicesHostPart : IDevicesHost
     private System.Threading.Timer? flush;
     private V2Services? services;
 
-    private static readonly HashSet<string> BuiltIn = new() { DeviceKinds.IstPro, DeviceKinds.Huge, DeviceKinds.MxMaster3S, "spotlight1", DeviceKinds.Spotlight2, DeviceKinds.ProX2Superstrike, "trackpad" };
+    private static readonly HashSet<string> BuiltIn = new() { DeviceKinds.IstPro, DeviceKinds.Huge, DeviceKinds.MxMaster3S, DeviceKinds.MxMaster4, "spotlight1", DeviceKinds.Spotlight2, DeviceKinds.ProX2Superstrike, "trackpad" };
 
     public DevicesHostPart(PerchEngine engine) { this.engine = engine; }
 
@@ -59,7 +59,7 @@ internal sealed class DevicesHostPart : IDevicesHost
 
     private static string MakerOf(string kind, string? registered) =>
         !string.IsNullOrEmpty(registered) ? registered : kind is DeviceKinds.IstPro or DeviceKinds.Huge ? "ELECOM"
-        : kind is DeviceKinds.MxMaster3S or "spotlight1" or DeviceKinds.Spotlight2 or DeviceKinds.ProX2Superstrike || kind.StartsWith("logi-", StringComparison.Ordinal) ? "Logitech" : "";
+        : kind is DeviceKinds.MxMaster3S or DeviceKinds.MxMaster4 or "spotlight1" or DeviceKinds.Spotlight2 or DeviceKinds.ProX2Superstrike || kind.StartsWith("logi-", StringComparison.Ordinal) ? "Logitech" : "";
 
     private static IEnumerable<string> PagesOf(string family) => family switch
     {

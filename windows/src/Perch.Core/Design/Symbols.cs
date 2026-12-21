@@ -28,6 +28,10 @@ public static class PerchSymbols
         ["record.circle"] = "Record24", ["lightbulb"] = "Lightbulb24", ["square.stack.3d.up"] = "Grid24", ["clock.arrow.circlepath"] = "History24",
         ["hand.tap"] = "Gesture24", ["menubar.rectangle"] = "Desktop24", ["waveform.path.ecg"] = "HeartPulse24", ["cpu"] = "DeveloperBoard24",
         ["key"] = "Key24", ["photo"] = "Image24", ["arrow.counterclockwise"] = "ArrowReset24", ["app.dashed"] = "AppGeneric24",
+        ["circle.lefthalf.striped.horizontal"] = "Color24", ["textformat"] = "TextFont24",
+        ["battery.25percent"] = "Battery224", ["rectangle.connected.to.line.below"] = "PlugConnected24", ["circle.circle"] = "Circle24",
+        ["speaker.slash"] = "SpeakerMute24", ["list.bullet"] = "TextBulletList24", ["headphones"] = "Headphones24", ["xmark.circle"] = "DismissCircle24",
+        ["mic"] = "Mic24", ["text.alignleft"] = "TextAlignJustifyLow24", ["textformat.size"] = "TextFontSize24", ["keyboard.badge.ellipsis"] = "Keyboard24",
     };
 
     /// <summary>The Fluent icon name for a Mac symbol name (<see cref="Fallback"/> when there is none).</summary>

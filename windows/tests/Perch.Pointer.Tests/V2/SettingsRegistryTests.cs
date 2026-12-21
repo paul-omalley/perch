@@ -103,8 +103,9 @@ public class SettingsRegistryTests
     {
         ("gate", typeof(GateConfig)), ("pointerSpeed", typeof(PointerSpeedSettings)), ("scroll", typeof(ScrollSettings)), ("effects", typeof(EffectSettings)), ("ring", typeof(RingSettings)),
         ("sharedWheel", typeof(SharedWheelSettings)), ("keystrokes", typeof(KeystrokeSettings)), ("keepAwake", typeof(KeepAwakeSettings)), ("desktop", typeof(DesktopSettings)),
-        ("mirror", typeof(MirrorSettings)), ("pointerTools", typeof(PointerToolsSettings)), ("windowTools", typeof(WindowToolsSettings)), ("zoomTools", typeof(ZoomToolsSettings)),
-        ("home", typeof(HomeSettings)),
+        ("mirror", typeof(MirrorSettings)), ("audio", typeof(Perch.Pointer.Core.Audio.AudioSettings)), ("hyperKey", typeof(Perch.Pointer.Core.HyperKey.HyperKeySettings)),
+        ("pointerTools", typeof(PointerToolsSettings)), ("windowTools", typeof(WindowToolsSettings)), ("zoomTools", typeof(ZoomToolsSettings)),
+        ("teleprompter", typeof(Perch.Pointer.Core.Teleprompter.TeleprompterSettings)), ("home", typeof(HomeSettings)),
     };
 
     internal static string JsonName(PropertyInfo p) => p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? char.ToLowerInvariant(p.Name[0]) + p.Name[1..];
@@ -112,15 +113,31 @@ public class SettingsRegistryTests
     private static IEnumerable<PropertyInfo> Settable(Type t) =>
         t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite && p.Name != "Extra" && p.GetCustomAttribute<JsonIgnoreAttribute>() == null && p.GetCustomAttribute<JsonExtensionDataAttribute>() == null);
 
-    private static bool IsNested(Type t) => t.IsClass && t.Namespace == "Perch.Pointer.Core" && t != typeof(RGBA) && !t.IsGenericType && t != typeof(string);
+    private static bool IsNested(Type t) => t.IsClass && (t.Namespace == "Perch.Pointer.Core" || (t.Namespace?.StartsWith("Perch.Pointer.Core.", StringComparison.Ordinal) == true && !t.Namespace.Contains(".V2", StringComparison.Ordinal) && !t.Namespace.Contains(".Cli", StringComparison.Ordinal))) && t != typeof(RGBA) && t != typeof(Perch.Pointer.Core.HyperKey.HyperSource) && !t.IsGenericType && t != typeof(string);
 
-    /// <summary>The leaf paths of a typed class, as keys: a nested class that holds settings of its own (smoothScroll) is walked, a colour or a list is one leaf.</summary>
+    /// <summary>The leaf paths of a typed class, as keys: a nested class that holds settings of its own (smoothScroll, momentum) is walked, a colour or a list is one leaf.</summary>
     internal static IEnumerable<string> Leaves(Type t, string prefix)
     {
         foreach (var p in Settable(t))
         {
-            var path = prefix + "." + JsonName(p);
+            var name = JsonName(p);
+            var path = prefix + "." + name;
             var pt = Nullable.GetUnderlyingType(p.PropertyType) ?? p.PropertyType;
+            // Momentum's sliders sit in `tuning` in the model, but their keys are flat (device.momentum.cursor.glide).
+            if (name == "tuning" && pt == typeof(Perch.Pointer.Core.Momentum.MomentumTuning))
+            {
+                foreach (var l in Leaves(pt, prefix)) yield return l;
+                continue;
+            }
+            if (name == "keys" && pt == typeof(Dictionary<string, Perch.Pointer.Core.Teleprompter.TeleprompterKey>))
+            {
+                foreach (var k in Perch.Pointer.Core.Teleprompter.TeleprompterSettings.KeyNames)
+                {
+                    yield return $"{prefix}.keys.{k}.keyCode";
+                    yield return $"{prefix}.keys.{k}.modifiers";
+                }
+                continue;
+            }
             if (IsNested(pt)) foreach (var l in Leaves(pt, path)) yield return l; else yield return path;
         }
     }
@@ -129,13 +146,14 @@ public class SettingsRegistryTests
     public void Every_public_setting_of_the_model_has_a_descriptor_or_a_reason()
     {
         var excluded = Excluded();
+        bool IsExcluded(string key) => excluded.Any(e => key == e || key.StartsWith(e + ".", StringComparison.Ordinal));
         var windows = Reg.Descriptors.Where(d => d.Available("windows")).Select(d => d.Key).ToHashSet();
         foreach (var (section, type) in Sections)
             foreach (var leaf in Leaves(type, section))
-                Assert.True(windows.Contains(leaf) || excluded.Contains(leaf), $"{leaf} is a setting of {type.Name} with no descriptor: add it to docs/schemas/settings/{section}.json or to _excluded.json with a reason");
+                Assert.True(windows.Contains(leaf) || IsExcluded(leaf), $"{leaf} is a setting of {type.Name} with no descriptor: add it to docs/schemas/settings/{section}.json or to _excluded.json with a reason");
         // The device records: typed fields of the Logitech DTO and the trackpad class, and the raw ones the Windows model keeps in Extra.
         foreach (var leaf in Leaves(typeof(Perch.Logitech.Core.DeviceSettingsDto), "device"))
-            Assert.True(windows.Contains(leaf) || excluded.Contains(leaf), $"{leaf} has no descriptor");
+            Assert.True(windows.Contains(leaf) || IsExcluded(leaf), $"{leaf} has no descriptor");
         foreach (var leaf in Leaves(typeof(Perch.Touchpad.Core.TouchpadSettings), "device.trackpad"))
             Assert.True(windows.Contains(leaf), $"{leaf} has no descriptor");
         foreach (var leaf in Leaves(typeof(DeviceOverrides), "deviceOverrides")) Assert.Contains("deviceOverrides", excluded);
@@ -149,6 +167,7 @@ public class SettingsRegistryTests
         foreach (var (section, type) in Sections) foreach (var l in Leaves(type, section)) known.Add(l);
         foreach (var l in Leaves(typeof(Perch.Logitech.Core.DeviceSettingsDto), "device")) known.Add(l);
         foreach (var l in Leaves(typeof(Perch.Touchpad.Core.TouchpadSettings), "device.trackpad")) known.Add(l);
+        foreach (var l in Leaves(typeof(Perch.Pointer.Core.Momentum.MomentumSettings), "device.momentum")) known.Add(l);
         // Device settings the Windows model keeps in the record's Extra (the Mac's shape; Windows carries them through untouched).
         var raw = new HashSet<string> { "device.smoothScroll.enabled", "device.smoothScroll.smoothness", "device.smoothScroll.distance", "device.smoothScroll.acceleration", "device.smoothScroll.usePhases", "device.smoothScroll.quantum",
                                         "device.reverseVerticalScroll", "device.reverseHorizontalScroll", "device.cpiStages" };
@@ -171,24 +190,49 @@ public class SettingsRegistryTests
 
     private static JsonObject Serialized(object o) => (JsonObject)JsonSerializer.SerializeToNode(o, o.GetType(), ConfigJson.Options)!;
 
+    private static readonly Dictionary<string, JsonNode> AbsentMeansOff =
+        Perch.Pointer.Core.Teleprompter.TeleprompterSettings.KeyNames
+            .ToDictionary(k => $"teleprompter.keys.{k}.modifiers", _ => (JsonNode)new JsonArray())
+            .Concat(new[] { new KeyValuePair<string, JsonNode>("sharedWheel.momentumOnTrackpad", JsonValue.Create(false)!) })
+            .ToDictionary(kv => kv.Key, kv => kv.Value);
+
     [Fact]
     public void Defaults_equal_the_defaults_of_the_classes()
     {
         foreach (var (section, type) in Sections.Where(s => s.Section != "home"))
         {
             var json = Serialized(Activator.CreateInstance(type)!);
-            if (section == "sharedWheel") json["smoothScroll"] ??= Serialized(new SmoothScrollSettings());     // unset: its defaults are the nested class's
             foreach (var d in Reg.Descriptors.Where(d => d.Section == section && d.Available("windows")))
             {
-                var actual = At(json, string.Join('.', d.Key.Split('.').Skip(1)));
-                if (d.Type == "color") actual = JsonValue.Create(Colour.FromJson(actual)!.Value.Hex);
-                Assert.True(Jx.Same(d.Default, actual), $"{d.Key}: the table says {d.Default?.ToJsonString() ?? "null"}, the class says {actual?.ToJsonString() ?? "null"}");
+                JsonNode? cur = json;
+                var path = ConfigSettings.Path(d);
+                for (var i = 0; i < path.Length; i++)
+                {
+                    var p = path[i];
+                    if ((cur as JsonObject)?[p] == null && i < path.Length - 1)
+                    {
+                        if (p == "smoothScroll") cur = Serialized(new SmoothScrollSettings());
+                        else if (p == "trackpad") cur = Serialized(new Perch.Touchpad.Core.TouchpadSettings());
+                        else if (p == "momentum") cur = Serialized(new Perch.Pointer.Core.Momentum.MomentumSettings());
+                        else cur = null;
+                    }
+                    else cur = (cur as JsonObject)?[p];
+                }
+                if (cur == null && AbsentMeansOff.TryGetValue(d.Key, out var off)) cur = off;
+                if (d.Type == "color") cur = JsonValue.Create(Colour.FromJson(cur)!.Value.Hex);
+                Assert.True(Jx.Same(d.Default, cur), $"{d.Key}: the table says {d.Default?.ToJsonString() ?? "null"}, the class says {cur?.ToJsonString() ?? "null"}");
             }
         }
         foreach (var d in Reg.Descriptors.Where(d => d.Key.StartsWith("device.trackpad.", StringComparison.Ordinal)))
             Assert.True(Jx.Same(d.Default, At(Serialized(new Perch.Touchpad.Core.TouchpadSettings()), d.Key["device.trackpad.".Length..])), d.Key);
         foreach (var d in Reg.Descriptors.Where(d => d.Key.StartsWith("device.smoothScroll.", StringComparison.Ordinal) && d.Available("windows")))
             Assert.True(Jx.Same(d.Default, At(Serialized(new SmoothScrollSettings()), d.Key["device.smoothScroll.".Length..])), d.Key);
+        foreach (var d in Reg.Descriptors.Where(d => d.Key.StartsWith("device.momentum.", StringComparison.Ordinal) && d.Available("windows")))
+        {
+            JsonNode? cur = Serialized(new Perch.Pointer.Core.Momentum.MomentumSettings());
+            foreach (var p in ConfigSettings.Path(d).Skip(1)) cur = (cur as JsonObject)?[p];
+            Assert.True(Jx.Same(d.Default, cur), $"{d.Key}: the table says {d.Default?.ToJsonString() ?? "null"}, the class says {cur?.ToJsonString() ?? "null"}");
+        }
     }
 
     [Fact]
@@ -200,15 +244,17 @@ public class SettingsRegistryTests
             if (clamp == null) continue;
             foreach (var d in Reg.Descriptors.Where(d => d.Section == section && d.Available("windows") && d.Type is "int" or "number"))
             {
-                var path = string.Join('.', d.Key.Split('.').Skip(1));
                 foreach (var extreme in new[] { d.Min, d.Max })
                 {
                     if (extreme == null) continue;
-                    var json = Serialized(Activator.CreateInstance(type)!);
-                    json[path] = extreme.Value;
-                    var obj = json.Deserialize(type, ConfigJson.Options)!;
+                    var config = new AppConfig();
+                    ConfigSettings.Apply(new[] { (d, new SettingRef(d.Key, d.TakesDevice ? "istPro" : null), (JsonNode?)Jx.Number(extreme.Value)) }, config);
+                    var secJson = ConfigSettings.ReadSection(config, section, d.TakesDevice ? "istPro" : null)!.Value.Json;
+                    var obj = secJson.Deserialize(type, ConfigJson.Options)!;
                     var after = Serialized(clamp.Invoke(obj, null)!);
-                    Assert.True(Jx.Same(JsonValue.Create(extreme.Value), At(after, path)), $"{d.Key}: {extreme} is outside what {type.Name}.Clamped() allows (it gives {At(after, path)?.ToJsonString()})");
+                    JsonNode? beforeVal = secJson, afterVal = after;
+                    foreach (var p in ConfigSettings.Path(d)) { beforeVal = (beforeVal as JsonObject)?[p]; afterVal = (afterVal as JsonObject)?[p]; }
+                    Assert.True(Jx.Same(beforeVal, afterVal), $"{d.Key}: {extreme} is outside what {type.Name}.Clamped() allows (it gives {afterVal?.ToJsonString()})");
                 }
             }
         }

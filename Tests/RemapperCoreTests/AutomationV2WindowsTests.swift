@@ -179,9 +179,7 @@ struct WindowsActionTests {
 
     @Test func windowsLacksTheEightTheContractNamesAndTheActionsRing() {
         let missing = Set(all.filter { !$0.windowsAvailable }.map(\.id))
-        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer", "ring",
-                            "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward",
-                            "teleprompterPrevSection", "teleprompterNextSection"])
+        #expect(missing == ["appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer"])
         #expect(all.allSatisfy { $0.macAvailable })
         #expect(all.filter { !$0.windowsAvailable }.allSatisfy { $0.windowsReason?.isEmpty == false })
     }

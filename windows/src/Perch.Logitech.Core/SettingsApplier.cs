@@ -32,22 +32,30 @@ public static class SettingsApplier
             }
         }
 
-        if (groups.HasFlag(SettingGroups.Wheel) && st.HasSmartShift && (s.WheelMode != null || s.SmartShift != null || s.SmartShiftThreshold != null))
+        if (groups.HasFlag(SettingGroups.Wheel) && st.HasSmartShift && (s.WheelMode != null || s.SmartShift != null || s.SmartShiftThreshold != null || s.ScrollForce != null))
         {
-            var mode = s.WheelModeValue ?? st.WheelMode ?? WheelStyle.Ratchet;
-            int threshold;
-            // SmartShift on: ratchet, switching to free spin at the threshold. Off: ratchet that never switches.
-            if (mode == WheelStyle.FreeSpin) threshold = Math.Clamp(s.SmartShiftThreshold ?? st.SmartShiftThreshold ?? 10, 1, 255);
-            else if (s.SmartShift == false) threshold = 255;
-            else threshold = Math.Clamp(s.SmartShiftThreshold ?? (st.SmartShiftThreshold is { } t ? (t == 255 ? 10 : t) : 10), 1, 50);
-            if (!(onArrival && st.WheelMode == mode && st.SmartShiftThreshold == threshold))
+            var feature = st.HasSmartShiftEnhanced ? SmartShiftFeature.Enhanced : SmartShiftFeature.Basic;
+            var current = new HidppSmartShiftState(st.WheelMode ?? WheelStyle.Ratchet, st.SmartShiftThreshold ?? 10, st.SmartShiftTorque);
+            var plans = SmartShiftWrite.Plan(feature, current, s, st.SmartShiftCapabilities);
+            if (plans.Count > 0)
             {
-                await dev.Call(FeatureId.SmartShift, 1, mode == WheelStyle.FreeSpin ? 1 : 2, threshold, 0).ConfigureAwait(false);
-                if (await dev.Call(FeatureId.SmartShift, 0).ConfigureAwait(false) is { Length: >= 6 } r)
+                var fid = feature == SmartShiftFeature.Enhanced ? FeatureId.SmartShiftEnhanced : FeatureId.SmartShift;
+                var fn = feature == SmartShiftFeature.Enhanced ? 2 : 1;
+                foreach (var p in plans)
+                    await dev.Call(fid, fn, p.Select(b => (int)b).ToArray()).ConfigureAwait(false);
+                var back = await dev.Call(fid, feature == SmartShiftFeature.Enhanced ? 1 : 0).ConfigureAwait(false);
+                if (back != null)
                 {
-                    st.WheelMode = r[4] == 1 ? WheelStyle.FreeSpin : WheelStyle.Ratchet;
-                    st.SmartShiftThreshold = r[5];
-                    dev.Log($"wheel set to {mode} / {threshold}, reads back mode {r[4]} threshold {r[5]}");
+                    var parsed = feature == SmartShiftFeature.Enhanced
+                        ? HidppSmartShiftState.ParseEnhanced(HidppReplies.Payload(back))
+                        : HidppSmartShiftState.ParseBasic(HidppReplies.Payload(back));
+                    if (parsed is { } next)
+                    {
+                        st.WheelMode = next.Mode;
+                        st.SmartShiftThreshold = next.AutoDisengage;
+                        st.SmartShiftTorque = next.Torque;
+                        dev.Log($"wheel set, reads back mode {next.Mode} threshold {next.AutoDisengage}{(next.Torque is { } tq ? $" torque {tq}" : "")}");
+                    }
                 }
             }
         }
@@ -77,18 +85,39 @@ public static class SettingsApplier
             && !(onArrival && st.InvertThumbWheel == invertThumb))
             await SetThumbWheel(dev, dev.S.ThumbDiverted, invertThumb).ConfigureAwait(false);
 
-        if (groups.HasFlag(SettingGroups.Haptics) && st.HasHaptics && (s.HapticsEnabled != null || s.HapticLevel != null))
+        if (groups.HasFlag(SettingGroups.Haptics) && st.HasHaptics && (s.HapticsEnabled != null || s.HapticPowerSave != null || s.HapticLevel != null))
         {
+            var canSavePower = st.HapticCapabilities?.PowerSaveSupported == true;
             var enabled = s.HapticsEnabled ?? st.HapticsEnabled ?? true;
+            var powerSave = canSavePower ? (s.HapticPowerSave ?? st.HapticPowerSave ?? false) : (st.HapticPowerSave ?? false);
             var level = Math.Clamp(s.HapticLevel ?? st.HapticLevel ?? 60, 0, 100);
-            if (!(onArrival && st.HapticsEnabled == enabled && st.HapticLevel == level))
+            if (!(onArrival && st.HapticsEnabled == enabled && st.HapticPowerSave == powerSave && st.HapticLevel == level))
             {
-                await dev.Call(FeatureId.Haptics, 2, enabled ? 1 : 0, level).ConfigureAwait(false);
-                if (await dev.Call(FeatureId.Haptics, 1).ConfigureAwait(false) is { Length: >= 6 } r)
+                var w = HidppHapticConfig.WriteParams(enabled, powerSave, level);
+                await dev.Call(FeatureId.Haptics, 2, w[0], w[1]).ConfigureAwait(false);
+                if (await dev.Call(FeatureId.Haptics, 1).ConfigureAwait(false) is { } r && HidppHapticConfig.Parse(HidppReplies.Payload(r)) is { } back)
                 {
-                    st.HapticsEnabled = r[4] != 0;
-                    st.HapticLevel = r[5];
-                    dev.Log($"haptics {(enabled ? "on" : "off")} level {level}, reads back {r[4]} / {r[5]}");
+                    st.HapticsEnabled = back.Enabled;
+                    st.HapticPowerSave = back.PowerSave;
+                    st.HapticLevel = back.Level;
+                    dev.Log($"haptics {(enabled ? "on" : "off")} level {level} powerSave={powerSave}, reads back {back.Enabled} / {back.Level} (powerSave={back.PowerSave})");
+                }
+            }
+        }
+
+        if (groups.HasFlag(SettingGroups.PanelPress) && st.HasForceButton && PanelPress.MayWrite(st.ForceButtonCapabilities)
+            && PanelPress.Parse(s.PanelPress) is { } pressLevel && st.ForceButtonCapabilities is { } fcaps)
+        {
+            var targetForce = PanelPress.Force(pressLevel, fcaps);
+            if (!(onArrival && st.ForceButtonForce == targetForce))
+            {
+                var p = PanelPress.WriteParams(fcaps.Button, targetForce);
+                await dev.Call(FeatureId.ForceSensingButton, 3, p.Select(b => (int)b).ToArray()).ConfigureAwait(false);
+                if (await dev.Call(FeatureId.ForceSensingButton, 2, fcaps.Button).ConfigureAwait(false) is { } back
+                    && HidppForceButtonConfig.Parse(HidppReplies.Payload(back)) is { } cfg)
+                {
+                    st.ForceButtonForce = cfg.Force;
+                    dev.Log($"panel press set to {pressLevel} ({targetForce}), reads back {cfg.Force}");
                 }
             }
         }
@@ -193,7 +222,7 @@ public static class SettingsApplier
         if (await dev.Call(FeatureId.ThumbWheel, 1).ConfigureAwait(false) is { Length: >= 6 } r)
         {
             dev.S.ThumbDiverted = r[4] != 0;
-            st.InvertThumbWheel = r[5] != 0;
+            st.InvertThumbWheel = (r[5] & 0x01) != 0;
             dev.Log($"thumb wheel diverted={divert} invert={currentInvert}, reads back {r[4]} / {r[5]}");
         }
     }

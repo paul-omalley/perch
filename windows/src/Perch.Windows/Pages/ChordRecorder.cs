@@ -27,10 +27,26 @@ internal sealed class ChordRecorder : StackPanel
         box.Click += (_, _) => Begin();
         box.PreviewKeyDown += OnKey;
         box.LostKeyboardFocus += (_, _) => { if (recording) End(); };
+        var hyper = Ui.ButtonFor("Hyper", () =>
+        {
+            if (string.IsNullOrWhiteSpace(chord)) return;
+            var keys = Perch.Core.Actions.VirtualKeys.ParseChord(chord);
+            if (keys == null || keys.Length == 0) return;
+            var nonMod = keys.FirstOrDefault(k => !Perch.Core.Actions.VirtualKeys.IsModifier(k));
+            if (nonMod == 0) return;
+            var allFour = keys.Contains(Perch.Core.Actions.VirtualKeys.LControl)
+                && keys.Contains(Perch.Core.Actions.VirtualKeys.LMenu)
+                && keys.Contains(Perch.Core.Actions.VirtualKeys.LShift)
+                && keys.Contains(Perch.Core.Actions.VirtualKeys.LWin);
+            chord = ChordText.FromKeys(!allFour, !allFour, !allFour, !allFour, nonMod);
+            End();
+            this.changed(chord);
+        });
+        hyper.Margin = new Thickness(0, 0, 8, 0);
         var clear = Ui.ButtonFor("Clear", () => { this.chord = null; End(); this.changed(null); });
         Orientation = Orientation.Vertical;
         var row = new StackPanel { Orientation = Orientation.Horizontal };
-        row.Children.Add(box); row.Children.Add(clear);
+        row.Children.Add(box); row.Children.Add(hyper); row.Children.Add(clear);
         Children.Add(row); Children.Add(note);
         End();
     }

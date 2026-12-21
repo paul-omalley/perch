@@ -100,6 +100,8 @@ public sealed class RawInputAttributor : IDisposable
             else { kind = Classify(header.Device, known.Kind, kinds.ContainsKey(header.Device)); kinds[header.Device] = (kind, registry); }
             lastKind = kind;
             // RAWMOUSE follows the header: flags(2) pad(2) buttons(4) rawButtons(4) lastX(4) lastY(4) extra(4)
+            var extraInfo = got >= headerSize + 24 ? *(uint*)(data + headerSize + 20) : 0u;
+            if (extraInfo == unchecked((uint)Win32.PerchMagic)) return;
             var dx = *(int*)(data + headerSize + 12);
             var dy = *(int*)(data + headerSize + 16);
             var relative = (*(short*)(data + headerSize) & 1) == 0;

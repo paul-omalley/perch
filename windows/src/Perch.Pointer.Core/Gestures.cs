@@ -15,15 +15,27 @@ public static class GestureDirections
     public static string Arrow(this GestureDirection d) => d switch { GestureDirection.Up => "↑", GestureDirection.Down => "↓", GestureDirection.Left => "←", _ => "→" };
 }
 
+public enum GestureStyle { Ball, Mouse }
+
 /// <summary>
-/// What a gesture button does: hold it, swipe the ball in one of four directions (a port of Gestures.swift). With the trail off the
-/// action runs the moment the swipe is long enough. With the trail on, the swipe is previewed and runs on release.
+/// What a gesture button does: hold it, swipe the ball (or mouse) in one of four directions. With the trail off (or mouse style),
+/// the action runs the moment the swipe is long enough. With the trail on (ball style), the swipe is previewed and runs on release.
 /// </summary>
 public sealed class GestureSpec
 {
     public const string TapKey = "tap";
 
-    /// <summary>How far the ball has to travel, in raw counts, to count as a swipe.</summary>
+    /// <summary>Omitted in JSON when Ball; set to "mouse" for continuous mouse-style gestures.</summary>
+    public string? Style { get; set; }
+
+    [JsonIgnore]
+    public GestureStyle StyleValue
+    {
+        get => string.Equals(Style, "mouse", StringComparison.OrdinalIgnoreCase) ? GestureStyle.Mouse : GestureStyle.Ball;
+        set => Style = value == GestureStyle.Mouse ? "mouse" : null;
+    }
+
+    /// <summary>How far the ball or mouse has to travel, in raw counts, to count as a swipe.</summary>
     public double Threshold { get; set; } = 100;
     /// <summary>Hold the pointer still during the gesture.</summary>
     public bool FreezePointer { get; set; } = true;

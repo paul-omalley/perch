@@ -34,6 +34,7 @@ public static class DeviceKinds
     public const string IstPro = "istPro";
     public const string Huge = "huge";
     public const string MxMaster3S = "mxMaster3S";
+    public const string MxMaster4 = "mxMaster4";
     public const string Spotlight2 = "spotlight2";
     public const string ProX2Superstrike = "proX2Superstrike";
 
@@ -69,6 +70,7 @@ public static class DeviceKinds
         IstPro => "IST Pro",
         Huge => "HUGE",
         MxMaster3S => "MX Master 3S",
+        MxMaster4 => "MX Master 4",
         "spotlight1" => "Spotlight",
         Spotlight2 => "Spotlight 2",
         ProX2Superstrike => "G PRO X2 Superstrike",

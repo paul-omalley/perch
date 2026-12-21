@@ -93,7 +93,11 @@ internal sealed class HidppLink : IDisposable
     public async Task<byte[]?> Send(byte deviceIndex, byte featureIndex, int function, byte[] parameters, int timeoutMs)
     {
         if (!IsOpen) return null;
-        var sw = (byte)((uint)Interlocked.Increment(ref softwareId) % 15 + 1);
+        byte sw;
+        do
+        {
+            sw = (byte)((uint)Interlocked.Increment(ref softwareId) % 15 + 1);
+        } while (HidppPolicy.ReservedSoftwareIds.Contains(sw));
         var wait = router.Expect(deviceIndex, featureIndex, sw, timeoutMs);
         var ok = false;
         try { ok = longDevice.Write(Hidpp.BuildLong(deviceIndex, featureIndex, function, sw, parameters)); }

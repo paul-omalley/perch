@@ -43,6 +43,14 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
     private readonly HashSet<ushort> swallowedKeys = new();
 
     public MotionMerger? ScrollMotion { get; set; }
+    public Action<int, int>? RingMoveObserver { get; set; }
+    public Action<bool>? MomentumButtonObserver { get; set; }
+    public Action? MomentumKeyObserver { get; set; }
+    public Action? MomentumMouseMoveObserver { get; set; }
+    public volatile bool MomentumWatching;
+    private volatile bool ringWatch;
+
+    public void SetRingWatch(bool on) => ringWatch = on;
 
     public PointerHookFilter(IPerchHost host, WheelPipeline wheel, Action<int, string?> onPhysicalRelease, Action onFrozenMove, Action onFrozenDismiss, Action<int>? onLensWheel = null)
     {
@@ -89,7 +97,7 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
 
     // ---- IPointerFilter
 
-    public bool WantsMoves => Volatile.Read(ref holds) != 0 || Volatile.Read(ref slowFactor) < 1.0 || dismissWatch;
+    public bool WantsMoves => Volatile.Read(ref holds) != 0 || Volatile.Read(ref slowFactor) < 1.0 || dismissWatch || ringWatch || MomentumWatching;
 
     private static bool Matches(string? device, string? target) => device == null || target == null || device == target;
 
@@ -97,6 +105,9 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
     {
         try
         {
+            if (ringWatch) RingMoveObserver?.Invoke(x, y);
+            if (MomentumWatching) MomentumMouseMoveObserver?.Invoke();
+
             var h = Volatile.Read(ref holds);
             if (h != 0 && Matches(device, holdDevice))
             {
@@ -176,12 +187,13 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
         return false;
     }
 
-    // ---- IHookObserver (left and right clicks, dismiss keys), only while a kept effect is on screen
+    // ---- IHookObserver (left and right clicks, dismiss keys), only while a kept effect is on screen or momentum is active
 
-    public bool WantsInput => dismissWatch;
+    public bool WantsInput => dismissWatch || MomentumWatching;
 
     public void OnMouseButton(int button, bool down)
     {
+        if (MomentumWatching) MomentumButtonObserver?.Invoke(down);
         if (down && dismissWatch && Interlocked.Exchange(ref dismissPosted, 1) == 0) onFrozenDismiss();
     }
 
@@ -193,6 +205,7 @@ internal sealed class PointerHookFilter : IPointerFilter, IHookObserver
     {
         if (down)
         {
+            if (MomentumWatching) MomentumKeyObserver?.Invoke();
             if (!dismissWatch) return false;
             // Only the press that dismisses the effect is swallowed (as Logi's hotkeys do); later presses belong to the app.
             if (Interlocked.Exchange(ref dismissPosted, 1) != 0) return false;

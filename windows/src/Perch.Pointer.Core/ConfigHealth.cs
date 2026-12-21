@@ -33,9 +33,11 @@ public static class ConfigHealth
         var keepAwake = PointerConfig.KeepAwake(config); Check("keepAwake", keepAwake, keepAwake.Clamped());
         var desktop = PointerConfig.Desktop(config); Check("desktop", desktop, desktop.Clamped());
         var mirror = PointerConfig.Mirror(config); Check("mirror", mirror, mirror.Clamped());
+        var audio = PointerConfig.Audio(config); Check("audio", audio, audio.Clamped());
         var pointerTools = PointerConfig.PointerTools(config); Check("pointerTools", pointerTools, pointerTools.Clamped());
         var windowTools = PointerConfig.WindowTools(config); Check("windowTools", windowTools, windowTools.Clamped());
         var zoomTools = PointerConfig.ZoomTools(config); Check("zoomTools", zoomTools, zoomTools.Clamped());
+        var teleprompter = PointerConfig.Teleprompter(config); Check("teleprompter", teleprompter, teleprompter.Clamped());
         return out_;
     }
 

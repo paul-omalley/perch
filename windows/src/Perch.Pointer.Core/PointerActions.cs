@@ -10,10 +10,10 @@ namespace Perch.Pointer.Core;
 /// </summary>
 public static class PointerActions
 {
-    public const string Highlighter = "highlighter", SlowPointer = "slowPointer", ScrollMode = "scrollMode", Gesture = "gesture", Press = "press";
+    public const string Highlighter = "highlighter", SlowPointer = "slowPointer", ScrollMode = "scrollMode", Gesture = "gesture", Press = "press", Ring = "ring";
 
-    /// <summary>The five choices, in the order the Mac lists them.</summary>
-    public static readonly string[] Choices = { Highlighter, SlowPointer, ScrollMode, Gesture, Press };
+    /// <summary>The pointer choices, in the order the Mac lists them.</summary>
+    public static readonly string[] Choices = { Highlighter, SlowPointer, ScrollMode, Gesture, Press, Ring };
 
     /// <summary>Slow pointer's range for its own speed, as a percentage of the normal speed (the Mac's 5 to 100).</summary>
     public const double MinSpeedPercent = 5, MaxSpeedPercent = 100;
@@ -23,16 +23,19 @@ public static class PointerActions
 
     public static bool IsChoice(string? id) => id != null && Array.IndexOf(Choices, id) >= 0;
 
-    /// <summary>These three can be held or toggled. A gesture and a press are always the one thing.</summary>
+    /// <summary>These three can be held or toggled. A gesture, a press and a ring are always the one thing.</summary>
     public static bool SupportsMode(string? id) => id is Highlighter or SlowPointer or ScrollMode;
 
     /// <summary>
-    /// Whether a catalogue choice may be picked for an action that sits inside a gesture or a short and long press. Those cannot hold another gesture or
-    /// press, and a macro must not nest.
+    /// Whether a catalogue choice may be picked for an action that sits inside a gesture or a short and long press. Those cannot hold another gesture,
+    /// press or ring, and a macro must not nest.
     /// </summary>
-    public static bool AllowedInside(string id) => id is not (Gesture or Press or "macro");
+    public static bool AllowedInside(string id) => id is not (Gesture or Press or Ring or "macro");
 
-    /// <summary>The picker's choice for a stored action, or null if the action is not one of the five.</summary>
+    /// <summary>Whether a catalogue choice may be picked for an Actions Ring slot (macros are allowed in ring slots).</summary>
+    public static bool AllowedInRingSlot(string id) => id is not (Gesture or Press or Ring);
+
+    /// <summary>The picker's choice for a stored action, or null if the action is not one of the pointer choices.</summary>
     public static string? ChoiceOf(ActionSpec? a) => a?.Kind switch
     {
         ActionKinds.Effects => Highlighter,
@@ -40,6 +43,7 @@ public static class PointerActions
         ActionKinds.ScrollMode => ScrollMode,
         ActionKinds.Gesture => Gesture,
         ActionKinds.Press => Press,
+        ActionKinds.Ring => Ring,
         _ => null,
     };
 
@@ -51,6 +55,7 @@ public static class PointerActions
         ScrollMode => ActionKinds.ScrollMode,
         Gesture => ActionKinds.Gesture,
         Press => ActionKinds.Press,
+        Ring => ActionKinds.Ring,
         _ => throw new ArgumentException("Not a pointer choice: " + id),
     };
 
@@ -73,11 +78,12 @@ public static class PointerActions
 
     // ---- gesture
 
-    /// <summary>A gesture action. Directions with no action are not stored (the Mac leaves them out too).</summary>
+    /// <summary>A gesture action. Directions with no action are not stored (the Mac leaves them out too). Style is omitted when Ball.</summary>
     public static ActionSpec ForGesture(GestureSpec gesture)
     {
         var copy = new GestureSpec
         {
+            Style = gesture.StyleValue == GestureStyle.Mouse ? "mouse" : null,
             Threshold = Math.Clamp(gesture.Threshold, MinThreshold, MaxThreshold),
             FreezePointer = gesture.FreezePointer,
             ShowFeedback = gesture.ShowFeedback,
@@ -90,6 +96,14 @@ public static class PointerActions
 
     /// <summary>The gesture of a stored action, with the Mac's defaults for anything missing.</summary>
     public static GestureSpec GestureOf(ActionSpec a) => GestureSpec.From(a);
+
+    // ---- actions ring
+
+    /// <summary>An Actions Ring action keeping up to 8 slots (empty "none" slots stay in place).</summary>
+    public static ActionSpec ForRing(ActionsRingSpec ring) => new(ActionKinds.Ring) { Ring = ring.ToJsonElement() };
+
+    /// <summary>The Actions Ring spec of a stored action (defaults to Options+ layout if missing).</summary>
+    public static ActionsRingSpec RingOf(ActionSpec a) => ActionsRingSpec.From(a);
 
     // ---- short press and long press
 
@@ -110,11 +124,12 @@ public static class PointerActions
 
     // ---- words
 
-    /// <summary>How many of a gesture's or press's actions are set.</summary>
+    /// <summary>How many of a gesture's, press's or ring's actions are set.</summary>
     public static int ActionCount(ActionSpec a) => a.Kind switch
     {
         ActionKinds.Gesture => GestureSpec.From(a).Actions.Values.Count(IsKeptInside),
         ActionKinds.Press => (a.Press?.Actions.Values ?? Enumerable.Empty<ActionSpec>()).Count(IsKeptInside),
+        ActionKinds.Ring => ActionsRingSpec.From(a).Slots.Count(IsKeptInside),
         _ => 0,
     };
 
@@ -135,6 +150,8 @@ public static class PointerActions
                 var n = ActionCount(a);
                 return n == 0 ? "Short / long press (nothing set yet)" : $"Short / long press · {n} action{(n == 1 ? "" : "s")}";
             }
+            case Ring:
+                return ActionsRingSpec.From(a).Summary;
             default:
             {
                 var mode = ModeOf(a) == ActivationMode.Hold ? "Hold" : "Toggle";
@@ -153,8 +170,9 @@ public static class PointerActions
             : "Click to turn on or off. Double click switches between spotlight and magnifier. The effect follows the pointer.",
         SlowPointer => mode == ActivationMode.Hold ? "Slow while the button is held." : "Press to slow the pointer, press again to restore.",
         ScrollMode => mode == ActivationMode.Hold ? "The ball scrolls while the button is held." : "Click to turn the ball into a scroll wheel, click again to go back.",
-        Gesture => "Hold the button and roll the ball up, down, left or right. A quick press without rolling does the first action below.",
+        Gesture => "Hold the button and move the ball or mouse up, down, left or right. A quick press without moving runs the tap action.",
         Press => "A quick press does one thing. Holding the button for the time below does another, as soon as that time is up.",
+        Ring => "Hold the button to open a radial ring of up to 8 actions around the pointer. Move toward a slice and let go to run it.",
         _ => "",
     };
 

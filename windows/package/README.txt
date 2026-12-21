@@ -1,20 +1,22 @@
-PERCH FOR WINDOWS 2.9.0  (full feature build, not yet run on real hardware)
-==========================================================================
+PERCH FOR WINDOWS 2.15.0  (full feature parity build, not yet run on real hardware)
+===========================================================================
 
 What it is
 ----------
-The Windows side of Perch. A tray app (a teal "P" near the clock) with a Windows 11 window (Mica, light and dark) that works
-like the Mac app: Home with a row of quick switches (Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring), a small Pause control and
+The Windows side of Perch. A tray app (zip bag or bird near the clock, with an optional coffee beans Keep Awake mark) with a Material 3 Expressive window and a WPF popup tray panel that works
+like the Mac app: Home with a calm layout, quick switches (Keep Awake, Focus Dim, Hide Desktop, Mirror, Keystrokes, Cursor Ring), a small Pause control and
 three cards (Presenting, Shared settings, Your devices), each opening a page of tiles or device cards, then a device's own pages. A page opened from a
 hub has a back button that says which hub it came from.
 
 What is in this build
 ---------------------
   Mice: ELECOM IST Pro with Mouse Assistant CLOSED (buttons 5 to 8, wheel, tilt), middle/Back/Forward/wheel/tilt of any mouse,
-        per-mouse and per-app profiles, scroll mode, slow pointer, smooth scrolling, wheel direction, gestures, the spotlight
-        and magnifier effects, ELECOM CPI settings, Logitech MX Master 3S / Spotlight 2 / G PRO X2 Superstrike over HID++
-        (DPI, SmartShift, haptics, controls), other mice by name.
-  Keyboards: VIA keyboards (your Alice): keys per layer, macros, lighting.
+        per-mouse and per-app profiles, scroll mode, slow pointer, smooth scrolling, momentum inertia scrolling and cursor coast, wheel direction,
+        Ball and Mouse gestures, the Actions Ring radial menu, the spotlight and magnifier effects, ELECOM CPI settings,
+        Logitech MX Master 4 / MX Master 3S / Spotlight 2 / G PRO X2 Superstrike over HID++ (DPI, SmartShift, haptics, controls), other mice by name.
+  Keyboards: VIA and Vial keyboards (keys per layer, macros, lighting, firmware info) and a Hyper Key with four-modifier shortcuts.
+  Audio: Output and Input switching in the tray panel, persistent mute, and Elgato Wave Link support.
+  Teleprompter: floating script overlay with PDF/Word/PPTX/ODT/HTML/RTF/Markdown import, clicker support, screen-share exclusion and optional local Whisper.net voice follow.
   Keystrokes: key caps on screen and keyboard sounds, with an optional typewriter bell on Return (Keystrokes page, Sound section).
   Perch: History, Health, Backup and Sync (the same .perch bundles and sync server as the Mac), General settings.
 Everything reads and writes the same config.json as the Mac app.
@@ -24,7 +26,7 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Install it (easiest): double-click  Perch-Windows-2.9.0-Setup.exe . It installs for your user only (no administrator needed), adds
+3. Install it (easiest): double-click  Perch-Windows-2.15.0-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .

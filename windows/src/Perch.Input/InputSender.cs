@@ -72,6 +72,13 @@ public static class InputSender
         else if (horizontal != 0) Send(Mouse(Win32.MOUSEEVENTF_HWHEEL, unchecked((uint)horizontal)));
     }
 
+    /// <summary>Move the cursor relatively by (dx, dy) pixels, stamped as Perch's own so hooks and Raw Input ignore it.</summary>
+    public static void MouseMoveRelative(int dx, int dy)
+    {
+        if (dx == 0 && dy == 0) return;
+        Send(new INPUT { Type = Win32.INPUT_MOUSE, Mouse = new MOUSEINPUT { Dx = dx, Dy = dy, Flags = 0x0001u /* MOUSEEVENTF_MOVE */, ExtraInfo = Win32.PerchMagic } });
+    }
+
     /// <summary>Type text as Unicode characters, so it works whatever the keyboard layout. The text is never logged.</summary>
     public static void TypeText(string text)
     {
@@ -84,4 +91,30 @@ public static class InputSender
         }
         Send(list.ToArray());
     }
+
+    private const ushort UnassignedMaskVk = 0xE8;
+    private static readonly ushort[] HyperModifiers = { VirtualKeys.LControl, VirtualKeys.LMenu, VirtualKeys.LWin, VirtualKeys.LShift };
+
+    /// <summary>Hold Left Ctrl, Alt, Win and Shift together, stamped as Perch's own.</summary>
+    public static void SendHyperDown() => ChordDown(HyperModifiers);
+
+    /// <summary>Release the four Hyper modifiers; when no keyboard chord was used, tap VK 0xE8 first so Start/Alt menus stay shut.</summary>
+    public static void SendHyperUp(bool keyboardChordUsed)
+    {
+        var list = new List<INPUT>(HyperModifiers.Length + 2);
+        if (!keyboardChordUsed)
+        {
+            list.Add(Key(UnassignedMaskVk, false));
+            list.Add(Key(UnassignedMaskVk, true));
+        }
+        for (var i = HyperModifiers.Length - 1; i >= 0; i--)
+            list.Add(Key(HyperModifiers[i], true));
+        Send(list.ToArray());
+    }
+
+    /// <summary>Toggle Caps Lock via Perch-tagged synthetic input so hooks ignore it.</summary>
+    public static void SendCapsLockToggle() => Tap(new[] { VirtualKeys.CapsLock });
+
+    /// <summary>Tap Escape via Perch-tagged synthetic input.</summary>
+    public static void SendEscapeTap() => Tap(new[] { VirtualKeys.Escape });
 }

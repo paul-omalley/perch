@@ -4,10 +4,10 @@ namespace Perch.Core.Tray;
 /// The picture Perch shows near the clock. The same six as the Mac's "Menu bar and Dock" setting (<c>menuBarIcon</c> there), with the same ids,
 /// and a preference of this PC only: it is kept in windows-settings.json, never in the synced config.
 /// </summary>
-public enum TrayPicture { Bird, BirdOnMouse, ColourBird, Mouse, Trackball, Keyboard }
+public enum TrayPicture { Bird, BirdOnMouse, ColourBird, Bag, BagColour, Mouse, Trackball, Keyboard }
 
-/// <summary>How the tray picture shows that Keep Awake is on (the Mac's <c>menuBarAwakeStyle</c>): the picture sitting on an amber cup, a cup badge, or an amber square.</summary>
-public enum TrayAwakeStyle { OnCup, CupBadge, Solid, None }
+/// <summary>How the tray picture shows that Keep Awake is on (the Mac's <c>menuBarAwakeStyle</c>): on an amber cup, cup badge, solid amber square, coffee beans, or no change.</summary>
+public enum TrayAwakeStyle { OnCup, CupBadge, Solid, Beans, None }
 
 /// <summary>A colour, 0 to 255 a channel.</summary>
 public readonly record struct Rgb(byte R, byte G, byte B);
@@ -18,10 +18,11 @@ public static class TrayPictures
     /// <summary>The Bird, as on the Mac.</summary>
     public const TrayPicture Default = TrayPicture.Bird;
 
-    /// <summary>The six pictures in the order the setting lists them.</summary>
+    /// <summary>The eight pictures in the order the setting lists them.</summary>
     public static IReadOnlyList<TrayPicture> All { get; } = new[]
     {
-        TrayPicture.Bird, TrayPicture.BirdOnMouse, TrayPicture.ColourBird, TrayPicture.Mouse, TrayPicture.Trackball, TrayPicture.Keyboard,
+        TrayPicture.Bird, TrayPicture.BirdOnMouse, TrayPicture.ColourBird, TrayPicture.Bag, TrayPicture.BagColour,
+        TrayPicture.Mouse, TrayPicture.Trackball, TrayPicture.Keyboard,
     };
 
     /// <summary>The id saved in windows-settings.json (the Mac's raw values).</summary>
@@ -30,6 +31,8 @@ public static class TrayPictures
         TrayPicture.Bird => "bird",
         TrayPicture.BirdOnMouse => "birdOnMouse",
         TrayPicture.ColourBird => "birdColour",
+        TrayPicture.Bag => "bag",
+        TrayPicture.BagColour => "bagColour",
         TrayPicture.Mouse => "mouse",
         TrayPicture.Trackball => "trackball",
         _ => "keyboard",
@@ -41,16 +44,22 @@ public static class TrayPictures
         TrayPicture.Bird => "Bird",
         TrayPicture.BirdOnMouse => "Bird on mouse",
         TrayPicture.ColourBird => "Colour bird",
+        TrayPicture.Bag => "Zip bag",
+        TrayPicture.BagColour => "Zip bag (colour)",
         TrayPicture.Mouse => "Mouse",
         TrayPicture.Trackball => "Trackball",
         _ => "Keyboard",
     };
 
-    /// <summary>True for the pictures drawn in one ink (white or near-black to suit the taskbar); only the colour bird keeps its colours.</summary>
-    public static bool IsMonochrome(TrayPicture picture) => picture != TrayPicture.ColourBird;
+    /// <summary>True for the two zip bag pictures (which fill with coffee beans when Keep Awake is on).</summary>
+    public static bool IsBag(TrayPicture picture) => picture is TrayPicture.Bag or TrayPicture.BagColour;
 
-    /// <summary>True for the three pictures that come from the bird art (the others are drawn as shapes).</summary>
-    public static bool UsesBirdArt(TrayPicture picture) => picture is TrayPicture.Bird or TrayPicture.BirdOnMouse or TrayPicture.ColourBird;
+    /// <summary>True for the pictures drawn in one ink (white or near-black to suit the taskbar); only the colour bird and colour zip bag keep their colours.</summary>
+    public static bool IsMonochrome(TrayPicture picture) => picture is not (TrayPicture.ColourBird or TrayPicture.BagColour);
+
+    /// <summary>True for the pictures that come from embedded PNG artwork (the others are drawn as shapes).</summary>
+    public static bool UsesBirdArt(TrayPicture picture) =>
+        picture is TrayPicture.Bird or TrayPicture.BirdOnMouse or TrayPicture.ColourBird or TrayPicture.Bag or TrayPicture.BagColour;
 
     /// <summary>
     /// Reads a saved value. It forgives case, spaces, hyphens and underscores, the name as shown ("Bird on mouse") and the American spelling
@@ -69,6 +78,8 @@ public static class TrayPictures
             case "bird": picture = TrayPicture.Bird; return true;
             case "birdonmouse": case "birdmouse": picture = TrayPicture.BirdOnMouse; return true;
             case "birdcolour": case "colourbird": picture = TrayPicture.ColourBird; return true;
+            case "bag": case "zipbag": picture = TrayPicture.Bag; return true;
+            case "bagcolour": case "colourbag": case "zipbagcolour": case "colourzipbag": picture = TrayPicture.BagColour; return true;
             case "mouse": picture = TrayPicture.Mouse; return true;
             case "trackball": picture = TrayPicture.Trackball; return true;
             case "keyboard": picture = TrayPicture.Keyboard; return true;
@@ -82,11 +93,21 @@ public static class TrayAwakeStyles
 {
     public const TrayAwakeStyle Default = TrayAwakeStyle.OnCup;
 
+    public static IReadOnlyList<TrayAwakeStyle> All { get; } = new[]
+    {
+        TrayAwakeStyle.OnCup, TrayAwakeStyle.CupBadge, TrayAwakeStyle.Solid, TrayAwakeStyle.Beans, TrayAwakeStyle.None,
+    };
+
+    /// <summary>The styles offered for a picture: zip bags only fill with beans or stay unchanged.</summary>
+    public static IReadOnlyList<TrayAwakeStyle> Offered(TrayPicture picture) =>
+        TrayPictures.IsBag(picture) ? new[] { TrayAwakeStyle.Beans, TrayAwakeStyle.None } : All;
+
     public static string Title(TrayAwakeStyle style) => style switch
     {
         TrayAwakeStyle.OnCup => "On a cup",
         TrayAwakeStyle.CupBadge => "Cup badge",
         TrayAwakeStyle.Solid => "Solid amber",
+        TrayAwakeStyle.Beans => "Coffee beans",
         _ => "No change",
     };
 
@@ -99,6 +120,7 @@ public static class TrayAwakeStyles
             "oncup" or "birdoncup" => TrayAwakeStyle.OnCup,
             "cupbadge" => TrayAwakeStyle.CupBadge,
             "solid" or "solidamber" or "filled" => TrayAwakeStyle.Solid,
+            "beans" or "coffeebeans" => TrayAwakeStyle.Beans,
             "none" or "nochange" => TrayAwakeStyle.None,
             _ => Default,
         };

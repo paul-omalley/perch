@@ -64,6 +64,18 @@ public interface IKeyObserver
     void OnAnyKey(ushort vk, uint scanCode, bool down, bool repeat);
 }
 
+/// <summary>
+/// Priority hook slot for the Hyper key, evaluated first on the hook thread before any other observer or binding.
+/// Also receives mouse button-down notifications so Hyper+click is treated as a chord instead of a tap.
+/// </summary>
+public interface IHyperKeyHook
+{
+    /// <summary>Returns true to swallow the key event.</summary>
+    bool OnKey(ushort vk, uint scanCode, uint flags, bool down);
+    /// <summary>Called when any physical mouse button (left, right, middle, X1, X2) goes down.</summary>
+    void OnMouseDown();
+}
+
 public sealed class HookEngine : IDisposable
 {
     private const uint WM_REINSTALL = 0x8001;                   // WM_APP + 1, posted to the hook thread
@@ -83,7 +95,11 @@ public sealed class HookEngine : IDisposable
     private volatile IPointerFilter[] filters = Array.Empty<IPointerFilter>();
     private volatile IHookObserver[] observers = Array.Empty<IHookObserver>();
     private volatile IKeyObserver[] keyObservers = Array.Empty<IKeyObserver>();
+    private volatile IHyperKeyHook? hyperHook;
     private readonly HashSet<ushort> keysDown = new();             // hook thread only: tells a held key repeating from a fresh press
+
+    /// <summary>Priority Hyper key hook (evaluated before filters, observers, and bindings).</summary>
+    public IHyperKeyHook? HyperHook { get => hyperHook; set => hyperHook = value; }
 
     /// <summary>Register a pointer filter (and, if it implements <see cref="IHookObserver"/>, its observer side). Safe to call from any thread.</summary>
     public void AddFilter(IPointerFilter f)
@@ -207,6 +223,17 @@ public sealed class HookEngine : IDisposable
         // Pointer movement and the main buttons are by far the most frequent events (thousands a second on a gaming mouse),
         // so they are passed on before anything is read or allocated.
         var msg = wParam.ToInt32();
+        var hh = hyperHook;
+        if (hh != null && msg is 0x0201 or 0x0204 or Win32.WM_MBUTTONDOWN or Win32.WM_XBUTTONDOWN)
+        {
+            try
+            {
+                var ms = ReadMouse(lParam);
+                if ((ms.Flags & (Win32.LLMHF_INJECTED | Win32.LLMHF_LOWER_IL_INJECTED)) == 0 && ms.ExtraInfo != Win32.PerchMagic)
+                    hh.OnMouseDown();
+            }
+            catch (Exception e) { HookLog.Error("Hyper mouse hook failed", e); }
+        }
         var fs = filters;
         if (observers.Length > 0 && msg is 0x0201 or 0x0202 or 0x0204 or 0x0205 or 0x0207 or 0x0208)
             NotifyButton(msg, lParam);
@@ -353,6 +380,13 @@ public sealed class HookEngine : IDisposable
         {
             var s = ReadKey(lParam);
             var vk = (ushort)s.VkCode;
+            var msgCode = wParam.ToInt32();
+            var keyDown = msgCode is Win32.WM_KEYDOWN or Win32.WM_SYSKEYDOWN;
+            var hh = hyperHook;
+            if (hh != null && s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0)
+            {
+                if (hh.OnKey(vk, s.ScanCode, s.Flags, keyDown)) return (IntPtr)1;
+            }
             var ko = keyObservers;
             if (ko.Length > 0 && s.ExtraInfo != Win32.PerchMagic)
             {

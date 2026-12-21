@@ -2,7 +2,15 @@ namespace Perch.Platform;
 
 public static class Paths
 {
-    public static string DataDir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Perch");
+    public static string DataDir
+    {
+        get
+        {
+            var custom = Environment.GetEnvironmentVariable("PERCH_REGISTRY_DIR");
+            if (!string.IsNullOrEmpty(custom)) return custom;
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Perch");
+        }
+    }
     public static string ConfigFile => Path.Combine(DataDir, "config.json");
     public static string LogDir => Path.Combine(DataDir, "logs");
     public static string LogFile => Path.Combine(LogDir, "perch.log");

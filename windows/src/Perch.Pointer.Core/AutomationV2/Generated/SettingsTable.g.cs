@@ -1424,7 +1424,8 @@ public static class SettingsTableData
   "description": "Scrolling keeps gliding after a fast spin of the wheel, a roll of the trackball in scroll mode, or a flick on the trackpad. Off until switched on.",
   "key": "sharedWheel.momentum.scroll.enabled",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1456,7 +1457,8 @@ public static class SettingsTableData
   ],
   "key": "sharedWheel.momentum.scroll.preset",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1473,7 +1475,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1491,7 +1494,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1509,7 +1513,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1525,7 +1530,8 @@ public static class SettingsTableData
   "description": "In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it. Releasing the scroll button while the ball is still turning also glides.",
   "key": "sharedWheel.momentum.scroll.keepGlidingAfterBallRelease",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1540,7 +1546,8 @@ public static class SettingsTableData
   "description": "A click ends a scroll glide. A wheel tick, a ball movement or a new finger on the trackpad always does, whatever this says.",
   "key": "sharedWheel.momentum.scroll.stopOnClick",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1556,7 +1563,8 @@ public static class SettingsTableData
   "itemType": "string",
   "key": "sharedWheel.momentum.disabledApps",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -1571,7 +1579,8 @@ public static class SettingsTableData
   "description": "The trackpad's Inertia scrolling then uses the shared Inertia settings (and the shared list of apps where it stays out of the way). Coast stays the trackpad's own. Turn it off to give the trackpad its own settings.",
   "key": "sharedWheel.momentumOnTrackpad",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3054,7 +3063,8 @@ public static class SettingsTableData
   "description": "Shows the audio devices in the Perch menu, so you can switch the speaker and the microphone and keep a device muted.",
   "key": "audio.enabled",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3069,7 +3079,8 @@ public static class SettingsTableData
   "description": "Keeps the devices you muted in Perch muted when they come back, for example after you unplug and replug them or the Mac wakes up.",
   "key": "audio.keepMuted",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3085,7 +3096,8 @@ public static class SettingsTableData
   "itemType": "string",
   "key": "audio.hiddenDevices",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3101,7 +3113,8 @@ public static class SettingsTableData
   "itemType": "string",
   "key": "audio.mutedOutputs",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3117,7 +3130,8 @@ public static class SettingsTableData
   "itemType": "string",
   "key": "audio.mutedInputs",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3135,7 +3149,8 @@ public static class SettingsTableData
   ],
   "key": "hyperKey.enabled",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3175,7 +3190,8 @@ public static class SettingsTableData
   ],
   "key": "hyperKey.source",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3208,7 +3224,8 @@ public static class SettingsTableData
   ],
   "key": "hyperKey.tapAction",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3228,7 +3245,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -3263,7 +3281,8 @@ public static class SettingsTableData
   "key": "hyperKey.tapModifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4151,7 +4170,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4186,7 +4206,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.show.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4206,7 +4227,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4241,7 +4263,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.playPause.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4261,7 +4284,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4296,7 +4320,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.faster.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4316,7 +4341,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4351,7 +4377,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.slower.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4371,7 +4398,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4406,7 +4434,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.back.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4426,7 +4455,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4461,7 +4491,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.nextSection.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4481,7 +4512,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4516,7 +4548,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.voice.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4536,7 +4569,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4571,7 +4605,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.clickThrough.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4597,7 +4632,8 @@ public static class SettingsTableData
   ],
   "key": "teleprompter.mode",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4614,7 +4650,8 @@ public static class SettingsTableData
   "max": 300,
   "min": 60,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4633,7 +4670,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0.2,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4651,7 +4689,8 @@ public static class SettingsTableData
   "max": 160,
   "min": 24,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4670,7 +4709,8 @@ public static class SettingsTableData
   "max": 2.5,
   "min": 1,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4689,7 +4729,8 @@ public static class SettingsTableData
   "max": 200,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4706,7 +4747,8 @@ public static class SettingsTableData
   "description": "The colour of the script's text (opacity is always full; the window has its own).",
   "key": "teleprompter.textColor",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4721,7 +4763,8 @@ public static class SettingsTableData
   "description": "The window's background colour (opacity is always full; the window has its own).",
   "key": "teleprompter.backgroundColor",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4736,7 +4779,8 @@ public static class SettingsTableData
   "description": "Flips the text left to right, for a mirror in front of a camera lens.",
   "key": "teleprompter.mirror",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4751,7 +4795,8 @@ public static class SettingsTableData
   "description": "A band that marks the line being read.",
   "key": "teleprompter.guideBand",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4766,7 +4811,8 @@ public static class SettingsTableData
   "description": "Lets clicks pass through the window to what is behind it.",
   "key": "teleprompter.clickThrough",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4781,7 +4827,8 @@ public static class SettingsTableData
   "description": "Keeps the window out of screen shares, recordings and screenshots, so only you see the script. Guarded: turning it off from a link would show the script in a share.",
   "key": "teleprompter.excludeFromCapture",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4796,7 +4843,8 @@ public static class SettingsTableData
   "description": "Counts 3, 2, 1 before Pace mode starts moving after a script is opened.",
   "key": "teleprompter.countdown",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4811,7 +4859,8 @@ public static class SettingsTableData
   "description": "Puts the window at the top centre of its display, under the camera, whenever it is let go.",
   "key": "teleprompter.snapToTop",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4826,7 +4875,8 @@ public static class SettingsTableData
   "description": "On: a clicker press (Back and Forward) moves a sentence. Off: it moves a paragraph.",
   "key": "teleprompter.clickerStepsBySentence",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4842,7 +4892,8 @@ public static class SettingsTableData
   "key": "teleprompter.voiceModel",
   "maxLength": 128,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4858,7 +4909,8 @@ public static class SettingsTableData
   "key": "teleprompter.microphoneID",
   "maxLength": 256,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4873,7 +4925,8 @@ public static class SettingsTableData
   "description": "Removes the --- properties block at the top of a note.",
   "key": "teleprompter.cleaner.frontMatter",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4888,7 +4941,8 @@ public static class SettingsTableData
   "description": "Removes Obsidian comments (between %% marks) and HTML comments.",
   "key": "teleprompter.cleaner.comments",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4903,7 +4957,8 @@ public static class SettingsTableData
   "description": "Removes callouts, keeping the content of the script callouts (the titles set in scriptCalloutTitles).",
   "key": "teleprompter.cleaner.callouts",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4918,7 +4973,8 @@ public static class SettingsTableData
   "description": "Removes code, Dataview and Tasks blocks.",
   "key": "teleprompter.cleaner.codeAndQueries",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4933,7 +4989,8 @@ public static class SettingsTableData
   "description": "Reads [[Note|Alias]] as Alias; embeds are removed.",
   "key": "teleprompter.cleaner.wikiLinks",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4948,7 +5005,8 @@ public static class SettingsTableData
   "description": "Turns bold, lists, quotes, tables, links and images into plain words.",
   "key": "teleprompter.cleaner.markdown",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4963,7 +5021,8 @@ public static class SettingsTableData
   "description": "Shows [square bracket] notes as stage directions: dimmed, not read in Voice mode and not counted in the pace.",
   "key": "teleprompter.cleaner.directions",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4978,7 +5037,8 @@ public static class SettingsTableData
   "description": "Removes tags, task boxes and footnotes.",
   "key": "teleprompter.cleaner.tagsAndTasks",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4993,7 +5053,8 @@ public static class SettingsTableData
   "description": "Removes the sections whose headings are listed in relatedHeadings.",
   "key": "teleprompter.cleaner.relatedSections",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5008,7 +5069,8 @@ public static class SettingsTableData
   "description": "Removes the \"Name:\" at the start of each speaker's turn in a pasted transcript, only for names that start at least two lines (a one-off \"Summary:\" is kept).",
   "key": "teleprompter.cleaner.speakerLabels",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5029,7 +5091,8 @@ public static class SettingsTableData
   "key": "teleprompter.cleaner.relatedHeadings",
   "maxItems": 20,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5049,7 +5112,8 @@ public static class SettingsTableData
   "key": "teleprompter.cleaner.scriptCalloutTitles",
   "maxItems": 20,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5160,7 +5224,8 @@ public static class SettingsTableData
   "max": 100,
   "min": 1,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5260,7 +5325,8 @@ public static class SettingsTableData
   ],
   "key": "device.hapticPowerSave",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5292,7 +5358,8 @@ public static class SettingsTableData
   ],
   "key": "device.panelPress",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5798,7 +5865,8 @@ public static class SettingsTableData
   "description": "After a flick on the trackpad, the pointer keeps gliding like a trackball rolling on. Off until switched on.",
   "key": "device.momentum.cursor.enabled",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5830,7 +5898,8 @@ public static class SettingsTableData
   ],
   "key": "device.momentum.cursor.preset",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5847,7 +5916,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5865,7 +5935,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5883,7 +5954,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5907,7 +5979,8 @@ public static class SettingsTableData
   ],
   "key": "device.momentum.cursor.edge",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5922,7 +5995,8 @@ public static class SettingsTableData
   "description": "A key press ends a cursor glide. A new finger on the trackpad always does, whatever this says.",
   "key": "device.momentum.cursor.stopOnKey",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5937,7 +6011,8 @@ public static class SettingsTableData
   "description": "Scrolling keeps gliding after a fast spin of the wheel, a roll of the trackball in scroll mode, or a flick on the trackpad. Off until switched on.",
   "key": "device.momentum.scroll.enabled",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5969,7 +6044,8 @@ public static class SettingsTableData
   ],
   "key": "device.momentum.scroll.preset",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -5986,7 +6062,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6004,7 +6081,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6022,7 +6100,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6038,7 +6117,8 @@ public static class SettingsTableData
   "description": "In scroll mode, a fast roll that you stop keeps the page gliding. Roll the ball again to stop it. Releasing the scroll button while the ball is still turning also glides.",
   "key": "device.momentum.scroll.keepGlidingAfterBallRelease",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6053,7 +6133,8 @@ public static class SettingsTableData
   "description": "A click ends a scroll glide. A wheel tick, a ball movement or a new finger on the trackpad always does, whatever this says.",
   "key": "device.momentum.scroll.stopOnClick",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6069,7 +6150,8 @@ public static class SettingsTableData
   "itemType": "string",
   "key": "device.momentum.disabledApps",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "device"
@@ -6225,7 +6307,8 @@ public static class SettingsTableData
   ],
   "key": "computer.appearance.interfaceFont",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "computer"
@@ -6262,7 +6345,8 @@ public static class SettingsTableData
   ],
   "key": "computer.appearance.colourSeed",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "computer"
@@ -6287,7 +6371,8 @@ public static class SettingsTableData
   ],
   "key": "computer.appearance.paletteStyle",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "computer"
@@ -6341,6 +6426,12 @@ public static class SettingsTableData
     "value": "colourBird"
    },
    {
+    "value": "bag"
+   },
+   {
+    "value": "bagColour"
+   },
+   {
     "value": "mouse"
    },
    {
@@ -6374,6 +6465,9 @@ public static class SettingsTableData
    },
    {
     "value": "solid"
+   },
+   {
+    "value": "beans"
    },
    {
     "value": "none"

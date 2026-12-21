@@ -7,10 +7,17 @@ public static class Models
 {
     public const string Spotlight1 = "spotlight1";
 
+    public static string? KindForModelId(int? modelId) => modelId switch
+    {
+        0xB042 or 0xB048 => DeviceKinds.MxMaster4,
+        _ => null,
+    };
+
     /// <summary>A built-in model by the name the device reports, as the Mac does (<c>DeviceKind.from(logitechName:)</c>).</summary>
     public static string? BuiltInKindForName(string name)
     {
         var n = name.ToLowerInvariant();
+        if (n.Contains("mx master 4")) return DeviceKinds.MxMaster4;
         if (n.Contains("mx master 3s")) return DeviceKinds.MxMaster3S;
         if (n.Contains("superstrike")) return DeviceKinds.ProX2Superstrike;
         if (n.Contains("spotlight 2")) return DeviceKinds.Spotlight2;
@@ -27,17 +34,19 @@ public static class Models
     }
 
     /// <summary>
-    /// The kind Perch gives a device: a built-in model, or (for a mouse, trackball or presenter the Mac has no built-in
-    /// support for) a <c>logi-</c> kind. Keyboards and everything else get none, and are never touched.
+    /// The kind Perch gives a device: a built-in model (model ID first, then reported name), or (for a mouse, trackball or presenter
+    /// the Mac has no built-in support for) a <c>logi-</c> kind. Keyboards and everything else get none, and are never touched.
     /// </summary>
-    public static string? KindFor(string name, int? deviceType)
+    public static string? KindFor(string name, int? deviceType, int? modelId = null)
     {
+        var byModel = KindForModelId(modelId);
+        if (byModel != null) return byModel;
         var known = BuiltInKindForName(name);
         if (known != null) return known;
         return IsMouseLike(deviceType) && name.Length > 0 ? CustomKind(name) : null;
     }
 
-    public static bool IsBuiltIn(string kind) => kind is DeviceKinds.MxMaster3S or DeviceKinds.Spotlight2 or DeviceKinds.ProX2Superstrike or Spotlight1
+    public static bool IsBuiltIn(string kind) => kind is DeviceKinds.MxMaster3S or DeviceKinds.MxMaster4 or DeviceKinds.Spotlight2 or DeviceKinds.ProX2Superstrike or Spotlight1
         or DeviceKinds.IstPro or DeviceKinds.Huge;
 
     /// <summary>HID++ device types: 3 mouse, 4 trackpad, 5 trackball, 6 presenter.</summary>

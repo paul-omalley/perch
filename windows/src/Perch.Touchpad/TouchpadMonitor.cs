@@ -81,6 +81,7 @@ internal sealed class TouchpadMonitor : IDisposable
         ForgetPads();
         Register();
         ClearSnapshot();
+        TouchpadContactBridge.PublishReset();
     }
 
     private void Open()
@@ -128,6 +129,7 @@ internal sealed class TouchpadMonitor : IDisposable
         source = null;
         ForgetPads();
         ClearSnapshot();
+        TouchpadContactBridge.PublishReset();
         Snapshot.Heard = false;
         if (was) Log.Info("Touchpad: listening switched off");
     }
@@ -237,7 +239,15 @@ internal sealed class TouchpadMonitor : IDisposable
         var events = pad.Recogniser.Process(frame);
         Snapshot.Fingers = pad.Recogniser.FingerCount;
         Snapshot.Largest = pad.Recogniser.LargestSize;
-        Snapshot.Contacts = frame.Fingers.All(f => f.Touching) ? frame.Fingers : frame.Fingers.Where(f => f.Touching).ToList();     // a lifting finger is gone from the drawing at once
+        var touching = frame.Fingers.All(f => f.Touching) ? frame.Fingers : frame.Fingers.Where(f => f.Touching).ToList();
+        Snapshot.Contacts = touching;     // a lifting finger is gone from the drawing at once
+        if (touching.Count > 0)
+        {
+            double sx = 0, sy = 0;
+            foreach (var f in touching) { sx += f.X; sy += f.Y; }
+            TouchpadContactBridge.Publish(new TouchpadContactFrame(touching.Count, sx / touching.Count, sy / touching.Count, frame.Time));
+        }
+        else TouchpadContactBridge.Publish(new TouchpadContactFrame(0, 0, 0, frame.Time));
         foreach (var e in events)
         {
             Snapshot.LastGesture = e.Gesture;

@@ -1,7 +1,9 @@
 namespace Perch.Core.Tray;
 
-/// <summary>The bird art the program ships (256 pixel masters; see windows/tools/make-tray-art.py). Any of the three can be missing, and the picture then falls back to a drawn mouse.</summary>
-public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? ColourBird)
+/// <summary>The tray art the program ships (256 pixel masters; see windows/tools/make-tray-art.py). Missing art falls back to a drawn mouse.</summary>
+public sealed record TrayArtSet(
+    Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? ColourBird,
+    Pixmap? Bag = null, Pixmap? BagBeans = null, Pixmap? BagColour = null, Pixmap? BagBeansColour = null)
 {
     public static readonly TrayArtSet Empty = new(null, null, null);
 
@@ -10,6 +12,15 @@ public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? Colou
         TrayPicture.Bird => Bird,
         TrayPicture.BirdOnMouse => BirdOnMouse,
         TrayPicture.ColourBird => ColourBird,
+        TrayPicture.Bag => Bag,
+        TrayPicture.BagColour => BagColour,
+        _ => null,
+    };
+
+    public Pixmap? AwakeBag(TrayPicture picture) => picture switch
+    {
+        TrayPicture.Bag => BagBeans ?? Bag,
+        TrayPicture.BagColour => BagBeansColour ?? BagColour,
         _ => null,
     };
 }
@@ -17,7 +28,7 @@ public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? Colou
 /// <summary>
 /// Draws the tray icon at any pixel size: the chosen picture, with Keep Awake's mark when it is on. Nothing here touches GDI+ or the registry;
 /// the result is a <see cref="Pixmap"/> the Windows side turns into an icon. The Keep Awake marks follow the Mac's (<c>MenuBarIcon.swift</c>), with
-/// an amber cup in place of the Mac's tinted one.
+/// an amber cup or coffee bean in place of the Mac's tinted one.
 /// </summary>
 public static class TrayIconComposer
 {
@@ -29,19 +40,32 @@ public static class TrayIconComposer
     {
         var s = (double)size;
         var canvas = new Pixmap(size, size);
+        // Zip bags fill with coffee beans for any non-None Keep Awake style (matching Mac MenuBarIcon.swift).
+        if (TrayPictures.IsBag(picture))
+        {
+            var rect = new RectF(0, 0, s, s);
+            var master = awake == TrayAwakeStyle.None ? art.For(picture) : art.AwakeBag(picture);
+            if (master is not null)
+            {
+                canvas.SourceOver(picture == TrayPicture.BagColour
+                    ? Pixmap.Scaled(master, rect, size, size)
+                    : Pixmap.Scaled(master, rect, size, size, ink));
+            }
+            else
+            {
+                canvas.SourceOver(Pixmap.Solid(TrayArt.Silhouette(TrayPicture.Mouse, rect, size), ink));
+            }
+            return canvas;
+        }
         switch (awake)
         {
             case TrayAwakeStyle.OnCup:
-                // The picture sits on the rim of a cup, a little smaller to make room. The bird perches (its feet dip into the rim);
-                // the drawn pictures stand on it.
                 var side = (TrayPictures.UsesBirdArt(picture) ? 0.58 : 0.52) * s;
                 canvas.SourceOver(Picture(picture, new RectF((s - side) / 2, 0, side, side), size, ink, art));
                 canvas.SourceOver(Cup(new RectF(0.139 * s, 0.54 * s, 0.722 * s, 0.43 * s), size, TrayInk.Amber));
                 break;
             case TrayAwakeStyle.CupBadge:
                 canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art));
-                // Clear a thin halo round the badge so it reads against the picture (the Mac clears a whole circle; on a full-size
-                // picture that would bite too much out of it), then draw the cup in it.
                 var badge = new RectF(0.49 * s, 0.6 * s, 0.49 * s, 0.38 * s);
                 canvas.Erase(Mask.Of(size, size, TrayArt.CupHalo(badge, Math.Max(0.075 * s, 1.1))));
                 canvas.SourceOver(Cup(badge, size, TrayInk.Amber));
@@ -50,8 +74,14 @@ public static class TrayIconComposer
                 var square = Mask.Of(size, size, Shape.RoundedRect(new RectF(0.5 / 18 * s, 0.5 / 18 * s, 17.0 / 18 * s, 17.0 / 18 * s), 4.5 / 18 * s));
                 canvas.SourceOver(Pixmap.Solid(square, TrayInk.Amber));
                 var inner = new RectF(0, 0, s, s).Inset(2.6 / 18 * s);
-                // The picture is cut out of the square, the colour bird too: its coral and amber would melt into the amber at 16 pixels.
                 canvas.Erase(PictureMask(picture, inner, size, art));
+                break;
+            case TrayAwakeStyle.Beans:
+                canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art));
+                // Matches Mac NSRect(x: 8.9, y: 0.6, w: 8.2, h: 6.2) in 18x18 bottom-up coords.
+                var beanRect = new RectF(8.9 / 18 * s, 11.2 / 18 * s, 8.2 / 18 * s, 6.2 / 18 * s);
+                canvas.Erase(Mask.Of(size, size, TrayArt.BeanHalo(beanRect, Math.Max(0.075 * s, 1.1))));
+                canvas.SourceOver(Pixmap.Solid(TrayArt.Bean(beanRect, size), TrayInk.Amber));
                 break;
             default:
                 canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art));
@@ -64,6 +94,8 @@ public static class TrayIconComposer
     private static Pixmap Picture(TrayPicture picture, RectF rect, int size, Rgb ink, TrayArtSet art)
     {
         if (picture == TrayPicture.ColourBird && art.ColourBird is { } colour) return Pixmap.Scaled(colour, rect, size, size);
+        if (picture == TrayPicture.BagColour && art.BagColour is { } bagColour) return Pixmap.Scaled(bagColour, rect, size, size);
+        if (picture == TrayPicture.Bag && art.Bag is { } bag) return Pixmap.Scaled(bag, rect, size, size, ink);
         return Pixmap.Solid(PictureMask(picture, rect, size, art), ink);
     }
 
@@ -72,7 +104,6 @@ public static class TrayIconComposer
     {
         if (TrayPictures.UsesBirdArt(picture))
         {
-            // The colour bird has no one-colour art of its own; its silhouette is the same bird.
             var master = picture == TrayPicture.ColourBird ? art.Bird ?? art.ColourBird : art.For(picture);
             if (master is not null) return Pixmap.Scaled(master, rect, size, size, TrayInk.White).AlphaMask();
             picture = TrayPicture.Mouse;
@@ -174,6 +205,42 @@ public static class TrayArt
     /// </summary>
     public static Func<double, double, bool> CupHalo(RectF box, double margin) =>
         Shape.RoundedRect(new RectF(box.X - margin, box.Y - margin, box.W + 2 * margin, box.H + 2 * margin), margin * 3);
+
+    /// <summary>A tilted coffee bean with an S-curve seam cut out, matching Mac MenuBarIcon.swift.</summary>
+    public static Mask Bean(RectF box, int size)
+    {
+        double cx = box.X + box.W / 2.0, cy = box.Y + box.H / 2.0;
+        double rx = box.W / 2.0, ry = box.H / 2.0;
+        // Top-down Y negates the Mac's +24 degree tilt.
+        double angle = -24.0 * Math.PI / 180.0;
+        double cos = Math.Cos(-angle), sin = Math.Sin(-angle);
+        var seamPts = Shape.Curve((-rx * 0.85, 0), (-rx * 0.25, -ry * 0.45), (rx * 0.25, ry * 0.45), (rx * 0.85, 0), 14);
+        var seam = Shape.Stroke(seamPts, Math.Max(box.H * 0.14, 1.0));
+        return Mask.Of(size, size, (x, y) =>
+        {
+            double dx = x - cx, dy = y - cy;
+            double lx = dx * cos - dy * sin;
+            double ly = dx * sin + dy * cos;
+            double nx = lx / rx, ny = ly / ry;
+            return nx * nx + ny * ny <= 1.0 && !seam(lx, ly);
+        });
+    }
+
+    public static Func<double, double, bool> BeanHalo(RectF box, double margin)
+    {
+        double cx = box.X + box.W / 2.0, cy = box.Y + box.H / 2.0;
+        double rx = box.W / 2.0 + margin, ry = box.H / 2.0 + margin;
+        double angle = -24.0 * Math.PI / 180.0;
+        double cos = Math.Cos(-angle), sin = Math.Sin(-angle);
+        return (x, y) =>
+        {
+            double dx = x - cx, dy = y - cy;
+            double lx = dx * cos - dy * sin;
+            double ly = dx * sin + dy * cos;
+            double nx = lx / rx, ny = ly / ry;
+            return nx * nx + ny * ny <= 1.0;
+        };
+    }
 
     private static (Func<double, double, bool> Body, Func<double, double, bool> Handle) CupShapes(RectF box)
     {

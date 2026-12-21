@@ -56,7 +56,9 @@ public static class Discovery
         }
         dev.S.Name = System.Text.Encoding.UTF8.GetString(name.Take(count).ToArray());
         dev.S.DeviceType = (await dev.Request(nameIdx.Value, 2).ConfigureAwait(false))?[4];
-        dev.S.Kind = Models.KindFor(dev.S.Name, dev.S.DeviceType);
+        var fwInfo = await dev.Call(FeatureId.FirmwareVersion, 0).ConfigureAwait(false);
+        if (fwInfo != null) dev.S.ModelId = HidppModelInfo.Parse(HidppReplies.Payload(fwInfo))?.PrimaryModelId;
+        dev.S.Kind = Models.KindFor(dev.S.Name, dev.S.DeviceType, dev.S.ModelId);
 
         await dev.FeatureIndex(FeatureId.WirelessStatus).ConfigureAwait(false);       // so its "I have reconnected" notices are recognised
         dev.S.Controls.Clear();

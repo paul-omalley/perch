@@ -11,6 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
     <ProjectReference Include="..\Perch.Platform\Perch.Platform.csproj" />
+    <ProjectReference Include="..\Perch.Pointer.Core\Perch.Pointer.Core.csproj" />
     <ProjectReference Include="..\Perch.Touchpad.Core\Perch.Touchpad.Core.csproj" />
   </ItemGroup>
 </Project>

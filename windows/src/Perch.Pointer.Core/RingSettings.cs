@@ -175,6 +175,8 @@ public sealed class SharedWheelSettings
 {
     public ScrollDirectionPreference? ScrollDirection { get; set; }
     public SmoothScrollSettings? SmoothScroll { get; set; }
+    public Momentum.MomentumSettings? Momentum { get; set; }
+    public bool? MomentumOnTrackpad { get; set; }
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
-    [JsonIgnore] public bool IsEmpty => ScrollDirection == null && SmoothScroll == null && (Extra == null || Extra.Count == 0);
+    [JsonIgnore] public bool IsEmpty => ScrollDirection == null && SmoothScroll == null && Momentum == null && MomentumOnTrackpad != true && (Extra == null || Extra.Count == 0);
 }

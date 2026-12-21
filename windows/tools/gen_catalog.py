@@ -4,7 +4,7 @@ so the Windows app's catalogue ids, titles, categories and macOS specs can never
 from the Mac ones. Run from the windows/ folder:  python3 tools/gen_catalog.py"""
 import re, sys, pathlib
 
-swift = pathlib.Path.home() / "Developer/trackball-remapper/Sources/RemapperCore/ActionCatalog.swift"
+swift = pathlib.Path(__file__).resolve().parents[2] / "Sources/RemapperCore/ActionCatalog.swift"
 out = pathlib.Path(__file__).resolve().parent.parent / "src/Perch.Core/Catalog/MacCatalog.g.cs"
 text = swift.read_text()
 
@@ -12,6 +12,7 @@ consts = {
     "highlighter": "highlighter", "slowPointer": "slowPointer", "scrollMode": "scrollMode",
     "customShortcut": "shortcut", "launch": "launch", "shell": "shell", "typeText": "text",
     "disable": "disable", "gesture": "gesture", "press": "press", "haptic": "haptic", "none": "none", "macro": "macro",
+    "ring": "ring",
 }
 cats = {"pointer": "Pointer", "mouse": "Mouse", "scroll": "Scroll", "windows": "Windows", "editing": "Editing",
         "browser": "Browser", "capture": "Capture", "tools": "Tools", "media": "Media", "system": "System",
@@ -35,6 +36,8 @@ def spec(expr):
     if m: return 'Spec.Step("%s")' % m.group(1)
     m = re.fullmatch(r'sys\("(.*?)"\)', expr)
     if m: return 'Spec.System("%s")' % m.group(1)
+    m = re.fullmatch(r'open\("(.*?)"\)', expr)
+    if m: return 'Spec.Launch("%s")' % esc(m.group(1))
     m = re.fullmatch(r'ActionSpec\(\.mouseClick, button: (\d+), clickCount: (\d+)\)', expr)
     if m: return "Spec.Click(%s, %s)" % (m.group(1), m.group(2))
     m = re.fullmatch(r'ActionSpec\(\.system, systemAction: "(.*?)"\)', expr)

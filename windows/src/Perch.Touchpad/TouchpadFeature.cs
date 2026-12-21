@@ -139,9 +139,10 @@ public sealed class TouchpadFeature : IPerchFeature
         {
             if (stopped || host == null || monitor == null) return;
             var bound = TouchpadConfig.BoundGestures(host.Config).Count > 0;
+            var momentumWants = TouchpadContactBridge.MomentumWantsPad?.Invoke() == true;
             var paused = host.IsPaused;
             monitor.FireEnabled = TouchpadPolicy.ShouldFire(bound, paused);
-            monitor.SetListening(TouchpadPolicy.ShouldListen(pads.Count > 0, bound, paused, pagesOpen > 0));
+            monitor.SetListening(TouchpadPolicy.ShouldListen(pads.Count > 0, bound || momentumWants, paused, pagesOpen > 0));
             var info = Describe();
             var signature = info.Status + "|" + info.Subtitle + "|" + info.Tone;
             if (signature == lastSignature) return;

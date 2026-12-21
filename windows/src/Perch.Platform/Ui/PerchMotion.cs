@@ -24,17 +24,21 @@ public static class PerchMotion
     public static readonly Duration State = Clamp(PerchMotionTokens.State.Seconds);
     public static readonly Duration Momentum = Clamp(PerchMotionTokens.Momentum.Seconds);
     public static readonly Duration Quick = new(TimeSpan.FromSeconds(0.15));
+    public static readonly Duration Morph = new(TimeSpan.FromSeconds(0.20));
+    public static readonly Duration FastEffects = new(TimeSpan.FromSeconds(0.10));
     public static readonly Duration Page = Clamp(PerchMotionTokens.Page.Seconds);
     public static readonly Duration ReducedFade = new(TimeSpan.FromSeconds(PerchMotionTokens.ReducedFadeSeconds));
 
     private static readonly IEasingFunction EaseOut = Freeze(new CubicEase { EasingMode = EasingMode.EaseOut });
     // A drag let go with some speed settles with a small overshoot.
     private static readonly IEasingFunction Overshoot = Freeze(new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.35 });
+    private static readonly IEasingFunction MorphEase = Freeze(new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 });
 
     private static T Freeze<T>(T freezable) where T : Freezable { freezable.Freeze(); return freezable; }
 
     /// <summary>The easing for the settle after a drag let go: a little overshoot. Pass it with <see cref="Momentum"/>.</summary>
     public static IEasingFunction OvershootEasing => Overshoot;
+    public static IEasingFunction MorphEasing => MorphEase;
 
     /// <summary>
     /// Moves a number property to a value. With <paramref name="smooth"/> off (or when motion is reduced) it is set at once. A new call takes over

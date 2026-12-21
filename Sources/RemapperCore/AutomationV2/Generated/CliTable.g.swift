@@ -1820,7 +1820,8 @@ public enum CliTableData {
    "teleprompter"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "summary": "Teleprompter: a floating script reader for presenting",
   "tier": "safe"
@@ -1837,7 +1838,8 @@ public enum CliTableData {
    "show"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1861,7 +1863,8 @@ public enum CliTableData {
    "hide"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1884,7 +1887,8 @@ public enum CliTableData {
    "toggle"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1908,7 +1912,8 @@ public enum CliTableData {
    "play"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1931,7 +1936,8 @@ public enum CliTableData {
    "pause"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1960,7 +1966,8 @@ public enum CliTableData {
    "toggle-play"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "method": "POST",
@@ -1998,7 +2005,8 @@ public enum CliTableData {
    "speed"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "body": {
@@ -2047,7 +2055,8 @@ public enum CliTableData {
    "jump"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "body": {
@@ -2093,7 +2102,8 @@ public enum CliTableData {
    "open"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "body": {
@@ -2148,7 +2158,8 @@ public enum CliTableData {
    "load"
   ],
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "request": {
    "body": {

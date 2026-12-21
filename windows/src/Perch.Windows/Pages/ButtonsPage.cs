@@ -370,7 +370,7 @@ internal sealed class ButtonsPage : PerchPage
 
         if (c.IsCritical && own)
             stack.Children.Add(Ui.Notice($"This replaces {c.Name.ToLowerInvariant()} on this mouse. Keep another way to click.", StatusTone.Warning).WithMargin(0, 6, 0, 0));
-        return Ui.Card(stack, 16);
+        return Ui.Card(stack, 16).Anchor("device.actions-ring");
     }
 
     private sealed record Control(Trigger Trigger, string Title);
@@ -405,7 +405,8 @@ internal sealed class ButtonsPage : PerchPage
         var config = ctx.Host.Config;
         var current = config.OwnBindings(scope).FirstOrDefault(b => b.Trigger == c.Trigger)?.Action ?? config.EffectiveBinding(c.Trigger, scope)?.Action;
         var slowPercent = Math.Round(Perch.Pointer.Core.PointerConfig.PointerSpeed(config, DeviceKind).Factor * 100);
-        var dlg = new ActionPickerWindow(c.Title, current, Perch.Macros.MacroCatalog.List(ctx.Host), globalSlowPercent: slowPercent) { Owner = Window.GetWindow(rightPane) };
+        var isTrackball = DeviceKind is DeviceKinds.IstPro or DeviceKinds.Huge;
+        var dlg = new ActionPickerWindow(c.Title, current, Perch.Macros.MacroCatalog.List(ctx.Host), globalSlowPercent: slowPercent, allowRing: ActionsRingSpec.CanOpenFrom(c.Trigger), isTrackball: isTrackball) { Owner = Window.GetWindow(rightPane) };
         if (dlg.ShowDialog() != true || dlg.Result == null) return;
         var result = dlg.Result;
         Edit(c, own => { own.RemoveAll(b => b.Trigger == c.Trigger); own.Add(new ButtonBinding(c.Trigger, result)); return true; });

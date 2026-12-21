@@ -6,10 +6,10 @@ namespace Perch.Core.Tests;
 public class TrayPictureTests
 {
     [Fact]
-    public void ThereAreTheMacsSixInTheMacsOrderAndTheDefaultIsTheBird()
+    public void ThereAreTheMacsEightInTheMacsOrderAndTheDefaultIsTheBird()
     {
-        Assert.Equal(new[] { "Bird", "Bird on mouse", "Colour bird", "Mouse", "Trackball", "Keyboard" }, TrayPictures.All.Select(TrayPictures.Title));
-        Assert.Equal(new[] { "bird", "birdOnMouse", "birdColour", "mouse", "trackball", "keyboard" }, TrayPictures.All.Select(TrayPictures.Id));
+        Assert.Equal(new[] { "Bird", "Bird on mouse", "Colour bird", "Zip bag", "Zip bag (colour)", "Mouse", "Trackball", "Keyboard" }, TrayPictures.All.Select(TrayPictures.Title));
+        Assert.Equal(new[] { "bird", "birdOnMouse", "birdColour", "bag", "bagColour", "mouse", "trackball", "keyboard" }, TrayPictures.All.Select(TrayPictures.Id));
         Assert.Equal(TrayPicture.Bird, TrayPictures.Default);
         Assert.Equal(TrayPicture.Bird, TrayPictures.Parse(null));
     }
@@ -35,6 +35,11 @@ public class TrayPictureTests
     [InlineData("Color Bird", TrayPicture.ColourBird)]
     [InlineData("birdColor", TrayPicture.ColourBird)]
     [InlineData("Colour bird", TrayPicture.ColourBird)]
+    [InlineData("bag", TrayPicture.Bag)]
+    [InlineData("Zip bag", TrayPicture.Bag)]
+    [InlineData("bagColour", TrayPicture.BagColour)]
+    [InlineData("bagColor", TrayPicture.BagColour)]
+    [InlineData("Zip bag (colour)", TrayPicture.BagColour)]
     [InlineData("MOUSE", TrayPicture.Mouse)]
     [InlineData("Trackball", TrayPicture.Trackball)]
     [InlineData("keyboard", TrayPicture.Keyboard)]
@@ -57,10 +62,19 @@ public class TrayPictureTests
     }
 
     [Fact]
-    public void OnlyTheColourBirdKeepsItsColours()
+    public void OnlyTheColourPicturesKeepTheirColours()
     {
-        foreach (var p in TrayPictures.All) Assert.Equal(p != TrayPicture.ColourBird, TrayPictures.IsMonochrome(p));
-        Assert.Equal(new[] { TrayPicture.Bird, TrayPicture.BirdOnMouse, TrayPicture.ColourBird }, TrayPictures.All.Where(TrayPictures.UsesBirdArt));
+        foreach (var p in TrayPictures.All)
+            Assert.Equal(p is not (TrayPicture.ColourBird or TrayPicture.BagColour), TrayPictures.IsMonochrome(p));
+        Assert.Equal(new[] { TrayPicture.Bird, TrayPicture.BirdOnMouse, TrayPicture.ColourBird, TrayPicture.Bag, TrayPicture.BagColour }, TrayPictures.All.Where(TrayPictures.UsesBirdArt));
+    }
+
+    [Fact]
+    public void BagsOnlyOfferBeansOrNone()
+    {
+        Assert.Equal(new[] { TrayAwakeStyle.Beans, TrayAwakeStyle.None }, TrayAwakeStyles.Offered(TrayPicture.Bag));
+        Assert.Equal(new[] { TrayAwakeStyle.Beans, TrayAwakeStyle.None }, TrayAwakeStyles.Offered(TrayPicture.BagColour));
+        Assert.Equal(TrayAwakeStyles.All, TrayAwakeStyles.Offered(TrayPicture.Bird));
     }
 
     [Theory]
@@ -69,6 +83,8 @@ public class TrayPictureTests
     [InlineData("Cup badge", TrayAwakeStyle.CupBadge)]
     [InlineData("SOLID", TrayAwakeStyle.Solid)]
     [InlineData("filled", TrayAwakeStyle.Solid)]
+    [InlineData("beans", TrayAwakeStyle.Beans)]
+    [InlineData("Coffee beans", TrayAwakeStyle.Beans)]
     [InlineData("None", TrayAwakeStyle.None)]
     [InlineData("No change", TrayAwakeStyle.None)]
     [InlineData("nonsense", TrayAwakeStyle.OnCup)]
@@ -117,7 +133,9 @@ public class TrayIconComposerTests
         return p;
     }
 
-    private static readonly TrayArtSet Art = new(Disc(256, false), Disc(256, false), Disc(256, true));
+    private static readonly TrayArtSet Art = new(
+        Disc(256, false), Disc(256, false), Disc(256, true),
+        Disc(256, false), Disc(256, false), Disc(256, true), Disc(256, true));
 
     private static (float R, float G, float B, float A) At(Pixmap p, int x, int y)
     {
@@ -177,13 +195,41 @@ public class TrayIconComposerTests
     }
 
     [Fact]
-    public void TheColourBirdKeepsItsOwnColoursWhateverTheTaskbar()
+    public void TheColourBirdAndBagKeepTheirOwnColoursWhateverTheTaskbar()
     {
-        var dark = TrayIconComposer.Compose(TrayPicture.ColourBird, TrayAwakeStyle.None, 32, TrayInk.White, Art);
-        var light = TrayIconComposer.Compose(TrayPicture.ColourBird, TrayAwakeStyle.None, 32, TrayInk.NearBlack, Art);
-        Assert.Equal(dark.Data, light.Data);
-        var (r, g, b, a) = At(dark, 16, 16);
-        Assert.True(a > 0.99f && r > 0.99f && g < 0.01f && b < 0.01f);
+        foreach (var pic in new[] { TrayPicture.ColourBird, TrayPicture.BagColour })
+        {
+            var dark = TrayIconComposer.Compose(pic, TrayAwakeStyle.None, 32, TrayInk.White, Art);
+            var light = TrayIconComposer.Compose(pic, TrayAwakeStyle.None, 32, TrayInk.NearBlack, Art);
+            Assert.Equal(dark.Data, light.Data);
+            var (r, g, b, a) = At(dark, 16, 16);
+            Assert.True(a > 0.99f && r > 0.99f && g < 0.01f && b < 0.01f);
+        }
+    }
+
+    [Fact]
+    public void BagsUseTheirBeansArtForEveryAwakeStyleExceptNone()
+    {
+        var emptyBag = Disc(256, false);
+        var fullBag = new Pixmap(256, 256); // smaller square to distinguish from emptyBag
+        for (var y = 64; y < 192; y++)
+            for (var x = 64; x < 192; x++) { var i = (y * 256 + x) * 4; fullBag.Data[i + 3] = 1; }
+        var bagArt = new TrayArtSet(null, null, null, emptyBag, fullBag, Disc(256, true), fullBag);
+        var off = TrayIconComposer.Compose(TrayPicture.Bag, TrayAwakeStyle.None, 32, TrayInk.White, bagArt);
+        foreach (var s in new[] { TrayAwakeStyle.OnCup, TrayAwakeStyle.CupBadge, TrayAwakeStyle.Solid, TrayAwakeStyle.Beans })
+        {
+            var on = TrayIconComposer.Compose(TrayPicture.Bag, s, 32, TrayInk.White, bagArt);
+            Assert.NotEqual(off.Data, on.Data);
+        }
+    }
+
+    [Fact]
+    public void ABeanBadgeSitsInTheBottomRightOfNonBagPictures()
+    {
+        var icon = TrayIconComposer.Compose(TrayPicture.Bird, TrayAwakeStyle.Beans, 32, TrayInk.White, Art);
+        Assert.True(AmberPixels(icon) > 20);
+        var plain = TrayIconComposer.Compose(TrayPicture.Bird, TrayAwakeStyle.None, 32, TrayInk.White, Art);
+        Assert.Equal(plain.AlphaAt(6, 6), icon.AlphaAt(6, 6));
     }
 
     [Fact]
@@ -223,7 +269,7 @@ public class TrayIconComposerTests
     [Fact]
     public void SolidIsAnAmberSquareWithThePictureCutOutOfIt()
     {
-        foreach (var picture in TrayPictures.All)
+        foreach (var picture in TrayPictures.All.Where(p => !TrayPictures.IsBag(p)))
         {
             var icon = TrayIconComposer.Compose(picture, TrayAwakeStyle.Solid, 32, TrayInk.White, Art);
             Assert.True(AmberPixels(icon) > 400, picture.ToString());

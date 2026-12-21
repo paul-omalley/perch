@@ -25,10 +25,6 @@ internal static class HomeUi
     /// <summary>A symbol by its Fluent name, with a fallback when this version of the icon set does not have it.</summary>
     public static SymbolRegular Named(string fluentName, SymbolRegular fallback) => Enum.TryParse<SymbolRegular>(fluentName, out var s) ? s : fallback;
 
-    private static readonly Brush WhiteEighty = Frozen(Color.FromArgb(0xCC, 0xFF, 0xFF, 0xFF));
-    private static readonly Brush WhiteNinety = Frozen(Color.FromArgb(0xE6, 0xFF, 0xFF, 0xFF));
-    private static Brush Frozen(Color c) { var b = new SolidColorBrush(c); b.Freeze(); return b; }
-
     // ---- a chip
 
     /// <summary>A small neutral pill on a hub row. A device's chip has a green dot for "connected" and its battery where it is known.</summary>
@@ -74,26 +70,51 @@ internal static class HomeUi
     // ---- a hub row
 
     /// <summary>
-    /// One of the three full-width rows under "Your Perch": a 44 square with the hub's symbol, its title and one live line, chips that wrap, and a chevron.
-    /// The whole row is one button (an underlay); the chips sit above it as buttons of their own, so a click on a chip opens that tool and a click anywhere
-    /// else opens the hub.
+    /// One of the three full-width rows under "Your Perch", rendered as a segmented Material 3 group:
+    /// 56x56 primary-container icon square, title and live status, chips, and chevron.
     /// </summary>
-    public static FrameworkElement HubRow(string title, SymbolRegular symbol, string status, IReadOnlyList<HomeHubs.Chip> chips, string? more, Action open, Func<HomeHubs.Chip, Action?> chipAction)
+    public static FrameworkElement HubRow(string title, SymbolRegular symbol, string status, IReadOnlyList<HomeHubs.Chip> chips, string? more,
+        Action open, Func<HomeHubs.Chip, Action?> chipAction, int index = 0, int count = 1)
     {
+        var c = Perch.Core.Design.Material.HomeHubMetrics.Corners(index, count);
+        var corners = new CornerRadius(c.TopLeft, c.TopRight, c.BottomRight, c.BottomLeft);
         var grid = new Grid();
-        var underlay = new PressSurface { Radius = Ui.CardRadius, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, ScaleOnPress = false }.Describe($"{title}. {status}", $"Opens {title}");
+        var underlay = new PressSurface
+        {
+            CustomCorners = corners,
+            FillKey = PerchTheme.MatSurfaceContainer,
+            EdgeKey = null,
+            ScaleOnPress = false,
+            MorphCornerOnPress = false,
+        }.Describe($"{title}. {status}", $"Opens {title}");
         underlay.Click += (_, _) => open();
         grid.Children.Add(underlay);
 
-        var content = new Grid { Margin = new Thickness(16) };
+        var pad = Perch.Core.Design.Material.HomeHubMetrics.Padding;
+        var content = new Grid { Margin = new Thickness(pad) };
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         content.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = new SymbolIcon(symbol) { FontSize = 22, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Accent);
-        var square = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(12), Child = icon, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0), IsHitTestVisible = false };
-        square.SetResourceReference(Border.BackgroundProperty, PerchTheme.AccentSoft);
+        var icon = new SymbolIcon(symbol)
+        {
+            FontSize = Perch.Core.Design.Material.HomeHubMetrics.IconSize,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.MatOnPrimaryContainer);
+        var squareSize = Perch.Core.Design.Material.HomeHubMetrics.IconContainerSize;
+        var square = new Border
+        {
+            Width = squareSize,
+            Height = squareSize,
+            CornerRadius = new CornerRadius(16),
+            Child = icon,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 16, 0),
+            IsHitTestVisible = false,
+        };
+        square.SetResourceReference(Border.BackgroundProperty, PerchTheme.MatPrimaryContainer);
         Grid.SetColumn(square, 0);
 
         var middle = new StackPanel();
@@ -106,7 +127,7 @@ internal static class HomeUi
         middle.Children.Add(head);
         if (chips.Count > 0 || more != null)
         {
-            var flow = new ChipFlow { Margin = new Thickness(0, 8, 0, 0) };
+            var flow = new ChipFlow { Margin = new Thickness(0, 10, 0, 0) };
             foreach (var chip in chips) flow.Children.Add(Chip(chip, chipAction(chip)));
             if (more != null)
             {
@@ -118,8 +139,8 @@ internal static class HomeUi
         }
         Grid.SetColumn(middle, 1);
 
-        var chevron = new SymbolIcon(SymbolRegular.ChevronRight24) { FontSize = 14, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), IsHitTestVisible = false };
-        chevron.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Tertiary);
+        var chevron = new SymbolIcon(SymbolRegular.ChevronRight24) { FontSize = 16, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0), IsHitTestVisible = false };
+        chevron.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.MatOnSurfaceVariant);
         Grid.SetColumn(chevron, 2);
 
         content.Children.Add(square); content.Children.Add(middle); content.Children.Add(chevron);
@@ -129,30 +150,37 @@ internal static class HomeUi
 
     // ---- a card that asks for a look
 
-    /// <summary>An icon, one or two lines and (when there is one) the button that sorts it out. Orange, because it needs a look.</summary>
-    public static FrameworkElement Attention(SymbolRegular symbol, string text, string? actionTitle = null, Action? action = null)
+    /// <summary>Tonal ExtraLarge-corner (28px) attention card matching HomeAttentionMetrics.</summary>
+    public static FrameworkElement Attention(SymbolRegular symbol, string text, string? actionTitle = null, Action? action = null,
+        Perch.Core.Design.Material.HomeAttentionTone tone = Perch.Core.Design.Material.HomeAttentionTone.Conflict)
     {
-        var tint = Ui.ToneColor(StatusTone.Warning);
+        var (containerRole, contentRole) = Perch.Core.Design.Material.HomeAttentionMetrics.Roles(tone);
+        var containerKey = "Mat" + containerRole + "Brush";
+        var contentKey = "Mat" + contentRole + "Brush";
         var row = new Grid();
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(32) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var icon = new SymbolIcon(symbol) { FontSize = 18, Foreground = new SolidColorBrush(tint), VerticalAlignment = VerticalAlignment.Center };
-        var label = Ui.Text(text, PerchTypeScale.Callout.Size);
-        label.VerticalAlignment = VerticalAlignment.Center;
+        var icon = new SymbolIcon(symbol) { FontSize = 20, VerticalAlignment = VerticalAlignment.Center };
+        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, contentKey);
+        var label = new TextBlock { Text = text, FontSize = PerchTypeScale.Callout.Size, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        label.SetResourceReference(TextBlock.ForegroundProperty, contentKey);
         Grid.SetColumn(icon, 0); Grid.SetColumn(label, 1);
         row.Children.Add(icon); row.Children.Add(label);
         if (actionTitle != null && action != null)
         {
-            var b = Ui.ButtonFor(actionTitle, action);
+            var b = new MaterialButton(actionTitle, action, MaterialButtonStyle.Filled, MaterialButtonSize.ExtraSmall);
             b.Margin = new Thickness(12, 0, 0, 0); b.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(b, 2); row.Children.Add(b);
         }
         var card = new Border
         {
-            Child = row, CornerRadius = new CornerRadius(Ui.CardRadius), Padding = new Thickness(14, 10, 14, 10), Margin = new Thickness(0, 0, 0, 10), BorderThickness = new Thickness(1),
-            Background = new SolidColorBrush(Color.FromArgb(0x1A, tint.R, tint.G, tint.B)), BorderBrush = new SolidColorBrush(Color.FromArgb(0x40, tint.R, tint.G, tint.B)),
+            Child = row,
+            CornerRadius = new CornerRadius(Perch.Core.Design.Material.HomeAttentionMetrics.Corner),
+            Padding = new Thickness(18, 12, 16, 12),
+            Margin = new Thickness(0, 0, 0, 10),
         };
+        card.SetResourceReference(Border.BackgroundProperty, containerKey);
         AutomationProperties.SetName(card, text);
         return card;
     }
@@ -160,24 +188,20 @@ internal static class HomeUi
     // ---- a quick action tile
 
     /// <summary>
-    /// One quick action: at least 66 tall and as tall as its text needs (the grid sizes it; nothing here has a fixed height), a symbol with the tick or play mark
-    /// at the right, a name and what it is doing under it. On is filled with the accent colour (white text, a tick, and the word On or the
-    /// time, so it never relies on colour alone); an action that only does something (Zoom, a workspace) is plain, with a small play mark, and never lit.
-    /// A spinner takes the symbol's place from the press until the state has changed.
+    /// v2.13.0 calmer, shorter quick action tile: at least 86 tall, resting corner 16 for every state (never pill),
+    /// pressing morphs to 12. Inline checkmark next to the icon when lit, primary fill with on-primary ink.
     /// </summary>
     public sealed class Tile
     {
-        /// <summary>The least a tile is tall. A tile is as tall as its content needs when that is more.</summary>
-        public const double MinHeight = 66;
+        public const double MinHeight = Perch.Core.Design.Material.HomeTileMetrics.MinHeight;
         public HomeAction Action { get; }
         public PressSurface Surface { get; }
         private readonly ContentControl slot = new() { Width = 22, Height = 22, Focusable = false, HorizontalAlignment = HorizontalAlignment.Left };
         private readonly SymbolIcon icon;
-        private readonly SymbolIcon tick = new(SymbolRegular.CheckmarkCircle24) { FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        private readonly SymbolIcon play = new(SymbolRegular.Play24) { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock title = new() { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
-        // The state line gets the tile's whole width and wraps onto a second line before it is ever cut: "Until Sun 17:00" must always be readable.
-        private readonly TextBlock line = new() { FontSize = PerchTypeScale.Caption.Size, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
+        private readonly SymbolIcon tick = new(SymbolRegular.CheckmarkCircle24) { FontSize = 15, Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        private readonly SymbolIcon play = new(SymbolRegular.Play24) { FontSize = 12, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        private readonly TextBlock title = new() { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0), MaxHeight = 60 };
+        private readonly TextBlock line = new() { FontSize = PerchTypeScale.Caption.Size, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 2, 0, 0) };
         private bool? shownOn;
         private bool shownWorking;
         private string shownLine = "\0";
@@ -185,23 +209,40 @@ internal static class HomeUi
         public Tile(HomeAction action, Action<Tile> click)
         {
             Action = action;
-            icon = new SymbolIcon(Symbol(action.Symbol)) { FontSize = 18 };
+            icon = new SymbolIcon(Symbol(action.Symbol)) { FontSize = Perch.Core.Design.Material.HomeTileMetrics.IconSize };
             slot.Content = icon;
             title.Text = action.Title;
             tick.Visibility = Visibility.Collapsed;
             play.Visibility = action.Kind == HomeActionKind.Act ? Visibility.Visible : Visibility.Collapsed;
-            play.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Tertiary);
+            play.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.MatOnSurfaceVariant);
+
+            var leading = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            slot.VerticalAlignment = VerticalAlignment.Center;
+            leading.Children.Add(slot);
+            leading.Children.Add(tick);
 
             var top = new Grid { MinHeight = 22 };
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            slot.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(slot, 0); Grid.SetColumn(tick, 1); Grid.SetColumn(play, 1);
-            top.Children.Add(slot); top.Children.Add(tick); top.Children.Add(play);
+            Grid.SetColumn(leading, 0); Grid.SetColumn(play, 1);
+            top.Children.Add(leading); top.Children.Add(play);
             var stack = new StackPanel();
             stack.Children.Add(top); stack.Children.Add(title); stack.Children.Add(line);
 
-            Surface = new PressSurface { Radius = 14, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = stack, Padding = new Thickness(12, 9, 12, 10), MinHeight = MinHeight };
+            Surface = new PressSurface
+            {
+                Radius = Perch.Core.Design.Material.HomeTileMetrics.Corner(Perch.Core.Design.Material.HomeTileKind.Off, false, PerchMotion.Reduced),
+                PressedRadius = Perch.Core.Design.Material.HomeTileMetrics.Corner(Perch.Core.Design.Material.HomeTileKind.Off, true, PerchMotion.Reduced),
+                FillKey = PerchTheme.MatSurfaceContainer,
+                EdgeKey = null,
+                Content = stack,
+                Padding = new Thickness(
+                    Perch.Core.Design.Material.HomeTileMetrics.PadLeft,
+                    Perch.Core.Design.Material.HomeTileMetrics.PadVertical,
+                    Perch.Core.Design.Material.HomeTileMetrics.PadRight,
+                    Perch.Core.Design.Material.HomeTileMetrics.PadVertical),
+                MinHeight = MinHeight,
+            };
             Surface.VerticalContentAlignment = VerticalAlignment.Center;
             Surface.Click += (_, _) => click(this);
         }
@@ -215,14 +256,14 @@ internal static class HomeUi
                 var first = shownOn == null;
                 shownOn = lit;
                 Surface.SetLit(lit, animate: !first);
-                Surface.EdgeKey = lit ? null : PerchTheme.Hairline;
-                Surface.FillKey = lit ? null : PerchTheme.Card;
-                // White on the accent, ordinary text on a card. A lit tile also carries a tick, so on is never only a colour.
-                SetBrush(title, lit ? PerchTheme.OnAccent : PerchTheme.Primary);
+                Surface.EdgeKey = null;
+                Surface.FillKey = lit ? null : PerchTheme.MatSurfaceContainer;
+                SetBrush(title, lit ? PerchTheme.MatOnPrimary : PerchTheme.MatOnSurface);
                 tick.Visibility = lit ? Visibility.Visible : Visibility.Collapsed;
-                if (lit) tick.Foreground = WhiteNinety; else tick.ClearValue(System.Windows.Controls.Control.ForegroundProperty);
-                icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, lit ? PerchTheme.OnAccent : PerchTheme.Primary);
-                if (lit) line.Foreground = WhiteEighty; else line.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Secondary);
+                tick.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, lit ? PerchTheme.MatOnPrimary : PerchTheme.MatOnSurface);
+                icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, lit ? PerchTheme.MatOnPrimary : PerchTheme.MatOnSurface);
+                line.SetResourceReference(TextBlock.ForegroundProperty, lit ? PerchTheme.MatOnPrimary : PerchTheme.MatOnSurfaceVariant);
+                line.Opacity = lit ? 0.85 : 1.0;
             }
             if (shownLine != stateLine) { shownLine = stateLine; line.Text = stateLine; }
             if (shownWorking != working)

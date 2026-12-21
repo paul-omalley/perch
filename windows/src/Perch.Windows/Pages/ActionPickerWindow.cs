@@ -33,6 +33,9 @@ internal sealed partial class ActionPickerWindow : FluentWindow
     private readonly StackPanel extra = new();
     private readonly ActionSpec? original;
     private readonly bool nested;
+    private readonly bool allowRing;
+    private readonly bool allowMacrosWhenNested;
+    private readonly bool isTrackball;
     private readonly double globalSlowPercent;
     private ChordRecorder? recorder;
     private bool settingTarget;
@@ -41,14 +44,20 @@ internal sealed partial class ActionPickerWindow : FluentWindow
 
     private readonly IReadOnlyList<(string Id, string Name)> macros;
 
-    /// <param name="nested">The action sits inside a gesture or a short and long press: no gestures, presses or macros, and "Nothing" in place of "swallow".</param>
+    /// <param name="nested">The action sits inside a gesture, a short and long press or an Actions Ring slot.</param>
     /// <param name="globalSlowPercent">The shared Slow pointer speed, shown beside "use the shared speed".</param>
-    public ActionPickerWindow(string controlTitle, ActionSpec? current, IReadOnlyList<(string Id, string Name)>? macros = null, bool nested = false, double globalSlowPercent = 30)
+    /// <param name="allowRing">Whether Actions Ring can be picked on this trigger.</param>
+    /// <param name="allowMacrosWhenNested">Whether macros remain selectable while nested (true for Actions Ring slots).</param>
+    /// <param name="isTrackball">Whether the device is a trackball (defaults new gestures to Ball style vs Mouse style).</param>
+    public ActionPickerWindow(string controlTitle, ActionSpec? current, IReadOnlyList<(string Id, string Name)>? macros = null, bool nested = false, double globalSlowPercent = 30, bool allowRing = true, bool allowMacrosWhenNested = false, bool isTrackball = false)
     {
         original = current;
         this.nested = nested;
+        this.allowRing = allowRing && !nested;
+        this.allowMacrosWhenNested = allowMacrosWhenNested;
+        this.isTrackball = isTrackball;
         this.globalSlowPercent = globalSlowPercent;
-        this.macros = nested ? Array.Empty<(string, string)>() : macros ?? Array.Empty<(string, string)>();
+        this.macros = nested && !allowMacrosWhenNested ? Array.Empty<(string, string)>() : macros ?? Array.Empty<(string, string)>();
         Title = (nested ? "Choose " : "Action for ") + controlTitle;
         Width = 580; SizeToContent = SizeToContent.Height; MaxHeight = 800;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -109,19 +118,23 @@ internal sealed partial class ActionPickerWindow : FluentWindow
         if (original != null && Describe(original) is { } keep && !IsEditable(original))
             all.Add(new Choice(KeepId, "Keep the current action: " + keep, "Current", false));
         all.Add(new Choice(ActionCatalog.Disable, nested ? "Nothing" : "Do nothing (swallow the control)", "Other", false));
+        var sawRing = false;
         foreach (var cat in Enum.GetValues<CatalogCategory>())
         {
             foreach (var e in ActionCatalog.Entries.Where(x => x.Category == cat))
             {
                 if (e.Id == ActionCatalog.Disable) continue;
-                if (nested && !PointerActions.AllowedInside(e.Id)) continue;
-                // The five pointer choices have no fixed action in the catalogue: each one is built here from its options.
+                if (e.Id == PointerActions.Ring) { sawRing = true; if (!this.allowRing) continue; }
+                if (nested && !(allowMacrosWhenNested ? PointerActions.AllowedInRingSlot(e.Id) : PointerActions.AllowedInside(e.Id))) continue;
+                // The pointer choices have no fixed action in the catalogue: each one is built here from its options.
                 if (PointerActions.IsChoice(e.Id)) { all.Add(new Choice(e.Id, e.Title, ActionCatalog.CategoryTitle(cat), false)); continue; }
                 var spec = ActionCatalog.SpecFor(e.Id);
                 if (spec == null || !ActionPlanner.IsRunnable(spec)) continue;
                 all.Add(new Choice(e.Id, e.Title, ActionCatalog.CategoryTitle(cat), false));
             }
         }
+        if (!sawRing && this.allowRing)
+            all.Add(new Choice(PointerActions.Ring, "Actions Ring", "Mouse & pointer", false));
         foreach (var (id, name) in macros) all.Add(new Choice(MacroPrefix + id, "Run macro: " + name, "Macros", false));
         all.Add(new Choice(ActionCatalog.Shortcut, "Keyboard shortcut…", "Launch & automate", true));
         all.Add(new Choice(ActionCatalog.Launch, "Open an app, file or web page…", "Launch & automate", true));
@@ -136,7 +149,11 @@ internal sealed partial class ActionPickerWindow : FluentWindow
     private bool IsEditable(ActionSpec a)
     {
         if (a.Kind == ActionKinds.None) return true;
-        if (PointerActions.ChoiceOf(a) is { } pointer) return !nested || PointerActions.AllowedInside(pointer);
+        if (PointerActions.ChoiceOf(a) is { } pointer)
+        {
+            if (pointer == PointerActions.Ring && !allowRing) return false;
+            return !nested || (allowMacrosWhenNested ? PointerActions.AllowedInRingSlot(pointer) : PointerActions.AllowedInside(pointer));
+        }
         if (Perch.Macros.MacroCatalog.IsMacro(a)) return macros.Any(m => m.Id == a.Target);
         if (a.Kind is ActionKinds.Launch or ActionKinds.Shell or ActionKinds.TypeText) return true;
         if (a.Kind == ActionKinds.Shortcut && (!string.IsNullOrWhiteSpace(a.Target) || MacShortcuts.ToChordText(a) != null)) return true;
@@ -172,18 +189,33 @@ internal sealed partial class ActionPickerWindow : FluentWindow
             else if (Perch.Macros.MacroCatalog.IsMacro(current)) id = MacroPrefix + current.Target;
             else if (current.Kind == ActionKinds.None) id = ActionCatalog.Disable;
             else if (current.Kind == ActionKinds.Shortcut && (!string.IsNullOrWhiteSpace(current.Target) || MacShortcuts.ToChordText(current) != null)) id = ActionCatalog.Shortcut;
+            else if (current.Kind == ActionKinds.Launch && MatchLaunchPreset(current) is { } launchPreset) id = launchPreset;
             else if (current.Kind == ActionKinds.Launch) id = ActionCatalog.Launch;
             else if (current.Kind == ActionKinds.Shell) id = ActionCatalog.Shell;
             else if (current.Kind == ActionKinds.TypeText) id = ActionCatalog.TypeText;
             else id = current.Preset ?? current.SystemAction;
             settingTarget = true;
             if (current.Kind == ActionKinds.Shortcut) target.Text = !string.IsNullOrWhiteSpace(current.Target) ? current.Target! : MacShortcuts.ToChordText(current) ?? "";
-            else if (current.Kind is ActionKinds.Launch or ActionKinds.Shell or ActionKinds.TypeText) target.Text = current.Target ?? "";
+            else if (id == ActionCatalog.Launch || current.Kind is ActionKinds.Shell or ActionKinds.TypeText) target.Text = current.Target ?? "";
             settingTarget = false;
         }
         foreach (ListBoxItem it in listBox.Items)
             if (it.Tag is Choice c && c.Id == id) { it.IsSelected = true; listBox.ScrollIntoView(it); break; }
         UpdateTarget();
+    }
+
+    private static string? MatchLaunchPreset(ActionSpec a)
+    {
+        if (a.Preset != null && a.Preset != ActionCatalog.Launch && ActionCatalog.Entry(a.Preset)?.Spec != null)
+            return a.Preset;
+        var t = a.Target?.Trim();
+        return t switch
+        {
+            "/System/Library/CoreServices/Finder.app" => "openFinder",
+            "~/Downloads" => "openDownloads",
+            "~" => "openHome",
+            _ => null,
+        };
     }
 
     private Choice? Selected => (listBox.SelectedItem as ListBoxItem)?.Tag as Choice;

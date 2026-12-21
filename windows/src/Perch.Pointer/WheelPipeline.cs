@@ -38,6 +38,7 @@ internal sealed class WheelPipeline : IDisposable
     private volatile Dictionary<string, WheelPolicy> policies = new();
 
     public WheelTrace Trace { get; } = new();
+    public Momentum.MomentumService? Momentum { get; set; }
 
     public WheelPipeline(IPerchHost host)
     {
@@ -75,11 +76,20 @@ internal sealed class WheelPipeline : IDisposable
             return false;
         }
         var policy = WheelPolicies.Find(p, device, out var via);
-        if (policy == null) { Note(device, delta, horizontal, false, WheelNote.SmoothingOff); return false; }
-
-        // A notch the user bound to an action belongs to Perch's own bindings.
         var direction = horizontal ? (delta > 0 ? WheelDirection.TiltRight : WheelDirection.TiltLeft) : (delta > 0 ? WheelDirection.Up : WheelDirection.Down);
         if (host.Resolved(device).IsBound(Notches[(int)direction])) { Note(device, delta, horizontal, false, WheelNote.Bound, via); return false; }
+
+        if (Momentum != null && !PointerNative.InjectionBlockedAtPointer() && !PointerNative.AnyModifierDown())
+        {
+            var flipM = policy != null && (horizontal ? policy.FlipHorizontal : policy.FlipVertical);
+            var dM = flipM ? -delta : delta;
+            if (Momentum.TryHandleWheel(dM, horizontal, device))
+            {
+                Note(device, delta, horizontal, true, WheelNote.Smoothed, via);
+                return true;
+            }
+        }
+        if (policy == null) { Note(device, delta, horizontal, false, WheelNote.SmoothingOff); return false; }
 
         // Windows drops input injected into an elevated window by an app that is not elevated, so the real wheel is left alone there.
         if (PointerNative.InjectionBlockedAtPointer()) { Note(device, delta, horizontal, false, WheelNote.Elevated, via); return false; }

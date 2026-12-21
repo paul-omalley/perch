@@ -115,6 +115,73 @@ public sealed class SimMouse : IHidppLine
         return m;
     }
 
+    public static SimMouse MxMaster4()
+    {
+        var m = new SimMouse { Name = "MX Master 4", DeviceType = 3, SmartTorque = 75, HapticEnabled = 0x03, HapticLevel = 60, PanelForce = 100 };
+        m.AddName(); m.AddWireless(); m.AddBattery(); m.AddFirmwareMx4();
+        m.Controls.AddRange(new[] { (0x50, (byte)0x00, (byte)0), (0x51, (byte)0x00, (byte)0), (0x52, (byte)0x30, (byte)0), (0x53, (byte)0x30, (byte)0),
+                                    (0x56, (byte)0x30, (byte)0), (0xC3, (byte)0x30, (byte)1), (0xC4, (byte)0x30, (byte)0),
+                                    (0x1A0, (byte)0x30, (byte)0), (0xD7, (byte)0xA0, (byte)0) });
+        m.AddControls(); m.AddDpi(); m.AddSmartShiftEnhanced(); m.AddHiRes(); m.AddThumb(); m.AddHapticsMx4(); m.AddForceButton(); m.AddEasySwitch(); m.AddFeatureSet();
+        return m;
+    }
+
+    public int SmartTorque = 75;
+    public int PanelForce = 100;
+
+    private void AddFirmwareMx4() => Add(FeatureId.FirmwareVersion, (f, p) =>
+    {
+        if (f == 0) return B(2, 0, 0, 0, 0, 0, 0, 0xB0, 0x42, 0, 0, 0, 0);
+        return p[0] == 0 ? B(0, 'R', 'B', 'M', 0x01, 0x02, 0x00, 0x03) : B(1, 'B', 'L', 'D', 0x01, 0x00, 0x00, 0x01);
+    });
+
+    private void AddSmartShiftEnhanced() => Add(FeatureId.SmartShiftEnhanced, Recording(FeatureId.SmartShiftEnhanced, (f, p) =>
+    {
+        switch (f)
+        {
+            case 0: return B(0x01, 10, 75, 100);
+            case 1: return B(SmartMode, SmartThreshold, SmartTorque);
+            case 2: SmartMode = p[0]; SmartThreshold = p[1]; SmartTorque = p[2]; return B(p[0], p[1], p[2]);
+            default: return null;
+        }
+    }, 2));
+
+    private void AddHapticsMx4() => Add(FeatureId.Haptics, Recording(FeatureId.Haptics, (f, p) =>
+    {
+        switch (f)
+        {
+            case 0:
+                uint mask = 0x0807_FFFFu;
+                return B(0, 0x01, 0, 60, (int)(mask >> 24), (int)((mask >> 16) & 0xFF), (int)((mask >> 8) & 0xFF), (int)(mask & 0xFF));
+            case 1: return B(HapticEnabled, HapticLevel);
+            case 2: HapticEnabled = p[0]; HapticLevel = p[1]; return B(p[0], p[1]);
+            case 4: Played.Add(p[0]); return B(0);
+            default: return null;
+        }
+    }, 2, 4));
+
+    private void AddForceButton() => Add(FeatureId.ForceSensingButton, Recording(FeatureId.ForceSensingButton, (f, p) =>
+    {
+        switch (f)
+        {
+            case 1: return B(0, 0x01, 0x00, 100, 0x00, 140, 0x00, 80, 2);
+            case 2: return B(PanelForce >> 8, PanelForce & 0xFF, (int)(PanelForce * 2.5) >> 8, (int)(PanelForce * 2.5) & 0xFF);
+            case 3: PanelForce = p[1] << 8 | p[2]; return B(p[0], p[1], p[2], p[3], p[4]);
+            default: return null;
+        }
+    }, 3));
+
+    private void AddEasySwitch()
+    {
+        Add(FeatureId.ChangeHost, (f, p) => f == 0 ? B(3, 0) : null);
+        Add(FeatureId.HostsInfo, (f, p) =>
+        {
+            if (f == 1) return B(p[0], p[0] == 0 ? 1 : 0, p[0] == 0 ? 5 : 4, 0, p[0] == 0 ? 2 : 0);
+            if (f == 3 && p[0] == 0) return B(0, 0, 'P', 'C');
+            return null;
+        });
+    }
+
     public static SimMouse Spotlight2()
     {
         var m = new SimMouse { Name = "Spotlight 2", DeviceType = 6, Battery = 55 };

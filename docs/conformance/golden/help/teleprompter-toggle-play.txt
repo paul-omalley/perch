@@ -3,8 +3,6 @@ perch teleprompter toggle-play: Play the open script, or pause it
 Usage:
   perch teleprompter toggle-play [options]
 
-[Mac only]
-
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

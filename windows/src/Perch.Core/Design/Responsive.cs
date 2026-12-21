@@ -76,13 +76,13 @@ public static class ShellLayout
     public static readonly IReadOnlySet<string> PresentingPages = new HashSet<string>
     {
         "pointer.shared.effects", "pointer.shared.keystrokes", "pointer.shared.keepawake", "pointer.shared.desktop", "pointer.shared.mirror",
-        "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.workspaces",
+        "pointer.shared.audio", "pointer.shared.teleprompter", "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.workspaces",
     };
 
     /// <summary>The pages Shared settings opens.</summary>
     public static readonly IReadOnlySet<string> SharedPages = new HashSet<string>
     {
-        "pointer.shared.speed", "pointer.shared.wheel", "macros", "keyboards.keytester", "keyboards.typing", "automation", "sync.backup", "general",
+        "pointer.shared.speed", "pointer.shared.wheel", "macros", "pointer.shared.keyboard", "keyboards.keytester", "keyboards.typing", "automation", "sync.backup", "general",
     };
 
     /// <summary>The pages Your devices opens under "Manage" (they used to be reached only from the sidebar): the mice Perch has seen, and the Logitech receivers.</summary>
