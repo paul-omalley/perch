@@ -20,4 +20,5 @@ internal static class Spec
     public static ActionSpec Step(string direction) => new(ActionKinds.ScrollStep) { Direction = direction };
     public static ActionSpec System(string name) => new(ActionKinds.System) { SystemAction = name };
     public static ActionSpec None() => new(ActionKinds.None);
+    public static ActionSpec Launch(string target) => new(ActionKinds.Launch) { Target = target };
 }

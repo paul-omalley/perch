@@ -72,7 +72,8 @@ public static class ActionPlanner
                 };
 
             case ActionKinds.Launch:
-                return string.IsNullOrWhiteSpace(a.Target) ? new UnavailablePlan("Nothing to open") : new LaunchPlan(a.Target!);
+                if (string.IsNullOrWhiteSpace(a.Target)) return new UnavailablePlan("Nothing to open");
+                return MacLaunchTargets.ForWindows(a.Target!) is { } target ? new LaunchPlan(target) : new UnavailablePlan("That is a Mac app, which cannot open on Windows");
 
             case ActionKinds.Shell:
                 return string.IsNullOrWhiteSpace(a.Target) ? new UnavailablePlan("No command") : new ShellPlan(a.Target!);
@@ -154,5 +155,23 @@ public static class ActionPlanner
             case WinAction.Unavailable u: return new UnavailablePlan(u.Reason);
             default: return new UnavailablePlan("Unknown table entry");
         }
+    }
+}
+
+/// <summary>
+/// Launch targets written on a Mac (the catalogue's Open Finder, Open the Downloads folder, Open the Home folder, and paths typed there) as Windows ones:
+/// Finder is File Explorer, ~ is the user's folder (forward slashes become backslashes), and any other .app is a Mac app with no Windows version.
+/// Anything else (a Windows path, a web address, an app name) is left as it is.
+/// </summary>
+public static class MacLaunchTargets
+{
+    public static string? ForWindows(string target)
+    {
+        var t = target.Trim();
+        if (t.Equals("/System/Library/CoreServices/Finder.app", StringComparison.OrdinalIgnoreCase)) return "explorer.exe";
+        if (t == "~") return "%USERPROFILE%";
+        if (t.StartsWith("~/", StringComparison.Ordinal)) return "%USERPROFILE%\\" + t[2..].Replace('/', '\\');
+        if (t.StartsWith('/') && t.TrimEnd('/').EndsWith(".app", StringComparison.OrdinalIgnoreCase)) return null;
+        return target;
     }
 }

@@ -4151,7 +4151,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4186,7 +4187,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.show.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4206,7 +4208,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4241,7 +4244,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.playPause.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4261,7 +4265,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4296,7 +4301,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.faster.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4316,7 +4322,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4351,7 +4358,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.slower.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4371,7 +4379,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4406,7 +4415,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.back.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4426,7 +4436,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4461,7 +4472,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.nextSection.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4481,7 +4493,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4516,7 +4529,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.voice.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4536,7 +4550,8 @@ public static class SettingsTableData
   "max": 255,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4571,7 +4586,8 @@ public static class SettingsTableData
   "key": "teleprompter.keys.clickThrough.modifiers",
   "maxItems": 4,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4597,7 +4613,8 @@ public static class SettingsTableData
   ],
   "key": "teleprompter.mode",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4614,7 +4631,8 @@ public static class SettingsTableData
   "max": 300,
   "min": 60,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4633,7 +4651,8 @@ public static class SettingsTableData
   "max": 1,
   "min": 0.2,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4651,7 +4670,8 @@ public static class SettingsTableData
   "max": 160,
   "min": 24,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4670,7 +4690,8 @@ public static class SettingsTableData
   "max": 2.5,
   "min": 1,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4689,7 +4710,8 @@ public static class SettingsTableData
   "max": 200,
   "min": 0,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4706,7 +4728,8 @@ public static class SettingsTableData
   "description": "The colour of the script's text (opacity is always full; the window has its own).",
   "key": "teleprompter.textColor",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4721,7 +4744,8 @@ public static class SettingsTableData
   "description": "The window's background colour (opacity is always full; the window has its own).",
   "key": "teleprompter.backgroundColor",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4736,7 +4760,8 @@ public static class SettingsTableData
   "description": "Flips the text left to right, for a mirror in front of a camera lens.",
   "key": "teleprompter.mirror",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4751,7 +4776,8 @@ public static class SettingsTableData
   "description": "A band that marks the line being read.",
   "key": "teleprompter.guideBand",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4766,7 +4792,8 @@ public static class SettingsTableData
   "description": "Lets clicks pass through the window to what is behind it.",
   "key": "teleprompter.clickThrough",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4781,7 +4808,8 @@ public static class SettingsTableData
   "description": "Keeps the window out of screen shares, recordings and screenshots, so only you see the script. Guarded: turning it off from a link would show the script in a share.",
   "key": "teleprompter.excludeFromCapture",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4796,7 +4824,8 @@ public static class SettingsTableData
   "description": "Counts 3, 2, 1 before Pace mode starts moving after a script is opened.",
   "key": "teleprompter.countdown",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4811,7 +4840,8 @@ public static class SettingsTableData
   "description": "Puts the window at the top centre of its display, under the camera, whenever it is let go.",
   "key": "teleprompter.snapToTop",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4826,7 +4856,8 @@ public static class SettingsTableData
   "description": "On: a clicker press (Back and Forward) moves a sentence. Off: it moves a paragraph.",
   "key": "teleprompter.clickerStepsBySentence",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4842,7 +4873,8 @@ public static class SettingsTableData
   "key": "teleprompter.voiceModel",
   "maxLength": 128,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4858,7 +4890,8 @@ public static class SettingsTableData
   "key": "teleprompter.microphoneID",
   "maxLength": 256,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4873,7 +4906,8 @@ public static class SettingsTableData
   "description": "Removes the --- properties block at the top of a note.",
   "key": "teleprompter.cleaner.frontMatter",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4888,7 +4922,8 @@ public static class SettingsTableData
   "description": "Removes Obsidian comments (between %% marks) and HTML comments.",
   "key": "teleprompter.cleaner.comments",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4903,7 +4938,8 @@ public static class SettingsTableData
   "description": "Removes callouts, keeping the content of the script callouts (the titles set in scriptCalloutTitles).",
   "key": "teleprompter.cleaner.callouts",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4918,7 +4954,8 @@ public static class SettingsTableData
   "description": "Removes code, Dataview and Tasks blocks.",
   "key": "teleprompter.cleaner.codeAndQueries",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4933,7 +4970,8 @@ public static class SettingsTableData
   "description": "Reads [[Note|Alias]] as Alias; embeds are removed.",
   "key": "teleprompter.cleaner.wikiLinks",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4948,7 +4986,8 @@ public static class SettingsTableData
   "description": "Turns bold, lists, quotes, tables, links and images into plain words.",
   "key": "teleprompter.cleaner.markdown",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4963,7 +5002,8 @@ public static class SettingsTableData
   "description": "Shows [square bracket] notes as stage directions: dimmed, not read in Voice mode and not counted in the pace.",
   "key": "teleprompter.cleaner.directions",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4978,7 +5018,8 @@ public static class SettingsTableData
   "description": "Removes tags, task boxes and footnotes.",
   "key": "teleprompter.cleaner.tagsAndTasks",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -4993,7 +5034,8 @@ public static class SettingsTableData
   "description": "Removes the sections whose headings are listed in relatedHeadings.",
   "key": "teleprompter.cleaner.relatedSections",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5008,7 +5050,8 @@ public static class SettingsTableData
   "description": "Removes the \"Name:\" at the start of each speaker's turn in a pasted transcript, only for names that start at least two lines (a one-off \"Summary:\" is kept).",
   "key": "teleprompter.cleaner.speakerLabels",
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5029,7 +5072,8 @@ public static class SettingsTableData
   "key": "teleprompter.cleaner.relatedHeadings",
   "maxItems": 20,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"
@@ -5049,7 +5093,8 @@ public static class SettingsTableData
   "key": "teleprompter.cleaner.scriptCalloutTitles",
   "maxItems": 20,
   "platforms": [
-   "mac"
+   "mac",
+   "windows"
   ],
   "scope": {
    "kind": "global"

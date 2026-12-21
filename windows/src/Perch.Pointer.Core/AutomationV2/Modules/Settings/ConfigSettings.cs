@@ -12,7 +12,7 @@ namespace Perch.Pointer.Core.V2;
 /// </summary>
 public static class ConfigSettings
 {
-    public static readonly string[] Sections = { "gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "pointerTools", "windowTools", "zoomTools", "device" };
+    public static readonly string[] Sections = { "gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "pointerTools", "windowTools", "zoomTools", "teleprompter", "device" };
 
     /// <summary>The typed class of each section stored as one object in config.json.</summary>
     public static readonly IReadOnlyDictionary<string, Type> Types = new Dictionary<string, Type>
@@ -20,7 +20,7 @@ public static class ConfigSettings
         ["gate"] = typeof(GateConfig), ["pointerSpeed"] = typeof(PointerSpeedSettings), ["scroll"] = typeof(ScrollSettings), ["effects"] = typeof(EffectSettings),
         ["ring"] = typeof(RingSettings), ["sharedWheel"] = typeof(SharedWheelSettings), ["keystrokes"] = typeof(KeystrokeSettings), ["keepAwake"] = typeof(KeepAwakeSettings),
         ["desktop"] = typeof(DesktopSettings), ["mirror"] = typeof(MirrorSettings), ["pointerTools"] = typeof(PointerToolsSettings), ["windowTools"] = typeof(WindowToolsSettings),
-        ["zoomTools"] = typeof(ZoomToolsSettings),
+        ["zoomTools"] = typeof(ZoomToolsSettings), ["teleprompter"] = typeof(Teleprompter.TeleprompterSettings),
     };
 
     private static JsonObject? ExtraObject(AppConfig c, string name) =>

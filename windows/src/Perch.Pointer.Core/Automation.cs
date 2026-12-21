@@ -182,6 +182,17 @@ public static class Automation
         list.Add(new("draw.show", "Draw on the screen", AutomationSafety.Safe, Array.Empty<string>(), "Freeze the display the pointer is on and draw on it (Esc leaves)"));
         list.Add(new("break.start", "Start a break timer", AutomationSafety.Safe, new[] { "minutes" }, "Show a full-screen countdown for a break (minutes, 1 to 180; the setting's default when left out)"));
         list.Add(new("break.stop", "End the break timer", AutomationSafety.Safe, Array.Empty<string>(), "End the break countdown"));
+        // The teleprompter (docs/teleprompter.md): nine safe commands and teleprompter.load, which is guarded because it reads a file or takes any text.
+        list.Add(new("teleprompter.show", "Show the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Show the teleprompter on the pointer's display, with the most recent script if none is open"));
+        list.Add(new("teleprompter.hide", "Hide the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Hide the teleprompter; anything moving stops and the place is kept"));
+        list.Add(new("teleprompter.toggle", "Show or hide the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Show the teleprompter, or hide it when it shows"));
+        list.Add(new("teleprompter.play", "Play the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Start the open script (Pace counts in, Voice listens, Manual only changes the badge)"));
+        list.Add(new("teleprompter.pause", "Pause the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Pause the open script"));
+        list.Add(new("teleprompter.toggle-play", "Play or pause the teleprompter", AutomationSafety.Safe, Array.Empty<string>(), "Play the open script, or pause it when it runs"));
+        list.Add(new("teleprompter.speed", "Set the teleprompter's pace", AutomationSafety.Safe, new[] { "wpm" }, "Set the Pace mode speed in words a minute (60 to 300)"));
+        list.Add(new("teleprompter.jump", "Move the teleprompter", AutomationSafety.Safe, new[] { "sentences", "sections" }, "Move by whole sentences or sections (negative goes back)"));
+        list.Add(new("teleprompter.open", "Open a teleprompter script", AutomationSafety.Safe, new[] { "name", "id" }, "Open a script from the library by its id or name"));
+        list.Add(new("teleprompter.load", "Load a teleprompter script", AutomationSafety.Guarded, new[] { "file", "text", "title" }, "Read a file, or take some text, as a new script and show it"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
@@ -327,6 +338,8 @@ public static class Automation
             case "workspace.run":
                 if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return "workspace.run needs an id or a name.";
                 break;
+            case var t when t.StartsWith("teleprompter.", StringComparison.Ordinal):
+                return Teleprompter.TeleprompterAutomation.Problem(invocation);
         }
         return null;
     }

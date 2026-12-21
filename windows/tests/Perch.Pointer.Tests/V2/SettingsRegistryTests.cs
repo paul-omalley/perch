@@ -104,7 +104,7 @@ public class SettingsRegistryTests
         ("gate", typeof(GateConfig)), ("pointerSpeed", typeof(PointerSpeedSettings)), ("scroll", typeof(ScrollSettings)), ("effects", typeof(EffectSettings)), ("ring", typeof(RingSettings)),
         ("sharedWheel", typeof(SharedWheelSettings)), ("keystrokes", typeof(KeystrokeSettings)), ("keepAwake", typeof(KeepAwakeSettings)), ("desktop", typeof(DesktopSettings)),
         ("mirror", typeof(MirrorSettings)), ("pointerTools", typeof(PointerToolsSettings)), ("windowTools", typeof(WindowToolsSettings)), ("zoomTools", typeof(ZoomToolsSettings)),
-        ("home", typeof(HomeSettings)),
+        ("home", typeof(HomeSettings)), ("teleprompter", typeof(Perch.Pointer.Core.Teleprompter.TeleprompterSettings)),
     };
 
     internal static string JsonName(PropertyInfo p) => p.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? char.ToLowerInvariant(p.Name[0]) + p.Name[1..];
@@ -112,7 +112,7 @@ public class SettingsRegistryTests
     private static IEnumerable<PropertyInfo> Settable(Type t) =>
         t.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.CanWrite && p.Name != "Extra" && p.GetCustomAttribute<JsonIgnoreAttribute>() == null && p.GetCustomAttribute<JsonExtensionDataAttribute>() == null);
 
-    private static bool IsNested(Type t) => t.IsClass && t.Namespace == "Perch.Pointer.Core" && t != typeof(RGBA) && !t.IsGenericType && t != typeof(string);
+    private static bool IsNested(Type t) => t.IsClass && t.Namespace?.StartsWith("Perch.Pointer.Core", StringComparison.Ordinal) == true && t != typeof(RGBA) && !t.IsGenericType && t != typeof(string);
 
     /// <summary>The leaf paths of a typed class, as keys: a nested class that holds settings of its own (smoothScroll) is walked, a colour or a list is one leaf.</summary>
     internal static IEnumerable<string> Leaves(Type t, string prefix)
@@ -152,6 +152,8 @@ public class SettingsRegistryTests
         // Device settings the Windows model keeps in the record's Extra (the Mac's shape; Windows carries them through untouched).
         var raw = new HashSet<string> { "device.smoothScroll.enabled", "device.smoothScroll.smoothness", "device.smoothScroll.distance", "device.smoothScroll.acceleration", "device.smoothScroll.usePhases", "device.smoothScroll.quantum",
                                         "device.reverseVerticalScroll", "device.reverseHorizontalScroll", "device.cpiStages" };
+        // The teleprompter's hot keys are one dictionary by name (keys.show.keyCode and so on), as on the Mac.
+        foreach (var name in Perch.Pointer.Core.Teleprompter.TeleprompterSettings.KeyNames) { raw.Add($"teleprompter.keys.{name}.keyCode"); raw.Add($"teleprompter.keys.{name}.modifiers"); }
         foreach (var d in Reg.Descriptors.Where(d => d.Available("windows") && d.Section != "computer"))
             Assert.True(known.Contains(d.Key) || raw.Contains(d.Key), d.Key + " names no property of the Windows model");
     }
@@ -169,6 +171,14 @@ public class SettingsRegistryTests
 
     private static JsonNode? At(JsonNode? n, string path) { foreach (var p in path.Split('.')) n = (n as JsonObject)?[p]; return n; }
 
+    /// <summary>Sets a value at a dotted path, making the objects on the way (teleprompter.keys.show.keyCode).</summary>
+    private static void SetAt(JsonObject o, string path, double value)
+    {
+        var parts = path.Split('.');
+        for (var i = 0; i < parts.Length - 1; i++) o = (JsonObject)(o[parts[i]] as JsonObject ?? (o[parts[i]] = new JsonObject()));
+        o[parts[^1]] = value;
+    }
+
     private static JsonObject Serialized(object o) => (JsonObject)JsonSerializer.SerializeToNode(o, o.GetType(), ConfigJson.Options)!;
 
     [Fact]
@@ -180,6 +190,8 @@ public class SettingsRegistryTests
             if (section == "sharedWheel") json["smoothScroll"] ??= Serialized(new SmoothScrollSettings());     // unset: its defaults are the nested class's
             foreach (var d in Reg.Descriptors.Where(d => d.Section == section && d.Available("windows")))
             {
+                // A teleprompter hot key that was never set has no entry at all (as on the Mac); reading it gives the descriptor's default.
+                if (d.Key.StartsWith("teleprompter.keys.", StringComparison.Ordinal)) continue;
                 var actual = At(json, string.Join('.', d.Key.Split('.').Skip(1)));
                 if (d.Type == "color") actual = JsonValue.Create(Colour.FromJson(actual)!.Value.Hex);
                 Assert.True(Jx.Same(d.Default, actual), $"{d.Key}: the table says {d.Default?.ToJsonString() ?? "null"}, the class says {actual?.ToJsonString() ?? "null"}");
@@ -205,7 +217,7 @@ public class SettingsRegistryTests
                 {
                     if (extreme == null) continue;
                     var json = Serialized(Activator.CreateInstance(type)!);
-                    json[path] = extreme.Value;
+                    SetAt(json, path, extreme.Value);
                     var obj = json.Deserialize(type, ConfigJson.Options)!;
                     var after = Serialized(clamp.Invoke(obj, null)!);
                     Assert.True(Jx.Same(JsonValue.Create(extreme.Value), At(after, path)), $"{d.Key}: {extreme} is outside what {type.Name}.Clamped() allows (it gives {At(after, path)?.ToJsonString()})");

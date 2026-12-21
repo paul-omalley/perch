@@ -101,6 +101,15 @@ public static class WindowsTable
         ["zoomStill"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["zoomDraw"] = No("Zoom and Draw is provided by the Pointer feature"),
         ["breakTimer"] = No("The break timer is provided by the Pointer feature"),
+        // The teleprompter: the Pointer feature plugs these in at start-up, so this answer is only for a build without it
+        ["teleprompterToggle"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterPlayPause"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterFaster"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterSlower"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterBack"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterForward"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterPrevSection"] = No("The teleprompter is provided by the Pointer feature"),
+        ["teleprompterNextSection"] = No("The teleprompter is provided by the Pointer feature"),
 
         // System
         ["spotlight"] = K("win+s"),

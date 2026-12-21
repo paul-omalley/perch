@@ -36,6 +36,7 @@ public static class ConfigHealth
         var pointerTools = PointerConfig.PointerTools(config); Check("pointerTools", pointerTools, pointerTools.Clamped());
         var windowTools = PointerConfig.WindowTools(config); Check("windowTools", windowTools, windowTools.Clamped());
         var zoomTools = PointerConfig.ZoomTools(config); Check("zoomTools", zoomTools, zoomTools.Clamped());
+        var teleprompter = PointerConfig.Teleprompter(config); Check("teleprompter", teleprompter, teleprompter.Clamped());
         return out_;
     }
 

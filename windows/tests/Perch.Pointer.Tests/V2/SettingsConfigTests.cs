@@ -71,6 +71,7 @@ public class SettingsConfigTests
             case "string": return JsonValue.Create(high ? "Cream" : "Topre");
             case "list":
                 if (d.ItemType == "enum") return new JsonArray(d.EnumValues.Take(high ? 1 : 2).Select(e => (JsonNode?)JsonValue.Create(e.Value)).ToArray());
+                if (d.ItemType == "string") return new JsonArray(Enumerable.Range(0, high ? d.MaxItems ?? 1 : 1).Select(i => (JsonNode?)JsonValue.Create($"Heading {i}")).ToArray());
                 return new JsonArray(Enumerable.Range(0, d.MaxItems ?? 1).Select(_ => (JsonNode?)Jx.Number(high ? d.Max ?? 1 : d.Min ?? 0)).ToArray());
         }
         return null;

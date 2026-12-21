@@ -31,7 +31,7 @@ public class CliParserTests
     [Fact]
     public void EveryLegacyToggleIdIsReachable()
     {
-        foreach (var info in Automation.Commands.Where(c => c.Id is not ("setting.get" or "setting.set" or "action.run" or "macro.run" or "workspace.run")))
+        foreach (var info in Automation.Commands.Where(c => c.Id is not ("setting.get" or "setting.set" or "action.run" or "macro.run" or "workspace.run" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open" or "teleprompter.load")))
         {
             var parts = info.Id.Split('.');
             var p = P(parts[0], parts[1]);

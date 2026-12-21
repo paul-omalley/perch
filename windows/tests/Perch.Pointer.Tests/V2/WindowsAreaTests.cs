@@ -225,7 +225,7 @@ public class WindowsAreaTests
     public void TheTableCoversTheWholeCatalogue()
     {
         var all = ActionTable.All();
-        Assert.Equal(143, all.Count);
+        Assert.Equal(155, all.Count);
         Assert.Equal(ActionCatalog.Entries.Select(e => e.Id), all.Select(a => a.Id));
         Assert.Equal(8, all.Count(a => !a.WindowsAvailable));
         Assert.Equal(new[] { "appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer" }.OrderBy(x => x), all.Where(a => !a.WindowsAvailable).Select(a => a.Id).OrderBy(x => x));
@@ -233,11 +233,11 @@ public class WindowsAreaTests
     }
 
     [Fact]
-    public void ElevenActionsCannotRunOnTheirOwn()
+    public void TwelveActionsCannotRunOnTheirOwn()
     {
         var no = ActionTable.All().Where(a => !a.Runnable).ToDictionary(a => a.Id, a => a.NotRunnableReason);
-        Assert.Equal(11, no.Count);
-        foreach (var id in new[] { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "haptic" }) Assert.Equal("needs-held-button", no[id]);
+        Assert.Equal(12, no.Count);
+        foreach (var id in new[] { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic" }) Assert.Equal("needs-held-button", no[id]);
         foreach (var id in new[] { "shortcut", "launch", "shell", "text" }) Assert.Equal("needs-parameter", no[id]);
         Assert.Equal("use-macro-run", no["macro"]);
         Assert.All(ActionTable.All().Where(a => !a.Runnable), a => Assert.NotEmpty(a.Parameters));

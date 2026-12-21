@@ -6,8 +6,6 @@ Usage:
 Starts the open script: Pace scrolls (after the 3, 2, 1 count when that is on),
 Voice listens, and Manual only changes the badge.
 
-[Mac only]
-
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

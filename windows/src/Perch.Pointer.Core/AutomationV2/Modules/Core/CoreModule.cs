@@ -114,6 +114,15 @@ public sealed class CoreModule : IAutomationModule
         ("macro.run", "id") => new CommandArg("id", "string", true, null, null, null, null, "A macro id or name"),
         ("workspace.run", "id") => new CommandArg("id", "string", false, null, null, null, null, "A workspace id"),
         ("workspace.run", "name") => new CommandArg("name", "string", false, null, null, null, null, "A workspace name"),
+        // As the Mac's CommandSpecs.swift: no range on wpm, because a pace outside 60 to 300 is held to the nearest end, not refused.
+        ("teleprompter.speed", "wpm") => new CommandArg("wpm", "integer", true, null, null, null, null, "Words a minute, 60 to 300 (held to the nearest end)"),
+        ("teleprompter.jump", "sentences") => new CommandArg("sentences", "integer", false, null, null, null, null, "Whole sentences to move, negative to go back (one of sentences or sections)"),
+        ("teleprompter.jump", "sections") => new CommandArg("sections", "integer", false, null, null, null, null, "Sections (headings) to move, negative to go back"),
+        ("teleprompter.open", "name") => new CommandArg("name", "string", false, null, null, null, null, "The script's name in the library"),
+        ("teleprompter.open", "id") => new CommandArg("id", "string", false, null, null, null, null, "The script's id"),
+        ("teleprompter.load", "file") => new CommandArg("file", "string", false, null, null, null, null, "The full path of a file to read (one of file or text)"),
+        ("teleprompter.load", "text") => new CommandArg("text", "string", false, null, null, null, null, "The script's text (at most 1 MB)"),
+        ("teleprompter.load", "title") => new CommandArg("title", "string", false, null, null, null, null, "A title for the new script (the first heading or words are used without it)"),
         _ => new CommandArg(name, "any"),
     };
 
@@ -142,7 +151,7 @@ public sealed class CoreModule : IAutomationModule
             if (d == null)
                 return RouteResult.Fail(Failure.Invalid($"{command} has no argument \"{kv.Key}\".", "unknown-argument", member: "args." + kv.Key,
                     suggestion: Router.Closest(kv.Key, found.Descriptor.Args.Select(x => x.Name))));
-            if (!TypeOk(d.Type, kv.Value)) return RouteResult.Fail(Failure.Invalid($"{kv.Key} is {(d.Type == "number" ? "a number" : "text")}.", "wrong-type", member: "args." + kv.Key));
+            if (!TypeOk(d.Type, kv.Value)) return RouteResult.Fail(Failure.Invalid($"{kv.Key} is {(d.Type is "number" or "integer" ? "a number" : "text")}.", "wrong-type", member: "args." + kv.Key));
         }
         foreach (var d in found.Descriptor.Args.Where(x => x.Required && !args.ContainsKey(x.Name)))
             return RouteResult.Fail(Failure.Invalid($"{command} needs {d.Name}.", "missing-argument", member: "args." + d.Name));
@@ -181,7 +190,7 @@ public sealed class CoreModule : IAutomationModule
     private static bool TypeOk(string type, JsonNode? v) => type switch
     {
         "any" => true,
-        "number" => v is JsonValue n && n.TryGetValue<double>(out _),
+        "number" or "integer" => v is JsonValue n && (n.TryGetValue<double>(out _) || n.TryGetValue<int>(out _) || n.TryGetValue<long>(out _)),
         "string" => v is JsonValue s && s.TryGetValue<string>(out _),
         _ => true,
     };

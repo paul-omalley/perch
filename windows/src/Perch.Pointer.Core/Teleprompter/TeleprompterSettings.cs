@@ -151,7 +151,7 @@ public sealed class TeleprompterSettings : IEquatable<TeleprompterSettings>
     /// <summary>The voice model's name; empty for none chosen.</summary>
     public string VoiceModel { get; set; } = "";
     /// <summary>The microphone's id; empty for the system default.</summary>
-    public string MicrophoneId { get; set; } = "";
+    [JsonPropertyName("microphoneID")] public string MicrophoneId { get; set; } = "";
     public CleanerOptions Cleaner { get; set; } = new();
     public Dictionary<string, JsonElement>? Extra { get; set; }
 

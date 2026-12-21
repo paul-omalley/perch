@@ -61,6 +61,8 @@ public static class ConfigItems
         new("zoomTools", "Zoom and Draw"),
         // The Mac's global/home: which quick actions Home shows, in order ({ "quickActions": [...] }; docs/home-design.md).
         new("home", "Home (quick actions)"),
+        // The Mac's global/teleprompter (the floating script reader: mode, pace, look, hot keys and the cleaner; docs/teleprompter.md). The scripts themselves are not synced.
+        new("teleprompter", "Teleprompter"),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

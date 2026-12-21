@@ -73,7 +73,7 @@ public sealed class CliEndToEndTests : IDisposable
         var commands = await Cli("commands");
         Assert.Contains("keep-awake.on", commands.Out); Assert.Contains("guarded", commands.Out);
         var bare = JsonNode.Parse((await Cli("commands", "--json")).Out)!.AsArray();
-        Assert.Equal(50, bare.Count); Assert.NotNull(bare[0]!["safety"]);
+        Assert.Equal(60, bare.Count); Assert.NotNull(bare[0]!["safety"]);
         Assert.Equal("perch 9.9.9 (api 2.0), Perch 9.9.9 on windows", (await Cli("version")).Out);
         Assert.Equal("perch 9.9.9 (api 2.0), Perch 9.9.9 on windows", (await Cli("--version")).Out);
         var vj = JsonNode.Parse((await Cli("version", "--json")).Out)!;

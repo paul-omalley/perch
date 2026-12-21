@@ -75,6 +75,12 @@ public static class PointerConfig
     public static ZoomToolsSettings ZoomTools(AppConfig c) => c.GetSection<ZoomToolsSettings>(ZoomToolsSection) ?? new ZoomToolsSettings();
     public static void UpdateZoomTools(AppConfig c, Action<ZoomToolsSettings> change) { var z = ZoomTools(c); change(z); c.SetSection(ZoomToolsSection, z); }
 
+    public const string TeleprompterSection = "teleprompter";
+
+    /// <summary>The teleprompter (the Mac's global/teleprompter): mode, pace, look, privacy, voice, hot keys and the cleaner. No hot keys to begin with.</summary>
+    public static Teleprompter.TeleprompterSettings Teleprompter(AppConfig c) => c.GetSection<Teleprompter.TeleprompterSettings>(TeleprompterSection) ?? new Teleprompter.TeleprompterSettings();
+    public static void UpdateTeleprompter(AppConfig c, Action<Teleprompter.TeleprompterSettings> change) { var t = Teleprompter(c); change(t); c.SetSection(TeleprompterSection, t); }
+
     public const string HomeSection = "home";
 
     /// <summary>What Home shows (the Mac's global/home): the ordered quick action ids. The usual eight until the person changes them; a missing or odd section reads as the usual set.</summary>
