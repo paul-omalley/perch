@@ -6341,6 +6341,12 @@ public static class SettingsTableData
     "value": "colourBird"
    },
    {
+    "value": "bag"
+   },
+   {
+    "value": "bagColour"
+   },
+   {
     "value": "mouse"
    },
    {
@@ -6374,6 +6380,9 @@ public static class SettingsTableData
    },
    {
     "value": "solid"
+   },
+   {
+    "value": "beans"
    },
    {
     "value": "none"

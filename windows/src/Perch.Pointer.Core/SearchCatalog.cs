@@ -229,6 +229,14 @@ public static class SearchCatalog
         ["teleprompter.capture"] = "The teleprompter is Mac only for now",
         ["teleprompter.voice"] = "The teleprompter is Mac only for now",
         ["teleprompter.shortcuts"] = "The teleprompter is Mac only for now",
+        ["device.actions-ring"] = "The Actions Ring is Mac only for now (docs/parity-audit.md, item 19)",
+        ["device.easy-switch"] = "The MX Master 4's own pages are Mac only for now (Windows treats it as a generic Logitech mouse)",
+        ["device.haptic-power-save"] = "The MX Master 4's own pages are Mac only for now (Windows treats it as a generic Logitech mouse)",
+        ["device.panel-press"] = "The MX Master 4's own pages are Mac only for now (Windows treats it as a generic Logitech mouse)",
+        ["device.scroll-force"] = "The MX Master 4's own pages are Mac only for now (Windows treats it as a generic Logitech mouse)",
+        ["hyper.enabled"] = "The Hyper key is Mac only for now",
+        ["hyper.key"] = "The Hyper key is Mac only for now",
+        ["hyper.tap"] = "The Hyper key is Mac only for now",
     };
 
     /// <summary>The Mac pages Windows does not have, with why (a test holds this list to the Mac's page ids).</summary>
@@ -236,6 +244,7 @@ public static class SearchCatalog
     {
         ["audio"] = "Audio switching is Mac only for now",
         ["teleprompter"] = "The teleprompter is Mac only for now",
+        ["keyboard"] = "The Hyper key page is Mac only for now",
     };
 
     /// <summary>The settings entries only Windows has (the Mac has no row for them), with why. A test holds this list to the Mac's ids the other way round.</summary>

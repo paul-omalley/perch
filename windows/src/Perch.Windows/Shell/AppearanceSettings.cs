@@ -15,7 +15,7 @@ internal static class AppearanceSettings
     public static AppearanceMode Mode { get; private set; } = AppearanceMode.System;
     public static TrayAwakeStyle AwakeStyle { get; private set; } = TrayAwakeStyles.Default;
 
-    /// <summary>The picture in the tray (Bird, Bird on mouse, Colour bird, Mouse, Trackball or Keyboard). A preference of this PC, like the Mac's <c>menuBarIcon</c>: never synced.</summary>
+    /// <summary>The picture in the tray (Bird, Bird on mouse, Colour bird, Zip bag, Zip bag (colour), Mouse, Trackball or Keyboard). A preference of this PC, like the Mac's <c>menuBarIcon</c>: never synced.</summary>
     public static TrayPicture TrayPicture { get; private set; } = TrayPictures.Default;
 
     /// <summary>Raised (on whichever thread changed it) when the tray picture or its Keep Awake mark was changed, so the tray icon can redraw at once.</summary>

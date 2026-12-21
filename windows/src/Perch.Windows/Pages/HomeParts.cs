@@ -14,7 +14,7 @@ using TextBlock = System.Windows.Controls.TextBlock;
 namespace Perch.Windows.Pages;
 
 // The small pieces Home is built from: a chip, a quick action tile, a hub row's frame, a card for something that needs a look. Sizes and tones are
-// the Mac's (docs/home-design.md): tile at least 66 tall (it grows with its text, never clips it) with a 14 radius, hub row and attention card 16, symbol square 44 with a 12 radius, chip 12.
+// the Mac's (docs/home-design.md): tile at least 66 tall (it grows with its text, never clips it; a title wraps to up to three lines) with one modest 14 radius whether on or off (never the old pill), hub row and attention card 16, symbol square 44 with a 12 radius, chip 12.
 
 internal static class HomeUi
 {
@@ -175,7 +175,13 @@ internal static class HomeUi
         private readonly SymbolIcon icon;
         private readonly SymbolIcon tick = new(SymbolRegular.CheckmarkCircle24) { FontSize = 15, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
         private readonly SymbolIcon play = new(SymbolRegular.Play24) { FontSize = 11, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        private readonly TextBlock title = new() { FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 6, 0, 0) };
+        // The title wraps rather than being cut, as on the Mac (2.13): two lines at the usual text size, and a third for the largest, before an ellipsis.
+        private readonly TextBlock title = new()
+        {
+            FontSize = PerchTypeScale.Callout.Size, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis,
+            LineStackingStrategy = LineStackingStrategy.BlockLineHeight, LineHeight = Math.Round(PerchTypeScale.Callout.Size * 1.3), MaxHeight = 3 * Math.Round(PerchTypeScale.Callout.Size * 1.3),
+            Margin = new Thickness(0, 6, 0, 0),
+        };
         // The state line gets the tile's whole width and wraps onto a second line before it is ever cut: "Until Sun 17:00" must always be readable.
         private readonly TextBlock line = new() { FontSize = PerchTypeScale.Caption.Size, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 1, 0, 0) };
         private bool? shownOn;

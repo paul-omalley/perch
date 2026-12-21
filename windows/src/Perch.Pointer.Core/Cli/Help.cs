@@ -187,6 +187,8 @@ public static class Help
         sb.Append(Wrap($"perch {string.Join(" ", path)}: {self?.Summary ?? "commands"}", Width));
         sb.Append("\nUsage:\n  perch ").Append(string.Join(" ", path)).Append(" <command> [options]\n");
         if (self?.Description != null) sb.Append('\n').Append(Wrap(self.Description, Width));
+        // A group's own tier and platform, as the Mac's CliHelp.command shows them ("[Mac only]" on the teleprompter, say).
+        if (self != null && Tags(self) is { Length: > 0 } groupTags) sb.Append('\n').Append(groupTags).Append('\n');
         sb.Append("\nCommands:\n");
         var rows = table.Children(path).Select(c => (c.Path[^1], c.Summary + (Tags(c).Length > 0 ? " " + Tags(c) : ""))).ToList();
         Columns(sb, rows, 2, 99, 8);

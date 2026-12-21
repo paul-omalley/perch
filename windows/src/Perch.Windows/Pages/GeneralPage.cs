@@ -24,7 +24,7 @@ internal sealed class GeneralPage : PerchPage
     /// The two tray icon settings, side by side as on the Mac: which picture, and how Keep Awake's mark looks on it. Each has a small preview drawn by the
     /// same code that draws the tray icon (in the ink that suits this page's light or dark), so what is chosen is what will be there.
     /// </summary>
-    private static UIElement TrayPictureRow(IReadOnlyList<TrayPicture> pictures, IReadOnlyList<TrayAwakeStyle> styles)
+    private static UIElement TrayPictureRow(IReadOnlyList<TrayPicture> pictures)
     {
         System.Windows.Controls.Image Preview() => new() { Width = 28, Height = 28, Margin = new Thickness(0, 0, 10, 0), SnapsToDevicePixels = true, UseLayoutRounding = true };
         var pictureView = Preview(); var awakeView = Preview();
@@ -32,11 +32,35 @@ internal sealed class GeneralPage : PerchPage
         void Redraw()
         {
             var light = PerchTheme.Mode == PaletteMode.Light;
-            pictureView.Source = Bitmap(TrayIconFactory.Preview(AppearanceSettings.TrayPicture, TrayAwakeStyle.None, light, 56));
-            awakeView.Source = Bitmap(TrayIconFactory.Preview(AppearanceSettings.TrayPicture, AppearanceSettings.AwakeStyle == TrayAwakeStyle.None ? TrayAwakeStyle.OnCup : AppearanceSettings.AwakeStyle, light, 56));
+            var picture = AppearanceSettings.TrayPicture;
+            pictureView.Source = Bitmap(TrayIconFactory.Preview(picture, TrayAwakeStyle.None, light, 56));
+            var shown = AppearanceSettings.AwakeStyle == TrayAwakeStyle.None ? TrayAwakeStyles.Offered(picture)[0] : AppearanceSettings.AwakeStyle;
+            awakeView.Source = Bitmap(TrayIconFactory.Preview(picture, shown, light, 56));
             awakeView.Opacity = AppearanceSettings.AwakeStyle == TrayAwakeStyle.None ? 0.35 : 1;
         }
         Redraw();
+
+        // The Keep Awake list follows the picture, as on the Mac: a zip bag fills with coffee beans or stays as it is, so it offers just those two, and any other
+        // saved style reads as Coffee beans there. Choosing a picture never changes the saved style; only choosing a style does.
+        var styles = TrayAwakeStyles.Offered(AppearanceSettings.TrayPicture);
+        var styleBox = new System.Windows.Controls.ComboBox { Width = 200 };
+        var filling = false;
+        void FillStyles()
+        {
+            filling = true;
+            styles = TrayAwakeStyles.Offered(AppearanceSettings.TrayPicture);
+            styleBox.Items.Clear();
+            foreach (var t in styles) styleBox.Items.Add(TrayAwakeStyles.Title(t));
+            styleBox.SelectedIndex = Math.Max(0, styles.ToList().IndexOf(TrayAwakeStyles.Effective(AppearanceSettings.TrayPicture, AppearanceSettings.AwakeStyle)));
+            filling = false;
+        }
+        FillStyles();
+        styleBox.SelectionChanged += (_, _) =>
+        {
+            if (filling || styleBox.SelectedIndex < 0) return;
+            AppearanceSettings.SetAwakeStyle(styles[styleBox.SelectedIndex]);
+            Redraw();
+        };
 
         var pictureBox = new System.Windows.Controls.ComboBox { Width = 200 };
         foreach (var p in pictures) pictureBox.Items.Add(TrayPictures.Title(p));
@@ -45,22 +69,13 @@ internal sealed class GeneralPage : PerchPage
         {
             if (pictureBox.SelectedIndex < 0) return;
             AppearanceSettings.SetTrayPicture(pictures[pictureBox.SelectedIndex]);
+            FillStyles();
             Redraw();
         };
 
-        var styleBox = new System.Windows.Controls.ComboBox { Width = 200 };
-        foreach (var t in styles) styleBox.Items.Add(TrayAwakeStyles.Title(t));
-        styleBox.SelectedIndex = Math.Max(0, styles.ToList().IndexOf(AppearanceSettings.AwakeStyle));
-        styleBox.SelectionChanged += (_, _) =>
-        {
-            if (styleBox.SelectedIndex < 0) return;
-            AppearanceSettings.SetAwakeStyle(styles[styleBox.SelectedIndex]);
-            Redraw();
-        };
-
-        var pictureRow = Ui.Row("Tray icon picture", "The picture near the clock: Bird (the default), Bird on mouse, Colour bird, Mouse, Trackball or Keyboard. One-colour pictures turn white or dark to suit the taskbar. A preference of this PC.",
+        var pictureRow = Ui.Row("Tray icon picture", "The picture near the clock: Bird (the default), Bird on mouse, Colour bird, Zip bag, Zip bag (colour), Mouse, Trackball or Keyboard. One-colour pictures turn white or dark to suit the taskbar. A preference of this PC.",
             new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { pictureView, pictureBox } });
-        var awakeRow = Ui.Row("Tray icon when Keep Awake is on", "How the icon near the clock shows that Keep Awake is on.",
+        var awakeRow = Ui.Row("Tray icon when Keep Awake is on", "How the icon near the clock shows that Keep Awake is on. The zip bags fill with coffee beans.",
             new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Children = { awakeView, styleBox } });
         var both = new System.Windows.Controls.StackPanel();
         both.Children.Add(pictureRow);
@@ -80,7 +95,6 @@ internal sealed class GeneralPage : PerchPage
     {
         var host = ctx.Host;
         var modes = new[] { AppearanceMode.System, AppearanceMode.Light, AppearanceMode.Dark };
-        var styles = new[] { TrayAwakeStyle.OnCup, TrayAwakeStyle.CupBadge, TrayAwakeStyle.Solid, TrayAwakeStyle.None };
         var pictures = TrayPictures.All.ToArray();
         var rows = new List<UIElement>
         {
@@ -91,7 +105,7 @@ internal sealed class GeneralPage : PerchPage
             Ui.ComboRow("Appearance", "Follows Windows by default.", modes, Array.IndexOf(modes, AppearanceSettings.Mode),
                         m => m switch { AppearanceMode.System => "Match Windows", AppearanceMode.Light => "Light", _ => "Dark" },
                         m => AppearanceSettings.Set(m)).Anchor("settings.appearance"),
-            TrayPictureRow(pictures, styles).Anchor("settings.menubar"),
+            TrayPictureRow(pictures).Anchor("settings.menubar"),
         };
         var files = new List<UIElement>
         {

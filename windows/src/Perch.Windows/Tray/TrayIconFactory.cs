@@ -16,8 +16,9 @@ internal static class TrayIconFactory
 {
     private static TrayArtSet? art;
 
-    /// <summary>The bird pictures (embedded in the program), read once.</summary>
-    private static TrayArtSet Art => art ??= new TrayArtSet(Decode("tray-bird.png"), Decode("tray-bird-on-mouse.png"), Decode("tray-bird-colour.png"));
+    /// <summary>The bird and zip bag pictures (embedded in the program), read once.</summary>
+    private static TrayArtSet Art => art ??= new TrayArtSet(Decode("tray-bird.png"), Decode("tray-bird-on-mouse.png"), Decode("tray-bird-colour.png"),
+        Decode("tray-bag.png"), Decode("tray-bag-beans.png"), Decode("tray-bag-colour.png"), Decode("tray-bag-beans-colour.png"));
 
     private static Pixmap? Decode(string file)
     {

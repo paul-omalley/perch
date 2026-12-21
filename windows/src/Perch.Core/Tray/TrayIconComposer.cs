@@ -1,7 +1,11 @@
 namespace Perch.Core.Tray;
 
-/// <summary>The bird art the program ships (256 pixel masters; see windows/tools/make-tray-art.py). Any of the three can be missing, and the picture then falls back to a drawn mouse.</summary>
-public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? ColourBird)
+/// <summary>
+/// The art the program ships (the birds at 256 pixels, the zip bags at the Mac's 144; see windows/tools/make-tray-art.py). Any of them can be missing:
+/// a bird or an empty bag then falls back to a drawn mouse, and a bag full of beans to the empty bag.
+/// </summary>
+public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? ColourBird,
+    Pixmap? Bag = null, Pixmap? BagBeans = null, Pixmap? BagColour = null, Pixmap? BagBeansColour = null)
 {
     public static readonly TrayArtSet Empty = new(null, null, null);
 
@@ -10,7 +14,17 @@ public sealed record TrayArtSet(Pixmap? Bird, Pixmap? BirdOnMouse, Pixmap? Colou
         TrayPicture.Bird => Bird,
         TrayPicture.BirdOnMouse => BirdOnMouse,
         TrayPicture.ColourBird => ColourBird,
+        TrayPicture.Bag => Bag,
+        TrayPicture.BagColour => BagColour,
         _ => null,
+    };
+
+    /// <summary>A zip bag full of coffee beans (Keep Awake), or the empty bag when the full one is missing.</summary>
+    public Pixmap? Full(TrayPicture picture) => picture switch
+    {
+        TrayPicture.Bag => BagBeans ?? Bag,
+        TrayPicture.BagColour => BagBeansColour ?? BagColour,
+        _ => For(picture),
     };
 }
 
@@ -29,6 +43,13 @@ public static class TrayIconComposer
     {
         var s = (double)size;
         var canvas = new Pixmap(size, size);
+        awake = TrayAwakeStyles.Effective(picture, awake);
+        if (TrayPictures.IsBag(picture) && awake == TrayAwakeStyle.Beans)
+        {
+            // The zip bag has its own picture for Keep Awake, as on the Mac: the same bag full of coffee beans, at full size.
+            canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art, full: true));
+            return canvas;
+        }
         switch (awake)
         {
             case TrayAwakeStyle.OnCup:
@@ -53,6 +74,13 @@ public static class TrayIconComposer
                 // The picture is cut out of the square, the colour bird too: its coral and amber would melt into the amber at 16 pixels.
                 canvas.Erase(PictureMask(picture, inner, size, art));
                 break;
+            case TrayAwakeStyle.Beans:
+                // The Mac's bean badge: one coffee bean bottom right, tilted, with its seam cut through it, and a thin clear halo round it.
+                canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art));
+                var bean = new RectF(0.47 * s, 0.6 * s, 0.5 * s, 0.37 * s);
+                canvas.Erase(Mask.Of(size, size, TrayArt.Bean(bean, Math.Max(0.075 * s, 1.1))));
+                canvas.SourceOver(Pixmap.Solid(TrayArt.BeanMask(bean, size), TrayInk.Amber));
+                break;
             default:
                 canvas.SourceOver(Picture(picture, new RectF(0, 0, s, s), size, ink, art));
                 break;
@@ -61,19 +89,24 @@ public static class TrayIconComposer
     }
 
     /// <summary>The picture alone, in a rectangle of the canvas.</summary>
-    private static Pixmap Picture(TrayPicture picture, RectF rect, int size, Rgb ink, TrayArtSet art)
+    private static Pixmap Picture(TrayPicture picture, RectF rect, int size, Rgb ink, TrayArtSet art, bool full = false)
     {
-        if (picture == TrayPicture.ColourBird && art.ColourBird is { } colour) return Pixmap.Scaled(colour, rect, size, size);
-        return Pixmap.Solid(PictureMask(picture, rect, size, art), ink);
+        if (!TrayPictures.IsMonochrome(picture) && (full ? art.Full(picture) : art.For(picture)) is { } colour) return Pixmap.Scaled(colour, rect, size, size);
+        return Pixmap.Solid(PictureMask(picture, rect, size, art, full), ink);
     }
 
-    /// <summary>The shape of a one-colour picture: the bird art's alpha, or a drawn silhouette.</summary>
-    private static Mask PictureMask(TrayPicture picture, RectF rect, int size, TrayArtSet art)
+    /// <summary>The shape of a one-colour picture: the art's alpha, or a drawn silhouette.</summary>
+    private static Mask PictureMask(TrayPicture picture, RectF rect, int size, TrayArtSet art, bool full = false)
     {
         if (TrayPictures.UsesBirdArt(picture))
         {
-            // The colour bird has no one-colour art of its own; its silhouette is the same bird.
-            var master = picture == TrayPicture.ColourBird ? art.Bird ?? art.ColourBird : art.For(picture);
+            // The colour bird and the colour bag have no one-colour art of their own; their silhouettes are the one-colour bird and bag.
+            var master = picture switch
+            {
+                TrayPicture.ColourBird => art.Bird ?? art.ColourBird,
+                TrayPicture.BagColour => (full ? art.Full(TrayPicture.Bag) : art.Bag) ?? (full ? art.Full(picture) : art.BagColour),
+                _ => full ? art.Full(picture) : art.For(picture),
+            };
             if (master is not null) return Pixmap.Scaled(master, rect, size, size, TrayInk.White).AlphaMask();
             picture = TrayPicture.Mouse;
         }
@@ -159,6 +192,43 @@ public static class TrayArt
             holes.Add(Rounded(r, 26, 56, 74, 67, 3));
         }
         return body.Minus(Mask.Of(size, size, (x, y) => holes.Any(h => h(x, y))));
+    }
+
+    /// <summary>
+    /// A coffee bean fitted into the box, tilted as the Mac's badge is, with its curved seam cut through it. <paramref name="grow"/> widens it by that many
+    /// pixels all round (with no seam), for clearing a halo in the picture behind the badge.
+    /// </summary>
+    public static Func<double, double, bool> Bean(RectF box, double grow)
+    {
+        var (cx, cy) = (box.X + box.W / 2, box.Y + box.H / 2);
+        double rx = box.W / 2 + grow, ry = box.H / 2 + grow;
+        // The Mac turns the bean 24 degrees anticlockwise with y up; with y down that is the same turn on screen, so the angle is negated.
+        var (sin, cos) = Math.SinCos(-24 * Math.PI / 180);
+        return (x, y) =>
+        {
+            double dx = x - cx, dy = y - cy;
+            double u = dx * cos + dy * sin, v = -dx * sin + dy * cos;
+            return u * u / (rx * rx) + v * v / (ry * ry) <= 1;
+        };
+    }
+
+    /// <summary>The bean badge itself: the bean with its seam cut out.</summary>
+    public static Mask BeanMask(RectF box, int size)
+    {
+        var (cx, cy) = (box.X + box.W / 2, box.Y + box.H / 2);
+        var (sin, cos) = Math.SinCos(-24 * Math.PI / 180);
+        (double X, double Y) Turn((double X, double Y) p)
+        {
+            double dx = p.X - cx, dy = p.Y - cy;
+            return (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+        }
+        // The Mac's seam, from left to right through the middle with an S bend, flipped for a top-left origin.
+        var seam = Shape.Curve(
+            (box.X + box.W * 0.12, cy + box.H * 0.06), (cx - box.W * 0.1, box.Y + box.H * 0.1),
+            (cx + box.W * 0.1, box.Bottom - box.H * 0.1), (box.Right - box.W * 0.12, cy - box.H * 0.06), 14).Select(Turn).ToList();
+        var cut = Shape.Stroke(seam, Math.Max(box.H * 0.14, 0.9));
+        var body = Bean(box, 0);
+        return Mask.Of(size, size, (x, y) => body(x, y) && !cut(x, y));
     }
 
     /// <summary>A small coffee cup (body, rim and handle) fitted into the box, the Mac's cup turned the right way up for a top-left origin.</summary>

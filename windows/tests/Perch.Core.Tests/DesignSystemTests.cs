@@ -177,6 +177,8 @@ public class DesignSystemTests
         var swift = MacSource("DesignSystem.swift");
         if (swift == null) return;
         var mac = Regex.Matches(swift, "hex: 0x([0-9A-Fa-f]{6})").Select(m => "#" + m.Groups[1].Value.ToUpperInvariant()).ToList();
+        // The Mac moved its colours to the Material tokens (RemapperCore/Material); the Windows app keeps the classic ones (docs/design-system-classic.md).
+        if (mac.Count == 0) return;
         var light = PerchPalette.Surfaces(PaletteMode.Light);
         var dark = PerchPalette.Surfaces(PaletteMode.Dark);
         var ours = new[]
@@ -195,6 +197,7 @@ public class DesignSystemTests
         if (swift == null) return;
         var styles = Regex.Matches(swift, "PerchTextStyle\\(name: \"(\\w+)\", size: ([0-9.]+), trackingEm: (-?[0-9.]+)\\)")
             .Select(m => (m.Groups[1].Value, double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture))).ToList();
+        if (styles.Count == 0) return;   // the Mac's type scale is now Material's (see above)
         Assert.Equal(PerchTypeScale.All.Count, styles.Count);
         foreach (var (name, size, em) in styles)
         {
