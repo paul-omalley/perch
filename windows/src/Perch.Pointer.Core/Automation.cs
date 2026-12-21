@@ -49,6 +49,9 @@ public sealed class AutomationInvocation : IEquatable<AutomationInvocation>
     {
         if (!Args.TryGetValue(key, out var v) || v is not JsonValue value) return null;
         if (value.TryGetValue<double>(out var n)) return n;
+        // A value made in code (JsonValue.Create(180)) holds an int or a long, which TryGetValue<double> does not convert.
+        if (value.TryGetValue<int>(out var i)) return i;
+        if (value.TryGetValue<long>(out var l)) return l;
         if (value.TryGetValue<string>(out var s) && Automation.TryDouble(s, out var parsed)) return parsed;
         return null;
     }

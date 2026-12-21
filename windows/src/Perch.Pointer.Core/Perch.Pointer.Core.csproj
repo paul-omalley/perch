@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\Perch.Core\Perch.Core.csproj" />
+    <InternalsVisibleTo Include="Perch.Pointer.Tests" />
   </ItemGroup>
   <ItemGroup>
     <!-- The contract's JSON Schemas (served at /v2/schema/{name}) and the CLI command fragments of the areas (docs/schemas/cli/*.json): embedded so the app and the perch tool carry them. -->
