@@ -41,6 +41,7 @@ internal sealed class TrayPopupController : IDisposable
     private DateTime lastDeactivatedUtc = DateTime.MinValue;
     private bool isOpen;
     private readonly Dictionary<string, TrayPanelRow> pageLookup = new();
+    private string? lastRenderSignature;
 
     /// <summary>Extension hooks for Audio (Phase 5) and Teleprompter (Phase 7) rows.</summary>
     public Func<IReadOnlyList<TrayPanelRow>>? ExtraControlRows { get; set; }
@@ -71,6 +72,7 @@ internal sealed class TrayPopupController : IDisposable
     {
         refreshTimer.Stop();
         isOpen = false;
+        lastRenderSignature = null;
         navigation.Reset();
         if (popup != null && popup.IsVisible)
             popup.Hide();
@@ -78,33 +80,41 @@ internal sealed class TrayPopupController : IDisposable
 
     private void Show()
     {
-        EnsurePopup();
-        navigation.Reset();
-        var (anchorPx, screenPx, workPx) = LocateAnchorAndScreen();
-        var dpi = DpiForPoint((int)(anchorPx.X + anchorPx.Width / 2), (int)(anchorPx.Y + anchorPx.Height / 2));
-        var scale = dpi / 96.0;
+        try
+        {
+            EnsurePopup();
+            navigation.Reset();
+            lastRenderSignature = null;
+            var (anchorPx, screenPx, workPx) = LocateAnchorAndScreen();
+            var dpi = DpiForPoint((int)(anchorPx.X + anchorPx.Width / 2), (int)(anchorPx.Y + anchorPx.Height / 2));
+            var scale = dpi / 96.0;
 
-        var workDip = new RectD(workPx.X / scale, workPx.Y / scale, workPx.Width / scale, workPx.Height / scale);
-        var screenDip = new RectD(screenPx.X / scale, screenPx.Y / scale, screenPx.Width / scale, screenPx.Height / scale);
-        var anchorDip = new RectD(anchorPx.X / scale, anchorPx.Y / scale, anchorPx.Width / scale, anchorPx.Height / scale);
+            var workDip = new RectD(workPx.X / scale, workPx.Y / scale, workPx.Width / scale, workPx.Height / scale);
+            var screenDip = new RectD(screenPx.X / scale, screenPx.Y / scale, screenPx.Width / scale, screenPx.Height / scale);
+            var anchorDip = new RectD(anchorPx.X / scale, anchorPx.Y / scale, anchorPx.Width / scale, anchorPx.Height / scale);
 
-        popup!.SetMaxBodyHeight(workDip.Height * 0.82);
-        RenderCurrent();
-        popup.UpdateLayout();
+            popup!.SetMaxBodyHeight(workDip.Height * 0.82);
+            RenderCurrent();
+            popup.UpdateLayout();
 
-        var winWidth = popup.Width;
-        var winHeight = Math.Max(120, Math.Min(popup.ActualHeight > 0 ? popup.ActualHeight : popup.DesiredSize.Height, popup.MaxHeight));
-        var (left, top) = WindowsTrayPlacement.Place(winWidth, winHeight, anchorDip, screenDip, workDip);
-        popup.Left = left;
-        popup.Top = top;
+            var winWidth = popup.Width;
+            var winHeight = Math.Max(120, Math.Min(popup.ActualHeight > 0 ? popup.ActualHeight : popup.DesiredSize.Height, popup.MaxHeight));
+            var (left, top) = WindowsTrayPlacement.Place(winWidth, winHeight, anchorDip, screenDip, workDip);
+            popup.Left = left;
+            popup.Top = top;
 
-        isOpen = true;
-        popup.Show();
-        var hwnd = new WindowInteropHelper(popup).Handle;
-        if (hwnd != IntPtr.Zero) SetForegroundWindow(hwnd);
-        popup.Activate();
-        popup.Focus();
-        refreshTimer.Start();
+            isOpen = true;
+            popup.Show();
+            var hwnd = new WindowInteropHelper(popup).Handle;
+            if (hwnd != IntPtr.Zero) SetForegroundWindow(hwnd);
+            popup.Activate();
+            popup.Focus();
+            refreshTimer.Start();
+        }
+        catch (Exception e)
+        {
+            Log.Error("Tray panel could not be shown", e);
+        }
     }
 
     private void EnsurePopup()
@@ -127,55 +137,100 @@ internal sealed class TrayPopupController : IDisposable
 
     private void OnRowActivated(TrayPanelRow row)
     {
-        if (!row.Enabled) return;
-        if (row.Kind == TrayPanelRowKind.Page && row.Subpage != null)
+        try
         {
-            navigation.Open(row.Id);
-            RenderCurrent();
-            return;
-        }
-        if (row.ClosesPanel) Hide();
-        if (row.StartsAfterClosing)
-        {
-            var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-            delay.Tick += (_, _) =>
+            if (!row.Enabled) return;
+            if (row.Kind == TrayPanelRowKind.Page && row.Subpage != null)
             {
-                delay.Stop();
-                row.OnActivate?.Invoke();
-            };
-            delay.Start();
-            return;
+                navigation.Open(row.Id);
+                RenderCurrent();
+                return;
+            }
+            if (row.ClosesPanel) Hide();
+            if (row.StartsAfterClosing)
+            {
+                var delay = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+                delay.Tick += (_, _) =>
+                {
+                    delay.Stop();
+                    try { row.OnActivate?.Invoke(); }
+                    catch (Exception e) { Log.Error("Tray panel action failed: " + row.Id, e); }
+                };
+                delay.Start();
+                return;
+            }
+            row.OnActivate?.Invoke();
+            if (isOpen) RenderCurrent();
         }
-        row.OnActivate?.Invoke();
-        if (isOpen) RenderCurrent();
+        catch (Exception e)
+        {
+            Log.Error("Tray panel activation failed: " + row.Id, e);
+        }
     }
 
     private void RenderCurrent()
     {
         if (popup == null) return;
-        var rootSections = BuildRootSections();
-        pageLookup.Clear();
-        IndexPages(rootSections);
-
-        navigation.Reconcile(pageLookup.Keys.ToHashSet());
-        var activeId = navigation.Current;
-        string? pageTitle = null;
-        IReadOnlyList<TrayPanelSection> shownSections = rootSections;
-        if (activeId != null && pageLookup.TryGetValue(activeId, out var pageRow) && pageRow.Subpage != null)
+        try
         {
-            pageTitle = pageRow.Title;
-            shownSections = pageRow.Subpage();
+            var rootSections = BuildRootSections();
+            pageLookup.Clear();
+            var recurseSubpages = navigation.Current != null;
+            IndexPages(rootSections, recurseSubpages);
+
+            navigation.Reconcile(pageLookup.Keys.ToHashSet());
+            var activeId = navigation.Current;
+            string? pageTitle = null;
+            IReadOnlyList<TrayPanelSection> shownSections = rootSections;
+            if (activeId != null && pageLookup.TryGetValue(activeId, out var pageRow) && pageRow.Subpage != null)
+            {
+                pageTitle = pageRow.Title;
+                shownSections = pageRow.Subpage();
+            }
+
+            var footer = new[]
+            {
+                new TrayPanelRow { Id = "settings", Title = "Settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, ShortcutHint = "Ctrl+,", OnActivate = () => showPage(null) },
+                new TrayPanelRow { Id = "quit", Title = "Quit Perch", Icon = SymbolRegular.Power24, Kind = TrayPanelRowKind.Action, OnActivate = quit },
+            };
+
+            var signature = BuildSignature(pageTitle, engine.IsPaused, shownSections, footer);
+            if (signature == lastRenderSignature) return;
+            lastRenderSignature = signature;
+
+            popup.Render(pageTitle, engine.IsPaused, shownSections, footer);
         }
-
-        var footer = new[]
+        catch (Exception e)
         {
-            new TrayPanelRow { Id = "settings", Title = "Settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, ShortcutHint = "Ctrl+,", OnActivate = () => showPage(null) },
-            new TrayPanelRow { Id = "quit", Title = "Quit Perch", Icon = SymbolRegular.Power24, Kind = TrayPanelRowKind.Action, OnActivate = quit },
-        };
-        popup.Render(pageTitle, engine.IsPaused, shownSections, footer);
+            Log.Error("Tray panel render failed", e);
+        }
     }
 
-    private void IndexPages(IReadOnlyList<TrayPanelSection> sections)
+    private static string BuildSignature(string? pageTitle, bool paused, IReadOnlyList<TrayPanelSection> sections, IReadOnlyList<TrayPanelRow> footer)
+    {
+        var sb = new System.Text.StringBuilder(512);
+        sb.Append(pageTitle).Append('|').Append(paused ? '1' : '0');
+        void AppendSections(IReadOnlyList<TrayPanelSection> list, char marker)
+        {
+            foreach (var s in list)
+            {
+                sb.Append('\n').Append(marker).Append(s.Id).Append('|').Append(s.Title);
+                foreach (var r in s.Rows)
+                {
+                    sb.Append('\u001e').Append(r.Id).Append('|').Append((int)r.Kind).Append('|')
+                      .Append(r.Title).Append('|').Append(r.Detail).Append('|').Append(r.ShortcutHint).Append('|')
+                      .Append(r.Checked ? '1' : '0').Append(r.Enabled ? '1' : '0').Append(r.Warning ? '1' : '0');
+                }
+            }
+        }
+        AppendSections(sections, 'S');
+        sb.Append('\n').Append('F');
+        foreach (var r in footer)
+            sb.Append('\u001e').Append(r.Id).Append('|').Append((int)r.Kind).Append('|').Append(r.Title).Append('|').Append(r.ShortcutHint).Append('|').Append(r.Enabled ? '1' : '0');
+        return sb.ToString();
+    }
+
+    private void IndexPages(IReadOnlyList<TrayPanelSection> sections, bool recurse)
     {
         foreach (var section in sections)
         {
@@ -184,7 +239,7 @@ internal sealed class TrayPopupController : IDisposable
                 if (row.Kind == TrayPanelRowKind.Page && row.Subpage != null)
                 {
                     pageLookup[row.Id] = row;
-                    IndexPages(row.Subpage());
+                    if (recurse) IndexPages(row.Subpage(), recurse: true);
                 }
             }
         }

@@ -17,6 +17,9 @@ internal sealed class App : Application
     private TrayIcon? tray;
     private MainWindow? main;
     private readonly string configPath;
+    private System.Windows.Threading.DispatcherTimer? handleWatchdog;
+    private uint highestHandleWarning;
+    private static readonly uint[] HandleWarningThresholds = { 500, 1000, 2500, 5000, 8000 };
 
     /// <summary>Set by a second launch; the first instance opens its window when it fires.</summary>
     public static EventWaitHandle? ShowSignal { get; set; }
@@ -36,7 +39,7 @@ internal sealed class App : Application
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
         Resources.MergedDictionaries.Add(new ThemesDictionary { Theme = ApplicationTheme.Dark });
         Resources.MergedDictionaries.Add(new ControlsDictionary());
-        DispatcherUnhandledException += (_, e) => { Log.Error("UI exception", e.Exception); e.Handled = true; };
+        DispatcherUnhandledException += (_, e) => { Log.Error($"UI exception ({HandleStats.Summary()})", e.Exception); e.Handled = true; };
     }
 
     public PerchEngine Engine => engine!;
@@ -110,7 +113,24 @@ internal sealed class App : Application
         if (Environment.GetCommandLineArgs().Contains("--show")) ShowMain();
         else if (FirstRun && !AppearanceSettings.WelcomeShown && link == null)
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(ShowWelcome));
+        handleWatchdog = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(60) };
+        handleWatchdog.Tick += (_, _) => CheckHandleCount();
+        handleWatchdog.Start();
         Log.Info("Perch is running");
+    }
+
+    private void CheckHandleCount()
+    {
+        var (user, gdi, os) = HandleStats.Read();
+        var max = Math.Max(user, gdi);
+        uint crossed = 0;
+        foreach (var t in HandleWarningThresholds)
+            if (max >= t) crossed = t;
+        if (crossed > highestHandleWarning)
+        {
+            highestHandleWarning = crossed;
+            Log.Warn($"High process handle count (handles: USER={user}, GDI={gdi}, OS={os})");
+        }
     }
 
     private Pages.WelcomeWindow? welcome;
@@ -179,6 +199,8 @@ internal sealed class App : Application
     {
         if (shutDown) return;
         shutDown = true;
+        handleWatchdog?.Stop();
+        handleWatchdog = null;
         try { Automation?.Dispose(); } catch (Exception e) { Log.Error("Automation did not stop cleanly", e); }
         try { features?.Stop(); } catch (Exception e) { Log.Error("Features did not stop cleanly", e); }
         try { engine?.Dispose(); } catch (Exception e) { Log.Error("Shutdown failed", e); }

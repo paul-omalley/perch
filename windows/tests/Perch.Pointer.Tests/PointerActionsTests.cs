@@ -241,4 +241,17 @@ public class PointerActionsTests
             Assert.IsType<FeaturePlan>(ActionPlanner.Plan(a));
         }
     }
+
+    [Fact]
+    public void RegisteringPointerAndLogitechKindsPlansPointerActionsAsRunnable()
+    {
+        Perch.Logitech.Core.LogitechRegistration.RegisterKinds();
+        PointerKinds.Register();
+        foreach (var kind in new[] { ActionKinds.ScrollMode, ActionKinds.Effects, ActionKinds.Gesture, ActionKinds.Ring })
+        {
+            var plan = ActionPlanner.Plan(new ActionSpec(kind));
+            Assert.IsNotType<UnavailablePlan>(plan);
+            Assert.IsType<FeaturePlan>(plan);
+        }
+    }
 }

@@ -19,6 +19,7 @@ internal sealed class WasapiAudioHardware : IAudioHardware, IMMNotificationClien
     private readonly MMDeviceEnumerator? enumerator;
     private readonly Dictionary<string, AudioEndpointVolume> watchedVolumes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AudioEndpointVolumeNotificationDelegate> volumeHandlers = new(StringComparer.Ordinal);
+    private readonly List<MMDevice> watchedDevices = new();
     private readonly HashSet<AudioKey> ignoredKeys = new();
     private readonly Dictionary<string, string?> serialCache = new(StringComparer.Ordinal);
     private bool changePending;
@@ -55,32 +56,34 @@ internal sealed class WasapiAudioHardware : IAudioHardware, IMMNotificationClien
         foreach (var flow in new[] { DataFlow.Render, DataFlow.Capture })
         {
             var scope = flow == DataFlow.Render ? AudioScope.Output : AudioScope.Input;
-            MMDeviceCollection col;
-            try { col = enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active); }
-            catch (Exception) { continue; }
-            foreach (var dev in col)
+            try
             {
-                using (dev)
+                var col = enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
+                foreach (var dev in col)
                 {
-                    try
+                    using (dev)
                     {
-                        var name = dev.FriendlyName ?? dev.ID;
-                        if (WaveLinkMatch.IsVirtualWaveLinkEndpoint(name)) continue;
-                        var serial = LookupElgatoSerial(dev);
-                        var key = new AudioKey(dev.ID, scope);
-                        var mute = ignoredKeys.Contains(key) ? MuteControl.Ignored : ProbeMuteControl(dev);
-                        list.Add(new AudioDevice(
-                            dev.ID,
-                            name,
-                            HasOutput: scope == AudioScope.Output,
-                            HasInput: scope == AudioScope.Input,
-                            OutputMute: scope == AudioScope.Output ? mute : MuteControl.None,
-                            InputMute: scope == AudioScope.Input ? mute : MuteControl.None,
-                            UsbSerial: serial));
+                        try
+                        {
+                            var name = dev.FriendlyName ?? dev.ID;
+                            if (WaveLinkMatch.IsVirtualWaveLinkEndpoint(name)) continue;
+                            var serial = LookupElgatoSerial(dev);
+                            var key = new AudioKey(dev.ID, scope);
+                            var mute = ignoredKeys.Contains(key) ? MuteControl.Ignored : ProbeMuteControl(dev);
+                            list.Add(new AudioDevice(
+                                dev.ID,
+                                name,
+                                HasOutput: scope == AudioScope.Output,
+                                HasInput: scope == AudioScope.Input,
+                                OutputMute: scope == AudioScope.Output ? mute : MuteControl.None,
+                                InputMute: scope == AudioScope.Input ? mute : MuteControl.None,
+                                UsbSerial: serial));
+                        }
+                        catch (Exception) { }
                     }
-                    catch (Exception) { }
                 }
             }
+            catch (Exception) { }
         }
         return list;
     }
@@ -250,17 +253,18 @@ internal sealed class WasapiAudioHardware : IAudioHardware, IMMNotificationClien
                 var col = enumerator.EnumerateAudioEndPoints(flow, DeviceState.Active);
                 foreach (var dev in col)
                 {
-                    using (dev)
+                    try
                     {
-                        try
-                        {
-                            var ep = dev.AudioEndpointVolume;
-                            AudioEndpointVolumeNotificationDelegate handler = _ => QueueChanged();
-                            ep.OnVolumeNotification += handler;
-                            watchedVolumes[dev.ID] = ep;
-                            volumeHandlers[dev.ID] = handler;
-                        }
-                        catch (Exception) { }
+                        var ep = dev.AudioEndpointVolume;
+                        AudioEndpointVolumeNotificationDelegate handler = _ => QueueChanged();
+                        ep.OnVolumeNotification += handler;
+                        watchedDevices.Add(dev);
+                        watchedVolumes[dev.ID] = ep;
+                        volumeHandlers[dev.ID] = handler;
+                    }
+                    catch (Exception)
+                    {
+                        try { dev.Dispose(); } catch { }
                     }
                 }
             }
@@ -280,6 +284,11 @@ internal sealed class WasapiAudioHardware : IAudioHardware, IMMNotificationClien
         }
         watchedVolumes.Clear();
         volumeHandlers.Clear();
+        foreach (var dev in watchedDevices)
+        {
+            try { dev.Dispose(); } catch { }
+        }
+        watchedDevices.Clear();
     }
 
     private void QueueChanged(bool refreshDevices = false)

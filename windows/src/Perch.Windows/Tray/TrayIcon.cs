@@ -18,7 +18,7 @@ internal sealed class TrayIcon : IDisposable
     private readonly WF.ContextMenuStrip menu;
     private readonly WF.NotifyIcon icon;
     private readonly TrayPopupController popup;
-    private readonly WF.Timer awakeWatch = new() { Interval = 1000 };
+    private readonly System.Windows.Threading.DispatcherTimer awakeWatch = new() { Interval = TimeSpan.FromSeconds(1) };
     private readonly WF.ToolStripMenuItem pauseItem = new("Pause Perch");
     private bool lastAwake, lastLight;
     private TrayAwakeStyle lastStyle;
@@ -38,7 +38,11 @@ internal sealed class TrayIcon : IDisposable
         menu.Items.Add(new WF.ToolStripSeparator());
         menu.Items.Add("Settings…", null, (_, _) => show(null));
         menu.Items.Add("Quit Perch", null, (_, _) => quit());
-        menu.Opening += (_, _) => pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
+        menu.Opening += (_, _) =>
+        {
+            try { pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch"; }
+            catch (Exception e) { Log.Error("Tray menu opening handler failed", e); }
+        };
 
         icon = new WF.NotifyIcon { Text = "Perch", ContextMenuStrip = menu, Visible = true };
         popup = new TrayPopupController(engine, features, show, quit, () => icon);
@@ -46,8 +50,12 @@ internal sealed class TrayIcon : IDisposable
         RefreshIcon();
         icon.MouseClick += (_, e) =>
         {
-            if (e.Button == WF.MouseButtons.Left)
-                engine.RunOnUi(popup.Toggle);
+            try
+            {
+                if (e.Button == WF.MouseButtons.Left)
+                    engine.RunOnUi(popup.Toggle);
+            }
+            catch (Exception ex) { Log.Error("Tray icon click handler failed", ex); }
         };
         engine.StatusChanged += () => engine.RunOnUi(RefreshStatus);
         awakeWatch.Tick += (_, _) => RefreshIcon();
@@ -65,9 +73,13 @@ internal sealed class TrayIcon : IDisposable
 
     private void RefreshStatus()
     {
-        pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
-        RefreshIcon();
-        icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
+        try
+        {
+            pauseItem.Text = engine.IsPaused ? "Resume Perch" : "Pause Perch";
+            RefreshIcon();
+            icon.Text = Trim(engine.IsPaused ? "Perch (paused)" : "Perch: " + engine.ElecomStatus, 60);
+        }
+        catch (Exception e) { Log.Error("Tray status refresh failed", e); }
     }
 
     private void OnUserPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e) => systemChanged();
@@ -91,7 +103,6 @@ internal sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         awakeWatch.Stop();
-        awakeWatch.Dispose();
         AppearanceSettings.TrayIconChanged -= settingsChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;

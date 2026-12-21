@@ -17,6 +17,7 @@ internal sealed class MomentumService : IDisposable
     public CursorCoastDriver Coast { get; }
     public TrackpadScrollDriver PadScroll { get; }
 
+    public bool AnyEnabled { get; private set; }
     public bool BallGlideActive => ScrollGlide.BallGlideActive;
     public bool AnyGlideActive => ScrollGlide.IsActive || Flywheel.IsActive || Coast.IsActive;
 
@@ -39,6 +40,10 @@ internal sealed class MomentumService : IDisposable
 
     public void Apply(AppConfig config)
     {
+        AnyEnabled = MomentumPadRules.MomentumWantsPad(config)
+            || WheelFlywheelRules.AnyEnabled(config)
+            || PointerConfig.SharedWheel(config).Momentum?.Scroll.Enabled == true
+            || PointerConfig.DeviceSettingsKinds(config).Any(k => PointerConfig.OwnMomentum(config, k) is { } m && (m.Cursor.Enabled || m.Scroll.Enabled));
         var inputs = new MomentumInputs(config);
         if (inputs.Equals(lastInputs)) return;
         lastInputs = inputs;

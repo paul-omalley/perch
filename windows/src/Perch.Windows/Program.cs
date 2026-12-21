@@ -206,6 +206,14 @@ internal static class Program
                 for (var i = 0; i < 8 && !AutomationService.TryForward(link); i++) Thread.Sleep(500);
                 return 0;
             }
+            if (args.Contains("--selftest-ui"))
+            {
+                Log.Info("UI self-test skipped: another Perch instance is already running");
+                if (!args.Contains("--quiet"))
+                    System.Windows.MessageBox.Show("Perch is already running. Quit Perch from the tray first, then run the UI self-test again.", "Perch UI self-test",
+                        System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+                return 1;
+            }
             try { showSignal.Set(); } catch (Exception e) { Log.Warn("Could not signal the running Perch: " + e.Message); }
             return 0;
         }
@@ -214,10 +222,13 @@ internal static class Program
 
         App.FirstRun = IsFirstRun(configPath);              // before the starter file is written: it decides whether the Welcome window greets this run
         SeedConfigIfMissing(configPath);
+        System.Windows.Forms.Application.SetUnhandledExceptionMode(System.Windows.Forms.UnhandledExceptionMode.CatchException);
+        System.Windows.Forms.Application.ThreadException += (_, e) =>
+            Log.Error($"WinForms UI exception ({HandleStats.Summary()})", e.Exception);
         var app = new App(configPath);
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
-            Log.Error("Unhandled exception; resetting the driver", e.ExceptionObject as Exception);
+            Log.Error($"Unhandled exception; resetting the driver ({HandleStats.Summary()})", e.ExceptionObject as Exception);
             try { app.EmergencyStop(); } catch { }
         };
         app.Run();
