@@ -254,7 +254,7 @@ internal sealed class PointerRuntime
     {
         try { wheel.SetPolicies(WheelPolicies.Build(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
-        try { momentum.Apply(host.Config); filter.MomentumWatching = true; }
+        try { momentum.Apply(host.Config); filter.MomentumWatching = momentum.AnyEnabled; }
         catch (Exception e) { Log.Error("Could not read the momentum settings", e); }
         try { ring.Apply(PointerConfig.Ring(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }

@@ -120,4 +120,34 @@ public class MomentumTests
         apps = MomentumAppList.Removing("notepad.exe", apps);
         Assert.Empty(apps);
     }
+
+    [Fact]
+    public void MomentumEnablementHelpersReflectConfig()
+    {
+        static bool AnyEnabled(AppConfig c) =>
+            MomentumPadRules.MomentumWantsPad(c)
+            || WheelFlywheelRules.AnyEnabled(c)
+            || PointerConfig.SharedWheel(c).Momentum?.Scroll.Enabled == true
+            || PointerConfig.DeviceSettingsKinds(c).Any(k => PointerConfig.OwnMomentum(c, k) is { } m && (m.Cursor.Enabled || m.Scroll.Enabled));
+
+        var def = AppConfig.Starter();
+        Assert.False(MomentumPadRules.MomentumWantsPad(def));
+        Assert.False(WheelFlywheelRules.AnyEnabled(def));
+        Assert.False(AnyEnabled(def));
+
+        var coast = AppConfig.Starter();
+        PointerConfig.EditMomentum(coast, "trackpad", m => m.Cursor.Enabled = true);
+        Assert.True(MomentumPadRules.MomentumWantsPad(coast));
+        Assert.True(AnyEnabled(coast));
+
+        var scroll = AppConfig.Starter();
+        PointerConfig.EditMomentum(scroll, null, m => m.Scroll.Enabled = true);
+        Assert.True(AnyEnabled(scroll));
+
+        var flywheel = AppConfig.Starter();
+        PointerConfig.SetSmoothScroll(flywheel, "mxMaster4", new SmoothScrollSettings { Enabled = true });
+        PointerConfig.EditMomentum(flywheel, "mxMaster4", m => m.Scroll.Enabled = true);
+        Assert.True(WheelFlywheelRules.AnyEnabled(flywheel));
+        Assert.True(AnyEnabled(flywheel));
+    }
 }

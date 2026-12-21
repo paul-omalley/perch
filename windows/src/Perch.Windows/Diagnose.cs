@@ -6,9 +6,50 @@ using Perch.Core.Config;
 using Perch.Core.Elecom;
 using Perch.Windows.Elecom;
 using Perch.Windows.Engine;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using Perch.Platform.Native;
 
 namespace Perch.Windows;
+
+/// <summary>Reads this process's USER, GDI, and OS handle counts for diagnostics and leak watchdogs.</summary>
+internal static class HandleStats
+{
+    private const uint GR_GDIOBJECTS = 0;
+    private const uint GR_USEROBJECTS = 1;
+
+    [DllImport("user32.dll")]
+    private static extern uint GetGuiResources(IntPtr hProcess, uint uiFlags);
+
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr GetCurrentProcess();
+
+    public static (uint User, uint Gdi, int Os) Read()
+    {
+        uint user = 0, gdi = 0;
+        int os = 0;
+        try
+        {
+            var proc = GetCurrentProcess();
+            gdi = GetGuiResources(proc, GR_GDIOBJECTS);
+            user = GetGuiResources(proc, GR_USEROBJECTS);
+        }
+        catch { }
+        try
+        {
+            using var p = Process.GetCurrentProcess();
+            os = p.HandleCount;
+        }
+        catch { }
+        return (user, gdi, os);
+    }
+
+    public static string Summary()
+    {
+        var (u, g, os) = Read();
+        return $"handles: USER={u}, GDI={g}, OS={os}";
+    }
+}
 
 /// <summary>A plain-text report of what Perch can see on this PC, for bring-up and bug reports. Reads only; changes nothing.</summary>
 internal static class Diagnose
@@ -17,11 +58,15 @@ internal static class Diagnose
 
     public static string Build(PerchEngine? engine)
     {
+        Perch.Logitech.Core.LogitechRegistration.RegisterKinds();
+        RuntimeHelpers.RunClassConstructor(typeof(Perch.Pointer.PointerFeature).TypeHandle);
+
         var sb = new StringBuilder();
         void L(string s = "") => sb.AppendLine(s);
 
         L($"Perch for Windows {Version}   {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         L($"Windows {Environment.OSVersion.Version}, 64-bit process: {Environment.Is64BitProcess}, elevated: {IsElevated()}");
+        L($"Process {HandleStats.Summary()}");
         L($"Config: {Paths.ConfigFile}  (exists: {File.Exists(Paths.ConfigFile)})");
         L($"Log: {Paths.LogFile}");
         L();
