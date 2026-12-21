@@ -7,7 +7,7 @@ Reads a file (give its full path: Markdown, text, Word, PowerPoint notes, PDF
 and more) or takes text, adds it to the library and shows it. Text becomes a
 recent script, kept for 30 days unless you pin it.
 
-[guarded] [Mac only]
+[guarded]
 
 Options:
       --file <file>   The full path of the file to read

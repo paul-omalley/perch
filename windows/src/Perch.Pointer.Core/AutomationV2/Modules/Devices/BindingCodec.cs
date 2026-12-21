@@ -228,6 +228,7 @@ public static class BindingCodec
             {
                 var g = stored["gesture"];
                 o["threshold"] = g?["threshold"]?.DeepClone() ?? 100; o["freezePointer"] = g?["freezePointer"]?.DeepClone() ?? true; o["showFeedback"] = g?["showFeedback"]?.DeepClone() ?? true;
+                if (Jx.Str(g?["style"]) == "mouse") o["style"] = "mouse";
                 var actions = new JsonObject();
                 if (g?["actions"] is JsonObject ga && depth < 2) foreach (var kv in ga) if (kv.Value != null) actions[kv.Key] = ActionView(kv.Value, ctx, depth + 1);
                 o["actions"] = actions;
@@ -241,6 +242,15 @@ public static class BindingCodec
                 if (p?["actions"] is JsonObject pa && depth < 2) foreach (var kv in pa) if (kv.Value != null) actions[kv.Key] = ActionView(kv.Value, ctx, depth + 1);
                 o["actions"] = actions;
                 return Finish($"Short and long press, {actions.Count} action{(actions.Count == 1 ? "" : "s")}");
+            }
+            case "ring":
+            {
+                var storedSlots = stored["ring"]?["slots"] as JsonArray
+                    ?? JsonNode.Parse(ActionsRingSpec.OptionsPlusDefaults().ToJsonElement().GetRawText())?["slots"] as JsonArray
+                    ?? new JsonArray();
+                var slots = storedSlots.Take(ActionsRingSpec.MaxSlots).Where(s => s != null).Select(s => s!).ToList();
+                o["slots"] = new JsonArray(depth < 2 ? slots.Select(s => (JsonNode?)ActionView(s, ctx, depth + 1)).ToArray() : Array.Empty<JsonNode?>());
+                return Finish(ActionsRingSpec.SummaryFor(slots.Count(s => Jx.Str(s["kind"]) != "none")));
             }
             case "passthrough": return Finish("Normal behaviour");
             case "none": return Finish("Nothing (swallow)");
@@ -258,22 +268,22 @@ public static class BindingCodec
         ["catalogue"] = new[] { "id" }, ["shortcut"] = new[] { "shortcut", "keyCode", "modifiers" }, ["macro"] = new[] { "target", "macro" }, ["effects"] = new[] { "mode" },
         ["pointerSpeed"] = new[] { "mode", "speedPercent" }, ["scrollMode"] = new[] { "mode" }, ["launch"] = new[] { "target", "sensitive" }, ["shell"] = new[] { "target", "sensitive" },
         ["typeText"] = new[] { "target", "sensitive" }, ["mouseClick"] = new[] { "button", "clickCount" }, ["media"] = new[] { "mediaKey" }, ["scrollStep"] = new[] { "direction" },
-        ["system"] = new[] { "systemAction" }, ["haptic"] = new[] { "waveform" }, ["gesture"] = new[] { "threshold", "freezePointer", "showFeedback", "actions" },
-        ["press"] = new[] { "longPressSeconds", "actions" }, ["none"] = Array.Empty<string>(), ["passthrough"] = Array.Empty<string>(),
+        ["system"] = new[] { "systemAction" }, ["haptic"] = new[] { "waveform" }, ["gesture"] = new[] { "threshold", "freezePointer", "showFeedback", "style", "actions" },
+        ["press"] = new[] { "longPressSeconds", "actions" }, ["ring"] = new[] { "slots" }, ["none"] = Array.Empty<string>(), ["passthrough"] = Array.Empty<string>(),
     };
 
-    public static readonly string[] ActionKindNames = { "catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "none", "passthrough" };
+    public static readonly string[] ActionKindNames = { "catalogue", "shortcut", "macro", "effects", "pointerSpeed", "scrollMode", "launch", "shell", "typeText", "mouseClick", "media", "scrollStep", "system", "haptic", "gesture", "press", "ring", "none", "passthrough" };
 
     /// <summary>
-    /// Builds the stored action from the API's. Problems name the member (<c>action.shortcut</c>). <paramref name="inside"/> is true for the actions of a gesture or a short and long press, which cannot hold
-    /// another gesture, press or macro. <paramref name="lenient"/> lets a launch, shell or typed-text target be empty (an import of a file that had its private text taken out).
+    /// Builds the stored action from the API's. Problems name the member (<c>action.shortcut</c>). <paramref name="inside"/> is true for the actions of a gesture, a short and long press or an Actions Ring slot,
+    /// which cannot hold another gesture, press or ring. <paramref name="inSlot"/> marks an Actions Ring slot, which may run a macro. <paramref name="lenient"/> lets a launch, shell or typed-text target be empty.
     /// </summary>
-    public static ActionBuild BuildAction(JsonNode? input, ActionContext ctx, string path = "action", bool inside = false, bool lenient = false)
+    public static ActionBuild BuildAction(JsonNode? input, ActionContext ctx, string path = "action", bool inside = false, bool lenient = false, bool inSlot = false)
     {
         if (Jx.Str(input) is { } text)
         {
             if (Shorthand(text) is not { } expanded) return ActionBuild.Fail(Problem(path, "unreadable", $"\"{text}\" is not an action: give a catalogue id, kind:value (shortcut:ctrl+alt+t) or a JSON action."));
-            return BuildAction(expanded, ctx, path, inside, lenient);
+            return BuildAction(expanded, ctx, path, inside, lenient, inSlot);
         }
         if (input is not JsonObject o || Jx.Str(o["kind"]) is not { } kind)
             return ActionBuild.Fail(Problem(path, "missing-kind", $"An action needs a kind: one of {string.Join(", ", ActionKindNames)}.", ActionKindNames));
@@ -283,7 +293,8 @@ public static class BindingCodec
         foreach (var k in o.Select(kv => kv.Key).OrderBy(k => k, StringComparer.Ordinal))
             if (k != "kind" && k != "title" && !members.Contains(k)) problems.Add(Problem($"{path}.{k}", "unknown-member", $"{kind} actions do not take {k}."));
         if (problems.Count > 0) return ActionBuild.Fail(problems);
-        if (inside && kind is "gesture" or "press" or "macro") return ActionBuild.Fail(Problem($"{path}.kind", "not-allowed", $"A gesture or short and long press cannot hold a {kind} action."));
+        if (inside && (kind is "gesture" or "press" or "ring" || (!inSlot && kind == "macro")))
+            return ActionBuild.Fail(Problem($"{path}.kind", "not-allowed", $"A gesture, short and long press or Actions Ring cannot hold a {kind} action."));
         ActionBuild Fail(string member, string code, string message) => ActionBuild.Fail(Problem($"{path}.{member}", code, message));
         string? Str(string k) => Jx.Str(o[k]);
         var outObj = new JsonObject { ["kind"] = kind };
@@ -397,6 +408,13 @@ public static class BindingCodec
                 g["threshold"] = t;
                 g["freezePointer"] = Jx.Bool(o["freezePointer"]) ?? true;
                 g["showFeedback"] = Jx.Bool(o["showFeedback"]) ?? true;
+                if (o.TryGetPropertyValue("style", out var styleNode) && styleNode != null)
+                {
+                    var styleName = Jx.Str(styleNode);
+                    if (styleName is not ("ball" or "mouse"))
+                        return ActionBuild.Fail(Problem($"{path}.style", "not-allowed", "style is ball or mouse.", new[] { "ball", "mouse" }));
+                    if (styleName == "mouse") g["style"] = "mouse";
+                }
                 var keys = new[] { "tap", "up", "down", "left", "right" };
                 var actions = new JsonObject();
                 if (o["actions"] is JsonObject given)
@@ -428,6 +446,27 @@ public static class BindingCodec
                     }
                 p["actions"] = actions;
                 outObj["press"] = p;
+                break;
+            }
+            case "ring":
+            {
+                if (!o.TryGetPropertyValue("slots", out var listNode) || listNode == null)
+                    return Fail("slots", "missing", $"Give slots: 1 to {ActionsRingSpec.MaxSlots} actions, clockwise from the top.");
+                if (listNode is not JsonArray items)
+                    return Fail("slots", "unreadable", "slots is a list of actions, clockwise from the top.");
+                if (items.Count < 1 || items.Count > ActionsRingSpec.MaxSlots)
+                    return ActionBuild.Fail(Problem($"{path}.slots", "out-of-range", $"An Actions Ring has 1 to {ActionsRingSpec.MaxSlots} slots.", null, 1, ActionsRingSpec.MaxSlots));
+                var slots = new JsonArray();
+                for (var i = 0; i < items.Count; i++)
+                {
+                    var r = BuildAction(items[i], ctx, $"{path}.slots.{i}", inside: true, lenient: lenient, inSlot: true);
+                    if (!r.Ok) return r;
+                    var slotKind = Jx.Str(r.Action!["kind"]) ?? "";
+                    if (!ActionsRingSpec.AllowedInSlot(slotKind))
+                        return ActionBuild.Fail(Problem($"{path}.slots.{i}.kind", "not-allowed", $"A {slotKind} action cannot sit in an Actions Ring slot."));
+                    slots.Add(r.Action);
+                }
+                outObj["ring"] = new JsonObject { ["slots"] = slots };
                 break;
             }
         }
@@ -467,12 +506,13 @@ public static class BindingCodec
         return Jx.Str(ActionView(stored, ctx)["title"]);
     }
 
-    /// <summary>Whether a stored action holds text that can be private (a launch target, a shell command, typed text), here or inside a gesture or press.</summary>
+    /// <summary>Whether a stored action holds text that can be private (a launch target, a shell command, typed text), here or inside a gesture, press or ring.</summary>
     public static bool IsSensitive(JsonNode stored)
     {
         if (SensitiveKinds.Contains(Jx.Str(stored["kind"]) ?? "")) return true;
         foreach (var key in new[] { "gesture", "press" })
             if (stored[key]?["actions"] is JsonObject a && a.Any(kv => kv.Value != null && IsSensitive(kv.Value))) return true;
+        if (stored["ring"]?["slots"] is JsonArray slots && slots.Any(v => v != null && IsSensitive(v))) return true;
         return false;
     }
 }

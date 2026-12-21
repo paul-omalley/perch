@@ -6,8 +6,6 @@ Usage:
 Opens a script from the teleprompter's library and shows it: by its name (a part
 of the name works when only one script matches) or by its id with --script-id.
 
-[Mac only]
-
 Options:
       --name <text>       The script's name in the library
       --script-id <text>  The script's id

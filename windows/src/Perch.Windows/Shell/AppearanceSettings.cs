@@ -17,6 +17,9 @@ internal static class AppearanceSettings
 
     /// <summary>The picture in the tray (Bird, Bird on mouse, Colour bird, Mouse, Trackball or Keyboard). A preference of this PC, like the Mac's <c>menuBarIcon</c>: never synced.</summary>
     public static TrayPicture TrayPicture { get; private set; } = TrayPictures.Default;
+    public static Perch.Core.Design.Material.ColourSeed ColourSeed { get; private set; } = Perch.Core.Design.Material.ColourSeeds.Default;
+    public static Perch.Core.Design.Material.PaletteStyle PaletteStyle { get; private set; } = Perch.Core.Design.Material.PaletteStyles.Default;
+    public static string InterfaceFont { get; private set; } = "system";
 
     /// <summary>Raised (on whichever thread changed it) when the tray picture or its Keep Awake mark was changed, so the tray icon can redraw at once.</summary>
     public static event Action? TrayIconChanged;
@@ -49,6 +52,9 @@ internal static class AppearanceSettings
                 if (d != null && d.TryGetValue("appearance", out var m) && Enum.TryParse<AppearanceMode>(m, true, out var mode)) Mode = mode;
                 if (d != null && d.TryGetValue("awakeIcon", out var a)) AwakeStyle = TrayAwakeStyles.Parse(a);
                 if (d != null && d.TryGetValue("trayPicture", out var tp)) TrayPicture = TrayPictures.Parse(tp);
+                if (d != null && d.TryGetValue("colourSeed", out var cs)) ColourSeed = Perch.Core.Design.Material.ColourSeeds.Parse(cs);
+                if (d != null && d.TryGetValue("paletteStyle", out var ps)) PaletteStyle = Perch.Core.Design.Material.PaletteStyles.Parse(ps);
+                if (d != null && d.TryGetValue("interfaceFont", out var font) && !string.IsNullOrWhiteSpace(font)) InterfaceFont = font;
                 if (d != null && d.TryGetValue("automation", out var au) && bool.TryParse(au, out var auto)) AutomationEnabled = auto;
                 if (d != null && d.TryGetValue("automationLinks", out var al) && bool.TryParse(al, out var links)) LinksEnabled = links;
                 if (d != null && d.TryGetValue("automationLinksAny", out var aa) && bool.TryParse(aa, out var any)) LinksRunAny = any;
@@ -57,6 +63,14 @@ internal static class AppearanceSettings
             }
         }
         catch (Exception e) { Log.Warn("Could not read windows-settings.json: " + e.Message); }
+        SyncThemeInputs();
+    }
+
+    private static void SyncThemeInputs()
+    {
+        Perch.Platform.Ui.PerchTheme.Seed = ColourSeed;
+        Perch.Platform.Ui.PerchTheme.PaletteStyle = PaletteStyle;
+        Perch.Platform.Ui.PerchTheme.InterfaceFontId = InterfaceFont;
     }
 
     public static void Set(AppearanceMode mode)
@@ -64,6 +78,30 @@ internal static class AppearanceSettings
         Mode = mode;
         Save();
         Apply();
+    }
+
+    public static void SetColourSeed(Perch.Core.Design.Material.ColourSeed seed)
+    {
+        ColourSeed = seed;
+        Save();
+        SyncThemeInputs();
+        Perch.Platform.Ui.PerchTheme.Refresh();
+    }
+
+    public static void SetPaletteStyle(Perch.Core.Design.Material.PaletteStyle style)
+    {
+        PaletteStyle = style;
+        Save();
+        SyncThemeInputs();
+        Perch.Platform.Ui.PerchTheme.Refresh();
+    }
+
+    public static void SetInterfaceFont(string fontId)
+    {
+        InterfaceFont = string.IsNullOrWhiteSpace(fontId) ? "system" : fontId;
+        Save();
+        SyncThemeInputs();
+        Perch.Platform.Ui.PerchTheme.Refresh();
     }
 
     public static void SetWelcomeShown(bool shown)
@@ -100,23 +138,37 @@ internal static class AppearanceSettings
         try
         {
             Directory.CreateDirectory(Paths.DataDir);
-            File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string> { ["appearance"] = Mode.ToString(), ["awakeIcon"] = AwakeStyle.ToString(), ["trayPicture"] = TrayPictures.Id(TrayPicture),
-                ["automation"] = AutomationEnabled.ToString(), ["automationLinks"] = LinksEnabled.ToString(), ["automationLinksAny"] = LinksRunAny.ToString(), ["searchRecents"] = searchRecentsText, ["welcomeShown"] = WelcomeShown.ToString() }));
+            File.WriteAllText(File_, JsonSerializer.Serialize(new Dictionary<string, string>
+            {
+                ["appearance"] = Mode.ToString(),
+                ["awakeIcon"] = AwakeStyle.ToString(),
+                ["trayPicture"] = TrayPictures.Id(TrayPicture),
+                ["colourSeed"] = Perch.Core.Design.Material.ColourSeeds.Id(ColourSeed),
+                ["paletteStyle"] = Perch.Core.Design.Material.PaletteStyles.Id(PaletteStyle),
+                ["interfaceFont"] = InterfaceFont,
+                ["automation"] = AutomationEnabled.ToString(),
+                ["automationLinks"] = LinksEnabled.ToString(),
+                ["automationLinksAny"] = LinksRunAny.ToString(),
+                ["searchRecents"] = searchRecentsText,
+                ["welcomeShown"] = WelcomeShown.ToString(),
+            }));
         }
         catch (Exception e) { Log.Warn("Could not save windows-settings.json: " + e.Message); }
     }
 
-    /// <summary>Apply light, dark or the system's choice, with Mica behind the windows.</summary>
+    /// <summary>Apply light, dark or the system's choice, then refresh Material 3 tokens.</summary>
     public static void Apply()
     {
         try
         {
+            SyncThemeInputs();
             switch (Mode)
             {
-                case AppearanceMode.Light: ApplicationThemeManager.Apply(ApplicationTheme.Light, WindowBackdropType.Mica, true); break;
-                case AppearanceMode.Dark: ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.Mica, true); break;
+                case AppearanceMode.Light: ApplicationThemeManager.Apply(ApplicationTheme.Light, WindowBackdropType.None, true); break;
+                case AppearanceMode.Dark: ApplicationThemeManager.Apply(ApplicationTheme.Dark, WindowBackdropType.None, true); break;
                 default: ApplicationThemeManager.ApplySystemTheme(true); break;
             }
+            Perch.Platform.Ui.PerchTheme.Refresh();
         }
         catch (Exception e) { Log.Warn("Could not apply the theme: " + e.Message); }
     }

@@ -113,6 +113,17 @@ public static class WindowsTable
         ["lookUp"] = No("No equivalent of Look Up"),
         ["sleepDisplay"] = H("sleepDisplay"),
         ["screenSaver"] = H("screenSaver"),
+        ["openFinder"] = H("openFinder"),
+        ["openDownloads"] = H("openDownloads"),
+        ["openHome"] = H("openHome"),
+        ["teleprompterToggle"] = H("teleprompterToggle"),
+        ["teleprompterPlayPause"] = H("teleprompterPlayPause"),
+        ["teleprompterFaster"] = H("teleprompterFaster"),
+        ["teleprompterSlower"] = H("teleprompterSlower"),
+        ["teleprompterBack"] = H("teleprompterBack"),
+        ["teleprompterForward"] = H("teleprompterForward"),
+        ["teleprompterPrevSection"] = H("teleprompterPrevSection"),
+        ["teleprompterNextSection"] = H("teleprompterNextSection"),
     };
 
     public static readonly IReadOnlyDictionary<string, ushort> MediaKeys = new Dictionary<string, ushort>

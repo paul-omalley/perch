@@ -32,7 +32,7 @@ public static class DeviceReport
                 var id = (ushort)(r[4] << 8 | r[5]);
                 var flags = r[6];
                 var name = FeatureId.NameOf(id);
-                var note = (flags & 0x20) != 0 ? "  [hidden]" : (flags & 0x40) != 0 ? "  [engineering]" : "";
+                var note = (flags & 0x40) != 0 ? "  [hidden]" : (flags & 0x20) != 0 ? "  [engineering]" : "";
                 sb.AppendLine($"    index {i,2}  0x{id:X4}{(name.Length > 0 ? "  " + name : "")}{note}");
             }
         }

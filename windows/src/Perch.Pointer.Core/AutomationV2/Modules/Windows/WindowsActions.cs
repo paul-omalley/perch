@@ -58,7 +58,7 @@ public static class ActionTable
         ["screenshotTimer"] = "The Snipping Tool delay needs its own window",
     };
 
-    private static readonly HashSet<string> HeldButton = new() { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "haptic" };
+    private static readonly HashSet<string> HeldButton = new() { "highlighter", "slowPointer", "scrollMode", "gesture", "press", "ring", "haptic" };
 
     /// <summary>The readable CLI spelling of the actions that have one (contract section 9, "Readable aliases").</summary>
     public static readonly IReadOnlyDictionary<string, string> Cli = new Dictionary<string, string>
@@ -87,6 +87,7 @@ public static class ActionTable
         "highlighter" or "slowPointer" or "scrollMode" => new() { P("mode", "string", allowed: new[] { "hold", "toggle" }) },
         "gesture" => new() { P("swipes", "object", true) },
         "press" => new() { P("short", "object", true), P("long", "object", true) },
+        "ring" => new() { P("slots", "array", true) },
         "haptic" => new() { P("pattern", "string", true) },
         "shortcut" => new() { P("keyCode", "integer", true), P("modifiers", "array", allowed: new[] { "control", "option", "command", "shift" }) },
         "launch" => new() { P("target", "string", true) },

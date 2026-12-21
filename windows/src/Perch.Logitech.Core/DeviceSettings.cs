@@ -28,6 +28,12 @@ public sealed class DeviceSettingsDto
     public bool? HapticsEnabled { get; set; }
     /// <summary>Haptic strength, 0 to 100.</summary>
     public int? HapticLevel { get; set; }
+    /// <summary>Haptic battery saving (0x19B0 flags bit 1).</summary>
+    public bool? HapticPowerSave { get; set; }
+    /// <summary>MX Master 4 SmartShift enhanced torque, 1 to 100.</summary>
+    public int? ScrollForce { get; set; }
+    /// <summary>MX Master 4 haptic panel press level: "light", "medium", "hard", or "firm".</summary>
+    public string? PanelPress { get; set; }
     /// <summary>Gaming mice: report rate as Logitech's extended index (0 is 125 Hz ... 6 is 8000 Hz).</summary>
     public int? ReportRate { get; set; }
     /// <summary>Gaming mice: lift-off distance, 0 low, 1 medium, 2 high.</summary>
@@ -68,8 +74,9 @@ public sealed class DeviceSettingsDto
         var copy = new DeviceSettingsDto
         {
             Dpi = s.Dpi, WheelMode = s.WheelMode, SmartShift = s.SmartShift, SmartShiftThreshold = s.SmartShiftThreshold,
-            InvertScroll = s.InvertScroll, InvertThumbWheel = s.InvertThumbWheel, HapticsEnabled = s.HapticsEnabled,
-            HapticLevel = s.HapticLevel, ReportRate = s.ReportRate, LiftOffDistance = s.LiftOffDistance,
+            ScrollForce = s.ScrollForce, InvertScroll = s.InvertScroll, InvertThumbWheel = s.InvertThumbWheel,
+            HapticsEnabled = s.HapticsEnabled, HapticPowerSave = s.HapticPowerSave, HapticLevel = s.HapticLevel,
+            PanelPress = s.PanelPress, ReportRate = s.ReportRate, LiftOffDistance = s.LiftOffDistance,
             TriggerActuation = s.TriggerActuation, TriggerRapid = s.TriggerRapid, TriggerHaptics = s.TriggerHaptics,
             RunOnMouse = s.RunOnMouse, ScrollDirection = s.ScrollDirection,
         };
@@ -79,8 +86,9 @@ public sealed class DeviceSettingsDto
     /// <summary>The same settings with every hardware field cleared and the software-only extras kept ("stop managing these settings").</summary>
     public void ClearHardware()
     {
-        Dpi = null; WheelMode = null; SmartShift = null; SmartShiftThreshold = null; InvertScroll = null; InvertThumbWheel = null;
-        HapticsEnabled = null; HapticLevel = null; ReportRate = null; LiftOffDistance = null;
+        Dpi = null; WheelMode = null; SmartShift = null; SmartShiftThreshold = null; ScrollForce = null;
+        InvertScroll = null; InvertThumbWheel = null; HapticsEnabled = null; HapticPowerSave = null; HapticLevel = null;
+        PanelPress = null; ReportRate = null; LiftOffDistance = null;
         TriggerActuation = null; TriggerRapid = null; TriggerHaptics = null; RunOnMouse = null; ScrollDirection = null;
     }
 }
@@ -106,7 +114,9 @@ public enum SettingGroups
     Triggers = 64,
     /// <summary>Whether a gaming mouse runs its own stored profile or follows Perch.</summary>
     Mode = 128,
-    All = Resolution | Wheel | ScrollDirection | ThumbWheel | Haptics | ReportRate | Triggers | Mode,
+    /// <summary>MX Master 4 force-sensing haptic panel click threshold.</summary>
+    PanelPress = 256,
+    All = Resolution | Wheel | ScrollDirection | ThumbWheel | Haptics | ReportRate | Triggers | Mode | PanelPress,
 }
 
 /// <summary>Reading the config's <c>deviceSettings</c> section tolerantly, and deciding what a change to it means for the devices.</summary>
@@ -155,10 +165,11 @@ public static class DeviceSettingsStore
         old ??= new DeviceSettingsDto();
         var g = SettingGroups.None;
         if (Differs(old.Dpi, now.Dpi) || Differs(old.LiftOffDistance, now.LiftOffDistance)) g |= SettingGroups.Resolution;
-        if (Differs(old.WheelMode, now.WheelMode) || Differs(old.SmartShift, now.SmartShift) || Differs(old.SmartShiftThreshold, now.SmartShiftThreshold)) g |= SettingGroups.Wheel;
+        if (Differs(old.WheelMode, now.WheelMode) || Differs(old.SmartShift, now.SmartShift) || Differs(old.SmartShiftThreshold, now.SmartShiftThreshold) || Differs(old.ScrollForce, now.ScrollForce)) g |= SettingGroups.Wheel;
         if (Differs(old.InvertScroll, now.InvertScroll) || Differs(old.ScrollDirection, now.ScrollDirection)) g |= SettingGroups.ScrollDirection;
         if (Differs(old.InvertThumbWheel, now.InvertThumbWheel)) g |= SettingGroups.ThumbWheel;
-        if (Differs(old.HapticsEnabled, now.HapticsEnabled) || Differs(old.HapticLevel, now.HapticLevel)) g |= SettingGroups.Haptics;
+        if (Differs(old.HapticsEnabled, now.HapticsEnabled) || Differs(old.HapticPowerSave, now.HapticPowerSave) || Differs(old.HapticLevel, now.HapticLevel)) g |= SettingGroups.Haptics;
+        if (Differs(old.PanelPress, now.PanelPress)) g |= SettingGroups.PanelPress;
         if (Differs(old.ReportRate, now.ReportRate)) g |= SettingGroups.ReportRate;
         if (ListDiffers(old.TriggerActuation, now.TriggerActuation) || ListDiffers(old.TriggerRapid, now.TriggerRapid) || ListDiffers(old.TriggerHaptics, now.TriggerHaptics)) g |= SettingGroups.Triggers;
         if (Differs(old.RunOnMouse, now.RunOnMouse)) g |= SettingGroups.Mode;
@@ -171,10 +182,11 @@ public static class DeviceSettingsStore
         if (s == null) return SettingGroups.None;
         var g = SettingGroups.None;
         if (s.Dpi != null || s.LiftOffDistance != null) g |= SettingGroups.Resolution;
-        if (s.WheelMode != null || s.SmartShift != null || s.SmartShiftThreshold != null) g |= SettingGroups.Wheel;
+        if (s.WheelMode != null || s.SmartShift != null || s.SmartShiftThreshold != null || s.ScrollForce != null) g |= SettingGroups.Wheel;
         if (s.InvertScroll != null || (s.ScrollDirection != null && s.ScrollDirection != "followSystem")) g |= SettingGroups.ScrollDirection;
         if (s.InvertThumbWheel != null) g |= SettingGroups.ThumbWheel;
-        if (s.HapticsEnabled != null || s.HapticLevel != null) g |= SettingGroups.Haptics;
+        if (s.HapticsEnabled != null || s.HapticPowerSave != null || s.HapticLevel != null) g |= SettingGroups.Haptics;
+        if (s.PanelPress != null) g |= SettingGroups.PanelPress;
         if (s.ReportRate != null) g |= SettingGroups.ReportRate;
         if (s.TriggerActuation != null || s.TriggerRapid != null || s.TriggerHaptics != null) g |= SettingGroups.Triggers;
         if (s.RunOnMouse != null) g |= SettingGroups.Mode;

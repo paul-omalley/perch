@@ -2,7 +2,7 @@
   "id": "teleprompter-commands",
   "kind": "router",
   "area": "core",
-  "description": "The teleprompter commands (Mac): the nine safe ones run from a link, teleprompter.load is guarded, and the arguments are checked strictly",
+  "description": "The teleprompter commands: the nine safe ones run from a link, teleprompter.load is guarded, and the arguments are checked strictly",
   "host": "default",
   "steps": [
     {
@@ -249,6 +249,7 @@
     }
   ],
   "platforms": [
-    "mac"
+    "mac",
+    "windows"
   ]
 }

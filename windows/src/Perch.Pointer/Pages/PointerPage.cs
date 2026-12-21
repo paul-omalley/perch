@@ -65,6 +65,9 @@ internal sealed class PointerPage : PointerPageBase
         if (part != Part.Speed) yield return Ui.Section("Smooth scrolling", "Turns each click of the wheel into a smooth glide, so any mouse can feel like a free-spinning wheel. Leave it off for a mouse that already scrolls smoothly. Scrolling with Ctrl, Shift, Alt or Windows held is left alone, so zoom and sideways scroll behave as before.",
             smoothBody);
 
+        if (part != Part.Speed)
+            yield return MomentumControls.BuildScrollSection(host.Config, shared ? null : Device, shared, Edit);
+
         // ---- wheel direction (for this mouse only, or the one every mouse starts from)
         var pref = shared ? PointerConfig.SharedWheel(host.Config).ScrollDirection ?? ScrollDirectionPreference.FollowSystem : PointerConfig.ScrollDirection(host.Config, Device);
         var prefs = new[] { ScrollDirectionPreference.FollowSystem, ScrollDirectionPreference.Natural, ScrollDirectionPreference.Traditional };

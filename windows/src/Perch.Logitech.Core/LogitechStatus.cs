@@ -28,8 +28,11 @@ public sealed class LogitechStatus
     public IReadOnlyList<int> DpiChoices { get; set; } = Array.Empty<int>();
 
     public bool HasSmartShift { get; set; }
+    public bool HasSmartShiftEnhanced { get; set; }
+    public HidppSmartShiftCapabilities? SmartShiftCapabilities { get; set; }
     public WheelStyle? WheelMode { get; set; }
     public int? SmartShiftThreshold { get; set; }
+    public int? SmartShiftTorque { get; set; }
 
     public bool HasHiResWheel { get; set; }
     public bool? InvertScroll { get; set; }
@@ -59,7 +62,15 @@ public sealed class LogitechStatus
 
     public bool HasHaptics { get; set; }
     public bool? HapticsEnabled { get; set; }
+    public bool? HapticPowerSave { get; set; }
     public int? HapticLevel { get; set; }
+    public HidppHapticCapabilities? HapticCapabilities { get; set; }
+
+    public bool HasForceButton { get; set; }
+    public HidppForceButtonCapabilities? ForceButtonCapabilities { get; set; }
+    public int? ForceButtonForce { get; set; }
+
+    public EasySwitchStatus? EasySwitch { get; set; }
 
     public LogitechStatus Clone()
     {

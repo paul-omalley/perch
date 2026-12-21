@@ -175,7 +175,7 @@ internal sealed class SearchPalette : Grid
 
     // ---------------------------------------------------------------- the results
 
-    private bool Searching => SearchText.Words(field.Text).Count > 0;
+    private bool Searching => SearchText.Words(this.field.Text).Count > 0;
 
     private void Refresh()
     {

@@ -57,6 +57,8 @@ public sealed class PointerFeature : IPerchFeature
     public static bool KeepAwakeOn => Current?.KeepAwake.IsOn ?? false;
     public static DateTime? KeepAwakeEndsAt => Current?.KeepAwake.EndsAt;
     public static void ToggleKeepAwake() => Current?.ToggleKeepAwake();
+    public static bool KeepAwakeDisplaySleep => Current?.KeepAwakeDisplaySleep ?? false;
+    public static void ToggleKeepAwakeDisplaySleep() => Current?.ToggleKeepAwakeDisplaySleep();
     public static void KeepAwakeFor(int? minutes) { var rt = Current; if (rt == null) return; rt.KeepAwake.TurnOn(minutes, useDefault: false); Overlay.FlashHud.Show(minutes is { } m ? "Keep Awake on for " + KeepAwakeSettings.Title(m) : "Keep Awake on"); }
     /// <summary>How Keep Awake is on, in words ("until 5:00 pm, 2h 5m left", "while Teams is running"); "off" when it is not.</summary>
     public static string KeepAwakeDescription => Current?.KeepAwake.Description ?? "off";
@@ -224,6 +226,76 @@ public sealed class PointerFeature : IPerchFeature
     /// <summary>Turn "show the cursor ring at all times" on or off (the tray menu).</summary>
     public static void ToggleCursorRing() => Current?.ToggleRing();
 
+    // ---- Audio switching and persistent mute
+
+    private static Audio.AudioService? audioSubscribed;
+    private static event Action? audioChanged;
+    public static event Action? AudioChanged
+    {
+        add { SyncAudioSub(); audioChanged += value; }
+        remove { audioChanged -= value; }
+    }
+    private static void SyncAudioSub()
+    {
+        var cur = Current?.Audio;
+        if (ReferenceEquals(cur, audioSubscribed)) return;
+        if (audioSubscribed != null) audioSubscribed.Changed -= RelayAudioChanged;
+        audioSubscribed = cur;
+        if (audioSubscribed != null) audioSubscribed.Changed += RelayAudioChanged;
+    }
+    private static void RelayAudioChanged() => audioChanged?.Invoke();
+
+    public static bool AudioAvailable => Current?.Audio != null;
+    public static Perch.Pointer.Core.Audio.AudioMenuModel AudioMenu() => Current?.Audio.MenuModel() ?? Perch.Pointer.Core.Audio.AudioMenuModel.Empty;
+    public static IReadOnlyList<Perch.Pointer.Core.Audio.AudioPageRow> AudioRows() => Current?.Audio.DeviceRows() ?? Array.Empty<Perch.Pointer.Core.Audio.AudioPageRow>();
+    public static string ChooseAudioDefault(string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.ChooseDefault(uid, scope) ?? "Could not change device";
+    public static string SetAudioMuted(bool muted, string uid, Perch.Pointer.Core.Audio.AudioScope scope) => Current?.Audio.SetMuted(muted, uid, scope) ?? "Could not change device";
+
+    // ---- Teleprompter
+
+    public static bool TeleprompterAvailable => Current?.Teleprompter != null;
+    public static bool TeleprompterShowing => Current?.Teleprompter.IsShowing ?? false;
+    public static bool TeleprompterRunning => Current?.Teleprompter.IsRunning ?? false;
+    public static Perch.Pointer.Core.Teleprompter.TeleprompterMode TeleprompterMode => Current?.Teleprompter.Mode ?? Perch.Pointer.Core.Teleprompter.TeleprompterMode.Manual;
+    public static string? TeleprompterScriptTitle => Current?.Teleprompter.CurrentTitle;
+    public static (bool Showing, bool Running, Perch.Pointer.Core.Teleprompter.TeleprompterMode Mode, string? Script) TeleprompterSnapshot() =>
+        Current?.Teleprompter is { } tp ? (tp.IsShowing, tp.IsRunning, tp.Mode, tp.CurrentTitle) : (false, false, Perch.Pointer.Core.Teleprompter.TeleprompterMode.Manual, null);
+
+    public static void TeleprompterShow() => Current?.Teleprompter.Show();
+    public static void TeleprompterHide() => Current?.Teleprompter.Hide();
+    public static void TeleprompterToggle() => Current?.Teleprompter.Toggle();
+    public static void TeleprompterPlay() => Current?.Teleprompter.Play();
+    public static void TeleprompterPause() => Current?.Teleprompter.Pause();
+    public static void TeleprompterTogglePlay() => Current?.Teleprompter.TogglePlay();
+    public static void TeleprompterSetSpeed(int wpm) => Current?.Teleprompter.SetSpeed(wpm);
+    public static void TeleprompterFaster() => Current?.Teleprompter.Faster();
+    public static void TeleprompterSlower() => Current?.Teleprompter.Slower();
+    public static void TeleprompterJumpSentences(int steps) => Current?.Teleprompter.JumpSentences(steps);
+    public static void TeleprompterJumpSections(int steps) => Current?.Teleprompter.JumpSections(steps);
+    public static void TeleprompterStep(int steps) => Current?.Teleprompter.Step(steps);
+
+    public static async Task<(bool Ok, string Message, string? Code)> OpenTeleprompterScriptAsync(string? name, string? id)
+    {
+        var tp = Current?.Teleprompter;
+        if (tp == null) return (false, "Perch is not ready yet.", null);
+        var (script, error, code) = await tp.OpenMatchAsync(name, id).ConfigureAwait(false);
+        return script != null ? (true, $"Opened {script.Title}", null) : (false, error ?? "That script is not in the library.", code);
+    }
+
+    public static async Task<(bool Ok, string Message, string? Code)> LoadTeleprompterFileAsync(string path, string? title)
+    {
+        var tp = Current?.Teleprompter;
+        if (tp == null) return (false, "Perch is not ready yet.", null);
+        var err = await tp.ImportFileAsync(path, title).ConfigureAwait(false);
+        return err == null ? (true, "Loaded script", null) : (false, err, err.Contains("no file", StringComparison.OrdinalIgnoreCase) ? "not-found" : "validation-failed");
+    }
+
+    public static void LoadTeleprompterText(string text, string? title)
+    {
+        var tp = Current?.Teleprompter;
+        if (tp != null) _ = tp.LoadTextAsync(text, title);
+    }
+
     /// <summary>The settings every mouse starts from, as pages of their own: effects (with the cursor ring), pointer speed, and the wheel.</summary>
     public IEnumerable<PerchPage> GlobalPages()
     {
@@ -234,6 +306,9 @@ public sealed class PointerFeature : IPerchFeature
         yield return new KeepAwakePage();
         yield return new DesktopPage();
         yield return new MirrorPage();
+        yield return new AudioPage();
+        yield return new TeleprompterPage();
+        yield return new KeyboardPage();
         yield return new PointerToolsPage();
         yield return new AlwaysOnTopPage();
         yield return new WorkspacesPage();

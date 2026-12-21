@@ -62,6 +62,7 @@ internal sealed class PointerRuntime
         public void SetPointerFrozen(bool frozen) => rt.filter.SetHold(PointerHookFilter.Hold.Gesture, frozen, rt.gestureDevice);
         public void Fire(ActionSpec action) => rt.FireGestureAction(action);
         public string? TitleOf(ActionSpec? action) => ActionExecutor.Title(action);
+        public void TickHaptic() { if (rt.host.HasHaptics(rt.gestureDevice)) rt.host.PlayHaptic(rt.gestureDevice, ActionsRingHaptics.HoverWaveform); }
     }
 
     private const double SlowTestSeconds = 15;
@@ -92,7 +93,13 @@ internal sealed class PointerRuntime
     private readonly AlwaysOnTopService pins;
     private readonly WorkspaceService workspaces;
     private readonly ZoomToolsService zoomTools;
+    private readonly Momentum.MomentumService momentum;
+    private readonly Audio.AudioService audio;
+    private readonly HyperKey.HyperKeyController hyperKey;
+    private readonly Teleprompter.TeleprompterService teleprompter;
     private GestureFeedbackOverlay? feedback;
+    private readonly ActionsRingHold ringHold = new();
+    private readonly ActionsRingOverlay ringOverlay = new();
     private EffectSettings currentEffects = new();
     private string? effectsDevice, gestureDevice, scrollDevice;
     private int effectsBit, gestureBit, scrollBit, slowBit;
@@ -101,15 +108,28 @@ internal sealed class PointerRuntime
     private bool started;
     private DispatcherTimer? slowTestTimer;
 
+    internal Audio.AudioService Audio => audio;
+    internal HyperKey.HyperKeyController HyperKey => hyperKey;
+    internal Teleprompter.TeleprompterService Teleprompter => teleprompter;
+
     public PointerRuntime(IPerchHost host)
     {
         this.host = host;
         wheel = new WheelPipeline(host);
+        momentum = new Momentum.MomentumService(host, () => frames);
+        audio = new Audio.AudioService(host);
+        hyperKey = new HyperKey.HyperKeyController(host, ui);
+        teleprompter = new Teleprompter.TeleprompterService(host, ui);
+        wheel.Momentum = momentum;
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
             () => Post(() => { effects!.PointerMovedWhileFrozen(Now); AfterEffects(); }),
             () => Post(() => { effects!.DismissFrozenEffect(); AfterEffects(); }),
             delta => Post(() => ZoomWheel(delta / 120.0)));
         filter.ScrollMotion = scrollMode.Motion;
+        filter.RingMoveObserver = (x, y) => Post(() => OnRingMove(x, y));
+        filter.MomentumButtonObserver = down => momentum.OnMouseButton(down);
+        filter.MomentumKeyObserver = () => momentum.OnKeyDown();
+        filter.MomentumMouseMoveObserver = () => { momentum.Coast.OnMouseMove(); momentum.PadScroll.OnMouseActivity(); };
         keystrokes = new KeystrokeService(ui, () => monitors);
         keepAwake = new KeepAwakeService(ui);
         mirror = new MirrorService(ui, () => monitors);
@@ -188,6 +208,7 @@ internal sealed class PointerRuntime
         host.ConfigChanged += OnConfigChanged;
         host.PausedChanged += OnPausedChanged;
         host.SystemResumed += OnResumed;
+        host.TriggerInterrupted += OnTriggerInterrupted;
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
         RefreshConfig();
         Log.Info("Pointer feature started");
@@ -202,6 +223,7 @@ internal sealed class PointerRuntime
         host.ConfigChanged -= OnConfigChanged;
         host.PausedChanged -= OnPausedChanged;
         host.SystemResumed -= OnResumed;
+        host.TriggerInterrupted -= OnTriggerInterrupted;
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
         CancelEverything();
         host.RemovePointerFilter(filter);
@@ -214,9 +236,14 @@ internal sealed class PointerRuntime
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();
+        momentum.Dispose();
+        audio.Dispose();
+        hyperKey.Dispose();
+        teleprompter.Dispose();
         ring.Stop();
         ringKey.Dispose();
         toolKeys.Dispose();
+        ringOverlay.Dispose();
         FlashHud.Close();
         Log.Info("Pointer feature stopped");
     }
@@ -227,6 +254,8 @@ internal sealed class PointerRuntime
     {
         try { wheel.SetPolicies(WheelPolicies.Build(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the wheel settings", e); }
+        try { momentum.Apply(host.Config); filter.MomentumWatching = true; }
+        catch (Exception e) { Log.Error("Could not read the momentum settings", e); }
         try { ring.Apply(PointerConfig.Ring(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the cursor ring settings", e); }
         try { ringKey.Apply(PointerConfig.Ring(host.Config)); }
@@ -241,6 +270,12 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Hide Desktop and Focus Dim settings", e); }
         try { mirror.Apply(PointerConfig.Mirror(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Mirror settings", e); }
+        try { audio.RefreshConfig(host.Config); }
+        catch (Exception e) { Log.Error("Could not read the Audio settings", e); }
+        try { hyperKey.Apply(host.Config); }
+        catch (Exception e) { Log.Error("Could not read the Hyper key settings", e); }
+        try { teleprompter.Apply(PointerConfig.Teleprompter(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Teleprompter settings", e); }
         try { tools.Apply(PointerConfig.PointerTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
         try { pins.Apply(PointerConfig.WindowTools(host.Config)); }
@@ -257,7 +292,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); teleprompter.EnsureOnScreen(); AfterEffects(); });
 
     private void RefreshMonitors()
     {
@@ -275,6 +310,10 @@ internal sealed class PointerRuntime
             try { filter.SetHold(h, false, null); }
             catch (Exception e) { Log.Error("Could not release the pointer", e); }
         }
+        Safely("actions ring", () => { ringHold.Close(); filter.SetRingWatch(false); ringOverlay.Hide(); });
+        Safely("momentum", () => momentum.CancelAll());
+        Safely("hyper key", () => hyperKey.ReleaseHeld());
+        Safely("teleprompter", () => teleprompter.CancelIfRunning());
         Safely("effects", () => effects.CancelAll(fast: true));
         Safely("gesture", () => gesture.Cancel());
         Safely("scroll mode", () => SetScrollMode(false, false, null, quiet: true));
@@ -315,6 +354,7 @@ internal sealed class PointerRuntime
                 case ActionKinds.PointerSpeed: SlowAction(spec, mode, down, device, button); break;
                 case ActionKinds.ScrollMode: ScrollAction(mode, down, device, button); break;
                 case ActionKinds.Gesture: if (!instant) GestureAction(spec, source, down, device, button); break;
+                case ActionKinds.Ring: if (!instant) ActionsRingAction(spec, source, down, device); break;
                 case PointerKinds.RingKind: RingAction(spec, source, down, instant); break;
             }
         }
@@ -355,7 +395,7 @@ internal sealed class PointerRuntime
     }
 
     /// <summary>Raw movement is only raised while a mode is using it.</summary>
-    private void UpdateRawWanted() => RawInputAttributor.RawMovesWanted = scrollMode.Active || gesture.IsActive || effects.IsHolding;
+    private void UpdateRawWanted() => RawInputAttributor.RawMovesWanted = scrollMode.Active || gesture.IsActive || effects.IsHolding || momentum.BallGlideActive;
 
     private void UpdateTimer()
     {
@@ -435,6 +475,7 @@ internal sealed class PointerRuntime
         // Raw counts arrive on the UI thread, for every mouse; each mode takes only the mouse that started it.
         var t = Now;
         if (scrollMode.Active && Matches(device, scrollDevice)) scrollMode.Motion.AddRaw(dx, dy, t);
+        else if (momentum.BallGlideActive) momentum.OnBallRawMove();
         if (gesture.IsActive && Matches(device, gestureDevice)) gesture.Moved(dx, dy, t);
         if (effects.IsHolding && Matches(device, effectsDevice)) { effects.RawMotion(dx, dy, t); AfterEffects(); }
     }
@@ -545,6 +586,17 @@ internal sealed class PointerRuntime
     {
         keepAwake.Toggle();
         FlashHud.Show(keepAwake.IsOn ? "Keep Awake on, " + keepAwake.Description : "Keep Awake off");
+    }
+
+    public bool KeepAwakeDisplaySleep => PointerConfig.KeepAwake(host.Config).AllowScreenSaver;
+
+    public void ToggleKeepAwakeDisplaySleep()
+    {
+        var copy = PointerConfig.Copy(host.Config);
+        var on = !PointerConfig.KeepAwake(copy).AllowScreenSaver;
+        PointerConfig.UpdateKeepAwake(copy, k => k.AllowScreenSaver = on);
+        host.UpdateConfig(copy);
+        FlashHud.Show(on ? "Keep Awake: the display can sleep" : "Keep Awake: the display stays on");
     }
 
     public void ToggleHideDesktop()
@@ -679,12 +731,15 @@ internal sealed class PointerRuntime
             if (!quiet) FlashHud.Show("Scroll mode cannot reach an administrator window");
             return;
         }
+        var endedDevice = scrollDevice;
         scrollDevice = on ? device : null;
         lock (scrollGate)
         {
             scrollMode.Configure(PointerConfig.Scroll(host.Config, device));
             scrollMode.SetActive(on, held, Now);
         }
+        if (on) momentum.ScrollGlide.ResetBallTracker();
+        else if (!quiet) momentum.OnScrollModeEnded(endedDevice);
         filter.SetHold(PointerHookFilter.Hold.Scroll, on, device);
         if (on) filter.SetHoldButton(PointerHookFilter.Hold.Scroll, held ? heldButtonHint : 0);
         UpdateRawWanted();
@@ -704,7 +759,11 @@ internal sealed class PointerRuntime
             units = scrollMode.Tick(t);
             expired = scrollMode.IdleExpired(t);
         }
-        if (!units.IsZero) InputSender.WheelUnits(units.Horizontal, units.Vertical);
+        if (!units.IsZero)
+        {
+            InputSender.WheelUnits(units.Horizontal, units.Vertical);
+            momentum.OnBallOutput(units.Horizontal, units.Vertical);
+        }
         if (expired)
         {
             Log.Warn("Scroll mode ended: the ball was still for too long (its release was probably lost)");
@@ -727,7 +786,7 @@ internal sealed class PointerRuntime
         }
         else
         {
-            var outcome = gesture.End(source.Trigger);
+            var outcome = gesture.End(source.Trigger, Now);
             gestureBit = 0;
             if (outcome is { } o) Log.Info($"Gesture ended: {o.Result}{(o.Direction is { } d ? " " + d.Key() : "")}");
         }
@@ -735,6 +794,81 @@ internal sealed class PointerRuntime
         UpdateTimer();
         UpdateRawWanted();
     }
+
+    // actions ring
+
+    private MonitorInfo? MonitorAt(int px, int py)
+    {
+        foreach (var m in monitors)
+            if (px >= m.X && px < m.X + m.Width && py >= m.Y && py < m.Y + m.Height) return m;
+        foreach (var m in monitors)
+            if (m.Primary) return m;
+        return monitors.Count > 0 ? monitors[0] : null;
+    }
+
+    private static PointD ToDip(int px, int py, MonitorInfo? m)
+    {
+        var scale = m is { Scale: > 0 } mm ? mm.Scale : 1.0;
+        return new PointD(px / scale, py / scale);
+    }
+
+    private static RectD ToDipRect(MonitorInfo? m)
+    {
+        if (m is not { } mm) return new RectD(0, 0, System.Windows.SystemParameters.PrimaryScreenWidth, System.Windows.SystemParameters.PrimaryScreenHeight);
+        var scale = mm.Scale > 0 ? mm.Scale : 1.0;
+        return new RectD(mm.X / scale, mm.Y / scale, mm.Width / scale, mm.Height / scale);
+    }
+
+    private void ActionsRingAction(ActionSpec spec, TriggerEvent source, bool down, string? device)
+    {
+        if (source.Trigger == null) return;
+        if (down)
+        {
+            if (ringHold.IsOpen) return;
+            var (px, py) = PointerNative.Cursor();
+            var mon = MonitorAt(px, py);
+            var pressDip = ToDip(px, py, mon);
+            var visibleDip = ToDipRect(mon);
+            var ringSpec = ActionsRingSpec.From(spec);
+            var session = new ActionsRingSession(ringSpec, pressDip, visibleDip, Now, host.HasHaptics(device));
+            if (!ringHold.Open(session, source.Trigger, device)) return;
+            var labels = ringSpec.Slots.Select(slot => slot.Kind == ActionKinds.None ? "" : PointerActions.ChoiceOf(slot) != null ? PointerActions.Summary(slot) : (ActionExecutor.Title(slot) ?? "")).ToList();
+            ringOverlay.Show(session.Centre, session, labels);
+            filter.SetRingWatch(true);
+            Log.Info($"Actions Ring opened ({ringSpec.Slots.Count} slots)");
+        }
+        else
+        {
+            var outcome = ringHold.Release(source.Trigger);
+            if (outcome == null) return;
+            filter.SetRingWatch(false);
+            ringOverlay.Hide();
+            if (outcome is ActionsRingOutcome.Run run && ActionsRingSpec.OneShot(run.Action) is { } oneshot)
+            {
+                var err = host.RunOnce(oneshot);
+                if (err != null) Log.Warn("Actions Ring slot could not run: " + err);
+            }
+        }
+    }
+
+    private void OnRingMove(int px, int py)
+    {
+        if (!ringHold.IsOpen) return;
+        var pt = ToDip(px, py, MonitorAt(px, py));
+        foreach (var ev in ringHold.Move(pt, Now))
+        {
+            switch (ev)
+            {
+                case ActionsRingEvent.Highlight h: ringOverlay.UpdateHighlight(h.Slot); break;
+                case ActionsRingEvent.Tick tick: host.PlayHaptic(ringHold.Device, tick.Waveform); break;
+            }
+        }
+    }
+
+    private void OnTriggerInterrupted(Trigger trigger) => Post(() =>
+    {
+        if (ringHold.Interrupt(trigger)) { filter.SetRingWatch(false); ringOverlay.Hide(); }
+    });
 
     /// <summary>Run a gesture's action as an instant press and release. Effects, slow pointer and scroll mode act as toggles.</summary>
     private void FireGestureAction(ActionSpec action)

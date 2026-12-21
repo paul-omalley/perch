@@ -6,8 +6,6 @@ Usage:
 Shows the teleprompter on the pointer's display, with the last script if none is
 open.
 
-[Mac only]
-
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

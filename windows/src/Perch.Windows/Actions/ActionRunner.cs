@@ -55,11 +55,50 @@ internal static class ActionRunner
             case "sleepDisplay": Win32.SendMessageTimeoutPtr(new IntPtr(0xFFFF), 0x0112, new IntPtr(0xF170), new IntPtr(2), 0x2, 1000, out _); break;
             case "screenSaver": Win32.SendMessageTimeoutPtr(Win32.GetDesktopWindow(), 0x0112, new IntPtr(0xF140), IntPtr.Zero, 0x2, 1000, out _); break;
             case "centreWindow": CentreForegroundWindow(); break;
+            case "openFinder": Launch("explorer.exe"); break;
+            case "openDownloads": Launch(DownloadsFolder()); break;
+            case "openHome": Launch(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); break;
+            case "teleprompterToggle": OnUi(Perch.Pointer.PointerFeature.TeleprompterToggle); break;
+            case "teleprompterPlayPause": OnUi(Perch.Pointer.PointerFeature.TeleprompterTogglePlay); break;
+            case "teleprompterFaster": OnUi(Perch.Pointer.PointerFeature.TeleprompterFaster); break;
+            case "teleprompterSlower": OnUi(Perch.Pointer.PointerFeature.TeleprompterSlower); break;
+            case "teleprompterBack": OnUi(() => Perch.Pointer.PointerFeature.TeleprompterStep(-1)); break;
+            case "teleprompterForward": OnUi(() => Perch.Pointer.PointerFeature.TeleprompterStep(1)); break;
+            case "teleprompterPrevSection": OnUi(() => Perch.Pointer.PointerFeature.TeleprompterJumpSections(-1)); break;
+            case "teleprompterNextSection": OnUi(() => Perch.Pointer.PointerFeature.TeleprompterJumpSections(1)); break;
             default:
                 if (!WindowLayoutRunner.Run(name)) Log.Warn("Unknown helper: " + name);
                 break;
         }
     }
+
+    private static void OnUi(Action action)
+    {
+        var d = System.Windows.Application.Current?.Dispatcher;
+        if (d == null) return;
+        if (d.CheckAccess()) action();
+        else d.BeginInvoke(action);
+    }
+
+    private static readonly Guid DownloadsFolderId = new("374DE290-123F-4565-9164-39C4925E467B");
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll")]
+    private static extern int SHGetKnownFolderPath([System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStruct)] Guid rfid, uint dwFlags, IntPtr hToken, out IntPtr ppszPath);
+
+    private static string DownloadsFolder()
+    {
+        IntPtr ptr = IntPtr.Zero;
+        try
+        {
+            if (SHGetKnownFolderPath(DownloadsFolderId, 0, IntPtr.Zero, out ptr) == 0 && ptr != IntPtr.Zero)
+                return System.Runtime.InteropServices.Marshal.PtrToStringUni(ptr) ?? DefaultDownloads();
+        }
+        catch (Exception) { }
+        finally { if (ptr != IntPtr.Zero) System.Runtime.InteropServices.Marshal.FreeCoTaskMem(ptr); }
+        return DefaultDownloads();
+    }
+
+    private static string DefaultDownloads() => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 
     private static void ToggleDarkMode()
     {

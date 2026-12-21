@@ -104,12 +104,12 @@ public static class Haptics
     /// <summary>Play pattern <paramref name="waveform"/> on a device. False if the pattern is not one the device is known to have, or the device refused.</summary>
     public static async Task<bool> Play(HidppDevice dev, int waveform)
     {
-        if (waveform < HapticPattern.MinId || waveform > HapticPattern.MaxId)
+        if (HapticPattern.Named(waveform) == null || dev.S.Status.HapticCapabilities is { } caps && !caps.Supports(waveform))
         {
             dev.Log($"haptic pattern {waveform} is not one this device is known to have; not sent");
             return false;
         }
-        var r = await dev.Call(FeatureId.Haptics, PlayFunction, waveform).ConfigureAwait(false);
+        var r = await dev.Call(FeatureId.Haptics, PlayFunction, waveform, 0).ConfigureAwait(false);
         dev.Log($"haptic pattern {waveform} {(r == null ? "was refused" : "played")}");
         return r != null;
     }

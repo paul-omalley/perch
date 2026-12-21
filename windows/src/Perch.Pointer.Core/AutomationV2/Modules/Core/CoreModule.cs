@@ -114,6 +114,14 @@ public sealed class CoreModule : IAutomationModule
         ("macro.run", "id") => new CommandArg("id", "string", true, null, null, null, null, "A macro id or name"),
         ("workspace.run", "id") => new CommandArg("id", "string", false, null, null, null, null, "A workspace id"),
         ("workspace.run", "name") => new CommandArg("name", "string", false, null, null, null, null, "A workspace name"),
+        ("teleprompter.speed", "wpm") => new CommandArg("wpm", "number", true, null, null, null, null, "Words a minute, 60 to 300"),
+        ("teleprompter.jump", "sentences") => new CommandArg("sentences", "number", false, null, null, null, null, "Sentences to move (negative goes back)"),
+        ("teleprompter.jump", "sections") => new CommandArg("sections", "number", false, null, null, null, null, "Sections to move (negative goes back)"),
+        ("teleprompter.open", "name") => new CommandArg("name", "string", false, null, null, null, null, "The script's name in the library"),
+        ("teleprompter.open", "id") => new CommandArg("id", "string", false, null, null, null, null, "The script's id"),
+        ("teleprompter.load", "file") => new CommandArg("file", "string", false, null, null, null, null, "The full path of the file to read"),
+        ("teleprompter.load", "text") => new CommandArg("text", "string", false, null, null, null, null, "The script's text (at most 1 MB)"),
+        ("teleprompter.load", "title") => new CommandArg("title", "string", false, null, null, null, null, "A title for the script"),
         _ => new CommandArg(name, "any"),
     };
 

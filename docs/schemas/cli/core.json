@@ -1814,7 +1814,8 @@
     "summary": "Teleprompter: a floating script reader for presenting",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "The teleprompter: show or hide it, play or pause the open script, set the pace, move through it, and open or load scripts. Verbs: show, hide, toggle, play, pause, toggle-play, speed, jump, open, load."
@@ -1827,7 +1828,8 @@
     "summary": "Show the teleprompter",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Shows the teleprompter on the pointer's display, with the last script if none is open.",
@@ -1851,7 +1853,8 @@
     "summary": "Hide the teleprompter",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Hides the teleprompter. Anything moving stops and the place is kept.",
@@ -1875,7 +1878,8 @@
     "summary": "Show or hide the teleprompter",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "request": {
@@ -1898,7 +1902,8 @@
     "summary": "Play the open script",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Starts the open script: Pace scrolls (after the 3, 2, 1 count when that is on), Voice listens, and Manual only changes the badge.",
@@ -1922,7 +1927,8 @@
     "summary": "Pause the open script",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "request": {
@@ -1945,7 +1951,8 @@
     "summary": "Play the open script, or pause it",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "request": {
@@ -1974,7 +1981,8 @@
     "summary": "Set the Pace mode speed",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Sets the pace in words a minute. A value outside 60 to 300 is held to the nearest end.",
@@ -2015,7 +2023,8 @@
     "summary": "Move the script by sentences or sections",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Moves the open script by whole sentences or by sections (headings). Give one of them; a negative number goes back.",
@@ -2065,7 +2074,8 @@
     "summary": "Open a script from the library",
     "tier": "safe",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Opens a script from the teleprompter's library and shows it: by its name (a part of the name works when only one script matches) or by its id with --script-id.",
@@ -2111,7 +2121,8 @@
     "summary": "Load a file or some text as a new script",
     "tier": "guarded",
     "platforms": [
-      "mac"
+      "mac",
+      "windows"
     ],
     "area": "core",
     "description": "Reads a file (give its full path: Markdown, text, Word, PowerPoint notes, PDF and more) or takes text, adds it to the library and shows it. Text becomes a recent script, kept for 30 days unless you pin it.",

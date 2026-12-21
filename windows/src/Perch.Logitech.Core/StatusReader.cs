@@ -38,7 +38,18 @@ public static class StatusReader
                 ApplyChoiceRange(dev, st);
             }
         }
-        if (!Dead() && await dev.Call(FeatureId.SmartShift, 0).ConfigureAwait(false) is { Length: >= 6 } ss)
+        if (!Dead() && await dev.Call(FeatureId.SmartShiftEnhanced, 1).ConfigureAwait(false) is { } sse && HidppSmartShiftState.ParseEnhanced(HidppReplies.Payload(sse)) is { } enhanced)
+        {
+            answered = true;
+            st.HasSmartShift = true;
+            st.HasSmartShiftEnhanced = true;
+            st.WheelMode = enhanced.Mode;
+            st.SmartShiftThreshold = enhanced.AutoDisengage;
+            st.SmartShiftTorque = enhanced.Torque;
+            if (st.SmartShiftCapabilities == null && await dev.Call(FeatureId.SmartShiftEnhanced, 0).ConfigureAwait(false) is { } ssc)
+                st.SmartShiftCapabilities = HidppSmartShiftCapabilities.Parse(HidppReplies.Payload(ssc));
+        }
+        else if (!Dead() && dev.S.Absent.Contains(FeatureId.SmartShiftEnhanced) && await dev.Call(FeatureId.SmartShift, 0).ConfigureAwait(false) is { Length: >= 6 } ss)
         {
             answered = true;
             st.HasSmartShift = true;
@@ -53,18 +64,59 @@ public static class StatusReader
             st.HiResWheelOn = (wheel[4] & 0x02) != 0;       // bit 1: resolution (read only here; Perch changes bit 2 and nothing else)
             st.WheelDiverted = (wheel[4] & 0x01) != 0;      // bit 0: target
         }
-        if (!Dead() && await dev.Call(FeatureId.ThumbWheel, 1).ConfigureAwait(false) is { Length: >= 6 } thumb)
+        if (!Dead() && await dev.Call(FeatureId.ThumbWheel, 1).ConfigureAwait(false) is { } thumb && HidppThumbWheelStatus.Parse(HidppReplies.Payload(thumb)) is { } tw)
         {
             answered = true;
             st.HasThumbWheel = true;
-            st.InvertThumbWheel = thumb[5] != 0;             // [reporting, invert]
+            st.InvertThumbWheel = tw.Inverted;              // flags bit 0 only (bits 1/2 are touch/proximity)
         }
-        if (!Dead() && await dev.Call(FeatureId.Haptics, 1).ConfigureAwait(false) is { Length: >= 6 } hap)
+        if (!Dead() && await dev.Call(FeatureId.Haptics, 1).ConfigureAwait(false) is { } hap && HidppHapticConfig.Parse(HidppReplies.Payload(hap)) is { } hc)
         {
             answered = true;
             st.HasHaptics = true;
-            st.HapticsEnabled = hap[4] != 0;                 // [enabled, level]
-            st.HapticLevel = hap[5];
+            st.HapticsEnabled = hc.Enabled;
+            st.HapticPowerSave = hc.PowerSave;
+            st.HapticLevel = hc.Level;
+            if (st.HapticCapabilities == null && await dev.Call(FeatureId.Haptics, 0).ConfigureAwait(false) is { } hapCaps)
+                st.HapticCapabilities = HidppHapticCapabilities.Parse(HidppReplies.Payload(hapCaps));
+        }
+        if (!Dead() && await dev.FeatureIndex(FeatureId.ForceSensingButton).ConfigureAwait(false) != null)
+        {
+            st.HasForceButton = true;
+            if (st.ForceButtonCapabilities == null && await dev.Call(FeatureId.ForceSensingButton, 1, 0).ConfigureAwait(false) is { } fc)
+                st.ForceButtonCapabilities = HidppForceButtonCapabilities.Parse(HidppReplies.Payload(fc));
+            if (await dev.Call(FeatureId.ForceSensingButton, 2, 0).ConfigureAwait(false) is { } cfg && HidppForceButtonConfig.Parse(HidppReplies.Payload(cfg)) is { } fcfg)
+            {
+                answered = true;
+                st.ForceButtonForce = fcfg.Force;
+            }
+        }
+        if (!Dead() && st.EasySwitch == null && await dev.Call(FeatureId.ChangeHost, 0).ConfigureAwait(false) is { } ch && HidppHostSummary.Parse(HidppReplies.Payload(ch)) is { } summary)
+        {
+            var entries = new List<HidppHostEntry>();
+            var names = new Dictionary<int, string>();
+            if (await dev.FeatureIndex(FeatureId.HostsInfo).ConfigureAwait(false) != null)
+            {
+                for (var i = 0; i < Math.Min(summary.Count, 6); i++)
+                {
+                    if (await dev.Call(FeatureId.HostsInfo, 1, i).ConfigureAwait(false) is { } hr && HidppHostEntry.Parse(HidppReplies.Payload(hr)) is { } entry)
+                    {
+                        entries.Add(entry);
+                        var offsets = EasySwitchStatus.NameOffsets(entry.NameLength);
+                        if (offsets.Length > 0)
+                        {
+                            var pages = new List<byte[]>();
+                            foreach (var off in offsets)
+                            {
+                                if (await dev.Call(FeatureId.HostsInfo, 3, i, off).ConfigureAwait(false) is { } pr)
+                                    pages.Add(HidppReplies.Payload(pr).ToArray());
+                            }
+                            if (HidppHostName.Assemble(pages, entry.NameLength) is { } name) names[i] = name;
+                        }
+                    }
+                }
+            }
+            st.EasySwitch = EasySwitchStatus.Make(summary, entries, names);
         }
         if (!Dead()) answered |= await ReadGaming(dev, st).ConfigureAwait(false);
         if (st.Firmware == null && !Dead() && answered) st.Firmware = await Discovery.ReadFirmware(dev).ConfigureAwait(false);

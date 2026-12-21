@@ -81,6 +81,8 @@ internal sealed class HubPage : PerchPage
                     new TileSpec("Focus Dim", "Dim all but the window you are working in", SymbolRegular.WeatherMoon24, "pointer.shared.desktop", "dim.toggle")));
                 content.AddRange(Group(ctx, "Camera and keys",
                     new TileSpec("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
+                    new TileSpec("Audio", "Switch speakers and microphones, hide unused devices, and keep muted devices muted", SymbolRegular.Speaker224, "pointer.shared.audio"),
+                    new TileSpec("Teleprompter", "Floating script reader with Pace, Manual and local Voice follow", SymbolRegular.TextAlignJustifyLow24, "pointer.shared.teleprompter"),
                     new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes")));
                 content.AddRange(Group(ctx, "Windows",
                     new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
@@ -91,6 +93,7 @@ internal sealed class HubPage : PerchPage
                     new TileSpec("Pointer speed", "How fast the pointer goes when slowed", SymbolRegular.CursorHover24, "pointer.shared.speed"),
                     new TileSpec("Wheel and scrolling", "Direction, smooth scrolling and ball scroll", SymbolRegular.ArrowSort24, "pointer.shared.wheel"),
                     new TileSpec("Macros", "Lists of keys, text and clicks a button can play", SymbolRegular.RecordStop24, "macros"),
+                    new TileSpec("Keyboard", "Make a key into Hyper: Ctrl, Alt, Win and Shift held together", SymbolRegular.Keyboard24, "pointer.shared.keyboard"),
                     new TileSpec("Key Tester", "See every key you press, held keys, repeat and chatter", SymbolRegular.KeyboardLayoutFloat24, "keyboards.keytester"),
                     new TileSpec("Typing Test", "Speed, accuracy and the keys you miss", SymbolRegular.TextFont24, "keyboards.typing"),
                     new TileSpec("Automation", "Stream Deck, Power Automate, scripts and links", SymbolRegular.Flash24, "automation"),

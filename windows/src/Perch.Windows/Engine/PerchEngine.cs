@@ -109,6 +109,23 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     public void Fire(TriggerEvent e) => Enqueue(() => Handle(e));
 
     public void RegisterActionHandler(IFeatureActionHandler handler) { lock (handlerGate) handlers[handler.Kind] = handler; }
+    private Func<string?, bool>? hasHaptics;
+    private Action<string?, int>? playHaptic;
+    public event Action<Trigger>? TriggerInterrupted;
+    public void RegisterHaptics(Func<string?, bool> hasHaptics, Action<string?, int> playHaptic) { this.hasHaptics = hasHaptics; this.playHaptic = playHaptic; }
+    public bool HasHaptics(string? deviceKind) => hasHaptics?.Invoke(deviceKind) ?? false;
+    public void PlayHaptic(string? deviceKind, int waveform) => playHaptic?.Invoke(deviceKind, waveform);
+    public void InterruptTrigger(Trigger trigger) => TriggerInterrupted?.Invoke(trigger);
+    private sealed class HyperHookAdapter : IHyperKeyHook
+    {
+        private readonly Func<ushort, uint, uint, bool, bool> onKey;
+        private readonly Action onMouseDown;
+        public HyperHookAdapter(Func<ushort, uint, uint, bool, bool> onKey, Action onMouseDown) { this.onKey = onKey; this.onMouseDown = onMouseDown; }
+        public bool OnKey(ushort vk, uint scanCode, uint flags, bool down) => onKey(vk, scanCode, flags, down);
+        public void OnMouseDown() => onMouseDown();
+    }
+    public void SetHyperKeyHook(Func<ushort, uint, uint, bool, bool>? onKey, Action? onMouseDown) =>
+        hooks.HyperHook = onKey != null && onMouseDown != null ? new HyperHookAdapter(onKey, onMouseDown) : null;
     public void AddPointerFilter(IPointerFilter filter) => hooks.AddFilter(filter);
     public void RemovePointerFilter(IPointerFilter filter) => hooks.RemoveFilter(filter);
     public string? CurrentApp => foreground.Current;
@@ -148,6 +165,13 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     private void OnPowerModeChanged(object? sender, PowerModeChangedEventArgs e)
     {
+        if (e.Mode == PowerModes.Suspend)
+        {
+            Log.Info("Suspending: cancelling held actions and active modes");
+            Enqueue(CancelAllHeld);
+            RunOnUi(() => SystemResumed?.Invoke());
+            return;
+        }
         if (e.Mode != PowerModes.Resume) return;
         Log.Info("Resumed from sleep: reinstalling the hooks and re-checking the driver");
         Enqueue(CancelAllHeld);
@@ -158,6 +182,13 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
 
     private void OnSessionSwitch(object? sender, SessionSwitchEventArgs e)
     {
+        if (e.Reason is SessionSwitchReason.SessionLock or SessionSwitchReason.ConsoleDisconnect or SessionSwitchReason.RemoteDisconnect or SessionSwitchReason.SessionLogoff)
+        {
+            Log.Info($"Session event ({e.Reason}): cancelling held actions and active modes");
+            Enqueue(CancelAllHeld);
+            RunOnUi(() => SystemResumed?.Invoke());
+            return;
+        }
         if (e.Reason != SessionSwitchReason.SessionUnlock && e.Reason != SessionSwitchReason.ConsoleConnect && e.Reason != SessionSwitchReason.RemoteConnect) return;
         Log.Info("Session came back: reinstalling the hooks and re-checking the driver");
         Enqueue(CancelAllHeld);

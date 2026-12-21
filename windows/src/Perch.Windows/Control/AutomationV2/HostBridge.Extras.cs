@@ -223,14 +223,17 @@ internal sealed class StateExtras : IStateExtension
         {
             var config = engine.Config;
             var dispatcher = Application.Current?.Dispatcher;
-            (string Phase, bool Zoom, bool Draw) live = ("idle", false, false);
+            (string Phase, bool Zoom, bool Draw, (bool Showing, bool Running, Perch.Pointer.Core.Teleprompter.TeleprompterMode Mode, string? Script) Tp) live =
+                ("idle", false, false, (false, false, Perch.Pointer.Core.Teleprompter.TeleprompterMode.Manual, null));
             if (dispatcher != null)
             {
-                Func<(string, bool, bool)> read = () => (PointerFeature.BreakState().Phase, PointerFeature.ZoomShowing, PointerFeature.DrawShowing);
+                Func<(string, bool, bool, (bool, bool, Perch.Pointer.Core.Teleprompter.TeleprompterMode, string?))> read = () =>
+                    (PointerFeature.BreakState().Phase, PointerFeature.ZoomShowing, PointerFeature.DrawShowing, PointerFeature.TeleprompterSnapshot());
                 try { live = dispatcher.CheckAccess() ? read() : dispatcher.Invoke(read, System.Windows.Threading.DispatcherPriority.Normal, CancellationToken.None, TimeSpan.FromSeconds(2)); }
                 catch (Exception) { /* the UI thread is busy: say what the config says and leave the live parts at off */ }
             }
             state["breakTimer"] = new JsonObject { ["on"] = live.Phase != "idle" };
+            state["teleprompter"] = Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.StateFeature(live.Tp.Showing, live.Tp.Running, live.Tp.Mode, live.Tp.Script);
             state["details"] = StateDetails.Details(config, live.Zoom, live.Draw);
             state["firstRun"] = StateDetails.FirstRun(AppearanceSettings.WelcomeShown);
         }

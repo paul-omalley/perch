@@ -77,6 +77,18 @@ internal sealed record DeviceLayout(string Name, string Kind, double CropX, doub
         Logi(LogitechControls.ThumbRight, "Thumb wheel: right", "7", 55, 53, 24, 54),
     });
 
+    private static readonly DeviceLayout MxMaster4 = new("Logitech MX Master 4", DeviceKinds.MxMaster4, 0, 0, 1, 1, new[]
+    {
+        Logi(LogitechControls.MiddleClick, "Middle button (wheel click)", "1", 73, 22),
+        Logi(LogitechControls.SmartShiftButton, "Top button (SmartShift)", "2", 80.5, 42.5),
+        Logi(LogitechControls.Forward, "Forward", "3", 45, 48.5),
+        Logi(LogitechControls.Back, "Back", "4", 47.3, 60),
+        Logi(LogitechControls.GestureButton, "Gesture button (thumb)", "5", 39.8, 39),
+        Logi(LogitechControls.HapticPanel, "Haptic Sense panel", "6", 30.4, 48.9),
+        Logi(LogitechControls.ThumbLeft, "Thumb wheel: left", "7", 56.5, 56.4, 60, 76),
+        Logi(LogitechControls.ThumbRight, "Thumb wheel: right", "8", 56.5, 56.4, 72, 70),
+    });
+
     private static readonly DeviceLayout Spotlight1 = new("Logitech Spotlight", "spotlight1", 0, 0, 1, 0.62, new[]
     {
         Logi(LogitechControls.PointerButton, "Pointer button", "1", 50, 13.5),
@@ -113,6 +125,7 @@ internal sealed record DeviceLayout(string Name, string Kind, double CropX, doub
         DeviceKinds.IstPro => IstPro,
         DeviceKinds.Huge => Huge,
         DeviceKinds.MxMaster3S => MxMaster3S,
+        DeviceKinds.MxMaster4 => MxMaster4,
         "spotlight1" => Spotlight1,
         DeviceKinds.Spotlight2 => Spotlight2,
         DeviceKinds.ProX2Superstrike => ProX2Superstrike,

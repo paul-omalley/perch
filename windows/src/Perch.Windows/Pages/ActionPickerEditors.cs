@@ -18,16 +18,28 @@ internal sealed partial class ActionPickerWindow
     /// <summary>Slow pointer's own speed, or null to follow the shared one.</summary>
     private double? slowPercent;
     private GestureSpec gesture = new();
+    private ActionsRingSpec ring = ActionsRingSpec.OptionsPlusDefaults();
     private ActionSpec? pressShort, pressLong;
     private double pressSeconds = PressSpec.DefaultLongPress;
 
     /// <summary>Start the editors from the action being edited (a new binding keeps the defaults).</summary>
     private void LoadState(ActionSpec? current)
     {
-        if (current == null || PointerActions.ChoiceOf(current) == null) return;
+        if (current == null || PointerActions.ChoiceOf(current) == null)
+        {
+            if (!isTrackball)
+            {
+                gesture.Style = "mouse";
+                gesture.Threshold = GestureSpeed.Standard;
+                gesture.FreezePointer = true;
+                gesture.ShowFeedback = false;
+            }
+            return;
+        }
         mode = PointerActions.ModeOf(current);
         slowPercent = PointerActions.SpeedPercentOf(current);
         if (current.Kind == ActionKinds.Gesture) gesture = PointerActions.GestureOf(current);
+        if (current.Kind == ActionKinds.Ring) ring = PointerActions.RingOf(current);
         if (current.Kind == ActionKinds.Press)
         {
             var p = PointerActions.PressOf(current);
@@ -40,6 +52,7 @@ internal sealed partial class ActionPickerWindow
     private ActionSpec BuildPointerAction(string id) => id switch
     {
         PointerActions.Gesture => PointerActions.ForGesture(gesture),
+        PointerActions.Ring => PointerActions.ForRing(ring),
         PointerActions.Press => PointerActions.ForPress(pressShort, pressLong, pressSeconds),
         _ => PointerActions.ForMode(id, nested ? ActivationMode.Toggle : mode, id == PointerActions.SlowPointer ? slowPercent : null),
     };
@@ -49,6 +62,7 @@ internal sealed partial class ActionPickerWindow
         switch (id)
         {
             case PointerActions.Gesture: ShowGestureEditor(); break;
+            case PointerActions.Ring: ShowRingEditor(); break;
             case PointerActions.Press: ShowPressEditor(); break;
             default: ShowModeEditor(id); break;
         }
@@ -84,25 +98,99 @@ internal sealed partial class ActionPickerWindow
         extra.Children.Add(note);
     }
 
+    // ---- actions ring
+
+    private static readonly string[] RingSlotNames = { "Top", "Top right", "Right", "Bottom right", "Bottom", "Bottom left", "Left", "Top left" };
+
+    private void ShowRingEditor()
+    {
+        var panel = new StackPanel();
+        void Render()
+        {
+            panel.Children.Clear();
+            panel.Children.Add(Ui.Caption(PointerActions.Hint(PointerActions.Ring, ActivationMode.Hold)).WithMargin(0, 0, 0, 8));
+            while (ring.Slots.Count < ActionsRingSpec.MaxSlots) ring.Slots.Add(new ActionSpec(ActionKinds.None));
+            for (var i = 0; i < ActionsRingSpec.MaxSlots; i++)
+            {
+                var idx = i;
+                var label = $"{idx + 1}. {RingSlotNames[idx]}";
+                panel.Children.Add(Slot(label,
+                    () => idx < ring.Slots.Count && ring.Slots[idx].Kind != ActionKinds.None ? ring.Slots[idx] : null,
+                    a => { if (idx < ring.Slots.Count) ring.Slots[idx] = a ?? new ActionSpec(ActionKinds.None); },
+                    allowMacros: true));
+            }
+            var reset = Ui.ButtonFor("Reset to defaults", () => { ring = ActionsRingSpec.OptionsPlusDefaults(); Render(); });
+            panel.Children.Add(reset.WithMargin(0, 10, 0, 0));
+        }
+        Render();
+        extra.Children.Add(panel.Anchor("device.actions-ring"));
+    }
+
     // ---- gesture button
 
     private void ShowGestureEditor()
     {
-        extra.Children.Add(Ui.Caption(PointerActions.Hint(PointerActions.Gesture, ActivationMode.Hold)).WithMargin(0, 0, 0, 8));
-        foreach (var key in PointerActions.GestureKeys)
+        var body = new StackPanel();
+        void Render()
         {
-            var k = key;
-            extra.Children.Add(Slot(PointerActions.GestureKeyTitle(k), () => gesture.Actions.GetValueOrDefault(k),
-                a => { if (a == null) gesture.Actions.Remove(k); else gesture.Actions[k] = a; }));
+            body.Children.Clear();
+            var styles = new[] { GestureStyle.Ball, GestureStyle.Mouse };
+            var currentStyle = gesture.StyleValue;
+            body.Children.Add(Ui.ComboRow("Behaves like",
+                "Ball waits for a deliberate swipe (and optionally previews a trail). Mouse steps immediately each time you move past the distance.",
+                styles, Array.IndexOf(styles, currentStyle),
+                s => s == GestureStyle.Mouse ? "Mouse" : "Ball",
+                s => { gesture.StyleValue = s; Render(); }, 140));
+
+            if (gesture.StyleValue == GestureStyle.Mouse)
+            {
+                var preset = GesturePresets.Matching(gesture.Actions);
+                var presets = GesturePresets.All.ToArray();
+                body.Children.Add(Ui.ComboRow("Preset", "Fill the four swipes and tap with a ready-made set.",
+                    presets, Array.IndexOf(presets, preset),
+                    GesturePresets.Title,
+                    p =>
+                    {
+                        if (p == GesturePreset.Custom) return;
+                        gesture.Actions = GesturePresets.Actions(p);
+                        Render();
+                    }, 200));
+                foreach (var key in PointerActions.GestureKeys)
+                {
+                    var k = key;
+                    body.Children.Add(Slot(PointerActions.GestureKeyTitle(k), () => gesture.Actions.GetValueOrDefault(k),
+                        a => { if (a == null) gesture.Actions.Remove(k); else gesture.Actions[k] = a; Render(); }));
+                }
+                body.Children.Add(Ui.Text("Gesture settings", 14, System.Windows.FontWeights.SemiBold).WithMargin(0, 12, 0, 2));
+                var clamped = (int)Math.Clamp(Math.Round(gesture.Threshold / GestureSpeed.Step) * GestureSpeed.Step, GestureSpeed.Fastest, GestureSpeed.Slowest);
+                body.Children.Add(Ui.SliderRow("Speed", "How far the mouse moves for each step. Smaller distance feels faster.",
+                    GestureSpeed.Fastest, GestureSpeed.Slowest, clamped,
+                    v => gesture.Threshold = Math.Round(v / GestureSpeed.Step) * GestureSpeed.Step,
+                    v => GestureSpeed.Label((int)Math.Round(v)), GestureSpeed.Step));
+                body.Children.Add(Ui.ToggleRow("Hold the pointer still while swiping", null, gesture.FreezePointer, on => gesture.FreezePointer = on));
+                body.Children.Add(Ui.Caption("Mouse gestures fire each step as soon as you move far enough, with a gentle tick on haptic mice.").WithMargin(0, 6, 0, 0));
+            }
+            else
+            {
+                body.Children.Add(Ui.Caption(PointerActions.Hint(PointerActions.Gesture, ActivationMode.Hold)).WithMargin(0, 6, 0, 6));
+                foreach (var key in PointerActions.GestureKeys)
+                {
+                    var k = key;
+                    body.Children.Add(Slot(PointerActions.GestureKeyTitle(k), () => gesture.Actions.GetValueOrDefault(k),
+                        a => { if (a == null) gesture.Actions.Remove(k); else gesture.Actions[k] = a; }));
+                }
+                body.Children.Add(Ui.Text("Gesture settings", 14, System.Windows.FontWeights.SemiBold).WithMargin(0, 12, 0, 2));
+                body.Children.Add(Ui.SliderRow("Distance for a swipe", "How far the ball must roll. Lower is easier to trigger.", PointerActions.MinThreshold, PointerActions.MaxThreshold,
+                    gesture.Threshold, v => gesture.Threshold = Math.Round(v / 5) * 5, v => $"{v:0} counts", 5));
+                var feedbackNote = Ui.Caption(PointerActions.GestureFeedbackNote(gesture.ShowFeedback)).WithMargin(0, 6, 0, 0);
+                body.Children.Add(Ui.ToggleRow("Hold the pointer still while swiping", null, gesture.FreezePointer, on => gesture.FreezePointer = on));
+                body.Children.Add(Ui.ToggleRow("Show the trail and what will happen", null, gesture.ShowFeedback,
+                    on => { gesture.ShowFeedback = on; feedbackNote.Text = PointerActions.GestureFeedbackNote(on); }));
+                body.Children.Add(feedbackNote);
+            }
         }
-        extra.Children.Add(Ui.Text("Gesture settings", 14, System.Windows.FontWeights.SemiBold).WithMargin(0, 12, 0, 2));
-        extra.Children.Add(Ui.SliderRow("Distance for a swipe", "How far the ball must roll. Lower is easier to trigger.", PointerActions.MinThreshold, PointerActions.MaxThreshold,
-            gesture.Threshold, v => gesture.Threshold = Math.Round(v / 5) * 5, v => $"{v:0} counts", 5));
-        var feedbackNote = Ui.Caption(PointerActions.GestureFeedbackNote(gesture.ShowFeedback)).WithMargin(0, 6, 0, 0);
-        extra.Children.Add(Ui.ToggleRow("Hold the pointer still while swiping", null, gesture.FreezePointer, on => gesture.FreezePointer = on));
-        extra.Children.Add(Ui.ToggleRow("Show the trail and what will happen", null, gesture.ShowFeedback,
-            on => { gesture.ShowFeedback = on; feedbackNote.Text = PointerActions.GestureFeedbackNote(on); }));
-        extra.Children.Add(feedbackNote);
+        Render();
+        extra.Children.Add(body);
     }
 
     // ---- short press and long press
@@ -116,8 +204,8 @@ internal sealed partial class ActionPickerWindow
             pressSeconds, v => pressSeconds = Math.Round(v / 0.05) * 0.05, v => $"{v:0.00} s", 0.05));
     }
 
-    /// <summary>One action inside a gesture or a press: its title, what it does now, and buttons to choose or clear it.</summary>
-    private FrameworkElement Slot(string title, Func<ActionSpec?> get, Action<ActionSpec?> set)
+    /// <summary>One action inside a gesture, press or ring slot: its title, what it does now, and buttons to choose or clear it.</summary>
+    private FrameworkElement Slot(string title, Func<ActionSpec?> get, Action<ActionSpec?> set, bool allowMacros = false)
     {
         var host = new StackPanel();
         void Render()
@@ -126,7 +214,7 @@ internal sealed partial class ActionPickerWindow
             var buttons = new StackPanel { Orientation = Orientation.Horizontal };
             buttons.Children.Add(Ui.ButtonFor("Choose…", () =>
             {
-                var dialog = new ActionPickerWindow(title, get(), null, nested: true, globalSlowPercent) { Owner = this };
+                var dialog = new ActionPickerWindow(title, get(), allowMacros ? macros : null, nested: true, globalSlowPercent, allowRing: false, allowMacrosWhenNested: allowMacros, isTrackball: isTrackball) { Owner = this };
                 if (dialog.ShowDialog() != true) return;
                 var result = dialog.Result;
                 set(result == null || result.Kind == ActionKinds.None ? null : result);

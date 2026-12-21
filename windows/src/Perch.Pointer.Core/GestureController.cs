@@ -18,12 +18,13 @@ public interface IGestureOutput
     void Fire(ActionSpec action);
     /// <summary>A short name for an action, for the label ("Mission Control").</summary>
     string? TitleOf(ActionSpec? action);
+    /// <summary>Play a subtle haptic tick when a continuous mouse gesture fires or cancels.</summary>
+    void TickHaptic() { }
 }
 
 /// <summary>
-/// The gesture flow (ported from Engine.swift): hold the button, swipe the ball, release. With the trail on, the swipe is previewed
-/// and runs on release. With the trail off, it runs the moment the swipe is long enough, then measures afresh so a second swipe can
-/// follow without letting go. Time is injected.
+/// The gesture flow (ported from Engine.swift): hold the button, swipe the ball (or mouse), release. With the trail on (ball style),
+/// the swipe is previewed and runs on release. With the trail off, or in mouse style, it runs the moment the swipe is long enough.
 /// </summary>
 public sealed class GestureController
 {
@@ -36,6 +37,8 @@ public sealed class GestureController
     private GestureSpec? spec;
     private object? owner;
     private readonly GestureRecognizer recognizer = new();
+    private readonly GestureStepper stepper = new();
+    private bool useMouseStepper;
     private bool fired;
     private GestureDirection? lastDirection;
     private double lastMotion;
@@ -55,9 +58,18 @@ public sealed class GestureController
         lastDirection = null;
         lastMotion = t;
         lastActivity = t;
-        recognizer.Threshold = gesture.Threshold;
-        recognizer.Reset();
-        if (gesture.ShowFeedback) output.BeginFeedback();
+        useMouseStepper = gesture.StyleValue == GestureStyle.Mouse;
+        if (useMouseStepper)
+        {
+            stepper.Threshold = gesture.Threshold;
+            stepper.Begin(t);
+        }
+        else
+        {
+            recognizer.Threshold = gesture.Threshold;
+            recognizer.Reset();
+            if (gesture.ShowFeedback) output.BeginFeedback();
+        }
         if (gesture.FreezePointer) output.SetPointerFrozen(true);
     }
 
@@ -65,6 +77,16 @@ public sealed class GestureController
     {
         if (spec is not { } g) return;
         lastActivity = t;
+        if (useMouseStepper)
+        {
+            if (stepper.Move(dx, dy, t) is { } dir)
+            {
+                fired = true;
+                output.TickHaptic();
+                if (g.ActionFor(dir) is { } action) output.Fire(action);
+            }
+            return;
+        }
         if (g.ShowFeedback) output.AddMovement(dx, dy);
         if (t - lastMotion > RepeatPause) lastDirection = null;
         lastMotion = t;
@@ -88,36 +110,48 @@ public sealed class GestureController
     }
 
     /// <summary>The button was let go. Returns what the gesture amounted to (the action has already been fired).</summary>
-    public GestureOutcome? End(object owner)
+    public GestureOutcome? End(object owner, double t = 0)
     {
         if (spec is not { } g || !ReferenceEquals(this.owner, owner) && !Equals(this.owner, owner)) return null;
-        var outcome = recognizer.Outcome(g);
         spec = null;
         this.owner = null;
         output.SetPointerFrozen(false);
         var alreadyRan = fired;
         fired = false;
+        if (useMouseStepper)
+        {
+            useMouseStepper = false;
+            if (alreadyRan) return GestureOutcome.Cancelled;
+            if (stepper.IsTap(t))
+            {
+                var outcome = GestureOutcome.Tap(g.TapAction);
+                if (outcome.Action is { } tap) output.Fire(tap);
+                return outcome;
+            }
+            return GestureOutcome.Cancelled;
+        }
+        var ballOutcome = recognizer.Outcome(g);
         if (alreadyRan)
         {
             if (g.ShowFeedback) output.FinishFeedback(0);
-            return outcome;
+            return ballOutcome;
         }
         if (g.ShowFeedback)
         {
-            if (outcome.IsCancelled)
+            if (ballOutcome.IsCancelled)
             {
                 output.UpdateFeedback(null, null, cancelled: true);
                 output.FinishFeedback(0.25);
             }
-            else if (outcome.Result == GestureOutcome.Kind.Swipe && outcome.Direction is { } d)
+            else if (ballOutcome.Result == GestureOutcome.Kind.Swipe && ballOutcome.Direction is { } d)
             {
-                output.UpdateFeedback(d, output.TitleOf(outcome.Action) ?? "No action");
-                output.FinishFeedback(outcome.Action == null ? 0.25 : 0.4);
+                output.UpdateFeedback(d, output.TitleOf(ballOutcome.Action) ?? "No action");
+                output.FinishFeedback(ballOutcome.Action == null ? 0.25 : 0.4);
             }
             else output.FinishFeedback(0);
         }
-        if (outcome.Action is { } action) output.Fire(action);
-        return outcome;
+        if (ballOutcome.Action is { } action) output.Fire(action);
+        return ballOutcome;
     }
 
     /// <summary>Call now and then: a gesture whose release was lost ends itself after <see cref="IdleLimitSeconds"/> of stillness.</summary>
@@ -130,10 +164,11 @@ public sealed class GestureController
     public void Cancel()
     {
         if (spec == null) return;
-        var showed = spec.ShowFeedback;
+        var showed = !useMouseStepper && spec.ShowFeedback;
         spec = null;
         owner = null;
         fired = false;
+        useMouseStepper = false;
         output.SetPointerFrozen(false);
         if (showed) output.FinishFeedback(0);
     }

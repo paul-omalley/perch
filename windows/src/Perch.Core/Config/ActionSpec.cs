@@ -9,7 +9,7 @@ public static class ActionKinds
     public const string Effects = "effects", Shortcut = "shortcut", None = "none", PointerSpeed = "pointerSpeed",
         ScrollMode = "scrollMode", System = "system", MouseClick = "mouseClick", Media = "media", Launch = "launch",
         Shell = "shell", TypeText = "typeText", ScrollStep = "scrollStep", Passthrough = "passthrough",
-        Gesture = "gesture", Press = "press", Haptic = "haptic";
+        Gesture = "gesture", Press = "press", Haptic = "haptic", Ring = "ring";
 }
 
 /// <summary>
@@ -34,8 +34,8 @@ public sealed class ActionSpec
     public string? Direction { get; set; }
     /// <summary>The catalogue id this action was chosen from.</summary>
     public string? Preset { get; set; }
-    /// <summary>Kept as raw JSON: gestures are not available on Windows yet, but must survive a save.</summary>
     public JsonElement? Gesture { get; set; }
+    public JsonElement? Ring { get; set; }
     public PressSpec? Press { get; set; }
     public int? Waveform { get; set; }
 

@@ -10,6 +10,7 @@ internal static class DeviceArt
         ["istPro"] = "IST-Pro.png",
         ["huge"] = "HUGE.png",
         ["mxMaster3S"] = "MX-Master-3S.png",
+        ["mxMaster4"] = "MX-Master-4.png",
         ["spotlight1"] = "Spotlight-1.png",
         ["spotlight2"] = "Spotlight-2.png",
         ["proX2Superstrike"] = "G-PRO-X2-Superstrike.png",

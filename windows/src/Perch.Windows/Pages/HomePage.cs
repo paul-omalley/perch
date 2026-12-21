@@ -49,12 +49,12 @@ internal sealed class HomePage : PerchPage
         var automation = new WindowsAutomationHost(engine);
         working.Clear();
 
-        // ---- header: the mark, one title, one live line, and Pause
-        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = PerchTypeScale.Callout.Size };
-        var pause = new PressSurface { Radius = 12, Padding = new Thickness(10, 5, 10, 5), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right };
+        // ---- header: time-of-day greeting, live line, and Pause pill
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 16 };
+        var pause = new PressSurface { Radius = 18, Padding = new Thickness(14, 7, 14, 7), VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Right, FillKey = PerchTheme.MatSurfaceContainerHigh };
         pause.Click += (_, _) => { host.SetPaused(!host.IsPaused); refresh?.Invoke(); };
         var pauseIcon = new SymbolIcon(SymbolRegular.Pause24) { FontSize = 14, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        var pauseText = new TextBlock { FontSize = PerchTypeScale.Caption.Size, VerticalAlignment = VerticalAlignment.Center };
+        var pauseText = new TextBlock { FontSize = PerchTypeScale.Caption.Size, FontWeight = FontWeights.Medium, VerticalAlignment = VerticalAlignment.Center };
         var pauseRow = new StackPanel { Orientation = Orientation.Horizontal };
         pauseRow.Children.Add(pauseIcon); pauseRow.Children.Add(pauseText);
         pause.Content = pauseRow;
@@ -64,15 +64,18 @@ internal sealed class HomePage : PerchPage
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var mark = AppMark(36);
-        mark.Margin = new Thickness(0, 0, 12, 0); mark.VerticalAlignment = VerticalAlignment.Top;
+        mark.Margin = new Thickness(0, 6, 14, 0); mark.VerticalAlignment = VerticalAlignment.Top;
+        var greetingBlock = new TextBlock { Text = Perch.Core.Design.Material.HomeGreeting.Text(DateTime.Now.Hour), FontSize = 36, FontWeight = FontWeights.SemiBold };
+        greetingBlock.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.MatOnSurface);
+        AutomationProperties.SetHeadingLevel(greetingBlock, System.Windows.Automation.AutomationHeadingLevel.Level1);
         var titleBlock = new StackPanel();
-        titleBlock.Children.Add(PerchText.Line(PerchTypeScale.Title, "Perch", FontWeights.Bold, heading: true));
+        titleBlock.Children.Add(greetingBlock);
         status.Margin = new Thickness(0, 2, 0, 0);
         titleBlock.Children.Add(status);
         Grid.SetColumn(mark, 0); Grid.SetColumn(titleBlock, 1); Grid.SetColumn(pause, 2);
         header.Children.Add(mark); header.Children.Add(titleBlock); header.Children.Add(pause);
 
-        // ---- the search field: looks like search, opens the palette
+        // ---- the search field: Material pill that opens the palette
         var search = SearchField();
 
         // ---- needs attention: new devices and the like, nothing shown when all is well
@@ -101,15 +104,21 @@ internal sealed class HomePage : PerchPage
             {
                 var empty = new Border
                 {
-                    Padding = new Thickness(16), MinHeight = HomeUi.Tile.MinHeight, CornerRadius = new CornerRadius(14), BorderThickness = new Thickness(1),
+                    Padding = new Thickness(16), MinHeight = HomeUi.Tile.MinHeight, CornerRadius = new CornerRadius(16),
                     Child = Ui.Text("No quick actions. Choose Edit to add some.", PerchTypeScale.Callout.Size, null, secondary: true),
                 };
-                empty.SetResourceReference(Border.BackgroundProperty, PerchTheme.Card);
-                empty.SetResourceReference(Border.BorderBrushProperty, PerchTheme.Hairline);
+                empty.SetResourceReference(Border.BackgroundProperty, PerchTheme.MatSurfaceContainer);
                 tilesHost.Children.Add(empty);
                 return;
             }
-            var grid = new AdaptiveGrid { MinTileWidth = 150, MaxTileWidth = 240, MinTileHeight = HomeUi.Tile.MinHeight, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Left };
+            var grid = new AdaptiveGrid
+            {
+                MinTileWidth = Perch.Core.Design.Material.HomeTileMetrics.MinWidth,
+                MaxTileWidth = 260,
+                MinTileHeight = HomeUi.Tile.MinHeight,
+                Spacing = Perch.Core.Design.Material.HomeTileMetrics.Spacing,
+                HorizontalAlignment = HorizontalAlignment.Left,
+            };
             foreach (var action in actions)
             {
                 var tile = new HomeUi.Tile(action, t => RunTile(t, automation));
@@ -119,7 +128,7 @@ internal sealed class HomePage : PerchPage
             tilesHost.Children.Add(grid);
         }
 
-        // ---- your Perch: three rows
+        // ---- your Perch: three segmented rows
         var rowsHost = new StackPanel();
         var yourPerch = new StackPanel();
         var yourHeading = Ui.Text("Your Perch", PerchTypeScale.Headline.Size, FontWeights.SemiBold, wrap: false);
@@ -143,12 +152,14 @@ internal sealed class HomePage : PerchPage
             var connectedCount = homeDevices.Count(d => d.Connected);
 
             // header
+            greetingBlock.Text = Perch.Core.Design.Material.HomeGreeting.Text(DateTime.Now.Hour);
             var line = HomeStatus.BuildLine(connectedCount, state);
             FillStatus(status, line);
             var paused = host.IsPaused;
             pauseText.Text = paused ? "Resume Perch" : "Pause";
             pauseIcon.Symbol = paused ? SymbolRegular.Play24 : SymbolRegular.Pause24;
-            var tone = paused ? PerchTheme.Warning : PerchTheme.Secondary;
+            pause.FillKey = paused ? PerchTheme.MatTertiaryContainer : PerchTheme.MatSurfaceContainerHigh;
+            var tone = paused ? PerchTheme.MatOnTertiaryContainer : PerchTheme.MatOnSurfaceVariant;
             pauseText.SetResourceReference(TextBlock.ForegroundProperty, tone);
             pauseIcon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, tone);
             pause.Describe(paused ? "Resume Perch" : "Pause Perch", paused ? "Perch is paused: no button remaps or effects. Resumes them." : "Pauses every button remap and effect for a moment.");
@@ -163,7 +174,8 @@ internal sealed class HomePage : PerchPage
             {
                 attentionCards.Tag = attentionSignature;
                 attentionCards.Children.Clear();
-                foreach (var (symbol, text, actionTitle, action) in wanted) attentionCards.Children.Add(HomeUi.Attention(symbol, text, actionTitle, action));
+                foreach (var (symbol, text, actionTitle, action) in wanted)
+                    attentionCards.Children.Add(HomeUi.Attention(symbol, text, actionTitle, action, Perch.Core.Design.Material.HomeAttentionTone.Conflict));
             }
             var anyAttention = wanted.Count > 0 || notices!.Root.Visibility == Visibility.Visible;
             attentionHost.Visibility = anyAttention ? Visibility.Visible : Visibility.Collapsed;
@@ -180,7 +192,7 @@ internal sealed class HomePage : PerchPage
                 tile.Apply(s.On, s.Line, working.Contains(action.Id));
             }
 
-            // the three rows
+            // the three rows (segmented stack: 2px gap, outer 16 / inner 4)
             var presenting = HomeHubs.Presenting(state);
             var shared = HomeHubs.Shared(Perch.Macros.Core.MacroStore.Read(host.Config).Count, AppearanceSettings.AutomationEnabled);
             var people = HomeHubs.Devices(homeDevices, DeviceChipLimit());
@@ -190,11 +202,11 @@ internal sealed class HomePage : PerchPage
                 rowSignature = rowsNow;
                 rowsHost.Children.Clear();
                 rowsHost.Children.Add(Spaced(HomeUi.HubRow("Presenting", SymbolRegular.Sparkle24, presenting.Status, presenting.Chips, presenting.More,
-                                                            () => ctx.Navigate(HubPage.Presenting), chip => PresentingAction(ctx, chip))));
+                                                            () => ctx.Navigate(HubPage.Presenting), chip => PresentingAction(ctx, chip), index: 0, count: 3)));
                 rowsHost.Children.Add(Spaced(HomeUi.HubRow("Shared settings", SymbolRegular.Options24, shared.Status, shared.Chips, shared.More,
-                                                            () => ctx.Navigate(HubPage.Shared), chip => SharedAction(ctx, chip))));
-                rowsHost.Children.Add(Spaced(HomeUi.HubRow("Your devices", SymbolRegular.Cursor24, people.Status, people.Chips, people.More,
-                                                            () => ctx.Navigate(HubPage.Devices), chip => DeviceAction(devices, chip))));
+                                                            () => ctx.Navigate(HubPage.Shared), chip => SharedAction(ctx, chip), index: 1, count: 3)));
+                rowsHost.Children.Add(HomeUi.HubRow("Your devices", SymbolRegular.Cursor24, people.Status, people.Chips, people.More,
+                                                            () => ctx.Navigate(HubPage.Devices), chip => DeviceAction(devices, chip), index: 2, count: 3));
             }
         }
 
@@ -215,7 +227,7 @@ internal sealed class HomePage : PerchPage
 
     // ---------------------------------------------------------------- pieces
 
-    private static FrameworkElement Spaced(FrameworkElement row) { row.Margin = new Thickness(0, 0, 0, 12); return row; }
+    private static FrameworkElement Spaced(FrameworkElement row) { row.Margin = new Thickness(0, 0, 0, Perch.Core.Design.Material.HomeHubMetrics.SegmentedGap); return row; }
 
     private static string Describe(HomeHubs.Row r) =>
         r.Status + "|" + string.Join(",", r.Chips.Select(c => $"{c.Id}/{c.Text}/{c.Battery}/{c.Charging}")) + "|" + r.More;
@@ -233,16 +245,16 @@ internal sealed class HomePage : PerchPage
         AutomationProperties.SetHeadingLevel(heading, System.Windows.Automation.AutomationHeadingLevel.Level2);
         left.Children.Add(heading);
         left.Children.Add(Ui.Text("One click to switch things on or off", PerchTypeScale.Caption.Size, null, secondary: true));
-        var edit = new PressSurface { Radius = 12, Padding = new Thickness(10, 5, 12, 5), VerticalAlignment = VerticalAlignment.Top }.Describe("Edit quick actions", "Choose which quick actions show here, and their order");
+        var edit = new PressSurface { Radius = 16, Padding = new Thickness(12, 6, 14, 6), VerticalAlignment = VerticalAlignment.Top }.Describe("Edit quick actions", "Choose which quick actions show here, and their order");
         edit.ToolTip = "Choose which quick actions show here, and their order";
         var row = new StackPanel { Orientation = Orientation.Horizontal };
         var icon = new SymbolIcon(SymbolRegular.Options24) { FontSize = 14, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center };
-        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
-        var label = Ui.Text("Edit", PerchTypeScale.Caption.Size, null, wrap: false);
+        icon.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.MatOnSurfaceVariant);
+        var label = Ui.Text("Edit", PerchTypeScale.Caption.Size, FontWeights.Medium, wrap: false);
         label.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(icon); row.Children.Add(label);
         edit.Content = row;
-        edit.FillKey = PerchTheme.Chip;
+        edit.FillKey = PerchTheme.MatSurfaceContainerHigh;
         edit.Click += (_, _) =>
         {
             var window = new QuickActionsWindow(host);
@@ -260,16 +272,16 @@ internal sealed class HomePage : PerchPage
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var glass = new SymbolIcon(SymbolRegular.Search24) { FontSize = 16, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-        glass.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.Secondary);
+        var glass = new SymbolIcon(SymbolRegular.Search24) { FontSize = 18, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+        glass.SetResourceReference(System.Windows.Controls.Control.ForegroundProperty, PerchTheme.MatOnSurfaceVariant);
         var hint = Ui.Text("Search settings, actions and devices", PerchTypeScale.Callout.Size, null, secondary: true, wrap: false);
         hint.VerticalAlignment = VerticalAlignment.Center; hint.TextTrimming = TextTrimming.CharacterEllipsis;
         var keys = Ui.Text("Ctrl+K", PerchTypeScale.Caption.Size, null, wrap: false);
-        keys.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.Tertiary);
+        keys.SetResourceReference(TextBlock.ForegroundProperty, PerchTheme.MatOnSurfaceVariant);
         keys.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(glass, 0); Grid.SetColumn(hint, 1); Grid.SetColumn(keys, 2);
         row.Children.Add(glass); row.Children.Add(hint); row.Children.Add(keys);
-        var field = new PressSurface { Radius = 12, FillKey = PerchTheme.Card, EdgeKey = PerchTheme.Hairline, Content = row, Padding = new Thickness(12, 0, 12, 0), MinHeight = 34, ScaleOnPress = false }
+        var field = new PressSurface { Radius = 22, FillKey = PerchTheme.MatSurfaceContainerHigh, EdgeKey = null, Content = row, Padding = new Thickness(16, 0, 16, 0), MinHeight = 44, ScaleOnPress = false, MorphCornerOnPress = false }
             .Describe("Search", "Opens search for any page, setting or action. Control K.");
         field.VerticalContentAlignment = VerticalAlignment.Center;
         field.Click += (_, _) => openSearch();

@@ -6,6 +6,7 @@ using Perch.Core.Config;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Platform.Ui;
+using Perch.Pointer.Core.Momentum;
 using Perch.Touchpad.Core;
 using Wpf.Ui.Controls;
 using TextBlock = System.Windows.Controls.TextBlock;
@@ -100,6 +101,7 @@ internal sealed class TouchpadPage : PerchPage
             Ui.Stack(strip, padView, waiting)));
 
         // ---- tuning
+        content.Add(BuildMomentumSection(host));
         content.Add(Ui.Section("Taps", "A tap is a quick touch with all the fingers landing together.",
             Slider("Tap speed", "A tap is over within this long.", 0.1, 0.6, current.TapTime, v => current.TapTime = v, v => $"{v:0.00} s", 0.01),
             Slider("Wiggle allowed", "Fingers that move further than this are not tapping. A share of the pad's width.", 0.01, 0.10, current.TapTravel, v => current.TapTravel = v, Percent, 0.005),
@@ -190,6 +192,56 @@ internal sealed class TouchpadPage : PerchPage
     {
         var s = (DateTime.Now - at).TotalSeconds;
         return s < 2 ? "just now" : s < 90 ? $"{s:0} s ago" : "a while ago";
+    }
+
+    private UIElement BuildMomentumSection(IPerchHost host)
+    {
+        var panel = new StackPanel();
+        void EditMomentum(Action<Perch.Pointer.Core.Momentum.MomentumSettings> change)
+        {
+            var copy = TouchpadConfig.Copy(host.Config);
+            Perch.Pointer.Core.PointerConfig.EditMomentum(copy, TouchpadGestures.DeviceKind, change);
+            host.UpdateConfig(copy);
+        }
+        void Render()
+        {
+            panel.Children.Clear();
+            var m = Perch.Pointer.Core.PointerConfig.Momentum(host.Config, TouchpadGestures.DeviceKind);
+            var c = m.Cursor;
+            panel.Children.Add(Ui.ToggleRow("Cursor coast", "After a flick on the touchpad, the pointer keeps gliding.", c.Enabled, on =>
+            {
+                EditMomentum(x => x.Cursor.Enabled = on);
+                Render();
+            }).Anchor("momentum.cursor"));
+            if (c.Enabled)
+            {
+                panel.Children.Add(Ui.Divider());
+                panel.Children.Add(Ui.SliderRow("Coast glide", "How long the pointer glides after a flick.", 0, 1, c.Tuning.Glide,
+                    v => EditMomentum(x => x.Cursor.Tuning.MoveGlide(v)), v => $"{v:0.00}", 0.05));
+                panel.Children.Add(Ui.SliderRow("Coast firmness", "0 fades slowly; 1 stops more firmly.", 0, 1, c.Tuning.Firmness,
+                    v => EditMomentum(x => x.Cursor.Tuning.MoveFirmness(v)), v => $"{v:0.00}", 0.05));
+                panel.Children.Add(Ui.SliderRow("Coast sensitivity", "How readily a flick launches a glide.", 0, 1, c.Tuning.Sensitivity,
+                    v => EditMomentum(x => x.Cursor.Tuning.MoveSensitivity(v)), v => $"{v:0.00}", 0.05));
+                var edges = new[] { Perch.Pointer.Core.Momentum.MomentumEdge.Slide, Perch.Pointer.Core.Momentum.MomentumEdge.Bounce };
+                panel.Children.Add(Ui.ComboRow("At screen edge", "Slide along the display edge, or bounce back.", edges, Array.IndexOf(edges, c.Edge),
+                    e => e == Perch.Pointer.Core.Momentum.MomentumEdge.Bounce ? "Bounce" : "Slide",
+                    e => EditMomentum(x => x.Cursor.Edge = e), 140));
+                panel.Children.Add(Ui.ToggleRow("Stop on key press", "Pressing a key ends the cursor glide.", c.StopOnKey,
+                    on => EditMomentum(x => x.Cursor.StopOnKey = on)));
+            }
+            var followsShared = Perch.Pointer.Core.PointerConfig.SharedWheel(host.Config).MomentumOnTrackpad == true;
+            panel.Children.Add(Ui.Divider());
+            panel.Children.Add(Ui.ToggleRow("Inertia scrolling",
+                followsShared ? "Following the shared Inertia scrolling settings." : "Scrolling keeps gliding after a two-finger flick (only when Windows is not already providing inertia).",
+                m.Scroll.Enabled, on =>
+                {
+                    if (followsShared) return;
+                    EditMomentum(x => x.Scroll.Enabled = on);
+                    Render();
+                }));
+        }
+        Render();
+        return Ui.Section("Coast and inertia", "Trackball-style pointer glide and scrolling momentum for Precision Touchpads.", panel);
     }
 
     private static void OpenWindowsSettings()

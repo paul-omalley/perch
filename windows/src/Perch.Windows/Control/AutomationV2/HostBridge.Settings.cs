@@ -88,6 +88,9 @@ internal sealed class SettingsHostPart : ISettingsHost
             case "computer.appearance.mode": return CamelName(AppearanceSettings.Mode.ToString());
             case "computer.appearance.trayPicture": return CamelName(AppearanceSettings.TrayPicture.ToString());
             case "computer.appearance.trayAwakeStyle": return CamelName(AppearanceSettings.AwakeStyle.ToString());
+            case "computer.appearance.colourSeed": return Perch.Core.Design.Material.ColourSeeds.Id(AppearanceSettings.ColourSeed);
+            case "computer.appearance.paletteStyle": return Perch.Core.Design.Material.PaletteStyles.Id(AppearanceSettings.PaletteStyle);
+            case "computer.appearance.interfaceFont": return AppearanceSettings.InterfaceFont;
             case "computer.automation.enabled": return AppearanceSettings.AutomationEnabled;
             case "computer.automation.links": return AppearanceSettings.LinksEnabled;
             case "computer.automation.linksAny": return AppearanceSettings.LinksRunAny;
@@ -113,6 +116,15 @@ internal sealed class SettingsHostPart : ISettingsHost
                 break;
             case "computer.appearance.trayAwakeStyle":
                 if (Enum.TryParse<TrayAwakeStyle>(text, true, out var style)) { AppearanceSettings.SetAwakeStyle(style); return null; }
+                break;
+            case "computer.appearance.colourSeed":
+                AppearanceSettings.SetColourSeed(Perch.Core.Design.Material.ColourSeeds.Parse(text));
+                return null;
+            case "computer.appearance.paletteStyle":
+                AppearanceSettings.SetPaletteStyle(Perch.Core.Design.Material.PaletteStyles.Parse(text));
+                return null;
+            case "computer.appearance.interfaceFont":
+                if (!string.IsNullOrWhiteSpace(text)) { AppearanceSettings.SetInterfaceFont(text); return null; }
                 break;
             default:
             {

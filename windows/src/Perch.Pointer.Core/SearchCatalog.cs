@@ -29,6 +29,8 @@ public static class SearchCatalog
         Page("keepAwake", "Keep Awake", "cup.and.saucer", SearchDestination.Page("keepAwake"), new[] { Presenting }, "stop sleep", "caffeinate", "no sleep", "awake"),
         Page("desktop", "Hide Desktop and Focus Dim", "rectangle.dashed", SearchDestination.Page("desktop"), new[] { Presenting }, "desktop icons", "dim", "focus", "hide icons"),
         Page("mirror", "Mirror", "person.crop.circle", SearchDestination.Page("mirror"), new[] { Presenting }, "camera", "webcam", "selfie", "video"),
+        Page("audio", "Audio", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting }, "sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"),
+        Page("teleprompter", "Teleprompter", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting }, "autocue", "script", "prompter", "speaker notes", "read a talk", "cue"),
         Page("pointerTools", "Pointer tools", "cursorarrow.rays", SearchDestination.Page("pointerTools"), new[] { Presenting }, "cursor wrap", "auto hide", "find my pointer", "mouse jump"),
         Page("alwaysOnTop", "Always On Top", "pin", SearchDestination.Page("alwaysOnTop"), new[] { Presenting }, "pin a window", "float", "picture in picture"),
         Page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", SearchDestination.Page("zoomDraw"), new[] { Presenting }, "zoomit", "annotate", "magnify", "pen", "break timer"),
@@ -37,6 +39,7 @@ public static class SearchCatalog
         Page("pointer", "Pointer Speed", "cursorarrow.motionlines", SearchDestination.Page("pointer"), new[] { Shared }, "dpi", "cpi", "slow pointer", "sniper", "sensitivity"),
         Page("wheel", "Wheel & Scrolling", "arrow.up.and.down.circle", SearchDestination.Page("wheel"), new[] { Shared }, "scroll", "natural", "smooth scrolling", "ball scroll"),
         Page("macros", "Macros", "list.bullet.rectangle", SearchDestination.Page("macros"), new[] { Shared }, "record", "steps", "keys and clicks", "automate"),
+        Page("keyboard", "Keyboard", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared }, "hyper key", "hyper", "caps lock", "remap a key", "modifier keys", "ctrl alt win shift"),
         Page("keyTester", "Key Tester", "keyboard.badge.eye", SearchDestination.Page("keyTester"), new[] { Shared }, "test keys", "chatter", "bounce", "repeat speed"),
         Page("typingTest", "Typing Test", "text.cursor", SearchDestination.Page("typingTest"), new[] { Shared }, "words per minute", "wpm", "accuracy", "speed typing"),
         Page("automation", "Automation", "bolt.horizontal", SearchDestination.Page("automation"), new[] { Shared }, "stream deck", "shortcuts", "scripts", "links", "perch tool"),
@@ -51,9 +54,9 @@ public static class SearchCatalog
     public static readonly IReadOnlyDictionary<string, string> WindowsPageIds = new Dictionary<string, string>
     {
         ["effects"] = "pointer.shared.effects", ["keystrokes"] = "pointer.shared.keystrokes", ["keepAwake"] = "pointer.shared.keepawake",
-        ["desktop"] = "pointer.shared.desktop", ["mirror"] = "pointer.shared.mirror", ["pointerTools"] = "pointer.shared.tools",
+        ["desktop"] = "pointer.shared.desktop", ["mirror"] = "pointer.shared.mirror", ["audio"] = "pointer.shared.audio", ["teleprompter"] = "pointer.shared.teleprompter", ["pointerTools"] = "pointer.shared.tools",
         ["alwaysOnTop"] = "pointer.shared.alwaysontop", ["zoomDraw"] = "pointer.shared.zoomdraw", ["workspaces"] = "pointer.shared.workspaces",
-        ["pointer"] = "pointer.shared.speed", ["wheel"] = "pointer.shared.wheel", ["macros"] = "macros", ["keyTester"] = "keyboards.keytester",
+        ["pointer"] = "pointer.shared.speed", ["wheel"] = "pointer.shared.wheel", ["macros"] = "macros", ["keyboard"] = "pointer.shared.keyboard", ["keyTester"] = "keyboards.keytester",
         ["typingTest"] = "keyboards.typing", ["automation"] = "automation", ["backup"] = "sync.backup", ["perchSettings"] = "general",
     };
 
@@ -130,6 +133,10 @@ public static class SearchCatalog
             Setting("awake.duration", "Keep Awake default time", "timer", keepAwake, awake, W("for how long", "until turned off")),
             Setting("awake.screensaver", "Allow the screen saver during Keep Awake", "cup.and.saucer", keepAwake, awake, W("display sleep", "screen saver")),
             Setting("awake.battery", "Turn Keep Awake off on low battery", "battery.25", keepAwake, awake, W("low power")),
+            // Keyboard
+            Setting("hyper.enabled", "Use a Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("hyper", "caps lock", "caps lock as hyper", "ctrl alt win shift", "remap caps lock", "modifier")),
+            Setting("hyper.key", "Which key is the Hyper key", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("caps lock", "right command", "right option", "right control", "right shift", "right win", "right alt", "another key", "hyper")),
+            Setting("hyper.tap", "Hyper key tapped on its own", "keyboard.badge.ellipsis", SearchDestination.Page("keyboard"), new[] { Shared, "Keyboard" }, W("escape", "tap", "caps lock escape", "hyper")),
             // Hide Desktop and Focus Dim
             Setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", desktop, dim, W("clean desktop", "wallpaper")),
             Setting("dim.toggle", "Focus Dim", "moon", desktop, dim, W("dim everything but the active window", "spotlight a window")),
@@ -147,6 +154,18 @@ public static class SearchCatalog
             Setting("mirror.quality", "Mirror picture quality", "video", mirror, mir, W("resolution", "frame rate", "fps", "720p", "1080p")),
             Setting("mirror.shape", "Mirror shape and size", "square.on.circle", mirror, mir, W("circle", "squircle", "diamond", "border", "proportions")),
             Setting("mirror.position", "Mirror position", "rectangle.inset.bottomtrailing.filled", mirror, mir, W("corner", "where", "screen")),
+            // Audio
+            Setting("audio.enabled", "Show Output and Input in the tray panel", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled")),
+            Setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted")),
+            Setting("audio.show", "Show a device in the menu", "list.bullet", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices")),
+            // Teleprompter
+            Setting("teleprompter.mode", "Teleprompter mode", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("manual", "pace", "voice", "scroll", "follow my voice")),
+            Setting("teleprompter.pace", "Teleprompter pace", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("words a minute", "wpm", "speed", "scroll speed", "finish in")),
+            Setting("teleprompter.clicker", "Teleprompter clicker step", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("presenter remote", "a sentence", "a paragraph", "next line")),
+            Setting("teleprompter.look", "Teleprompter text size and colours", "textformat.size", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter", "Appearance" }, W("font size", "opacity", "line spacing", "margins", "mirror", "colour")),
+            Setting("teleprompter.capture", "Hide the teleprompter from screen sharing", "eye.slash", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter", "Privacy" }, W("zoom share", "recording", "exclude from capture", "screen share")),
+            Setting("teleprompter.voice", "Teleprompter Voice mode", "mic", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter", "Voice mode" }, W("speech model", "microphone", "whisper", "follow my voice")),
+            Setting("teleprompter.shortcuts", "Teleprompter shortcuts", "keyboard", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter", "Keyboard shortcuts" }, W("hotkey", "keys", "play pause")),
             // Pointer tools
             Setting("wrap.toggle", "Cursor Wrap", "arrow.left.arrow.right", tools, pt, W("wrap the pointer around the edges", "edge of the screen")),
             Setting("autohide.toggle", "Auto Hide Cursor", "eye.slash", tools, pt, W("hide the pointer when it is not moving", "idle", "typing")),
@@ -179,6 +198,8 @@ public static class SearchCatalog
             Setting("wheel.smooth", "Smooth scrolling", "arrow.up.and.down.circle", wheel, sharedWheel, W("glide", "inertia", "acceleration")),
             Setting("wheel.ball", "Ball scroll speed", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Scroll mode" }, W("trackball scroll", "scroll mode", "speed")),
             Setting("wheel.invert", "Invert the ball's scroll direction", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Scroll mode" }, W("reverse", "vertical", "natural")),
+            Setting("momentum.scroll", "Inertia scrolling", "arrow.up.and.down.circle", wheel, new[] { Shared, "Wheel & Scrolling", "Inertia scrolling" }, W("momentum", "inertia", "coast", "flywheel", "glide", "keep scrolling", "trackball", "free spin", "flick", "trackpad")),
+            Setting("momentum.cursor", "Cursor coast", "hand.tap", SearchDestination.Device("trackpad", "trackpad.gestures"), new[] { Devices, "Trackpad", "Coast" }, W("momentum", "inertia", "coast", "flywheel", "glide", "trackball", "pointer keeps moving", "flick")),
             Setting("automation.allow", "Allow automation", "bolt.horizontal", automation, new[] { Shared, "Automation" }, W("control server", "stream deck", "shortcuts", "perch tool")),
             Setting("automation.links", "Allow perch:// links", "link", automation, new[] { Shared, "Automation" }, W("url scheme", "links"), "automation.allow"),
             Setting("automation.links-any", "Let links run any command", "link", automation, new[] { Shared, "Automation", "Switches" }, W("button actions", "macros", "guarded commands", "perch links", "safe commands")),
@@ -190,6 +211,9 @@ public static class SearchCatalog
             Setting("sync.toggle", "Sync this PC", "arrow.triangle.2.circlepath", backup, sharedBackup, W("webdav", "other pcs", "keep in step")),
             // Perch Settings (the Windows General page)
             Setting("settings.appearance", "Appearance: light or dark", "circle.lefthalf.filled", general, sharedPerch, W("dark mode", "light mode", "theme", "system")),
+            Setting("settings.colour", "Colour theme", "paintpalette", general, sharedPerch, W("accent", "accent colour", "seed colour", "colour scheme", "perch green", "system accent", "violet", "ocean", "amber", "rose", "material")),
+            Setting("settings.palette", "Palette style: vivid or soft", "circle.lefthalf.striped.horizontal", general, sharedPerch, W("vivid", "soft", "muted", "calm", "bold", "colourful", "tonal spot", "palette", "less colour", "material")),
+            Setting("settings.font", "Interface font", "textformat", general, sharedPerch, W("typeface", "text", "san francisco", "roboto", "material")),
             Setting("settings.login", "Open Perch at login", "power", general, sharedPerch, W("startup", "launch at login", "start with windows", "sign in")),
             Setting("settings.menubar", "Tray icon picture", "menubar.rectangle", general, sharedPerch, W("menu bar icon", "status item", "bird", "mouse", "trackball", "keyboard", "keep awake mark", "notification area", "near the clock")),
             Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "open folder", "settings file")),
@@ -199,6 +223,11 @@ public static class SearchCatalog
             Setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", typing, new[] { Shared, "Typing Test" }, W("show keyboard", "next key lit", "missed keys", "touch typing", "key guide")),
             // A device's own settings
             Setting("device.dpi", "Pointer resolution (DPI or CPI)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("dpi", "cpi", "sensitivity", "pointer speed", "resolution", "stages")),
+            Setting("device.scroll-force", "Scroll force (ratchet strength)", "computermouse", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("torque", "ratchet strength", "wheel resistance", "how hard the wheel clicks", "mx master 4", "device.scrollForce")),
+            Setting("device.haptic-power-save", "Haptics battery saving", "battery.25percent", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("battery saver", "turn haptics off", "low battery", "power saving", "haptic feedback", "device.hapticPowerSave")),
+            Setting("device.panel-press", "Haptic panel press force", "hand.tap", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("force", "click pressure", "how hard to press", "light", "medium", "hard", "firm", "sense panel", "device.panelPress")),
+            Setting("device.easy-switch", "Easy-Switch channels", "rectangle.connected.to.line.below", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Settings page" }, W("channel", "host", "paired computers", "bolt", "bluetooth", "switch computer")),
+            Setting("device.actions-ring", "Actions Ring", "circle.circle", SearchDestination.Hub("devices"), new[] { Devices, "a mouse's Buttons page" }, W("ring", "radial", "marking menu", "actions ring", "wheel menu", "hold", "radial menu", "pie menu", "slots")),
             Setting("device.app-profiles", "Per-app buttons (app profiles)", "app.dashed", devices, new[] { Devices, "a mouse's Buttons page" }, W("per app", "profile", "different buttons in one app", "add app", "remove profile", "in app", "any app", "use the app in front")),
             Setting("device.firmware", "Keyboard firmware", "cpu", devices, new[] { Devices, "a keyboard's Firmware page" }, W("firmware version", "update", "flash", "bootloader", "dfu", "keychron", "qmk", "vial")),
             Setting("device.heatmap", "Key use heat map", "waveform.path.ecg", devices, new[] { Devices, "a keyboard's Health page" }, W("busiest keys", "most pressed", "key counts", "orange", "typing statistics", "heatmap")),
@@ -213,30 +242,11 @@ public static class SearchCatalog
     {
         ["settings.permissions"] = "Windows has no Accessibility, Input Monitoring or Screen Recording permissions to grant",
         ["settings.dock"] = "The Mac's Dock icon",
-        ["settings.colour"] = "The Material colour theme is the Mac's; Windows keeps its own look",
-        ["settings.palette"] = "The Material palette style (vivid or soft) is the Mac's; Windows keeps its own look",
-        ["settings.font"] = "The interface font is the Mac's choice; Windows uses the system font",
         ["settings.haptic"] = "Windows has no Force Touch trackpad to tap (the rules are kept in Perch.Core.Design.HapticRules)",
-        ["momentum.scroll"] = "Inertia scrolling is Mac only for now",
-        ["momentum.cursor"] = "Cursor coast is Mac only for now",
-        ["audio.enabled"] = "Audio switching is Mac only for now",
-        ["audio.keepMuted"] = "Audio switching is Mac only for now",
-        ["audio.show"] = "Audio switching is Mac only for now",
-        ["teleprompter.mode"] = "The teleprompter is Mac only for now",
-        ["teleprompter.pace"] = "The teleprompter is Mac only for now",
-        ["teleprompter.clicker"] = "The teleprompter is Mac only for now",
-        ["teleprompter.look"] = "The teleprompter is Mac only for now",
-        ["teleprompter.capture"] = "The teleprompter is Mac only for now",
-        ["teleprompter.voice"] = "The teleprompter is Mac only for now",
-        ["teleprompter.shortcuts"] = "The teleprompter is Mac only for now",
     };
 
     /// <summary>The Mac pages Windows does not have, with why (a test holds this list to the Mac's page ids).</summary>
-    public static readonly IReadOnlyDictionary<string, string> MacOnlyPages = new Dictionary<string, string>
-    {
-        ["audio"] = "Audio switching is Mac only for now",
-        ["teleprompter"] = "The teleprompter is Mac only for now",
-    };
+    public static readonly IReadOnlyDictionary<string, string> MacOnlyPages = new Dictionary<string, string>();
 
     /// <summary>The settings entries only Windows has (the Mac has no row for them), with why. A test holds this list to the Mac's ids the other way round.</summary>
     public static readonly IReadOnlyDictionary<string, string> WindowsOnlySettings = new Dictionary<string, string>
@@ -281,7 +291,7 @@ public static class SearchCatalog
     /// for scripts, so those two are left out (the settings themselves are found as settings).
     /// </summary>
     public static IReadOnlyList<AutomationCommandInfo> RunnableCommands() =>
-        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set")).ToList();
+        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open")).ToList();
 
     /// <summary>The command entries: what the automation commands are called on the Automation page, found by what they do.</summary>
     public static List<SearchEntry> CommandEntries() =>
@@ -308,6 +318,7 @@ public static class SearchCatalog
             "zoom" => "plus.magnifyingglass",
             "draw" => "pencil.tip",
             "break" => "timer",
+            "teleprompter" => "text.alignleft",
             "perch" => "pause.circle",
             _ => "bolt",
         };

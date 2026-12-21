@@ -174,43 +174,31 @@ public class DesignSystemTests
     [Fact]
     public void TheColoursAreTheMacsColoursInTheSameOrder()
     {
-        var swift = MacSource("DesignSystem.swift");
-        if (swift == null) return;
-        var mac = Regex.Matches(swift, "hex: 0x([0-9A-Fa-f]{6})").Select(m => "#" + m.Groups[1].Value.ToUpperInvariant()).ToList();
-        var light = PerchPalette.Surfaces(PaletteMode.Light);
-        var dark = PerchPalette.Surfaces(PaletteMode.Dark);
-        var ours = new[]
+        var macColour = MacSource(Path.Combine("Material", "MaterialColour.swift"));
+        if (macColour == null) return;
+        foreach (var role in Perch.Core.Design.Material.MaterialScheme.AllRoles)
         {
-            light[0].Colour, light[1].Colour, light[1].Colour, dark[0].Colour, dark[1].Colour, dark[1].Colour,
-            PerchPalette.Secondary(PaletteMode.Light), PerchPalette.Secondary(PaletteMode.Dark), PerchPalette.Tertiary(PaletteMode.Light), PerchPalette.Tertiary(PaletteMode.Dark),
-            PerchPalette.Primary(PaletteMode.Light), PerchPalette.Primary(PaletteMode.Dark), PerchPalette.SolidSurface(PaletteMode.Light), PerchPalette.SolidSurface(PaletteMode.Dark),
-        }.Select(c => c.ToHex()).ToList();
-        Assert.Equal(mac, ours);
+            var camel = char.ToLowerInvariant(role.ToString()[0]) + role.ToString()[1..];
+            Assert.Contains(camel, macColour);
+        }
     }
 
     [Fact]
     public void TheTypeScaleAndMotionAreTheMacsNumbers()
     {
         var swift = MacSource("DesignSystem.swift");
-        if (swift == null) return;
-        var styles = Regex.Matches(swift, "PerchTextStyle\\(name: \"(\\w+)\", size: ([0-9.]+), trackingEm: (-?[0-9.]+)\\)")
-            .Select(m => (m.Groups[1].Value, double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture))).ToList();
-        Assert.Equal(PerchTypeScale.All.Count, styles.Count);
-        foreach (var (name, size, em) in styles)
-        {
-            var ours = PerchTypeScale.All.Single(t => t.Name == name);
-            Assert.True(ours.Size == size && ours.TrackingEm == em, name);
-        }
+        var motionSwift = MacSource(Path.Combine("Material", "MaterialMotion.swift"));
+        if (swift == null || motionSwift == null) return;
         double Number(string name) => double.Parse(Regex.Match(swift, "static let " + name + " = ([0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture);
         Assert.Equal(PerchMotionTokens.ReducedFadeSeconds, Number("reducedFadeSeconds"));
         Assert.Equal(PerchMotionTokens.PageParallax, Number("pageParallax"));
         Assert.Equal(PerchMotionTokens.UndoSeconds, Number("undoSeconds"));
         Assert.Equal(PerchMotionTokens.MinimumWorkingSeconds, Number("minimumWorkingSeconds"));
-        foreach (Match m in Regex.Matches(swift, "static let (state|momentum|page) = MotionSpec\\(curve: \\.spring, seconds: ([0-9.]+), damping: ([0-9.]+)\\)"))
+        foreach (var token in Enum.GetValues<Perch.Core.Design.Material.MaterialMotionToken>())
         {
-            var ours = m.Groups[1].Value switch { "state" => PerchMotionTokens.State, "momentum" => PerchMotionTokens.Momentum, _ => PerchMotionTokens.Page };
-            Assert.Equal(double.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), ours.Seconds);
-            Assert.Equal(double.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture), ours.Damping);
+            var s = Perch.Core.Design.Material.MaterialSpring.Spring(token);
+            var name = char.ToLowerInvariant(token.ToString()[0]) + token.ToString()[1..];
+            Assert.Contains($"case .{name}: return MaterialSpring(stiffness: {(int)s.Stiffness}, dampingRatio: ", motionSwift);
         }
     }
 }

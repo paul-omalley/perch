@@ -68,16 +68,26 @@ internal sealed partial class MainWindow : FluentWindow
         Height = Math.Min(ResponsiveLayout.OpeningHeight, Math.Max(ResponsiveLayout.MinimumWindowHeight, work.Height - 40));
         MinWidth = ResponsiveLayout.MinimumWindowWidth; MinHeight = ResponsiveLayout.MinimumWindowHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        WindowBackdropType = WindowBackdropType.Mica;
+        WindowBackdropType = WindowBackdropType.None;
         ExtendsContentIntoTitleBar = true;
 
         var root = new Grid();
+        root.SetResourceReference(Panel.BackgroundProperty, PerchTheme.Window);
+        root.SetResourceReference(System.Windows.Documents.TextElement.FontFamilyProperty, PerchTheme.FontFamilyKey);
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
         var title = new TitleBar { Title = "Perch" };
         Grid.SetRow(title, 0);
         root.Children.Add(title);
+
+        var titleStrip = new Border { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 146, 0) };
+        WindowChrome.SetIsHitTestVisibleInChrome(titleStrip, true);
+        titleStrip.PreviewMouseLeftButtonDown += OnTitleStripMouseDown;
+        Grid.SetRow(titleStrip, 0);
+        Panel.SetZIndex(titleStrip, 2);
+        root.Children.Add(titleStrip);
+
         BuildToolbar();
         Grid.SetRow(toolbar, 0);
         Panel.SetZIndex(toolbar, 5);
@@ -92,10 +102,10 @@ internal sealed partial class MainWindow : FluentWindow
         Grid.SetColumn(sideScroller, 0);
         body.Children.Add(sideScroller);
 
-        // The page sits on the window surface with a rounded top-left corner, like a WinUI navigation view's content area. Its first row is the way back.
-        var surface = new Border { CornerRadius = new CornerRadius(8, 0, 0, 0), BorderThickness = new Thickness(1, 1, 0, 0), Child = BuildContentArea() };
+        // The page sits on the Material window surface with a rounded top-left corner. Its first row is the way back.
+        var surface = new Border { CornerRadius = new CornerRadius(12, 0, 0, 0), BorderThickness = new Thickness(1, 1, 0, 0), Child = BuildContentArea() };
         surface.SetResourceReference(Border.BackgroundProperty, PerchTheme.Window);
-        surface.SetResourceReference(Border.BorderBrushProperty, "CardStrokeColorDefaultBrush");
+        surface.SetResourceReference(Border.BorderBrushProperty, PerchTheme.MatOutlineVariant);
         Grid.SetColumn(surface, 1);
         body.Children.Add(surface);
 
@@ -157,6 +167,40 @@ internal sealed partial class MainWindow : FluentWindow
         Grid.SetRow(pageHost, 1);
         grid.Children.Add(pageHost);
         return grid;
+    }
+
+    private void OnTitleStripMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject src && IsInteractiveAncestor(src)) return;
+        if (e.ClickCount == 2)
+        {
+            var canMax = ResizeMode is ResizeMode.CanResize or ResizeMode.CanResizeWithGrip;
+            if (Perch.Core.Design.Material.TitleBarDoubleClick.ToggleMaximize(WindowState == WindowState.Maximized, canMax, out var next))
+            {
+                WindowState = next ? WindowState.Maximized : WindowState.Normal;
+                e.Handled = true;
+            }
+            return;
+        }
+        if (e.ClickCount == 1 && e.LeftButton == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch (InvalidOperationException) { }
+        }
+    }
+
+    private static bool IsInteractiveAncestor(DependencyObject? node)
+    {
+        while (node != null)
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase
+                or System.Windows.Controls.Primitives.TextBoxBase
+                or System.Windows.Controls.ComboBox
+                or System.Windows.Controls.Slider
+                or System.Windows.Controls.Primitives.ToggleButton)
+                return true;
+            node = VisualTreeHelper.GetParent(node) ?? LogicalTreeHelper.GetParent(node);
+        }
+        return false;
     }
 
     private void BuildToolbar()

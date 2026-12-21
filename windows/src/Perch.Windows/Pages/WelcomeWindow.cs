@@ -31,10 +31,12 @@ internal sealed class WelcomeWindow : FluentWindow
         Title = "Welcome to Perch";
         Width = 540; Height = 640; MinWidth = 440; MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        WindowBackdropType = WindowBackdropType.Mica;
+        WindowBackdropType = WindowBackdropType.None;
         ExtendsContentIntoTitleBar = true;
 
         var root = new Grid();
+        root.SetResourceReference(Panel.BackgroundProperty, PerchTheme.Window);
+        root.SetResourceReference(System.Windows.Documents.TextElement.FontFamilyProperty, PerchTheme.FontFamilyKey);
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

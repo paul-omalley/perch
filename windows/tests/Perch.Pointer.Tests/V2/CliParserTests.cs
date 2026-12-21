@@ -34,7 +34,7 @@ public class CliParserTests
         foreach (var info in Automation.Commands.Where(c => c.Id is not ("setting.get" or "setting.set" or "action.run" or "macro.run" or "workspace.run")))
         {
             var parts = info.Id.Split('.');
-            var p = P(parts[0], parts[1]);
+            var p = info.Id == "teleprompter.speed" ? P(parts[0], parts[1], "--wpm", "150") : P(parts[0], parts[1]);
             Assert.Null(p.Error); Assert.Equal(info.Id, p.Command!.Request!.RpcCommand);
         }
     }

@@ -84,6 +84,21 @@ public static class PointerConfig
     public static MirrorSettings Mirror(AppConfig c) => c.GetSection<MirrorSettings>(MirrorSection) ?? new MirrorSettings();
     public static void UpdateMirror(AppConfig c, Action<MirrorSettings> change) { var m = Mirror(c); change(m); c.SetSection(MirrorSection, m); }
 
+    public const string AudioSection = "audio";
+
+    public static Audio.AudioSettings Audio(AppConfig c) => c.GetSection<Audio.AudioSettings>(AudioSection) ?? new Audio.AudioSettings();
+    public static void UpdateAudio(AppConfig c, Action<Audio.AudioSettings> change) { var a = Audio(c); change(a); c.SetSection(AudioSection, a); }
+
+    public const string HyperKeySection = "hyperKey";
+
+    public static HyperKey.HyperKeySettings HyperKey(AppConfig c) => c.GetSection<HyperKey.HyperKeySettings>(HyperKeySection) ?? new HyperKey.HyperKeySettings();
+    public static void UpdateHyperKey(AppConfig c, Action<HyperKey.HyperKeySettings> change) { var h = HyperKey(c); change(h); c.SetSection(HyperKeySection, h); }
+
+    public const string TeleprompterSection = "teleprompter";
+
+    public static Teleprompter.TeleprompterSettings Teleprompter(AppConfig c) => c.GetSection<Teleprompter.TeleprompterSettings>(TeleprompterSection) ?? new Teleprompter.TeleprompterSettings();
+    public static void UpdateTeleprompter(AppConfig c, Action<Teleprompter.TeleprompterSettings> change) { var t = Teleprompter(c); change(t); c.SetSection(TeleprompterSection, t); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {
@@ -231,4 +246,53 @@ public static class PointerConfig
             else dev["smoothScroll"] = JsonSerializer.SerializeToNode(settings, ConfigJson.Options);
         });
     }
+
+    // ---- momentum (cursor coast and inertia scrolling)
+
+    /// <summary>The momentum settings stored directly on a device, or null if it has none of its own.</summary>
+    public static Momentum.MomentumSettings? OwnMomentum(AppConfig c, string kind) =>
+        Read<Momentum.MomentumSettings>(DeviceObject(c, kind), "momentum");
+
+    /// <summary>Momentum settings in force for a device. Trackpad follows shared inertia only when MomentumOnTrackpad is on; mice inherit the shared default.</summary>
+    public static Momentum.MomentumSettings Momentum(AppConfig c, string? kind)
+    {
+        var sw = SharedWheel(c);
+        if (kind == null) return sw.Momentum?.Clone() ?? new Momentum.MomentumSettings();
+        if (kind == "trackpad")
+        {
+            var own = OwnMomentum(c, kind)?.Clone() ?? new Momentum.MomentumSettings();
+            if (sw.MomentumOnTrackpad == true && sw.Momentum != null)
+                own.Scroll = sw.Momentum.Scroll.Clone();
+            return own;
+        }
+        return OwnMomentum(c, kind)?.Clone() ?? sw.Momentum?.Clone() ?? new Momentum.MomentumSettings();
+    }
+
+    /// <summary>Edit momentum for one device (or shared wheel when <paramref name="kind"/> is null), preserving opt-out records when shared settings are non-default.</summary>
+    public static void EditMomentum(AppConfig c, string? kind, Action<Momentum.MomentumSettings> change)
+    {
+        if (kind == null)
+        {
+            UpdateSharedWheel(c, w =>
+            {
+                var value = w.Momentum?.Clone() ?? new Momentum.MomentumSettings();
+                change(value);
+                w.Momentum = value.Equals(new Momentum.MomentumSettings()) ? null : value;
+            });
+            return;
+        }
+        var isTrackpad = kind == "trackpad";
+        var current = isTrackpad ? (OwnMomentum(c, kind)?.Clone() ?? new Momentum.MomentumSettings()) : Momentum(c, kind);
+        change(current);
+        var shared = SharedWheel(c).Momentum;
+        var keep = !(current.Equals(new Momentum.MomentumSettings()) && (isTrackpad || shared == null || shared.Equals(new Momentum.MomentumSettings())));
+        EditDevice(c, kind, dev =>
+        {
+            if (!keep) dev.Remove("momentum");
+            else dev["momentum"] = JsonSerializer.SerializeToNode(current, ConfigJson.Options);
+        });
+    }
+
+    public static void SetMomentumOnTrackpad(AppConfig c, bool on) =>
+        UpdateSharedWheel(c, w => w.MomentumOnTrackpad = on ? true : null);
 }

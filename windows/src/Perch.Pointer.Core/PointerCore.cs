@@ -10,10 +10,10 @@ public static class PointerKinds
     public const string FeatureId = "pointer";
 
     /// <summary>The action kinds this feature runs.</summary>
-    public static readonly string[] All = { ActionKinds.Effects, ActionKinds.PointerSpeed, ActionKinds.ScrollMode, ActionKinds.Gesture };
+    public static readonly string[] All = { ActionKinds.Effects, ActionKinds.PointerSpeed, ActionKinds.ScrollMode, ActionKinds.Gesture, ActionKinds.Ring };
 
     /// <summary>The kind the cursor ring's system actions are carried out under (see <see cref="RingActions"/>).</summary>
-    public const string RingKind = "ring";
+    public const string RingKind = "cursorRing";
 
     /// <summary>The named system actions the cursor ring owns: hold to open its lens, press to open and close it, and turn the ring on and off.</summary>
     public static readonly string[] RingActions = { "ringLens", "ringLensToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "breakTimer" };

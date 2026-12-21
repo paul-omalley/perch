@@ -12,14 +12,14 @@ namespace Perch.Pointer.Core.V2;
 /// </summary>
 public static class ConfigSettings
 {
-    public static readonly string[] Sections = { "gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "pointerTools", "windowTools", "zoomTools", "device" };
+    public static readonly string[] Sections = { "gate", "pointerSpeed", "scroll", "effects", "ring", "sharedWheel", "keystrokes", "keepAwake", "desktop", "mirror", "audio", "hyperKey", "teleprompter", "pointerTools", "windowTools", "zoomTools", "device" };
 
     /// <summary>The typed class of each section stored as one object in config.json.</summary>
     public static readonly IReadOnlyDictionary<string, Type> Types = new Dictionary<string, Type>
     {
         ["gate"] = typeof(GateConfig), ["pointerSpeed"] = typeof(PointerSpeedSettings), ["scroll"] = typeof(ScrollSettings), ["effects"] = typeof(EffectSettings),
         ["ring"] = typeof(RingSettings), ["sharedWheel"] = typeof(SharedWheelSettings), ["keystrokes"] = typeof(KeystrokeSettings), ["keepAwake"] = typeof(KeepAwakeSettings),
-        ["desktop"] = typeof(DesktopSettings), ["mirror"] = typeof(MirrorSettings), ["pointerTools"] = typeof(PointerToolsSettings), ["windowTools"] = typeof(WindowToolsSettings),
+        ["desktop"] = typeof(DesktopSettings), ["mirror"] = typeof(MirrorSettings), ["audio"] = typeof(Audio.AudioSettings), ["hyperKey"] = typeof(HyperKey.HyperKeySettings), ["teleprompter"] = typeof(Teleprompter.TeleprompterSettings), ["pointerTools"] = typeof(PointerToolsSettings), ["windowTools"] = typeof(WindowToolsSettings),
         ["zoomTools"] = typeof(ZoomToolsSettings),
     };
 
@@ -74,6 +74,11 @@ public static class ConfigSettings
         }
         var type = Types[section];
         var typed = json.Deserialize(type, ConfigJson.Options) ?? throw new ApiFailure(Bad($"{section} could not be stored."));
+        if (typed is SharedWheelSettings sw)
+        {
+            if (sw.Momentum != null && sw.Momentum.Equals(new Momentum.MomentumSettings())) sw.Momentum = null;
+            if (sw.MomentumOnTrackpad == false) sw.MomentumOnTrackpad = null;
+        }
         var node = JsonSerializer.SerializeToNode(typed, type, ConfigJson.Options);
         if (device != null && section is "gate" or "pointerSpeed" or "scroll" or "effects")
         {
@@ -86,11 +91,18 @@ public static class ConfigSettings
         else SetExtra(c, section, node);
     }
 
+    private static Momentum.MomentumSettings InheritedMomentum(AppConfig c, string device) =>
+        device == "trackpad" ? new Momentum.MomentumSettings() : (PointerConfig.SharedWheel(c).Momentum?.Clone() ?? new Momentum.MomentumSettings());
+
+    private static readonly HashSet<string> MomentumTuningFields = new(StringComparer.Ordinal) { "preset", "glide", "firmness", "sensitivity" };
+
     private static Failure Bad(string message) => new(ErrorCode.Internal, message);
 
-    /// <summary>The struct a missing nested object starts from: the defaults the descriptors state for it (smoothScroll, trackpad).</summary>
+    /// <summary>The struct a missing nested object starts from: the defaults the descriptors state for it (smoothScroll, trackpad, momentum).</summary>
     private static JsonObject NestedDefault(string section, string name)
     {
+        if (name == "momentum")
+            return JsonSerializer.SerializeToNode(new Momentum.MomentumSettings(), ConfigJson.Options) as JsonObject ?? new JsonObject();
         var o = new JsonObject();
         var prefix = $"{section}.{name}.";
         foreach (var d in SettingsRegistry.Standard.Descriptors.Where(d => d.Key.StartsWith(prefix, StringComparison.Ordinal)))
@@ -98,14 +110,24 @@ public static class ConfigSettings
         return o;
     }
 
-    private static string[] Path(SettingDescriptor d) => d.Key.Split('.').Skip(1).ToArray();
+    public static string[] Path(SettingDescriptor d)
+    {
+        var p = d.Key.Split('.').Skip(1).ToList();
+        var i = p.IndexOf("momentum");
+        if (i >= 0 && p.Count == i + 3 && p[i + 1] is "cursor" or "scroll" && MomentumTuningFields.Contains(p[i + 2]))
+            p.Insert(i + 2, "tuning");
+        return p.ToArray();
+    }
 
     public static SettingReading Read(SettingDescriptor d, AppConfig c, string? device)
     {
         var dev = d.TakesDevice ? device : null;
         if (ReadSection(c, d.Section, dev) is not { } sec) return new SettingReading(d.Default?.DeepClone(), false);
+        var path = Path(d);
         JsonNode? cur = sec.Json;
-        foreach (var p in Path(d)) cur = cur is JsonObject o ? o[p] : null;
+        if (d.Section == "device" && dev != null && path.Length > 0 && path[0] == "momentum" && sec.Json["momentum"] == null)
+            cur = new JsonObject { ["momentum"] = JsonSerializer.SerializeToNode(InheritedMomentum(c, dev), ConfigJson.Options) };
+        foreach (var p in path) cur = cur is JsonObject o ? o[p] : null;
         var v = cur?.DeepClone() ?? d.Default?.DeepClone();
         if (d.Type == "color" && Colour.FromJson(v) is { } col) v = JsonValue.Create(col.Hex);
         return new SettingReading(v, sec.Own);
@@ -115,7 +137,11 @@ public static class ConfigSettings
     {
         var first = path[0];
         if (path.Count == 1) { if (value == null) json.Remove(first); else json[first] = value.DeepClone(); return json; }
-        var child = json[first] as JsonObject ?? NestedDefault(section, first);
+        JsonObject child;
+        if (json[first] is JsonObject existing) child = existing;
+        else if (section == "teleprompter" && path.Count == 2 && Teleprompter.TeleprompterSettings.KeyNames.Contains(first, StringComparer.Ordinal))
+            child = new JsonObject { ["modifiers"] = new JsonArray() };
+        else child = NestedDefault(section, first);
         json[first] = Setting(child, section, path.Slice(1), value);
         return json;
     }
@@ -140,7 +166,16 @@ public static class ConfigSettings
                 if (d.Type == "color" && Jx.Str(target) is { } hex && Colour.FromHex(hex) is { } col) stored = col.ToJson();
                 if (target == null) stored = null;
                 var path = Path(d);
-                var json = Setting(sec.Json, d.Section, new ArraySegment<string>(path), stored);
+                var working = sec.Json;
+                if (d.Section == "device" && dev != null && path.Length > 0 && path[0] == "momentum" && working["momentum"] == null)
+                    working["momentum"] = JsonSerializer.SerializeToNode(InheritedMomentum(config, dev), ConfigJson.Options);
+                var json = Setting(working, d.Section, new ArraySegment<string>(path), stored);
+                if (d.Section == "device" && dev != null && json["momentum"] is JsonObject mObj)
+                {
+                    var decoded = mObj.Deserialize<Momentum.MomentumSettings>(ConfigJson.Options);
+                    if (decoded != null && decoded.Equals(new Momentum.MomentumSettings()) && InheritedMomentum(config, dev).Equals(new Momentum.MomentumSettings()))
+                        json.Remove("momentum");
+                }
                 try { SetSection(config, d.Section, dev, json); }
                 catch (ApiFailure) { throw; }
                 catch (Exception) { throw new ApiFailure(Bad($"{d.Key} could not be stored.")); }

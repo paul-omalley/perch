@@ -3,39 +3,42 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using Perch.Core.Design.Material;
 
 namespace Perch.Platform.Ui;
 
 /// <summary>
-/// A tappable surface made of custom content (a quick action tile, a hub row, a chip, a device card, a list row that is a button), with the
-/// feedback every one of them gets on the Mac (<c>perchPress</c>): on the way down it settles to 97 percent and dims to 70 percent at once, and
-/// lets go with the quick ease; a pointer over it adds a faint fill in its own corner shape; keyboard focus draws a 2 pixel accent ring in the same
-/// shape (and only keyboard focus: a click does not leave a ring). With animations off in Windows, or a high contrast theme, it only dims.
-/// It is a real Button underneath, so Enter, Space, a click, UI Automation's Invoke and the tab order all work.
+/// Material 3 Expressive tappable surface: hover (8%), focus (10%) and pressed (10%) state layers (never stacked),
+/// optional corner-radius morph on press (respecting reduced motion), segmented custom corners, and a 3px outer focus ring.
 /// </summary>
 public class PressSurface : Button
 {
     public static readonly DependencyProperty RadiusProperty = DependencyProperty.Register(nameof(Radius), typeof(double), typeof(PressSurface),
-        new PropertyMetadata(12.0, (d, _) => ((PressSurface)d).ApplyShape()));
+        new PropertyMetadata(12.0, (d, _) => ((PressSurface)d).SyncShape(animate: false)));
 
-    /// <summary>The corner radius of the surface, which the hover fill and the focus ring follow.</summary>
+    private static readonly DependencyProperty AnimatedRadiusProperty = DependencyProperty.Register("AnimatedRadius", typeof(double), typeof(PressSurface),
+        new PropertyMetadata(12.0, (d, _) => ((PressSurface)d).ApplyRadius((double)_.NewValue)));
+
     public double Radius { get => (double)GetValue(RadiusProperty); set => SetValue(RadiusProperty, value); }
+    public CornerRadius? CustomCorners { get => customCorners; set { customCorners = value; SyncShape(animate: false); } }
+    public double? PressedRadius { get; set; }
+    public bool MorphCornerOnPress { get; set; } = true;
+
+    private CornerRadius? customCorners;
     private string? fillKey, edgeKey;
+    private string stateLayerKey = PerchTheme.MatHoverOnSurface;
+    private string focusRingKey = PerchTheme.MatSecondary;
 
-    /// <summary>The theme key of the surface's own fill (a card, the accent when it is lit), or null for none. A key, not a brush, so it follows light and dark.</summary>
     public string? FillKey { get => fillKey; set { fillKey = value; ApplyFill(); } }
-    /// <summary>The theme key of the hairline edge, or null for none.</summary>
     public string? EdgeKey { get => edgeKey; set { edgeKey = value; ApplyFill(); } }
-
-    /// <summary>Whether the pointer adds a faint fill (a lit tile does not need one).</summary>
+    public string StateLayerKey { get => stateLayerKey; set { stateLayerKey = value; ApplyLayerBrushes(); } }
+    public string FocusRingKey { get => focusRingKey; set { focusRingKey = value; ApplyLayerBrushes(); } }
     public bool HoverFill { get; set; } = true;
-    /// <summary>Whether a press also shrinks it (a hub row, which is wide, only dims).</summary>
     public bool ScaleOnPress { get; set; } = true;
 
-    private Border? surface, hover, ring, lit;
-    private bool isLit;
+    private Border? surface, stateLayer, ring, lit;
+    private bool isLit, isHovered, isKeyboardFocused;
     private readonly ScaleTransform scale = new(1, 1);
-
     private static ControlTemplate? shared;
 
     public PressSurface()
@@ -56,15 +59,15 @@ public class PressSurface : Button
     private static ControlTemplate BuildTemplate()
     {
         var root = new FrameworkElementFactory(typeof(Grid));
-        root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);          // the whole rectangle takes the press, not only what is painted
+        root.SetValue(Panel.BackgroundProperty, Brushes.Transparent);
         var fill = new FrameworkElementFactory(typeof(Border)) { Name = "PART_Surface" };
         fill.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         var lit = new FrameworkElementFactory(typeof(Border)) { Name = "PART_Lit" };
         lit.SetValue(UIElement.IsHitTestVisibleProperty, false);
         lit.SetValue(UIElement.OpacityProperty, 0.0);
-        var hover = new FrameworkElementFactory(typeof(Border)) { Name = "PART_Hover" };
-        hover.SetValue(UIElement.IsHitTestVisibleProperty, false);
-        hover.SetValue(UIElement.OpacityProperty, 0.0);
+        var state = new FrameworkElementFactory(typeof(Border)) { Name = "PART_Hover" };
+        state.SetValue(UIElement.IsHitTestVisibleProperty, false);
+        state.SetValue(UIElement.OpacityProperty, 0.0);
         var content = new FrameworkElementFactory(typeof(ContentPresenter));
         content.SetValue(ContentPresenter.MarginProperty, new TemplateBindingExtension(PaddingProperty));
         content.SetValue(ContentPresenter.HorizontalAlignmentProperty, new TemplateBindingExtension(HorizontalContentAlignmentProperty));
@@ -72,10 +75,11 @@ public class PressSurface : Button
         var ring = new FrameworkElementFactory(typeof(Border)) { Name = "PART_Ring" };
         ring.SetValue(UIElement.IsHitTestVisibleProperty, false);
         ring.SetValue(UIElement.OpacityProperty, 0.0);
-        ring.SetValue(Border.BorderThicknessProperty, new Thickness(2));
+        ring.SetValue(Border.BorderThicknessProperty, new Thickness(MaterialStateLayer.FocusRingThickness));
+        ring.SetValue(FrameworkElement.MarginProperty, new Thickness(-(MaterialStateLayer.FocusRingThickness + MaterialStateLayer.FocusRingOffset)));
         root.AppendChild(fill);
         root.AppendChild(lit);
-        root.AppendChild(hover);
+        root.AppendChild(state);
         root.AppendChild(content);
         root.AppendChild(ring);
         return new ControlTemplate(typeof(PressSurface)) { VisualTree = root };
@@ -85,95 +89,124 @@ public class PressSurface : Button
     {
         base.OnApplyTemplate();
         surface = GetTemplateChild("PART_Surface") as Border;
-        hover = GetTemplateChild("PART_Hover") as Border;
+        stateLayer = GetTemplateChild("PART_Hover") as Border;
         lit = GetTemplateChild("PART_Lit") as Border;
-        if (lit != null) { lit.SetResourceReference(Border.BackgroundProperty, PerchTheme.Accent); lit.Opacity = isLit ? 1 : 0; }
         ring = GetTemplateChild("PART_Ring") as Border;
-        if (hover != null) hover.SetResourceReference(Border.BackgroundProperty, PerchTheme.HoverFill);
-        if (ring != null) ring.SetResourceReference(Border.BorderBrushProperty, PerchTheme.Accent);
-        ApplyShape();
+        if (lit != null) { lit.SetResourceReference(Border.BackgroundProperty, PerchTheme.Accent); lit.Opacity = isLit ? 1 : 0; }
+        ApplyLayerBrushes();
         ApplyFill();
+        SyncShape(animate: false);
     }
 
-    private void ApplyShape()
+    private void ApplyLayerBrushes()
     {
-        var corners = new CornerRadius(Radius);
+        if (stateLayer != null) stateLayer.SetResourceReference(Border.BackgroundProperty, isLit ? PerchTheme.OnAccent : stateLayerKey);
+        if (ring != null) ring.SetResourceReference(Border.BorderBrushProperty, focusRingKey);
+    }
+
+    private void SyncShape(bool animate)
+    {
+        if (customCorners is { } cc)
+        {
+            ApplyCorners(cc);
+            return;
+        }
+        var target = IsPressed && MorphCornerOnPress && !PerchMotion.Reduced
+            ? (PressedRadius ?? MaterialPressMorph.PressedRadius(Radius))
+            : Radius;
+        if (!animate || PerchMotion.Reduced)
+        {
+            BeginAnimation(AnimatedRadiusProperty, null);
+            SetValue(AnimatedRadiusProperty, target);
+            ApplyRadius(target);
+        }
+        else
+        {
+            PerchMotion.To(this, AnimatedRadiusProperty, target, PerchMotion.Morph, PerchMotion.MorphEasing);
+        }
+    }
+
+    private void ApplyRadius(double r) => ApplyCorners(new CornerRadius(Math.Max(0, r)));
+
+    private void ApplyCorners(CornerRadius corners)
+    {
         if (surface != null) surface.CornerRadius = corners;
-        if (hover != null) hover.CornerRadius = corners;
+        if (stateLayer != null) stateLayer.CornerRadius = corners;
         if (lit != null) lit.CornerRadius = corners;
-        if (ring != null) ring.CornerRadius = corners;
+        if (ring != null)
+        {
+            var pad = MaterialStateLayer.FocusRingThickness + MaterialStateLayer.FocusRingOffset;
+            ring.CornerRadius = new CornerRadius(corners.TopLeft + pad, corners.TopRight + pad, corners.BottomRight + pad, corners.BottomLeft + pad);
+        }
     }
 
     private void ApplyFill()
     {
         if (surface == null) return;
-        if (fillKey != null) surface.SetResourceReference(Border.BackgroundProperty, fillKey); else { surface.ClearValue(Border.BackgroundProperty); }
-        if (edgeKey != null) surface.SetResourceReference(Border.BorderBrushProperty, edgeKey); else { surface.ClearValue(Border.BorderBrushProperty); }
+        if (fillKey != null) surface.SetResourceReference(Border.BackgroundProperty, fillKey); else surface.ClearValue(Border.BackgroundProperty);
+        if (edgeKey != null) surface.SetResourceReference(Border.BorderBrushProperty, edgeKey); else surface.ClearValue(Border.BorderBrushProperty);
         surface.BorderThickness = new Thickness(edgeKey != null ? 1 : 0);
     }
 
-    /// <summary>
-    /// Lights the surface with the accent colour (a quick action that is on), fading it in or out with the state motion. The caller sets the text
-    /// colours: white on a lit tile. A lit surface has no hover fill (it would only muddy the colour).
-    /// </summary>
+    private void UpdateStateLayer()
+    {
+        if (stateLayer == null) return;
+        var opacity = HoverFill ? MaterialStateLayer.Opacity(isHovered, isKeyboardFocused, IsPressed) : (IsPressed ? MaterialStateLayer.Pressed : 0.0);
+        // When using the pre-alpha MatHoverOnSurface brush, scale relative to its 0.08 base; when using solid OnAccent/Primary, use raw opacity.
+        var target = stateLayerKey == PerchTheme.MatHoverOnSurface && !isLit
+            ? opacity / MaterialStateLayer.Hover
+            : opacity;
+        PerchMotion.To(stateLayer, OpacityProperty, Math.Clamp(target, 0, 1), PerchMotion.FastEffects);
+    }
+
     public void SetLit(bool on, bool animate = true)
     {
         isLit = on;
+        ApplyLayerBrushes();
         if (lit == null) return;
         PerchMotion.To(lit, OpacityProperty, on ? 1 : 0, PerchMotion.State, smooth: animate);
+        UpdateStateLayer();
     }
 
     public bool IsLit => isLit;
 
-    // ---- feedback
-
     protected override void OnMouseEnter(MouseEventArgs e)
     {
         base.OnMouseEnter(e);
-        if (HoverFill && hover != null && !isLit) PerchMotion.To(hover, OpacityProperty, 1, PerchMotion.Quick);
+        isHovered = true;
+        UpdateStateLayer();
     }
 
     protected override void OnMouseLeave(MouseEventArgs e)
     {
         base.OnMouseLeave(e);
-        if (hover != null) PerchMotion.To(hover, OpacityProperty, 0, PerchMotion.Quick);
+        isHovered = false;
+        UpdateStateLayer();
     }
 
     protected override void OnIsPressedChanged(DependencyPropertyChangedEventArgs e)
     {
         base.OnIsPressedChanged(e);
-        var down = IsPressed;
-        var shrink = down && ScaleOnPress && !PerchMotion.Reduced ? 0.97 : 1.0;
-        if (down)
-        {
-            // The press answers at once; no animation on the way down.
-            scale.BeginAnimation(ScaleTransform.ScaleXProperty, null); scale.BeginAnimation(ScaleTransform.ScaleYProperty, null);
-            scale.ScaleX = shrink; scale.ScaleY = shrink;
-            BeginAnimation(OpacityProperty, null);
-            Opacity = 0.7;
-        }
-        else
-        {
-            PerchMotion.To(scale, ScaleTransform.ScaleXProperty, 1, PerchMotion.Quick);
-            PerchMotion.To(scale, ScaleTransform.ScaleYProperty, 1, PerchMotion.Quick);
-            PerchMotion.To(this, OpacityProperty, 1, PerchMotion.Quick);
-        }
+        UpdateStateLayer();
+        SyncShape(animate: true);
     }
 
     protected override void OnGotKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnGotKeyboardFocus(e);
-        // Only the keyboard draws the ring: arriving by a click would leave a ring behind every tile that was pressed.
-        if (ring != null && InputManager.Current.MostRecentInputDevice is KeyboardDevice) ring.Opacity = 1;
+        isKeyboardFocused = InputManager.Current.MostRecentInputDevice is KeyboardDevice;
+        if (ring != null && isKeyboardFocused) ring.Opacity = 1;
+        UpdateStateLayer();
     }
 
     protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e)
     {
         base.OnLostKeyboardFocus(e);
+        isKeyboardFocused = false;
         if (ring != null) ring.Opacity = 0;
+        UpdateStateLayer();
     }
 
-    /// <summary>The usual spoken form: a name, and a hint saying what pressing does.</summary>
     public PressSurface Describe(string name, string? hint = null)
     {
         AutomationProperties.SetName(this, name);

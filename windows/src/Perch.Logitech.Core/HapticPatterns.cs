@@ -31,7 +31,7 @@ public sealed record HapticPattern(int Id, string LogiName, string Title, string
     public const int DefaultId = 17;
 
     /// <summary>The lowest and highest waveform number the device is known to play.</summary>
-    public const int MinId = 0, MaxId = 18;
+    public const int MinId = 0, MaxId = 27;
 
     private static HapticBurst B(double start, double length, double strength, HapticEnvelope e) => new(start, length, strength, e);
 
@@ -89,6 +89,9 @@ public sealed record HapticPattern(int Id, string LogiName, string Title, string
 
         new HapticPattern(18, "timer", "Timer beeps", "Three even beeps. Logitech's own presentation timer alert.", HapticCategory.Timer,
             new[] { B(0.08, 0.14, 0.85, HapticEnvelope.Flat), B(0.38, 0.14, 0.85, HapticEnvelope.Flat), B(0.68, 0.14, 0.85, HapticEnvelope.Flat) }),
+
+        new HapticPattern(27, "whisper_collision", "Whisper tap", "Barely there: a tap you notice only if you are listening for it.", HapticCategory.Taps,
+            new[] { B(0.10, 0.04, 0.2, HapticEnvelope.Fall) }),
     };
 
     /// <summary>The pattern with that number, if it is one the device is known to have.</summary>
@@ -98,6 +101,12 @@ public sealed record HapticPattern(int Id, string LogiName, string Title, string
     public static string Label(int id) => Named(id) is { } p ? $"{p.Title} ({p.Id})" : $"Pattern {id}";
 
     public static IEnumerable<HapticPattern> In(HapticCategory c) => All.Where(p => p.Category == c);
+
+    public static IReadOnlyList<HapticPattern> Offered(IReadOnlyList<HidppHapticCapabilities> capabilities)
+    {
+        if (capabilities.Count == 0 || capabilities.Any(c => c.WaveformMask == null)) return All;
+        return All.Where(p => capabilities.Any(c => c.Supports(p.Id))).ToArray();
+    }
 
     /// <summary>How strong the pattern is at time <paramref name="t"/> (0 to 1), for drawing its schematic.</summary>
     public double AmplitudeAt(double t)

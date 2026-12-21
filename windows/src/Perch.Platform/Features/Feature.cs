@@ -187,6 +187,18 @@ public interface IPerchHost
 
     /// <summary>Tell the shell the Home page should refresh (device status changed).</summary>
     void NotifyStatusChanged();
+
+    /// <summary>Cross-feature hook for Actions Ring / Gesture hover ticks.</summary>
+    void RegisterHaptics(Func<string?, bool> hasHaptics, Action<string?, int> playHaptic) { }
+    bool HasHaptics(string? deviceKind) => false;
+    void PlayHaptic(string? deviceKind, int waveform) { }
+    /// <summary>Run one instant action (such as an Actions Ring slot) through the engine.</summary>
+    string? RunOnce(ActionSpec action) => null;
+    /// <summary>Notify features (such as Actions Ring) when a device drops or cancels a held trigger.</summary>
+    void InterruptTrigger(Perch.Core.Config.Trigger trigger) { }
+    event Action<Perch.Core.Config.Trigger>? TriggerInterrupted { add { } remove { } }
+    /// <summary>Register the priority Hyper key hook callbacks (key swallow + mouse-down chord detector).</summary>
+    void SetHyperKeyHook(Func<ushort, uint, uint, bool, bool>? onKey, Action? onMouseDown) { }
 }
 
 /// <summary>One key going down or up on a keyboard Perch was asked to count. <c>Usage</c> is the USB HID keyboard usage (0x04 is A).</summary>

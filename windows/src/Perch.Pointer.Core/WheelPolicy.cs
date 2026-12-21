@@ -22,9 +22,9 @@ public static class WheelPolicies
         var sharedPolicy = SharedPolicy(config, systemIsNatural);
         foreach (var kind in PointerConfig.DeviceSettingsKinds(config))
         {
-            // The MX Master 3S reverses its own wheel in hardware (the Logitech feature sets it), so flipping here too would flip it back.
-            // Only the flip is skipped, and only for that exact kind: smoothing still applies to it, and every other mouse is untouched.
-            var hardwareFlip = kind == DeviceKinds.MxMaster3S;
+            // MX Master 3S and 4 reverse their own wheel in hardware (the Logitech feature sets it), so flipping here too would flip it back.
+            // Only the flip is skipped, and only for those kinds: smoothing still applies to them, and every other mouse is untouched.
+            var hardwareFlip = kind is DeviceKinds.MxMaster3S or DeviceKinds.MxMaster4;
             var flipV = !hardwareFlip && PointerConfig.ReverseVertical(config, kind);
             var flipH = !hardwareFlip && PointerConfig.ReverseHorizontal(config, kind);
             var pref = PointerConfig.ScrollDirection(config, kind);
@@ -50,7 +50,7 @@ public static class WheelPolicies
     }
 
     /// <summary>The Logitech mice whose receiver can hide which mouse a wheel event came from.</summary>
-    private static readonly string[] LogitechMouseKinds = { DeviceKinds.ProX2Superstrike, DeviceKinds.MxMaster3S };
+    private static readonly string[] LogitechMouseKinds = { DeviceKinds.ProX2Superstrike, DeviceKinds.MxMaster3S, DeviceKinds.MxMaster4 };
 
     /// <summary>
     /// The policy for the mouse Raw Input named. Normally an exact match. A Logitech receiver that the Logitech feature has not yet

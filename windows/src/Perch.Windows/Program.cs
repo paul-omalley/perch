@@ -71,7 +71,12 @@ internal static class Program
         Log.Info($"Perch for Windows {Diagnose.Version} starting ({string.Join(' ', args)})");
 
         var configPath = Paths.ConfigFile;
-        for (var i = 0; i < args.Length - 1; i++) if (args[i] == "--config") configPath = args[i + 1];
+        for (var i = 0; i < args.Length; i++)
+        {
+            if ((args[i] == "--config" || args[i] == "--config-file") && i + 1 < args.Length) { configPath = args[++i]; }
+            else if (args[i].StartsWith("--config=", StringComparison.Ordinal)) { configPath = args[i]["--config=".Length..]; }
+            else if (args[i].StartsWith("--config-file=", StringComparison.Ordinal)) { configPath = args[i]["--config-file=".Length..]; }
+        }
 
         if (args.Contains("--reset-driver"))
         {
@@ -150,6 +155,40 @@ internal static class Program
                 System.Windows.MessageBox.Show((result == 0 ? "Report written to:\n" : "Hide Desktop did not work as expected. Report written to:\n") + reportPath,
                     "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
             return result;
+        }
+
+        // Read-only audio endpoint check: --audio-check [prefix]
+        var audioCheck = Array.IndexOf(args, "--audio-check");
+        if (audioCheck >= 0)
+        {
+            var prefix = audioCheck + 1 < args.Length && !args[audioCheck + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[audioCheck + 1]
+                : Path.Combine(Paths.LogDir, "audio-check-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var reportPath = prefix + "-report.txt";
+            Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
+            var report = Perch.Pointer.Audio.AudioService.BuildDiagnosticReport(Diagnose.Version);
+            File.WriteAllText(reportPath, report);
+            Log.Info($"Audio check written to {reportPath}");
+            if (!args.Contains("--quiet"))
+                System.Windows.MessageBox.Show("Report written to:\n" + reportPath, "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return 0;
+        }
+
+        // Read-only Elgato Wave Link WebSocket probe: --wavelink-probe [prefix]
+        var waveProbe = Array.IndexOf(args, "--wavelink-probe");
+        if (waveProbe >= 0)
+        {
+            var prefix = waveProbe + 1 < args.Length && !args[waveProbe + 1].StartsWith("--", StringComparison.Ordinal)
+                ? args[waveProbe + 1]
+                : Path.Combine(Paths.LogDir, "wavelink-probe-" + DateTime.Now.ToString("yyyyMMdd-HHmmss"));
+            var reportPath = prefix + "-report.txt";
+            Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
+            var report = Perch.Pointer.Audio.WaveLinkClient.ProbeAsync().GetAwaiter().GetResult();
+            File.WriteAllText(reportPath, report);
+            Log.Info($"Wave Link probe written to {reportPath}");
+            if (!args.Contains("--quiet"))
+                System.Windows.MessageBox.Show("Report written to:\n" + reportPath, "Perch", System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Information);
+            return 0;
         }
 
         // A perch:// link (the protocol handler runs Perch.exe --link "perch://..."): hand it to the running Perch and leave without a window.

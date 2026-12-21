@@ -53,7 +53,7 @@ internal sealed partial class HostBridge : IV2Host
         catch (Exception) { }
         try { assistant = ElecomEngine.MouseAssistantRunning(); } catch (Exception) { }
         bool? valid = null; List<string>? problems = null;
-        var path = Paths.ConfigFile;
+        var path = engine.ConfigPath;
         try
         {
             problems = ConfigHealth.Problems(File.Exists(path) ? File.ReadAllText(path) : null);

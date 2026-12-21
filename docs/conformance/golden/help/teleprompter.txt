@@ -7,19 +7,17 @@ The teleprompter: show or hide it, play or pause the open script, set the pace,
 move through it, and open or load scripts. Verbs: show, hide, toggle, play,
 pause, toggle-play, speed, jump, open, load.
 
-[Mac only]
-
 Commands:
-  show         Show the teleprompter [Mac only]
-  hide         Hide the teleprompter [Mac only]
-  toggle       Show or hide the teleprompter [Mac only]
-  play         Play the open script [Mac only]
-  pause        Pause the open script [Mac only]
-  toggle-play  Play the open script, or pause it [Mac only]
-  speed        Set the Pace mode speed [Mac only]
-  jump         Move the script by sentences or sections [Mac only]
-  open         Open a script from the library [Mac only]
-  load         Load a file or some text as a new script [guarded] [Mac only]
+  show         Show the teleprompter
+  hide         Hide the teleprompter
+  toggle       Show or hide the teleprompter
+  play         Play the open script
+  pause        Pause the open script
+  toggle-play  Play the open script, or pause it
+  speed        Set the Pace mode speed
+  jump         Move the script by sentences or sections
+  open         Open a script from the library
+  load         Load a file or some text as a new script [guarded]
 
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch

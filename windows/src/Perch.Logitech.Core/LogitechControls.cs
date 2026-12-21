@@ -18,7 +18,7 @@ public static class LogitechControls
 {
     public const int LeftClick = 0x50, RightClick = 0x51, MiddleClick = 0x52;
     public const int Back = 0x53, Forward = 0x56;
-    public const int GestureButton = 0xC3, SmartShiftButton = 0xC4, DpiChange = 0xD7;
+    public const int GestureButton = 0xC3, SmartShiftButton = 0xC4, DpiChange = 0xD7, HapticPanel = 0x1A0;
     /// <summary>Spotlight: the pointer button, and the long-press events of the next and back buttons.</summary>
     public const int PointerButton = 0xD8, HoldNext = 0xDA, HoldBack = 0xDC;
     /// <summary>Spotlight 2: Next and Back presses, the hard press of the force-sensing highlight button, and the side Action button.</summary>
@@ -44,6 +44,17 @@ public static class LogitechControls
             C(GestureButton, "Gesture button (thumb)", "5"),
             C(ThumbLeft, "Thumb wheel: left", "6"),
             C(ThumbRight, "Thumb wheel: right", "7"),
+        },
+        DeviceKinds.MxMaster4 => new[]
+        {
+            C(MiddleClick, "Middle button (wheel click)", "1"),
+            C(SmartShiftButton, "Top button (SmartShift)", "2"),
+            C(Forward, "Forward", "3"),
+            C(Back, "Back", "4"),
+            C(GestureButton, "Gesture button (thumb)", "5"),
+            C(HapticPanel, "Haptic Sense panel", "6"),
+            C(ThumbLeft, "Thumb wheel: left", "7"),
+            C(ThumbRight, "Thumb wheel: right", "8"),
         },
         Models.Spotlight1 => new[]
         {

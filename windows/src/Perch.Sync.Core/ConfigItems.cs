@@ -61,6 +61,10 @@ public static class ConfigItems
         new("zoomTools", "Zoom and Draw"),
         // The Mac's global/home: which quick actions Home shows, in order ({ "quickActions": [...] }; docs/home-design.md).
         new("home", "Home (quick actions)"),
+        // The Mac's global/hyperKey: Hyper key source and tap action.
+        new("hyperKey", "Hyper key"),
+        // The Mac's global/teleprompter: floating script reader settings.
+        new("teleprompter", "Teleprompter"),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>
@@ -83,11 +87,9 @@ public static class ConfigItems
     public static readonly string[] StructuralSections = { "version", "bindings", "profiles", "deviceSettings", "deviceOverrides" };
 
     /// <summary>
-    /// Top-level sections that deliberately never travel (a PC's own business, like a permission or a machine-bound token). Empty today:
-    /// the automation token and port, start at sign-in, appearance and the tray icon are kept outside config.json altogether. Add a section
-    /// here, with a reason, rather than leaving it out of both lists.
+    /// Top-level sections that deliberately never travel (a PC's own business, like a permission, a machine-bound token, or per-machine audio endpoint IDs).
     /// </summary>
-    public static readonly string[] PerComputerSections = Array.Empty<string>();
+    public static readonly string[] PerComputerSections = { "audio" };
 
     /// <summary>The names of every shared item this PC reads and writes itself, as server keys ("global/bindings", "global/ring", ...).</summary>
     public static IEnumerable<string> NativeGlobalKeys() => new[] { GlobalBindings }.Concat(Globals.Select(g => g.Key));

@@ -48,11 +48,38 @@ internal sealed class WindowsAutomationHost : IAutomationHost
     }
 
     public Task<AutomationResult> ExecuteAsync(AutomationInvocation invocation) =>
-        OnUi(() =>
+        Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.RunsInBackground(invocation)
+            ? ExecuteTeleprompterBackgroundAsync(invocation)
+            : OnUi(() =>
+            {
+                try { return Execute(invocation); }
+                catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
+            });
+
+    private static async Task<AutomationResult> ExecuteTeleprompterBackgroundAsync(AutomationInvocation inv)
+    {
+        try
         {
-            try { return Execute(invocation); }
-            catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
-        });
+            if (inv.Command == "teleprompter.open")
+            {
+                var (ok, message, code) = await PointerFeature.OpenTeleprompterScriptAsync(inv.String("name"), inv.String("id")).ConfigureAwait(false);
+                return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message, code);
+            }
+            if (inv.Command == "teleprompter.load")
+            {
+                var path = Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.FilePath(inv);
+                if (path == null) return AutomationResult.Bad("file needs the full path of the file.");
+                var (ok, message, code) = await PointerFeature.LoadTeleprompterFileAsync(path, inv.String("title")).ConfigureAwait(false);
+                return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message, code);
+            }
+            return AutomationResult.Bad($"Unknown command \"{inv.Command}\".");
+        }
+        catch (Exception e)
+        {
+            Log.Error("Automation command failed: " + inv.Command, e);
+            return AutomationResult.Failed("That failed: " + e.Message);
+        }
+    }
 
     // ---- state
 
@@ -112,11 +139,65 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());
             case "break" when verb == "start": return Outcome(PointerFeature.StartBreak(inv.Has("minutes") ? (int)Math.Round(inv.Number("minutes")!.Value) : null, toggle: false));
             case "break" when verb == "stop": return Outcome(PointerFeature.StopBreak());
+            case "teleprompter": return Teleprompter(verb, inv);
             case "perch": return Pause(verb);
             case "setting": return verb == "get" ? GetSetting(inv) : SetSetting(inv);
             case "action": return RunAction(inv.String("id")!);
             case "macro": return RunMacro(inv.String("id")!);
             default: return AutomationResult.Bad($"Unknown command \"{inv.Command}\".");
+        }
+    }
+
+    private static AutomationResult Teleprompter(string verb, AutomationInvocation inv)
+    {
+        switch (verb)
+        {
+            case "show":
+                PointerFeature.TeleprompterShow();
+                return AutomationResult.Done("Teleprompter shown");
+            case "hide":
+                PointerFeature.TeleprompterHide();
+                return AutomationResult.Done("Teleprompter hidden");
+            case "toggle":
+                PointerFeature.TeleprompterToggle();
+                return AutomationResult.Done(PointerFeature.TeleprompterShowing ? "Teleprompter shown" : "Teleprompter hidden");
+            case "play":
+                PointerFeature.TeleprompterPlay();
+                return AutomationResult.Done("Teleprompter playing");
+            case "pause":
+                PointerFeature.TeleprompterPause();
+                return AutomationResult.Done("Teleprompter paused");
+            case "toggle-play":
+                PointerFeature.TeleprompterTogglePlay();
+                return AutomationResult.Done(PointerFeature.TeleprompterRunning ? "Teleprompter playing" : "Teleprompter paused");
+            case "speed":
+            {
+                if (Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.Wpm(inv) is not { } wpm)
+                    return AutomationResult.Bad("wpm is a number of words a minute (60 to 300).", "validation-failed");
+                PointerFeature.TeleprompterSetSpeed(wpm);
+                return AutomationResult.Done($"Teleprompter speed set to {wpm} wpm");
+            }
+            case "jump":
+                switch (Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.Jump(inv))
+                {
+                    case Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.JumpMove.Sentences s:
+                        PointerFeature.TeleprompterJumpSentences(s.Steps);
+                        return AutomationResult.Done($"Jumped {s.Steps} {(Math.Abs(s.Steps) == 1 ? "sentence" : "sentences")}");
+                    case Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.JumpMove.Sections s:
+                        PointerFeature.TeleprompterJumpSections(s.Steps);
+                        return AutomationResult.Done($"Jumped {s.Steps} {(Math.Abs(s.Steps) == 1 ? "section" : "sections")}");
+                    default:
+                        return AutomationResult.Bad("teleprompter.jump needs sentences or sections (a whole number, negative to go back).", "validation-failed");
+                }
+            case "load":
+            {
+                if (inv.String("text") is not { } text)
+                    return AutomationResult.Bad("teleprompter.load needs a file (its full path) or some text.", "validation-failed");
+                PointerFeature.LoadTeleprompterText(text, inv.String("title"));
+                return AutomationResult.Done("Loaded script");
+            }
+            default:
+                return AutomationResult.Bad($"Teleprompter has no \"{verb}\".");
         }
     }
 

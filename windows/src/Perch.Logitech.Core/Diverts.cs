@@ -15,15 +15,18 @@ public sealed record DivertWanted(IReadOnlyDictionary<int, bool> Controls, bool 
 /// </summary>
 public static class Diverts
 {
+    /// <summary>True for physical divertable controls (virtual controls such as MX4 0xD7 are never taken over).</summary>
+    public static bool MayTakeOver(ControlInfo c) => c.Divertable && !c.IsVirtual && !LogitechControls.IsThumbStep(c.Cid);
+
     /// <summary>
-    /// Which controls to take over: every control the device can divert that <paramref name="isBound"/> says has a binding that does
+    /// Which controls to take over: every physical control the device can divert that <paramref name="isBound"/> says has a binding that does
     /// something here, plus the thumb wheel while either of its steps is bound. Raw movement is never requested (see the notes).
     /// </summary>
     public static DivertWanted Wanted(DeviceState s, Func<int, bool> isBound)
     {
         var controls = new Dictionary<int, bool>();
         foreach (var c in s.Controls.Values)
-            if (c.Divertable && !LogitechControls.IsThumbStep(c.Cid) && isBound(c.Cid)) controls[c.Cid] = false;
+            if (MayTakeOver(c) && isBound(c.Cid)) controls[c.Cid] = false;
         var thumb = s.Status.HasThumbWheel && (isBound(LogitechControls.ThumbLeft) || isBound(LogitechControls.ThumbRight));
         return new DivertWanted(controls, thumb);
     }
@@ -60,7 +63,7 @@ public static class Diverts
         {
             foreach (var c in dev.S.Controls.Values.ToList())
             {
-                if (!c.Divertable || wanted.Controls.ContainsKey(c.Cid) || dev.S.Applied.ContainsKey(c.Cid) || dev.S.Attempted.ContainsKey(c.Cid) || dev.S.Cleared.Contains(c.Cid)) continue;
+                if (!MayTakeOver(c) || wanted.Controls.ContainsKey(c.Cid) || dev.S.Applied.ContainsKey(c.Cid) || dev.S.Attempted.ContainsKey(c.Cid) || dev.S.Cleared.Contains(c.Cid)) continue;
                 dev.S.Cleared.Add(c.Cid);
                 var state = await dev.Request(rIdx.Value, 2, new[] { (byte)(c.Cid >> 8), (byte)(c.Cid & 0xFF) }).ConfigureAwait(false);
                 if (state is { Length: > 6 } && (state[6] & 0x01) != 0 && await SetReporting(dev, rIdx.Value, c.Cid, false, false).ConfigureAwait(false))

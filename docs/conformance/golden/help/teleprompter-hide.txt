@@ -5,8 +5,6 @@ Usage:
 
 Hides the teleprompter. Anything moving stops and the place is kept.
 
-[Mac only]
-
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

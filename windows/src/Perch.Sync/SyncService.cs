@@ -33,6 +33,7 @@ internal sealed class SyncService : IDisposable
     private DateTimeOffset? lastRoundStarted;
     private bool disposed;
 
+    public bool Allowed { get; }
     public SyncStatus Status { get; private set; }
     public DateTimeOffset? LastSynced { get; private set; }
     /// <summary>What the last round did, in a sentence.</summary>
@@ -45,11 +46,19 @@ internal sealed class SyncService : IDisposable
     /// <summary>Raised on the UI thread.</summary>
     public event Action? Changed;
 
-    public SyncService(IPerchHost host, ConfigApplier applier, string syncFolder)
+    public SyncService(IPerchHost host, ConfigApplier applier, string syncFolder, bool? allowed = null)
     {
         this.host = host; this.applier = applier; folder = syncFolder;
         settingsFile = Path.Combine(folder, "settings.json");
         baseFile = Path.Combine(folder, "base.json");
+        Allowed = allowed ?? SyncGuard.IsAllowed();
+        if (!Allowed)
+        {
+            settings = new SyncSettings();
+            Status = SyncStatus.Off;
+            Log.Info("sync: off for this run (a test, demo or scratch run never syncs)");
+            return;
+        }
         settings = JsonFile.Load<SyncSettings>(settingsFile);
         if (string.IsNullOrEmpty(settings.HostID)) { settings.HostID = Guid.NewGuid().ToString().ToUpperInvariant(); }
         try { if (File.Exists(baseFile)) @base = SyncBase.TryParse(File.ReadAllBytes(baseFile)); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
@@ -106,6 +115,7 @@ internal sealed class SyncService : IDisposable
     /// <summary>The address, login and (if given) password the person typed. The password is only changed when one is given.</summary>
     public void SaveConnection(string address, string username, string headers, string? newPassword, bool conditionalWrites)
     {
+        if (!Allowed) return;
         lock (gate)
         {
             settings.Folder = address.Trim(); settings.Username = username.Trim(); settings.Headers = headers; settings.ConditionalWrites = conditionalWrites;
@@ -115,10 +125,11 @@ internal sealed class SyncService : IDisposable
         Notify();
     }
 
-    private void SaveSettings() { lock (gate) JsonFile.Save(settingsFile, settings); }
+    private void SaveSettings() { if (!Allowed) return; lock (gate) JsonFile.Save(settingsFile, settings); }
 
     public void SetEnabled(bool on, bool runNow = true)
     {
+        if (!Allowed) return;
         lock (gate) settings.Enabled = on;
         SaveSettings();
         if (on)
@@ -137,6 +148,7 @@ internal sealed class SyncService : IDisposable
     /// <summary>Forget the server, the password and the record of what was last agreed. The synced copy on the server is left alone.</summary>
     public void Disconnect()
     {
+        if (!Allowed) return;
         try { host.Secrets.Set(SecretNames.SyncPassword, null); } catch (Exception e) { Log.Warn("Could not forget the sync password: " + e.GetType().Name); }
         lock (gate) { settings.Enabled = false; settings.Folder = ""; settings.Username = ""; settings.Headers = ""; }
         SaveSettings();
@@ -178,13 +190,13 @@ internal sealed class SyncService : IDisposable
 
     public void Start()
     {
-        if (settings.Enabled) { StartBackground(); Schedule(SyncPolicy.AtStart); }
+        if (Allowed && settings.Enabled) { StartBackground(); Schedule(SyncPolicy.AtStart); }
     }
 
     /// <summary>Called after any settings edit: sent a little after the last one, not on every slider tick (but within a minute of the first).</summary>
     public void ConfigChanged()
     {
-        if (!settings.Enabled || applying || disposed) return;
+        if (!Allowed || !settings.Enabled || applying || disposed) return;
         var now = DateTimeOffset.UtcNow;
         TimeSpan delay;
         lock (gate) { firstUnsentEdit ??= now; delay = SyncPolicy.EditDelayFor(now, firstUnsentEdit); }
@@ -194,7 +206,7 @@ internal sealed class SyncService : IDisposable
     /// <summary>Perch's window came to the front: see whether the Mac (or another PC) has changed something, unless a round has only just run.</summary>
     public void Activated()
     {
-        if (!settings.Enabled || disposed) return;
+        if (!Allowed || !settings.Enabled || disposed) return;
         bool due;
         lock (gate) due = !running && SyncPolicy.ShouldCheckOnActivate(DateTimeOffset.UtcNow, lastRoundStarted);
         if (due) Schedule(SyncPolicy.AfterActivate);
@@ -247,7 +259,7 @@ internal sealed class SyncService : IDisposable
     /// <summary>The PC woke or unlocked (<see cref="IPerchHost.SystemResumed"/>): forget any back-off, since the network has probably changed, and sync soon.</summary>
     public void Resumed()
     {
-        if (!settings.Enabled || disposed) return;
+        if (!Allowed || !settings.Enabled || disposed) return;
         failures = 0; blockedUntil = null;
         Schedule(SyncPolicy.AfterWake);          // replaces any timer already waiting
     }
@@ -257,7 +269,7 @@ internal sealed class SyncService : IDisposable
     /// <summary>One round. Automatic rounds hold back after a failure (1 minute, doubling to 30); a person's click never does.</summary>
     public async Task SyncNowAsync(bool manual, FirstSyncChoice? choice = null, IReadOnlyDictionary<string, SyncChoice>? resolutions = null)
     {
-        if (!settings.Enabled || disposed) return;
+        if (!Allowed || !settings.Enabled || disposed) return;
         if (!manual && SyncPolicy.RetryWhenUnblocked(DateTimeOffset.UtcNow, blockedUntil) is { } wait0)
         {
             Schedule(wait0);                      // held back after a failure: try again as soon as that ends, not at the next poll
@@ -361,7 +373,7 @@ internal sealed class SyncService : IDisposable
 
     private void SaveBase()
     {
-        if (@base == null) return;
+        if (!Allowed || @base == null) return;
         try
         {
             Directory.CreateDirectory(folder);

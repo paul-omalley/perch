@@ -63,7 +63,7 @@ public class HapticPatternTests
     [Fact]
     public void TheCatalogueCoversEveryNumberOnce()
     {
-        Assert.Equal(Enumerable.Range(0, 19), HapticPattern.All.Select(p => p.Id));
+        Assert.Equal(Enumerable.Range(0, 19).Append(27), HapticPattern.All.Select(p => p.Id));
         Assert.Equal(HapticPattern.All.Count, HapticPattern.All.Select(p => p.LogiName).Distinct().Count());
         Assert.Equal(HapticPattern.All.Count, HapticPattern.All.Select(p => p.Title).Distinct().Count());
     }

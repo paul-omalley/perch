@@ -98,9 +98,9 @@ public class DiscoveryTests
     public async Task AnotherMouseGetsAKindFromItsName()
     {
         var sim = SimMouse.Mx3S();
-        sim.Name = "MX Master 4"; sim.DeviceType = 3;
+        sim.Name = "MX Anywhere 3S"; sim.DeviceType = 3;
         var dev = await sim.Found();
-        Assert.Equal("logi-mx-master-4", dev.S.Kind);
+        Assert.Equal("logi-mx-anywhere-3s", dev.S.Kind);
     }
 
     [Fact]
@@ -748,12 +748,36 @@ public class HapticPlayTests
     }
 
     [Fact]
-    public async Task AllNineteenPatternsPlay()
+    public async Task AllKnownPatternsPlay()
     {
         var sim = SimMouse.Spotlight2();
         var dev = await sim.Found();
         foreach (var p in HapticPattern.All) Assert.True(await Haptics.Play(dev, p.Id));
-        Assert.Equal(Enumerable.Range(0, 19), sim.Played);
+        Assert.Equal(Enumerable.Range(0, 19).Append(27), sim.Played);
+    }
+
+    [Fact]
+    public async Task MxMaster4DiscoveryStatusAndSettingsPreserveFlags()
+    {
+        var sim = SimMouse.MxMaster4();
+        var dev = await sim.Found();
+        Assert.Equal(DeviceKinds.MxMaster4, dev.S.Kind);
+        Assert.Equal(0xB042, dev.S.ModelId);
+        await StatusReader.Read(dev);
+        Assert.True(dev.S.Status.HasSmartShiftEnhanced);
+        Assert.Equal(75, dev.S.Status.SmartShiftTorque);
+        Assert.True(dev.S.Status.HapticPowerSave);
+        Assert.Equal("Channel 1 of 3 (Bolt)", dev.S.Status.EasySwitch?.Summary);
+        Assert.Equal("PC", dev.S.Status.EasySwitch?.Hosts[0].Name);
+
+        var settings = new DeviceSettingsDto { HapticLevel = 45, ScrollForce = 80, PanelPress = "hard" };
+        await SettingsApplier.Apply(dev, settings, SettingGroups.Haptics | SettingGroups.Wheel | SettingGroups.PanelPress, onArrival: false);
+        Assert.Equal(0x03, sim.HapticEnabled);
+        Assert.Equal(45, sim.HapticLevel);
+        Assert.Equal(80, sim.SmartTorque);
+        Assert.Equal(120, sim.PanelForce);
+        Assert.True(await Haptics.Play(dev, 27));
+        Assert.False(Diverts.Wanted(dev.S, _ => true).Controls.ContainsKey(0xD7));
     }
 }
 

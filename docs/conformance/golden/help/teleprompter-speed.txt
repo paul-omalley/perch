@@ -6,8 +6,6 @@ Usage:
 Sets the pace in words a minute. A value outside 60 to 300 is held to the
 nearest end.
 
-[Mac only]
-
 Options:
       --wpm <n>  Words a minute, 60 to 300
 

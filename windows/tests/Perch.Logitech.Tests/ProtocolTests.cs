@@ -221,7 +221,9 @@ public class ModelTests
     {
         Assert.Equal("logi-mx-master-4", Models.CustomKind("MX Master 4"));
         Assert.Equal("logi-g502-x-plus", Models.CustomKind("G502 X  PLUS!"));
-        Assert.Equal("logi-mx-master-4", Models.KindFor("MX Master 4", 3));
+        Assert.Equal(DeviceKinds.MxMaster4, Models.KindFor("MX Master 4", 3));
+        Assert.Equal(DeviceKinds.MxMaster4, Models.KindFor("Unknown", 3, 0xB042));
+        Assert.Equal("logi-g502-x-plus", Models.KindFor("G502 X PLUS", 3));
         Assert.Null(Models.KindFor("MX Keys", 0));           // a keyboard is never touched
         Assert.Null(Models.KindFor("", 3));
     }
@@ -392,8 +394,40 @@ public class SmallThingsTests
     }
 
     [Fact]
-    public void ADeviceWeHaveNoLayoutForListsNoControlsUntilItIsConnected() =>
-        Assert.Empty(LogitechControls.For("logi-mx-master-4"));
+    public void ADeviceWeHaveNoLayoutForListsNoControlsUntilItIsConnected()
+    {
+        Assert.Empty(LogitechControls.For("logi-g502-x-plus"));
+        Assert.Equal(8, LogitechControls.For(DeviceKinds.MxMaster4).Count);
+    }
+
+    [Fact]
+    public void MxMaster4PolicyAndRepliesAreStrict()
+    {
+        Assert.False(HidppPolicy.MayLookUp(0x00D1));
+        Assert.False(HidppPolicy.MayLookUp(0x1802));
+        Assert.True(HidppPolicy.MayCall(new HidppCall(0x19B0, 2)));
+        Assert.False(HidppPolicy.MayCall(new HidppCall(0x19B0, 5)));
+        Assert.False(HidppPolicy.MayCall(new HidppCall(0x1814, 1)));
+        Assert.DoesNotContain(HidppPolicy.NextSoftwareId(0x09), HidppPolicy.ReservedSoftwareIds);
+        Assert.Equal(0x0C, HidppPolicy.NextSoftwareId(0x09));
+        Assert.Equal(0x0F, HidppPolicy.NextSoftwareId(0x0D));
+
+        var cfg = HidppHapticConfig.Parse(new byte[] { 0x03, 45 })!.Value;
+        Assert.True(cfg.Enabled);
+        Assert.True(cfg.PowerSave);
+        Assert.Equal(45, cfg.Level);
+        Assert.Equal(new byte[] { 0x03, 45 }, HidppHapticConfig.WriteParams(true, true, 45));
+
+        var tw = HidppThumbWheelStatus.Parse(new byte[] { 1, 0x06 })!.Value;
+        Assert.True(tw.Diverted);
+        Assert.False(tw.Inverted);
+        Assert.True(tw.Touch);
+        Assert.True(tw.Proximity);
+
+        Assert.NotNull(HapticPattern.Named(27));
+        Assert.Equal(new byte[] { 0x00, 0xD7, 0x03, 0x00, 0xD7 }, Diverts.ReportingParameters(0xD7, true, false).Select(x => (byte)x).ToArray());
+        Assert.False(Diverts.MayTakeOver(new Perch.Logitech.Core.ControlInfo(0xD7, 0xA0, 0)));
+    }
 
     [Fact]
     public void ThumbStepsAreNotRealControlIds()

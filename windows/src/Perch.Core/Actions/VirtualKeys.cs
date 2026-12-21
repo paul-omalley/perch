@@ -4,6 +4,7 @@ namespace Perch.Core.Actions;
 public static class VirtualKeys
 {
     public const ushort LControl = 0xA2, LShift = 0xA0, LMenu = 0xA4, LWin = 0x5B;
+    public const ushort CapsLock = 0x14, Escape = 0x1B;
     public const ushort MediaNext = 0xB0, MediaPrev = 0xB1, MediaStop = 0xB2, MediaPlayPause = 0xB3;
     public const ushort VolumeMute = 0xAD, VolumeDown = 0xAE, VolumeUp = 0xAF;
 

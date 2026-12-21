@@ -72,7 +72,18 @@ public static class ActionPlanner
                 };
 
             case ActionKinds.Launch:
-                return string.IsNullOrWhiteSpace(a.Target) ? new UnavailablePlan("Nothing to open") : new LaunchPlan(a.Target!);
+            {
+                if (a.Preset != null && a.Preset != ActionCatalog.Launch && WindowsTable.Map.ContainsKey(a.Preset))
+                    return PlanTable(a.Preset);
+                if (string.IsNullOrWhiteSpace(a.Target)) return new UnavailablePlan("Nothing to open");
+                var t = a.Target!.Trim();
+                if (t == "/System/Library/CoreServices/Finder.app") return PlanTable("openFinder");
+                if (t == "~/Downloads") return PlanTable("openDownloads");
+                if (t == "~") return PlanTable("openHome");
+                if (t.StartsWith("~/", StringComparison.Ordinal) || t.StartsWith("~\\", StringComparison.Ordinal))
+                    t = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), t[2..]);
+                return new LaunchPlan(t);
+            }
 
             case ActionKinds.Shell:
                 return string.IsNullOrWhiteSpace(a.Target) ? new UnavailablePlan("No command") : new ShellPlan(a.Target!);
@@ -92,6 +103,7 @@ public static class ActionPlanner
             case ActionKinds.PointerSpeed: return new UnavailablePlan("Slow pointer is not on Windows yet");
             case ActionKinds.ScrollMode: return new UnavailablePlan("Scroll mode is not on Windows yet");
             case ActionKinds.Gesture: return new UnavailablePlan("Gestures are not on Windows yet");
+            case ActionKinds.Ring: return new UnavailablePlan("Actions Ring is not on Windows yet");
             case ActionKinds.Haptic: return new UnavailablePlan("Haptics need Logitech support, which is not on Windows yet");
             default: return new UnavailablePlan($"Unknown action kind '{a.Kind}'");
         }
