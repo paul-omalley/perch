@@ -69,9 +69,10 @@ public struct AutomationState: Codable, Equatable, Sendable {
     public var platform: String
     public var paused: Bool
     public var features: Features
+    public var scene: SceneStatus?
     public var settings: [String: JSONValue]
-    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, settings: [String: JSONValue]) {
-        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.settings = settings
+    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, scene: SceneStatus? = nil, settings: [String: JSONValue]) {
+        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.scene = scene; self.settings = settings
     }
 }
 
@@ -103,7 +104,7 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "draw.show", title: "Draw on the screen", safety: .safe, summary: "Freeze the display under the pointer and draw on it (or leave, if it is showing)"))
         list.append(AutomationCommandInfo(id: "break.start", title: "Start a break timer", safety: .safe, args: ["minutes"], summary: "Show a full-screen countdown on the pointer's display (minutes is 1 to 180; the setting is used without it)"))
         list.append(AutomationCommandInfo(id: "break.stop", title: "End the break timer", safety: .safe, summary: "End the break timer"))
-        // The teleprompter (Mac; docs/teleprompter.md). Loading reads a file or takes text, so it is guarded; the rest only move what is open.
+        // The teleprompter (docs/teleprompter.md). Loading reads a file or takes text, so it is guarded; the rest only move what is open.
         list.append(AutomationCommandInfo(id: "teleprompter.show", title: "Show the teleprompter", safety: .safe, summary: "Show the teleprompter on the pointer's display, with the last script"))
         list.append(AutomationCommandInfo(id: "teleprompter.hide", title: "Hide the teleprompter", safety: .safe, summary: "Hide the teleprompter (it stops moving and keeps its place)"))
         list.append(AutomationCommandInfo(id: "teleprompter.toggle", title: "Show or hide the teleprompter", safety: .safe, summary: "Show the teleprompter, or hide it if it is showing"))
@@ -114,6 +115,9 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "teleprompter.jump", title: "Move the teleprompter's script", safety: .safe, args: ["sentences", "sections"], summary: "Move by whole sentences or sections (one of them; negative goes back)"))
         list.append(AutomationCommandInfo(id: "teleprompter.open", title: "Open a teleprompter script", safety: .safe, args: ["name", "id"], summary: "Open a script from the teleprompter's library by its name or id"))
         list.append(AutomationCommandInfo(id: "teleprompter.load", title: "Load a teleprompter script", safety: .guarded, args: ["file", "text", "title"], summary: "Read a file (its full path) or take text as a new teleprompter script and show it"))
+        list.append(AutomationCommandInfo(id: "scene.on", title: "Activate a scene", safety: .guarded, args: ["id", "name"], summary: "Activate a scene and snapshot the current settings so they can be restored"))
+        list.append(AutomationCommandInfo(id: "scene.off", title: "Exit the active scene", safety: .safe, summary: "Exit the active scene and restore the settings it changed"))
+        list.append(AutomationCommandInfo(id: "scene.toggle", title: "Toggle a scene", safety: .guarded, args: ["id", "name"], summary: "Activate a scene, or exit it and restore settings if it is already active"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
@@ -210,6 +214,8 @@ public enum Automation {
             }
         case "workspace.run":
             if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "workspace.run needs an id or a name." }
+        case "scene.on", "scene.toggle":
+            if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "\(info.id) needs an id or a name." }
         case let id where id.hasPrefix("teleprompter."):
             return TeleprompterAutomation.problem(with: invocation)
         default: break
@@ -281,6 +287,9 @@ public enum Automation {
         case "workspace" where positional.count >= 3 && positional[1].lowercased() == "run":
             args["name"] = .string(positional[2...].joined(separator: " "))
             return AutomationInvocation(command: "workspace.run", args: args)
+        case "scene" where positional.count >= 3 && (positional[1].lowercased() == "on" || positional[1].lowercased() == "toggle"):
+            args["name"] = .string(positional[2...].joined(separator: " "))
+            return AutomationInvocation(command: "scene.\(positional[1].lowercased())", args: args)
         case "state", "commands", "ping":
             return nil
         default:

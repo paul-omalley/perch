@@ -164,7 +164,7 @@ struct HomeLanding: View {
     }
 
     private func quickActions(_ state: AutomationState?) -> some View {
-        let tiles = HomeCatalog.tiles(store.config.home, workspaces: store.config.workspaces).map { action in
+        let tiles = HomeCatalog.tiles(store.config.home, workspaces: store.config.workspaces, scenes: store.config.scenes).map { action in
             let s = HomeCatalog.state(of: action, in: state, formatTime: Self.timeText)
             return QuickTileModel(action: action, on: s.on, line: s.line, working: working.contains(action.id))
         }

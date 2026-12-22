@@ -103,6 +103,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             AutoHideCursor = new AutomationFeature(PointerFeature.AutoHideCursorOn),
             Spotlight = new AutomationFeature(PointerFeature.SpotlightOn),
             AlwaysOnTop = new AutomationFeature(PointerFeature.AlwaysOnTopOn, PointerFeature.AlwaysOnTopDetail),
+            Scene = PointerFeature.ActiveScene,
             Settings = settings,
         };
     }
@@ -134,6 +135,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
                 PointerFeature.ShowMouseJump();
                 return AutomationResult.Done("Mouse Jump shown");
             case "always-on-top": return AlwaysOnTop(verb);
+            case "scene": return RunScene(verb, inv);
             case "workspace": return RunWorkspace(inv);
             case "zoom" when verb == "show": return Outcome(PointerFeature.ShowZoom());
             case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());
@@ -243,6 +245,27 @@ internal sealed class WindowsAutomationHost : IAutomationHost
         var which = inv.String("id") is { Length: > 0 } id ? id : inv.String("name") ?? "";
         var error = PointerFeature.RunWorkspace(which);
         return error == null ? AutomationResult.Done($"Running the workspace {which.Trim()}") : AutomationResult.Bad(error);
+    }
+
+    private static AutomationResult RunScene(string verb, AutomationInvocation inv)
+    {
+        if (verb == "off")
+        {
+            var (_, message) = PointerFeature.DeactivateScene();
+            return AutomationResult.Done(message);
+        }
+        var which = inv.String("id") is { Length: > 0 } id ? id : inv.String("name") ?? "";
+        if (verb == "on")
+        {
+            var (ok, message, code) = PointerFeature.ActivateScene(which);
+            return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message, code);
+        }
+        if (verb == "toggle")
+        {
+            var (ok, message, code) = PointerFeature.ToggleScene(which);
+            return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message, code);
+        }
+        return AutomationResult.Bad($"Scenes have no \"{verb}\".");
     }
 
     private AutomationResult KeepAwake(string verb, AutomationInvocation inv)

@@ -144,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ZoomToolsService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
         TeleprompterService.shared.flash = { [weak self] text in DispatchQueue.main.async { self?.flash(text, seconds: 4) } }
         TeleprompterService.shared.onSettingsChange = { [weak self] settings in self?.config.teleprompter = settings }
+        MainActor.assumeIsolated {
+            SceneService.shared.attach(store: store, isPaused: { [weak self] in !(self?.engine.enabled ?? true) }, flash: { [weak self] text in self?.flash(text) })
+        }
 
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
         let executor = AutomationExecutor(store: store, engine: engine, flash: { [weak self] text in self?.flash(text) })
@@ -633,6 +636,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HyperKeyController.shared.shutdown()      // let go of Command, Option, Control and Shift if Hyper is held, and give Caps Lock back
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
+        SceneService.shared.shutdown()
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
@@ -1140,6 +1144,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.enabled = engine.enabled
         s.hasMacros = !config.macroList.isEmpty
         s.macrosRunning = !MacroPlayer.shared.running.isEmpty
+        s.scenes = config.scenes.map { .init(id: $0.id, name: $0.name) }
+        let sceneStatus = SceneService.shared.status
+        s.activeSceneID = sceneStatus.active ? sceneStatus.id : nil
+        s.activeSceneName = sceneStatus.active ? sceneStatus.name : nil
         s.workspaces = config.workspaces.map { .init(id: $0.id, name: $0.name) }
         s.workspaceRunning = WorkspaceService.shared.isRunning
         let pinned = AlwaysOnTopService.shared
@@ -1188,6 +1196,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .quitMouseAssistant: quitMouseAssistant()
         case .toggleEnabled: engine.enabled.toggle()
         case .stopAllMacros: stopAllMacros()
+        case .toggleScene(let id):
+            if case .failure(let err) = SceneService.shared.toggle(id) { flash(err.message) }
+        case .exitScene: SceneService.shared.deactivate(manual: true)
+        case .openScenes: openScenesPage()
         case .runWorkspace(let id): if let w = config.workspaces.first(where: { $0.id == id }) { WorkspaceService.shared.run(w) }
         case .openWorkspaces: openWorkspacesPage()
         case .togglePin: AlwaysOnTopService.shared.toggleFront()
@@ -1275,6 +1287,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ZoomToolsService.shared.apply(cfg.zoomTools)
         TeleprompterService.shared.apply(cfg.teleprompter)
         AudioRuntime.controller?.apply(settings: cfg.audio)
+        SceneService.shared.refreshConfig()
+    }
+
+    /// Opens Settings on the Scenes page.
+    private func openScenesPage() {
+        openSettings()
+        settingsWindow.openPresenting(.scenes)
     }
 
     /// Opens Settings on the Workspaces page.

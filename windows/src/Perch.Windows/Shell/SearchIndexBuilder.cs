@@ -20,6 +20,7 @@ internal static class SearchIndexBuilder
         foreach (var e in SearchCatalog.All)
             if (Exists(e.Destination, pageKnown)) entries.Add(e);
         entries.AddRange(SearchCatalog.CommandEntries());
+        entries.AddRange(SearchCatalog.SceneEntries(SceneStore.Read(engine.Config)));
         entries.AddRange(SearchCatalog.WorkspaceEntries(WorkspaceStore.Read(engine.Config)));
         entries.AddRange(DeviceEntries(features, devicePages));
         return entries;

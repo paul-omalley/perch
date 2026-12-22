@@ -109,20 +109,27 @@ public sealed class AutomationState
     public AutomationFeature Spotlight { get; init; } = new(false);
     /// <summary>On when any window is pinned; the detail says how many ("2 windows").</summary>
     public AutomationFeature AlwaysOnTop { get; init; } = new(false);
+    /// <summary>The active scene, when reported by the host.</summary>
+    public SceneStatus? Scene { get; init; }
     public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
 
-    public JsonObject ToJson() => new()
+    public JsonObject ToJson()
     {
-        ["app"] = App, ["version"] = Version, ["platform"] = Platform, ["paused"] = Paused,
-        ["features"] = new JsonObject
+        var o = new JsonObject
         {
-            ["keepAwake"] = KeepAwake.ToJson(), ["focusDim"] = FocusDim.ToJson(), ["hideDesktop"] = HideDesktop.ToJson(),
-            ["mirror"] = Mirror.ToJson(), ["keystrokes"] = Keystrokes.ToJson(), ["cursorRing"] = CursorRing.ToJson(),
-            ["cursorWrap"] = CursorWrap.ToJson(), ["autoHideCursor"] = AutoHideCursor.ToJson(), ["spotlight"] = Spotlight.ToJson(),
-            ["alwaysOnTop"] = AlwaysOnTop.ToJson(),
-        },
-        ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
-    };
+            ["app"] = App, ["version"] = Version, ["platform"] = Platform, ["paused"] = Paused,
+            ["features"] = new JsonObject
+            {
+                ["keepAwake"] = KeepAwake.ToJson(), ["focusDim"] = FocusDim.ToJson(), ["hideDesktop"] = HideDesktop.ToJson(),
+                ["mirror"] = Mirror.ToJson(), ["keystrokes"] = Keystrokes.ToJson(), ["cursorRing"] = CursorRing.ToJson(),
+                ["cursorWrap"] = CursorWrap.ToJson(), ["autoHideCursor"] = AutoHideCursor.ToJson(), ["spotlight"] = Spotlight.ToJson(),
+                ["alwaysOnTop"] = AlwaysOnTop.ToJson(),
+            },
+            ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
+        };
+        if (Scene != null) o["scene"] = Scene.ToJson();
+        return o;
+    }
 
     public static AutomationState FromJson(JsonNode n) => new()
     {
@@ -133,6 +140,7 @@ public sealed class AutomationState
         Keystrokes = AutomationFeature.FromJson(n["features"]?["keystrokes"]), CursorRing = AutomationFeature.FromJson(n["features"]?["cursorRing"]),
         CursorWrap = AutomationFeature.FromJson(n["features"]?["cursorWrap"]), AutoHideCursor = AutomationFeature.FromJson(n["features"]?["autoHideCursor"]),
         Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]), AlwaysOnTop = AutomationFeature.FromJson(n["features"]?["alwaysOnTop"]),
+        Scene = SceneStatus.FromJson(n["scene"]),
         Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
     };
 }
@@ -189,6 +197,9 @@ public static class Automation
         list.Add(new("teleprompter.jump", "Move the script by sentences or sections", AutomationSafety.Safe, new[] { "sentences", "sections" }, "Moves the open script by whole sentences or by sections (headings). Give one of them; a negative number goes back."));
         list.Add(new("teleprompter.open", "Open a script from the library", AutomationSafety.Safe, new[] { "name", "id" }, "Opens a script from the teleprompter's library and shows it."));
         list.Add(new("teleprompter.load", "Load a file or some text as a new script", AutomationSafety.Guarded, new[] { "file", "text", "title" }, "Reads a file (full path) or takes text, adds it to the library and shows it."));
+        list.Add(new("scene.on", "Activate a scene", AutomationSafety.Guarded, new[] { "id", "name" }, "Activate a scene and snapshot the current settings so they can be restored"));
+        list.Add(new("scene.off", "Exit the active scene", AutomationSafety.Safe, Array.Empty<string>(), "Exit the active scene and restore the settings it changed"));
+        list.Add(new("scene.toggle", "Toggle a scene", AutomationSafety.Guarded, new[] { "id", "name" }, "Activate a scene, or exit it and restore settings if it is already active"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
@@ -334,6 +345,10 @@ public static class Automation
             case "workspace.run":
                 if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return "workspace.run needs an id or a name.";
                 break;
+            case "scene.on":
+            case "scene.toggle":
+                if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return $"{info.Id} needs an id or a name.";
+                break;
             case var cmd when cmd.StartsWith("teleprompter.", StringComparison.Ordinal):
                 return Teleprompter.TeleprompterAutomation.Problem(invocation);
         }
@@ -400,6 +415,9 @@ public static class Automation
             case "workspace" when positional.Count >= 3 && positional[1].Equals("run", StringComparison.OrdinalIgnoreCase):
                 args["name"] = JsonValue.Create(string.Join(" ", positional.Skip(2)));
                 return new AutomationInvocation("workspace.run", args);
+            case "scene" when positional.Count >= 3 && (positional[1].Equals("on", StringComparison.OrdinalIgnoreCase) || positional[1].Equals("toggle", StringComparison.OrdinalIgnoreCase)):
+                args["name"] = JsonValue.Create(string.Join(" ", positional.Skip(2)));
+                return new AutomationInvocation($"scene.{positional[1].ToLowerInvariant()}", args);
             case "state":
             case "commands":
             case "ping":

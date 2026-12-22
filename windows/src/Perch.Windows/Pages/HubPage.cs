@@ -86,6 +86,7 @@ internal sealed class HubPage : PerchPage
                     new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes")));
                 content.AddRange(Group(ctx, "Windows",
                     new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),
+                    new TileSpec("Scenes", "Reversible bundles of presenting tools, audio and a workspace", SymbolRegular.Sparkle24, "pointer.shared.scenes"),
                     new TileSpec("Workspaces", "Open a set of apps and put their windows in place with one click", SymbolRegular.AppsListDetail24, "pointer.shared.workspaces")));
                 break;
             case Shared:

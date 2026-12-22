@@ -97,6 +97,7 @@ internal sealed class PointerRuntime
     private readonly Audio.AudioService audio;
     private readonly HyperKey.HyperKeyController hyperKey;
     private readonly Teleprompter.TeleprompterService teleprompter;
+    private readonly SceneService scenes;
     private GestureFeedbackOverlay? feedback;
     private readonly ActionsRingHold ringHold = new();
     private readonly ActionsRingOverlay ringOverlay = new();
@@ -111,6 +112,8 @@ internal sealed class PointerRuntime
     internal Audio.AudioService Audio => audio;
     internal HyperKey.HyperKeyController HyperKey => hyperKey;
     internal Teleprompter.TeleprompterService Teleprompter => teleprompter;
+    internal IPerchHost Host => host;
+    internal SceneService Scenes => scenes;
 
     public PointerRuntime(IPerchHost host)
     {
@@ -120,6 +123,7 @@ internal sealed class PointerRuntime
         audio = new Audio.AudioService(host);
         hyperKey = new HyperKey.HyperKeyController(host, ui);
         teleprompter = new Teleprompter.TeleprompterService(host, ui);
+        scenes = new SceneService(host, ui, this);
         wheel.Momentum = momentum;
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
             () => Post(() => { effects!.PointerMovedWhileFrozen(Now); AfterEffects(); }),
@@ -233,6 +237,7 @@ internal sealed class PointerRuntime
         pins.Dispose();                // every pinned window is let go before Perch exits
         zoomTools.Dispose();           // a zoom or a break on screen is closed and the three hot keys are given back
         keystrokes.Dispose();
+        scenes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();
@@ -276,6 +281,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Hyper key settings", e); }
         try { teleprompter.Apply(PointerConfig.Teleprompter(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Teleprompter settings", e); }
+        try { scenes.RefreshConfig(); }
+        catch (Exception e) { Log.Error("Could not read the Scenes settings", e); }
         try { tools.Apply(PointerConfig.PointerTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
         try { pins.Apply(PointerConfig.WindowTools(host.Config)); }

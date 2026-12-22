@@ -15,7 +15,7 @@ namespace Perch.Pointer.Core;
 /// <summary>The parts of the config an undoable edit touched, as they were before it.</summary>
 public sealed class ConfigUndo
 {
-    public enum Slice { Workspaces, Macros, Profiles, DeviceSettings, DeviceOverrides, KeepAwakeSchedules, Home }
+    public enum Slice { Workspaces, Scenes, Macros, Profiles, DeviceSettings, DeviceOverrides, KeepAwakeSchedules, Home }
 
     private sealed record Part(bool Present, JsonNode? Value);
 
@@ -23,7 +23,7 @@ public sealed class ConfigUndo
 
     private static readonly Dictionary<Slice, string> SectionNames = new()
     {
-        [Slice.Workspaces] = WorkspaceStore.Section, [Slice.Macros] = "macros", [Slice.DeviceSettings] = PointerConfig.DeviceSettingsSection,
+        [Slice.Workspaces] = WorkspaceStore.Section, [Slice.Scenes] = PointerConfig.ScenesSection, [Slice.Macros] = "macros", [Slice.DeviceSettings] = PointerConfig.DeviceSettingsSection,
         [Slice.DeviceOverrides] = PointerConfig.DeviceOverridesSection, [Slice.Home] = PointerConfig.HomeSection,
     };
 
@@ -146,6 +146,19 @@ public static class ConfigEdits
         if (!all.Any(w => string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase))) return null;
         var undo = ConfigUndo.Capture(new[] { ConfigUndo.Slice.Workspaces }, config);
         WriteWorkspaces(config, all.Where(w => !string.Equals(w.Id, id, StringComparison.OrdinalIgnoreCase)).Select(w => w.Node));
+        return undo;
+    }
+
+    /// <summary>Delete a scene. Its Home tile simply stops showing.</summary>
+    public static ConfigUndo? DeleteScene(string id, AppConfig config)
+    {
+        if (config.Extra == null || !config.Extra.TryGetValue(SceneStore.Section, out var section) || section.ValueKind != JsonValueKind.Array) return null;
+        var nodes = JsonNode.Parse(section.GetRawText()) as JsonArray;
+        if (nodes == null) return null;
+        bool Matches(JsonNode? n) => string.Equals(IdOf(n), id, StringComparison.OrdinalIgnoreCase);
+        if (!nodes.Any(Matches)) return null;
+        var undo = ConfigUndo.Capture(new[] { ConfigUndo.Slice.Scenes }, config);
+        config.Extra[SceneStore.Section] = ConfigUndo.ToElement(new JsonArray(nodes.Where(n => !Matches(n)).Select(n => n!.DeepClone()).ToArray()));
         return undo;
     }
 

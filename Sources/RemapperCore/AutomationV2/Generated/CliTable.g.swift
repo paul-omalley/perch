@@ -2178,6 +2178,144 @@ public enum CliTableData {
  },
  {
   "area": "core",
+  "description": "Scenes group presenting tools, audio devices and an optional workspace into one reversible switch. Turning a scene off restores every setting it changed (apps launched by a workspace are never closed). Verbs: on, off, toggle.",
+  "path": [
+   "scene"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Scenes: reversible bundles of presenting tools",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Activates a saved scene by its name or id, snapshotting the current state so exiting restores it.",
+  "examples": [
+   {
+    "command": "perch scene on --name \"Live Demo\"",
+    "description": "Activate the Live Demo scene"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "The scene's name",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "The scene's id",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "scene",
+   "on"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "id": "id",
+    "name": "name"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "scene.on"
+   }
+  },
+  "summary": "Activate a scene",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "description": "Exits the active scene and restores every setting it changed. Apps opened by a workspace are left running.",
+  "examples": [
+   {
+    "command": "perch scene off",
+    "description": "Exit the active scene and restore settings"
+   }
+  ],
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "scene",
+   "off"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "scene.off"
+   }
+  },
+  "summary": "Exit the active scene",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Activates a saved scene, or exits it and restores settings if it is already active.",
+  "examples": [
+   {
+    "command": "perch scene toggle --name \"Live Demo\"",
+    "description": "Toggle the Live Demo scene"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "The scene's name",
+    "name": "name",
+    "type": "string"
+   },
+   {
+    "description": "The scene's id",
+    "name": "id",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "scene",
+   "toggle"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "id": "id",
+    "name": "name"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "scene.toggle"
+   }
+  },
+  "summary": "Toggle a scene",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
   "path": [
    "perch"
   ],

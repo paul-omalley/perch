@@ -35,6 +35,7 @@ struct HomeView: View {
                 }
                 HubGroup("Windows") {
                     HubTile("Always On Top", "Float a live copy of a window above the rest", "pin") { nav.openPresenting(.alwaysOnTop) }
+                    HubTile("Scenes", "Switch a bundle of presenting tools and audio devices, then restore everything", "sparkles") { nav.openPresenting(.scenes) }
                     HubTile("Workspaces", "Open a set of apps and put their windows in place", "rectangle.3.group") { nav.openPresenting(.workspaces) }
                 }
             }

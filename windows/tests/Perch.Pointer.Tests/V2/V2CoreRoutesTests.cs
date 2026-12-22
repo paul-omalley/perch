@@ -69,7 +69,7 @@ public class CoreRouteTests
         Assert.Equal("number", minutes["type"]!.GetValue<string>());
         Assert.Equal(1, minutes["min"]!.GetValue<double>()); Assert.Equal(10080, minutes["max"]!.GetValue<double>());
         var guarded = items.Where(i => i!["tier"]!.GetValue<string>() == "guarded").Select(i => i!["id"]!.GetValue<string>()).OrderBy(x => x).ToList();
-        Assert.Equal(new[] { "action.run", "macro.run", "teleprompter.load", "workspace.run" }, guarded);
+        Assert.Equal(new[] { "action.run", "macro.run", "scene.on", "scene.toggle", "teleprompter.load", "workspace.run" }, guarded);
         var key = items.Single(i => i!["id"]!.GetValue<string>() == "setting.set")!["args"]!.AsArray().Single(a => a!["name"]!.GetValue<string>() == "key");
         Assert.True(key!["required"]!.GetValue<bool>()); Assert.Equal(10, key["enum"]!.AsArray().Count);
     }
@@ -309,7 +309,7 @@ public class V1CompatibilityTests
     [Fact]
     public async Task EveryOneOfTheFiftyCommandIdsStillRunsThroughV1()
     {
-        Assert.Equal(60, Automation.Commands.Count);
+        Assert.Equal(63, Automation.Commands.Count);
         foreach (var info in Automation.Commands)
         {
             var args = new JsonObject();
@@ -319,6 +319,7 @@ public class V1CompatibilityTests
                 case "setting.set": args["key"] = "scroll.smooth"; args["value"] = true; break;
                 case "action.run": case "macro.run": args["id"] = "x"; break;
                 case "workspace.run": args["name"] = "x"; break;
+                case "scene.on": case "scene.toggle": args["name"] = "x"; break;
                 case "teleprompter.speed": args["wpm"] = 150; break;
                 case "teleprompter.jump": args["sentences"] = 1; break;
                 case "teleprompter.open": args["name"] = "x"; break;

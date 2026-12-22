@@ -296,6 +296,18 @@ public sealed class PointerFeature : IPerchFeature
         if (tp != null) _ = tp.LoadTextAsync(text, title);
     }
 
+    // ---- Scenes
+
+    public static SceneStatus ActiveScene => Current?.Scenes.Status ?? new SceneStatus(false);
+    public static IReadOnlyList<(string Id, string Name, string Icon)> SceneList() =>
+        Current != null ? SceneStore.Read(Current.Host.Config).Select(s => (s.Id, s.Name, s.SafeIcon)).ToList() : Array.Empty<(string, string, string)>();
+    public static (bool Ok, string Message, string? Code) ActivateScene(string idOrName) =>
+        Current?.Scenes.Activate(idOrName, by: "manual") ?? (false, "Perch is not ready yet.", null);
+    public static (bool Ok, string Message) DeactivateScene() =>
+        Current?.Scenes.Deactivate(manual: true) ?? (true, "No scene is active");
+    public static (bool Ok, string Message, string? Code) ToggleScene(string idOrName) =>
+        Current?.Scenes.Toggle(idOrName) ?? (false, "Perch is not ready yet.", null);
+
     /// <summary>The settings every mouse starts from, as pages of their own: effects (with the cursor ring), pointer speed, and the wheel.</summary>
     public IEnumerable<PerchPage> GlobalPages()
     {
@@ -311,6 +323,7 @@ public sealed class PointerFeature : IPerchFeature
         yield return new KeyboardPage();
         yield return new PointerToolsPage();
         yield return new AlwaysOnTopPage();
+        yield return new ScenesPage();
         yield return new WorkspacesPage();
         yield return new ZoomDrawPage();
     }

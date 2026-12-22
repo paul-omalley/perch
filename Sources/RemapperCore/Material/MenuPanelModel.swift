@@ -42,6 +42,9 @@ public struct MenuPanelState: Equatable, Sendable {
     public var enabled = true
     public var hasMacros = false
     public var macrosRunning = false
+    public var scenes: [Named] = []
+    public var activeSceneID: String?
+    public var activeSceneName: String?
     public var workspaces: [Named] = []
     public var workspaceRunning = false
     public var pinOn = false
@@ -102,7 +105,7 @@ public struct MenuPanelState: Equatable, Sendable {
 
 public enum MenuPanelAction: Equatable, Sendable {
     case setUpNewMouse, quitMouseAssistant
-    case toggleEnabled, stopAllMacros, runWorkspace(String), openWorkspaces, togglePin, unpinAll
+    case toggleEnabled, stopAllMacros, toggleScene(String), exitScene, openScenes, runWorkspace(String), openWorkspaces, togglePin, unpinAll
     case toggleZoom, toggleDraw, toggleBreak, startBreak(minutes: Int)
     case toggleTeleprompter, toggleTeleprompterPlay
     case toggleRing, toggleKeystrokes
@@ -117,7 +120,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     /// state; anything that opens a window, asks a question, starts a tool on the screen or acts on another app's window closes it first, as the menu did.
     public var closesPanel: Bool {
         switch self {
-        case .toggleEnabled, .toggleRing, .toggleKeystrokes, .toggleHideDesktop, .toggleFocusDim, .toggleMirror, .toggleKeepAwakeDisplaySleep,
+        case .toggleEnabled, .toggleScene, .exitScene, .toggleRing, .toggleKeystrokes, .toggleHideDesktop, .toggleFocusDim, .toggleMirror, .toggleKeepAwakeDisplaySleep,
              .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros, .toggleTeleprompter, .toggleTeleprompterPlay:
             return false
         default:
@@ -277,6 +280,7 @@ extension MenuPanelModel {
         if s.hasMacros {
             controls.append(MenuPanelRow(id: "macros.stopAll", title: "Stop all macros", systemImage: "stop.circle", kind: .action, isEnabled: s.macrosRunning, action: .stopAllMacros))
         }
+        controls.append(MenuPanelRow(id: "scenes", title: "Scenes", systemImage: "sparkles", kind: .page(scenesPage(s)), detail: s.activeSceneName))
         controls.append(MenuPanelRow(id: "workspaces", title: "Workspaces", systemImage: "rectangle.3.group", kind: .page(workspacesPage(s))))
         controls.append(MenuPanelRow(id: "pin", title: s.pinOn ? "Always On Top: \(s.pinDetail)" : "Pin the front window on top", systemImage: "pin",
                                      kind: .toggle(s.pinOn), help: PinText.explanation, action: .togglePin))
@@ -322,6 +326,30 @@ extension MenuPanelModel {
             MenuPanelRow(id: "quit", title: "Quit Perch", systemImage: "power", kind: .action, action: .quit),
         ]))
         return MenuPanelModel(sections: out)
+    }
+
+    private static func scenesPage(_ s: MenuPanelState) -> [MenuPanelSection] {
+        if s.scenes.isEmpty {
+            return [MenuPanelSection(id: "scenes.list", rows: [
+                MenuPanelRow(id: "scenes.none", title: "No scenes yet", kind: .info),
+                MenuPanelRow(id: "scenes.create", title: "Create one in Settings…", systemImage: "plus", kind: .action, action: .openScenes),
+            ])]
+        }
+        var sections: [MenuPanelSection] = []
+        if let name = s.activeSceneName {
+            sections.append(MenuPanelSection(id: "scenes.active", rows: [
+                MenuPanelRow(id: "scenes.exit", title: "Exit \(name) & restore", systemImage: "arrow.counterclockwise", kind: .action, action: .exitScene),
+            ]))
+        }
+        let toggles = s.scenes.map { sc in
+            let isOn = s.activeSceneID?.caseInsensitiveCompare(sc.id) == .orderedSame
+            return MenuPanelRow(id: "scenes.toggle.\(sc.id)", title: sc.name, systemImage: "sparkles", kind: .toggle(isOn), action: .toggleScene(sc.id))
+        }
+        sections.append(MenuPanelSection(id: "scenes.list", rows: toggles))
+        sections.append(MenuPanelSection(id: "scenes.more", rows: [
+            MenuPanelRow(id: "scenes.edit", title: "Manage scenes…", systemImage: "pencil", kind: .action, action: .openScenes),
+        ]))
+        return sections
     }
 
     private static func workspacesPage(_ s: MenuPanelState) -> [MenuPanelSection] {

@@ -1,0 +1,109 @@
+{
+  "id": "scene-commands",
+  "kind": "router",
+  "area": "core",
+  "description": "The scene commands: scene.off is safe via links, scene.on and scene.toggle are guarded, and id or name is required.",
+  "host": "default",
+  "steps": [
+    {
+      "name": "scene.off runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "scene.off"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "scene off"
+          }
+        }
+      }
+    },
+    {
+      "name": "scene.on is guarded on a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "scene.on",
+          "args": {
+            "name": "Live Demo"
+          }
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "name": "scene.toggle is guarded on a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "scene.toggle",
+          "args": {
+            "name": "Live Demo"
+          }
+        }
+      },
+      "expect": {
+        "status": 403
+      }
+    },
+    {
+      "name": "scene.on runs with a token",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "scene.on",
+          "args": {
+            "name": "Live Demo"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "scene on"
+          }
+        }
+      }
+    },
+    {
+      "name": "scene.on requires id or name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "scene.on"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "scene.toggle requires id or name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "scene.toggle"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    }
+  ]
+}

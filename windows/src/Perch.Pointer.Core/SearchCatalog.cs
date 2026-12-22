@@ -34,6 +34,7 @@ public static class SearchCatalog
         Page("pointerTools", "Pointer tools", "cursorarrow.rays", SearchDestination.Page("pointerTools"), new[] { Presenting }, "cursor wrap", "auto hide", "find my pointer", "mouse jump"),
         Page("alwaysOnTop", "Always On Top", "pin", SearchDestination.Page("alwaysOnTop"), new[] { Presenting }, "pin a window", "float", "picture in picture"),
         Page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", SearchDestination.Page("zoomDraw"), new[] { Presenting }, "zoomit", "annotate", "magnify", "pen", "break timer"),
+        Page("scenes", "Scenes", "sparkles", SearchDestination.Page("scenes"), new[] { Presenting }, "scene", "go live", "recording", "focus", "preset", "bundle"),
         Page("workspaces", "Workspaces", "rectangle.3.group", SearchDestination.Page("workspaces"), new[] { Presenting }, "windows", "layout", "arrange", "apps", "capture"),
         // Shared settings
         Page("pointer", "Pointer Speed", "cursorarrow.motionlines", SearchDestination.Page("pointer"), new[] { Shared }, "dpi", "cpi", "slow pointer", "sniper", "sensitivity"),
@@ -55,7 +56,7 @@ public static class SearchCatalog
     {
         ["effects"] = "pointer.shared.effects", ["keystrokes"] = "pointer.shared.keystrokes", ["keepAwake"] = "pointer.shared.keepawake",
         ["desktop"] = "pointer.shared.desktop", ["mirror"] = "pointer.shared.mirror", ["audio"] = "pointer.shared.audio", ["teleprompter"] = "pointer.shared.teleprompter", ["pointerTools"] = "pointer.shared.tools",
-        ["alwaysOnTop"] = "pointer.shared.alwaysontop", ["zoomDraw"] = "pointer.shared.zoomdraw", ["workspaces"] = "pointer.shared.workspaces",
+        ["alwaysOnTop"] = "pointer.shared.alwaysontop", ["zoomDraw"] = "pointer.shared.zoomdraw", ["scenes"] = "pointer.shared.scenes", ["workspaces"] = "pointer.shared.workspaces",
         ["pointer"] = "pointer.shared.speed", ["wheel"] = "pointer.shared.wheel", ["macros"] = "macros", ["keyboard"] = "pointer.shared.keyboard", ["keyTester"] = "keyboards.keytester",
         ["typingTest"] = "keyboards.typing", ["automation"] = "automation", ["backup"] = "sync.backup", ["perchSettings"] = "general",
     };
@@ -319,10 +320,21 @@ public static class SearchCatalog
             "draw" => "pencil.tip",
             "break" => "timer",
             "teleprompter" => "text.alignleft",
+            "scene" => "sparkles",
             "perch" => "pause.circle",
             _ => "bolt",
         };
     }
+
+    /// <summary>An entry for each saved scene: one to toggle it, one to open it on the Scenes page.</summary>
+    public static List<SearchEntry> SceneEntries(IEnumerable<PerchScene> scenes) =>
+        scenes.SelectMany(s => new[]
+        {
+            new SearchEntry($"scene.toggle:{s.Id}", $"Toggle {s.Name}", new[] { "scene", "switch", "preset", s.Name }, new[] { Presenting, "Scenes" },
+                            SearchDestination.Command("scene.toggle", new Dictionary<string, string> { ["id"] = s.Id }), null, SearchEntryKind.Command, s.SafeIcon),
+            new SearchEntry($"scene:{s.Id}", s.Name, new[] { "scene", "edit", "preset" }, new[] { Presenting, "Scenes" },
+                            SearchDestination.Page("scenes"), $"scene:{s.Id}", SearchEntryKind.Workspace, s.SafeIcon),
+        }).ToList();
 
     /// <summary>An entry for each saved workspace: one to run it, one to open it on the Workspaces page.</summary>
     public static List<SearchEntry> WorkspaceEntries(IEnumerable<Workspace> workspaces) =>

@@ -34,6 +34,7 @@ Commands:
   draw              Draw: freeze the display and draw on it
   break             Break timer: a full-screen countdown
   teleprompter      Teleprompter: a floating script reader for presenting
+  scene             Scenes: reversible bundles of presenting tools
   perch             Pause and resume Perch itself
   set               Change a setting
   get               Read a setting

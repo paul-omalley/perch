@@ -32,9 +32,9 @@ public struct HomeSettings: Codable, Equatable, Sendable {
         try c.encode(quickActions, forKey: .quickActions)
     }
 
-    /// The ids to show now: the known ones, in order, and a workspace's tile only while that workspace still exists.
-    public func shown(workspaces: [Workspace]) -> [String] {
-        quickActions.filter { HomeCatalog.isShown($0, workspaces: workspaces) }
+    /// The ids to show now: the known ones, in order, and a workspace's or scene's tile only while it still exists.
+    public func shown(workspaces: [Workspace], scenes: [PerchScene] = []) -> [String] {
+        quickActions.filter { HomeCatalog.isShown($0, workspaces: workspaces, scenes: scenes) }
     }
 
     /// Adds or removes one id (a new one goes to the end). Everything else, unknown ids included, stays where it is.
@@ -110,11 +110,20 @@ public enum HomeCatalog {
     public static func isWorkspaceID(_ id: String) -> Bool { id.hasPrefix(workspacePrefix) }
     public static func workspaceID(_ workspace: Workspace) -> String { workspacePrefix + workspace.id }
 
-    /// The action behind an id: one of the fixed ones, or a saved workspace's tile. Nil for an id this build does not know.
-    public static func action(for id: String, workspaces: [Workspace]) -> HomeAction? {
+    public static let scenePrefix = "scene:"
+    public static func isSceneID(_ id: String) -> Bool { id.hasPrefix(scenePrefix) }
+    public static func sceneID(_ scene: PerchScene) -> String { scenePrefix + scene.id }
+
+    /// The action behind an id: one of the fixed ones, a saved workspace's tile, or a saved scene's tile. Nil for an id this build does not know.
+    public static func action(for id: String, workspaces: [Workspace], scenes: [PerchScene] = []) -> HomeAction? {
         if let found = actions.first(where: { $0.id == id }) { return found }
-        guard isWorkspaceID(id), let w = workspaces.first(where: { workspacePrefix + $0.id == id }) else { return nil }
-        return workspaceAction(w)
+        if isWorkspaceID(id), let w = workspaces.first(where: { workspacePrefix + $0.id == id }) {
+            return workspaceAction(w)
+        }
+        if isSceneID(id), let s = scenes.first(where: { (scenePrefix + $0.id).caseInsensitiveCompare(id) == .orderedSame }) {
+            return sceneAction(s)
+        }
+        return nil
     }
 
     public static func workspaceAction(_ w: Workspace) -> HomeAction {
@@ -122,14 +131,21 @@ public enum HomeCatalog {
                    summary: "Run the workspace \(w.name)")
     }
 
-    public static func isShown(_ id: String, workspaces: [Workspace]) -> Bool { action(for: id, workspaces: workspaces) != nil }
+    public static func sceneAction(_ s: PerchScene) -> HomeAction {
+        HomeAction(id: sceneID(s), title: s.name, symbol: s.safeIcon, kind: .toggle, command: "scene.toggle", args: ["id": .string(s.id)],
+                   summary: "Toggle the scene \(s.name)")
+    }
 
-    /// Everything the Edit list offers: the fixed actions, then a tile for each saved workspace.
-    public static func candidates(workspaces: [Workspace]) -> [HomeAction] { actions + workspaces.map(workspaceAction) }
+    public static func isShown(_ id: String, workspaces: [Workspace], scenes: [PerchScene] = []) -> Bool { action(for: id, workspaces: workspaces, scenes: scenes) != nil }
+
+    /// Everything the Edit list offers: the fixed actions, then saved scenes, then saved workspaces.
+    public static func candidates(workspaces: [Workspace], scenes: [PerchScene] = []) -> [HomeAction] {
+        actions + scenes.map(sceneAction) + workspaces.map(workspaceAction)
+    }
 
     /// The tiles in the order chosen, ready to draw.
-    public static func tiles(_ settings: HomeSettings, workspaces: [Workspace]) -> [HomeAction] {
-        settings.quickActions.compactMap { action(for: $0, workspaces: workspaces) }
+    public static func tiles(_ settings: HomeSettings, workspaces: [Workspace], scenes: [PerchScene] = []) -> [HomeAction] {
+        settings.quickActions.compactMap { action(for: $0, workspaces: workspaces, scenes: scenes) }
     }
 
     // MARK: A tile's state
@@ -138,6 +154,11 @@ public enum HomeCatalog {
     public static func state(of action: HomeAction, in state: AutomationState?, now: Date = Date(), formatTime: (Date) -> String) -> (on: Bool, line: String) {
         if action.kind == .act { return (false, actLine(action.id)) }
         guard let state else { return (false, "Off") }
+        if isSceneID(action.id) {
+            let sid = String(action.id.dropFirst(scenePrefix.count))
+            let on = state.scene?.active == true && state.scene?.id?.caseInsensitiveCompare(sid) == .orderedSame
+            return (on, on ? "Active" : "Off")
+        }
         let f = state.features
         func plain(_ feature: AutomationState.Feature) -> (Bool, String) { (feature.on, feature.on ? "On" : "Off") }
         switch action.id {

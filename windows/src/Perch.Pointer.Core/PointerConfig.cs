@@ -99,6 +99,12 @@ public static class PointerConfig
     public static Teleprompter.TeleprompterSettings Teleprompter(AppConfig c) => c.GetSection<Teleprompter.TeleprompterSettings>(TeleprompterSection) ?? new Teleprompter.TeleprompterSettings();
     public static void UpdateTeleprompter(AppConfig c, Action<Teleprompter.TeleprompterSettings> change) { var t = Teleprompter(c); change(t); c.SetSection(TeleprompterSection, t); }
 
+    public const string ScenesSection = "scenes";
+
+    public static List<PerchScene> Scenes(AppConfig c) => SceneStore.Read(c);
+    public static void SetScenes(AppConfig c, IEnumerable<PerchScene> scenes) => SceneStore.Write(c, scenes);
+    public static void UpdateScenes(AppConfig c, Action<List<PerchScene>> change) { var list = Scenes(c); change(list); SetScenes(c, list); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {

@@ -2172,6 +2172,144 @@
   },
   {
     "path": [
+      "scene"
+    ],
+    "summary": "Scenes: reversible bundles of presenting tools",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Scenes group presenting tools, audio devices and an optional workspace into one reversible switch. Turning a scene off restores every setting it changed (apps launched by a workspace are never closed). Verbs: on, off, toggle."
+  },
+  {
+    "path": [
+      "scene",
+      "on"
+    ],
+    "summary": "Activate a scene",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Activates a saved scene by its name or id, snapshotting the current state so exiting restores it.",
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "The scene's name"
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "description": "The scene's id"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "scene.on"
+      },
+      "body": {
+        "name": "name",
+        "id": "id"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch scene on --name \"Live Demo\"",
+        "description": "Activate the Live Demo scene"
+      }
+    ]
+  },
+  {
+    "path": [
+      "scene",
+      "off"
+    ],
+    "summary": "Exit the active scene",
+    "tier": "safe",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Exits the active scene and restores every setting it changed. Apps opened by a workspace are left running.",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "scene.off"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch scene off",
+        "description": "Exit the active scene and restore settings"
+      }
+    ]
+  },
+  {
+    "path": [
+      "scene",
+      "toggle"
+    ],
+    "summary": "Toggle a scene",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "description": "Activates a saved scene, or exits it and restores settings if it is already active.",
+    "options": [
+      {
+        "name": "name",
+        "type": "string",
+        "description": "The scene's name"
+      },
+      {
+        "name": "id",
+        "type": "string",
+        "description": "The scene's id"
+      }
+    ],
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "scene.toggle"
+      },
+      "body": {
+        "name": "name",
+        "id": "id"
+      }
+    },
+    "legacyJson": true,
+    "output": {
+      "kind": "message"
+    },
+    "examples": [
+      {
+        "command": "perch scene toggle --name \"Live Demo\"",
+        "description": "Toggle the Live Demo scene"
+      }
+    ]
+  },
+  {
+    "path": [
       "perch"
     ],
     "summary": "Pause and resume Perch itself",
