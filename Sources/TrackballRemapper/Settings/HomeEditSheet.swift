@@ -10,9 +10,10 @@ struct QuickActionsEditSheet: View {
     @PerchTypeface private var interfaceFont
 
     private var workspaces: [Workspace] { store.config.workspaces }
-    private var chosen: [HomeAction] { HomeCatalog.tiles(store.config.home, workspaces: workspaces) }
+    private var scenes: [PerchScene] { store.config.scenes }
+    private var chosen: [HomeAction] { HomeCatalog.tiles(store.config.home, workspaces: workspaces, scenes: scenes) }
     private var chosenIDs: Set<String> { Set(chosen.map(\.id)) }
-    private var available: [HomeAction] { HomeCatalog.candidates(workspaces: workspaces).filter { !chosenIDs.contains($0.id) } }
+    private var available: [HomeAction] { HomeCatalog.candidates(workspaces: workspaces, scenes: scenes).filter { !chosenIDs.contains($0.id) } }
 
     var body: some View {
         VStack(spacing: 0) {

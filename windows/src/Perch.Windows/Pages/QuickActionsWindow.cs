@@ -102,10 +102,11 @@ internal sealed class QuickActionsWindow : FluentWindow
     private void Rebuild()
     {
         var workspaces = Workspaces;
+        var scenes = SceneStore.Read(host.Config);
         var home = Home;
-        var chosen = HomeCatalog.Tiles(home, workspaces);
+        var chosen = HomeCatalog.Tiles(home, workspaces, scenes);
         var chosenIds = chosen.Select(a => a.Id).ToHashSet();
-        var available = HomeCatalog.Candidates(workspaces).Where(a => !chosenIds.Contains(a.Id)).ToList();
+        var available = HomeCatalog.Candidates(workspaces, scenes).Where(a => !chosenIds.Contains(a.Id)).ToList();
         reset.IsEnabled = !home.QuickActions.SequenceEqual(HomeSettings.DefaultQuickActions);
 
         content.Children.Clear();

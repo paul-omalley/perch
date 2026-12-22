@@ -128,13 +128,15 @@ struct MenuPanelModelTests {
     /// Rows the panel has that the old menu did not, by id pattern.
     static let panelOnly: [String] = ["keepAwake.whileOpen.none",
                                       // The teleprompter (2026-12-08) came after the old menu.
-                                      "teleprompter", "teleprompter.script", "teleprompter.show", "teleprompter.play", "teleprompter.mode"]
+                                      "teleprompter", "teleprompter.script", "teleprompter.show", "teleprompter.play", "teleprompter.mode",
+                                      // Scenes (2026-12-22) came after the old menu.
+                                      "scenes", "scenes.none", "scenes.create", "scenes.edit", "scenes.exit"]
 
     /// Row ids of a dynamic family: one member of each family is in the inventory, the rest are the same item for another device, app or workspace.
     static func family(_ id: String) -> String {
-        let families = ["devices.device.", "devices.logitech.", "devices.pending.", "workspaces.run.", "keepAwake.whileOpen.", "audio.output.device.", "audio.output.mute.",
+        let families = ["devices.device.", "devices.logitech.", "devices.pending.", "scenes.toggle.", "workspaces.run.", "keepAwake.whileOpen.", "audio.output.device.", "audio.output.mute.",
                         "audio.input.device.", "audio.input.mute.", "advanced.hid.", "advanced.conflict."]
-        if MenuPanelModelTests.panelOnly.contains(id) { return id }
+        if MenuPanelModelTests.panelOnly.contains(id) || id.hasPrefix("scenes.toggle.") { return id }
         return families.first { id.hasPrefix($0) && !id.dropFirst($0.count).contains(".") } ?? id
     }
 
@@ -306,7 +308,7 @@ struct MenuPanelModelTests {
 
     @Test func rowOrderIsStable() {
         let expected = ["header", "devices.device.ist-pro", "devices.logitech.mx-master-3s", "devices.optionsPlus", "devices.quitMouseAssistant", "devices.pending.1234-abcd",
-                        "enabled", "macros.stopAll", "workspaces", "pin", "pin.unpinAll", "zoom", "teleprompter",
+                        "enabled", "macros.stopAll", "scenes", "workspaces", "pin", "pin.unpinAll", "zoom", "teleprompter",
                         "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror",
                         "permissions.accessibility", "permissions.inputMonitoring", "permissions.open", "advanced", "settings", "quit"]
         #expect(MenuPanelModel.make(.fixtureFull).topRowIDs == expected)
@@ -386,6 +388,34 @@ struct MenuPanelModelTests {
         #expect(TeleprompterMode.manual.title == "Manual" && TeleprompterMode.pace.title == "Pace" && TeleprompterMode.voice.title == "Voice")
     }
 
+    // MARK: Scenes
+
+    @Test func scenesPageShowsEmptyStateAndCreateAction() {
+        var s = MenuPanelState.fixtureEmpty
+        s.scenes = []
+        let m = MenuPanelModel.make(s)
+        let row = m.row(id: "scenes")
+        #expect(row?.title == "Scenes" && row?.detail == nil && row?.kind.isPage == true)
+        #expect(row?.pageRows.map(\.id) == ["scenes.none", "scenes.create"])
+        #expect(m.activate("scenes.create") == .openScenes)
+    }
+
+    @Test func scenesPageShowsActiveExitAndToggles() {
+        var s = MenuPanelState.fixtureFull
+        s.scenes = [.init(id: "s1", name: "Live Demo"), .init(id: "s2", name: "Focus")]
+        s.activeSceneID = "s1"
+        s.activeSceneName = "Live Demo"
+        let m = MenuPanelModel.make(s)
+        #expect(m.row(id: "scenes")?.detail == "Live Demo")
+        #expect(m.row(id: "scenes.exit")?.title == "Exit Live Demo & restore")
+        #expect(m.row(id: "scenes.toggle.s1")?.kind == .toggle(true))
+        #expect(m.row(id: "scenes.toggle.s2")?.kind == .toggle(false))
+        #expect(m.activate("scenes.exit") == .exitScene)
+        #expect(m.activate("scenes.toggle.s2") == .toggleScene("s2"))
+        #expect(m.activate("scenes.edit") == .openScenes)
+        #expect(!MenuPanelAction.toggleScene("s1").closesPanel && !MenuPanelAction.exitScene.closesPanel && MenuPanelAction.openScenes.closesPanel)
+    }
+
     // MARK: Keyboard focus
 
     @Test func arrowsMoveThroughRowsThatCanBeUsedAndWrap() {
@@ -396,8 +426,8 @@ struct MenuPanelModelTests {
         let ids = MenuPanelFocus.stops(in: sections)
         #expect(!ids.contains("header") && !ids.contains("devices.device.ist-pro") && !ids.contains("macros.stopAll"), "information and disabled rows are passed over")
         #expect(ids.first == "devices.quitMouseAssistant" && ids.last == "quit")
-        #expect(MenuPanelFocus.move(from: "enabled", .next, in: sections) == "workspaces", "Stop all macros is disabled, so Down goes past it")
-        #expect(MenuPanelFocus.move(from: "workspaces", .previous, in: sections) == "enabled")
+        #expect(MenuPanelFocus.move(from: "enabled", .next, in: sections) == "scenes", "Stop all macros is disabled, so Down goes past it")
+        #expect(MenuPanelFocus.move(from: "scenes", .previous, in: sections) == "enabled")
         #expect(MenuPanelFocus.move(from: "quit", .next, in: sections) == ids.first, "Down from the last row wraps to the first")
         #expect(MenuPanelFocus.move(from: ids.first, .previous, in: sections) == "quit")
         #expect(MenuPanelFocus.move(from: "ring", .first, in: sections) == ids.first && MenuPanelFocus.move(from: "ring", .last, in: sections) == "quit")

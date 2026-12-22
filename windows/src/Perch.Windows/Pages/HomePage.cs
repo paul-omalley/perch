@@ -182,7 +182,8 @@ internal sealed class HomePage : PerchPage
 
             // quick actions
             var workspaces = WorkspaceStore.Read(host.Config);
-            var actions = HomeCatalog.Tiles(PointerConfig.Home(host.Config), workspaces);
+            var scenes = SceneStore.Read(host.Config);
+            var actions = HomeCatalog.Tiles(PointerConfig.Home(host.Config), workspaces, scenes);
             var signature = string.Join("|", actions.Select(a => a.Id + ":" + a.Title));
             if (signature != tileSignature) { tileSignature = signature; RebuildTiles(actions); }
             foreach (var action in actions)

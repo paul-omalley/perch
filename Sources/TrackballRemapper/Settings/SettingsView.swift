@@ -82,7 +82,7 @@ extension DevicePage {
 
 /// The presenting tools that have a page of their own.
 enum PresentingPage {
-    case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, workspaces, zoomDraw, teleprompter, audio
+    case keepAwake, desktop, mirror, pointerTools, alwaysOnTop, scenes, workspaces, zoomDraw, teleprompter, audio
     /// The Keyboard page (the Hyper key), opened from Shared settings. It rides on the same navigation as the presenting pages.
     case keyboard
     var title: String {
@@ -92,6 +92,7 @@ enum PresentingPage {
         case .mirror: return "Mirror"
         case .pointerTools: return "Pointer tools"
         case .alwaysOnTop: return "Always On Top"
+        case .scenes: return "Scenes"
         case .workspaces: return "Workspaces"
         case .zoomDraw: return "Zoom and Draw"
         case .teleprompter: return "Teleprompter"
@@ -428,6 +429,7 @@ struct SettingsContentRoot: View {
             case .mirror: MirrorPage(store: store, nav: nav)
             case .pointerTools: PointerToolsPage(store: store, nav: nav)
             case .alwaysOnTop: AlwaysOnTopPage(store: store, nav: nav)
+            case .scenes: ScenesPage(store: store, nav: nav)
             case .workspaces: WorkspacesPage(store: store, nav: nav)
             case .zoomDraw: ZoomDrawPage(store: store, nav: nav)
             case .teleprompter: TeleprompterPage(store: store, nav: nav)

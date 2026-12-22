@@ -30,8 +30,8 @@ public sealed class HomeSettings : IEquatable<HomeSettings>
 
     public HomeSettings Clone() => new(QuickActions) { Extra = TolerantJson.CloneExtra(Extra) };
 
-    /// <summary>The ids to show now: the known ones, in order, and a workspace's tile only while that workspace still exists.</summary>
-    public List<string> Shown(IReadOnlyList<Workspace> workspaces) => QuickActions.Where(id => HomeCatalog.IsShown(id, workspaces)).ToList();
+    /// <summary>The ids to show now: the known ones, in order, and a workspace's or scene's tile only while it still exists.</summary>
+    public List<string> Shown(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => QuickActions.Where(id => HomeCatalog.IsShown(id, workspaces, scenes)).ToList();
 
     /// <summary>Adds or removes one id (a new one goes to the end). Everything else, unknown ids included, stays where it is.</summary>
     public void Set(string id, bool on)
@@ -182,32 +182,51 @@ public static class HomeCatalog
     public static bool IsWorkspaceId(string id) => id.StartsWith(WorkspacePrefix, StringComparison.Ordinal);
     public static string WorkspaceId(Workspace workspace) => WorkspacePrefix + workspace.Id;
 
-    /// <summary>The action behind an id: one of the fixed ones, or a saved workspace's tile. Null for an id this build does not know (or this PC cannot do).</summary>
-    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces) => Action(id, workspaces, Actions);
+    public const string ScenePrefix = "scene:";
+    public static bool IsSceneId(string id) => id.StartsWith(ScenePrefix, StringComparison.Ordinal);
+    public static string SceneId(PerchScene scene) => ScenePrefix + scene.Id;
+
+    /// <summary>The action behind an id: one of the fixed ones, a saved workspace's tile, or a saved scene's tile. Null for an id this build does not know.</summary>
+    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => Action(id, workspaces, Actions, scenes);
 
     /// <summary>The same against a given list of fixed actions (to try a catalogue that holds an action this PC cannot do).</summary>
-    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<HomeAction> fixedActions)
+    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<HomeAction> fixedActions, IReadOnlyList<PerchScene>? scenes = null)
     {
         var found = fixedActions.FirstOrDefault(a => a.Id == id);
         if (found != null) return found.AvailableOnWindows ? found : null;
-        if (!IsWorkspaceId(id)) return null;
-        var w = workspaces.FirstOrDefault(x => WorkspacePrefix + x.Id == id);
-        return w == null ? null : WorkspaceAction(w);
+        if (IsWorkspaceId(id))
+        {
+            var w = workspaces.FirstOrDefault(x => WorkspacePrefix + x.Id == id);
+            return w == null ? null : WorkspaceAction(w);
+        }
+        if (IsSceneId(id) && scenes != null)
+        {
+            var s = scenes.FirstOrDefault(x => string.Equals(ScenePrefix + x.Id, id, StringComparison.OrdinalIgnoreCase));
+            return s == null ? null : SceneAction(s);
+        }
+        return null;
     }
 
     public static HomeAction WorkspaceAction(Workspace w) =>
         new(WorkspaceId(w), w.Name, "rectangle.3.group", HomeActionKind.Act, "workspace.run", $"Run the workspace {w.Name}",
             new Dictionary<string, JsonNode?> { ["id"] = JsonValue.Create(w.Id) });
 
-    public static bool IsShown(string id, IReadOnlyList<Workspace> workspaces) => Action(id, workspaces) != null;
+    public static HomeAction SceneAction(PerchScene s) =>
+        new(SceneId(s), s.Name, s.SafeIcon, HomeActionKind.Toggle, "scene.toggle", $"Toggle the scene {s.Name}",
+            new Dictionary<string, JsonNode?> { ["id"] = JsonValue.Create(s.Id) });
 
-    /// <summary>Everything the Edit list offers: the fixed actions this PC can do, then a tile for each saved workspace.</summary>
-    public static List<HomeAction> Candidates(IReadOnlyList<Workspace> workspaces) =>
-        Actions.Where(a => a.AvailableOnWindows).Concat(workspaces.Select(WorkspaceAction)).ToList();
+    public static bool IsShown(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => Action(id, workspaces, scenes) != null;
+
+    /// <summary>Everything the Edit list offers: the fixed actions this PC can do, then saved scenes, then saved workspaces.</summary>
+    public static List<HomeAction> Candidates(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) =>
+        Actions.Where(a => a.AvailableOnWindows)
+            .Concat((scenes ?? Array.Empty<PerchScene>()).Select(SceneAction))
+            .Concat(workspaces.Select(WorkspaceAction))
+            .ToList();
 
     /// <summary>The tiles in the order chosen, ready to draw.</summary>
-    public static List<HomeAction> Tiles(HomeSettings settings, IReadOnlyList<Workspace> workspaces) =>
-        settings.QuickActions.Select(id => Action(id, workspaces)).Where(a => a != null).Select(a => a!).ToList();
+    public static List<HomeAction> Tiles(HomeSettings settings, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) =>
+        settings.QuickActions.Select(id => Action(id, workspaces, scenes)).Where(a => a != null).Select(a => a!).ToList();
 
     // ---- A tile's state
 
@@ -219,6 +238,12 @@ public static class HomeCatalog
     {
         if (action.Kind == HomeActionKind.Act) return (false, ActLine(action.Id));
         if (state == null) return (false, "Off");
+        if (IsSceneId(action.Id))
+        {
+            var sceneId = action.Id[ScenePrefix.Length..];
+            var on = state.Scene is { Active: true } sc && string.Equals(sc.Id, sceneId, StringComparison.OrdinalIgnoreCase);
+            return (on, on ? "Active" : "Off");
+        }
         static (bool, string) Plain(AutomationFeature f) => (f.On, f.On ? "On" : "Off");
         switch (action.Id)
         {

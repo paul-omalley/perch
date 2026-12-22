@@ -299,6 +299,8 @@ internal sealed class TrayPopupController : IDisposable
                 OnActivate = () => { Perch.Macros.MacrosFeature.StopAll(); Perch.Pointer.PointerFeature.Flash("Macros stopped"); },
             });
         }
+        var activeScene = Perch.Pointer.PointerFeature.ActiveScene;
+        controls.Add(new TrayPanelRow { Id = "scenes", Title = "Scenes", Detail = activeScene.Active ? activeScene.Name : null, Icon = SymbolRegular.Sparkle24, Kind = TrayPanelRowKind.Page, Subpage = BuildScenesSubpage });
         controls.Add(new TrayPanelRow { Id = "workspaces", Title = "Workspaces", Icon = SymbolRegular.Grid24, Kind = TrayPanelRowKind.Page, Subpage = BuildWorkspacesSubpage });
         var pins = Perch.Pointer.PointerFeature.PinnedWindows;
         controls.Add(new TrayPanelRow
@@ -359,6 +361,60 @@ internal sealed class TrayPopupController : IDisposable
             new TrayPanelRow { Id = "advanced", Title = "Advanced", Icon = SymbolRegular.Wrench24, Kind = TrayPanelRowKind.Page, Subpage = BuildAdvancedSubpage },
         }));
 
+        return sections;
+    }
+
+    private IReadOnlyList<TrayPanelSection> BuildScenesSubpage()
+    {
+        var active = Perch.Pointer.PointerFeature.ActiveScene;
+        var list = Perch.Pointer.PointerFeature.SceneList();
+        if (list.Count == 0)
+        {
+            return new[]
+            {
+                new TrayPanelSection("scenes.list", null, new[]
+                {
+                    new TrayPanelRow { Id = "scenes.none", Title = "No scenes yet", Kind = TrayPanelRowKind.Info },
+                    new TrayPanelRow { Id = "scenes.create", Title = "Create one in Settings…", Icon = SymbolRegular.Add24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.scenes") },
+                }),
+            };
+        }
+        var sections = new List<TrayPanelSection>();
+        if (active.Active)
+        {
+            sections.Add(new TrayPanelSection("scenes.active", null, new[]
+            {
+                new TrayPanelRow
+                {
+                    Id = "scenes.exit",
+                    Title = $"Exit {active.Name} & restore",
+                    Icon = SymbolRegular.ArrowReset24,
+                    Kind = TrayPanelRowKind.Action,
+                    ClosesPanel = false,
+                    OnActivate = () => Perch.Pointer.PointerFeature.DeactivateScene(),
+                },
+            }));
+        }
+        var items = list.Select(s =>
+        {
+            var id = s.Id;
+            var icon = Enum.TryParse<SymbolRegular>(Perch.Core.Design.PerchSymbols.Fluent(s.Icon), out var sym) ? sym : SymbolRegular.Sparkle24;
+            return new TrayPanelRow
+            {
+                Id = "scenes.toggle." + id,
+                Title = s.Name,
+                Icon = icon,
+                Kind = TrayPanelRowKind.Toggle,
+                Checked = active.Active && string.Equals(active.Id, id, StringComparison.OrdinalIgnoreCase),
+                ClosesPanel = false,
+                OnActivate = () => Perch.Pointer.PointerFeature.ToggleScene(id),
+            };
+        }).ToList();
+        sections.Add(new TrayPanelSection("scenes.list", null, items));
+        sections.Add(new TrayPanelSection("scenes.more", null, new[]
+        {
+            new TrayPanelRow { Id = "scenes.edit", Title = "Manage scenes…", Icon = SymbolRegular.Edit24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.scenes") },
+        }));
         return sections;
     }
 

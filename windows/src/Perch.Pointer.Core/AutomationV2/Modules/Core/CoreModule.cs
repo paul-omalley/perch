@@ -122,6 +122,10 @@ public sealed class CoreModule : IAutomationModule
         ("teleprompter.load", "file") => new CommandArg("file", "string", false, null, null, null, null, "The full path of the file to read"),
         ("teleprompter.load", "text") => new CommandArg("text", "string", false, null, null, null, null, "The script's text (at most 1 MB)"),
         ("teleprompter.load", "title") => new CommandArg("title", "string", false, null, null, null, null, "A title for the script"),
+        ("scene.on", "id") => new CommandArg("id", "string", false, null, null, null, null, "A scene id"),
+        ("scene.on", "name") => new CommandArg("name", "string", false, null, null, null, null, "A scene name"),
+        ("scene.toggle", "id") => new CommandArg("id", "string", false, null, null, null, null, "A scene id"),
+        ("scene.toggle", "name") => new CommandArg("name", "string", false, null, null, null, null, "A scene name"),
         _ => new CommandArg(name, "any"),
     };
 

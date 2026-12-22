@@ -1,0 +1,23 @@
+perch scene: Scenes: reversible bundles of presenting tools
+
+Usage:
+  perch scene <command> [options]
+
+Scenes group presenting tools, audio devices and an optional workspace into one
+reversible switch. Turning a scene off restores every setting it changed (apps
+launched by a workspace are never closed). Verbs: on, off, toggle.
+
+Commands:
+  on        Activate a scene [guarded]
+  off       Exit the active scene
+  toggle    Toggle a scene [guarded]
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

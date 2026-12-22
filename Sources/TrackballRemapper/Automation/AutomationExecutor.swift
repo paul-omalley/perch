@@ -59,6 +59,7 @@ final class AutomationExecutor {
             ZoomToolsService.shared.stopBreak(); return .success(AutomationReply("Break timer ended"))
         case "always-on-top": return alwaysOnTop(verb)
         case "teleprompter": return teleprompter(verb, inv)
+        case "scene": return runScene(verb, inv)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
@@ -135,6 +136,21 @@ final class AutomationExecutor {
             guard Permissions.accessibility else { return .failure(AutomationError("Workspaces needs Accessibility permission to move windows.", kind: .permission, details: ["permission": "accessibility", "pane": "macos:Privacy_Accessibility"])) }
             WorkspaceService.shared.run(workspace)
             return .success(AutomationReply("Running \(workspace.name)"))
+        }
+    }
+
+    private func runScene(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        switch verb {
+        case "off":
+            return .success(AutomationReply(SceneService.shared.deactivate(manual: true)))
+        case "on":
+            let which = inv.string("id") ?? inv.string("name") ?? ""
+            return SceneService.shared.activate(which, by: "manual").map { AutomationReply($0) }
+        case "toggle":
+            let which = inv.string("id") ?? inv.string("name") ?? ""
+            return SceneService.shared.toggle(which).map { AutomationReply($0) }
+        default:
+            return .failure(AutomationError("Scenes have no \"\(verb)\".", kind: .notFound))
         }
     }
 
@@ -250,6 +266,7 @@ final class AutomationExecutor {
                             mirror: feature(MirrorService.shared.isOn), keystrokes: feature(store.config.keystrokes.enabled), cursorRing: feature(store.config.ring.alwaysOn),
                             cursorWrap: feature(store.config.pointerTools.wrapEnabled), autoHideCursor: feature(store.config.pointerTools.hideEnabled), spotlight: feature(store.config.pointerTools.spotlightEnabled),
                             alwaysOnTop: .init(on: AlwaysOnTopService.shared.isOn, detail: AlwaysOnTopService.shared.isOn ? AlwaysOnTopService.shared.detail : nil)),
+            scene: SceneService.shared.status,
             settings: settings)
     }
 }

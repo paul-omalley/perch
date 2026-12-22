@@ -9,6 +9,7 @@ enum SearchIndex {
     static func build(store: SettingsStore) -> [SearchEntry] {
         var entries = SearchCatalog.all
         entries += SearchCatalog.commandEntries()
+        entries += SearchCatalog.sceneEntries(store.config.scenes)
         entries += SearchCatalog.workspaceEntries(store.config.workspaces)
         entries += deviceEntries(store.knownDevices, connected: { store.isConnected($0) })
         return entries
@@ -80,6 +81,7 @@ extension SettingsNavigation {
         case "mirror": openPresenting(.mirror)
         case "pointerTools": openPresenting(.pointerTools)
         case "alwaysOnTop": openPresenting(.alwaysOnTop)
+        case "scenes": openPresenting(.scenes)
         case "workspaces": openPresenting(.workspaces)
         case "zoomDraw": openPresenting(.zoomDraw)
         case "teleprompter": openPresenting(.teleprompter)

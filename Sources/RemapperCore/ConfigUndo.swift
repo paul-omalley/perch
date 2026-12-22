@@ -8,10 +8,11 @@ import Foundation
 /// The parts of `AppConfig` an undoable edit touched, as they were before it.
 public struct ConfigUndo: Equatable, Sendable {
     public enum Slice: String, CaseIterable, Sendable {
-        case workspaces, macros, profiles, deviceSettings, deviceOverrides, keepAwakeSchedules, home
+        case workspaces, scenes, macros, profiles, deviceSettings, deviceOverrides, keepAwakeSchedules, home
     }
 
     public private(set) var workspaces: [Workspace]?
+    public private(set) var scenes: [PerchScene]?
     public private(set) var macros: [PerchMacro]??
     public private(set) var profiles: [BindingProfile]?
     public private(set) var deviceSettings: [String: DeviceSettings]?
@@ -27,6 +28,7 @@ public struct ConfigUndo: Equatable, Sendable {
         for s in slices {
             switch s {
             case .workspaces: u.workspaces = config.workspaces
+            case .scenes: u.scenes = config.scenes
             case .macros: u.macros = .some(config.macros)
             case .profiles: u.profiles = config.profiles
             case .deviceSettings: u.deviceSettings = config.deviceSettings
@@ -41,6 +43,7 @@ public struct ConfigUndo: Equatable, Sendable {
     /// Puts every captured part back exactly as it was. Parts that were not captured are left alone, so a change made since to anything else stays.
     public func restore(into config: inout AppConfig) {
         if let workspaces { config.workspaces = workspaces }
+        if let scenes { config.scenes = scenes }
         if let macros { config.macros = macros }
         if let profiles { config.profiles = profiles }
         if let deviceSettings { config.deviceSettings = deviceSettings }
@@ -50,7 +53,7 @@ public struct ConfigUndo: Equatable, Sendable {
     }
 
     public var isEmpty: Bool {
-        workspaces == nil && macros == nil && profiles == nil && deviceSettings == nil && deviceOverrides == nil && keepAwakeSchedules == nil && home == nil
+        workspaces == nil && scenes == nil && macros == nil && profiles == nil && deviceSettings == nil && deviceOverrides == nil && keepAwakeSchedules == nil && home == nil
     }
 }
 
@@ -61,6 +64,14 @@ public enum ConfigEdits {
         guard config.workspaces.contains(where: { $0.id == id }) else { return nil }
         let undo = ConfigUndo.capture([.workspaces], from: config)
         config.workspaces.removeAll { $0.id == id }
+        return undo
+    }
+
+    /// Delete a scene. Its Home tile simply stops showing.
+    public static func deleteScene(_ id: String, in config: inout AppConfig) -> ConfigUndo? {
+        guard config.scenes.contains(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else { return nil }
+        let undo = ConfigUndo.capture([.scenes], from: config)
+        config.scenes.removeAll { $0.id.caseInsensitiveCompare(id) == .orderedSame }
         return undo
     }
 

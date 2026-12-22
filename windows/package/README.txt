@@ -1,5 +1,5 @@
-PERCH FOR WINDOWS 2.15.0  (full feature parity build, not yet run on real hardware)
-===========================================================================
+PERCH FOR WINDOWS 2.16.0  (Reversible Scenes release)
+====================================================
 
 What it is
 ----------
@@ -10,6 +10,8 @@ hub has a back button that says which hub it came from.
 
 What is in this build
 ---------------------
+  Scenes: reversible bundles of presenting tools, audio devices and an optional workspace, with starter presets (Live Demo, Recording, Focus),
+          opt-in app auto-triggers, tray panel and Home quick actions, and CLI commands (perch scene on/off/toggle). Exiting restores every setting changed.
   Mice: ELECOM IST Pro with Mouse Assistant CLOSED (buttons 5 to 8, wheel, tilt), middle/Back/Forward/wheel/tilt of any mouse,
         per-mouse and per-app profiles, scroll mode, slow pointer, smooth scrolling, momentum inertia scrolling and cursor coast, wheel direction,
         Ball and Mouse gestures, the Actions Ring radial menu, the spotlight and magnifier effects, ELECOM CPI settings,
@@ -26,7 +28,7 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Install it (easiest): double-click  Perch-Windows-2.15.0-Setup.exe . It installs for your user only (no administrator needed), adds
+3. Install it (easiest): double-click  Perch-Windows-2.16.0-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .

@@ -28,6 +28,8 @@ extension Automation {
         case "teleprompter.load":
             return [CommandArg("file", .string, summary: "The full path of a file to read (one of file or text)"), CommandArg("text", .string, summary: "The script's text (at most 1 MB)"),
                     CommandArg("title", .string, summary: "A title for the new script (the first heading or words are used without it)")]
+        case "scene.on", "scene.toggle":
+            return [CommandArg("id", .string, summary: "A scene id"), CommandArg("name", .string, summary: "A scene name")]
         default: return []
         }
     }

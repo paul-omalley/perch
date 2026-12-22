@@ -30,6 +30,7 @@ public enum SearchCatalog {
         page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [presenting], ["pin a window", "float", "picture in picture"]),
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
         page("teleprompter", "Teleprompter", "text.alignleft", .page("teleprompter"), [presenting], ["autocue", "script", "prompter", "speaker notes", "read a talk", "cue"]),
+        page("scenes", "Scenes", "sparkles", .page("scenes"), [presenting], ["scene", "go live", "recording", "focus", "preset", "bundle"]),
         page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [presenting], ["windows", "layout", "arrange", "apps", "capture"]),
         // Shared settings
         page("pointer", "Pointer Speed", "cursorarrow.motionlines", .page("pointer"), [shared], ["dpi", "cpi", "slow pointer", "sniper", "sensitivity"]),
@@ -245,8 +246,19 @@ public enum SearchCatalog {
         case "draw": return "pencil.tip"
         case "break": return "timer"
         case "teleprompter": return "text.alignleft"
+        case "scene": return "sparkles"
         case "perch": return "pause.circle"
         default: return "bolt"
+        }
+    }
+
+    /// An entry for each saved scene: one to toggle it, one to open it on the Scenes page.
+    public static func sceneEntries(_ scenes: [PerchScene]) -> [SearchEntry] {
+        scenes.flatMap { s -> [SearchEntry] in
+            [SearchEntry(id: "scene.toggle:\(s.id)", title: "Toggle \(s.name)", keywords: ["scene", "switch", "preset", s.name],
+                         breadcrumb: [presenting, "Scenes"], destination: .command("scene.toggle", args: ["id": s.id]), kind: .command, symbol: s.safeIcon),
+             SearchEntry(id: "scene:\(s.id)", title: s.name, keywords: ["scene", "edit", "preset"],
+                         breadcrumb: [presenting, "Scenes"], destination: .page("scenes"), anchor: "scene:\(s.id)", kind: .workspace, symbol: s.safeIcon)]
         }
     }
 

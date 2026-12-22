@@ -335,6 +335,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var windowTools: WindowToolsSettings
     /// Named sets of apps and window places, run with one click.
     public var workspaces: [Workspace]
+    /// Reversible bundles of presenting tools, audio choices and an optional workspace.
+    public var scenes: [PerchScene]
     /// Zoom, Draw and the Break Timer (the ZoomIt-style presenting tool) and their settings.
     public var zoomTools: ZoomToolsSettings
     /// The Teleprompter (a floating script reader) and its settings.
@@ -361,12 +363,13 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 pointerTools: PointerToolsSettings = PointerToolsSettings(),
                 windowTools: WindowToolsSettings = WindowToolsSettings(),
                 workspaces: [Workspace] = [],
+                scenes: [PerchScene] = [],
                 zoomTools: ZoomToolsSettings = ZoomToolsSettings(),
                 teleprompter: TeleprompterSettings = TeleprompterSettings(),
                 home: HomeSettings = HomeSettings()) {
         self.home = home
         self.pointerTools = pointerTools
-        self.windowTools = windowTools; self.workspaces = workspaces; self.zoomTools = zoomTools; self.teleprompter = teleprompter
+        self.windowTools = windowTools; self.workspaces = workspaces; self.scenes = scenes; self.zoomTools = zoomTools; self.teleprompter = teleprompter
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror; self.audio = audio; self.hyperKey = hyperKey
         self.ring = ring
@@ -404,6 +407,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         pointerTools = try c.decodeIfPresent(PointerToolsSettings.self, forKey: .pointerTools) ?? PointerToolsSettings()
         windowTools = (try? c.decodeIfPresent(WindowToolsSettings.self, forKey: .windowTools)) ?? WindowToolsSettings()
         workspaces = (try? c.decodeIfPresent([Workspace].self, forKey: .workspaces)) ?? []
+        scenes = (try? c.decodeIfPresent([PerchScene].self, forKey: .scenes)) ?? []
         zoomTools = (try? c.decodeIfPresent(ZoomToolsSettings.self, forKey: .zoomTools)) ?? ZoomToolsSettings()
         teleprompter = (try? c.decodeIfPresent(TeleprompterSettings.self, forKey: .teleprompter)) ?? TeleprompterSettings()
         home = (try? c.decodeIfPresent(HomeSettings.self, forKey: .home)) ?? HomeSettings()
