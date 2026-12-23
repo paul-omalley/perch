@@ -177,11 +177,12 @@ public class HomeTests
             Assert.Contains(id, ids);
         // Every tile runs a command that exists, and the toggles are the automation toggle names.
         foreach (var a in HomeCatalog.Actions) Assert.True(Automation.Info(a.Command) != null, a.Command);
-        foreach (var a in HomeCatalog.Actions.Where(a => a.Kind == HomeActionKind.Toggle && a.Id != "pause"))
+        foreach (var a in HomeCatalog.Actions.Where(a => a.Kind == HomeActionKind.Toggle && a.Id is not ("pause" or "talk-timer")))
             Assert.True(a.Command == $"{a.Id}.toggle" && Automation.Toggles.Contains(a.Id), a.Id);
         Assert.Equal("mouse-jump.show", HomeCatalog.Actions.First(a => a.Id == "mouse-jump").Command);
         Assert.Equal("break.start", HomeCatalog.Actions.First(a => a.Id == "break").Command);
         Assert.Equal("perch.toggle", HomeCatalog.Actions.First(a => a.Id == "pause").Command);
+        Assert.Equal("talk-timer.toggle", HomeCatalog.Actions.First(a => a.Id == "talk-timer").Command);
         // Every default is a known action.
         foreach (var id in HomeSettings.DefaultQuickActions) Assert.NotNull(HomeCatalog.Action(id, Array.Empty<Workspace>()));
     }

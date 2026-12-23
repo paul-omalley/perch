@@ -2316,6 +2316,211 @@ public enum CliTableData {
  },
  {
   "area": "core",
+  "description": "A countdown timer for live talks with optional haptic pacing cues on compatible Logitech devices and a screen-share-excluded floating pill. Verbs: start, stop, pause, resume, toggle, adjust.",
+  "path": [
+   "talk-timer"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Talk timer with haptic pacing cues",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Starts a countdown talk timer using the configured default duration unless --minutes is given.",
+  "examples": [
+   {
+    "command": "perch talk-timer start --minutes 30",
+    "description": "Start a 30 minute talk timer"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Length of the talk, 1 to 240 minutes (the setting is used without it)",
+    "name": "minutes",
+    "type": "number"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "start"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "minutes": "minutes"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.start"
+   }
+  },
+  "summary": "Start the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Stops the talk timer and hides its floating pill.",
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "stop"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.stop"
+   }
+  },
+  "summary": "Stop the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Pauses the running talk timer.",
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "pause"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.pause"
+   }
+  },
+  "summary": "Pause the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Resumes the paused talk timer.",
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "resume"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.resume"
+   }
+  },
+  "summary": "Resume the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Starts the talk timer if idle, or stops it if already active.",
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Length of the talk when starting, 1 to 240 minutes",
+    "name": "minutes",
+    "type": "number"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "toggle"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "minutes": "minutes"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.toggle"
+   }
+  },
+  "summary": "Toggle the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Adds or subtracts minutes on the active talk timer (-60 to 60, non-zero).",
+  "examples": [
+   {
+    "command": "perch talk-timer adjust --minutes 5",
+    "description": "Add five minutes to the active talk timer"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Minutes to add or subtract (-60 to 60, non-zero)",
+    "name": "minutes",
+    "type": "number"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "talk-timer",
+   "adjust"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "minutes": "minutes"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "talk-timer.adjust"
+   }
+  },
+  "summary": "Adjust the talk timer",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
   "path": [
    "perch"
   ],

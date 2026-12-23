@@ -85,6 +85,7 @@ extension SettingsNavigation {
         case "workspaces": openPresenting(.workspaces)
         case "zoomDraw": openPresenting(.zoomDraw)
         case "teleprompter": openPresenting(.teleprompter)
+        case "talkTimer": openPresenting(.talkTimer)
         case "audio": openPresenting(.audio)
         case "keyboard": openPresenting(.keyboard)
         default: break

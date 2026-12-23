@@ -30,6 +30,7 @@ public enum SearchCatalog {
         page("alwaysOnTop", "Always On Top", "pin", .page("alwaysOnTop"), [presenting], ["pin a window", "float", "picture in picture"]),
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
         page("teleprompter", "Teleprompter", "text.alignleft", .page("teleprompter"), [presenting], ["autocue", "script", "prompter", "speaker notes", "read a talk", "cue"]),
+        page("talkTimer", "Talk Timer", "stopwatch", .page("talkTimer"), [presenting], ["talk timer", "countdown", "pacing", "haptic", "spotlight 2", "mx master 4", "overtime"]),
         page("scenes", "Scenes", "sparkles", .page("scenes"), [presenting], ["scene", "go live", "recording", "focus", "preset", "bundle"]),
         page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [presenting], ["windows", "layout", "arrange", "apps", "capture"]),
         // Shared settings
@@ -128,6 +129,11 @@ public enum SearchCatalog {
         setting("teleprompter.capture", "Hide the teleprompter from screen sharing", "eye.slash", .page("teleprompter"), [presenting, "Teleprompter", "Privacy"], ["zoom share", "recording", "exclude from capture", "screen share"]),
         setting("teleprompter.voice", "Teleprompter Voice mode", "mic", .page("teleprompter"), [presenting, "Teleprompter", "Voice mode"], ["speech model", "microphone", "whisper", "follow my voice"]),
         setting("teleprompter.shortcuts", "Teleprompter shortcuts", "keyboard", .page("teleprompter"), [presenting, "Teleprompter", "Keyboard shortcuts"], ["hotkey", "keys", "play pause"]),
+        // Talk Timer
+        setting("talk-timer.duration", "Talk Timer duration", "stopwatch", .page("talkTimer"), [presenting, "Talk Timer"], ["minutes", "preset", "length", "countdown", "default time"]),
+        setting("talk-timer.haptics", "Talk Timer haptic pacing cues", "hand.tap", .page("talkTimer"), [presenting, "Talk Timer"], ["vibration", "halfway", "warning", "overtime", "waveform", "spotlight 2", "mx master 4"]),
+        setting("talk-timer.capture", "Hide the talk timer pill from screen sharing", "eye.slash", .page("talkTimer"), [presenting, "Talk Timer"], ["pill", "exclude from capture", "zoom share", "recording", "position", "opacity"]),
+        setting("talk-timer.teleprompter", "Sync Talk Timer with Teleprompter", "text.alignleft", .page("talkTimer"), [presenting, "Talk Timer"], ["teleprompter", "autocue", "play pause", "linked"]),
         // Keystrokes
         setting("keys.enabled", "Keystrokes on or off", "keyboard", .page("keystrokes"), [presenting, "Keystrokes"], ["key caps", "sounds"]),
         setting("keys.show", "Show the keys on screen", "keyboard", .page("keystrokes"), [presenting, "Keystrokes", "Key caps"], ["key caps", "display keys"]),
@@ -216,7 +222,7 @@ public enum SearchCatalog {
     /// Commands that are safe to run straight from the palette: harmless ones, so choosing one just does it. Reading and changing a setting by key is
     /// for scripts, so those two are left out (the settings themselves are found as settings), as are the teleprompter commands that need an argument.
     public static func runnableCommands() -> [AutomationCommandInfo] {
-        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open"].contains($0.id) }
+        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open", "talk-timer.adjust"].contains($0.id) }
     }
 
     /// The command entries: what the automation commands are called on the Automation page, found by what they do.
@@ -246,6 +252,7 @@ public enum SearchCatalog {
         case "draw": return "pencil.tip"
         case "break": return "timer"
         case "teleprompter": return "text.alignleft"
+        case "talk-timer": return "stopwatch"
         case "scene": return "sparkles"
         case "perch": return "pause.circle"
         default: return "bolt"

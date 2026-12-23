@@ -130,13 +130,15 @@ struct MenuPanelModelTests {
                                       // The teleprompter (2026-12-08) came after the old menu.
                                       "teleprompter", "teleprompter.script", "teleprompter.show", "teleprompter.play", "teleprompter.mode",
                                       // Scenes (2026-12-22) came after the old menu.
-                                      "scenes", "scenes.none", "scenes.create", "scenes.edit", "scenes.exit"]
+                                      "scenes", "scenes.none", "scenes.create", "scenes.edit", "scenes.exit",
+                                      // Talk Timer (2026-12-22) came after the old menu.
+                                      "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings"]
 
     /// Row ids of a dynamic family: one member of each family is in the inventory, the rest are the same item for another device, app or workspace.
     static func family(_ id: String) -> String {
         let families = ["devices.device.", "devices.logitech.", "devices.pending.", "scenes.toggle.", "workspaces.run.", "keepAwake.whileOpen.", "audio.output.device.", "audio.output.mute.",
                         "audio.input.device.", "audio.input.mute.", "advanced.hid.", "advanced.conflict."]
-        if MenuPanelModelTests.panelOnly.contains(id) || id.hasPrefix("scenes.toggle.") { return id }
+        if MenuPanelModelTests.panelOnly.contains(id) || id.hasPrefix("scenes.toggle.") || id.hasPrefix("talkTimer.preset.") { return id }
         return families.first { id.hasPrefix($0) && !id.dropFirst($0.count).contains(".") } ?? id
     }
 
@@ -309,7 +311,7 @@ struct MenuPanelModelTests {
     @Test func rowOrderIsStable() {
         let expected = ["header", "devices.device.ist-pro", "devices.logitech.mx-master-3s", "devices.optionsPlus", "devices.quitMouseAssistant", "devices.pending.1234-abcd",
                         "enabled", "macros.stopAll", "scenes", "workspaces", "pin", "pin.unpinAll", "zoom", "teleprompter",
-                        "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror",
+                        "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror", "talkTimer",
                         "permissions.accessibility", "permissions.inputMonitoring", "permissions.open", "advanced", "settings", "quit"]
         #expect(MenuPanelModel.make(.fixtureFull).topRowIDs == expected)
         // Changing what rows say or whether they are on never reorders them.
@@ -556,6 +558,42 @@ struct MenuPanelModelTests {
         // The roles themselves are 12 points or more (not raised to it by the minimum).
         for role in [MenuPanelMetrics.labelRole, MenuPanelMetrics.hintRole, MenuPanelMetrics.supportingRole, MenuPanelMetrics.sectionTitleRole] {
             #expect(MaterialTextStyle.style(role, minimumSize: 0).size >= 12, "\(role)")
+        }
+    }
+
+    // MARK: Talk Timer
+
+    @Test func talkTimerSubpageShowsPresetsWhenIdleAndControlsWhenActive() {
+        var idle = MenuPanelState.fixtureFull
+        idle.talkTimer = .idle
+        idle.talkTimerMinutes = 25
+        let idleModel = MenuPanelModel.make(idle)
+        let idleRow = idleModel.sections.flatMap(\.rows).first { $0.id == "talkTimer" }
+        #expect(idleRow != nil)
+        #expect(idleRow?.detail == nil)
+        if case .page(let sections)? = idleRow?.kind {
+            let ids = sections.flatMap(\.rows).map(\.id)
+            #expect(ids.contains("talkTimer.start"))
+            #expect(ids.contains("talkTimer.preset.30"))
+            #expect(ids.contains("talkTimer.settings"))
+        } else {
+            Issue.record("Expected talkTimer row to be a page")
+        }
+
+        var running = MenuPanelState.fixtureFull
+        running.talkTimer = TalkTimerStatus(phase: .running, remainingSeconds: 900, overtimeSeconds: 0, totalSeconds: 1800, progress: 0.5, urgency: .halfway, clockText: "15:00", displayText: "15:00 left")
+        let runningModel = MenuPanelModel.make(running)
+        let runningRow = runningModel.sections.flatMap(\.rows).first { $0.id == "talkTimer" }
+        #expect(runningRow?.detail == "15:00 left")
+        if case .page(let sections)? = runningRow?.kind {
+            let ids = sections.flatMap(\.rows).map(\.id)
+            #expect(ids.contains("talkTimer.status"))
+            #expect(ids.contains("talkTimer.pause"))
+            #expect(ids.contains("talkTimer.add1"))
+            #expect(ids.contains("talkTimer.stop"))
+            #expect(!ids.contains("talkTimer.resume"))
+        } else {
+            Issue.record("Expected talkTimer row to be a page")
         }
     }
 }

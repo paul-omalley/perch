@@ -107,6 +107,9 @@ final class TeleprompterService {
     var isShowing: Bool { panel?.isVisible ?? false }
     /// Running, or counting in to run.
     var isRunning: Bool { run.isRunning || countdownStart != nil }
+    var hasScript: Bool { wordCount > 0 }
+    var onRunningChanged: ((Bool) -> Void)?
+    private var lastRunning = false
     var mode: TeleprompterMode { run.mode }
     var currentScript: StoredScript? { script }
     /// The open script's place, a spoken-word index (for the page's "Resume at 42%").
@@ -786,6 +789,11 @@ final class TeleprompterService {
         let moving = isShowing && (countdownStart != nil || (run.isRunning && run.mode == .pace) || gliding)
         driver.setRunning(moving)
         publishState()
+        let runningNow = isRunning
+        if runningNow != lastRunning {
+            lastRunning = runningNow
+            onRunningChanged?(runningNow)
+        }
         guard let panel else { return }
         let total = TeleprompterProgress.totalSeconds(wordCount: wordCount, wpm: settings.wpm)      // cached count: runs every frame
         var d = TeleprompterDisplay()

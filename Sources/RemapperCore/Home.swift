@@ -105,6 +105,7 @@ public enum HomeCatalog {
         HomeAction(id: "zoom", title: "Zoom", symbol: "plus.magnifyingglass", kind: .act, command: "zoom.show", summary: "Freeze the screen and zoom in"),
         HomeAction(id: "draw", title: "Draw", symbol: "pencil.tip", kind: .act, command: "draw.show", summary: "Draw on the screen"),
         HomeAction(id: "break", title: "Break Timer", symbol: "timer", kind: .act, command: "break.start", summary: "Start the break timer"),
+        HomeAction(id: "talk-timer", title: "Talk Timer", symbol: "stopwatch", kind: .toggle, command: "talk-timer.toggle", summary: "Countdown timer with haptic pacing cues"),
     ]
 
     public static func isWorkspaceID(_ id: String) -> Bool { id.hasPrefix(workspacePrefix) }
@@ -178,6 +179,9 @@ public enum HomeCatalog {
             guard f.alwaysOnTop.on else { return (false, "Off") }
             if let n = f.alwaysOnTop.detail.flatMap(leadingNumber) { return (true, "\(n) pinned") }
             return (true, "On")
+        case "talk-timer":
+            guard let t = state.talkTimer, t.isActive else { return (false, "Off") }
+            return (true, t.displayText)
         case "pause": return state.paused ? (true, "Paused") : (false, "Running")
         case "key-caps":
             let on = (state.settings["keystrokes.showKeys"].flatMap(bool) ?? false) && f.keystrokes.on

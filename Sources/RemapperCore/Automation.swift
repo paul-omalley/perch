@@ -70,9 +70,10 @@ public struct AutomationState: Codable, Equatable, Sendable {
     public var paused: Bool
     public var features: Features
     public var scene: SceneStatus?
+    public var talkTimer: TalkTimerStatus?
     public var settings: [String: JSONValue]
-    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, scene: SceneStatus? = nil, settings: [String: JSONValue]) {
-        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.scene = scene; self.settings = settings
+    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, scene: SceneStatus? = nil, talkTimer: TalkTimerStatus? = nil, settings: [String: JSONValue]) {
+        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.scene = scene; self.talkTimer = talkTimer; self.settings = settings
     }
 }
 
@@ -118,6 +119,12 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "scene.on", title: "Activate a scene", safety: .guarded, args: ["id", "name"], summary: "Activate a scene and snapshot the current settings so they can be restored"))
         list.append(AutomationCommandInfo(id: "scene.off", title: "Exit the active scene", safety: .safe, summary: "Exit the active scene and restore the settings it changed"))
         list.append(AutomationCommandInfo(id: "scene.toggle", title: "Toggle a scene", safety: .guarded, args: ["id", "name"], summary: "Activate a scene, or exit it and restore settings if it is already active"))
+        list.append(AutomationCommandInfo(id: "talk-timer.start", title: "Start the talk timer", safety: .safe, args: ["minutes"], summary: "Start a countdown talk timer with haptic pacing cues (optional minutes, 1 to 240)"))
+        list.append(AutomationCommandInfo(id: "talk-timer.stop", title: "Stop the talk timer", safety: .safe, summary: "Stop the talk timer and hide its floating pill"))
+        list.append(AutomationCommandInfo(id: "talk-timer.pause", title: "Pause the talk timer", safety: .safe, summary: "Pause the running talk timer"))
+        list.append(AutomationCommandInfo(id: "talk-timer.resume", title: "Resume the talk timer", safety: .safe, summary: "Resume the paused talk timer"))
+        list.append(AutomationCommandInfo(id: "talk-timer.toggle", title: "Toggle the talk timer", safety: .safe, args: ["minutes"], summary: "Start the talk timer, or stop it if it is already running"))
+        list.append(AutomationCommandInfo(id: "talk-timer.adjust", title: "Adjust the talk timer", safety: .safe, args: ["minutes"], summary: "Add or subtract minutes on the active talk timer (-60 to 60, non-zero)"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
@@ -216,6 +223,17 @@ public enum Automation {
             if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "workspace.run needs an id or a name." }
         case "scene.on", "scene.toggle":
             if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty { return "\(info.id) needs an id or a name." }
+        case "talk-timer.start", "talk-timer.toggle":
+            if invocation.has("minutes") {
+                guard let m = invocation.number("minutes") else { return "minutes is a number." }
+                if m < Double(TalkTimerSettings.minDurationMinutes) || m > Double(TalkTimerSettings.maxDurationMinutes) {
+                    return "minutes is from \(TalkTimerSettings.minDurationMinutes) to \(TalkTimerSettings.maxDurationMinutes)."
+                }
+            }
+        case "talk-timer.adjust":
+            guard invocation.has("minutes") else { return "talk-timer.adjust needs minutes." }
+            guard let m = invocation.number("minutes") else { return "minutes is a number." }
+            if m == 0 || m < -60 || m > 60 { return "minutes is from -60 to 60 (non-zero)." }
         case let id where id.hasPrefix("teleprompter."):
             return TeleprompterAutomation.problem(with: invocation)
         default: break

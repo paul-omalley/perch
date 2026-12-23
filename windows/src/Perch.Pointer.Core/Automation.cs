@@ -49,6 +49,8 @@ public sealed class AutomationInvocation : IEquatable<AutomationInvocation>
     {
         if (!Args.TryGetValue(key, out var v) || v is not JsonValue value) return null;
         if (value.TryGetValue<double>(out var n)) return n;
+        if (value.TryGetValue<int>(out var i)) return i;
+        if (value.TryGetValue<long>(out var l)) return l;
         if (value.TryGetValue<string>(out var s) && Automation.TryDouble(s, out var parsed)) return parsed;
         return null;
     }
@@ -111,6 +113,8 @@ public sealed class AutomationState
     public AutomationFeature AlwaysOnTop { get; init; } = new(false);
     /// <summary>The active scene, when reported by the host.</summary>
     public SceneStatus? Scene { get; init; }
+    /// <summary>The talk timer state, when reported by the host.</summary>
+    public TalkTimerStatus? TalkTimer { get; init; }
     public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
 
     public JsonObject ToJson()
@@ -128,6 +132,7 @@ public sealed class AutomationState
             ["settings"] = new JsonObject(Settings.Select(kv => KeyValuePair.Create(kv.Key, kv.Value?.DeepClone())).ToArray()),
         };
         if (Scene != null) o["scene"] = Scene.ToJson();
+        if (TalkTimer != null) o["talkTimer"] = TalkTimer.ToJson();
         return o;
     }
 
@@ -141,6 +146,7 @@ public sealed class AutomationState
         CursorWrap = AutomationFeature.FromJson(n["features"]?["cursorWrap"]), AutoHideCursor = AutomationFeature.FromJson(n["features"]?["autoHideCursor"]),
         Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]), AlwaysOnTop = AutomationFeature.FromJson(n["features"]?["alwaysOnTop"]),
         Scene = SceneStatus.FromJson(n["scene"]),
+        TalkTimer = TalkTimerStatus.FromJson(n["talkTimer"]),
         Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
     };
 }
@@ -200,6 +206,12 @@ public static class Automation
         list.Add(new("scene.on", "Activate a scene", AutomationSafety.Guarded, new[] { "id", "name" }, "Activate a scene and snapshot the current settings so they can be restored"));
         list.Add(new("scene.off", "Exit the active scene", AutomationSafety.Safe, Array.Empty<string>(), "Exit the active scene and restore the settings it changed"));
         list.Add(new("scene.toggle", "Toggle a scene", AutomationSafety.Guarded, new[] { "id", "name" }, "Activate a scene, or exit it and restore settings if it is already active"));
+        list.Add(new("talk-timer.start", "Start the talk timer", AutomationSafety.Safe, new[] { "minutes" }, "Start a countdown talk timer with haptic pacing cues (optional minutes, 1 to 240)"));
+        list.Add(new("talk-timer.stop", "Stop the talk timer", AutomationSafety.Safe, Array.Empty<string>(), "Stop the talk timer and hide its floating pill"));
+        list.Add(new("talk-timer.pause", "Pause the talk timer", AutomationSafety.Safe, Array.Empty<string>(), "Pause the running talk timer"));
+        list.Add(new("talk-timer.resume", "Resume the talk timer", AutomationSafety.Safe, Array.Empty<string>(), "Resume the paused talk timer"));
+        list.Add(new("talk-timer.toggle", "Toggle the talk timer", AutomationSafety.Safe, new[] { "minutes" }, "Start the talk timer, or stop it if it is already running"));
+        list.Add(new("talk-timer.adjust", "Adjust the talk timer", AutomationSafety.Safe, new[] { "minutes" }, "Add or subtract minutes on the active talk timer (-60 to 60, non-zero)"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
@@ -348,6 +360,20 @@ public static class Automation
             case "scene.on":
             case "scene.toggle":
                 if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name"))) return $"{info.Id} needs an id or a name.";
+                break;
+            case "talk-timer.start":
+            case "talk-timer.toggle":
+                if (invocation.Has("minutes"))
+                {
+                    if (invocation.Number("minutes") is not { } ttMinutes) return "minutes is a number.";
+                    if (ttMinutes < TalkTimerSettings.MinDurationMinutes || ttMinutes > TalkTimerSettings.MaxDurationMinutes)
+                        return $"minutes is from {TalkTimerSettings.MinDurationMinutes} to {TalkTimerSettings.MaxDurationMinutes}.";
+                }
+                break;
+            case "talk-timer.adjust":
+                if (!invocation.Has("minutes")) return "talk-timer.adjust needs minutes.";
+                if (invocation.Number("minutes") is not { } adjMinutes) return "minutes is a number.";
+                if (adjMinutes == 0 || adjMinutes < -60 || adjMinutes > 60) return "minutes is from -60 to 60 (non-zero).";
                 break;
             case var cmd when cmd.StartsWith("teleprompter.", StringComparison.Ordinal):
                 return Teleprompter.TeleprompterAutomation.Problem(invocation);

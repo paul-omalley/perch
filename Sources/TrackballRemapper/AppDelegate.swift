@@ -146,6 +146,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TeleprompterService.shared.onSettingsChange = { [weak self] settings in self?.config.teleprompter = settings }
         MainActor.assumeIsolated {
             SceneService.shared.attach(store: store, isPaused: { [weak self] in !(self?.engine.enabled ?? true) }, flash: { [weak self] text in self?.flash(text) })
+            TalkTimerService.shared.attach(
+                store: store,
+                playHaptic: { [weak self] waveform, kind in self?.logitech.playHaptic(waveform, on: kind) },
+                hasHaptics: { [weak self] kind in self?.logitech.hasHaptics(on: kind) ?? false },
+                flash: { [weak self] text in self?.flash(text) }
+            )
         }
 
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
@@ -637,6 +643,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
         SceneService.shared.shutdown()
+        TalkTimerService.shared.shutdown()
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
@@ -1162,6 +1169,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.teleprompterScript = t.currentScript?.title
         s.teleprompterShowShortcut = tk["show"]?.keyCode.map { KeyNames.description(keyCode: $0, modifiers: tk["show"]?.modifiers ?? []) }
         s.teleprompterPlayShortcut = tk["playPause"]?.keyCode.map { KeyNames.description(keyCode: $0, modifiers: tk["playPause"]?.modifiers ?? []) }
+        s.talkTimer = TalkTimerService.shared.status
+        s.talkTimerMinutes = config.talkTimer.durationMinutes
         s.ringOn = config.ring.alwaysOn
         s.keystrokesOn = config.keystrokes.enabled
         let awake = KeepAwakeService.shared
@@ -1200,6 +1209,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             if case .failure(let err) = SceneService.shared.toggle(id) { flash(err.message) }
         case .exitScene: SceneService.shared.deactivate(manual: true)
         case .openScenes: openScenesPage()
+        case .startTalkTimer(let minutes):
+            if case .failure(let err) = TalkTimerService.shared.start(minutes: minutes) { flash(err.message) }
+        case .stopTalkTimer: TalkTimerService.shared.stop()
+        case .pauseTalkTimer: TalkTimerService.shared.pause()
+        case .resumeTalkTimer: TalkTimerService.shared.resume()
+        case .adjustTalkTimer(let minutes):
+            if case .failure(let err) = TalkTimerService.shared.adjust(minutes: minutes) { flash(err.message) }
+        case .openTalkTimer: openTalkTimerPage()
         case .runWorkspace(let id): if let w = config.workspaces.first(where: { $0.id == id }) { WorkspaceService.shared.run(w) }
         case .openWorkspaces: openWorkspacesPage()
         case .togglePin: AlwaysOnTopService.shared.toggleFront()
@@ -1286,6 +1303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         AlwaysOnTopService.shared.apply(cfg.windowTools)
         ZoomToolsService.shared.apply(cfg.zoomTools)
         TeleprompterService.shared.apply(cfg.teleprompter)
+        TalkTimerService.shared.applySettings()
         AudioRuntime.controller?.apply(settings: cfg.audio)
         SceneService.shared.refreshConfig()
     }
@@ -1294,6 +1312,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openScenesPage() {
         openSettings()
         settingsWindow.openPresenting(.scenes)
+    }
+
+    /// Opens Settings on the Talk Timer page.
+    private func openTalkTimerPage() {
+        openSettings()
+        settingsWindow.openPresenting(.talkTimer)
     }
 
     /// Opens Settings on the Workspaces page.

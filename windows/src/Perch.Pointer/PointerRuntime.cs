@@ -97,6 +97,7 @@ internal sealed class PointerRuntime
     private readonly Audio.AudioService audio;
     private readonly HyperKey.HyperKeyController hyperKey;
     private readonly Teleprompter.TeleprompterService teleprompter;
+    private readonly Presenting.TalkTimerService talkTimer;
     private readonly SceneService scenes;
     private GestureFeedbackOverlay? feedback;
     private readonly ActionsRingHold ringHold = new();
@@ -112,6 +113,7 @@ internal sealed class PointerRuntime
     internal Audio.AudioService Audio => audio;
     internal HyperKey.HyperKeyController HyperKey => hyperKey;
     internal Teleprompter.TeleprompterService Teleprompter => teleprompter;
+    internal Presenting.TalkTimerService TalkTimer => talkTimer;
     internal IPerchHost Host => host;
     internal SceneService Scenes => scenes;
 
@@ -123,6 +125,7 @@ internal sealed class PointerRuntime
         audio = new Audio.AudioService(host);
         hyperKey = new HyperKey.HyperKeyController(host, ui);
         teleprompter = new Teleprompter.TeleprompterService(host, ui);
+        talkTimer = new Presenting.TalkTimerService(host, ui, teleprompter);
         scenes = new SceneService(host, ui, this);
         wheel.Momentum = momentum;
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
@@ -245,6 +248,7 @@ internal sealed class PointerRuntime
         audio.Dispose();
         hyperKey.Dispose();
         teleprompter.Dispose();
+        talkTimer.Dispose();
         ring.Stop();
         ringKey.Dispose();
         toolKeys.Dispose();
@@ -281,6 +285,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Hyper key settings", e); }
         try { teleprompter.Apply(PointerConfig.Teleprompter(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Teleprompter settings", e); }
+        try { talkTimer.Apply(PointerConfig.TalkTimer(host.Config)); }
+        catch (Exception e) { Log.Error("Could not read the Talk Timer settings", e); }
         try { scenes.RefreshConfig(); }
         catch (Exception e) { Log.Error("Could not read the Scenes settings", e); }
         try { tools.Apply(PointerConfig.PointerTools(host.Config)); }
@@ -299,7 +305,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); teleprompter.EnsureOnScreen(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); teleprompter.EnsureOnScreen(); talkTimer.EnsureOnScreen(); AfterEffects(); });
 
     private void RefreshMonitors()
     {

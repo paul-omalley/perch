@@ -91,11 +91,15 @@ internal sealed class TeleprompterService : IDisposable
     public TeleprompterVoiceStatusText.Status VoiceStatus { get; private set; } = new TeleprompterVoiceStatusText.Status.Idle();
 
     public event Action? StateChanged;
+    public event Action<bool>? RunningChanged;
     public event Action? LibraryChanged;
     public event Action<TeleprompterVoiceStatusText.Status>? VoiceStatusChanged;
 
+    private bool lastRunning;
+
     public bool IsShowing => window?.IsVisible ?? false;
     public bool IsRunning => run.IsRunning || countdownStart != null;
+    public bool HasScript => wordCount > 0;
     public TeleprompterMode Mode => run.Mode;
     public StoredScript? CurrentScript => script;
     public string? CurrentTitle => script?.Title;
@@ -684,6 +688,12 @@ internal sealed class TeleprompterService : IDisposable
                 Persist(run.Position, markSaved: false);
         }
         StateChanged?.Invoke();
+        var runningNow = IsRunning;
+        if (runningNow != lastRunning)
+        {
+            lastRunning = runningNow;
+            RunningChanged?.Invoke(runningNow);
+        }
     }
 
     private void SetRendering(bool on)
