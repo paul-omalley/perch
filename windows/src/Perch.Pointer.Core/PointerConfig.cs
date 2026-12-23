@@ -105,6 +105,12 @@ public static class PointerConfig
     public static void SetScenes(AppConfig c, IEnumerable<PerchScene> scenes) => SceneStore.Write(c, scenes);
     public static void UpdateScenes(AppConfig c, Action<List<PerchScene>> change) { var list = Scenes(c); change(list); SetScenes(c, list); }
 
+    public const string TalkTimerSection = "talkTimer";
+
+    public static TalkTimerSettings TalkTimer(AppConfig c) => c.GetSection<TalkTimerSettings>(TalkTimerSection) ?? new TalkTimerSettings();
+    public static void SetTalkTimer(AppConfig c, TalkTimerSettings settings) => c.SetSection(TalkTimerSection, settings.Normalized());
+    public static void UpdateTalkTimer(AppConfig c, Action<TalkTimerSettings> change) { var t = TalkTimer(c); change(t); SetTalkTimer(c, t); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {

@@ -83,6 +83,7 @@ internal sealed class HubPage : PerchPage
                     new TileSpec("Mirror", "Your camera in a small window over everything", SymbolRegular.Video24, "pointer.shared.mirror"),
                     new TileSpec("Audio", "Switch speakers and microphones, hide unused devices, and keep muted devices muted", SymbolRegular.Speaker224, "pointer.shared.audio"),
                     new TileSpec("Teleprompter", "Floating script reader with Pace, Manual and local Voice follow", SymbolRegular.TextAlignJustifyLow24, "pointer.shared.teleprompter"),
+                    new TileSpec("Talk Timer", "Countdown timer with haptic pacing cues and a private pill", SymbolRegular.Timer24, "pointer.shared.talktimer"),
                     new TileSpec("Keystrokes", "Key caps on screen and keyboard sounds", SymbolRegular.Keyboard24, "pointer.shared.keystrokes")));
                 content.AddRange(Group(ctx, "Windows",
                     new TileSpec("Always On Top", "Keep a window above all the others", SymbolRegular.Pin24, "pointer.shared.alwaysontop"),

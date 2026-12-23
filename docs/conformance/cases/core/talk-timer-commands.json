@@ -1,0 +1,174 @@
+{
+  "id": "talk-timer-commands",
+  "kind": "router",
+  "area": "core",
+  "description": "The talk-timer commands are all safe via links; talk-timer.adjust requires a non-zero minutes value between -60 and 60.",
+  "host": "default",
+  "steps": [
+    {
+      "name": "talk-timer.start runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.start",
+          "args": {
+            "minutes": 20
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran talk-timer.start"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.stop runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.stop"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran talk-timer.stop"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.pause runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.pause"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran talk-timer.pause"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.resume runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.resume"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran talk-timer.resume"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.toggle runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.toggle"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "talk-timer toggle"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.adjust runs with non-zero minutes",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "talk-timer.adjust",
+          "args": {
+            "minutes": 5
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran talk-timer.adjust"
+          }
+        }
+      }
+    },
+    {
+      "name": "talk-timer.adjust rejects missing minutes",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "talk-timer.adjust"
+        }
+      },
+      "expect": {
+        "status": 400
+      }
+    },
+    {
+      "name": "talk-timer.adjust rejects zero minutes",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "talk-timer.adjust",
+          "args": {
+            "minutes": 0
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "talk-timer.start rejects out-of-range minutes",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "talk-timer.start",
+          "args": {
+            "minutes": 999
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    }
+  ]
+}

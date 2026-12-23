@@ -308,6 +308,23 @@ public sealed class PointerFeature : IPerchFeature
     public static (bool Ok, string Message, string? Code) ToggleScene(string idOrName) =>
         Current?.Scenes.Toggle(idOrName) ?? (false, "Perch is not ready yet.", null);
 
+    // ---- Talk Timer
+
+    public static TalkTimerStatus TalkTimerStatus => Current?.TalkTimer.Status ?? TalkTimerStatus.Idle;
+    public static int TalkTimerDefaultMinutes => Current != null ? PointerConfig.TalkTimer(Current.Host.Config).DurationMinutes : 30;
+    public static (bool Ok, string Message) StartTalkTimer(int? minutes = null) =>
+        Current?.TalkTimer.Start(minutes) ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) StopTalkTimer() =>
+        Current?.TalkTimer.Stop() ?? (true, "Talk timer is already off");
+    public static (bool Ok, string Message) PauseTalkTimer() =>
+        Current?.TalkTimer.Pause() ?? (true, "Talk timer is not running");
+    public static (bool Ok, string Message) ResumeTalkTimer() =>
+        Current?.TalkTimer.Resume() ?? (true, "Talk timer is not paused");
+    public static (bool Ok, string Message) ToggleTalkTimer(int? minutes = null) =>
+        Current?.TalkTimer.Toggle(minutes) ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) AdjustTalkTimer(int minutes) =>
+        Current?.TalkTimer.Adjust(minutes) ?? (false, "Perch is not ready yet.");
+
     /// <summary>The settings every mouse starts from, as pages of their own: effects (with the cursor ring), pointer speed, and the wheel.</summary>
     public IEnumerable<PerchPage> GlobalPages()
     {
@@ -320,6 +337,7 @@ public sealed class PointerFeature : IPerchFeature
         yield return new MirrorPage();
         yield return new AudioPage();
         yield return new TeleprompterPage();
+        yield return new TalkTimerPage();
         yield return new KeyboardPage();
         yield return new PointerToolsPage();
         yield return new AlwaysOnTopPage();

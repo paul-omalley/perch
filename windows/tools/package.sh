@@ -3,7 +3,7 @@
 # Usage: tools/package.sh [version]     Output: dist/Perch-Windows-<version>.zip
 set -e
 cd "$(dirname "$0")/.."
-VERSION="${1:-2.16.0}"
+VERSION="${1:-2.17.0}"
 dotnet test Perch.sln
 rm -rf dist/stage && mkdir -p dist/stage/"Perch for Windows"
 dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o dist/stage/"Perch for Windows"

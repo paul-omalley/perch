@@ -67,6 +67,8 @@ public static class ConfigItems
         new("teleprompter", "Teleprompter"),
         // The Mac's global/scenes: reversible bundles of presenting tools, audio choices and an optional workspace.
         new("scenes", "Scenes", Kind: JsonValueKind.Array),
+        // The Mac's global/talkTimer: countdown timer with haptic pacing cues.
+        new("talkTimer", "Talk Timer", Kind: JsonValueKind.Object),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

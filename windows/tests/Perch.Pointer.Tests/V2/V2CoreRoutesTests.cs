@@ -309,7 +309,7 @@ public class V1CompatibilityTests
     [Fact]
     public async Task EveryOneOfTheFiftyCommandIdsStillRunsThroughV1()
     {
-        Assert.Equal(63, Automation.Commands.Count);
+        Assert.Equal(69, Automation.Commands.Count);
         foreach (var info in Automation.Commands)
         {
             var args = new JsonObject();
@@ -320,6 +320,7 @@ public class V1CompatibilityTests
                 case "action.run": case "macro.run": args["id"] = "x"; break;
                 case "workspace.run": args["name"] = "x"; break;
                 case "scene.on": case "scene.toggle": args["name"] = "x"; break;
+                case "talk-timer.adjust": args["minutes"] = 1; break;
                 case "teleprompter.speed": args["wpm"] = 150; break;
                 case "teleprompter.jump": args["sentences"] = 1; break;
                 case "teleprompter.open": args["name"] = "x"; break;

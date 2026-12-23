@@ -32,6 +32,7 @@ public static class PerchSymbols
         ["battery.25percent"] = "Battery224", ["rectangle.connected.to.line.below"] = "PlugConnected24", ["circle.circle"] = "Circle24",
         ["speaker.slash"] = "SpeakerMute24", ["list.bullet"] = "TextBulletList24", ["headphones"] = "Headphones24", ["xmark.circle"] = "DismissCircle24",
         ["mic"] = "Mic24", ["text.alignleft"] = "TextAlignJustifyLow24", ["textformat.size"] = "TextFontSize24", ["keyboard.badge.ellipsis"] = "Keyboard24",
+        ["stopwatch"] = "Timer24",
     };
 
     /// <summary>The Fluent icon name for a Mac symbol name (<see cref="Fallback"/> when there is none).</summary>

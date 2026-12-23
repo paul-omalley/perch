@@ -177,6 +177,7 @@ public static class HomeCatalog
         new HomeAction("zoom", "Zoom", "plus.magnifyingglass", HomeActionKind.Act, "zoom.show", "Freeze the screen and zoom in"),
         new HomeAction("draw", "Draw", "pencil.tip", HomeActionKind.Act, "draw.show", "Draw on the screen"),
         new HomeAction("break", "Break Timer", "timer", HomeActionKind.Act, "break.start", "Start the break timer"),
+        new HomeAction("talk-timer", "Talk Timer", "stopwatch", HomeActionKind.Toggle, "talk-timer.toggle", "Countdown timer with haptic pacing cues"),
     };
 
     public static bool IsWorkspaceId(string id) => id.StartsWith(WorkspacePrefix, StringComparison.Ordinal);
@@ -263,6 +264,9 @@ public static class HomeCatalog
                 if (!state.AlwaysOnTop.On) return (false, "Off");
                 if (LeadingNumber(state.AlwaysOnTop.Detail) is { } n) return (true, $"{n} pinned");
                 return (true, "On");
+            case "talk-timer":
+                if (state.TalkTimer is not { IsActive: true } t) return (false, "Off");
+                return (true, t.DisplayText);
             case "pause": return state.Paused ? (true, "Paused") : (false, "Running");
             case "key-caps":
             {

@@ -121,10 +121,11 @@ import Testing
         }
         // Every tile runs a command that exists, and the toggles are the automation toggle names.
         for a in HomeCatalog.actions { #expect(Automation.info(a.command) != nil, "\(a.command)") }
-        for a in HomeCatalog.actions where a.kind == .toggle && a.id != "pause" { #expect(a.command == "\(a.id).toggle" && Automation.toggles.contains(a.id)) }
+        for a in HomeCatalog.actions where a.kind == .toggle && a.id != "pause" && a.id != "talk-timer" { #expect(a.command == "\(a.id).toggle" && Automation.toggles.contains(a.id)) }
         #expect(HomeCatalog.actions.first { $0.id == "mouse-jump" }?.command == "mouse-jump.show")
         #expect(HomeCatalog.actions.first { $0.id == "break" }?.command == "break.start")
         #expect(HomeCatalog.actions.first { $0.id == "pause" }?.command == "perch.toggle")
+        #expect(HomeCatalog.actions.first { $0.id == "talk-timer" }?.command == "talk-timer.toggle")
         // Every default is a known action.
         for id in HomeSettings.defaultQuickActions { #expect(HomeCatalog.action(for: id, workspaces: []) != nil) }
     }

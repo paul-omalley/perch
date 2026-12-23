@@ -351,6 +351,8 @@ internal sealed class TrayPopupController : IDisposable
         presenting.Add(new TrayPanelRow { Id = "hideDesktop", Title = "Hide Desktop", Icon = SymbolRegular.Desktop24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.DesktopHidden, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleHideDesktop });
         presenting.Add(new TrayPanelRow { Id = "focusDim", Title = "Focus Dim", Icon = SymbolRegular.WeatherMoon24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.FocusDimOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleFocusDim });
         presenting.Add(new TrayPanelRow { Id = "mirror", Title = "Mirror", Icon = SymbolRegular.Camera24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.MirrorOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleMirror });
+        var tt = Perch.Pointer.PointerFeature.TalkTimerStatus;
+        presenting.Add(new TrayPanelRow { Id = "talkTimer", Title = "Talk Timer", Detail = tt.IsActive ? tt.DisplayText : null, Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Page, Subpage = BuildTalkTimerSubpage });
         presenting.Add(new TrayPanelRow { Id = "cursorWrap", Title = "Cursor Wrap", Icon = SymbolRegular.ArrowSwap24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.CursorWrapOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleCursorWrap });
         presenting.Add(new TrayPanelRow { Id = "autoHideCursor", Title = "Auto Hide Cursor", Icon = SymbolRegular.EyeOff24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.AutoHideCursorOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleAutoHideCursor });
         sections.Add(new TrayPanelSection("presenting", "Presenting", presenting));
@@ -414,6 +416,47 @@ internal sealed class TrayPopupController : IDisposable
         sections.Add(new TrayPanelSection("scenes.more", null, new[]
         {
             new TrayPanelRow { Id = "scenes.edit", Title = "Manage scenes…", Icon = SymbolRegular.Edit24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.scenes") },
+        }));
+        return sections;
+    }
+
+    private IReadOnlyList<TrayPanelSection> BuildTalkTimerSubpage()
+    {
+        var sections = new List<TrayPanelSection>();
+        var status = Perch.Pointer.PointerFeature.TalkTimerStatus;
+        if (status.IsActive)
+        {
+            var rows = new List<TrayPanelRow>
+            {
+                new() { Id = "talkTimer.status", Title = status.DisplayText, Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Info },
+            };
+            if (status.Phase == Perch.Pointer.Core.TalkTimerPhase.Running)
+                rows.Add(new() { Id = "talkTimer.pause", Title = "Pause", Icon = SymbolRegular.Pause24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.PauseTalkTimer() });
+            else if (status.Phase == Perch.Pointer.Core.TalkTimerPhase.Paused)
+                rows.Add(new() { Id = "talkTimer.resume", Title = "Resume", Icon = SymbolRegular.Play24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.ResumeTalkTimer() });
+            rows.Add(new() { Id = "talkTimer.add1", Title = "+1 min", Icon = SymbolRegular.Add24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.AdjustTalkTimer(1) });
+            rows.Add(new() { Id = "talkTimer.add5", Title = "+5 min", Icon = SymbolRegular.Add24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.AdjustTalkTimer(5) });
+            rows.Add(new() { Id = "talkTimer.sub1", Title = "-1 min", Icon = SymbolRegular.Subtract24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.AdjustTalkTimer(-1) });
+            rows.Add(new() { Id = "talkTimer.stop", Title = "Stop", Icon = SymbolRegular.Stop24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.StopTalkTimer() });
+            sections.Add(new TrayPanelSection("talkTimer.active", null, rows));
+        }
+        else
+        {
+            var defaultMin = Perch.Pointer.PointerFeature.TalkTimerDefaultMinutes;
+            var rows = new List<TrayPanelRow>
+            {
+                new() { Id = "talkTimer.start", Title = $"Start ({defaultMin} min)", Icon = SymbolRegular.Play24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.StartTalkTimer(defaultMin) },
+            };
+            foreach (var preset in Perch.Pointer.Core.TalkTimerSettings.Presets)
+            {
+                var m = preset;
+                rows.Add(new() { Id = $"talkTimer.preset.{m}", Title = $"{m} min", Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => Perch.Pointer.PointerFeature.StartTalkTimer(m) });
+            }
+            sections.Add(new TrayPanelSection("talkTimer.presets", "Quick start", rows));
+        }
+        sections.Add(new TrayPanelSection("talkTimer.more", null, new[]
+        {
+            new TrayPanelRow { Id = "talkTimer.settings", Title = "Talk Timer settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.talktimer") },
         }));
         return sections;
     }

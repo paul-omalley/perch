@@ -1084,6 +1084,13 @@ final class LogitechService {
         }
     }
 
+    /// Whether at least one ready device of the given kind (or any kind when nil) supports haptics.
+    func hasHaptics(on kind: DeviceKind?) -> Bool {
+        devices.values.contains { dev in
+            dev.ready && dev.status.hasHaptics && (kind == nil || dev.kind == kind)
+        }
+    }
+
     /// Play a haptic pattern on the devices of one kind (every kind when nil) that have haptics and list the pattern as one
     /// they can play. A device whose list lacks it is skipped and the log says so; a device that did not give a list is tried.
     func playHaptic(_ waveform: Int, on kind: DeviceKind?) {

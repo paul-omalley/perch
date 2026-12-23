@@ -67,6 +67,9 @@ public struct MenuPanelState: Equatable, Sendable {
     public var teleprompterScript: String?
     public var teleprompterShowShortcut: String?
     public var teleprompterPlayShortcut: String?
+    // Talk Timer.
+    public var talkTimer: TalkTimerStatus = .idle
+    public var talkTimerMinutes: Int = 30
 
     // Presenting.
     public var ringOn = false
@@ -108,6 +111,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     case toggleEnabled, stopAllMacros, toggleScene(String), exitScene, openScenes, runWorkspace(String), openWorkspaces, togglePin, unpinAll
     case toggleZoom, toggleDraw, toggleBreak, startBreak(minutes: Int)
     case toggleTeleprompter, toggleTeleprompterPlay
+    case startTalkTimer(Int?), stopTalkTimer, pauseTalkTimer, resumeTalkTimer, adjustTalkTimer(Int), openTalkTimer
     case toggleRing, toggleKeystrokes
     case keepAwakeFor(minutes: Int), keepAwakeUntil, keepAwakeWhileOpen(pid: Int32), toggleKeepAwakeDisplaySleep, toggleKeepAwake
     case chooseAudio(uid: String, scope: AudioScope), setAudioMuted(uid: String, scope: AudioScope, muted: Bool)
@@ -121,7 +125,8 @@ public enum MenuPanelAction: Equatable, Sendable {
     public var closesPanel: Bool {
         switch self {
         case .toggleEnabled, .toggleScene, .exitScene, .toggleRing, .toggleKeystrokes, .toggleHideDesktop, .toggleFocusDim, .toggleMirror, .toggleKeepAwakeDisplaySleep,
-             .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros, .toggleTeleprompter, .toggleTeleprompterPlay:
+             .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros, .toggleTeleprompter, .toggleTeleprompterPlay,
+             .startTalkTimer, .stopTalkTimer, .pauseTalkTimer, .resumeTalkTimer, .adjustTalkTimer:
             return false
         default:
             return true
@@ -304,6 +309,8 @@ extension MenuPanelModel {
             MenuPanelRow(id: "hideDesktop", title: "Hide Desktop", systemImage: "rectangle.dashed", kind: .toggle(s.hideDesktop), action: .toggleHideDesktop),
             MenuPanelRow(id: "focusDim", title: "Focus Dim", systemImage: "moon", kind: .toggle(s.focusDim), action: .toggleFocusDim),
             MenuPanelRow(id: "mirror", title: "Mirror", systemImage: "person.crop.circle", kind: .toggle(s.mirror), action: .toggleMirror),
+            MenuPanelRow(id: "talkTimer", title: "Talk Timer", systemImage: "stopwatch", kind: .page(talkTimerPage(s)),
+                         detail: s.talkTimer.isActive ? s.talkTimer.displayText : nil),
         ]
         out.append(MenuPanelSection(id: "presenting", title: "Presenting", rows: presenting))
 
@@ -392,6 +399,37 @@ extension MenuPanelModel {
             MenuPanelRow(id: "teleprompter.mode", title: "Mode: \(s.teleprompterMode.title)", systemImage: "dial.medium", kind: .info),
         ]
         return [MenuPanelSection(id: "teleprompter.controls", rows: rows)]
+    }
+
+    private static func talkTimerPage(_ s: MenuPanelState) -> [MenuPanelSection] {
+        var sections: [MenuPanelSection] = []
+        if s.talkTimer.isActive {
+            var rows: [MenuPanelRow] = [
+                MenuPanelRow(id: "talkTimer.status", title: s.talkTimer.displayText, systemImage: "stopwatch", kind: .info),
+            ]
+            if s.talkTimer.phase == .running {
+                rows.append(MenuPanelRow(id: "talkTimer.pause", title: "Pause", systemImage: "pause.fill", kind: .action, action: .pauseTalkTimer))
+            } else if s.talkTimer.phase == .paused {
+                rows.append(MenuPanelRow(id: "talkTimer.resume", title: "Resume", systemImage: "play.fill", kind: .action, action: .resumeTalkTimer))
+            }
+            rows.append(MenuPanelRow(id: "talkTimer.add1", title: "+1 min", systemImage: "plus", kind: .action, action: .adjustTalkTimer(1)))
+            rows.append(MenuPanelRow(id: "talkTimer.add5", title: "+5 min", systemImage: "plus", kind: .action, action: .adjustTalkTimer(5)))
+            rows.append(MenuPanelRow(id: "talkTimer.sub1", title: "-1 min", systemImage: "minus", kind: .action, action: .adjustTalkTimer(-1)))
+            rows.append(MenuPanelRow(id: "talkTimer.stop", title: "Stop", systemImage: "stop.fill", kind: .action, action: .stopTalkTimer))
+            sections.append(MenuPanelSection(id: "talkTimer.active", rows: rows))
+        } else {
+            var rows: [MenuPanelRow] = [
+                MenuPanelRow(id: "talkTimer.start", title: "Start (\(s.talkTimerMinutes) min)", systemImage: "play.fill", kind: .action, action: .startTalkTimer(s.talkTimerMinutes)),
+            ]
+            for m in TalkTimerSettings.presets {
+                rows.append(MenuPanelRow(id: "talkTimer.preset.\(m)", title: "\(m) min", systemImage: "stopwatch", kind: .action, action: .startTalkTimer(m)))
+            }
+            sections.append(MenuPanelSection(id: "talkTimer.presets", title: "Quick start", rows: rows))
+        }
+        sections.append(MenuPanelSection(id: "talkTimer.more", rows: [
+            MenuPanelRow(id: "talkTimer.settings", title: "Talk Timer settings…", systemImage: "gearshape", kind: .action, action: .openTalkTimer),
+        ]))
+        return sections
     }
 
     private static func keepAwakePage(_ s: MenuPanelState) -> [MenuPanelSection] {

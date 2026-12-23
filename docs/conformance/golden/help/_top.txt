@@ -35,6 +35,7 @@ Commands:
   break             Break timer: a full-screen countdown
   teleprompter      Teleprompter: a floating script reader for presenting
   scene             Scenes: reversible bundles of presenting tools
+  talk-timer        Talk timer with haptic pacing cues
   perch             Pause and resume Perch itself
   set               Change a setting
   get               Read a setting

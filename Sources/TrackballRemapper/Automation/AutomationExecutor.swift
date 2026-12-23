@@ -60,6 +60,7 @@ final class AutomationExecutor {
         case "always-on-top": return alwaysOnTop(verb)
         case "teleprompter": return teleprompter(verb, inv)
         case "scene": return runScene(verb, inv)
+        case "talk-timer": return runTalkTimer(verb, inv)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
@@ -151,6 +152,29 @@ final class AutomationExecutor {
             return SceneService.shared.toggle(which).map { AutomationReply($0) }
         default:
             return .failure(AutomationError("Scenes have no \"\(verb)\".", kind: .notFound))
+        }
+    }
+
+    private func runTalkTimer(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        let minutes = inv.number("minutes").map { Int($0.rounded()) }
+        switch verb {
+        case "start":
+            return TalkTimerService.shared.start(minutes: minutes).map { AutomationReply($0) }
+        case "stop":
+            return .success(AutomationReply(TalkTimerService.shared.stop()))
+        case "pause":
+            return .success(AutomationReply(TalkTimerService.shared.pause()))
+        case "resume":
+            return .success(AutomationReply(TalkTimerService.shared.resume()))
+        case "toggle":
+            return TalkTimerService.shared.toggle(minutes: minutes).map { AutomationReply($0) }
+        case "adjust":
+            guard let adj = minutes else {
+                return .failure(AutomationError("talk-timer.adjust needs minutes.", kind: .invalid))
+            }
+            return TalkTimerService.shared.adjust(minutes: adj).map { AutomationReply($0) }
+        default:
+            return .failure(AutomationError("Talk Timer has no \"\(verb)\".", kind: .notFound))
         }
     }
 
@@ -267,6 +291,7 @@ final class AutomationExecutor {
                             cursorWrap: feature(store.config.pointerTools.wrapEnabled), autoHideCursor: feature(store.config.pointerTools.hideEnabled), spotlight: feature(store.config.pointerTools.spotlightEnabled),
                             alwaysOnTop: .init(on: AlwaysOnTopService.shared.isOn, detail: AlwaysOnTopService.shared.isOn ? AlwaysOnTopService.shared.detail : nil)),
             scene: SceneService.shared.status,
+            talkTimer: TalkTimerService.shared.status,
             settings: settings)
     }
 }

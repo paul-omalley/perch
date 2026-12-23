@@ -1,0 +1,26 @@
+perch talk-timer: Talk timer with haptic pacing cues
+
+Usage:
+  perch talk-timer <command> [options]
+
+A countdown timer for live talks with optional haptic pacing cues on compatible
+Logitech devices and a screen-share-excluded floating pill. Verbs: start, stop,
+pause, resume, toggle, adjust.
+
+Commands:
+  start     Start the talk timer
+  stop      Stop the talk timer
+  pause     Pause the talk timer
+  resume    Resume the talk timer
+  toggle    Toggle the talk timer
+  adjust    Adjust the talk timer
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

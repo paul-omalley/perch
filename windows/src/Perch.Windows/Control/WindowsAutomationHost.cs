@@ -104,6 +104,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             Spotlight = new AutomationFeature(PointerFeature.SpotlightOn),
             AlwaysOnTop = new AutomationFeature(PointerFeature.AlwaysOnTopOn, PointerFeature.AlwaysOnTopDetail),
             Scene = PointerFeature.ActiveScene,
+            TalkTimer = PointerFeature.TalkTimerStatus,
             Settings = settings,
         };
     }
@@ -136,6 +137,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
                 return AutomationResult.Done("Mouse Jump shown");
             case "always-on-top": return AlwaysOnTop(verb);
             case "scene": return RunScene(verb, inv);
+            case "talk-timer": return RunTalkTimer(verb, inv);
             case "workspace": return RunWorkspace(inv);
             case "zoom" when verb == "show": return Outcome(PointerFeature.ShowZoom());
             case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());
@@ -266,6 +268,23 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             return ok ? AutomationResult.Done(message) : AutomationResult.Bad(message, code);
         }
         return AutomationResult.Bad($"Scenes have no \"{verb}\".");
+    }
+
+    private static AutomationResult RunTalkTimer(string verb, AutomationInvocation inv)
+    {
+        int? minutes = inv.Number("minutes") is { } m ? (int)Math.Round(m) : null;
+        return verb switch
+        {
+            "start" => Outcome(PointerFeature.StartTalkTimer(minutes)),
+            "stop" => Outcome(PointerFeature.StopTalkTimer()),
+            "pause" => Outcome(PointerFeature.PauseTalkTimer()),
+            "resume" => Outcome(PointerFeature.ResumeTalkTimer()),
+            "toggle" => Outcome(PointerFeature.ToggleTalkTimer(minutes)),
+            "adjust" => minutes is { } adj
+                ? Outcome(PointerFeature.AdjustTalkTimer(adj))
+                : AutomationResult.Bad("talk-timer.adjust needs minutes.", "missing-argument"),
+            _ => AutomationResult.Bad($"Talk Timer has no \"{verb}\"."),
+        };
     }
 
     private AutomationResult KeepAwake(string verb, AutomationInvocation inv)

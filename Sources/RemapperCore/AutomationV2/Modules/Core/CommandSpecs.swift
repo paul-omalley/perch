@@ -30,6 +30,12 @@ extension Automation {
                     CommandArg("title", .string, summary: "A title for the new script (the first heading or words are used without it)")]
         case "scene.on", "scene.toggle":
             return [CommandArg("id", .string, summary: "A scene id"), CommandArg("name", .string, summary: "A scene name")]
+        case "talk-timer.start":
+            return [CommandArg("minutes", .number, min: Double(TalkTimerSettings.minDurationMinutes), max: Double(TalkTimerSettings.maxDurationMinutes), summary: "Talk length in minutes (the setting is used without it)")]
+        case "talk-timer.toggle":
+            return [CommandArg("minutes", .number, min: Double(TalkTimerSettings.minDurationMinutes), max: Double(TalkTimerSettings.maxDurationMinutes), summary: "Talk length in minutes when starting (the setting is used without it)")]
+        case "talk-timer.adjust":
+            return [CommandArg("minutes", .number, required: true, min: -60, max: 60, summary: "Minutes to add or subtract (-60 to 60, non-zero)")]
         default: return []
         }
     }
