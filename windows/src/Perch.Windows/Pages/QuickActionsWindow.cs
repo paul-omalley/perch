@@ -103,10 +103,11 @@ internal sealed class QuickActionsWindow : FluentWindow
     {
         var workspaces = Workspaces;
         var scenes = SceneStore.Read(host.Config);
+        var deskKvmPresets = PointerConfig.DeskKvm(host.Config).Presets;
         var home = Home;
-        var chosen = HomeCatalog.Tiles(home, workspaces, scenes);
+        var chosen = HomeCatalog.Tiles(home, workspaces, scenes, deskKvmPresets);
         var chosenIds = chosen.Select(a => a.Id).ToHashSet();
-        var available = HomeCatalog.Candidates(workspaces, scenes).Where(a => !chosenIds.Contains(a.Id)).ToList();
+        var available = HomeCatalog.Candidates(workspaces, scenes, deskKvmPresets).Where(a => !chosenIds.Contains(a.Id)).ToList();
         reset.IsEnabled = !home.QuickActions.SequenceEqual(HomeSettings.DefaultQuickActions);
 
         content.Children.Clear();

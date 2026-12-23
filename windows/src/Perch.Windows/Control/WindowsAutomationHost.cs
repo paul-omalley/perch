@@ -50,11 +50,65 @@ internal sealed class WindowsAutomationHost : IAutomationHost
     public Task<AutomationResult> ExecuteAsync(AutomationInvocation invocation) =>
         Perch.Pointer.Core.Teleprompter.TeleprompterAutomation.RunsInBackground(invocation)
             ? ExecuteTeleprompterBackgroundAsync(invocation)
-            : OnUi(() =>
+            : invocation.Command.StartsWith("desk-kvm.", StringComparison.Ordinal)
+                ? ExecuteDeskKvmBackgroundAsync(invocation)
+                : OnUi(() =>
+                {
+                    try { return Execute(invocation); }
+                    catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
+                });
+
+    private static async Task<AutomationResult> ExecuteDeskKvmBackgroundAsync(AutomationInvocation inv)
+    {
+        try
+        {
+            var verb = inv.Command["desk-kvm.".Length..];
+            switch (verb)
             {
-                try { return Execute(invocation); }
-                catch (Exception e) { Log.Error("Automation command failed: " + invocation.Command, e); return AutomationResult.Failed("That failed: " + e.Message); }
-            });
+                case "read":
+                    await PointerFeature.RefreshDeskKvmMonitorsAsync().ConfigureAwait(false);
+                    var st = PointerFeature.DeskKvmStatus;
+                    var count = st.Monitors.Count(m => m.DdcSupported);
+                    return AutomationResult.Done(count == 0
+                        ? "No DDC/CI monitors detected"
+                        : $"{count} DDC/CI {(count == 1 ? "monitor" : "monitors")} detected");
+                case "brightness":
+                {
+                    if (inv.Number("value") is not { } bv) return AutomationResult.Bad("value is a number.", "validation-failed");
+                    return Outcome(await PointerFeature.SetDeskKvmBrightnessAsync((int)Math.Round(bv), inv.String("display")).ConfigureAwait(false));
+                }
+                case "contrast":
+                {
+                    if (inv.Number("value") is not { } cv) return AutomationResult.Bad("value is a number.", "validation-failed");
+                    return Outcome(await PointerFeature.SetDeskKvmContrastAsync((int)Math.Round(cv), inv.String("display")).ConfigureAwait(false));
+                }
+                case "input":
+                {
+                    var source = inv.String("source");
+                    if (string.IsNullOrWhiteSpace(source)) return AutomationResult.Bad("desk-kvm.input needs source.", "validation-failed");
+                    return Outcome(await PointerFeature.SetDeskKvmInputAsync(source, inv.String("display")).ConfigureAwait(false));
+                }
+                case "host":
+                {
+                    if (inv.Number("channel") is not { } ch) return AutomationResult.Bad("desk-kvm.host needs channel.", "validation-failed");
+                    return Outcome(await PointerFeature.SwitchDeskKvmHostAsync((int)Math.Round(ch), inv.String("device")).ConfigureAwait(false));
+                }
+                case "preset":
+                {
+                    var which = inv.String("id") is { Length: > 0 } id ? id : inv.String("name") ?? "";
+                    if (string.IsNullOrWhiteSpace(which)) return AutomationResult.Bad("desk-kvm.preset needs an id or a name.", "validation-failed");
+                    return Outcome(await PointerFeature.RunDeskKvmPresetAsync(which).ConfigureAwait(false));
+                }
+                default:
+                    return AutomationResult.Bad($"Desk KVM has no \"{verb}\".");
+            }
+        }
+        catch (Exception e)
+        {
+            Log.Error("Automation command failed: " + inv.Command, e);
+            return AutomationResult.Failed("That failed: " + e.Message);
+        }
+    }
 
     private static async Task<AutomationResult> ExecuteTeleprompterBackgroundAsync(AutomationInvocation inv)
     {
@@ -105,6 +159,7 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             AlwaysOnTop = new AutomationFeature(PointerFeature.AlwaysOnTopOn, PointerFeature.AlwaysOnTopDetail),
             Scene = PointerFeature.ActiveScene,
             TalkTimer = PointerFeature.TalkTimerStatus,
+            DeskKvm = PointerFeature.DeskKvmStatus,
             Settings = settings,
         };
     }
@@ -138,6 +193,9 @@ internal sealed class WindowsAutomationHost : IAutomationHost
             case "always-on-top": return AlwaysOnTop(verb);
             case "scene": return RunScene(verb, inv);
             case "talk-timer": return RunTalkTimer(verb, inv);
+            case "desk-kvm":
+                _ = Task.Run(() => ExecuteDeskKvmBackgroundAsync(inv));
+                return AutomationResult.Done($"Running {inv.Command}");
             case "workspace": return RunWorkspace(inv);
             case "zoom" when verb == "show": return Outcome(PointerFeature.ShowZoom());
             case "draw" when verb == "show": return Outcome(PointerFeature.ShowDraw());

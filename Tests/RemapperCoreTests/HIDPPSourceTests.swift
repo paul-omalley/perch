@@ -175,8 +175,21 @@ private func literalCalls(in text: String, opener: String) throws -> [(feature: 
         #expect(switchCalls.count >= 1 && infoCalls.count >= 3, "the pattern found \(switchCalls.count) ChangeHost and \(infoCalls.count) HostsInfo calls")
         #expect(switchCalls.allSatisfy { [0, 4].contains($0.function) }, "ChangeHost may only be read (fn0, fn4), never switched (fn1)")
         #expect(infoCalls.allSatisfy { [0, 1, 3].contains($0.function) }, "HostsInfo may only be read (fn0, fn1, fn3)")
-        // Nothing in the service names a switch, so there is no way to ask for one.
-        #expect(!service.lowercased().contains("switchhost") && !service.lowercased().contains("changehost("))
+        #expect(!service.lowercased().contains("changehost("))
+    }
+
+    @Test func optInHostSwitchIsGuardedByPolicyAndPairing() throws {
+        let service = try logitechSource("LogitechService.swift")
+        let send = try body(of: "private func sendHostSwitch(", in: service)
+        #expect(send.contains("guard allowed"), "sendHostSwitch must require allowed == true")
+        #expect(send.contains("HIDPPPolicy.mayCall(HIDPPPolicy.optInHostSwitch, allowHostSwitch: true)"), "sendHostSwitch must consult the opt-in policy")
+        let api = try body(of: "func switchEasySwitchHost(", in: service)
+        #expect(api.contains("guard allowed"), "switchEasySwitchHost must require allowed == true")
+        #expect(api.contains("paired"), "switchEasySwitchHost must refuse unpaired slots")
+        for sig in ["private func discover(", "func refreshAll()", "private func readStatus(", "func reapplySettings(", "private func readHosts("] {
+            let fnBody = try body(of: sig, in: service)
+            #expect(!fnBody.contains("sendHostSwitch") && !fnBody.contains("switchEasySwitchHost"), "\(sig) must never switch hosts automatically")
+        }
     }
 
     @Test func hostsAreReadOnDiscoveryAndReconnectOnly() throws {

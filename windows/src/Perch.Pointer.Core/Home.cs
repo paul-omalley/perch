@@ -30,8 +30,9 @@ public sealed class HomeSettings : IEquatable<HomeSettings>
 
     public HomeSettings Clone() => new(QuickActions) { Extra = TolerantJson.CloneExtra(Extra) };
 
-    /// <summary>The ids to show now: the known ones, in order, and a workspace's or scene's tile only while it still exists.</summary>
-    public List<string> Shown(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => QuickActions.Where(id => HomeCatalog.IsShown(id, workspaces, scenes)).ToList();
+    /// <summary>The ids to show now: the known ones, in order, and a workspace's, scene's or Desk KVM preset's tile only while it still exists.</summary>
+    public List<string> Shown(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null) =>
+        QuickActions.Where(id => HomeCatalog.IsShown(id, workspaces, scenes, deskKvmPresets)).ToList();
 
     /// <summary>Adds or removes one id (a new one goes to the end). Everything else, unknown ids included, stays where it is.</summary>
     public void Set(string id, bool on)
@@ -187,11 +188,16 @@ public static class HomeCatalog
     public static bool IsSceneId(string id) => id.StartsWith(ScenePrefix, StringComparison.Ordinal);
     public static string SceneId(PerchScene scene) => ScenePrefix + scene.Id;
 
-    /// <summary>The action behind an id: one of the fixed ones, a saved workspace's tile, or a saved scene's tile. Null for an id this build does not know.</summary>
-    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => Action(id, workspaces, Actions, scenes);
+    public const string DeskKvmPrefix = "desk-kvm:";
+    public static bool IsDeskKvmId(string id) => id.StartsWith(DeskKvmPrefix, StringComparison.Ordinal);
+    public static string DeskKvmId(DeskKvmPreset preset) => DeskKvmPrefix + preset.Id;
+
+    /// <summary>The action behind an id: one of the fixed ones, a saved workspace's, scene's or Desk KVM preset's tile. Null for an id this build does not know.</summary>
+    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null) =>
+        Action(id, workspaces, Actions, scenes, deskKvmPresets);
 
     /// <summary>The same against a given list of fixed actions (to try a catalogue that holds an action this PC cannot do).</summary>
-    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<HomeAction> fixedActions, IReadOnlyList<PerchScene>? scenes = null)
+    public static HomeAction? Action(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<HomeAction> fixedActions, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null)
     {
         var found = fixedActions.FirstOrDefault(a => a.Id == id);
         if (found != null) return found.AvailableOnWindows ? found : null;
@@ -205,6 +211,11 @@ public static class HomeCatalog
             var s = scenes.FirstOrDefault(x => string.Equals(ScenePrefix + x.Id, id, StringComparison.OrdinalIgnoreCase));
             return s == null ? null : SceneAction(s);
         }
+        if (IsDeskKvmId(id) && deskKvmPresets != null)
+        {
+            var p = deskKvmPresets.FirstOrDefault(x => string.Equals(DeskKvmPrefix + x.Id, id, StringComparison.OrdinalIgnoreCase));
+            return p == null ? null : DeskKvmAction(p);
+        }
         return null;
     }
 
@@ -216,18 +227,24 @@ public static class HomeCatalog
         new(SceneId(s), s.Name, s.SafeIcon, HomeActionKind.Toggle, "scene.toggle", $"Toggle the scene {s.Name}",
             new Dictionary<string, JsonNode?> { ["id"] = JsonValue.Create(s.Id) });
 
-    public static bool IsShown(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) => Action(id, workspaces, scenes) != null;
+    public static HomeAction DeskKvmAction(DeskKvmPreset p) =>
+        new(DeskKvmId(p), p.Name, p.SafeIcon, HomeActionKind.Act, "desk-kvm.preset", $"Run the Desk KVM preset {p.Name}",
+            new Dictionary<string, JsonNode?> { ["id"] = JsonValue.Create(p.Id) });
 
-    /// <summary>Everything the Edit list offers: the fixed actions this PC can do, then saved scenes, then saved workspaces.</summary>
-    public static List<HomeAction> Candidates(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) =>
+    public static bool IsShown(string id, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null) =>
+        Action(id, workspaces, scenes, deskKvmPresets) != null;
+
+    /// <summary>Everything the Edit list offers: the fixed actions this PC can do, then saved scenes, Desk KVM presets, then saved workspaces.</summary>
+    public static List<HomeAction> Candidates(IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null) =>
         Actions.Where(a => a.AvailableOnWindows)
             .Concat((scenes ?? Array.Empty<PerchScene>()).Select(SceneAction))
+            .Concat((deskKvmPresets ?? Array.Empty<DeskKvmPreset>()).Select(DeskKvmAction))
             .Concat(workspaces.Select(WorkspaceAction))
             .ToList();
 
     /// <summary>The tiles in the order chosen, ready to draw.</summary>
-    public static List<HomeAction> Tiles(HomeSettings settings, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null) =>
-        settings.QuickActions.Select(id => Action(id, workspaces, scenes)).Where(a => a != null).Select(a => a!).ToList();
+    public static List<HomeAction> Tiles(HomeSettings settings, IReadOnlyList<Workspace> workspaces, IReadOnlyList<PerchScene>? scenes = null, IReadOnlyList<DeskKvmPreset>? deskKvmPresets = null) =>
+        settings.QuickActions.Select(id => Action(id, workspaces, scenes, deskKvmPresets)).Where(a => a != null).Select(a => a!).ToList();
 
     // ---- A tile's state
 
@@ -286,7 +303,7 @@ public static class HomeCatalog
     public static (bool On, string Line) State(HomeAction action, AutomationState? state) =>
         State(action, state, DateTimeOffset.Now, t => t.LocalDateTime.ToString("h:mm tt", CultureInfo.InvariantCulture).ToLowerInvariant());
 
-    private static string ActLine(string id) => id switch
+    private static string ActLine(string id) => IsDeskKvmId(id) ? "Run preset" : id switch
     {
         "zoom" => "Magnify",
         "draw" => "Annotate",

@@ -445,4 +445,59 @@ public class SmallThingsTests
         Assert.Equal(new[] { 0x00, 0xC3, 0x33, 0x00, 0xC3 }, Diverts.ReportingParameters(0xC3, divert: true, raw: true));
         Assert.Equal(new[] { 0x00, 0xC3, 0x22, 0x00, 0xC3 }, Diverts.ReportingParameters(0xC3, divert: false, raw: true));
     }
+
+    [Fact]
+    public async Task OptInHostSwitchPolicyAndGuardsAreStrict()
+    {
+        Assert.False(HidppPolicy.MayCall(HidppPolicy.OptInHostSwitch));
+        Assert.False(HidppPolicy.MayCall(HidppPolicy.OptInHostSwitch, allowHostSwitch: false));
+        Assert.True(HidppPolicy.MayCall(HidppPolicy.OptInHostSwitch, allowHostSwitch: true));
+        Assert.False(HidppPolicy.MayCall(new HidppCall(0x1815, 4), allowHostSwitch: true));
+        Assert.False(HidppPolicy.MayCall(new HidppCall(0x00D1, 0), allowHostSwitch: true));
+        Assert.False(HidppPolicy.MayCall(new HidppCall(0x19B0, 5), allowHostSwitch: true));
+
+        var sent = new List<(byte FeatureIndex, byte Function, byte[] Params)>();
+        var line = new RecordingLine(sent);
+        var dev = new HidppDevice(line);
+        dev.S.Name = "MX Master 4";
+        dev.S.Features[0x1814] = 0x09;
+        dev.S.Status.EasySwitch = new EasySwitchStatus(3, 0, new[]
+        {
+            new EasySwitchHost(0, true, 5, "Work PC"),
+            new EasySwitchHost(1, true, 4, "MacBook Pro"),
+            new EasySwitchHost(2, false, 0, null),
+        });
+
+        var refusedOff = await dev.CallHostSwitch(1, allowHostSwitch: false);
+        Assert.False(refusedOff.Ok);
+        Assert.Empty(sent);
+
+        var refusedUnpaired = await dev.CallHostSwitch(2, allowHostSwitch: true);
+        Assert.False(refusedUnpaired.Ok);
+        Assert.Empty(sent);
+
+        var alreadyHere = await dev.CallHostSwitch(0, allowHostSwitch: true);
+        Assert.True(alreadyHere.Ok);
+        Assert.Empty(sent);
+
+        var switched = await dev.CallHostSwitch(1, allowHostSwitch: true);
+        Assert.True(switched.Ok);
+        Assert.Single(sent);
+        Assert.Equal((byte)0x09, sent[0].FeatureIndex);
+        Assert.Equal((byte)1, sent[0].Function);
+        Assert.Equal(new byte[] { 1 }, sent[0].Params);
+    }
+
+    private sealed class RecordingLine : IHidppLine
+    {
+        private readonly List<(byte FeatureIndex, byte Function, byte[] Params)> sent;
+        public RecordingLine(List<(byte FeatureIndex, byte Function, byte[] Params)> sent) { this.sent = sent; }
+        public Task<byte[]?> Send(byte featureIndex, byte function, byte[] parameters, int timeoutMs)
+        {
+            sent.Add((featureIndex, function, parameters));
+            return Task.FromResult<byte[]?>(null); // Simulate immediate disconnect after host switch.
+        }
+        public Task Delay(int milliseconds) => Task.CompletedTask;
+        public void Log(string text) { }
+    }
 }

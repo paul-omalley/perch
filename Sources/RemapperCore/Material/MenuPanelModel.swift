@@ -70,6 +70,9 @@ public struct MenuPanelState: Equatable, Sendable {
     // Talk Timer.
     public var talkTimer: TalkTimerStatus = .idle
     public var talkTimerMinutes: Int = 30
+    // Desk KVM.
+    public var deskKvmPresets: [Named] = []
+    public var deskKvmMonitorCount: Int = 0
 
     // Presenting.
     public var ringOn = false
@@ -112,6 +115,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     case toggleZoom, toggleDraw, toggleBreak, startBreak(minutes: Int)
     case toggleTeleprompter, toggleTeleprompterPlay
     case startTalkTimer(Int?), stopTalkTimer, pauseTalkTimer, resumeTalkTimer, adjustTalkTimer(Int), openTalkTimer
+    case runDeskKvmPreset(String), deskKvmBrightness(Int), openDeskKvm
     case toggleRing, toggleKeystrokes
     case keepAwakeFor(minutes: Int), keepAwakeUntil, keepAwakeWhileOpen(pid: Int32), toggleKeepAwakeDisplaySleep, toggleKeepAwake
     case chooseAudio(uid: String, scope: AudioScope), setAudioMuted(uid: String, scope: AudioScope, muted: Bool)
@@ -126,7 +130,7 @@ public enum MenuPanelAction: Equatable, Sendable {
         switch self {
         case .toggleEnabled, .toggleScene, .exitScene, .toggleRing, .toggleKeystrokes, .toggleHideDesktop, .toggleFocusDim, .toggleMirror, .toggleKeepAwakeDisplaySleep,
              .chooseAudio, .setAudioMuted, .toggleSlowPointer, .toggleProbe, .stopAllMacros, .toggleTeleprompter, .toggleTeleprompterPlay,
-             .startTalkTimer, .stopTalkTimer, .pauseTalkTimer, .resumeTalkTimer, .adjustTalkTimer:
+             .startTalkTimer, .stopTalkTimer, .pauseTalkTimer, .resumeTalkTimer, .adjustTalkTimer, .runDeskKvmPreset, .deskKvmBrightness:
             return false
         default:
             return true
@@ -311,6 +315,8 @@ extension MenuPanelModel {
             MenuPanelRow(id: "mirror", title: "Mirror", systemImage: "person.crop.circle", kind: .toggle(s.mirror), action: .toggleMirror),
             MenuPanelRow(id: "talkTimer", title: "Talk Timer", systemImage: "stopwatch", kind: .page(talkTimerPage(s)),
                          detail: s.talkTimer.isActive ? s.talkTimer.displayText : nil),
+            MenuPanelRow(id: "deskKvm", title: "Desk KVM", systemImage: "display.2", kind: .page(deskKvmPage(s)),
+                         detail: s.deskKvmMonitorCount > 0 ? "\(s.deskKvmMonitorCount) \(s.deskKvmMonitorCount == 1 ? "monitor" : "monitors")" : nil),
         ]
         out.append(MenuPanelSection(id: "presenting", title: "Presenting", rows: presenting))
 
@@ -428,6 +434,28 @@ extension MenuPanelModel {
         }
         sections.append(MenuPanelSection(id: "talkTimer.more", rows: [
             MenuPanelRow(id: "talkTimer.settings", title: "Talk Timer settings…", systemImage: "gearshape", kind: .action, action: .openTalkTimer),
+        ]))
+        return sections
+    }
+
+    private static func deskKvmPage(_ s: MenuPanelState) -> [MenuPanelSection] {
+        var sections: [MenuPanelSection] = []
+        if s.deskKvmPresets.isEmpty {
+            sections.append(MenuPanelSection(id: "deskKvm.presets", title: "Presets", rows: [
+                MenuPanelRow(id: "deskKvm.none", title: "No presets yet", systemImage: "display.2", kind: .info),
+            ]))
+        } else {
+            let rows = s.deskKvmPresets.map { p in
+                MenuPanelRow(id: "deskKvm.preset.\(p.id)", title: p.name, systemImage: "display.2", kind: .action, action: .runDeskKvmPreset(p.id))
+            }
+            sections.append(MenuPanelSection(id: "deskKvm.presets", title: "Presets", rows: rows))
+        }
+        let brightnessRows = [100, 75, 50, 25].map { level in
+            MenuPanelRow(id: "deskKvm.brightness.\(level)", title: "Brightness \(level)%", systemImage: "sun.max", kind: .action, action: .deskKvmBrightness(level))
+        }
+        sections.append(MenuPanelSection(id: "deskKvm.brightness", title: "Quick brightness", rows: brightnessRows))
+        sections.append(MenuPanelSection(id: "deskKvm.more", rows: [
+            MenuPanelRow(id: "deskKvm.settings", title: "Desk KVM settings…", systemImage: "gearshape", kind: .action, action: .openDeskKvm),
         ]))
         return sections
     }

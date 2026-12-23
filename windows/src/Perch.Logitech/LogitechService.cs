@@ -102,6 +102,7 @@ internal sealed class LogitechService
         LogitechRegistration.RegisterKinds();
         host.RegisterActionHandler(new HapticActionHandler(this));
         host.RegisterHaptics(HasHaptics, (kind, waveform) => PlayHaptic(waveform, kind));
+        host.RegisterEasySwitch(EasySwitchDevices, SwitchEasySwitchHostAsync);
         lastSettings = DeviceSettingsStore.ReadRaw(host.Config);       // what is stored at start-up is not "a change"
         host.ConfigChanged += OnConfigChanged;
         host.AppChanged += OnAppChanged;
@@ -770,6 +771,54 @@ internal sealed class LogitechService
         if (sourceKind != null && targets.Any(d => d.Dev.S.Kind == sourceKind)) targets = targets.Where(d => d.Dev.S.Kind == sourceKind).ToList();
         if (targets.Count == 0) { Log.Info("logitech: haptic pattern asked for, but no connected device has haptics"); return; }
         foreach (var t in targets) { var d = t; RunAsync(() => d.RunExclusive(() => Haptics.Play(d.Dev, waveform), 2000)); }
+    }
+
+    /// <summary>Snapshot of ready Logitech devices reporting Easy-Switch channels.</summary>
+    public IReadOnlyList<EasySwitchDeviceSnapshot> EasySwitchDevices()
+    {
+        lock (gate)
+        {
+            return devices.Values
+                .Where(d => d.Dev.S.Ready && d.Dev.S.Status.EasySwitch != null)
+                .Select(d =>
+                {
+                    var es = d.Dev.S.Status.EasySwitch!;
+                    var hosts = es.Hosts.Select(h => new EasySwitchHostSnapshot(h.Index, h.Paired, h.BusTitle, h.Name)).ToList();
+                    return new EasySwitchDeviceSnapshot(d.Dev.S.Kind ?? "", d.Dev.Name, es.Count, es.Current, hosts);
+                })
+                .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+    }
+
+    /// <summary>Opt-in Desk KVM Easy-Switch host switch (ChangeHost 0x1814 fn1).</summary>
+    public async Task<(bool Ok, string Message)> SwitchEasySwitchHostAsync(int hostIndex, string? deviceKind, bool allowHostSwitch)
+    {
+        if (!allowHostSwitch)
+            return (false, "Easy-Switch host switching is turned off in Desk KVM settings.");
+        LogitechDevice? target;
+        lock (gate)
+        {
+            var candidates = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Status.EasySwitch != null).ToList();
+            if (!string.IsNullOrWhiteSpace(deviceKind))
+            {
+                var q = deviceKind.Trim();
+                target = candidates.FirstOrDefault(d => string.Equals(d.Dev.S.Kind, q, StringComparison.OrdinalIgnoreCase))
+                         ?? candidates.FirstOrDefault(d => d.Dev.Name.Contains(q, StringComparison.OrdinalIgnoreCase));
+            }
+            else
+            {
+                var recent = host.RecentMouse;
+                target = (recent != null ? candidates.FirstOrDefault(d => string.Equals(d.Dev.S.Kind, recent, StringComparison.OrdinalIgnoreCase)) : null)
+                         ?? candidates.FirstOrDefault();
+            }
+        }
+        if (target == null)
+            return (false, string.IsNullOrWhiteSpace(deviceKind)
+                ? "No Logitech Easy-Switch device is connected."
+                : $"No connected Easy-Switch device matched \"{deviceKind}\".");
+        var res = await target.RunExclusiveResult(() => target.Dev.CallHostSwitch(hostIndex, allowHostSwitch)).ConfigureAwait(false);
+        return res.Message == null ? (false, $"Could not reach {target.Dev.Name}.") : res;
     }
 
     /// <summary>Change the profile a gaming mouse runs on its own: checked, backed up, written, read back, and put right if it did not stick.</summary>

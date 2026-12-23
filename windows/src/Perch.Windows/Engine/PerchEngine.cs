@@ -111,10 +111,21 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
     public void RegisterActionHandler(IFeatureActionHandler handler) { lock (handlerGate) handlers[handler.Kind] = handler; }
     private Func<string?, bool>? hasHaptics;
     private Action<string?, int>? playHaptic;
+    private Func<IReadOnlyList<EasySwitchDeviceSnapshot>>? easySwitchDevices;
+    private Func<int, string?, bool, Task<(bool Ok, string Message)>>? switchEasySwitchHost;
     public event Action<Trigger>? TriggerInterrupted;
     public void RegisterHaptics(Func<string?, bool> hasHaptics, Action<string?, int> playHaptic) { this.hasHaptics = hasHaptics; this.playHaptic = playHaptic; }
     public bool HasHaptics(string? deviceKind) => hasHaptics?.Invoke(deviceKind) ?? false;
     public void PlayHaptic(string? deviceKind, int waveform) => playHaptic?.Invoke(deviceKind, waveform);
+    public void RegisterEasySwitch(Func<IReadOnlyList<EasySwitchDeviceSnapshot>> listDevices, Func<int, string?, bool, Task<(bool Ok, string Message)>> switchHost)
+    {
+        easySwitchDevices = listDevices;
+        switchEasySwitchHost = switchHost;
+    }
+    public IReadOnlyList<EasySwitchDeviceSnapshot> EasySwitchDevices() => easySwitchDevices?.Invoke() ?? Array.Empty<EasySwitchDeviceSnapshot>();
+    public Task<(bool Ok, string Message)> SwitchEasySwitchHostAsync(int hostIndex, string? deviceKind, bool allowHostSwitch) =>
+        switchEasySwitchHost?.Invoke(hostIndex, deviceKind, allowHostSwitch)
+        ?? Task.FromResult((false, "No Logitech Easy-Switch device is connected."));
     public void InterruptTrigger(Trigger trigger) => TriggerInterrupted?.Invoke(trigger);
     private sealed class HyperHookAdapter : IHyperKeyHook
     {

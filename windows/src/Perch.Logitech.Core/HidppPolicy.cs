@@ -64,6 +64,12 @@ public static class HidppPolicy
     public static bool MayCall(HidppCall call) =>
         MayLookUp(call.Feature) && (Getters.Contains(call) || Setters.Contains(call));
 
+    /// <summary>Opt-in Desk KVM host switch (ChangeHost 0x1814 fn1). Refused unless explicitly opted in by the user.</summary>
+    public static readonly HidppCall OptInHostSwitch = new(0x1814, 1);
+
+    public static bool MayCall(HidppCall call, bool allowHostSwitch) =>
+        MayCall(call) || (allowHostSwitch && call == OptInHostSwitch && MayLookUp(call.Feature));
+
     /// <summary>Reserved software IDs used by probe (0x0A), dump (0x0B), and quit-time release (0x0E).</summary>
     public static readonly IReadOnlySet<byte> ReservedSoftwareIds = new HashSet<byte> { 0x0A, 0x0B, 0x0E };
 

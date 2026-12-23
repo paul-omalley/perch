@@ -152,4 +152,32 @@ public sealed class HidppDevice
         }
         return null;
     }
+
+    /// <summary>
+    /// Opt-in Desk KVM Easy-Switch host switch (ChangeHost 0x1814 fn1). Refuses when the opt-in flag is off,
+    /// when the channel index is out of range, or when the target channel is not paired.
+    /// </summary>
+    public async Task<(bool Ok, string Message)> CallHostSwitch(int hostIndex, bool allowHostSwitch, int timeoutMs = 800)
+    {
+        if (!allowHostSwitch || !HidppPolicy.MayCall(HidppPolicy.OptInHostSwitch, allowHostSwitch: true))
+        {
+            Log("policy refused call 0x1814 fn1 (host switch not enabled)");
+            return (false, "Easy-Switch host switching is turned off in Desk KVM settings.");
+        }
+        if (S.Status.EasySwitch is not { } es)
+            return (false, $"{Name} does not report Easy-Switch channels.");
+        if (hostIndex < 0 || hostIndex >= es.Count)
+            return (false, $"Channel {hostIndex + 1} is out of range on {Name} (valid channels: 1 to {es.Count}).");
+        var host = es.Hosts.FirstOrDefault(h => h.Index == hostIndex);
+        if (host == null || !host.Paired)
+            return (false, $"Channel {hostIndex + 1} is not paired on {Name}.");
+        if (es.Current == hostIndex)
+            return (true, $"{Name} is already on channel {hostIndex + 1}.");
+        var idx = await FeatureIndex(0x1814).ConfigureAwait(false);
+        if (idx == null)
+            return (false, $"{Name} does not support Easy-Switch host switching.");
+        _ = await Request(idx.Value, 1, new[] { (byte)hostIndex }, timeoutMs).ConfigureAwait(false);
+        Log($"switched to Easy-Switch channel {hostIndex + 1}");
+        return (true, $"Switched {Name} to channel {hostIndex + 1}.");
+    }
 }

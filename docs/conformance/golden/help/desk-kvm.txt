@@ -1,0 +1,26 @@
+perch desk-kvm: Desk KVM monitor and Easy-Switch controls
+
+Usage:
+  perch desk-kvm <command> [options]
+
+Controls external monitor brightness, contrast and input source over DDC/CI,
+optional opt-in Logitech Easy-Switch host switching, and named Desk KVM presets.
+Verbs: brightness, contrast, input, host, preset, read.
+
+Commands:
+  brightness  Set monitor brightness
+  contrast    Set monitor contrast
+  input       Switch monitor input [guarded]
+  host        Switch Easy-Switch host [guarded]
+  preset      Run a Desk KVM preset [guarded]
+  read        Read Desk KVM monitors
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Exit codes:
+  0  done
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)

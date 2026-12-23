@@ -21,6 +21,7 @@ internal static class SearchIndexBuilder
             if (Exists(e.Destination, pageKnown)) entries.Add(e);
         entries.AddRange(SearchCatalog.CommandEntries());
         entries.AddRange(SearchCatalog.SceneEntries(SceneStore.Read(engine.Config)));
+        entries.AddRange(SearchCatalog.DeskKvmEntries(PointerConfig.DeskKvm(engine.Config).Presets));
         entries.AddRange(SearchCatalog.WorkspaceEntries(WorkspaceStore.Read(engine.Config)));
         entries.AddRange(DeviceEntries(features, devicePages));
         return entries;

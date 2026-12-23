@@ -8,7 +8,7 @@ import Foundation
 /// The parts of `AppConfig` an undoable edit touched, as they were before it.
 public struct ConfigUndo: Equatable, Sendable {
     public enum Slice: String, CaseIterable, Sendable {
-        case workspaces, scenes, macros, profiles, deviceSettings, deviceOverrides, keepAwakeSchedules, home
+        case workspaces, scenes, macros, profiles, deviceSettings, deviceOverrides, keepAwakeSchedules, home, deskKvm
     }
 
     public private(set) var workspaces: [Workspace]?
@@ -19,6 +19,7 @@ public struct ConfigUndo: Equatable, Sendable {
     public private(set) var deviceOverrides: [String: DeviceOverrides]?
     public private(set) var keepAwakeSchedules: [KeepAwakeSchedule]?
     public private(set) var home: HomeSettings?
+    public private(set) var deskKvm: DeskKvmSettings?
 
     public init() {}
 
@@ -35,6 +36,7 @@ public struct ConfigUndo: Equatable, Sendable {
             case .deviceOverrides: u.deviceOverrides = config.deviceOverrides
             case .keepAwakeSchedules: u.keepAwakeSchedules = config.keepAwake.schedules
             case .home: u.home = config.home
+            case .deskKvm: u.deskKvm = config.deskKvm
             }
         }
         return u
@@ -50,10 +52,11 @@ public struct ConfigUndo: Equatable, Sendable {
         if let deviceOverrides { config.deviceOverrides = deviceOverrides }
         if let keepAwakeSchedules { config.keepAwake.schedules = keepAwakeSchedules }
         if let home { config.home = home }
+        if let deskKvm { config.deskKvm = deskKvm }
     }
 
     public var isEmpty: Bool {
-        workspaces == nil && scenes == nil && macros == nil && profiles == nil && deviceSettings == nil && deviceOverrides == nil && keepAwakeSchedules == nil && home == nil
+        workspaces == nil && scenes == nil && macros == nil && profiles == nil && deviceSettings == nil && deviceOverrides == nil && keepAwakeSchedules == nil && home == nil && deskKvm == nil
     }
 }
 
@@ -72,6 +75,14 @@ public enum ConfigEdits {
         guard config.scenes.contains(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else { return nil }
         let undo = ConfigUndo.capture([.scenes], from: config)
         config.scenes.removeAll { $0.id.caseInsensitiveCompare(id) == .orderedSame }
+        return undo
+    }
+
+    /// Delete a Desk KVM preset. Its Home tile simply stops showing.
+    public static func deleteDeskKvmPreset(_ id: String, in config: inout AppConfig) -> ConfigUndo? {
+        guard config.deskKvm.presets.contains(where: { $0.id.caseInsensitiveCompare(id) == .orderedSame }) else { return nil }
+        let undo = ConfigUndo.capture([.deskKvm], from: config)
+        config.deskKvm.presets.removeAll { $0.id.caseInsensitiveCompare(id) == .orderedSame }
         return undo
     }
 

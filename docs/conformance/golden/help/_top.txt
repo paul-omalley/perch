@@ -36,6 +36,7 @@ Commands:
   teleprompter      Teleprompter: a floating script reader for presenting
   scene             Scenes: reversible bundles of presenting tools
   talk-timer        Talk timer with haptic pacing cues
+  desk-kvm          Desk KVM monitor and Easy-Switch controls
   perch             Pause and resume Perch itself
   set               Change a setting
   get               Read a setting

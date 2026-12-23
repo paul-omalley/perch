@@ -111,6 +111,12 @@ public static class PointerConfig
     public static void SetTalkTimer(AppConfig c, TalkTimerSettings settings) => c.SetSection(TalkTimerSection, settings.Normalized());
     public static void UpdateTalkTimer(AppConfig c, Action<TalkTimerSettings> change) { var t = TalkTimer(c); change(t); SetTalkTimer(c, t); }
 
+    public const string DeskKvmSection = "deskKvm";
+
+    public static DeskKvmSettings DeskKvm(AppConfig c) => c.GetSection<DeskKvmSettings>(DeskKvmSection) ?? new DeskKvmSettings();
+    public static void SetDeskKvm(AppConfig c, DeskKvmSettings settings) => c.SetSection(DeskKvmSection, settings);
+    public static void UpdateDeskKvm(AppConfig c, Action<DeskKvmSettings> change) { var d = DeskKvm(c); change(d); SetDeskKvm(c, d); }
+
     public static SharedWheelSettings SharedWheel(AppConfig c) => c.GetSection<SharedWheelSettings>(SharedWheelSection) ?? new SharedWheelSettings();
     public static void UpdateSharedWheel(AppConfig c, Action<SharedWheelSettings> change)
     {

@@ -29,6 +29,7 @@ public struct AutomationInvocation: Equatable, Sendable {
     public var args: [String: JSONValue]
     public init(command: String, args: [String: JSONValue] = [:]) { self.command = command; self.args = args }
 
+    public func has(_ key: String) -> Bool { args[key] != nil }
     public func string(_ key: String) -> String? {
         switch args[key] { case .string(let s)?: return s; case .number(let n)?: return n == n.rounded() ? String(Int(n)) : String(n); case .bool(let b)?: return b ? "true" : "false"; default: return nil }
     }
@@ -71,9 +72,10 @@ public struct AutomationState: Codable, Equatable, Sendable {
     public var features: Features
     public var scene: SceneStatus?
     public var talkTimer: TalkTimerStatus?
+    public var deskKvm: DeskKvmStatus?
     public var settings: [String: JSONValue]
-    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, scene: SceneStatus? = nil, talkTimer: TalkTimerStatus? = nil, settings: [String: JSONValue]) {
-        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.scene = scene; self.talkTimer = talkTimer; self.settings = settings
+    public init(app: String = "Perch", version: String, platform: String, paused: Bool, features: Features, scene: SceneStatus? = nil, talkTimer: TalkTimerStatus? = nil, deskKvm: DeskKvmStatus? = nil, settings: [String: JSONValue]) {
+        self.app = app; self.version = version; self.platform = platform; self.paused = paused; self.features = features; self.scene = scene; self.talkTimer = talkTimer; self.deskKvm = deskKvm; self.settings = settings
     }
 }
 
@@ -125,6 +127,12 @@ public enum Automation {
         list.append(AutomationCommandInfo(id: "talk-timer.resume", title: "Resume the talk timer", safety: .safe, summary: "Resume the paused talk timer"))
         list.append(AutomationCommandInfo(id: "talk-timer.toggle", title: "Toggle the talk timer", safety: .safe, args: ["minutes"], summary: "Start the talk timer, or stop it if it is already running"))
         list.append(AutomationCommandInfo(id: "talk-timer.adjust", title: "Adjust the talk timer", safety: .safe, args: ["minutes"], summary: "Add or subtract minutes on the active talk timer (-60 to 60, non-zero)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.brightness", title: "Set monitor brightness", safety: .safe, args: ["value", "display"], summary: "Set external monitor brightness over DDC/CI (0 to 100)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.contrast", title: "Set monitor contrast", safety: .safe, args: ["value", "display"], summary: "Set external monitor contrast over DDC/CI (0 to 100)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.input", title: "Switch monitor input", safety: .guarded, args: ["source", "display"], summary: "Switch an external monitor input source over DDC/CI (for example hdmi1, dp1, usbc, or 0x11)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.host", title: "Switch Easy-Switch host", safety: .guarded, args: ["channel", "device"], summary: "Switch a paired Logitech Easy-Switch mouse channel (requires opt-in in Desk KVM settings)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.preset", title: "Run a Desk KVM preset", safety: .guarded, args: ["id", "name"], summary: "Run a saved Desk KVM preset (applies monitor settings first, then optional Easy-Switch)"))
+        list.append(AutomationCommandInfo(id: "desk-kvm.read", title: "Read Desk KVM monitors", safety: .safe, summary: "Read external monitors and DDC/CI brightness, contrast and input status"))
         list.append(AutomationCommandInfo(id: "perch.pause", title: "Pause Perch", safety: .safe, summary: "Pause every remap and effect"))
         list.append(AutomationCommandInfo(id: "perch.resume", title: "Resume Perch", safety: .safe, summary: "Resume after a pause"))
         list.append(AutomationCommandInfo(id: "perch.toggle", title: "Pause or resume Perch", safety: .safe, summary: "Switch the pause on or off"))
@@ -234,6 +242,20 @@ public enum Automation {
             guard invocation.has("minutes") else { return "talk-timer.adjust needs minutes." }
             guard let m = invocation.number("minutes") else { return "minutes is a number." }
             if m == 0 || m < -60 || m > 60 { return "minutes is from -60 to 60 (non-zero)." }
+        case "desk-kvm.brightness", "desk-kvm.contrast":
+            guard invocation.has("value") else { return "\(info.id) needs value." }
+            guard let v = invocation.number("value") else { return "value is a number." }
+            if v < 0 || v > 100 { return "value is from 0 to 100." }
+        case "desk-kvm.input":
+            guard let source = invocation.args["source"] else { return "desk-kvm.input needs source." }
+            guard DdcInputs.parse(json: source) != nil else { return "source must be a valid DDC/CI input (for example hdmi1, dp1, usbc, or 0x11)." }
+        case "desk-kvm.host":
+            guard invocation.has("channel") else { return "desk-kvm.host needs channel." }
+            guard let ch = invocation.number("channel"), ch == ch.rounded(), (1...3).contains(ch) else { return "channel is a whole number from 1 to 3." }
+        case "desk-kvm.preset":
+            if (invocation.string("id") ?? invocation.string("name") ?? "").trimmingCharacters(in: .whitespaces).isEmpty {
+                return "desk-kvm.preset needs an id or a name."
+            }
         case let id where id.hasPrefix("teleprompter."):
             return TeleprompterAutomation.problem(with: invocation)
         default: break

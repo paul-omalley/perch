@@ -61,6 +61,7 @@ final class AutomationExecutor {
         case "teleprompter": return teleprompter(verb, inv)
         case "scene": return runScene(verb, inv)
         case "talk-timer": return runTalkTimer(verb, inv)
+        case "desk-kvm": return runDeskKvm(verb, inv)
         case "workspace" where verb == "run": return runWorkspace(inv)
         case "perch": return pause(verb)
         case "setting": return verb == "get" ? getSetting(inv) : setSetting(inv)
@@ -178,6 +179,51 @@ final class AutomationExecutor {
         }
     }
 
+    private func runDeskKvm(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
+        switch verb {
+        case "read":
+            Task { @MainActor in await DeskKvmService.shared.refreshMonitors() }
+            let count = DeskKvmService.shared.monitors.filter(\.ddcSupported).count
+            return .success(AutomationReply(count == 0 ? "Refreshing Desk KVM monitors" : "\(count) DDC/CI \(count == 1 ? "monitor" : "monitors") detected"))
+        case "brightness":
+            guard let v = inv.number("value") else { return .failure(AutomationError("value is a number.", kind: .validation)) }
+            let display = inv.string("display")
+            Task { @MainActor in _ = await DeskKvmService.shared.setBrightness(Int(v.rounded()), display: display) }
+            return .success(AutomationReply("Setting monitor brightness to \(DdcInputs.clampPercent(Int(v.rounded())))%"))
+        case "contrast":
+            guard let v = inv.number("value") else { return .failure(AutomationError("value is a number.", kind: .validation)) }
+            let display = inv.string("display")
+            Task { @MainActor in _ = await DeskKvmService.shared.setContrast(Int(v.rounded()), display: display) }
+            return .success(AutomationReply("Setting monitor contrast to \(DdcInputs.clampPercent(Int(v.rounded())))%"))
+        case "input":
+            guard let source = inv.string("source"), DdcInputs.parse(source) != nil else {
+                return .failure(AutomationError("source must be a valid DDC/CI input (for example hdmi1, dp1, usbc, or 0x11).", kind: .validation))
+            }
+            let display = inv.string("display")
+            Task { @MainActor in _ = await DeskKvmService.shared.setInput(source, display: display) }
+            return .success(AutomationReply("Switching monitor input to \(source)"))
+        case "host":
+            guard let ch = inv.number("channel"), ch == ch.rounded(), (1...3).contains(ch) else {
+                return .failure(AutomationError("channel is a whole number from 1 to 3.", kind: .validation))
+            }
+            guard store.config.deskKvm.allowHostSwitch else {
+                return .failure(AutomationError("Easy-Switch host switching is turned off in Desk KVM settings.", kind: .validation))
+            }
+            let device = inv.string("device")
+            Task { @MainActor in _ = await DeskKvmService.shared.switchHost(channel: Int(ch), deviceKind: device) }
+            return .success(AutomationReply("Switching Easy-Switch host to channel \(Int(ch))"))
+        case "preset":
+            let which = inv.string("id") ?? inv.string("name") ?? ""
+            guard !which.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return .failure(AutomationError("desk-kvm.preset needs an id or a name.", kind: .validation))
+            }
+            Task { @MainActor in _ = await DeskKvmService.shared.runPreset(which) }
+            return .success(AutomationReply("Running Desk KVM preset \(which)"))
+        default:
+            return .failure(AutomationError("Desk KVM has no \"\(verb)\".", kind: .notFound))
+        }
+    }
+
     private func keepAwake(_ verb: String, _ inv: AutomationInvocation) -> Result<AutomationReply, AutomationError> {
         let service = KeepAwakeService.shared
         switch verb {
@@ -292,6 +338,7 @@ final class AutomationExecutor {
                             alwaysOnTop: .init(on: AlwaysOnTopService.shared.isOn, detail: AlwaysOnTopService.shared.isOn ? AlwaysOnTopService.shared.detail : nil)),
             scene: SceneService.shared.status,
             talkTimer: TalkTimerService.shared.status,
+            deskKvm: DeskKvmService.shared.status,
             settings: settings)
     }
 }

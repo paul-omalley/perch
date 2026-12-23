@@ -15,7 +15,7 @@ namespace Perch.Pointer.Core;
 /// <summary>The parts of the config an undoable edit touched, as they were before it.</summary>
 public sealed class ConfigUndo
 {
-    public enum Slice { Workspaces, Scenes, Macros, Profiles, DeviceSettings, DeviceOverrides, KeepAwakeSchedules, Home }
+    public enum Slice { Workspaces, Scenes, Macros, Profiles, DeviceSettings, DeviceOverrides, KeepAwakeSchedules, Home, DeskKvm }
 
     private sealed record Part(bool Present, JsonNode? Value);
 
@@ -24,7 +24,7 @@ public sealed class ConfigUndo
     private static readonly Dictionary<Slice, string> SectionNames = new()
     {
         [Slice.Workspaces] = WorkspaceStore.Section, [Slice.Scenes] = PointerConfig.ScenesSection, [Slice.Macros] = "macros", [Slice.DeviceSettings] = PointerConfig.DeviceSettingsSection,
-        [Slice.DeviceOverrides] = PointerConfig.DeviceOverridesSection, [Slice.Home] = PointerConfig.HomeSection,
+        [Slice.DeviceOverrides] = PointerConfig.DeviceOverridesSection, [Slice.Home] = PointerConfig.HomeSection, [Slice.DeskKvm] = PointerConfig.DeskKvmSection,
     };
 
     private const string KeepAwakeSection = PointerConfig.KeepAwakeSection, SchedulesKey = "schedules";
@@ -159,6 +159,19 @@ public static class ConfigEdits
         if (!nodes.Any(Matches)) return null;
         var undo = ConfigUndo.Capture(new[] { ConfigUndo.Slice.Scenes }, config);
         config.Extra[SceneStore.Section] = ConfigUndo.ToElement(new JsonArray(nodes.Where(n => !Matches(n)).Select(n => n!.DeepClone()).ToArray()));
+        return undo;
+    }
+
+    /// <summary>Delete a Desk KVM preset. Its Home tile simply stops showing.</summary>
+    public static ConfigUndo? DeleteDeskKvmPreset(string id, AppConfig config)
+    {
+        if (config.Extra == null || !config.Extra.TryGetValue(PointerConfig.DeskKvmSection, out var section) || section.ValueKind != JsonValueKind.Object) return null;
+        if (JsonNode.Parse(section.GetRawText()) is not JsonObject obj || obj["presets"] is not JsonArray nodes) return null;
+        bool Matches(JsonNode? n) => string.Equals(IdOf(n), id, StringComparison.OrdinalIgnoreCase);
+        if (!nodes.Any(Matches)) return null;
+        var undo = ConfigUndo.Capture(new[] { ConfigUndo.Slice.DeskKvm }, config);
+        obj["presets"] = new JsonArray(nodes.Where(n => !Matches(n)).Select(n => n!.DeepClone()).ToArray());
+        config.Extra[PointerConfig.DeskKvmSection] = ConfigUndo.ToElement(obj);
         return undo;
     }
 

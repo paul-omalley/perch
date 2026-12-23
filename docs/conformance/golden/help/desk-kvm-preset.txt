@@ -1,0 +1,31 @@
+perch desk-kvm preset: Run a Desk KVM preset
+
+Usage:
+  perch desk-kvm preset [options]
+
+Runs a saved Desk KVM preset, applying DDC/CI monitor changes first and optional
+Easy-Switch host switching last.
+
+[guarded]
+
+Options:
+      --id <text>    A Desk KVM preset id
+      --name <text>  A Desk KVM preset name
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch desk-kvm preset --name "Switch to Mac"
+      Run the Switch to Mac Desk KVM preset
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

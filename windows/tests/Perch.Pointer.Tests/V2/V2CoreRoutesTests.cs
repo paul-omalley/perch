@@ -69,7 +69,7 @@ public class CoreRouteTests
         Assert.Equal("number", minutes["type"]!.GetValue<string>());
         Assert.Equal(1, minutes["min"]!.GetValue<double>()); Assert.Equal(10080, minutes["max"]!.GetValue<double>());
         var guarded = items.Where(i => i!["tier"]!.GetValue<string>() == "guarded").Select(i => i!["id"]!.GetValue<string>()).OrderBy(x => x).ToList();
-        Assert.Equal(new[] { "action.run", "macro.run", "scene.on", "scene.toggle", "teleprompter.load", "workspace.run" }, guarded);
+        Assert.Equal(new[] { "action.run", "desk-kvm.host", "desk-kvm.input", "desk-kvm.preset", "macro.run", "scene.on", "scene.toggle", "teleprompter.load", "workspace.run" }, guarded);
         var key = items.Single(i => i!["id"]!.GetValue<string>() == "setting.set")!["args"]!.AsArray().Single(a => a!["name"]!.GetValue<string>() == "key");
         Assert.True(key!["required"]!.GetValue<bool>()); Assert.Equal(10, key["enum"]!.AsArray().Count);
     }
@@ -309,7 +309,7 @@ public class V1CompatibilityTests
     [Fact]
     public async Task EveryOneOfTheFiftyCommandIdsStillRunsThroughV1()
     {
-        Assert.Equal(69, Automation.Commands.Count);
+        Assert.Equal(75, Automation.Commands.Count);
         foreach (var info in Automation.Commands)
         {
             var args = new JsonObject();
@@ -321,6 +321,11 @@ public class V1CompatibilityTests
                 case "workspace.run": args["name"] = "x"; break;
                 case "scene.on": case "scene.toggle": args["name"] = "x"; break;
                 case "talk-timer.adjust": args["minutes"] = 1; break;
+                case "desk-kvm.brightness": args["value"] = 75; break;
+                case "desk-kvm.contrast": args["value"] = 70; break;
+                case "desk-kvm.input": args["source"] = "hdmi1"; break;
+                case "desk-kvm.host": args["channel"] = 1; break;
+                case "desk-kvm.preset": args["name"] = "x"; break;
                 case "teleprompter.speed": args["wpm"] = 150; break;
                 case "teleprompter.jump": args["sentences"] = 1; break;
                 case "teleprompter.open": args["name"] = "x"; break;
