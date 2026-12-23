@@ -115,6 +115,8 @@ public sealed class AutomationState
     public SceneStatus? Scene { get; init; }
     /// <summary>The talk timer state, when reported by the host.</summary>
     public TalkTimerStatus? TalkTimer { get; init; }
+    /// <summary>The Desk KVM monitor and preset status, when reported by the host.</summary>
+    public DeskKvmStatus? DeskKvm { get; init; }
     public IReadOnlyDictionary<string, JsonNode?> Settings { get; init; } = new Dictionary<string, JsonNode?>();
 
     public JsonObject ToJson()
@@ -133,6 +135,7 @@ public sealed class AutomationState
         };
         if (Scene != null) o["scene"] = Scene.ToJson();
         if (TalkTimer != null) o["talkTimer"] = TalkTimer.ToJson();
+        if (DeskKvm != null) o["deskKvm"] = DeskKvm.ToJson();
         return o;
     }
 
@@ -147,6 +150,7 @@ public sealed class AutomationState
         Spotlight = AutomationFeature.FromJson(n["features"]?["spotlight"]), AlwaysOnTop = AutomationFeature.FromJson(n["features"]?["alwaysOnTop"]),
         Scene = SceneStatus.FromJson(n["scene"]),
         TalkTimer = TalkTimerStatus.FromJson(n["talkTimer"]),
+        DeskKvm = DeskKvmStatus.FromJson(n["deskKvm"]),
         Settings = (n["settings"] as JsonObject)?.ToDictionary(kv => kv.Key, kv => kv.Value?.DeepClone()) ?? new Dictionary<string, JsonNode?>(),
     };
 }
@@ -212,6 +216,12 @@ public static class Automation
         list.Add(new("talk-timer.resume", "Resume the talk timer", AutomationSafety.Safe, Array.Empty<string>(), "Resume the paused talk timer"));
         list.Add(new("talk-timer.toggle", "Toggle the talk timer", AutomationSafety.Safe, new[] { "minutes" }, "Start the talk timer, or stop it if it is already running"));
         list.Add(new("talk-timer.adjust", "Adjust the talk timer", AutomationSafety.Safe, new[] { "minutes" }, "Add or subtract minutes on the active talk timer (-60 to 60, non-zero)"));
+        list.Add(new("desk-kvm.brightness", "Set monitor brightness", AutomationSafety.Safe, new[] { "value", "display" }, "Set external monitor brightness over DDC/CI (0 to 100)"));
+        list.Add(new("desk-kvm.contrast", "Set monitor contrast", AutomationSafety.Safe, new[] { "value", "display" }, "Set external monitor contrast over DDC/CI (0 to 100)"));
+        list.Add(new("desk-kvm.input", "Switch monitor input", AutomationSafety.Guarded, new[] { "source", "display" }, "Switch an external monitor input source over DDC/CI (for example hdmi1, dp1, usbc, or 0x11)"));
+        list.Add(new("desk-kvm.host", "Switch Easy-Switch host", AutomationSafety.Guarded, new[] { "channel", "device" }, "Switch a paired Logitech Easy-Switch mouse channel (requires opt-in in Desk KVM settings)"));
+        list.Add(new("desk-kvm.preset", "Run a Desk KVM preset", AutomationSafety.Guarded, new[] { "id", "name" }, "Run a saved Desk KVM preset (applies monitor settings first, then optional Easy-Switch)"));
+        list.Add(new("desk-kvm.read", "Read Desk KVM monitors", AutomationSafety.Safe, Array.Empty<string>(), "Read external monitors and DDC/CI brightness, contrast and input status"));
         list.Add(new("perch.pause", "Pause Perch", AutomationSafety.Safe, Array.Empty<string>(), "Pause every remap and effect"));
         list.Add(new("perch.resume", "Resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Resume after a pause"));
         list.Add(new("perch.toggle", "Pause or resume Perch", AutomationSafety.Safe, Array.Empty<string>(), "Switch the pause on or off"));
@@ -374,6 +384,25 @@ public static class Automation
                 if (!invocation.Has("minutes")) return "talk-timer.adjust needs minutes.";
                 if (invocation.Number("minutes") is not { } adjMinutes) return "minutes is a number.";
                 if (adjMinutes == 0 || adjMinutes < -60 || adjMinutes > 60) return "minutes is from -60 to 60 (non-zero).";
+                break;
+            case "desk-kvm.brightness":
+            case "desk-kvm.contrast":
+                if (!invocation.Has("value")) return $"{info.Id} needs value.";
+                if (invocation.Number("value") is not { } ddcVal) return "value is a number.";
+                if (ddcVal < 0 || ddcVal > 100) return "value is from 0 to 100.";
+                break;
+            case "desk-kvm.input":
+                if (!invocation.Args.TryGetValue("source", out var sourceNode) || sourceNode == null) return "desk-kvm.input needs source.";
+                if (DdcInputs.Parse(sourceNode) == null) return "source must be a valid DDC/CI input (for example hdmi1, dp1, usbc, or 0x11).";
+                break;
+            case "desk-kvm.host":
+                if (!invocation.Has("channel")) return "desk-kvm.host needs channel.";
+                if (invocation.Number("channel") is not { } channel || channel != Math.Truncate(channel) || channel < 1 || channel > 3)
+                    return "channel is a whole number from 1 to 3.";
+                break;
+            case "desk-kvm.preset":
+                if (string.IsNullOrWhiteSpace(invocation.String("id")) && string.IsNullOrWhiteSpace(invocation.String("name")))
+                    return "desk-kvm.preset needs an id or a name.";
                 break;
             case var cmd when cmd.StartsWith("teleprompter.", StringComparison.Ordinal):
                 return Teleprompter.TeleprompterAutomation.Problem(invocation);

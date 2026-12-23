@@ -1,0 +1,291 @@
+{
+  "id": "desk-kvm-commands",
+  "kind": "router",
+  "area": "core",
+  "description": "Desk KVM read, brightness and contrast are safe; input, host and preset are guarded and validate their arguments.",
+  "host": "default",
+  "steps": [
+    {
+      "name": "desk-kvm.read runs from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.read"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.read"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.brightness runs with valid value",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.brightness",
+          "args": {
+            "value": 80
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.brightness"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.brightness refuses missing value",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.brightness"
+        }
+      },
+      "expect": {
+        "status": 400
+      }
+    },
+    {
+      "name": "desk-kvm.brightness refuses value over 100",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.brightness",
+          "args": {
+            "value": 150
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "desk-kvm.contrast runs with valid value",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.contrast",
+          "args": {
+            "value": 65
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.contrast"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.contrast refuses negative value",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.contrast",
+          "args": {
+            "value": -1
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "desk-kvm.input runs with token and valid source",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.input",
+          "args": {
+            "source": "usbc"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.input"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.input refuses invalid source",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.input",
+          "args": {
+            "source": "vga99"
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "desk-kvm.input is denied from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.input",
+          "args": {
+            "source": "hdmi1"
+          }
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.host runs with token and valid channel",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.host",
+          "args": {
+            "channel": 2
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.host"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.host refuses channel 4",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.host",
+          "args": {
+            "channel": 4
+          }
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "desk-kvm.host is denied from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.host",
+          "args": {
+            "channel": 1
+          }
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.preset runs with token and name",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.preset",
+          "args": {
+            "name": "Switch to Mac"
+          }
+        }
+      },
+      "expect": {
+        "status": 200,
+        "body": {
+          "data": {
+            "message": "Ran desk-kvm.preset"
+          }
+        }
+      }
+    },
+    {
+      "name": "desk-kvm.preset refuses empty args",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "body": {
+          "command": "desk-kvm.preset"
+        }
+      },
+      "expect": {
+        "status": 422
+      }
+    },
+    {
+      "name": "desk-kvm.preset is denied from a link",
+      "request": {
+        "method": "POST",
+        "path": "/v2/command",
+        "channel": "link",
+        "body": {
+          "command": "desk-kvm.preset",
+          "args": {
+            "id": "p1"
+          }
+        }
+      },
+      "expect": {
+        "status": 403,
+        "body": {
+          "error": {
+            "code": "tier-denied"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -23,6 +23,7 @@ struct HomeView: View {
                     HubTile("Zoom and Draw", "Zoom, pan and draw on a still of the screen, and a break timer", "plus.magnifyingglass") { nav.openPresenting(.zoomDraw) }
                     HubTile("Teleprompter", "Your script over everything, at your pace or following your voice", "text.alignleft") { nav.openPresenting(.teleprompter) }
                     HubTile("Talk Timer", "Countdown timer with haptic pacing cues and a private pill", "stopwatch") { nav.openPresenting(.talkTimer) }
+                    HubTile("Desk KVM", "Monitor brightness, contrast, input switching and opt-in Easy-Switch", "display.2") { nav.openPresenting(.deskKvm) }
                 }
                 HubGroup("Keep running") {
                     HubTile("Keep Awake", "Stop the Mac sleeping, for a time or until you say", "cup.and.saucer") { nav.openPresenting(.keepAwake) }

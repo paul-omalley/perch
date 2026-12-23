@@ -36,6 +36,21 @@ extension Automation {
             return [CommandArg("minutes", .number, min: Double(TalkTimerSettings.minDurationMinutes), max: Double(TalkTimerSettings.maxDurationMinutes), summary: "Talk length in minutes when starting (the setting is used without it)")]
         case "talk-timer.adjust":
             return [CommandArg("minutes", .number, required: true, min: -60, max: 60, summary: "Minutes to add or subtract (-60 to 60, non-zero)")]
+        case "desk-kvm.brightness":
+            return [CommandArg("value", .number, required: true, min: 0, max: 100, summary: "Brightness percentage, 0 to 100"),
+                    CommandArg("display", .string, summary: "Target display id, name substring, index, or all")]
+        case "desk-kvm.contrast":
+            return [CommandArg("value", .number, required: true, min: 0, max: 100, summary: "Contrast percentage, 0 to 100"),
+                    CommandArg("display", .string, summary: "Target display id, name substring, index, or all")]
+        case "desk-kvm.input":
+            return [CommandArg("source", .any, required: true, summary: "Input source id, alias, hex (0x11), or decimal code"),
+                    CommandArg("display", .string, summary: "Target display id, name substring, index, or all")]
+        case "desk-kvm.host":
+            return [CommandArg("channel", .number, required: true, min: 1, max: 3, summary: "Paired Easy-Switch host channel, 1 to 3"),
+                    CommandArg("device", .string, summary: "Optional Logitech device kind or name filter")]
+        case "desk-kvm.preset":
+            return [CommandArg("id", .string, summary: "A Desk KVM preset id"),
+                    CommandArg("name", .string, summary: "A Desk KVM preset name")]
         default: return []
         }
     }

@@ -152,6 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 hasHaptics: { [weak self] kind in self?.logitech.hasHaptics(on: kind) ?? false },
                 flash: { [weak self] text in self?.flash(text) }
             )
+            DeskKvmService.shared.store = store
+            DeskKvmService.shared.logitech = logitech
         }
 
         // Automation: the local control server, perch:// links and the `perch` tool all run commands through one executor.
@@ -1171,6 +1173,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.teleprompterPlayShortcut = tk["playPause"]?.keyCode.map { KeyNames.description(keyCode: $0, modifiers: tk["playPause"]?.modifiers ?? []) }
         s.talkTimer = TalkTimerService.shared.status
         s.talkTimerMinutes = config.talkTimer.durationMinutes
+        s.deskKvmPresets = config.deskKvm.presets.map { .init(id: $0.id, name: $0.name) }
+        s.deskKvmMonitorCount = DeskKvmService.shared.monitors.filter(\.ddcSupported).count
         s.ringOn = config.ring.alwaysOn
         s.keystrokesOn = config.keystrokes.enabled
         let awake = KeepAwakeService.shared
@@ -1217,6 +1221,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case .adjustTalkTimer(let minutes):
             if case .failure(let err) = TalkTimerService.shared.adjust(minutes: minutes) { flash(err.message) }
         case .openTalkTimer: openTalkTimerPage()
+        case .runDeskKvmPreset(let id):
+            Task { @MainActor in
+                if case .failure(let err) = await DeskKvmService.shared.runPreset(id) { self.flash(err.message) }
+            }
+        case .deskKvmBrightness(let value):
+            Task { @MainActor in
+                if case .failure(let err) = await DeskKvmService.shared.setBrightness(value, display: "all") { self.flash(err.message) }
+            }
+        case .openDeskKvm: openDeskKvmPage()
         case .runWorkspace(let id): if let w = config.workspaces.first(where: { $0.id == id }) { WorkspaceService.shared.run(w) }
         case .openWorkspaces: openWorkspacesPage()
         case .togglePin: AlwaysOnTopService.shared.toggleFront()
@@ -1318,6 +1331,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func openTalkTimerPage() {
         openSettings()
         settingsWindow.openPresenting(.talkTimer)
+    }
+
+    /// Opens Settings on the Desk KVM page.
+    private func openDeskKvmPage() {
+        openSettings()
+        settingsWindow.openPresenting(.deskKvm)
     }
 
     /// Opens Settings on the Workspaces page.

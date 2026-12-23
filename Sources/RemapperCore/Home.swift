@@ -32,9 +32,9 @@ public struct HomeSettings: Codable, Equatable, Sendable {
         try c.encode(quickActions, forKey: .quickActions)
     }
 
-    /// The ids to show now: the known ones, in order, and a workspace's or scene's tile only while it still exists.
-    public func shown(workspaces: [Workspace], scenes: [PerchScene] = []) -> [String] {
-        quickActions.filter { HomeCatalog.isShown($0, workspaces: workspaces, scenes: scenes) }
+    /// The ids to show now: the known ones, in order, and a workspace's, scene's or Desk KVM preset's tile only while it still exists.
+    public func shown(workspaces: [Workspace], scenes: [PerchScene] = [], deskKvmPresets: [DeskKvmPreset] = []) -> [String] {
+        quickActions.filter { HomeCatalog.isShown($0, workspaces: workspaces, scenes: scenes, deskKvmPresets: deskKvmPresets) }
     }
 
     /// Adds or removes one id (a new one goes to the end). Everything else, unknown ids included, stays where it is.
@@ -115,14 +115,21 @@ public enum HomeCatalog {
     public static func isSceneID(_ id: String) -> Bool { id.hasPrefix(scenePrefix) }
     public static func sceneID(_ scene: PerchScene) -> String { scenePrefix + scene.id }
 
-    /// The action behind an id: one of the fixed ones, a saved workspace's tile, or a saved scene's tile. Nil for an id this build does not know.
-    public static func action(for id: String, workspaces: [Workspace], scenes: [PerchScene] = []) -> HomeAction? {
+    public static let deskKvmPrefix = "desk-kvm:"
+    public static func isDeskKvmID(_ id: String) -> Bool { id.hasPrefix(deskKvmPrefix) }
+    public static func deskKvmID(_ preset: DeskKvmPreset) -> String { deskKvmPrefix + preset.id }
+
+    /// The action behind an id: one of the fixed ones, a saved workspace's, scene's or Desk KVM preset's tile. Nil for an id this build does not know.
+    public static func action(for id: String, workspaces: [Workspace], scenes: [PerchScene] = [], deskKvmPresets: [DeskKvmPreset] = []) -> HomeAction? {
         if let found = actions.first(where: { $0.id == id }) { return found }
         if isWorkspaceID(id), let w = workspaces.first(where: { workspacePrefix + $0.id == id }) {
             return workspaceAction(w)
         }
         if isSceneID(id), let s = scenes.first(where: { (scenePrefix + $0.id).caseInsensitiveCompare(id) == .orderedSame }) {
             return sceneAction(s)
+        }
+        if isDeskKvmID(id), let p = deskKvmPresets.first(where: { (deskKvmPrefix + $0.id).caseInsensitiveCompare(id) == .orderedSame }) {
+            return deskKvmAction(p)
         }
         return nil
     }
@@ -137,16 +144,23 @@ public enum HomeCatalog {
                    summary: "Toggle the scene \(s.name)")
     }
 
-    public static func isShown(_ id: String, workspaces: [Workspace], scenes: [PerchScene] = []) -> Bool { action(for: id, workspaces: workspaces, scenes: scenes) != nil }
+    public static func deskKvmAction(_ p: DeskKvmPreset) -> HomeAction {
+        HomeAction(id: deskKvmID(p), title: p.name, symbol: p.safeIcon, kind: .act, command: "desk-kvm.preset", args: ["id": .string(p.id)],
+                   summary: "Run the Desk KVM preset \(p.name)")
+    }
 
-    /// Everything the Edit list offers: the fixed actions, then saved scenes, then saved workspaces.
-    public static func candidates(workspaces: [Workspace], scenes: [PerchScene] = []) -> [HomeAction] {
-        actions + scenes.map(sceneAction) + workspaces.map(workspaceAction)
+    public static func isShown(_ id: String, workspaces: [Workspace], scenes: [PerchScene] = [], deskKvmPresets: [DeskKvmPreset] = []) -> Bool {
+        action(for: id, workspaces: workspaces, scenes: scenes, deskKvmPresets: deskKvmPresets) != nil
+    }
+
+    /// Everything the Edit list offers: the fixed actions, then saved scenes, Desk KVM presets, then saved workspaces.
+    public static func candidates(workspaces: [Workspace], scenes: [PerchScene] = [], deskKvmPresets: [DeskKvmPreset] = []) -> [HomeAction] {
+        actions + scenes.map(sceneAction) + deskKvmPresets.map(deskKvmAction) + workspaces.map(workspaceAction)
     }
 
     /// The tiles in the order chosen, ready to draw.
-    public static func tiles(_ settings: HomeSettings, workspaces: [Workspace], scenes: [PerchScene] = []) -> [HomeAction] {
-        settings.quickActions.compactMap { action(for: $0, workspaces: workspaces, scenes: scenes) }
+    public static func tiles(_ settings: HomeSettings, workspaces: [Workspace], scenes: [PerchScene] = [], deskKvmPresets: [DeskKvmPreset] = []) -> [HomeAction] {
+        settings.quickActions.compactMap { action(for: $0, workspaces: workspaces, scenes: scenes, deskKvmPresets: deskKvmPresets) }
     }
 
     // MARK: A tile's state
@@ -194,6 +208,7 @@ public enum HomeCatalog {
     }
 
     private static func actLine(_ id: String) -> String {
+        if isDeskKvmID(id) { return "Run preset" }
         switch id {
         case "zoom": return "Magnify"
         case "draw": return "Annotate"

@@ -101,6 +101,15 @@ import Testing
         for call in HIDPPPolicy.getters.union(HIDPPPolicy.setters) { #expect(HIDPPPolicy.mayLookUp(call.feature)) }
     }
 
+    @Test func optInHostSwitchRequiresExplicitFlag() {
+        #expect(!HIDPPPolicy.mayCall(HIDPPPolicy.optInHostSwitch))
+        #expect(!HIDPPPolicy.mayCall(HIDPPPolicy.optInHostSwitch, allowHostSwitch: false))
+        #expect(HIDPPPolicy.mayCall(HIDPPPolicy.optInHostSwitch, allowHostSwitch: true))
+        for (feature, fn) in [(0x1815, 4), (0x19B0, 5), (0x00D1, 0), (0x0003, 2)] as [(UInt16, UInt8)] {
+            #expect(!HIDPPPolicy.mayCall(HIDPPCall(feature: feature, function: fn), allowHostSwitch: true))
+        }
+    }
+
     @Test func softwareIDsSkipReserved() {
         // 0x0A is the probe, 0x0B the dump tool, 0x0E the app's own synchronous quit-time release (LogitechService.releaseNow).
         #expect(HIDPPPolicy.reservedSoftwareIDs == [0x0A, 0x0B, 0x0E])

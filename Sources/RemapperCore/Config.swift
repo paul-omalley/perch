@@ -343,6 +343,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var teleprompter: TeleprompterSettings
     /// Talk Timer & Haptic Pacing Coach settings.
     public var talkTimer: TalkTimerSettings
+    /// Desk KVM Mode settings (opt-in Easy-Switch host switching and presets).
+    public var deskKvm: DeskKvmSettings
     /// What Home shows: the quick actions and their order.
     public var home: HomeSettings
 
@@ -369,10 +371,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 zoomTools: ZoomToolsSettings = ZoomToolsSettings(),
                 teleprompter: TeleprompterSettings = TeleprompterSettings(),
                 talkTimer: TalkTimerSettings = TalkTimerSettings(),
+                deskKvm: DeskKvmSettings = DeskKvmSettings(),
                 home: HomeSettings = HomeSettings()) {
         self.home = home
         self.pointerTools = pointerTools
-        self.windowTools = windowTools; self.workspaces = workspaces; self.scenes = scenes; self.zoomTools = zoomTools; self.teleprompter = teleprompter; self.talkTimer = talkTimer
+        self.windowTools = windowTools; self.workspaces = workspaces; self.scenes = scenes; self.zoomTools = zoomTools; self.teleprompter = teleprompter; self.talkTimer = talkTimer; self.deskKvm = deskKvm
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror; self.audio = audio; self.hyperKey = hyperKey
         self.ring = ring
@@ -414,6 +417,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         zoomTools = (try? c.decodeIfPresent(ZoomToolsSettings.self, forKey: .zoomTools)) ?? ZoomToolsSettings()
         teleprompter = (try? c.decodeIfPresent(TeleprompterSettings.self, forKey: .teleprompter)) ?? TeleprompterSettings()
         talkTimer = (try? c.decodeIfPresent(TalkTimerSettings.self, forKey: .talkTimer)) ?? TalkTimerSettings()
+        deskKvm = (try? c.decodeIfPresent(DeskKvmSettings.self, forKey: .deskKvm)) ?? DeskKvmSettings()
         home = (try? c.decodeIfPresent(HomeSettings.self, forKey: .home)) ?? HomeSettings()
     }
 

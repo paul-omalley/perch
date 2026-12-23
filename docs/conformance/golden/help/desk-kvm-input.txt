@@ -1,0 +1,31 @@
+perch desk-kvm input: Switch monitor input
+
+Usage:
+  perch desk-kvm input [options]
+
+Switches an external monitor input source over DDC/CI (for example hdmi1, dp1,
+usbc, or 0x11).
+
+[guarded]
+
+Options:
+      --source <text>   Input source id, alias, hex (0x11), or decimal code
+      --display <text>  Target display id, name substring, index, or all
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch desk-kvm input --source usbc
+      Switch external monitors to USB-C
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

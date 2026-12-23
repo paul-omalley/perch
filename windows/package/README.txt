@@ -1,5 +1,5 @@
-PERCH FOR WINDOWS 2.17.0  (Talk Timer release)
-==============================================
+PERCH FOR WINDOWS 2.18.0  (Desk KVM release)
+============================================
 
 What it is
 ----------
@@ -10,6 +10,8 @@ hub has a back button that says which hub it came from.
 
 What is in this build
 ---------------------
+  Desk KVM: external monitor brightness, contrast and input source control over DDC/CI (dxva2.dll), opt-in Logitech Easy-Switch host switching
+            (0x1814 fn1, off by default and refuses unpaired slots), named desk presets (Switch to Mac, Switch to PC, Bright Day, Evening), Home and tray panel quick actions, and CLI commands (perch desk-kvm ...).
   Talk Timer: countdown timer for live talks with haptic pacing cues on compatible Logitech devices (Spotlight 2, MX Master 4), a screen-share-excluded
               floating pill, opt-in Teleprompter sync, tray panel and Home quick actions, and CLI commands (perch talk-timer start|stop|pause|resume|toggle|adjust).
   Scenes: reversible bundles of presenting tools, audio devices and an optional workspace, with starter presets (Live Demo, Recording, Focus),
@@ -30,7 +32,7 @@ Before you start
 1. Keep ELECOM Mouse Assistant INSTALLED but NOT RUNNING and not starting with Windows
    (Task Manager > Startup apps > disable it, then Exit it from its tray icon).
 2. Quit Logitech Options+ and G HUB if they are running (Perch warns you about them on the Logitech pages).
-3. Install it (easiest): double-click  Perch-Windows-2.17.0-Setup.exe . It installs for your user only (no administrator needed), adds
+3. Install it (easiest): double-click  Perch-Windows-2.18.0-Setup.exe . It installs for your user only (no administrator needed), adds
    Start menu and desktop shortcuts, starts Perch, and can be removed later from Settings > Apps. Windows may say "Windows protected
    your PC" because the installer is not signed: click More info, then Run anyway.
    Or, without installing: copy the whole "Perch for Windows" folder from the zip to your PC, for example to  C:\Perch  .

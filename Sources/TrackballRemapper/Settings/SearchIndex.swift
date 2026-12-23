@@ -10,6 +10,7 @@ enum SearchIndex {
         var entries = SearchCatalog.all
         entries += SearchCatalog.commandEntries()
         entries += SearchCatalog.sceneEntries(store.config.scenes)
+        entries += SearchCatalog.deskKvmEntries(store.config.deskKvm.presets)
         entries += SearchCatalog.workspaceEntries(store.config.workspaces)
         entries += deviceEntries(store.knownDevices, connected: { store.isConnected($0) })
         return entries
@@ -86,6 +87,7 @@ extension SettingsNavigation {
         case "zoomDraw": openPresenting(.zoomDraw)
         case "teleprompter": openPresenting(.teleprompter)
         case "talkTimer": openPresenting(.talkTimer)
+        case "deskKvm": openPresenting(.deskKvm)
         case "audio": openPresenting(.audio)
         case "keyboard": openPresenting(.keyboard)
         default: break

@@ -76,7 +76,7 @@ public static class ShellLayout
     public static readonly IReadOnlySet<string> PresentingPages = new HashSet<string>
     {
         "pointer.shared.effects", "pointer.shared.keystrokes", "pointer.shared.keepawake", "pointer.shared.desktop", "pointer.shared.mirror",
-        "pointer.shared.audio", "pointer.shared.teleprompter", "pointer.shared.talktimer", "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.scenes", "pointer.shared.workspaces",
+        "pointer.shared.audio", "pointer.shared.teleprompter", "pointer.shared.talktimer", "pointer.shared.deskkvm", "pointer.shared.tools", "pointer.shared.alwaysontop", "pointer.shared.zoomdraw", "pointer.shared.scenes", "pointer.shared.workspaces",
     };
 
     /// <summary>The pages Shared settings opens.</summary>

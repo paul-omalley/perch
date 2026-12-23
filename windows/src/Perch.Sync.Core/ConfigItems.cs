@@ -69,6 +69,8 @@ public static class ConfigItems
         new("scenes", "Scenes", Kind: JsonValueKind.Array),
         // The Mac's global/talkTimer: countdown timer with haptic pacing cues.
         new("talkTimer", "Talk Timer", Kind: JsonValueKind.Object),
+        // The Mac's global/deskKvm: Desk KVM monitor control, opt-in Easy-Switch flag and presets.
+        new("deskKvm", "Desk KVM", Kind: JsonValueKind.Object),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

@@ -132,13 +132,15 @@ struct MenuPanelModelTests {
                                       // Scenes (2026-12-22) came after the old menu.
                                       "scenes", "scenes.none", "scenes.create", "scenes.edit", "scenes.exit",
                                       // Talk Timer (2026-12-22) came after the old menu.
-                                      "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings"]
+                                      "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings",
+                                      // Desk KVM (2026-12-23) came after the old menu.
+                                      "deskKvm", "deskKvm.none", "deskKvm.settings", "deskKvm.brightness.100", "deskKvm.brightness.75", "deskKvm.brightness.50", "deskKvm.brightness.25"]
 
     /// Row ids of a dynamic family: one member of each family is in the inventory, the rest are the same item for another device, app or workspace.
     static func family(_ id: String) -> String {
         let families = ["devices.device.", "devices.logitech.", "devices.pending.", "scenes.toggle.", "workspaces.run.", "keepAwake.whileOpen.", "audio.output.device.", "audio.output.mute.",
                         "audio.input.device.", "audio.input.mute.", "advanced.hid.", "advanced.conflict."]
-        if MenuPanelModelTests.panelOnly.contains(id) || id.hasPrefix("scenes.toggle.") || id.hasPrefix("talkTimer.preset.") { return id }
+        if MenuPanelModelTests.panelOnly.contains(id) || id.hasPrefix("scenes.toggle.") || id.hasPrefix("talkTimer.preset.") || id.hasPrefix("deskKvm.preset.") { return id }
         return families.first { id.hasPrefix($0) && !id.dropFirst($0.count).contains(".") } ?? id
     }
 
@@ -311,7 +313,7 @@ struct MenuPanelModelTests {
     @Test func rowOrderIsStable() {
         let expected = ["header", "devices.device.ist-pro", "devices.logitech.mx-master-3s", "devices.optionsPlus", "devices.quitMouseAssistant", "devices.pending.1234-abcd",
                         "enabled", "macros.stopAll", "scenes", "workspaces", "pin", "pin.unpinAll", "zoom", "teleprompter",
-                        "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror", "talkTimer",
+                        "ring", "keystrokes", "keepAwake", "audio.output", "audio.input", "hideDesktop", "focusDim", "mirror", "talkTimer", "deskKvm",
                         "permissions.accessibility", "permissions.inputMonitoring", "permissions.open", "advanced", "settings", "quit"]
         #expect(MenuPanelModel.make(.fixtureFull).topRowIDs == expected)
         // Changing what rows say or whether they are on never reorders them.
@@ -594,6 +596,36 @@ struct MenuPanelModelTests {
             #expect(!ids.contains("talkTimer.resume"))
         } else {
             Issue.record("Expected talkTimer row to be a page")
+        }
+    }
+
+    // MARK: Desk KVM
+
+    @Test func deskKvmSubpageShowsPresetsAndQuickBrightness() {
+        var s = MenuPanelState.fixtureFull
+        s.deskKvmPresets = [.init(id: "mac", name: "Switch to Mac")]
+        s.deskKvmMonitorCount = 2
+        let model = MenuPanelModel.make(s)
+        let row = model.sections.flatMap(\.rows).first { $0.id == "deskKvm" }
+        #expect(row?.detail == "2 monitors")
+        if case .page(let sections)? = row?.kind {
+            let ids = sections.flatMap(\.rows).map(\.id)
+            #expect(ids.contains("deskKvm.preset.mac"))
+            #expect(ids.contains("deskKvm.brightness.75"))
+            #expect(ids.contains("deskKvm.settings"))
+            #expect(!ids.contains("deskKvm.none"))
+        } else {
+            Issue.record("Expected deskKvm row to be a page")
+        }
+
+        var empty = MenuPanelState.fixtureFull
+        empty.deskKvmPresets = []
+        let emptyRow = MenuPanelModel.make(empty).sections.flatMap(\.rows).first { $0.id == "deskKvm" }
+        #expect(emptyRow?.detail == nil)
+        if case .page(let sections)? = emptyRow?.kind {
+            #expect(sections.flatMap(\.rows).map(\.id).contains("deskKvm.none"))
+        } else {
+            Issue.record("Expected deskKvm row to be a page")
         }
     }
 }

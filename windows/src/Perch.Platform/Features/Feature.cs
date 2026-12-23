@@ -199,7 +199,18 @@ public interface IPerchHost
     event Action<Perch.Core.Config.Trigger>? TriggerInterrupted { add { } remove { } }
     /// <summary>Register the priority Hyper key hook callbacks (key swallow + mouse-down chord detector).</summary>
     void SetHyperKeyHook(Func<ushort, uint, uint, bool, bool>? onKey, Action? onMouseDown) { }
+    /// <summary>Cross-feature hook for Desk KVM Easy-Switch host listing and opt-in host switching.</summary>
+    void RegisterEasySwitch(Func<IReadOnlyList<EasySwitchDeviceSnapshot>> listDevices, Func<int, string?, bool, Task<(bool Ok, string Message)>> switchHost) { }
+    IReadOnlyList<EasySwitchDeviceSnapshot> EasySwitchDevices() => Array.Empty<EasySwitchDeviceSnapshot>();
+    Task<(bool Ok, string Message)> SwitchEasySwitchHostAsync(int hostIndex, string? deviceKind, bool allowHostSwitch) =>
+        Task.FromResult((false, "No Logitech Easy-Switch device is connected."));
 }
+
+/// <summary>Snapshot of one Logitech Easy-Switch channel exposed across feature boundaries.</summary>
+public sealed record EasySwitchHostSnapshot(int Index, bool Paired, string BusTitle, string? Name);
+
+/// <summary>Snapshot of a connected Logitech device that supports Easy-Switch.</summary>
+public sealed record EasySwitchDeviceSnapshot(string Kind, string Name, int Count, int Current, IReadOnlyList<EasySwitchHostSnapshot> Hosts);
 
 /// <summary>One key going down or up on a keyboard Perch was asked to count. <c>Usage</c> is the USB HID keyboard usage (0x04 is A).</summary>
 public readonly record struct KeyPress(string Kind, int Usage, bool Down, ulong TimeNanoseconds);

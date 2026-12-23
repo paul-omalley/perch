@@ -80,9 +80,12 @@ public enum HIDPPPolicy {
         calls(0x8100, [1, 3, 6, 7, 8, 0xC]),
     ].joined())
 
-    /// A call may be sent when it is a documented getter or setter on a feature that may be looked up.
-    public static func mayCall(_ call: HIDPPCall) -> Bool {
-        mayLookUp(call.feature) && (getters.contains(call) || setters.contains(call))
+    /// A call may be sent when it is a documented getter or setter on a feature that may be looked up, or (when
+    /// explicitly opted in for Desk KVM) ChangeHost 0x1814 fn1.
+    public static let optInHostSwitch = HIDPPCall(feature: 0x1814, function: 1)
+
+    public static func mayCall(_ call: HIDPPCall, allowHostSwitch: Bool = false) -> Bool {
+        mayLookUp(call.feature) && (getters.contains(call) || setters.contains(call) || (allowHostSwitch && call == optInHostSwitch))
     }
 
     /// Software IDs in use by something other than the app's ordinary requests: the probe (`--hidpp-probe`) uses 0x0A, the dump tool 0x0B,

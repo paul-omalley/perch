@@ -12,7 +12,7 @@ The research behind it is in `docs/research/2026-11-19-mx-master-4*.md` and the 
 - **Wheel.** Ratchet or Free spin, SmartShift on or off, the SmartShift sensitivity and Scroll force (feature `0x2111`). Changing only Scroll force while SmartShift is off is written in two steps, because the mouse only takes the new force in ratchet mode.
 - **Haptics.** Sixteen patterns including Whisper tap, strength as Subtle, Low, Medium or High, and a battery saving switch. Pattern 17 is not offered on this mouse.
 - **Haptic Sense Panel press force.** Light, Medium (default), Hard or Firm (`0x19C0`), read back after each change.
-- **Easy-Switch.** Read out only: "Channel 1 of 3 (Bolt)" and the three host names. Nothing here ever switches the mouse.
+- **Easy-Switch.** Read out only by default: "Channel 1 of 3 (Bolt)" and the three host names. Opt-in switching (`0x1814` fn1) is available only when explicitly enabled in Desk KVM settings, and unpaired slots are always refused.
 - **Battery, DPI and the thumb wheel** work as before. The thumb wheel invert bug is fixed (bit 0 only), as is the haptic bit 0 read that kept battery saving.
 - **Options+ conflict.** The banner appears for this mouse the same way it does for the 3S.
 
@@ -55,7 +55,7 @@ The hardware rule is enforced by `HIDPPPolicy` in `Sources/RemapperCore/HIDPP/` 
 - `0x1B04` fn3 (divert a control, taken back on quit or unbind), `0x2150` fn2 (thumb wheel), `0x2121` fn2 (wheel invert), `0x2201` fn3 (DPI, three bytes, never the level byte).
 - `0x19B0` fn2 `[flags, level]` and fn4 `[waveform, 0]` (haptic setting and play), `0x2111` fn2 `[mode, autoDisengage, torque]` (SmartShift), `0x19C0` fn3 `[button, force_hi, force_lo, l2_hi, l2_lo]` (panel press force).
 
-Never: `0x1814` fn1 (host switch), any `0x1815` write, `0x19B0` fn5 and fn6, `0x19C0` fn4 to fn6, `0x0003` fn2 (serial), `0x00D1` (firmware update), and nothing at all, not even a feature lookup, for the 22 hidden engineering features. Perch does not write test values to learn what a feature does, and the probe's `HIDPP_STATE` block is getter-only (it sends only calls `HIDPPPolicy` lists as getters; it is not a write path). The reserved software IDs keep Perch's ordinary requests apart from the probe (`0x0A`), the dump tool (`0x0B`) and the quit-time release (`0x0E`); they have nothing to do with Options+. The one-off dump tool in `docs/research/tools/mx4-dump` did read `0x19B0` fn6 and `0x19C0` fn5 once, on 2026-11-19: both answered "invalid function", and Perch's policy allows neither.
+Never by default: `0x1814` fn1 (host switch: refused unless the user explicitly enables Easy-Switch host switching in Desk KVM settings, and still refuses unpaired slots). Always forbidden: any `0x1815` write, `0x19B0` fn5 and fn6, `0x19C0` fn4 to fn6, `0x0003` fn2 (serial), `0x00D1` (firmware update), and nothing at all, not even a feature lookup, for the 22 hidden engineering features. Perch does not write test values to learn what a feature does, and the probe's `HIDPP_STATE` block is getter-only (it sends only calls `HIDPPPolicy` lists as getters; it is not a write path). The reserved software IDs keep Perch's ordinary requests apart from the probe (`0x0A`), the dump tool (`0x0B`) and the quit-time release (`0x0E`); they have nothing to do with Options+. The one-off dump tool in `docs/research/tools/mx4-dump` did read `0x19B0` fn6 and `0x19C0` fn5 once, on 2026-11-19: both answered "invalid function", and Perch's policy allows neither.
 
 ## Migration from the generic record
 

@@ -353,6 +353,9 @@ internal sealed class TrayPopupController : IDisposable
         presenting.Add(new TrayPanelRow { Id = "mirror", Title = "Mirror", Icon = SymbolRegular.Camera24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.MirrorOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleMirror });
         var tt = Perch.Pointer.PointerFeature.TalkTimerStatus;
         presenting.Add(new TrayPanelRow { Id = "talkTimer", Title = "Talk Timer", Detail = tt.IsActive ? tt.DisplayText : null, Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Page, Subpage = BuildTalkTimerSubpage });
+        var kvm = Perch.Pointer.PointerFeature.DeskKvmStatus;
+        var ddcCount = kvm.Monitors.Count(m => m.DdcSupported);
+        presenting.Add(new TrayPanelRow { Id = "deskKvm", Title = "Desk KVM", Detail = ddcCount > 0 ? $"{ddcCount} {(ddcCount == 1 ? "monitor" : "monitors")}" : null, Icon = SymbolRegular.DualScreen24, Kind = TrayPanelRowKind.Page, Subpage = BuildDeskKvmSubpage });
         presenting.Add(new TrayPanelRow { Id = "cursorWrap", Title = "Cursor Wrap", Icon = SymbolRegular.ArrowSwap24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.CursorWrapOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleCursorWrap });
         presenting.Add(new TrayPanelRow { Id = "autoHideCursor", Title = "Auto Hide Cursor", Icon = SymbolRegular.EyeOff24, Kind = TrayPanelRowKind.Toggle, Checked = Perch.Pointer.PointerFeature.AutoHideCursorOn, ClosesPanel = false, OnActivate = Perch.Pointer.PointerFeature.ToggleAutoHideCursor });
         sections.Add(new TrayPanelSection("presenting", "Presenting", presenting));
@@ -457,6 +460,60 @@ internal sealed class TrayPopupController : IDisposable
         sections.Add(new TrayPanelSection("talkTimer.more", null, new[]
         {
             new TrayPanelRow { Id = "talkTimer.settings", Title = "Talk Timer settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.talktimer") },
+        }));
+        return sections;
+    }
+
+    private IReadOnlyList<TrayPanelSection> BuildDeskKvmSubpage()
+    {
+        var sections = new List<TrayPanelSection>();
+        var presets = PointerConfig.DeskKvm(engine.Config).Presets;
+        if (presets.Count > 0)
+        {
+            var rows = new List<TrayPanelRow>();
+            foreach (var preset in presets)
+            {
+                var id = preset.Id;
+                rows.Add(new TrayPanelRow
+                {
+                    Id = $"deskKvm.preset.{id}",
+                    Title = preset.Name,
+                    Detail = preset.Summary(),
+                    Icon = SymbolRegular.DualScreen24,
+                    Kind = TrayPanelRowKind.Action,
+                    ClosesPanel = false,
+                    OnActivate = () => _ = Perch.Pointer.PointerFeature.RunDeskKvmPresetAsync(id),
+                });
+            }
+            sections.Add(new TrayPanelSection("deskKvm.presets", "Presets", rows));
+        }
+        else
+        {
+            sections.Add(new TrayPanelSection("deskKvm.presets", "Presets", new[]
+            {
+                new TrayPanelRow { Id = "deskKvm.none", Title = "No presets yet", Icon = SymbolRegular.DualScreen24, Kind = TrayPanelRowKind.Info },
+            }));
+        }
+
+        var brightnessRows = new[] { 100, 75, 50, 25 }.Select(level =>
+        {
+            var v = level;
+            return new TrayPanelRow
+            {
+                Id = $"deskKvm.brightness.{v}",
+                Title = $"Brightness {v}%",
+                Icon = SymbolRegular.WeatherSunny24,
+                Kind = TrayPanelRowKind.Action,
+                ClosesPanel = false,
+                OnActivate = () => _ = Perch.Pointer.PointerFeature.SetDeskKvmBrightnessAsync(v, "all"),
+            };
+        }).ToList();
+        sections.Add(new TrayPanelSection("deskKvm.brightness", "Quick brightness", brightnessRows));
+
+        sections.Add(new TrayPanelSection("deskKvm.more", null, new[]
+        {
+            new TrayPanelRow { Id = "deskKvm.refresh", Title = "Refresh monitors", Icon = SymbolRegular.ArrowSync24, Kind = TrayPanelRowKind.Action, ClosesPanel = false, OnActivate = () => _ = Perch.Pointer.PointerFeature.RefreshDeskKvmMonitorsAsync() },
+            new TrayPanelRow { Id = "deskKvm.settings", Title = "Desk KVM settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, OnActivate = () => showPage("pointer.shared.deskkvm") },
         }));
         return sections;
     }

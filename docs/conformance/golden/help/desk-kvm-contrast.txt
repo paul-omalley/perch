@@ -1,0 +1,28 @@
+perch desk-kvm contrast: Set monitor contrast
+
+Usage:
+  perch desk-kvm contrast [options]
+
+Sets external monitor contrast over DDC/CI (0 to 100).
+
+Options:
+      --value <number>  Contrast percentage, 0 to 100
+      --display <text>  Target display id, name substring, index, or all
+
+Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
+--dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
+--help).
+
+Examples:
+  perch desk-kvm contrast --value 70
+      Set external monitors to 70 percent contrast
+
+Exit codes:
+  0  done
+  1  general failure, or a job that finished partly
+  2  usage: bad flags or missing arguments
+  3  Perch is not running
+  4  not authorised (the token was refused)
+  5  validation failed (a value out of range or not allowed)
+  6  permission denied (an OS permission or a tier forbids it)
+  8  not found

@@ -31,6 +31,7 @@ public enum SearchCatalog {
         page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", .page("zoomDraw"), [presenting], ["zoomit", "annotate", "magnify", "pen", "break timer"]),
         page("teleprompter", "Teleprompter", "text.alignleft", .page("teleprompter"), [presenting], ["autocue", "script", "prompter", "speaker notes", "read a talk", "cue"]),
         page("talkTimer", "Talk Timer", "stopwatch", .page("talkTimer"), [presenting], ["talk timer", "countdown", "pacing", "haptic", "spotlight 2", "mx master 4", "overtime"]),
+        page("deskKvm", "Desk KVM", "display.2", .page("deskKvm"), [presenting], ["kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"]),
         page("scenes", "Scenes", "sparkles", .page("scenes"), [presenting], ["scene", "go live", "recording", "focus", "preset", "bundle"]),
         page("workspaces", "Workspaces", "rectangle.3.group", .page("workspaces"), [presenting], ["windows", "layout", "arrange", "apps", "capture"]),
         // Shared settings
@@ -134,6 +135,11 @@ public enum SearchCatalog {
         setting("talk-timer.haptics", "Talk Timer haptic pacing cues", "hand.tap", .page("talkTimer"), [presenting, "Talk Timer"], ["vibration", "halfway", "warning", "overtime", "waveform", "spotlight 2", "mx master 4"]),
         setting("talk-timer.capture", "Hide the talk timer pill from screen sharing", "eye.slash", .page("talkTimer"), [presenting, "Talk Timer"], ["pill", "exclude from capture", "zoom share", "recording", "position", "opacity"]),
         setting("talk-timer.teleprompter", "Sync Talk Timer with Teleprompter", "text.alignleft", .page("talkTimer"), [presenting, "Talk Timer"], ["teleprompter", "autocue", "play pause", "linked"]),
+        // Desk KVM
+        setting("desk-kvm.monitors", "Desk KVM monitors", "display", .page("deskKvm"), [presenting, "Desk KVM"], ["brightness", "contrast", "ddc", "external display", "refresh", "monitor"]),
+        setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", .page("deskKvm"), [presenting, "Desk KVM"], ["hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp"]),
+        setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", .page("deskKvm"), [presenting, "Desk KVM"], ["easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer"]),
+        setting("desk-kvm.presets", "Desk KVM presets", "display.2", .page("deskKvm"), [presenting, "Desk KVM"], ["switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening"]),
         // Keystrokes
         setting("keys.enabled", "Keystrokes on or off", "keyboard", .page("keystrokes"), [presenting, "Keystrokes"], ["key caps", "sounds"]),
         setting("keys.show", "Show the keys on screen", "keyboard", .page("keystrokes"), [presenting, "Keystrokes", "Key caps"], ["key caps", "display keys"]),
@@ -222,7 +228,7 @@ public enum SearchCatalog {
     /// Commands that are safe to run straight from the palette: harmless ones, so choosing one just does it. Reading and changing a setting by key is
     /// for scripts, so those two are left out (the settings themselves are found as settings), as are the teleprompter commands that need an argument.
     public static func runnableCommands() -> [AutomationCommandInfo] {
-        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open", "talk-timer.adjust"].contains($0.id) }
+        Automation.commands.filter { $0.safety == .safe && !["setting.get", "setting.set", "teleprompter.speed", "teleprompter.jump", "teleprompter.open", "talk-timer.adjust", "desk-kvm.brightness", "desk-kvm.contrast"].contains($0.id) }
     }
 
     /// The command entries: what the automation commands are called on the Automation page, found by what they do.
@@ -253,6 +259,7 @@ public enum SearchCatalog {
         case "break": return "timer"
         case "teleprompter": return "text.alignleft"
         case "talk-timer": return "stopwatch"
+        case "desk-kvm": return "display.2"
         case "scene": return "sparkles"
         case "perch": return "pause.circle"
         default: return "bolt"
@@ -266,6 +273,16 @@ public enum SearchCatalog {
                          breadcrumb: [presenting, "Scenes"], destination: .command("scene.toggle", args: ["id": s.id]), kind: .command, symbol: s.safeIcon),
              SearchEntry(id: "scene:\(s.id)", title: s.name, keywords: ["scene", "edit", "preset"],
                          breadcrumb: [presenting, "Scenes"], destination: .page("scenes"), anchor: "scene:\(s.id)", kind: .workspace, symbol: s.safeIcon)]
+        }
+    }
+
+    /// An entry for each saved Desk KVM preset: one to run it, one to open it on the Desk KVM page.
+    public static func deskKvmEntries(_ presets: [DeskKvmPreset]) -> [SearchEntry] {
+        presets.flatMap { p -> [SearchEntry] in
+            [SearchEntry(id: "desk-kvm.preset:\(p.id)", title: "Run \(p.name)", keywords: ["desk kvm", "kvm", "monitor", "preset", p.name],
+                         breadcrumb: [presenting, "Desk KVM"], destination: .command("desk-kvm.preset", args: ["id": p.id]), kind: .command, symbol: p.safeIcon),
+             SearchEntry(id: "desk-kvm:\(p.id)", title: p.name, keywords: ["desk kvm", "kvm", "edit", "preset"],
+                         breadcrumb: [presenting, "Desk KVM"], destination: .page("deskKvm"), anchor: "desk-kvm:\(p.id)", kind: .workspace, symbol: p.safeIcon)]
         }
     }
 

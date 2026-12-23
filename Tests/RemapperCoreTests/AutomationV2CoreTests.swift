@@ -132,8 +132,8 @@ struct AutomationV2PrimitivesTests {
 
     @Test func commandDescriptorsCoverEveryLegacyCommand() {
         let d = Automation.descriptors()
-        #expect(d.count == Automation.commands.count && d.count == 69)
-        #expect(Set(d.filter { $0.tier == .guarded }.map(\.id)) == ["action.run", "macro.run", "workspace.run", "teleprompter.load", "scene.on", "scene.toggle"])
+        #expect(d.count == Automation.commands.count && d.count == 75)
+        #expect(Set(d.filter { $0.tier == .guarded }.map(\.id)) == ["action.run", "macro.run", "workspace.run", "teleprompter.load", "scene.on", "scene.toggle", "desk-kvm.input", "desk-kvm.host", "desk-kvm.preset"])
         #expect(d.first { $0.id == "teleprompter.jump" }?.args.map(\.name) == ["sentences", "sections"])
         #expect(d.first { $0.id == "keep-awake.on" }?.args.map(\.name) == ["minutes", "until", "app"])
     }

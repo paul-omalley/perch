@@ -98,6 +98,7 @@ internal sealed class PointerRuntime
     private readonly HyperKey.HyperKeyController hyperKey;
     private readonly Teleprompter.TeleprompterService teleprompter;
     private readonly Presenting.TalkTimerService talkTimer;
+    private readonly Presenting.DeskKvmService deskKvm;
     private readonly SceneService scenes;
     private GestureFeedbackOverlay? feedback;
     private readonly ActionsRingHold ringHold = new();
@@ -114,6 +115,7 @@ internal sealed class PointerRuntime
     internal HyperKey.HyperKeyController HyperKey => hyperKey;
     internal Teleprompter.TeleprompterService Teleprompter => teleprompter;
     internal Presenting.TalkTimerService TalkTimer => talkTimer;
+    internal Presenting.DeskKvmService DeskKvm => deskKvm;
     internal IPerchHost Host => host;
     internal SceneService Scenes => scenes;
 
@@ -126,6 +128,7 @@ internal sealed class PointerRuntime
         hyperKey = new HyperKey.HyperKeyController(host, ui);
         teleprompter = new Teleprompter.TeleprompterService(host, ui);
         talkTimer = new Presenting.TalkTimerService(host, ui, teleprompter);
+        deskKvm = new Presenting.DeskKvmService(host);
         scenes = new SceneService(host, ui, this);
         wheel.Momentum = momentum;
         filter = new PointerHookFilter(host, wheel, (bit, device) => Post(() => ReleaseHeld(bit, device)),
@@ -249,6 +252,7 @@ internal sealed class PointerRuntime
         hyperKey.Dispose();
         teleprompter.Dispose();
         talkTimer.Dispose();
+        deskKvm.Dispose();
         ring.Stop();
         ringKey.Dispose();
         toolKeys.Dispose();
@@ -305,7 +309,7 @@ internal sealed class PointerRuntime
         if (host.IsPaused) Post(CancelEverything);
     }
 
-    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); teleprompter.EnsureOnScreen(); talkTimer.EnsureOnScreen(); AfterEffects(); });
+    private void OnDisplaysChanged(object? sender, EventArgs e) => Post(() => { RefreshMonitors(); effects.ScreensChanged(); keystrokes.ScreensChanged(); desktop.ScreensChanged(); tools.ScreensChanged(); teleprompter.EnsureOnScreen(); talkTimer.EnsureOnScreen(); _ = deskKvm.RefreshMonitorsAsync(); AfterEffects(); });
 
     private void RefreshMonitors()
     {

@@ -1109,6 +1109,65 @@ final class LogitechService {
         }
     }
 
+    // MARK: Desk KVM Easy-Switch (opt-in)
+
+    /// Ready Logitech devices that report Easy-Switch channels.
+    func easySwitchDevices() -> [DeskKvmEasySwitchDevice] {
+        devices.values
+            .compactMap { dev -> DeskKvmEasySwitchDevice? in
+                guard dev.ready, let es = dev.status.easySwitch else { return nil }
+                let hosts = es.hosts.map { DeskKvmEasySwitchHost(index: $0.index, paired: $0.paired, busTitle: $0.busTitle, name: $0.name) }
+                return DeskKvmEasySwitchDevice(kind: dev.kind?.rawValue ?? "", name: dev.name, count: es.count, current: es.current, hosts: hosts)
+            }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
+    private func sendHostSwitch(_ dev: Dev, hostIndex: Int, allowed: Bool) async -> Bool {
+        guard allowed, HIDPPPolicy.mayCall(HIDPPPolicy.optInHostSwitch, allowHostSwitch: true) else {
+            logRefusal("0x1814 fn1 (host switch not enabled)")
+            return false
+        }
+        guard let idx = await featureIndex(dev, 0x1814) else { return false }
+        _ = await request(dev.link, dev.index, feature: idx, function: 1, params: [UInt8(hostIndex)], timeout: 0.8)
+        log("\(dev.name): switched to Easy-Switch channel \(hostIndex + 1)")
+        return true
+    }
+
+    /// Opt-in Desk KVM Easy-Switch host switch (1-based channel 1...3). Always refuses when disabled or unpaired.
+    func switchEasySwitchHost(to channel: Int, deviceKind: String? = nil, allowed: Bool) async -> Result<String, AutomationError> {
+        guard allowed else {
+            return .failure(AutomationError("Easy-Switch host switching is turned off in Desk KVM settings.", kind: .validation))
+        }
+        let candidates = devices.values.filter { $0.ready && $0.status.easySwitch != nil }
+        let target: Dev?
+        if let raw = deviceKind?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty {
+            target = candidates.first { $0.kind?.rawValue.caseInsensitiveCompare(raw) == .orderedSame }
+                ?? candidates.first { $0.name.localizedCaseInsensitiveContains(raw) }
+        } else {
+            target = candidates.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }.first
+        }
+        guard let dev = target, let es = dev.status.easySwitch else {
+            let msg = (deviceKind?.isEmpty == false)
+                ? "No connected Easy-Switch device matched \"\(deviceKind!)\"."
+                : "No Logitech Easy-Switch device is connected."
+            return .failure(AutomationError(msg, kind: .notFound))
+        }
+        let hostIndex = channel - 1
+        guard hostIndex >= 0, hostIndex < es.count else {
+            return .failure(AutomationError("Channel \(channel) is out of range on \(dev.name) (valid channels: 1 to \(es.count)).", kind: .validation))
+        }
+        guard let host = es.hosts.first(where: { $0.index == hostIndex }), host.paired else {
+            return .failure(AutomationError("Channel \(channel) is not paired on \(dev.name).", kind: .validation))
+        }
+        if es.current == hostIndex {
+            return .success("\(dev.name) is already on channel \(channel).")
+        }
+        let ok = await sendHostSwitch(dev, hostIndex: hostIndex, allowed: allowed)
+        return ok
+            ? .success("Switched \(dev.name) to channel \(channel).")
+            : .failure(AutomationError("\(dev.name) does not support Easy-Switch host switching.", kind: .invalid))
+    }
+
     // MARK: Onboard profiles (gaming mice)
 
     /// Which sector holds the enabled profile and which resolution step it starts on.

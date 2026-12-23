@@ -32,6 +32,7 @@ public static class SearchCatalog
         Page("audio", "Audio", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting }, "sound", "speakers", "speaker", "microphone", "mic", "output", "input", "headphones", "mute", "volume", "switch output", "switch input", "audio devices"),
         Page("teleprompter", "Teleprompter", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting }, "autocue", "script", "prompter", "speaker notes", "read a talk", "cue"),
         Page("talkTimer", "Talk Timer", "stopwatch", SearchDestination.Page("talkTimer"), new[] { Presenting }, "talk timer", "countdown", "pacing", "haptic", "spotlight 2", "mx master 4", "overtime"),
+        Page("deskKvm", "Desk KVM", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting }, "kvm", "ddc", "ddcci", "monitor", "brightness", "contrast", "input", "hdmi", "displayport", "usb-c", "easy-switch", "switch computer"),
         Page("pointerTools", "Pointer tools", "cursorarrow.rays", SearchDestination.Page("pointerTools"), new[] { Presenting }, "cursor wrap", "auto hide", "find my pointer", "mouse jump"),
         Page("alwaysOnTop", "Always On Top", "pin", SearchDestination.Page("alwaysOnTop"), new[] { Presenting }, "pin a window", "float", "picture in picture"),
         Page("zoomDraw", "Zoom and Draw", "plus.magnifyingglass", SearchDestination.Page("zoomDraw"), new[] { Presenting }, "zoomit", "annotate", "magnify", "pen", "break timer"),
@@ -56,7 +57,7 @@ public static class SearchCatalog
     public static readonly IReadOnlyDictionary<string, string> WindowsPageIds = new Dictionary<string, string>
     {
         ["effects"] = "pointer.shared.effects", ["keystrokes"] = "pointer.shared.keystrokes", ["keepAwake"] = "pointer.shared.keepawake",
-        ["desktop"] = "pointer.shared.desktop", ["mirror"] = "pointer.shared.mirror", ["audio"] = "pointer.shared.audio", ["teleprompter"] = "pointer.shared.teleprompter", ["talkTimer"] = "pointer.shared.talktimer", ["pointerTools"] = "pointer.shared.tools",
+        ["desktop"] = "pointer.shared.desktop", ["mirror"] = "pointer.shared.mirror", ["audio"] = "pointer.shared.audio", ["teleprompter"] = "pointer.shared.teleprompter", ["talkTimer"] = "pointer.shared.talktimer", ["deskKvm"] = "pointer.shared.deskkvm", ["pointerTools"] = "pointer.shared.tools",
         ["alwaysOnTop"] = "pointer.shared.alwaysontop", ["zoomDraw"] = "pointer.shared.zoomdraw", ["scenes"] = "pointer.shared.scenes", ["workspaces"] = "pointer.shared.workspaces",
         ["pointer"] = "pointer.shared.speed", ["wheel"] = "pointer.shared.wheel", ["macros"] = "macros", ["keyboard"] = "pointer.shared.keyboard", ["keyTester"] = "keyboards.keytester",
         ["typingTest"] = "keyboards.typing", ["automation"] = "automation", ["backup"] = "sync.backup", ["perchSettings"] = "general",
@@ -173,6 +174,11 @@ public static class SearchCatalog
             Setting("talk-timer.haptics", "Talk Timer haptic pacing cues", "hand.tap", SearchDestination.Page("talkTimer"), new[] { Presenting, "Talk Timer" }, W("vibration", "halfway", "warning", "overtime", "waveform", "spotlight 2", "mx master 4")),
             Setting("talk-timer.capture", "Hide the talk timer pill from screen sharing", "eye.slash", SearchDestination.Page("talkTimer"), new[] { Presenting, "Talk Timer" }, W("pill", "exclude from capture", "zoom share", "recording", "position", "opacity")),
             Setting("talk-timer.teleprompter", "Sync Talk Timer with Teleprompter", "text.alignleft", SearchDestination.Page("talkTimer"), new[] { Presenting, "Talk Timer" }, W("teleprompter", "autocue", "play pause", "linked")),
+            // Desk KVM
+            Setting("desk-kvm.monitors", "Desk KVM monitors", "display", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("brightness", "contrast", "ddc", "external display", "refresh", "monitor")),
+            Setting("desk-kvm.input", "Desk KVM monitor input source", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("hdmi", "displayport", "usb-c", "input", "switch input", "ddc", "vcp")),
+            Setting("desk-kvm.host-switch", "Desk KVM Easy-Switch host switching", "rectangle.connected.to.line.below", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("easy-switch", "channel", "logitech", "mx master", "opt in", "switch computer")),
+            Setting("desk-kvm.presets", "Desk KVM presets", "display.2", SearchDestination.Page("deskKvm"), new[] { Presenting, "Desk KVM" }, W("switch to mac", "switch to pc", "desk preset", "one click", "bright day", "evening")),
             // Pointer tools
             Setting("wrap.toggle", "Cursor Wrap", "arrow.left.arrow.right", tools, pt, W("wrap the pointer around the edges", "edge of the screen")),
             Setting("autohide.toggle", "Auto Hide Cursor", "eye.slash", tools, pt, W("hide the pointer when it is not moving", "idle", "typing")),
@@ -298,7 +304,7 @@ public static class SearchCatalog
     /// for scripts, so those two are left out (the settings themselves are found as settings).
     /// </summary>
     public static IReadOnlyList<AutomationCommandInfo> RunnableCommands() =>
-        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open" or "talk-timer.adjust")).ToList();
+        Automation.Commands.Where(c => c.Safety == AutomationSafety.Safe && c.Id is not ("setting.get" or "setting.set" or "teleprompter.speed" or "teleprompter.jump" or "teleprompter.open" or "talk-timer.adjust" or "desk-kvm.brightness" or "desk-kvm.contrast")).ToList();
 
     /// <summary>The command entries: what the automation commands are called on the Automation page, found by what they do.</summary>
     public static List<SearchEntry> CommandEntries() =>
@@ -327,6 +333,7 @@ public static class SearchCatalog
             "break" => "timer",
             "teleprompter" => "text.alignleft",
             "talk-timer" => "stopwatch",
+            "desk-kvm" => "display.2",
             "scene" => "sparkles",
             "perch" => "pause.circle",
             _ => "bolt",
@@ -341,6 +348,16 @@ public static class SearchCatalog
                             SearchDestination.Command("scene.toggle", new Dictionary<string, string> { ["id"] = s.Id }), null, SearchEntryKind.Command, s.SafeIcon),
             new SearchEntry($"scene:{s.Id}", s.Name, new[] { "scene", "edit", "preset" }, new[] { Presenting, "Scenes" },
                             SearchDestination.Page("scenes"), $"scene:{s.Id}", SearchEntryKind.Workspace, s.SafeIcon),
+        }).ToList();
+
+    /// <summary>An entry for each saved Desk KVM preset: one to run it, one to open it on the Desk KVM page.</summary>
+    public static List<SearchEntry> DeskKvmEntries(IEnumerable<DeskKvmPreset> presets) =>
+        presets.SelectMany(p => new[]
+        {
+            new SearchEntry($"desk-kvm.preset:{p.Id}", $"Run {p.Name}", new[] { "desk kvm", "kvm", "monitor", "preset", p.Name }, new[] { Presenting, "Desk KVM" },
+                            SearchDestination.Command("desk-kvm.preset", new Dictionary<string, string> { ["id"] = p.Id }), null, SearchEntryKind.Command, p.SafeIcon),
+            new SearchEntry($"desk-kvm:{p.Id}", p.Name, new[] { "desk kvm", "kvm", "edit", "preset" }, new[] { Presenting, "Desk KVM" },
+                            SearchDestination.Page("deskKvm"), $"desk-kvm:{p.Id}", SearchEntryKind.Workspace, p.SafeIcon),
         }).ToList();
 
     /// <summary>An entry for each saved workspace: one to run it, one to open it on the Workspaces page.</summary>

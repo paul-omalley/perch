@@ -2521,6 +2521,279 @@ public enum CliTableData {
  },
  {
   "area": "core",
+  "description": "Controls external monitor brightness, contrast and input source over DDC/CI, optional opt-in Logitech Easy-Switch host switching, and named Desk KVM presets. Verbs: brightness, contrast, input, host, preset, read.",
+  "path": [
+   "desk-kvm"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "summary": "Desk KVM monitor and Easy-Switch controls",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Sets external monitor brightness over DDC/CI (0 to 100).",
+  "examples": [
+   {
+    "command": "perch desk-kvm brightness --value 75",
+    "description": "Set external monitors to 75 percent brightness"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Brightness percentage, 0 to 100",
+    "name": "value",
+    "type": "number"
+   },
+   {
+    "description": "Target display id, name substring, index, or all",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "brightness"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "display": "display",
+    "value": "value"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.brightness"
+   }
+  },
+  "summary": "Set monitor brightness",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Sets external monitor contrast over DDC/CI (0 to 100).",
+  "examples": [
+   {
+    "command": "perch desk-kvm contrast --value 70",
+    "description": "Set external monitors to 70 percent contrast"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Contrast percentage, 0 to 100",
+    "name": "value",
+    "type": "number"
+   },
+   {
+    "description": "Target display id, name substring, index, or all",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "contrast"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "display": "display",
+    "value": "value"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.contrast"
+   }
+  },
+  "summary": "Set monitor contrast",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
+  "description": "Switches an external monitor input source over DDC/CI (for example hdmi1, dp1, usbc, or 0x11).",
+  "examples": [
+   {
+    "command": "perch desk-kvm input --source usbc",
+    "description": "Switch external monitors to USB-C"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Input source id, alias, hex (0x11), or decimal code",
+    "name": "source",
+    "type": "string"
+   },
+   {
+    "description": "Target display id, name substring, index, or all",
+    "name": "display",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "input"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "display": "display",
+    "source": "source"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.input"
+   }
+  },
+  "summary": "Switch monitor input",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "description": "Switches a paired Logitech Easy-Switch mouse channel (1 to 3). Requires explicit opt-in in Desk KVM settings.",
+  "examples": [
+   {
+    "command": "perch desk-kvm host --channel 2",
+    "description": "Switch Easy-Switch mouse to channel 2"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "Paired Easy-Switch host channel, 1 to 3",
+    "name": "channel",
+    "type": "number"
+   },
+   {
+    "description": "Optional Logitech device kind or name filter",
+    "name": "device",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "host"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "channel": "channel",
+    "device": "device"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.host"
+   }
+  },
+  "summary": "Switch Easy-Switch host",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "description": "Runs a saved Desk KVM preset, applying DDC/CI monitor changes first and optional Easy-Switch host switching last.",
+  "examples": [
+   {
+    "command": "perch desk-kvm preset --name \"Switch to Mac\"",
+    "description": "Run the Switch to Mac Desk KVM preset"
+   }
+  ],
+  "legacyJson": true,
+  "options": [
+   {
+    "description": "A Desk KVM preset id",
+    "name": "id",
+    "type": "string"
+   },
+   {
+    "description": "A Desk KVM preset name",
+    "name": "name",
+    "type": "string"
+   }
+  ],
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "preset"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "body": {
+    "id": "id",
+    "name": "name"
+   },
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.preset"
+   }
+  },
+  "summary": "Run a Desk KVM preset",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "description": "Reads external monitors and cached DDC/CI brightness, contrast and input status.",
+  "legacyJson": true,
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "desk-kvm",
+   "read"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "desk-kvm.read"
+   }
+  },
+  "summary": "Read Desk KVM monitors",
+  "tier": "safe"
+ },
+ {
+  "area": "core",
   "path": [
    "perch"
   ],

@@ -48,7 +48,7 @@ public struct RegistryItem: Codable, Equatable, Sendable {
 /// the key-use counts and battery history (measurements of this Mac's use); photos and pin positions (files that live on one Mac);
 /// history snapshots (they would grow without limit); audio device lists (the hidden and muted lists name devices by UID, which is per machine); and the sync password.
 public enum SyncItems {
-    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces", "global/scenes", "global/zoomTools", "global/teleprompter", "global/talkTimer", "global/home", "global/hyperKey"]
+    public static let globalKeys = ["global/gate", "global/effects", "global/pointerSpeed", "global/scroll", "global/bindings", "global/macros", "global/ring", "global/sharedWheel", "global/keystrokes", "global/keepAwake", "global/desktop", "global/mirror", "global/pointerTools", "global/windowTools", "global/workspaces", "global/scenes", "global/zoomTools", "global/teleprompter", "global/talkTimer", "global/deskKvm", "global/home", "global/hyperKey"]
 
     public static func profileKey(_ p: BindingProfile) -> String { "profile/\(p.device?.rawValue ?? "any")/\(p.app ?? "any")" }
 
@@ -57,7 +57,7 @@ public enum SyncItems {
         var out: [String: JSONValue] = [:]
         func put(_ key: String, _ value: some Encodable) { if let v = try? JSONValue.of(value) { out[key] = v } }
         put("global/gate", config.gate); put("global/effects", config.effects); put("global/pointerSpeed", config.pointerSpeed)
-        put("global/scroll", config.scroll); put("global/bindings", config.bindings); put("global/ring", config.ring); put("global/sharedWheel", config.sharedWheel); put("global/keystrokes", config.keystrokes); put("global/keepAwake", config.keepAwake); put("global/desktop", config.desktop); put("global/mirror", config.mirror); put("global/pointerTools", config.pointerTools); put("global/windowTools", config.windowTools); put("global/workspaces", config.workspaces); put("global/scenes", config.scenes); put("global/zoomTools", config.zoomTools); put("global/teleprompter", config.teleprompter); put("global/talkTimer", config.talkTimer); put("global/home", config.home); put("global/hyperKey", config.hyperKey)
+        put("global/scroll", config.scroll); put("global/bindings", config.bindings); put("global/ring", config.ring); put("global/sharedWheel", config.sharedWheel); put("global/keystrokes", config.keystrokes); put("global/keepAwake", config.keepAwake); put("global/desktop", config.desktop); put("global/mirror", config.mirror); put("global/pointerTools", config.pointerTools); put("global/windowTools", config.windowTools); put("global/workspaces", config.workspaces); put("global/scenes", config.scenes); put("global/zoomTools", config.zoomTools); put("global/teleprompter", config.teleprompter); put("global/talkTimer", config.talkTimer); put("global/deskKvm", config.deskKvm); put("global/home", config.home); put("global/hyperKey", config.hyperKey)
         // Macros travel with the settings in the clear, the way the plain "Type some text" action does, so a backup or a sync holds
         // whatever text they type. They are never put in a backup's sealed section, which is for keyboard macros.
         put("global/macros", config.macroList)
@@ -92,6 +92,7 @@ public enum SyncItems {
         if let v = read("global/zoomTools", ZoomToolsSettings.self) { config.zoomTools = v }
         if let v = read("global/teleprompter", TeleprompterSettings.self) { config.teleprompter = v }
         if let v = read("global/talkTimer", TalkTimerSettings.self) { config.talkTimer = v }
+        if let v = read("global/deskKvm", DeskKvmSettings.self) { config.deskKvm = v }
         if let v = read("global/home", HomeSettings.self) { config.home = v }
         if let v = read("global/hyperKey", HyperKeySettings.self) { config.hyperKey = v }
         var settings: [String: DeviceSettings] = [:], overrides: [String: DeviceOverrides] = [:], profiles: [BindingProfile] = []

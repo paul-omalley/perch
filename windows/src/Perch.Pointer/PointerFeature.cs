@@ -325,6 +325,21 @@ public sealed class PointerFeature : IPerchFeature
     public static (bool Ok, string Message) AdjustTalkTimer(int minutes) =>
         Current?.TalkTimer.Adjust(minutes) ?? (false, "Perch is not ready yet.");
 
+    // ---- Desk KVM
+
+    public static DeskKvmStatus DeskKvmStatus => Current?.DeskKvm.Status ?? DeskKvmStatus.Empty;
+    public static Task RefreshDeskKvmMonitorsAsync() => Current?.DeskKvm.RefreshMonitorsAsync() ?? Task.CompletedTask;
+    public static Task<(bool Ok, string Message)> SetDeskKvmBrightnessAsync(int value, string? display = null) =>
+        Current?.DeskKvm.SetBrightnessAsync(value, display) ?? Task.FromResult((false, "Perch is not ready yet."));
+    public static Task<(bool Ok, string Message)> SetDeskKvmContrastAsync(int value, string? display = null) =>
+        Current?.DeskKvm.SetContrastAsync(value, display) ?? Task.FromResult((false, "Perch is not ready yet."));
+    public static Task<(bool Ok, string Message)> SetDeskKvmInputAsync(string source, string? display = null) =>
+        Current?.DeskKvm.SetInputAsync(source, display) ?? Task.FromResult((false, "Perch is not ready yet."));
+    public static Task<(bool Ok, string Message)> SwitchDeskKvmHostAsync(int channel, string? device = null) =>
+        Current?.DeskKvm.SwitchHostAsync(channel, device) ?? Task.FromResult((false, "Perch is not ready yet."));
+    public static Task<(bool Ok, string Message)> RunDeskKvmPresetAsync(string query) =>
+        Current?.DeskKvm.RunPresetAsync(query) ?? Task.FromResult((false, "Perch is not ready yet."));
+
     /// <summary>The settings every mouse starts from, as pages of their own: effects (with the cursor ring), pointer speed, and the wheel.</summary>
     public IEnumerable<PerchPage> GlobalPages()
     {
@@ -338,6 +353,7 @@ public sealed class PointerFeature : IPerchFeature
         yield return new AudioPage();
         yield return new TeleprompterPage();
         yield return new TalkTimerPage();
+        yield return new DeskKvmPage();
         yield return new KeyboardPage();
         yield return new PointerToolsPage();
         yield return new AlwaysOnTopPage();
