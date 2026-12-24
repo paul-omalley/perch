@@ -69,6 +69,7 @@ public struct ActionsRingSpec: Codable, Equatable, Sendable {
         if [.effects, .pointerSpeed, .scrollMode].contains(a.kind) { a.mode = .toggle }
         // The hold magnifier would open and close at once as one press and release, so a slot runs the toggle one.
         if a.kind == .system, a.systemAction == "ringLens" { a.systemAction = "ringLensToggle" }
+        if a.kind == .system, a.systemAction == "cheatSheet" { a.systemAction = "cheatSheetToggle" }
         return a
     }
 }

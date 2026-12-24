@@ -98,6 +98,8 @@ internal sealed class PointerRuntime
     private readonly HyperKey.HyperKeyController hyperKey;
     private readonly Teleprompter.TeleprompterService teleprompter;
     private readonly Presenting.TalkTimerService talkTimer;
+    private readonly Presenting.CheatSheetService cheatSheet = new();
+    private readonly CheatSheetHotKey cheatSheetKey;
     private readonly Presenting.DeskKvmService deskKvm;
     private readonly SceneService scenes;
     private GestureFeedbackOverlay? feedback;
@@ -154,6 +156,7 @@ internal sealed class PointerRuntime
         mirror.Said += text => FlashHud.Show(text);
         ring = new CursorRingService(() => monitors, (_, _) => UpdateLensScroll(), SaveRingZoom);
         ringKey = new RingHotKey(() => { if (started) ToggleRing(); });
+        cheatSheetKey = new CheatSheetHotKey(() => { if (started) cheatSheet.Down("shortcut"); }, () => cheatSheet.Up("shortcut"));
         toolKeys = new ToolHotKeys(ToolKeyPressed);
         effects = new EffectsController(new EffectsOutput(this));
         gesture = new GestureController(new GestureOutput(this));
@@ -255,6 +258,8 @@ internal sealed class PointerRuntime
         deskKvm.Dispose();
         ring.Stop();
         ringKey.Dispose();
+        cheatSheetKey.Dispose();
+        cheatSheet.Dispose();
         toolKeys.Dispose();
         ringOverlay.Dispose();
         FlashHud.Close();
@@ -289,6 +294,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the Hyper key settings", e); }
         try { teleprompter.Apply(PointerConfig.Teleprompter(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Teleprompter settings", e); }
+        try { cheatSheetKey.Apply(PointerConfig.CheatSheet(host.Config)); }
+        catch (Exception e) { Log.Error("Could not register the cheat sheet shortcut", e); }
         try { talkTimer.Apply(PointerConfig.TalkTimer(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Talk Timer settings", e); }
         try { scenes.RefreshConfig(); }
@@ -327,6 +334,7 @@ internal sealed class PointerRuntime
             try { filter.SetHold(h, false, null); }
             catch (Exception e) { Log.Error("Could not release the pointer", e); }
         }
+        Safely("cheat sheet", () => cheatSheet.Close());
         Safely("actions ring", () => { ringHold.Close(); filter.SetRingWatch(false); ringOverlay.Hide(); });
         Safely("momentum", () => momentum.CancelAll());
         Safely("hyper key", () => hyperKey.ReleaseHeld());
@@ -560,6 +568,13 @@ internal sealed class PointerRuntime
                 if (down) ring.LensDown(holder); else ring.LensUp(holder);
                 break;
             case "ringLensToggle": if (down) ring.LensToggle(); break;
+            case "cheatSheet":
+                // A control that goes down and up in one go (a wheel notch) cannot hold anything, so it opens and closes.
+                if (instant) { if (down) cheatSheet.Toggle(); break; }
+                var peeker = source.Trigger?.ToString() ?? "control";
+                if (down) cheatSheet.Down(peeker); else cheatSheet.Up(peeker);
+                break;
+            case "cheatSheetToggle": if (down) cheatSheet.Toggle(); break;
             case "toggleCursorRing": if (down) ToggleRing(); break;
             case "toggleKeystrokes": if (down) ToggleKeystrokes(); break;
             case "toggleKeepAwake": if (down) ToggleKeepAwake(); break;

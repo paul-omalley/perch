@@ -47,7 +47,7 @@ The README's "Layout" section has the file-by-file list.
 | Mac and Windows gaps | `docs/parity-audit.md` |
 | Automation | `docs/perch-automation.md`, `docs/cli.md`, `docs/cli-api-v2.md` |
 | Devices | `docs/mx-master-4.md`, `docs/vial.md`, `docs/rmk-actions.md`, `docs/hyper-key.md` |
-| Features | `docs/scenes.md`, `docs/talk-timer.md`, `docs/desk-kvm.md`, `docs/teleprompter.md`, `docs/momentum.md`, `docs/audio.md`, `docs/workspaces.md` |
+| Features | `docs/scenes.md`, `docs/talk-timer.md`, `docs/desk-kvm.md`, `docs/cheat-sheet.md`, `docs/teleprompter.md`, `docs/momentum.md`, `docs/audio.md`, `docs/workspaces.md` |
 | Specs and plans | `docs/superpowers/` |
 
 ## Checking a change

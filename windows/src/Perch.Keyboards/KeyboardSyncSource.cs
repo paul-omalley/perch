@@ -47,6 +47,8 @@ internal sealed class KeyboardSyncSource : IKeyboardSyncSource
     public KeyboardMacros? CurrentMacros(string kind) => Board(kind)?.CurrentMacros();
     public KeyboardDiffNaming NamingFor(string kind) => Board(kind)?.DiffNaming() ?? new KeyboardDiffNaming();
     public void ReadNow(string kind) => Board(kind)?.ReadEverything();
+    public IReadOnlyList<ViaKey> LayoutOf(string kind) =>
+        Board(kind) is { } board ? board.Definition.VisibleKeys(board.LayoutOptions).Where(k => k.Ei == null).ToList() : Array.Empty<ViaKey>();
 
     public Task<KeyboardRestoreReport> RestoreAsync(string kind, KeyboardState target, KeyboardMacros? macros)
     {

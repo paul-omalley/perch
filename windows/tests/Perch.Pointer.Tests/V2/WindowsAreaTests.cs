@@ -225,7 +225,7 @@ public class WindowsAreaTests
     public void TheTableCoversTheWholeCatalogue()
     {
         var all = ActionTable.All();
-        Assert.Equal(155, all.Count);
+        Assert.Equal(157, all.Count);
         Assert.Equal(ActionCatalog.Entries.Select(e => e.Id), all.Select(a => a.Id));
         Assert.Equal(8, all.Count(a => !a.WindowsAvailable));
         Assert.Equal(new[] { "appExpose", "nextWindow", "previousWindow", "hideApp", "hideOthers", "toggleDock", "lookUp", "screenshotTimer" }.OrderBy(x => x), all.Where(a => !a.WindowsAvailable).Select(a => a.Id).OrderBy(x => x));

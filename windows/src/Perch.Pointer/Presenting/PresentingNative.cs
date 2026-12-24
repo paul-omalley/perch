@@ -49,7 +49,7 @@ internal static class PresentingNative
     public const uint GW_OWNER = 4;
     public const int WS_EX_APPWINDOW = 0x40000;
     public const int GWL_EXSTYLE = -20;
-    public const int WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
+    public const int WS_EX_TRANSPARENT = 0x20, WS_EX_TOOLWINDOW = 0x80, WS_EX_NOACTIVATE = 0x08000000;
     public const uint SWP_NOSIZE = 0x1, SWP_NOMOVE = 0x2, SWP_NOACTIVATE = 0x10, SWP_SHOWWINDOW = 0x40;
 
     public static string ClassOf(IntPtr hwnd)

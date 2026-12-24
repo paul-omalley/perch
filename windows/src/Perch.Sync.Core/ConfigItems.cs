@@ -71,6 +71,8 @@ public static class ConfigItems
         new("talkTimer", "Talk Timer", Kind: JsonValueKind.Object),
         // The Mac's global/deskKvm: Desk KVM monitor control, opt-in Easy-Switch flag and presets.
         new("deskKvm", "Desk KVM", Kind: JsonValueKind.Object),
+        // The Mac's global/cheatSheet: the cheat sheet's optional global shortcut.
+        new("cheatSheet", "Cheat sheet", Kind: JsonValueKind.Object),
     };
 
     /// <summary>The shared items that are JSON objects, by name (the list as it was before <see cref="Globals"/>; kept for callers that only want those).</summary>

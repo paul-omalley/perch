@@ -49,6 +49,7 @@ public sealed class ActionsRingSpec
         var a = action.Clone();
         if (a.Kind is ActionKinds.Effects or ActionKinds.PointerSpeed or ActionKinds.ScrollMode) a.Mode = "toggle";
         if (a.Kind == ActionKinds.System && a.SystemAction == "ringLens") a.SystemAction = "ringLensToggle";
+        if (a.Kind == ActionKinds.System && a.SystemAction == "cheatSheet") a.SystemAction = "cheatSheetToggle";
         return a;
     }
 

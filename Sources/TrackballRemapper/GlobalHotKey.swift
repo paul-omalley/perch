@@ -29,11 +29,15 @@ final class GlobalHotKey {
     static let teleprompterNextSection = GlobalHotKey(id: 17, name: "Teleprompter next section")
     static let teleprompterVoice = GlobalHotKey(id: 18, name: "Teleprompter voice")
     static let teleprompterClickThrough = GlobalHotKey(id: 19, name: "Teleprompter click-through")
+    /// The cheat sheet, shown while the shortcut is held.
+    static let cheatSheet = GlobalHotKey(id: 20, name: "Cheat sheet")
 
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false
 
     var onPress: (() -> Void)?
+    /// For a shortcut that is held: called when it is let go.
+    var onRelease: (() -> Void)?
     private let id: UInt32
     private let name: String
     private var ref: EventHotKeyRef?
@@ -62,14 +66,19 @@ final class GlobalHotKey {
     private static func installHandlerIfNeeded() {
         guard !handlerInstalled else { return }
         handlerInstalled = true
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+        var specs = [EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed)),
+                     EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyReleased))]
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
             var hotKeyID = EventHotKeyID()
             let status = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil,
                                            MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
             guard status == noErr else { return status }
-            DispatchQueue.main.async { GlobalHotKey.instances[hotKeyID.id]?.onPress?() }
+            let released = GetEventKind(event) == UInt32(kEventHotKeyReleased)
+            DispatchQueue.main.async {
+                let key = GlobalHotKey.instances[hotKeyID.id]
+                if released { key?.onRelease?() } else { key?.onPress?() }
+            }
             return noErr
-        }, 1, &spec, nil, nil)
+        }, specs.count, &specs, nil, nil)
     }
 }
