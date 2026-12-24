@@ -273,6 +273,17 @@ final class Engine {
             switch action.systemAction {
             case "ringLens": DispatchQueue.main.async { down ? CursorRingService.shared.lensDown(from: trigger) : CursorRingService.shared.lensUp(from: trigger) }
             case "ringLensToggle": if down { DispatchQueue.main.async { CursorRingService.shared.lensToggle() } }
+            case "cheatSheet":
+                // A wheel notch has no release, so there it opens and closes.
+                let holder = "\(trigger.kind.rawValue):\(trigger.value)", instant = !ActionsRingSpec.canOpen(from: trigger)
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated {
+                        if instant { if down { CheatSheetService.shared.toggle() } }
+                        else if down { CheatSheetService.shared.down(holder) }
+                        else { CheatSheetService.shared.up(holder) }
+                    }
+                }
+            case "cheatSheetToggle": if down { DispatchQueue.main.async { MainActor.assumeIsolated { CheatSheetService.shared.toggle() } } }
             default: if down, let name = action.systemAction { SystemActions.run(name) }
             }
         case .mouseClick:
@@ -629,6 +640,8 @@ final class Engine {
         }
         var a = action
         if [.effects, .pointerSpeed, .scrollMode].contains(a.kind) { a.mode = .toggle }
+        // The same for the cheat sheet: held for an instant it would only flash.
+        if a.kind == .system, a.systemAction == "cheatSheet" { a.systemAction = "cheatSheetToggle" }
         let scratch = Trigger(.key, -1)
         perform(a, trigger: scratch, down: true)
         perform(a, trigger: scratch, down: false)
@@ -1516,6 +1529,7 @@ final class Engine {
         MacroPlayer.shared.stopAll()        // lets go of every key and button a macro holds, before this returns
         cancelPresses()
         closeRing("reset")
+        DispatchQueue.main.async { MainActor.assumeIsolated { CheatSheetService.shared.close() } }
         gesture = nil
         gestureStepper = nil
         feedback?.finish(labelLinger: 0)

@@ -4,6 +4,7 @@
   { "path": "profiles", "reason": "Per-device and per-app binding scopes have their own commands (perch profile ...)." },
   { "path": "macros", "reason": "Perch macros have their own commands (perch macro ...). Macro text steps are sensitive and never go through the settings API." },
   { "path": "workspaces", "reason": "Workspaces have their own commands (perch workspace ...)." },
+  { "path": "cheatSheet", "reason": "The cheat sheet's shortcut is recorded on the Keystrokes page." },
   { "path": "deviceSettings", "reason": "The container of the device.* keys: reach a value with ?device=<id>." },
   { "path": "deviceOverrides", "reason": "A mouse's own copy of gate, effects, pointerSpeed and scroll: reach a value with ?device=<id> on those keys." },
   { "path": "keepAwake.schedules", "reason": "Keep Awake schedules are a list of objects with their own commands (perch keep-awake schedule ...)." },

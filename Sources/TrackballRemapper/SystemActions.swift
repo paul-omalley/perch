@@ -15,7 +15,7 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "cheatSheet", "cheatSheetToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
@@ -48,7 +48,7 @@ enum SystemActions {
         case "teleprompterForward": DispatchQueue.main.async { TeleprompterService.shared.step(by: 1) }
         case "teleprompterPrevSection": DispatchQueue.main.async { TeleprompterService.shared.jump(sections: -1) }
         case "teleprompterNextSection": DispatchQueue.main.async { TeleprompterService.shared.jump(sections: 1) }
-        case "ringLens", "ringLensToggle": break   // held actions: the engine drives them, since they need the release
+        case "ringLens", "ringLensToggle", "cheatSheet", "cheatSheetToggle": break   // held actions: the engine drives them, since they need the release
         case "missionControl": openApp("/System/Applications/Mission Control.app")
         case "launchpad": openApp("/System/Applications/Apps.app")
         case "sleepDisplay": runTool("/usr/bin/pmset", ["displaysleepnow"])

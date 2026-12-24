@@ -111,6 +111,11 @@ public static class PointerConfig
     public static void SetTalkTimer(AppConfig c, TalkTimerSettings settings) => c.SetSection(TalkTimerSection, settings.Normalized());
     public static void UpdateTalkTimer(AppConfig c, Action<TalkTimerSettings> change) { var t = TalkTimer(c); change(t); SetTalkTimer(c, t); }
 
+    public const string CheatSheetSection = "cheatSheet";
+
+    public static CheatSheetSettings CheatSheet(AppConfig c) => c.GetSection<CheatSheetSettings>(CheatSheetSection) ?? new CheatSheetSettings();
+    public static void SetCheatSheet(AppConfig c, CheatSheetSettings settings) => c.SetSection(CheatSheetSection, settings);
+
     public const string DeskKvmSection = "deskKvm";
 
     public static DeskKvmSettings DeskKvm(AppConfig c) => c.GetSection<DeskKvmSettings>(DeskKvmSection) ?? new DeskKvmSettings();

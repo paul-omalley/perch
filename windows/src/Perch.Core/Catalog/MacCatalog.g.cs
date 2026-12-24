@@ -14,6 +14,8 @@ public static partial class MacCatalog
         new("haptic", "Haptic pulse (Spotlight 2)…", CatalogCategory.Pointer, null),
         new("ringLens", "Cursor ring magnifier (hold)", CatalogCategory.Pointer, Spec.System("ringLens")),
         new("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", CatalogCategory.Pointer, Spec.System("ringLensToggle")),
+        new("cheatSheet", "Cheat sheet of this app's controls (hold)", CatalogCategory.Pointer, Spec.System("cheatSheet")),
+        new("cheatSheetToggle", "Cheat sheet (press to open, press to close)", CatalogCategory.Pointer, Spec.System("cheatSheetToggle")),
         new("leftClick", "Left click", CatalogCategory.Mouse, Spec.Click(0)),
         new("rightClick", "Right click", CatalogCategory.Mouse, Spec.Click(1)),
         new("middleClick", "Middle click", CatalogCategory.Mouse, Spec.Click(2)),

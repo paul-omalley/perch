@@ -38,6 +38,7 @@ internal sealed class FeatureHost
     {
         this.engine = engine;
         Current = this;
+        Perch.Pointer.Presenting.CheatSheetSources.Gather = () => CheatSheetGather.Gather(engine, this);
         // Mirror's camera needs the Windows 10 camera APIs, so it lives in a project of its own and is plugged in here.
         try { Perch.Mirror.WinRtCameraSource.Install(); }
         catch (Exception e) { Perch.Platform.Log.Warn("Mirror's camera could not be set up: " + e.Message); }

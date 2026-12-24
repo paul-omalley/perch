@@ -345,6 +345,8 @@ public struct AppConfig: Codable, Equatable, Sendable {
     public var talkTimer: TalkTimerSettings
     /// Desk KVM Mode settings (opt-in Easy-Switch host switching and presets).
     public var deskKvm: DeskKvmSettings
+    /// The hold-to-peek cheat sheet's optional global shortcut.
+    public var cheatSheet: CheatSheetSettings
     /// What Home shows: the quick actions and their order.
     public var home: HomeSettings
 
@@ -372,10 +374,11 @@ public struct AppConfig: Codable, Equatable, Sendable {
                 teleprompter: TeleprompterSettings = TeleprompterSettings(),
                 talkTimer: TalkTimerSettings = TalkTimerSettings(),
                 deskKvm: DeskKvmSettings = DeskKvmSettings(),
+                cheatSheet: CheatSheetSettings = CheatSheetSettings(),
                 home: HomeSettings = HomeSettings()) {
         self.home = home
         self.pointerTools = pointerTools
-        self.windowTools = windowTools; self.workspaces = workspaces; self.scenes = scenes; self.zoomTools = zoomTools; self.teleprompter = teleprompter; self.talkTimer = talkTimer; self.deskKvm = deskKvm
+        self.windowTools = windowTools; self.workspaces = workspaces; self.scenes = scenes; self.zoomTools = zoomTools; self.teleprompter = teleprompter; self.talkTimer = talkTimer; self.deskKvm = deskKvm; self.cheatSheet = cheatSheet
         self.keystrokes = keystrokes
         self.keepAwake = keepAwake; self.desktop = desktop; self.mirror = mirror; self.audio = audio; self.hyperKey = hyperKey
         self.ring = ring
@@ -418,6 +421,7 @@ public struct AppConfig: Codable, Equatable, Sendable {
         teleprompter = (try? c.decodeIfPresent(TeleprompterSettings.self, forKey: .teleprompter)) ?? TeleprompterSettings()
         talkTimer = (try? c.decodeIfPresent(TalkTimerSettings.self, forKey: .talkTimer)) ?? TalkTimerSettings()
         deskKvm = (try? c.decodeIfPresent(DeskKvmSettings.self, forKey: .deskKvm)) ?? DeskKvmSettings()
+        cheatSheet = (try? c.decodeIfPresent(CheatSheetSettings.self, forKey: .cheatSheet)) ?? CheatSheetSettings()
         home = (try? c.decodeIfPresent(HomeSettings.self, forKey: .home)) ?? HomeSettings()
     }
 

@@ -139,6 +139,10 @@ public interface IKeyboardSyncSource
     /// <summary>The macro memory as last read, in memory only; null if it was not read or this keyboard has none.</summary>
     KeyboardMacros? CurrentMacros(string kind);
     KeyboardDiffNaming NamingFor(string kind);
+    /// <summary>Where each key is drawn and which matrix position it is, in key units. Empty if unknown.</summary>
+    IReadOnlyList<ViaKey> LayoutOf(string kind) => Array.Empty<ViaKey>();
+    /// <summary>A key's cap as the keyboard's Keys page draws it (native action, Alt/GUI swap and layer names included), or "". UI thread only.</summary>
+    string CapOf(string kind, int layer, int row, int col) => "";
     /// <summary>Ask for a read of the keyboard (and its lighting and settings values). Writes nothing.</summary>
     void ReadNow(string kind);
     /// <summary>On the UI thread: a keyboard was read or changed.</summary>

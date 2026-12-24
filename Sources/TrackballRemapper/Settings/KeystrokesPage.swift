@@ -31,6 +31,12 @@ struct KeystrokesPage: View {
                 MaterialShortcutItem(title: "Shortcut to turn it on and off", keyCode: binding(\.toggleKeyCode), modifiers: binding(\.toggleModifiers))
             }
 
+            MaterialSettingsSection("Cheat sheet", footer: "Hold the shortcut to see what your mouse buttons and Actions Ring do in the app in front, and your keyboard's layers. Perch asks for it to be left out of screen shares; check that in your meeting app before relying on it. A button can do the same: Pointer & Effects > Cheat sheet.") {
+                MaterialShortcutItem(title: "Shortcut to hold for the cheat sheet",
+                                     keyCode: Binding(get: { store.config.cheatSheet.keyCode }, set: { store.config.cheatSheet.keyCode = $0 }),
+                                     modifiers: Binding(get: { store.config.cheatSheet.modifiers }, set: { store.config.cheatSheet.modifiers = $0 }))
+            }
+
             MaterialSettingsSection("Key caps") {
                 MaterialSwitchItem("Show the keys on screen", isOn: binding(\.showKeys), anchor: "keys.show")
                 if s.showKeys {

@@ -105,6 +105,8 @@ public enum ActionCatalog {
             CatalogEntry(haptic, "Haptic pulse (Spotlight 2)…", .pointer, nil),
             CatalogEntry("ringLens", "Cursor ring magnifier (hold)", .pointer, sys("ringLens")),
             CatalogEntry("ringLensToggle", "Cursor ring magnifier (press to open, press to close)", .pointer, sys("ringLensToggle")),
+            CatalogEntry("cheatSheet", "Cheat sheet of this app's controls (hold)", .pointer, sys("cheatSheet")),
+            CatalogEntry("cheatSheetToggle", "Cheat sheet (press to open, press to close)", .pointer, sys("cheatSheetToggle")),
 
             // Mouse buttons
             CatalogEntry("leftClick", "Left click", .mouse, click(0)),

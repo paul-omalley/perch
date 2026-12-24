@@ -16,7 +16,7 @@ public static class PointerKinds
     public const string RingKind = "cursorRing";
 
     /// <summary>The named system actions the cursor ring owns: hold to open its lens, press to open and close it, and turn the ring on and off.</summary>
-    public static readonly string[] RingActions = { "ringLens", "ringLensToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "breakTimer" };
+    public static readonly string[] RingActions = { "ringLens", "ringLensToggle", "cheatSheet", "cheatSheetToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "breakTimer" };
 
     private static readonly object gate = new();
     private static bool registered;

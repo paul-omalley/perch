@@ -91,6 +91,8 @@ public static class WindowsTable
         // The cursor ring: the Pointer feature plugs these in at start-up (they need a press and a release), so this answer is only for a build without it
         ["ringLens"] = No("The cursor ring is provided by the Pointer feature"),
         ["ringLensToggle"] = No("The cursor ring is provided by the Pointer feature"),
+        ["cheatSheet"] = No("The cheat sheet is provided by the Pointer feature"),
+        ["cheatSheetToggle"] = No("The cheat sheet is provided by the Pointer feature"),
         ["toggleCursorRing"] = No("The cursor ring is provided by the Pointer feature"),
         ["toggleKeystrokes"] = No("Keystrokes is provided by the Pointer feature"),
         ["toggleKeepAwake"] = No("Keep Awake is provided by the Pointer feature"),

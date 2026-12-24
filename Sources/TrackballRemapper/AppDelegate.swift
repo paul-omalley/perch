@@ -128,6 +128,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NotificationCenter.default.addObserver(forName: .perchKeepAwakeStopped, object: nil, queue: .main) { [weak self] n in self?.flash("Keep Awake turned off: \(n.object as? String ?? "")") }
         NotificationCenter.default.addObserver(forName: .perchMirrorMessage, object: nil, queue: .main) { [weak self] n in self?.flash(n.object as? String ?? "") }
         GlobalHotKey.keystrokes.onPress = { [weak self] in self?.toggleKeystrokes() }
+        MainActor.assumeIsolated { CheatSheetService.shared.attach(store: store) }
+        GlobalHotKey.cheatSheet.onPress = { MainActor.assumeIsolated { CheatSheetService.shared.down("shortcut") } }
+        GlobalHotKey.cheatSheet.onRelease = { MainActor.assumeIsolated { CheatSheetService.shared.up("shortcut") } }
+        applyCheatSheetShortcut(config.cheatSheet)
         SystemActions.toggleKeystrokes = { [weak self] in self?.toggleKeystrokes() }
         SystemActions.toggleRing = { [weak self] in self?.toggleRing() }
         // History: a snapshot of every configured mouse as Perch starts, so there is always a "before".
@@ -1054,6 +1058,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.engine.apply(config: cfg)
             CursorRingService.shared.apply(cfg.ring)
             KeystrokeService.shared.apply(cfg.keystrokes)
+            self?.applyCheatSheetShortcut(cfg.cheatSheet)
             self?.applyPresenting(cfg)
             if !HomeDemo.active { HyperKeyController.shared.apply(cfg.hyperKey) }
             self?.reapplyDivertsIfNeeded(cfg)
@@ -1061,6 +1066,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.scheduleSave()
             MainActor.assumeIsolated { ConfigHistory.shared.configChanged(); SyncService.shared.configChanged() }
         }
+    }
+
+    private var cheatSheetShortcut: CheatSheetSettings?
+
+    /// Register only when it changed: re-registering while the shortcut is held would lose its release.
+    private func applyCheatSheetShortcut(_ s: CheatSheetSettings) {
+        guard s != cheatSheetShortcut else { return }
+        cheatSheetShortcut = s
+        GlobalHotKey.cheatSheet.register(keyCode: s.keyCode, modifiers: s.modifiers)
     }
 
     /// Write to disk half a second after the last edit, so dragging a slider does
