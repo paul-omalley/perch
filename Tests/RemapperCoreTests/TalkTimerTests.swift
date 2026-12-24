@@ -86,6 +86,24 @@ struct TalkTimerTests {
         #expect(engine.status(settings: s, now: 1740).displayText == "2:00 over")
     }
 
+    @Test func addingTimeDoesNotAnnounceAWarningThatNeverApplied() {
+        let s = TalkTimerSettings(durationMinutes: 5, halfwayCue: false, warningMinutes: [5, 2, 1])
+        let engine = TalkTimerEngine()
+        engine.start(settings: s, now: 0)
+        _ = engine.tick(settings: s, now: 200)                // 1:40 left: the 2 minute warning
+        #expect(engine.adjust(minutes: 1, settings: s, now: 200))
+        #expect(engine.tick(settings: s, now: 201).isEmpty)   // not "5 min left" with 2:39 to go
+        #expect(engine.tick(settings: s, now: 241).map(\.minutesRemaining) == [2])
+    }
+
+    @Test func unknownSettingsSurviveASave() throws {
+        let data = Data(#"{"durationMinutes": 20, "futureSetting": {"a": 1}}"#.utf8)
+        let settings = try JSONDecoder().decode(TalkTimerSettings.self, from: data)
+        let again = try JSONDecoder().decode(TalkTimerSettings.self, from: JSONEncoder().encode(settings))
+        #expect(again == settings)
+        #expect(again.extra["futureSetting"] == .object(["a": .number(1)]))
+    }
+
     @Test func homeTileAutomationAndSyncRoundTrip() {
         #expect(SyncItems.globalKeys.contains("global/talkTimer"))
         var cfg = AppConfig.default

@@ -85,6 +85,36 @@ final class KeepAwakeService: ObservableObject {
 
     func toggle() { isOn ? turnOff() : turnOn() }
 
+    // MARK: Scenes
+
+    /// How it is on now, for a scene to put back later; nil when it is off.
+    var sceneSession: SceneKeepAwakeSession? {
+        guard isOn else { return nil }
+        switch why {
+        case .schedule: return .schedule
+        case .app(let name): return .whileOpen(name)
+        case .manual: return endsAt.map(SceneKeepAwakeSession.until) ?? .untilOff
+        }
+    }
+
+    /// Put back a session a scene replaced. A time that has passed, or an app that has closed, leaves it off.
+    func restore(_ session: SceneKeepAwakeSession) {
+        switch session {
+        case .untilOff:
+            start(seconds: nil, waitFor: nil, why: .manual, reason: nil)     // not turnOn(): that would use the default length
+            return
+        case .until(let date):
+            if turnOn(until: date) { return }
+        case .whileOpen(let name):
+            if let app = Self.openApps().first(where: { $0.localizedName == name }) { turnOn(whileOpen: app); return }
+        case .schedule:
+            suppressedUntil = nil
+        }
+        // Not turnOff(): that counts as the user's own off, which would hold a running schedule window off.
+        if isOn { stop(); clearRecord() }
+        checkSchedules()
+    }
+
     /// Called as Perch quits.
     func shutdown() { touchRecord(); stop() }
 

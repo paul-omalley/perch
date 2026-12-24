@@ -395,9 +395,10 @@ public enum DeskKvmPlanner {
         if let byID = monitors.first(where: { $0.id.caseInsensitiveCompare(q) == .orderedSame }) { return [byID] }
         let exact = monitors.filter { $0.name.caseInsensitiveCompare(q) == .orderedSame }
         if !exact.isEmpty { return exact }
+        // Before substrings: "2" means the second monitor, not one with a 2 in its model name.
+        if let index = Int(q), index >= 1, index <= monitors.count { return [monitors[index - 1]] }
         let sub = monitors.filter { $0.name.localizedCaseInsensitiveContains(q) }
         if !sub.isEmpty { return sub }
-        if let index = Int(q), index >= 1, index <= monitors.count { return [monitors[index - 1]] }
         return []
     }
 

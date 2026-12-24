@@ -18,8 +18,8 @@ enum PerchIntentBridge {
             try await confirm("Perch wants to \(title.lowercased()). Allow it?")
         case .allowed: break
         }
-        // Opening a teleprompter script or reading a file is done in the background: wait for what happened rather than "started".
-        if TeleprompterAutomation.runsInBackground(invocation), let later = AutomationService.shared.executeLater {
+        // Opening a teleprompter script, reading a file or talking to a monitor is done in the background: wait for what happened rather than "started".
+        if TeleprompterAutomation.runsInBackground(invocation) || invocation.command.hasPrefix("desk-kvm."), let later = AutomationService.shared.executeLater {
             let result: Result<AutomationReply, AutomationError> = await withCheckedContinuation { done in later(invocation) { done.resume(returning: $0) } }
             switch result {
             case .success(let reply): return reply.message

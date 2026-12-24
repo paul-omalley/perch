@@ -219,7 +219,7 @@ internal sealed class TalkTimerService : IDisposable
         Changed?.Invoke();
     }
 
-    private void OnTeleprompterRunningChanged(bool running)
+    private void OnTeleprompterRunningChanged(bool running, bool stopAsked)
     {
         if (!settings.SyncWithTeleprompter || syncingTeleprompter || disposed) return;
         syncingTeleprompter = true;
@@ -244,7 +244,7 @@ internal sealed class TalkTimerService : IDisposable
                     Changed?.Invoke();
                 }
             }
-            else if (engine.Phase == TalkTimerPhase.Running)
+            else if (stopAsked && engine.Phase == TalkTimerPhase.Running)
             {
                 engine.Pause(Now);
                 Status = engine.StatusAt(settings, Now);

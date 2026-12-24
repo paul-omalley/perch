@@ -205,6 +205,15 @@ internal sealed class KeepAwakeService : IDisposable
 
     public void Toggle() { if (IsOn) TurnOff(); else TurnOn(); }
 
+    /// <summary>A scene's session is over: stop without counting it as the user's own off, and let a schedule take over.</summary>
+    /// <param name="resumeSchedule">Also forget an earlier manual off, for a scene that replaced a scheduled session.</param>
+    public void EndForScene(bool resumeSchedule)
+    {
+        if (resumeSchedule) suppressedUntil = null;
+        Stop(manual: false);
+        CheckSchedules();
+    }
+
     /// <summary>Once every half minute: start Keep Awake in a schedule window, and end it when its window has gone. Turning it on by hand comes first.</summary>
     private void CheckSchedules()
     {

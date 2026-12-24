@@ -523,10 +523,11 @@ public static class DeskKvmPlanner
         if (byId != null) return new[] { byId };
         var byExactName = monitors.Where(m => string.Equals(m.Name, q, StringComparison.OrdinalIgnoreCase)).ToList();
         if (byExactName.Count > 0) return byExactName;
-        var bySubstring = monitors.Where(m => m.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
-        if (bySubstring.Count > 0) return bySubstring;
+        // Before substrings: "2" means the second monitor, not one with a 2 in its model name.
         if (int.TryParse(q, NumberStyles.Integer, CultureInfo.InvariantCulture, out var index) && index >= 1 && index <= monitors.Count)
             return new[] { monitors[index - 1] };
+        var bySubstring = monitors.Where(m => m.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (bySubstring.Count > 0) return bySubstring;
         return Array.Empty<DeskKvmMonitorSnapshot>();
     }
 

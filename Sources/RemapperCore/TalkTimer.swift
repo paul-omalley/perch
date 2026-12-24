@@ -151,6 +151,13 @@ public struct TalkTimerSettings: Codable, Equatable, Sendable {
     public var pillPosition: TalkTimerPosition = .topCentre
     public var pillOpacity: Double = 0.92
     public var syncWithTeleprompter: Bool = false
+    /// Settings added by another platform or a newer version, kept untouched on save and sync.
+    public var extra: [String: JSONValue] = [:]
+
+    private enum CodingKeys: String, CodingKey, CaseIterable {
+        case durationMinutes, halfwayCue, halfwayWaveform, warningMinutes, warningWaveform, endWaveform, overtimeRepeatMinutes
+        case hapticTarget, showPill, excludeFromCapture, pillPosition, pillOpacity, syncWithTeleprompter
+    }
 
     public init(
         durationMinutes: Int = 30,
@@ -202,7 +209,30 @@ public struct TalkTimerSettings: Codable, Equatable, Sendable {
         pillPosition = (try? c.decodeIfPresent(TalkTimerPosition.self, forKey: .pillPosition)) ?? d.pillPosition
         pillOpacity = (try? c.decodeIfPresent(Double.self, forKey: .pillOpacity)) ?? d.pillOpacity
         syncWithTeleprompter = (try? c.decodeIfPresent(Bool.self, forKey: .syncWithTeleprompter)) ?? d.syncWithTeleprompter
+        let all = try decoder.container(keyedBy: AnyKey.self)
+        for key in all.allKeys where CodingKeys(stringValue: key.stringValue) == nil {
+            if let value = try? all.decode(JSONValue.self, forKey: key) { extra[key.stringValue] = value }
+        }
         self = self.normalized()
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(durationMinutes, forKey: .durationMinutes)
+        try c.encode(halfwayCue, forKey: .halfwayCue)
+        try c.encode(halfwayWaveform, forKey: .halfwayWaveform)
+        try c.encode(warningMinutes, forKey: .warningMinutes)
+        try c.encode(warningWaveform, forKey: .warningWaveform)
+        try c.encode(endWaveform, forKey: .endWaveform)
+        try c.encode(overtimeRepeatMinutes, forKey: .overtimeRepeatMinutes)
+        try c.encode(hapticTarget, forKey: .hapticTarget)
+        try c.encode(showPill, forKey: .showPill)
+        try c.encode(excludeFromCapture, forKey: .excludeFromCapture)
+        try c.encode(pillPosition, forKey: .pillPosition)
+        try c.encode(pillOpacity, forKey: .pillOpacity)
+        try c.encode(syncWithTeleprompter, forKey: .syncWithTeleprompter)
+        var rest = encoder.container(keyedBy: AnyKey.self)
+        for (key, value) in extra { try rest.encode(value, forKey: AnyKey(key)) }
     }
 
     public func normalized() -> TalkTimerSettings {
@@ -379,6 +409,8 @@ public final class TalkTimerEngine {
 
         if next > totalSeconds / 2.0 { halfwayFired = false }
         firedWarnings = firedWarnings.filter { next <= Double($0) * 60.0 }
+        // Adding time can make the talk longer than a warning that was skipped as too long for it; with less left than that, it is past.
+        if minutes > 0 { firedWarnings.formUnion(s.warningMinutes.filter { Double($0) * 60.0 > next }) }
         return true
     }
 

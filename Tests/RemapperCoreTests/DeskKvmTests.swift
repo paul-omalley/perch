@@ -60,6 +60,14 @@ struct DeskKvmTests {
         #expect(roundTripped == decoded)
     }
 
+    @Test func aNumberPicksAMonitorByPositionBeforeItsName() {
+        let monitors = ["DELL U2723QE", "BenQ"].enumerated().map {
+            DeskKvmMonitorSnapshot(id: "m\($0.offset)", name: $0.element, isPrimary: $0.offset == 0, ddcSupported: true)
+        }
+        #expect(DeskKvmPlanner.resolveMonitors("2", in: monitors).map(\.name) == ["BenQ"])
+        #expect(DeskKvmPlanner.resolveMonitors("2723", in: monitors).map(\.name) == ["DELL U2723QE"])
+    }
+
     @Test func plannerOrdersDdcBeforeEasySwitch() {
         let monitors = [
             DeskKvmMonitorSnapshot(id: "m1", name: "Dell U2723QE", isPrimary: true, ddcSupported: true, brightness: 60),

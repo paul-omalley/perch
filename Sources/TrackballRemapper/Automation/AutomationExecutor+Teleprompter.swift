@@ -61,6 +61,11 @@ extension AutomationExecutor {
     /// main thread with what happened. The file is checked and read off the main thread, never here: the event tap shares the main run loop
     /// (even `fileExists` can hang for seconds on a path on a disconnected share).
     func runInBackground(_ inv: AutomationInvocation, completion: @escaping (Result<AutomationReply, AutomationError>) -> Void) {
+        if inv.command.hasPrefix("desk-kvm.") {
+            let verb = String(inv.command.dropFirst("desk-kvm.".count))
+            Task { @MainActor in completion(await self.performDeskKvm(verb, inv)) }
+            return
+        }
         let t = TeleprompterService.shared
         if inv.command == "teleprompter.open" {
             t.openScript(name: inv.string("name"), id: inv.string("id")) { result in

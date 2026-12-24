@@ -9,6 +9,8 @@ Desk KVM Mode lets you adjust external monitor brightness, contrast and input so
 - **Opt-in Logitech Easy-Switch host switching:** Disabled by default. When you turn on **Allow Easy-Switch host switching** in Desk KVM settings, Perch may send HID++ `ChangeHost` (`0x1814` fn1) to paired slots only. Unpaired slots are always refused, and all other HID++ policy restrictions remain strictly enforced.
 - **Named Desk KVM presets:** Starter templates include **Switch to Mac**, **Switch to PC**, **Bright Day** and **Evening**. Presets always apply DDC/CI monitor changes first and optional Easy-Switch host switching last, because switching Easy-Switch disconnects the mouse from the current computer immediately.
 
+A `--display` value that is a whole number picks the monitor in that position before it is matched against names.
+
 ## Platform notes
 
 - **Windows:** Uses `dxva2.dll` physical monitor handles (`GetVCPFeatureAndVCPFeatureReply` and `SetVCPFeature`) matched against `user32.dll` display IDs. All DDC/CI I/O runs off the UI thread with serialised access, a 50 ms settle delay and one retry. Built-in laptop panels gracefully report DDC/CI as unsupported.

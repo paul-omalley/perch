@@ -61,8 +61,8 @@ internal sealed class SceneService : IDisposable
 
         var inputs = new List<SceneAudioEndpoint>();
         var seenIn = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var r in menu.Inputs) if (seenIn.Add(r.Uid)) inputs.Add(new SceneAudioEndpoint(r.Uid, r.Title));
-        foreach (var r in rows.Where(r => r.Connected && r.HasInput)) if (seenIn.Add(r.Uid)) inputs.Add(new SceneAudioEndpoint(r.Uid, r.Name));
+        foreach (var r in menu.Inputs) if (seenIn.Add(r.Uid)) inputs.Add(new SceneAudioEndpoint(r.Uid, r.Title, r.IsMuted));
+        foreach (var r in rows.Where(r => r.Connected && r.HasInput)) if (seenIn.Add(r.Uid)) inputs.Add(new SceneAudioEndpoint(r.Uid, r.Name, r.IsMutedInput));
 
         var defOut = menu.Outputs.FirstOrDefault(r => r.IsDefault)?.Uid;
         var defInRow = menu.Inputs.FirstOrDefault(r => r.IsDefault);
@@ -86,7 +86,45 @@ internal sealed class SceneService : IDisposable
             AudioInputUid: defIn,
             AudioInputMuted: defInMuted,
             Outputs: outputs,
-            Inputs: inputs);
+            Inputs: inputs,
+            KeepAwakeSession: CaptureKeepAwake());
+    }
+
+    private SceneKeepAwakeSession? CaptureKeepAwake()
+    {
+        var k = runtime.KeepAwake;
+        if (!k.IsOn) return null;
+        if (k.Mode == "schedule") return new SceneKeepAwakeSession(SceneKeepAwakeKind.Schedule);
+        if (k.Mode == "app" && k.WatchedApp is { } app) return new SceneKeepAwakeSession(SceneKeepAwakeKind.WhileOpen, App: app);
+        return k.EndsAt is { } end
+            ? new SceneKeepAwakeSession(SceneKeepAwakeKind.Until, end)
+            : new SceneKeepAwakeSession(SceneKeepAwakeKind.UntilOff);
+    }
+
+    private void RestoreKeepAwake(SceneKeepAwakeSession session)
+    {
+        var k = runtime.KeepAwake;
+        switch (session.Kind)
+        {
+            case SceneKeepAwakeKind.UntilOff:
+                k.TurnOn(useDefault: false);
+                return;
+            case SceneKeepAwakeKind.Until when session.EndsAt is { } end && end > DateTime.Now:
+                k.TurnOnUntil(end);
+                return;
+            case SceneKeepAwakeKind.WhileOpen when session.App is { } app:
+                var watching = false;
+                foreach (var p in System.Diagnostics.Process.GetProcessesByName(app))
+                {
+                    try { if (!watching) watching = k.TurnOnWhileRunning(p.Id); }
+                    catch { /* a process that went away or cannot be read */ }
+                    finally { p.Dispose(); }
+                }
+                if (watching) return;
+                break;
+        }
+        // A schedule takes over again; otherwise the time has passed or the app has closed, and that session is over.
+        k.EndForScene(resumeSchedule: session.Kind == SceneKeepAwakeKind.Schedule);
     }
 
     public (bool Ok, string Message, string? Code) Activate(string idOrName, string by = "manual")
@@ -150,6 +188,9 @@ internal sealed class SceneService : IDisposable
                 case SceneAction.SetKeepAwake ka:
                     if (ka.On) runtime.KeepAwake.TurnOn(ka.Minutes, useDefault: ka.Minutes == null);
                     else if (runtime.KeepAwake.IsOn) runtime.KeepAwake.TurnOff();
+                    break;
+                case SceneAction.RestoreKeepAwake restore:
+                    RestoreKeepAwake(restore.Session);
                     break;
                 case SceneAction.SetHideDesktop hd:
                     if (runtime.Desktop.DesktopHidden != hd.On) runtime.Desktop.ToggleDesktop();

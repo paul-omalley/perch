@@ -173,4 +173,16 @@ public sealed class DeskKvmTests
         Assert.NotNull(Automation.Problem(new AutomationInvocation("desk-kvm.preset")));
         Assert.Null(Automation.Problem(new AutomationInvocation("desk-kvm.preset", new Dictionary<string, JsonNode?> { ["name"] = JsonValue.Create("Switch to Mac") })));
     }
+
+    [Fact]
+    public void ANumberPicksAMonitorByPositionBeforeItsName()
+    {
+        var monitors = new[]
+        {
+            new DeskKvmMonitorSnapshot("m0", "DELL U2723QE", true, true),
+            new DeskKvmMonitorSnapshot("m1", "BenQ", false, true),
+        };
+        Assert.Equal("BenQ", Assert.Single(DeskKvmPlanner.ResolveMonitors("2", monitors)).Name);
+        Assert.Equal("DELL U2723QE", Assert.Single(DeskKvmPlanner.ResolveMonitors("2723", monitors)).Name);
+    }
 }

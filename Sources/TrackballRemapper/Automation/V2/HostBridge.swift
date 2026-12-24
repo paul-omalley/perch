@@ -75,14 +75,15 @@ final class HostBridge: AutomationHost {
     }
 
     func run(_ invocation: AutomationInvocation, channel: AutomationChannel, source: String) -> Result<AutomationReply, AutomationError> {
-        if TeleprompterAutomation.runsInBackground(invocation), !Thread.isMainThread { return runAndWait(invocation, source: source) }
+        // Desk KVM waits for the monitor or device to answer, so a caller learns whether it really worked.
+        if TeleprompterAutomation.runsInBackground(invocation) || invocation.command.hasPrefix("desk-kvm."), !Thread.isMainThread { return runAndWait(invocation, source: source) }
         return onMain { MainActor.assumeIsolated { self.runLocal(invocation, source: source) } } ?? .failure(AutomationError("Perch's main thread did not answer in time.", kind: .busy))
     }
 
     /// How long a caller waits for a teleprompter script to open or a file to be read (under the perch tool's own 15 second wait).
     static let backgroundWait: TimeInterval = 12
 
-    /// `teleprompter.open` and `teleprompter.load --file` from the server: the work starts on the main thread and runs in the background, and this
+    /// `desk-kvm.*`, `teleprompter.open` and `teleprompter.load --file` from the server: the work starts on the main thread and runs in the background, and this
     /// (server) thread waits for the answer, so the main thread is never blocked. When the wait runs out the work carries on, and its outcome is
     /// shown on screen instead.
     private func runAndWait(_ invocation: AutomationInvocation, source: String) -> Result<AutomationReply, AutomationError> {
@@ -98,7 +99,10 @@ final class HostBridge: AutomationHost {
             }
         }
         if let result = waiter.wait(seconds: Self.backgroundWait) { return result }
-        return .failure(AutomationError("Perch is still working on it. The script shows in the teleprompter when it is ready.", kind: .busy))
+        let message = invocation.command.hasPrefix("desk-kvm.")
+            ? "Perch is still working on it. A failure shows on screen."
+            : "Perch is still working on it. The script shows in the teleprompter when it is ready."
+        return .failure(AutomationError(message, kind: .busy))
     }
 
     func schema(named name: String) -> Data? {
