@@ -39,9 +39,9 @@ final class TalkTimerService: ObservableObject {
         self.hasHapticsProvider = hasHaptics
         self.flash = flash
         settings = store.config.talkTimer.normalized()
-        TeleprompterService.shared.onRunningChanged = { [weak self] running in
+        TeleprompterService.shared.onRunningChanged = { [weak self] running, stopAsked in
             MainActor.assumeIsolated {
-                self?.handleTeleprompterRunningChanged(running)
+                self?.handleTeleprompterRunningChanged(running, stopAsked: stopAsked)
             }
         }
         if screenObserver == nil {
@@ -213,7 +213,7 @@ final class TalkTimerService: ObservableObject {
         }
     }
 
-    private func handleTeleprompterRunningChanged(_ running: Bool) {
+    private func handleTeleprompterRunningChanged(_ running: Bool, stopAsked: Bool) {
         guard settings.syncWithTeleprompter, !syncingTeleprompter else { return }
         syncingTeleprompter = true
         defer { syncingTeleprompter = false }
@@ -229,7 +229,7 @@ final class TalkTimerService: ObservableObject {
                 status = engine.status(settings: settings, now: now)
                 showPillIfEnabled(resetPosition: false)
             }
-        } else if engine.phase == .running {
+        } else if stopAsked && engine.phase == .running {
             _ = engine.pause(now: now)
             status = engine.status(settings: settings, now: now)
             panel?.update(status)

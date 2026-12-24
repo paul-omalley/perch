@@ -116,6 +116,55 @@ struct ScenesTests {
         #expect(!exitB.actions.contains(.setCursorRing(false)))
     }
 
+    @Test func exitPutsBackTheMicrophoneTheSceneSwitchedTo() {
+        let engine = SceneEngine()
+        let mics = [SceneAudioEndpoint(uid: "in-built", title: "Built-in Mic"), SceneAudioEndpoint(uid: "in-xlr", title: "Wave XLR", muted: true)]
+        var live = SceneLiveState(audioInputUid: "in-built", inputs: mics)
+        let scene = PerchScene(id: "talk", name: "Talk", audioInput: "xlr", audioInputMute: false)
+        #expect(engine.activate(scene, live: live).actions.contains(.setAudioInputMute(uid: "in-xlr", muted: false)))
+
+        live.audioInputUid = "in-xlr"
+        live.inputs[1].muted = false
+        live.audioInputMuted = false
+        let exit = engine.deactivate(live: live)
+        #expect(exit.actions.contains(.setAudioInput(uid: "in-built")))
+        #expect(exit.actions.contains(.setAudioInputMute(uid: "in-xlr", muted: true)))
+    }
+
+    @Test func switchingToASceneWithAnotherMicrophonePutsTheFirstOneBack() {
+        let engine = SceneEngine()
+        let mics = [SceneAudioEndpoint(uid: "in-built", title: "Built-in Mic"), SceneAudioEndpoint(uid: "in-xlr", title: "Wave XLR", muted: true)]
+        var live = SceneLiveState(audioInputUid: "in-built", inputs: mics)
+        _ = engine.activate(PerchScene(id: "a", name: "A", audioInput: "xlr", audioInputMute: false), live: live)
+
+        live.audioInputUid = "in-xlr"
+        live.inputs[1].muted = false
+        let toB = engine.activate(PerchScene(id: "b", name: "B", audioInput: "built-in", audioInputMute: true), live: live)
+        #expect(toB.actions.contains(.setAudioInputMute(uid: "in-xlr", muted: true)))
+        #expect(toB.actions.contains(.setAudioInputMute(uid: "in-built", muted: true)))
+    }
+
+    @Test func exitRestoresTheKeepAwakeSessionNotJustOn() {
+        let engine = SceneEngine()
+        let scene = PerchScene(id: "demo", name: "Demo", keepAwake: true, keepAwakeMinutes: 120)
+        _ = engine.activate(scene, live: SceneLiveState(keepAwake: true, keepAwakeSession: .untilOff))
+        let timed = SceneLiveState(keepAwake: true, keepAwakeSession: .until(Date(timeIntervalSince1970: 7200)))
+        #expect(engine.deactivate(live: timed).actions == [.restoreKeepAwake(.untilOff)])
+
+        // A session the scene never replaced is left alone.
+        _ = engine.activate(PerchScene(id: "on", name: "On", keepAwake: true), live: SceneLiveState(keepAwake: true, keepAwakeSession: .untilOff))
+        #expect(engine.deactivate(live: SceneLiveState(keepAwake: true, keepAwakeSession: .untilOff)).actions.isEmpty)
+    }
+
+    @Test func exitingASceneTurnedOnByHandStaysExitedWhileItsAppRuns() {
+        let machine = SceneTriggerMachine()
+        let scenes = [PerchScene(id: "call", name: "Call", triggerApps: ["Zoom"], autoActivate: true)]
+        machine.suppressManualExit(sceneId: "call", activatedBy: "manual")
+        #expect(machine.evaluate(scenes: scenes, runningApps: ["Zoom"], active: SceneStatus(active: false)).activateSceneId == nil)
+        _ = machine.evaluate(scenes: scenes, runningApps: [], active: SceneStatus(active: false))
+        #expect(machine.evaluate(scenes: scenes, runningApps: ["Zoom"], active: SceneStatus(active: false)).activateSceneId == "call")
+    }
+
     @Test func audioResolutionAndTriggerMachineWork() {
         #expect(SceneEngine.resolveAudio("out-hp", in: outputs) == "out-hp")
         #expect(SceneEngine.resolveAudio("studio speakers", in: outputs) == "out-spk")

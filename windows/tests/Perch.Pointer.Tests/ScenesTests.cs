@@ -231,4 +231,57 @@ public class ScenesTests
         Assert.NotNull(Automation.Problem(new AutomationInvocation("scene.on")));
         Assert.Null(Automation.Problem(new AutomationInvocation("scene.off")));
     }
+
+    private static readonly SceneAudioEndpoint[] Mics = { new("in-built", "Built-in Mic"), new("in-xlr", "Wave XLR", Muted: true) };
+    private static readonly SceneAudioEndpoint[] XlrLive = { new("in-built", "Built-in Mic"), new("in-xlr", "Wave XLR") };
+
+    [Fact]
+    public void ExitPutsBackTheMicrophoneTheSceneSwitchedTo()
+    {
+        var engine = new SceneEngine();
+        var scene = new PerchScene { Id = "talk", Name = "Talk", AudioInput = "xlr", AudioInputMute = false };
+        var start = engine.Activate(scene, new SceneLiveState(AudioInputUid: "in-built", Inputs: Mics));
+        Assert.Contains(new SceneAction.SetAudioInputMute("in-xlr", false), start.Actions);
+
+        var exit = engine.Deactivate(new SceneLiveState(AudioInputUid: "in-xlr", Inputs: XlrLive));
+        Assert.Contains(new SceneAction.SetAudioInput("in-built"), exit.Actions);
+        Assert.Contains(new SceneAction.SetAudioInputMute("in-xlr", true), exit.Actions);
+    }
+
+    [Fact]
+    public void SwitchingToASceneWithAnotherMicrophonePutsTheFirstOneBack()
+    {
+        var engine = new SceneEngine();
+        engine.Activate(new PerchScene { Id = "a", Name = "A", AudioInput = "xlr", AudioInputMute = false }, new SceneLiveState(AudioInputUid: "in-built", Inputs: Mics));
+        var toB = engine.Activate(new PerchScene { Id = "b", Name = "B", AudioInput = "built-in", AudioInputMute = true }, new SceneLiveState(AudioInputUid: "in-xlr", Inputs: XlrLive));
+        Assert.Contains(new SceneAction.SetAudioInputMute("in-xlr", true), toB.Actions);
+        Assert.Contains(new SceneAction.SetAudioInputMute("in-built", true), toB.Actions);
+    }
+
+    [Fact]
+    public void ExitRestoresTheKeepAwakeSessionNotJustOn()
+    {
+        var engine = new SceneEngine();
+        var untilOff = new SceneKeepAwakeSession(SceneKeepAwakeKind.UntilOff);
+        engine.Activate(new PerchScene { Id = "demo", Name = "Demo", KeepAwake = true, KeepAwakeMinutes = 120 },
+            new SceneLiveState(KeepAwake: true, KeepAwakeSession: untilOff));
+        var timed = new SceneKeepAwakeSession(SceneKeepAwakeKind.Until, new DateTime(2030, 1, 1, 12, 0, 0));
+        var exit = engine.Deactivate(new SceneLiveState(KeepAwake: true, KeepAwakeSession: timed));
+        Assert.Equal(new SceneAction[] { new SceneAction.RestoreKeepAwake(untilOff) }, exit.Actions);
+
+        // A session the scene never replaced is left alone.
+        engine.Activate(new PerchScene { Id = "on", Name = "On", KeepAwake = true }, new SceneLiveState(KeepAwake: true, KeepAwakeSession: untilOff));
+        Assert.Empty(engine.Deactivate(new SceneLiveState(KeepAwake: true, KeepAwakeSession: untilOff)).Actions);
+    }
+
+    [Fact]
+    public void ExitingASceneTurnedOnByHandStaysExitedWhileItsAppRuns()
+    {
+        var machine = new SceneTriggerMachine();
+        var scenes = new[] { new PerchScene { Id = "call", Name = "Call", TriggerApps = new[] { "Zoom" }.ToList(), AutoActivate = true } };
+        machine.SuppressManualExit("call", "manual");
+        Assert.Null(machine.Evaluate(scenes, new[] { "Zoom" }, new SceneStatus(false)).ActivateSceneId);
+        machine.Evaluate(scenes, Array.Empty<string>(), new SceneStatus(false));
+        Assert.Equal("call", machine.Evaluate(scenes, new[] { "Zoom" }, new SceneStatus(false)).ActivateSceneId);
+    }
 }

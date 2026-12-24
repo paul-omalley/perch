@@ -217,7 +217,17 @@ public enum SceneField: String, Codable, Equatable, Sendable, CaseIterable {
 public struct SceneAudioEndpoint: Equatable, Sendable {
     public var uid: String
     public var title: String
-    public init(uid: String, title: String) { self.uid = uid; self.title = title }
+    /// Whether this microphone is muted now, so exiting can put a mic the scene muted or unmuted back.
+    public var muted: Bool
+    public init(uid: String, title: String, muted: Bool = false) { self.uid = uid; self.title = title; self.muted = muted }
+}
+
+/// How Keep Awake was on, so exiting a scene puts back the same session and not only "on".
+public enum SceneKeepAwakeSession: Equatable, Sendable {
+    case untilOff
+    case until(Date)
+    case whileOpen(String)
+    case schedule
 }
 
 public struct SceneLiveState: Equatable, Sendable {
@@ -236,6 +246,7 @@ public struct SceneLiveState: Equatable, Sendable {
     public var audioInputMuted: Bool
     public var outputs: [SceneAudioEndpoint]
     public var inputs: [SceneAudioEndpoint]
+    public var keepAwakeSession: SceneKeepAwakeSession?
 
     public init(
         keepAwake: Bool = false,
@@ -252,18 +263,21 @@ public struct SceneLiveState: Equatable, Sendable {
         audioInputUid: String? = nil,
         audioInputMuted: Bool = false,
         outputs: [SceneAudioEndpoint] = [],
-        inputs: [SceneAudioEndpoint] = []
+        inputs: [SceneAudioEndpoint] = [],
+        keepAwakeSession: SceneKeepAwakeSession? = nil
     ) {
         self.keepAwake = keepAwake; self.hideDesktop = hideDesktop; self.focusDim = focusDim; self.mirror = mirror
         self.cursorRing = cursorRing; self.keystrokes = keystrokes; self.cursorWrap = cursorWrap; self.autoHideCursor = autoHideCursor
         self.spotlight = spotlight; self.teleprompter = teleprompter
         self.audioOutputUid = audioOutputUid; self.audioInputUid = audioInputUid; self.audioInputMuted = audioInputMuted
         self.outputs = outputs; self.inputs = inputs
+        self.keepAwakeSession = keepAwakeSession
     }
 }
 
 public enum SceneAction: Equatable, Sendable {
     case setKeepAwake(on: Bool, minutes: Int? = nil)
+    case restoreKeepAwake(SceneKeepAwakeSession)
     case setHideDesktop(Bool)
     case setFocusDim(Bool)
     case setMirror(Bool)
@@ -307,6 +321,8 @@ public final class SceneEngine {
         public var activatedBy: String
         public var baseline: SceneLiveState
         public var touched: Set<SceneField>
+        /// Each microphone a scene set to muted or unmuted, with how it was before.
+        public var mutedBefore: [String: Bool]
     }
 
     public private(set) var active: ActiveSceneState?
@@ -328,6 +344,16 @@ public final class SceneEngine {
         var nextTouched = prevTouched
         var actions: [SceneAction] = []
         var warnings: [String] = []
+        var mutedBefore = active?.mutedBefore ?? [:]
+
+        /// Put back every microphone an earlier scene changed, except `keep`.
+        func restoreMics(except keep: String?) {
+            for uid in mutedBefore.keys.sorted() where uid != keep {
+                guard let mic = live.inputs.first(where: { $0.uid == uid }), let was = mutedBefore[uid] else { continue }
+                mutedBefore[uid] = nil
+                if Self.isMuted(mic, live: live) != was { actions.append(.setAudioInputMute(uid: uid, muted: was)) }
+            }
+        }
 
         func boolField(_ field: SceneField, _ desired: Bool?, _ currentVal: Bool, _ baseVal: Bool, _ make: (Bool) -> SceneAction) {
             if let want = desired {
@@ -343,8 +369,8 @@ public final class SceneEngine {
             if live.keepAwake != kaWant || (kaWant && scene.clampedKeepAwakeMinutes != nil) {
                 actions.append(.setKeepAwake(on: kaWant, minutes: kaWant ? scene.clampedKeepAwakeMinutes : nil))
             }
-        } else if prevTouched.contains(.keepAwake), live.keepAwake != baseline.keepAwake {
-            actions.append(.setKeepAwake(on: baseline.keepAwake))
+        } else if prevTouched.contains(.keepAwake), let restore = Self.restoreKeepAwake(live: live, baseline: baseline) {
+            actions.append(restore)
         }
 
         boolField(.hideDesktop, scene.hideDesktop, live.hideDesktop, baseline.hideDesktop, { .setHideDesktop($0) })
@@ -386,6 +412,10 @@ public final class SceneEngine {
 
         if let muteWant = scene.audioInputMute {
             if let uid = targetInputUid, !uid.isEmpty {
+                restoreMics(except: uid)
+                if mutedBefore[uid] == nil, let mic = live.inputs.first(where: { $0.uid == uid }) {
+                    mutedBefore[uid] = Self.isMuted(mic, live: live)
+                }
                 nextTouched.insert(.audioInputMute)
                 let switchingMic = uid != live.audioInputUid
                 if switchingMic || live.audioInputMuted != muteWant {
@@ -394,17 +424,16 @@ public final class SceneEngine {
             } else {
                 warnings.append("No active microphone to mute or unmute.")
             }
-        } else if prevTouched.contains(.audioInputMute), let baseIn = baseline.audioInputUid, !baseIn.isEmpty, live.audioInputMuted != baseline.audioInputMuted {
-            if live.inputs.contains(where: { $0.uid == baseIn }) {
-                actions.append(.setAudioInputMute(uid: baseIn, muted: baseline.audioInputMuted))
-            }
+        } else if prevTouched.contains(.audioInputMute) {
+            restoreMics(except: nil)
         }
 
         if let ws = scene.workspaceId, !ws.trimmingCharacters(in: .whitespaces).isEmpty {
             actions.append(.runWorkspace(id: ws))
         }
 
-        active = ActiveSceneState(sceneId: scene.id, sceneName: scene.name, activatedBy: by, baseline: baseline, touched: nextTouched)
+        active = ActiveSceneState(sceneId: scene.id, sceneName: scene.name, activatedBy: by, baseline: baseline, touched: nextTouched,
+                                  mutedBefore: mutedBefore)
         let msg = warnings.isEmpty ? "Scene \(scene.name) on" : "Scene \(scene.name) on (\(warnings[0]))"
         return SceneTransition(actions: actions, message: msg, warnings: warnings)
     }
@@ -420,7 +449,7 @@ public final class SceneEngine {
             if cur.touched.contains(field), currentVal != baseVal { actions.append(make(baseVal)) }
         }
 
-        restoreBool(.keepAwake, live.keepAwake, b.keepAwake, { .setKeepAwake(on: $0) })
+        if cur.touched.contains(.keepAwake), let restore = Self.restoreKeepAwake(live: live, baseline: b) { actions.append(restore) }
         restoreBool(.hideDesktop, live.hideDesktop, b.hideDesktop, { .setHideDesktop($0) })
         restoreBool(.focusDim, live.focusDim, b.focusDim, { .setFocusDim($0) })
         restoreBool(.mirror, live.mirror, b.mirror, { .setMirror($0) })
@@ -446,6 +475,16 @@ public final class SceneEngine {
             }
         }
 
+        // A mic the scene switched to keeps its own earlier state, even though it is no longer the default.
+        for uid in cur.mutedBefore.keys.sorted() {
+            guard let mic = live.inputs.first(where: { $0.uid == uid }), let was = cur.mutedBefore[uid], Self.isMuted(mic, live: live) != was else { continue }
+            let alreadyRestored = actions.contains {
+                if case .setAudioInputMute(let done, _) = $0 { return done == uid }
+                return false
+            }
+            if !alreadyRestored { actions.append(.setAudioInputMute(uid: uid, muted: was)) }
+        }
+
         active = nil
         let n = actions.count
         let message: String
@@ -453,6 +492,19 @@ public final class SceneEngine {
         else if n == 1 { message = "Exited \(cur.sceneName) and restored 1 setting" }
         else { message = "Exited \(cur.sceneName) and restored \(n) settings" }
         return SceneTransition(actions: actions, message: message)
+    }
+
+    private static func isMuted(_ mic: SceneAudioEndpoint, live: SceneLiveState) -> Bool {
+        mic.uid == live.audioInputUid ? live.audioInputMuted : mic.muted
+    }
+
+    /// What puts Keep Awake back as it was, or nil when it already is.
+    private static func restoreKeepAwake(live: SceneLiveState, baseline: SceneLiveState) -> SceneAction? {
+        guard baseline.keepAwake else { return live.keepAwake ? .setKeepAwake(on: false) : nil }
+        if let session = baseline.keepAwakeSession {
+            return live.keepAwake && live.keepAwakeSession == session ? nil : .restoreKeepAwake(session)
+        }
+        return live.keepAwake ? nil : .setKeepAwake(on: true)
     }
 
     public static func resolveAudio(_ query: String, in endpoints: [SceneAudioEndpoint]) -> String? {
@@ -546,7 +598,8 @@ public final class SceneTriggerMachine {
     public init() {}
 
     public func suppressManualExit(sceneId: String?, activatedBy: String?) {
-        if let id = sceneId, !id.isEmpty, activatedBy == "auto" {
+        // However it was turned on: `evaluate` forgets this as soon as the scene's trigger apps are not running.
+        if let id = sceneId, !id.isEmpty {
             suppressedSceneIds.insert(id.lowercased())
         }
     }

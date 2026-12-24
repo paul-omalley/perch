@@ -91,7 +91,9 @@ internal sealed class TeleprompterService : IDisposable
     public TeleprompterVoiceStatusText.Status VoiceStatus { get; private set; } = new TeleprompterVoiceStatusText.Status.Idle();
 
     public event Action? StateChanged;
-    public event Action<bool>? RunningChanged;
+    /// <summary>Running changed. The second value is true when it stopped because a pause or hide was asked for, and not by itself.</summary>
+    public event Action<bool, bool>? RunningChanged;
+    private bool stopAsked;
     public event Action? LibraryChanged;
     public event Action<TeleprompterVoiceStatusText.Status>? VoiceStatusChanged;
 
@@ -166,7 +168,10 @@ internal sealed class TeleprompterService : IDisposable
 
     public void CancelIfRunning()
     {
-        if (IsRunning) Pause();
+        if (!IsRunning) return;
+        StopMoving();
+        SavePosition();
+        Refresh();
     }
 
     public void Show()
@@ -184,7 +189,9 @@ internal sealed class TeleprompterService : IDisposable
         StopMoving();
         SavePosition();
         if (window is { IsVisible: true }) window.Hide();
+        stopAsked = true;
         Refresh();
+        stopAsked = false;
     }
 
     public void Toggle()
@@ -230,7 +237,9 @@ internal sealed class TeleprompterService : IDisposable
     {
         StopMoving();
         SavePosition();
+        stopAsked = true;
         Refresh();
+        stopAsked = false;
     }
 
     public void TogglePlay()
@@ -692,7 +701,7 @@ internal sealed class TeleprompterService : IDisposable
         if (runningNow != lastRunning)
         {
             lastRunning = runningNow;
-            RunningChanged?.Invoke(runningNow);
+            RunningChanged?.Invoke(runningNow, stopAsked);
         }
     }
 

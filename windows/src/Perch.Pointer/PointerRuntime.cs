@@ -235,6 +235,7 @@ internal sealed class PointerRuntime
         host.SystemResumed -= OnResumed;
         host.TriggerInterrupted -= OnTriggerInterrupted;
         SystemEvents.DisplaySettingsChanged -= OnDisplaysChanged;
+        scenes.Dispose();              // first: restoring an active scene needs every tool it touched still alive
         CancelEverything();
         host.RemovePointerFilter(filter);
         host.RemovePointerFilter(keystrokes);
@@ -243,7 +244,6 @@ internal sealed class PointerRuntime
         pins.Dispose();                // every pinned window is let go before Perch exits
         zoomTools.Dispose();           // a zoom or a break on screen is closed and the three hot keys are given back
         keystrokes.Dispose();
-        scenes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
         scrollTicker.Dispose();
         wheel.Dispose();

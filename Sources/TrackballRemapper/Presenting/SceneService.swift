@@ -53,8 +53,8 @@ final class SceneService: ObservableObject {
 
         var inputs: [SceneAudioEndpoint] = []
         var seenIn: Set<String> = []
-        for r in menu.inputs where seenIn.insert(r.uid).inserted { inputs.append(SceneAudioEndpoint(uid: r.uid, title: r.title)) }
-        for r in rows where r.connected && r.hasInput && seenIn.insert(r.uid).inserted { inputs.append(SceneAudioEndpoint(uid: r.uid, title: r.name)) }
+        for r in menu.inputs where seenIn.insert(r.uid).inserted { inputs.append(SceneAudioEndpoint(uid: r.uid, title: r.title, muted: r.isMuted)) }
+        for r in rows where r.connected && r.hasInput && seenIn.insert(r.uid).inserted { inputs.append(SceneAudioEndpoint(uid: r.uid, title: r.name, muted: r.isMutedInput)) }
 
         let defOut = menu.outputs.first(where: \.isDefault)?.uid
         let defInRow = menu.inputs.first(where: \.isDefault)
@@ -79,7 +79,8 @@ final class SceneService: ObservableObject {
             audioInputUid: defIn,
             audioInputMuted: defInMuted,
             outputs: outputs,
-            inputs: inputs
+            inputs: inputs,
+            keepAwakeSession: KeepAwakeService.shared.sceneSession
         )
     }
 
@@ -138,6 +139,8 @@ final class SceneService: ObservableObject {
             case .setKeepAwake(let on, let minutes):
                 if on { KeepAwakeService.shared.turnOn(minutes: minutes) }
                 else if KeepAwakeService.shared.isOn { KeepAwakeService.shared.turnOff() }
+            case .restoreKeepAwake(let session):
+                KeepAwakeService.shared.restore(session)
             case .setHideDesktop(let on):
                 if on { DesktopService.shared.hideDesktop() }
                 else { DesktopService.shared.showDesktop() }

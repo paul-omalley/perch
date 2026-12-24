@@ -191,4 +191,16 @@ public class TalkTimerTests
         Assert.NotNull(Automation.Problem(new AutomationInvocation("talk-timer.adjust", new Dictionary<string, JsonNode?> { ["minutes"] = JsonValue.Create(0) })));
         Assert.Null(Automation.Problem(new AutomationInvocation("talk-timer.adjust", new Dictionary<string, JsonNode?> { ["minutes"] = JsonValue.Create(-5) })));
     }
+
+    [Fact]
+    public void AddingTimeDoesNotAnnounceAWarningThatNeverApplied()
+    {
+        var settings = new TalkTimerSettings { DurationMinutes = 5, HalfwayCue = false, WarningMinutes = new[] { 5, 2, 1 }.ToList() };
+        var engine = new TalkTimerEngine();
+        engine.Start(5, settings, now: 0);
+        engine.Tick(settings, 200);                        // 1:40 left: the 2 minute warning
+        Assert.True(engine.Adjust(1, settings, 200));
+        Assert.Empty(engine.Tick(settings, 201));          // not "5 min left" with 2:39 to go
+        Assert.Equal(2, Assert.Single(engine.Tick(settings, 241)).MinutesRemaining);
+    }
 }

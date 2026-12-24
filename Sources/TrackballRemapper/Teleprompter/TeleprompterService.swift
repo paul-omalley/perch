@@ -108,7 +108,9 @@ final class TeleprompterService {
     /// Running, or counting in to run.
     var isRunning: Bool { run.isRunning || countdownStart != nil }
     var hasScript: Bool { wordCount > 0 }
-    var onRunningChanged: ((Bool) -> Void)?
+    /// Running changed. The second value is true when it stopped because a pause or hide was asked for, and not by itself.
+    var onRunningChanged: ((Bool, Bool) -> Void)?
+    private var stopAsked = false
     private var lastRunning = false
     var mode: TeleprompterMode { run.mode }
     var currentScript: StoredScript? { script }
@@ -197,7 +199,9 @@ final class TeleprompterService {
         stopMoving()
         savePosition()
         panel?.orderOut(nil)      // ordering out gives up key status, so the keys go back to the app in front
+        stopAsked = true
         refresh()
+        stopAsked = false
     }
 
     func toggle() { isShowing ? hide() : show() }
@@ -231,7 +235,9 @@ final class TeleprompterService {
     func pause() {
         stopMoving()
         savePosition()
+        stopAsked = true
         refresh()
+        stopAsked = false
     }
 
     func togglePlay() { isRunning ? pause() : play() }
@@ -792,7 +798,7 @@ final class TeleprompterService {
         let runningNow = isRunning
         if runningNow != lastRunning {
             lastRunning = runningNow
-            onRunningChanged?(runningNow)
+            onRunningChanged?(runningNow, stopAsked)
         }
         guard let panel else { return }
         let total = TeleprompterProgress.totalSeconds(wordCount: wordCount, wpm: settings.wpm)      // cached count: runs every frame

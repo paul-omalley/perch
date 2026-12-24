@@ -644,7 +644,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         HyperKeyController.shared.shutdown()      // let go of Command, Option, Control and Shift if Hyper is held, and give Caps Lock back
         engine.cancelEverything()   // lift any held shortcut and remove overlays
         ringOverlay.hide()          // cancelEverything closes the ring, which hides it; this makes sure
+        let sceneWasActive = SceneService.shared.status.active
         SceneService.shared.shutdown()
+        // The restored settings are normally saved half a second later, which never comes while quitting.
+        if sceneWasActive { saveWork?.cancel(); persistNow() }
         TalkTimerService.shared.shutdown()
         KeepAwakeService.shared.shutdown()
         PointerToolsService.shared.shutdown()

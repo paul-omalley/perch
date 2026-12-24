@@ -249,7 +249,13 @@ public enum SceneField
     AudioInputMute,
 }
 
-public sealed record SceneAudioEndpoint(string Uid, string Title);
+/// <param name="Muted">Whether this microphone is muted now, so exiting can put a mic the scene muted or unmuted back.</param>
+public sealed record SceneAudioEndpoint(string Uid, string Title, bool Muted = false);
+
+public enum SceneKeepAwakeKind { UntilOff, Until, WhileOpen, Schedule }
+
+/// <summary>How Keep Awake was on, so exiting a scene puts back the same session and not only "on".</summary>
+public sealed record SceneKeepAwakeSession(SceneKeepAwakeKind Kind, DateTime? EndsAt = null, string? App = null);
 
 public sealed record SceneLiveState(
     bool KeepAwake = false,
@@ -266,7 +272,8 @@ public sealed record SceneLiveState(
     string? AudioInputUid = null,
     bool AudioInputMuted = false,
     IReadOnlyList<SceneAudioEndpoint>? Outputs = null,
-    IReadOnlyList<SceneAudioEndpoint>? Inputs = null)
+    IReadOnlyList<SceneAudioEndpoint>? Inputs = null,
+    SceneKeepAwakeSession? KeepAwakeSession = null)
 {
     public IReadOnlyList<SceneAudioEndpoint> OutputList => Outputs ?? Array.Empty<SceneAudioEndpoint>();
     public IReadOnlyList<SceneAudioEndpoint> InputList => Inputs ?? Array.Empty<SceneAudioEndpoint>();
@@ -275,6 +282,7 @@ public sealed record SceneLiveState(
 public abstract record SceneAction
 {
     public sealed record SetKeepAwake(bool On, int? Minutes = null) : SceneAction;
+    public sealed record RestoreKeepAwake(SceneKeepAwakeSession Session) : SceneAction;
     public sealed record SetHideDesktop(bool On) : SceneAction;
     public sealed record SetFocusDim(bool On) : SceneAction;
     public sealed record SetMirror(bool On) : SceneAction;
@@ -328,7 +336,9 @@ public sealed record SceneTransition(
 /// </summary>
 public sealed class SceneEngine
 {
-    public sealed record ActiveSceneState(string SceneId, string SceneName, string ActivatedBy, SceneLiveState Baseline, HashSet<SceneField> Touched);
+    /// <param name="MutedBefore">Each microphone a scene set to muted or unmuted, with how it was before.</param>
+    public sealed record ActiveSceneState(string SceneId, string SceneName, string ActivatedBy, SceneLiveState Baseline, HashSet<SceneField> Touched,
+        IReadOnlyDictionary<string, bool> MutedBefore);
 
     public ActiveSceneState? Active { get; private set; }
 
@@ -346,6 +356,22 @@ public sealed class SceneEngine
         var nextTouched = new HashSet<SceneField>(prevTouched);
         var actions = new List<SceneAction>();
         var warnings = new List<string>();
+        var mutedBefore = Active != null
+            ? new Dictionary<string, bool>(Active.MutedBefore, StringComparer.Ordinal)
+            : new Dictionary<string, bool>(StringComparer.Ordinal);
+
+        // Put back every microphone an earlier scene changed, except `keep`.
+        void RestoreMics(string? keep)
+        {
+            foreach (var uid in mutedBefore.Keys.Where(k => k != keep).OrderBy(k => k, StringComparer.Ordinal).ToList())
+            {
+                var mic = live.InputList.FirstOrDefault(e => e.Uid == uid);
+                if (mic == null) continue;
+                var was = mutedBefore[uid];
+                mutedBefore.Remove(uid);
+                if (IsMuted(mic, live) != was) actions.Add(new SceneAction.SetAudioInputMute(uid, was));
+            }
+        }
 
         void BoolField(SceneField field, bool? desired, bool currentVal, bool baseVal, Func<bool, SceneAction> make)
         {
@@ -367,9 +393,9 @@ public sealed class SceneEngine
             if (live.KeepAwake != kaWant || (kaWant && scene.ClampedKeepAwakeMinutes != null))
                 actions.Add(new SceneAction.SetKeepAwake(kaWant, kaWant ? scene.ClampedKeepAwakeMinutes : null));
         }
-        else if (prevTouched.Contains(SceneField.KeepAwake) && live.KeepAwake != baseline.KeepAwake)
+        else if (prevTouched.Contains(SceneField.KeepAwake) && RestoreKeepAwake(live, baseline) is { } restore)
         {
-            actions.Add(new SceneAction.SetKeepAwake(baseline.KeepAwake));
+            actions.Add(restore);
         }
 
         BoolField(SceneField.HideDesktop, scene.HideDesktop, live.HideDesktop, baseline.HideDesktop, v => new SceneAction.SetHideDesktop(v));
@@ -434,6 +460,9 @@ public sealed class SceneEngine
         {
             if (!string.IsNullOrEmpty(targetInputUid))
             {
+                RestoreMics(targetInputUid);
+                if (!mutedBefore.ContainsKey(targetInputUid) && live.InputList.FirstOrDefault(e => e.Uid == targetInputUid) is { } mic)
+                    mutedBefore[targetInputUid] = IsMuted(mic, live);
                 nextTouched.Add(SceneField.AudioInputMute);
                 var switchingMic = !string.Equals(targetInputUid, live.AudioInputUid, StringComparison.Ordinal);
                 if (switchingMic || live.AudioInputMuted != muteWant)
@@ -444,16 +473,15 @@ public sealed class SceneEngine
                 warnings.Add("No active microphone to mute or unmute.");
             }
         }
-        else if (prevTouched.Contains(SceneField.AudioInputMute) && !string.IsNullOrEmpty(baseline.AudioInputUid) && live.AudioInputMuted != baseline.AudioInputMuted)
+        else if (prevTouched.Contains(SceneField.AudioInputMute))
         {
-            if (live.InputList.Any(e => string.Equals(e.Uid, baseline.AudioInputUid, StringComparison.Ordinal)))
-                actions.Add(new SceneAction.SetAudioInputMute(baseline.AudioInputUid, baseline.AudioInputMuted));
+            RestoreMics(null);
         }
 
         if (!string.IsNullOrWhiteSpace(scene.WorkspaceId))
             actions.Add(new SceneAction.RunWorkspace(scene.WorkspaceId!));
 
-        Active = new ActiveSceneState(scene.Id, scene.Name, by, baseline, nextTouched);
+        Active = new ActiveSceneState(scene.Id, scene.Name, by, baseline, nextTouched, mutedBefore);
 
         var msg = warnings.Count > 0 ? $"Scene {scene.Name} on ({warnings[0]})" : $"Scene {scene.Name} on";
         return new SceneTransition(actions, msg, AlreadyActive: false, Warnings: warnings);
@@ -473,7 +501,7 @@ public sealed class SceneEngine
                 actions.Add(make(baseVal));
         }
 
-        RestoreBool(SceneField.KeepAwake, live.KeepAwake, b.KeepAwake, v => new SceneAction.SetKeepAwake(v));
+        if (cur.Touched.Contains(SceneField.KeepAwake) && RestoreKeepAwake(live, b) is { } keepAwake) actions.Add(keepAwake);
         RestoreBool(SceneField.HideDesktop, live.HideDesktop, b.HideDesktop, v => new SceneAction.SetHideDesktop(v));
         RestoreBool(SceneField.FocusDim, live.FocusDim, b.FocusDim, v => new SceneAction.SetFocusDim(v));
         RestoreBool(SceneField.Mirror, live.Mirror, b.Mirror, v => new SceneAction.SetMirror(v));
@@ -506,6 +534,14 @@ public sealed class SceneEngine
             }
         }
 
+        // A mic the scene switched to keeps its own earlier state, even though it is no longer the default.
+        foreach (var (uid, was) in cur.MutedBefore.OrderBy(p => p.Key, StringComparer.Ordinal))
+        {
+            var mic = live.InputList.FirstOrDefault(e => e.Uid == uid);
+            if (mic == null || IsMuted(mic, live) == was) continue;
+            if (!actions.OfType<SceneAction.SetAudioInputMute>().Any(a => a.Uid == uid)) actions.Add(new SceneAction.SetAudioInputMute(uid, was));
+        }
+
         Active = null;
         var count = actions.Count;
         var message = count == 0
@@ -514,6 +550,17 @@ public sealed class SceneEngine
                 ? $"Exited {cur.SceneName} and restored 1 setting"
                 : $"Exited {cur.SceneName} and restored {count} settings";
         return new SceneTransition(actions, message);
+    }
+
+    private static bool IsMuted(SceneAudioEndpoint mic, SceneLiveState live) => mic.Uid == live.AudioInputUid ? live.AudioInputMuted : mic.Muted;
+
+    /// <summary>What puts Keep Awake back as it was, or null when it already is.</summary>
+    private static SceneAction? RestoreKeepAwake(SceneLiveState live, SceneLiveState baseline)
+    {
+        if (!baseline.KeepAwake) return live.KeepAwake ? new SceneAction.SetKeepAwake(false) : null;
+        if (baseline.KeepAwakeSession is { } session)
+            return live.KeepAwake && live.KeepAwakeSession == session ? null : new SceneAction.RestoreKeepAwake(session);
+        return live.KeepAwake ? null : new SceneAction.SetKeepAwake(true);
     }
 
     public static string? ResolveAudio(string query, IReadOnlyList<SceneAudioEndpoint> endpoints)
@@ -626,7 +673,8 @@ public sealed class SceneTriggerMachine
 
     public void SuppressManualExit(string? sceneId, string? activatedBy)
     {
-        if (!string.IsNullOrEmpty(sceneId) && string.Equals(activatedBy, "auto", StringComparison.Ordinal))
+        // However it was turned on: Evaluate forgets this as soon as the scene's trigger apps are not running.
+        if (!string.IsNullOrEmpty(sceneId))
             suppressedSceneIds.Add(sceneId);
     }
 
