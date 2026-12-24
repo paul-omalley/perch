@@ -50,9 +50,17 @@ public class CheatSheetTests
     [Fact]
     public void LayersThatChangeNothingAreLeftOut()
     {
-        var codes = new ushort[] { 4, 1, 5, 6, 7, 8 };
-        var layers = CheatSheet.Layers(codes.Length, new[] { new CheatSheetKeyPlace(0, 0, 1, 1, 0, 0) }, (l, _, _) => codes[l], (_, c) => $"k{c}");
+        var caps = new[] { "A", "▽", "B", "C", "D", "E" };
+        var layers = CheatSheet.Layers(caps.Length, new[] { new CheatSheetKeyPlace(0, 0, 1, 1, 0, 0) }, (l, _, _) => caps[l]);
         Assert.Equal(new[] { 0, 2, 3, 4 }, layers.Select(l => l.Index));      // layer 1 is all see-through, and no more than four are shown
-        Assert.Equal("k5", layers[1].Keys[0].Label);
+        Assert.Equal("B", layers[1].Keys[0].Label);
+    }
+
+    [Fact]
+    public void ATurnedKeyIsPlacedWhereItIsDrawn()
+    {
+        var key = CheatSheet.Layers(1, new[] { new CheatSheetKeyPlace(2, 0, 1, 1, 0, 0, 90) }, (_, _, _) => "A")[0].Keys[0];
+        Assert.Equal(-0.5, key.Cx, 9);
+        Assert.Equal(2.5, key.Cy, 9);
     }
 }

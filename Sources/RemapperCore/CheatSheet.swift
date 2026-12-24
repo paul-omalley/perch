@@ -53,10 +53,27 @@ public struct CheatSheetSection: Equatable, Sendable {
     public var rings: [CheatSheetRing]
 }
 
+/// One key as drawn: its centre and size in key units, turned `r` degrees about that centre.
 public struct CheatSheetKey: Equatable, Sendable {
-    public var x, y, w, h: Double
+    public var cx, cy, w, h, r: Double
     public var label: String
-    public init(x: Double, y: Double, w: Double, h: Double, label: String) { self.x = x; self.y = y; self.w = w; self.h = h; self.label = label }
+    public init(cx: Double, cy: Double, w: Double, h: Double, r: Double = 0, label: String) {
+        self.cx = cx; self.cy = cy; self.w = w; self.h = h; self.r = r; self.label = label
+    }
+    /// Half the width and height of the box the turned key fills.
+    public var reach: (x: Double, y: Double) {
+        let a = r * .pi / 180
+        return ((abs(w * cos(a)) + abs(h * sin(a))) / 2, (abs(w * sin(a)) + abs(h * cos(a))) / 2)
+    }
+}
+
+/// Where a key is in the keyboard's definition: top left and size in key units, turned `r` degrees about (`rx`, `ry`).
+public struct CheatSheetKeyPlace: Equatable, Sendable {
+    public var x, y, w, h, r, rx, ry: Double
+    public var row, col: Int
+    public init(x: Double, y: Double, w: Double = 1, h: Double = 1, r: Double = 0, rx: Double = 0, ry: Double = 0, row: Int, col: Int) {
+        self.x = x; self.y = y; self.w = w; self.h = h; self.r = r; self.rx = rx; self.ry = ry; self.row = row; self.col = col
+    }
 }
 
 public struct CheatSheetLayer: Equatable, Sendable {
@@ -66,7 +83,6 @@ public struct CheatSheetLayer: Equatable, Sendable {
 
 public enum CheatSheet {
     public static let maxLayers = 4
-    static let transparent: UInt16 = 1
 
     /// One section for each device, holding only the controls that do something other than their normal job.
     public static func sections(config: AppConfig, app: String?, devices: [CheatSheetDevice]) -> [CheatSheetSection] {
@@ -115,16 +131,19 @@ public enum CheatSheet {
         }
     }
 
-    /// The keyboard's layers: the base layer, then each layer that changes anything. A see-through or empty key has no label.
-    public static func layers(count: Int, keys: [(x: Double, y: Double, w: Double, h: Double, row: Int, col: Int)],
-                              code: (_ layer: Int, _ row: Int, _ col: Int) -> UInt16?, label: (_ layer: Int, _ code: UInt16) -> String) -> [CheatSheetLayer] {
+    /// The keyboard's layers: the base layer, then each layer that changes anything. `label` gives a key's cap; a see-through or empty key has none.
+    public static func layers(count: Int, keys: [CheatSheetKeyPlace], label: (_ layer: Int, _ row: Int, _ col: Int) -> String) -> [CheatSheetLayer] {
         var out: [CheatSheetLayer] = []
         for layer in 0..<max(0, count) where out.count < maxLayers {
             var used = false
-            let drawn = keys.map { key -> CheatSheetKey in
-                let c = code(layer, key.row, key.col) ?? 0
-                if c > transparent { used = true }
-                return CheatSheetKey(x: key.x, y: key.y, w: key.w, h: key.h, label: c > transparent ? label(layer, c) : "")
+            let drawn = keys.map { k -> CheatSheetKey in
+                var text = label(layer, k.row, k.col)
+                if text == "▽" { text = "" }
+                if !text.isEmpty { used = true }
+                let a = k.r * .pi / 180, dx = k.x + k.w / 2 - k.rx, dy = k.y + k.h / 2 - k.ry
+                let cx = k.r == 0 ? k.x + k.w / 2 : k.rx + dx * cos(a) - dy * sin(a)
+                let cy = k.r == 0 ? k.y + k.h / 2 : k.ry + dx * sin(a) + dy * cos(a)
+                return CheatSheetKey(cx: cx, cy: cy, w: k.w, h: k.h, r: k.r, label: text)
             }
             if layer == 0 || used { out.append(CheatSheetLayer(index: layer, keys: drawn)) }
         }

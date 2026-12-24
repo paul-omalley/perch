@@ -37,11 +37,16 @@ import Testing
     }
 
     @Test func layersThatChangeNothingAreLeftOut() {
-        let keys = [(x: 0.0, y: 0.0, w: 1.0, h: 1.0, row: 0, col: 0)]
-        let codes: [UInt16] = [4, 1, 5, 6, 7, 8]
-        let layers = CheatSheet.layers(count: codes.count, keys: keys, code: { l, _, _ in codes[l] }, label: { _, c in "k\(c)" })
+        let caps = ["A", "▽", "B", "C", "D", "E"]
+        let layers = CheatSheet.layers(count: caps.count, keys: [CheatSheetKeyPlace(x: 0, y: 0, row: 0, col: 0)]) { l, _, _ in caps[l] }
         #expect(layers.map(\.index) == [0, 2, 3, 4])      // layer 1 is all see-through, and no more than four are shown
-        #expect(layers[1].keys[0].label == "k5")
+        #expect(layers[1].keys[0].label == "B")
+    }
+
+    @Test func aTurnedKeyIsPlacedWhereItIsDrawn() {
+        let place = CheatSheetKeyPlace(x: 2, y: 0, r: 90, rx: 0, ry: 0, row: 0, col: 0)
+        let key = CheatSheet.layers(count: 1, keys: [place]) { _, _, _ in "A" }[0].keys[0]
+        #expect(abs(key.cx - -0.5) < 1e-9 && abs(key.cy - 2.5) < 1e-9)
     }
 
     @Test func theShortcutSurvivesASyncRoundTrip() {

@@ -19,8 +19,22 @@ public sealed record CheatSheetRow(string Control, string Action, bool FromApp);
 /// <param name="Slots">The bubbles clockwise from the top; "" is an empty one.</param>
 public sealed record CheatSheetRing(string Control, IReadOnlyList<string> Slots, bool FromApp);
 public sealed record CheatSheetSection(string Title, IReadOnlyList<CheatSheetRow> Rows, IReadOnlyList<CheatSheetRing> Rings);
-public sealed record CheatSheetKeyPlace(double X, double Y, double W, double H, int Row, int Col);
-public sealed record CheatSheetKey(double X, double Y, double W, double H, string Label);
+/// <summary>Where a key is in the keyboard's definition: top left and size in key units, turned R degrees about (Rx, Ry).</summary>
+public sealed record CheatSheetKeyPlace(double X, double Y, double W, double H, int Row, int Col, double R = 0, double Rx = 0, double Ry = 0);
+
+/// <summary>One key as drawn: its centre and size in key units, turned R degrees about that centre.</summary>
+public sealed record CheatSheetKey(double Cx, double Cy, double W, double H, double R, string Label)
+{
+    /// <summary>Half the width and height of the box the turned key fills.</summary>
+    public (double X, double Y) Reach
+    {
+        get
+        {
+            var a = R * Math.PI / 180;
+            return ((Math.Abs(W * Math.Cos(a)) + Math.Abs(H * Math.Sin(a))) / 2, (Math.Abs(W * Math.Sin(a)) + Math.Abs(H * Math.Cos(a))) / 2);
+        }
+    }
+}
 public sealed record CheatSheetLayer(int Index, IReadOnlyList<CheatSheetKey> Keys);
 /// <param name="Note">Why there are no layers to show, or null.</param>
 public sealed record CheatSheetBoard(string Title, IReadOnlyList<CheatSheetLayer> Layers, string? Note);
@@ -28,7 +42,6 @@ public sealed record CheatSheetBoard(string Title, IReadOnlyList<CheatSheetLayer
 public static class CheatSheet
 {
     public const int MaxLayers = 4;
-    private const ushort Transparent = 1;
 
     /// <summary>One section for each device, holding only the controls that do something other than their normal job.</summary>
     public static IReadOnlyList<CheatSheetSection> Sections(AppConfig config, string? app, IEnumerable<CheatSheetDevice> devices, Func<ActionSpec, string> describe)
@@ -62,8 +75,8 @@ public static class CheatSheet
     private static string Describe(ActionSpec action, Func<ActionSpec, string> describe) =>
         action.Kind == ActionKinds.TypeText ? "Type text" : action.Kind == ActionKinds.Shell ? "Run a command" : describe(action);
 
-    /// <summary>The keyboard's layers: the base layer, then each layer that changes anything. A see-through or empty key has no label.</summary>
-    public static IReadOnlyList<CheatSheetLayer> Layers(int count, IReadOnlyList<CheatSheetKeyPlace> keys, Func<int, int, int, ushort?> code, Func<int, ushort, string> label)
+    /// <summary>The keyboard's layers: the base layer, then each layer that changes anything. <paramref name="label"/> gives a key's cap (layer, row, column); a see-through or empty key has none.</summary>
+    public static IReadOnlyList<CheatSheetLayer> Layers(int count, IReadOnlyList<CheatSheetKeyPlace> keys, Func<int, int, int, string> label)
     {
         var layers = new List<CheatSheetLayer>();
         for (var layer = 0; layer < count && layers.Count < MaxLayers; layer++)
@@ -71,9 +84,13 @@ public static class CheatSheet
             var used = false;
             var drawn = keys.Select(k =>
             {
-                var c = code(layer, k.Row, k.Col) ?? 0;
-                if (c > Transparent) used = true;
-                return new CheatSheetKey(k.X, k.Y, k.W, k.H, c > Transparent ? label(layer, c) : "");
+                var text = label(layer, k.Row, k.Col);
+                if (text == "▽") text = "";
+                if (text.Length > 0) used = true;
+                double a = k.R * Math.PI / 180, dx = k.X + k.W / 2 - k.Rx, dy = k.Y + k.H / 2 - k.Ry;
+                var cx = k.R == 0 ? k.X + k.W / 2 : k.Rx + dx * Math.Cos(a) - dy * Math.Sin(a);
+                var cy = k.R == 0 ? k.Y + k.H / 2 : k.Ry + dx * Math.Sin(a) + dy * Math.Cos(a);
+                return new CheatSheetKey(cx, cy, k.W, k.H, k.R, text);
             }).ToList();
             if (layer == 0 || used) layers.Add(new(layer, drawn));
         }

@@ -48,7 +48,15 @@ internal sealed class KeyboardSyncSource : IKeyboardSyncSource
     public KeyboardDiffNaming NamingFor(string kind) => Board(kind)?.DiffNaming() ?? new KeyboardDiffNaming();
     public void ReadNow(string kind) => Board(kind)?.ReadEverything();
     public IReadOnlyList<ViaKey> LayoutOf(string kind) =>
-        Board(kind) is { } board ? board.Definition.VisibleKeys(board.LayoutOptions).Where(k => k.Ei == null).ToList() : Array.Empty<ViaKey>();
+        Board(kind) is { } board ? board.Definition.VisibleKeys(board.LayoutOptions) : Array.Empty<ViaKey>();
+    public string CapOf(string kind, int layer, int row, int col)
+    {
+        if (Board(kind) is not { } board) return "";
+        var naming = board.NamingForLayer(layer);
+        if (board.NativeAt(layer, row, col) is { } native) return RmkLabels.CapFor(native, naming).Main;
+        var custom = board.Definition.CustomKeycodes.Select(c => c.ShortName ?? c.Name).ToList();
+        return board.Code(layer, row, col) is { } code ? QmkKeycode.Label(board.Shown(code), custom, naming).Main : "";
+    }
 
     public Task<KeyboardRestoreReport> RestoreAsync(string kind, KeyboardState target, KeyboardMacros? macros)
     {

@@ -34,13 +34,11 @@ internal static class CheatSheetGather
             if (source.CurrentState(kind) is not { Layers: > 0 } state)
             {
                 source.ReadNow(kind);      // reading writes nothing; the sheet shows it the next time
-                boards.Add(new(source.TitleOf(kind), Array.Empty<CheatSheetLayer>(), "Reading this keyboard. Open the cheat sheet again in a moment."));
+                boards.Add(new(source.TitleOf(kind), Array.Empty<CheatSheetLayer>(), "Not read yet. If this stays, open the keyboard's page to see why."));
                 continue;
             }
-            var naming = source.NamingFor(kind);
-            var layers = CheatSheet.Layers(state.Layers, source.LayoutOf(kind).Select(k => new CheatSheetKeyPlace(k.X, k.Y, k.W, k.H, k.Row, k.Col)).ToList(),
-                (l, r, c) => { var i = (l * state.Rows + r) * state.Cols + c; return r < state.Rows && c < state.Cols && i < state.Codes.Count ? state.Codes[i] : null; },
-                (_, code) => QmkKeycode.Label(code, naming.CustomKeycodes, naming.Naming).Main);
+            var keys = source.LayoutOf(kind).Select(k => new CheatSheetKeyPlace(k.X, k.Y, k.W, k.H, k.Row, k.Col, k.R, k.Rx, k.Ry)).ToList();
+            var layers = CheatSheet.Layers(state.Layers, keys, (l, r, c) => source.CapOf(kind, l, r, c));
             boards.Add(new(source.TitleOf(kind), layers, null));
         }
         return boards;

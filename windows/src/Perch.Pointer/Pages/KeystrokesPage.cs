@@ -129,7 +129,7 @@ internal sealed class KeystrokesPage : PointerPageBase
             ToolShortcutRow.Make(PresentingTool.Keystrokes, "Shortcut", "Turns Keystrokes on or off from anywhere.", s.ToggleKeyCode, s.ToggleModifiers, (c, m) => K(x => { x.ToggleKeyCode = c; x.ToggleModifiers = m; }), CommitNow));
 
         var sheet = PointerConfig.CheatSheet(Host.Config);
-        yield return Ui.Section("Cheat sheet", "Hold the shortcut to see what your mouse buttons and Actions Ring do in the app in front, and your keyboard's layers. It is left out of screen shares. A button can do the same: Pointer & Effects > Cheat sheet.",
+        yield return Ui.Section("Cheat sheet", "Hold the shortcut to see what your mouse buttons and Actions Ring do in the app in front, and your keyboard's layers. Perch asks for it to be left out of screen shares; check that in your meeting app before relying on it. A button can do the same: Pointer & Effects > Cheat sheet.",
             Ui.Row("Shortcut to hold", "Click the box, then press the keys.", new ShortcutRecorder(sheet.KeyCode, sheet.Modifiers, (c, m) =>
             {
                 Edit(config => PointerConfig.SetCheatSheet(config, new CheatSheetSettings { KeyCode = c, Modifiers = m.ToList() }));

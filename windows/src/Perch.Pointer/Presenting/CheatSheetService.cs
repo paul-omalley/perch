@@ -155,8 +155,8 @@ internal sealed class CheatSheetService : IDisposable
         foreach (var layer in board.Layers)
         {
             if (layer.Keys.Count == 0) continue;
-            double minX = layer.Keys.Min(k => k.X), minY = layer.Keys.Min(k => k.Y);
-            var canvas = new Canvas { Width = (layer.Keys.Max(k => k.X + k.W) - minX) * unit, Height = (layer.Keys.Max(k => k.Y + k.H) - minY) * unit };
+            double minX = layer.Keys.Min(k => k.Cx - k.Reach.X), minY = layer.Keys.Min(k => k.Cy - k.Reach.Y);
+            var canvas = new Canvas { Width = (layer.Keys.Max(k => k.Cx + k.Reach.X) - minX) * unit, Height = (layer.Keys.Max(k => k.Cy + k.Reach.Y) - minY) * unit };
             foreach (var k in layer.Keys)
             {
                 var label = Text(k.Label, 9);
@@ -167,8 +167,10 @@ internal sealed class CheatSheetService : IDisposable
                 cap.Padding = new Thickness(1);
                 cap.Width = Math.Max(1, k.W * unit - 2);
                 cap.Height = Math.Max(1, k.H * unit - 2);
-                Canvas.SetLeft(cap, (k.X - minX) * unit);
-                Canvas.SetTop(cap, (k.Y - minY) * unit);
+                cap.RenderTransformOrigin = new Point(0.5, 0.5);
+                cap.RenderTransform = new RotateTransform(k.R);
+                Canvas.SetLeft(cap, (k.Cx - k.W / 2 - minX) * unit);
+                Canvas.SetTop(cap, (k.Cy - k.H / 2 - minY) * unit);
                 canvas.Children.Add(cap);
             }
             var one = new StackPanel { Margin = new Thickness(0, 6, 18, 0) };
