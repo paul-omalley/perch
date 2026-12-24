@@ -112,9 +112,6 @@ internal sealed class SceneService : IDisposable
             case SceneKeepAwakeKind.Until when session.EndsAt is { } end && end > DateTime.Now:
                 k.TurnOnUntil(end);
                 return;
-            case SceneKeepAwakeKind.Schedule:
-                k.ResumeSchedule();
-                return;
             case SceneKeepAwakeKind.WhileOpen when session.App is { } app:
                 var watching = false;
                 foreach (var p in System.Diagnostics.Process.GetProcessesByName(app))
@@ -126,7 +123,8 @@ internal sealed class SceneService : IDisposable
                 if (watching) return;
                 break;
         }
-        if (k.IsOn) k.TurnOff();     // the time has passed or the app has closed: that session is over
+        // A schedule takes over again; otherwise the time has passed or the app has closed, and that session is over.
+        k.EndForScene(resumeSchedule: session.Kind == SceneKeepAwakeKind.Schedule);
     }
 
     public (bool Ok, string Message, string? Code) Activate(string idOrName, string by = "manual")

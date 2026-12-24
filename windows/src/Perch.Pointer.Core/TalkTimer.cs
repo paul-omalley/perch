@@ -601,7 +601,7 @@ public sealed class TalkTimerEngine
         firedWarnings.RemoveWhere(w => next > w * 60.0);
         // Adding time can make the talk longer than a warning that was skipped as too long for it; with less left than that, it is past.
         if (minutes > 0)
-            foreach (var w in s.WarningMinutes.Where(w => w * 60.0 >= next)) firedWarnings.Add(w);
+            foreach (var w in s.WarningMinutes.Where(w => w * 60.0 > next)) firedWarnings.Add(w);
         return true;
     }
 

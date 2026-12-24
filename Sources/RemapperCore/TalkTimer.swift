@@ -410,7 +410,7 @@ public final class TalkTimerEngine {
         if next > totalSeconds / 2.0 { halfwayFired = false }
         firedWarnings = firedWarnings.filter { next <= Double($0) * 60.0 }
         // Adding time can make the talk longer than a warning that was skipped as too long for it; with less left than that, it is past.
-        if minutes > 0 { firedWarnings.formUnion(s.warningMinutes.filter { Double($0) * 60.0 >= next }) }
+        if minutes > 0 { firedWarnings.formUnion(s.warningMinutes.filter { Double($0) * 60.0 > next }) }
         return true
     }
 

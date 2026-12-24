@@ -284,4 +284,16 @@ public class ScenesTests
         machine.Evaluate(scenes, Array.Empty<string>(), new SceneStatus(false));
         Assert.Equal("call", machine.Evaluate(scenes, new[] { "Zoom" }, new SceneStatus(false)).ActivateSceneId);
     }
+
+    [Fact]
+    public void ExitDoesNotUnmuteAMicrophoneTheSceneNeverChanged()
+    {
+        var engine = new SceneEngine();
+        engine.Activate(new PerchScene { Id = "talk", Name = "Talk", AudioInput = "xlr", AudioInputMute = true },
+            new SceneLiveState(AudioInputUid: "in-built", Inputs: XlrLive));
+        // The built-in mic was muted by hand while the scene was on.
+        var mics = new SceneAudioEndpoint[] { new("in-built", "Built-in Mic", Muted: true), new("in-xlr", "Wave XLR", Muted: true) };
+        var exit = engine.Deactivate(new SceneLiveState(AudioInputUid: "in-xlr", AudioInputMuted: true, Inputs: mics));
+        Assert.DoesNotContain(new SceneAction.SetAudioInputMute("in-built", false), exit.Actions);
+    }
 }

@@ -205,10 +205,11 @@ internal sealed class KeepAwakeService : IDisposable
 
     public void Toggle() { if (IsOn) TurnOff(); else TurnOn(); }
 
-    /// <summary>Hand Keep Awake back to its schedule, for a scene that replaced a scheduled session.</summary>
-    public void ResumeSchedule()
+    /// <summary>A scene's session is over: stop without counting it as the user's own off, and let a schedule take over.</summary>
+    /// <param name="resumeSchedule">Also forget an earlier manual off, for a scene that replaced a scheduled session.</param>
+    public void EndForScene(bool resumeSchedule)
     {
-        suppressedUntil = null;
+        if (resumeSchedule) suppressedUntil = null;
         Stop(manual: false);
         CheckSchedules();
     }

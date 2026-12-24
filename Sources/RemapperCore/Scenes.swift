@@ -468,7 +468,9 @@ public final class SceneEngine {
         }
         if cur.touched.contains(.audioInputMute), let baseIn = b.audioInputUid, !baseIn.isEmpty {
             let muteTarget = cur.touched.contains(.audioInput) ? baseIn : (live.audioInputUid ?? baseIn)
-            if !muteTarget.isEmpty, live.inputs.contains(where: { $0.uid == muteTarget }) {
+            if let mic = live.inputs.first(where: { $0.uid == muteTarget }),
+               // Never unmute a mic the scene did not change: it was muted by hand since.
+               b.audioInputMuted || cur.mutedBefore[muteTarget] != nil || !Self.isMuted(mic, live: live) {
                 if live.audioInputMuted != b.audioInputMuted || muteTarget != live.audioInputUid {
                     actions.append(.setAudioInputMute(uid: muteTarget, muted: b.audioInputMuted))
                 }
@@ -502,9 +504,15 @@ public final class SceneEngine {
     private static func restoreKeepAwake(live: SceneLiveState, baseline: SceneLiveState) -> SceneAction? {
         guard baseline.keepAwake else { return live.keepAwake ? .setKeepAwake(on: false) : nil }
         if let session = baseline.keepAwakeSession {
-            return live.keepAwake && live.keepAwakeSession == session ? nil : .restoreKeepAwake(session)
+            return live.keepAwake && sameSession(live.keepAwakeSession, session) ? nil : .restoreKeepAwake(session)
         }
         return live.keepAwake ? nil : .setKeepAwake(on: true)
+    }
+
+    /// A restart of the running session (a settings change) rounds its end time, so allow a few seconds.
+    private static func sameSession(_ a: SceneKeepAwakeSession?, _ b: SceneKeepAwakeSession) -> Bool {
+        if case .until(let x)? = a, case .until(let y) = b { return abs(x.timeIntervalSince(y)) < 5 }
+        return a == b
     }
 
     public static func resolveAudio(_ query: String, in endpoints: [SceneAudioEndpoint]) -> String? {

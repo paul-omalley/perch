@@ -144,6 +144,19 @@ struct ScenesTests {
         #expect(toB.actions.contains(.setAudioInputMute(uid: "in-built", muted: true)))
     }
 
+    @Test func exitDoesNotUnmuteAMicrophoneTheSceneNeverChanged() {
+        let engine = SceneEngine()
+        var live = SceneLiveState(audioInputUid: "in-built",
+                                  inputs: [SceneAudioEndpoint(uid: "in-built", title: "Built-in Mic"), SceneAudioEndpoint(uid: "in-xlr", title: "Wave XLR")])
+        _ = engine.activate(PerchScene(id: "talk", name: "Talk", audioInput: "xlr", audioInputMute: true), live: live)
+
+        live.audioInputUid = "in-xlr"
+        live.audioInputMuted = true
+        live.inputs[0].muted = true      // muted by hand while the scene was on
+        live.inputs[1].muted = true
+        #expect(!engine.deactivate(live: live).actions.contains(.setAudioInputMute(uid: "in-built", muted: false)))
+    }
+
     @Test func exitRestoresTheKeepAwakeSessionNotJustOn() {
         let engine = SceneEngine()
         let scene = PerchScene(id: "demo", name: "Demo", keepAwake: true, keepAwakeMinutes: 120)

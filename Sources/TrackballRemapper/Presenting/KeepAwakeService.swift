@@ -109,11 +109,10 @@ final class KeepAwakeService: ObservableObject {
             if let app = Self.openApps().first(where: { $0.localizedName == name }) { turnOn(whileOpen: app); return }
         case .schedule:
             suppressedUntil = nil
-            if isOn { stop(); clearRecord() }
-            checkSchedules()
-            return
         }
-        if isOn { turnOff() }
+        // Not turnOff(): that counts as the user's own off, which would hold a running schedule window off.
+        if isOn { stop(); clearRecord() }
+        checkSchedules()
     }
 
     /// Called as Perch quits.

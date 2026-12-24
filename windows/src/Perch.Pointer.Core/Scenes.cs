@@ -527,7 +527,9 @@ public sealed class SceneEngine
         if (cur.Touched.Contains(SceneField.AudioInputMute) && !string.IsNullOrEmpty(b.AudioInputUid))
         {
             var muteTarget = cur.Touched.Contains(SceneField.AudioInput) ? b.AudioInputUid : (live.AudioInputUid ?? b.AudioInputUid);
-            if (!string.IsNullOrEmpty(muteTarget) && live.InputList.Any(e => string.Equals(e.Uid, muteTarget, StringComparison.Ordinal)))
+            var mic = live.InputList.FirstOrDefault(e => string.Equals(e.Uid, muteTarget, StringComparison.Ordinal));
+            // Never unmute a mic the scene did not change: it was muted by hand since.
+            if (!string.IsNullOrEmpty(muteTarget) && mic != null && (b.AudioInputMuted || cur.MutedBefore.ContainsKey(muteTarget) || !IsMuted(mic, live)))
             {
                 if (live.AudioInputMuted != b.AudioInputMuted || !string.Equals(muteTarget, live.AudioInputUid, StringComparison.Ordinal))
                     actions.Add(new SceneAction.SetAudioInputMute(muteTarget, b.AudioInputMuted));

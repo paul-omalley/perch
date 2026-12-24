@@ -19,7 +19,7 @@ Talk Timer is a countdown timer designed for live talks, demos and workshops on 
   - Drag anywhere on the pill to reposition it, or pick a default corner or centre and adjust opacity (`40%` to `100%`).
   - Compact inline controls: Pause/Resume, `+1m`, and Stop.
   - When the pill is hidden, pacing cues briefly flash on screen instead.
-- **Opt-in Teleprompter sync**: off by default. When enabled, starting, pausing or resuming the Teleprompter also starts, pauses or resumes Talk Timer, and vice versa. A script reaching its end does not pause the timer.
+- **Opt-in Teleprompter sync**: off by default. When enabled, starting, pausing or resuming the Teleprompter also starts, pauses or resumes Talk Timer, and vice versa. Only your own pause or hide pauses the timer: a script reaching its end, pausing Perch or the computer sleeping leaves it counting.
 - **Home, tray and menu bar integration**:
   - Home quick action tile (`talk-timer`) shows live remaining, paused or overtime status.
   - Tray panel (Windows) and menu bar panel (macOS) include a **Talk Timer** drill-in subpage under Presenting with quick start presets and live controls.

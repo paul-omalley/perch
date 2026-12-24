@@ -33,7 +33,7 @@ final class DeskKvmService: ObservableObject {
     }
 
     private func refreshIfNeeded() async {
-        if monitors.isEmpty || stale { await refreshMonitors() }
+        if monitors.isEmpty || stale || refreshTask != nil { await refreshMonitors() }
     }
 
     var status: DeskKvmStatus {
@@ -67,6 +67,11 @@ final class DeskKvmService: ObservableObject {
         await task.value
     }
 
+    /// Writes are awaited, so the list may have been re-read meanwhile: change only that monitor, in the list as it is now.
+    private func update(_ id: String, _ change: (DeskKvmMonitorSnapshot) -> DeskKvmMonitorSnapshot) {
+        if let idx = monitors.firstIndex(where: { $0.id == id }) { monitors[idx] = change(monitors[idx]) }
+    }
+
     func setBrightness(_ value: Int, display: String? = nil) async -> Result<String, AutomationError> {
         await refreshIfNeeded()
         let clamped = DdcInputs.clampPercent(value)
@@ -75,18 +80,15 @@ final class DeskKvmService: ObservableObject {
             return .failure(AutomationError("No matching DDC/CI monitor found.", kind: .notFound))
         }
         var applied = 0
-        var updated = monitors
         for target in targets {
             if await bridge.setBrightness(displayID: target.id, percent: clamped) {
                 applied += 1
-                if let idx = updated.firstIndex(where: { $0.id == target.id }) {
-                    let old = updated[idx]
-                    updated[idx] = DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                                          brightness: clamped, contrast: old.contrast, inputCode: old.inputCode, inputName: old.inputName)
+                update(target.id) { old in
+                    DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
+                                           brightness: clamped, contrast: old.contrast, inputCode: old.inputCode, inputName: old.inputName)
                 }
             }
         }
-        monitors = updated
         return applied > 0
             ? .success("Brightness set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").")
             : .failure(AutomationError("No connected monitor accepted the brightness change over DDC/CI.", kind: .invalid))
@@ -100,18 +102,15 @@ final class DeskKvmService: ObservableObject {
             return .failure(AutomationError("No matching DDC/CI monitor found.", kind: .notFound))
         }
         var applied = 0
-        var updated = monitors
         for target in targets {
             if await bridge.setContrast(displayID: target.id, percent: clamped) {
                 applied += 1
-                if let idx = updated.firstIndex(where: { $0.id == target.id }) {
-                    let old = updated[idx]
-                    updated[idx] = DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                                          brightness: old.brightness, contrast: clamped, inputCode: old.inputCode, inputName: old.inputName)
+                update(target.id) { old in
+                    DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
+                                           brightness: old.brightness, contrast: clamped, inputCode: old.inputCode, inputName: old.inputName)
                 }
             }
         }
-        monitors = updated
         return applied > 0
             ? .success("Contrast set to \(clamped)% on \(applied) \(applied == 1 ? "monitor" : "monitors").")
             : .failure(AutomationError("No connected monitor accepted the contrast change over DDC/CI.", kind: .invalid))
@@ -128,18 +127,15 @@ final class DeskKvmService: ObservableObject {
         }
         let label = DdcInputs.label(code)
         var applied = 0
-        var updated = monitors
         for target in targets {
             if await bridge.setInput(displayID: target.id, code: code) {
                 applied += 1
-                if let idx = updated.firstIndex(where: { $0.id == target.id }) {
-                    let old = updated[idx]
-                    updated[idx] = DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
-                                                          brightness: old.brightness, contrast: old.contrast, inputCode: code, inputName: label)
+                update(target.id) { old in
+                    DeskKvmMonitorSnapshot(id: old.id, name: old.name, isPrimary: old.isPrimary, ddcSupported: old.ddcSupported,
+                                           brightness: old.brightness, contrast: old.contrast, inputCode: code, inputName: label)
                 }
             }
         }
-        monitors = updated
         return applied > 0
             ? .success("Switched \(applied) \(applied == 1 ? "monitor" : "monitors") to \(label).")
             : .failure(AutomationError("No connected monitor accepted switching to \(label) over DDC/CI.", kind: .invalid))
