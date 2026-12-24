@@ -1,6 +1,6 @@
 ---
 name: verify
-description: Check a Perch change end to end before calling it done, committing it or packaging a release. Use after any code change in this repo, Mac or Windows.
+description: Check a Perch change end to end before calling it done, committing it, merging it or packaging a release. Use after any code change in this repo, Mac or Windows.
 ---
 
 # Verify a Perch change
@@ -40,6 +40,15 @@ Perch runs on Paul's own Mac and PC and talks to his real mice, keyboards, Keych
 - Don't package builds back to back: ad-hoc signed builds re-prompt for permissions each time, so batch fixes.
 - Only when Paul asks for a release: bump `Resources/Info.plist`, `swift test`, commit only those files, `scripts/package.sh`, push, then `gh release create`. The full flow, including the Drive copy and `scripts/install.sh`, is in the vault note "Perch - Build and Design Guide".
 
-## 6. Report
+## 6. Review before it merges
+
+The repo has no automated checks, and two agents commit here, so a second look is the only gate.
+
+- Before a pull request merges, or before pushing straight to `main`, run `/code-review` on the diff and fix each real finding (or say in the pull request why it stands).
+- Do the same for a branch Gemini wrote before you build on it or merge it.
+- Read `docs/PRODUCT.md` and `docs/DESIGN.md` first if the change adds a feature or touches the shared contract (config, sync items, the automation API, the action catalogue).
+- Merging is Paul's call: don't merge unless he asks.
+
+## 7. Report
 
 Say in a few lines: what you ran and on which platform, what passed, and what still needs Paul's hands on real hardware (e.g. "not tried on the real Velvet" or "Windows layer not run on a PC"). Add anything not yet tried by hand to the feature's doc, in the same "Not yet tried by hand" style the README uses.
