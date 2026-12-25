@@ -15,5 +15,8 @@
   { "path": "computer.typingTest", "reason": "Typing test options (Mac). Page state; typing tests are never in the API." },
   { "path": "computer.keyActivity", "reason": "Per-device key activity logging. Privacy: key activity is never exposed through the API." },
   { "path": "computer.sync.hostID", "reason": "Names this computer in the synced copy. Made once; an identifier, not a setting." },
-  { "path": "computer.launchAtLogin", "reason": "A login item is a system setting. Change it in the Perch app." }
+  { "path": "computer.launchAtLogin", "reason": "A login item is a system setting. Change it in the Perch app." },
+  { "path": "scenes", "reason": "Scenes are a list of objects with their own commands (perch scene ...)." },
+  { "path": "talkTimer", "reason": "Talk Timer lengths and alerts are set on its page; perch talk-timer runs it." },
+  { "path": "deskKvm", "reason": "Desk KVM presets and the host switching opt-in are set on its page; perch desk-kvm runs them." }
 ]

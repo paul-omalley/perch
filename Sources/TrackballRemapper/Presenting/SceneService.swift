@@ -93,7 +93,7 @@ final class SceneService: ObservableObject {
         case .failure(let error): return .failure(error)
         }
         let transition = engine.activate(scene, live: captureLive(), by: by)
-        apply(transition.actions)
+        apply(transition.actions, restoringKeepAwake: scene.keepAwake == nil)
         status = engine.status
         refreshConfig()
         if !transition.alreadyActive {
@@ -109,7 +109,7 @@ final class SceneService: ObservableObject {
             triggerMachine.suppressManualExit(sceneId: active.sceneId, activatedBy: active.activatedBy)
         }
         let transition = engine.deactivate(live: captureLive())
-        apply(transition.actions)
+        apply(transition.actions, restoringKeepAwake: true)
         status = engine.status
         refreshConfig()
         if wasActive != nil {
@@ -132,12 +132,14 @@ final class SceneService: ObservableObject {
         return activate(scene.id, by: "manual")
     }
 
-    private func apply(_ actions: [SceneAction]) {
+    /// `restoringKeepAwake`: an "off" among the actions puts an earlier state back; the scene itself did not ask for it.
+    private func apply(_ actions: [SceneAction], restoringKeepAwake: Bool, quitting: Bool = false) {
         guard !actions.isEmpty else { return }
         for action in actions {
             switch action {
             case .setKeepAwake(let on, let minutes):
                 if on { KeepAwakeService.shared.turnOn(minutes: minutes) }
+                else if restoringKeepAwake { KeepAwakeService.shared.endForScene(startSchedules: !quitting) }
                 else if KeepAwakeService.shared.isOn { KeepAwakeService.shared.turnOff() }
             case .restoreKeepAwake(let session):
                 KeepAwakeService.shared.restore(session)
@@ -198,7 +200,7 @@ final class SceneService: ObservableObject {
         triggerTimer = nil
         if engine.active != nil {
             let transition = engine.deactivate(live: captureLive())
-            apply(transition.actions)
+            apply(transition.actions, restoringKeepAwake: true, quitting: true)
             status = engine.status
         }
     }

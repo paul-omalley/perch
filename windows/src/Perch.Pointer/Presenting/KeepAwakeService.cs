@@ -207,11 +207,11 @@ internal sealed class KeepAwakeService : IDisposable
 
     /// <summary>A scene's session is over: stop without counting it as the user's own off, and let a schedule take over.</summary>
     /// <param name="resumeSchedule">Also forget an earlier manual off, for a scene that replaced a scheduled session.</param>
-    public void EndForScene(bool resumeSchedule)
+    public void EndForScene(bool resumeSchedule, bool startSchedules = true)
     {
         if (resumeSchedule) suppressedUntil = null;
         Stop(manual: false);
-        CheckSchedules();
+        if (startSchedules) CheckSchedules();
     }
 
     /// <summary>Once every half minute: start Keep Awake in a schedule window, and end it when its window has gone. Turning it on by hand comes first.</summary>
@@ -270,6 +270,23 @@ internal sealed class KeepAwakeService : IDisposable
         try { if (File.Exists(RecordFile)) File.Delete(RecordFile); } catch { /* it is only a convenience */ }
     }
 
+    /// <summary>
+    /// Keep the computer awake while an app of this process name runs. Apps like Teams and Chrome run many processes of one name, and a
+    /// helper may close long before the app does, so the one with a window is watched first.
+    /// </summary>
+    public bool TurnOnWhileOpen(string processName)
+    {
+        static bool HasWindow(Process p) { try { return p.MainWindowHandle != IntPtr.Zero; } catch { return false; } }
+        var on = false;
+        foreach (var p in Process.GetProcessesByName(processName).OrderByDescending(HasWindow))
+        {
+            try { if (!on && !p.HasExited) on = TurnOnWhileRunning(p.Id); }
+            catch { /* a process that went away or cannot be read */ }
+            finally { p.Dispose(); }
+        }
+        return on;
+    }
+
     /// <summary>At launch: put Keep Awake back if Perch was running with it on a few minutes ago. Returns whether it did.</summary>
     private bool RestoreAfterRestart()
     {
@@ -280,13 +297,7 @@ internal sealed class KeepAwakeService : IDisposable
         if (KeepAwakeRestore.Plan(saved, now) is not { } plan) { ClearRecord(); return false; }
         if (plan.Kind == KeepAwakeRestoreKind.App)
         {
-            var restored = false;
-            foreach (var p in Process.GetProcessesByName(plan.App!))
-            {
-                try { if (!p.HasExited && !restored) restored = TurnOnWhileRunning(p.Id); }
-                catch { /* a process that went away or cannot be read */ }
-                finally { p.Dispose(); }
-            }
+            var restored = TurnOnWhileOpen(plan.App!);
             if (!restored) { ClearRecord(); return false; }
         }
         else

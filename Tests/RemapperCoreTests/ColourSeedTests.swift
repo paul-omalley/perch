@@ -18,7 +18,7 @@ struct ColourSeedTests {
         #expect(ColourSeed.default == .perchGreen)
         let d = try #require(SettingsRegistry.standard.find("computer.appearance.colourSeed"))
         #expect(d.defaultValue == .string("perchGreen"))
-        #expect(d.platforms == ["mac"], "the Material look is Mac only")
+        #expect(d.platforms == ["mac", "windows"], "Windows has the Material look since 2.15.0")
         #expect(d.scopeKind == .computer)
     }
 

@@ -135,6 +135,7 @@ struct MenuPanelModelTests {
                                       "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings",
                                       // Desk KVM (2026-12-23) came after the old menu.
                                       "deskKvm", "deskKvm.none", "deskKvm.settings", "deskKvm.brightness.100", "deskKvm.brightness.75", "deskKvm.brightness.50", "deskKvm.brightness.25"]
+        + ["5", "10", "15", "20", "30", "45", "60"].map { "talkTimer.preset." + $0 }
 
     /// Row ids of a dynamic family: one member of each family is in the inventory, the rest are the same item for another device, app or workspace.
     static func family(_ id: String) -> String {

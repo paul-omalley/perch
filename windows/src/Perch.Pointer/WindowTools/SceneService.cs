@@ -113,14 +113,7 @@ internal sealed class SceneService : IDisposable
                 k.TurnOnUntil(end);
                 return;
             case SceneKeepAwakeKind.WhileOpen when session.App is { } app:
-                var watching = false;
-                foreach (var p in System.Diagnostics.Process.GetProcessesByName(app))
-                {
-                    try { if (!watching) watching = k.TurnOnWhileRunning(p.Id); }
-                    catch { /* a process that went away or cannot be read */ }
-                    finally { p.Dispose(); }
-                }
-                if (watching) return;
+                if (k.TurnOnWhileOpen(app)) return;
                 break;
         }
         // A schedule takes over again; otherwise the time has passed or the app has closed, and that session is over.
@@ -134,7 +127,7 @@ internal sealed class SceneService : IDisposable
         if (scene == null) return (false, error ?? "Scene not found.", code);
 
         var transition = engine.Activate(scene, CaptureLive(), by);
-        Apply(transition.Actions);
+        Apply(transition.Actions, restoringKeepAwake: scene.KeepAwake == null);
         RefreshConfig();
         if (!transition.AlreadyActive)
         {
@@ -151,7 +144,7 @@ internal sealed class SceneService : IDisposable
             triggerMachine.SuppressManualExit(active.SceneId, active.ActivatedBy);
 
         var transition = engine.Deactivate(CaptureLive());
-        Apply(transition.Actions);
+        Apply(transition.Actions, restoringKeepAwake: true);
         RefreshConfig();
         if (active != null)
         {
@@ -175,7 +168,8 @@ internal sealed class SceneService : IDisposable
         return Activate(scene.Id, by: "manual");
     }
 
-    private void Apply(IReadOnlyList<SceneAction> actions)
+    /// <summary><paramref name="restoringKeepAwake"/>: an "off" among the actions puts an earlier state back; the scene itself did not ask for it.</summary>
+    private void Apply(IReadOnlyList<SceneAction> actions, bool restoringKeepAwake, bool quitting = false)
     {
         if (actions.Count == 0) return;
 
@@ -187,6 +181,7 @@ internal sealed class SceneService : IDisposable
             {
                 case SceneAction.SetKeepAwake ka:
                     if (ka.On) runtime.KeepAwake.TurnOn(ka.Minutes, useDefault: ka.Minutes == null);
+                    else if (restoringKeepAwake) runtime.KeepAwake.EndForScene(resumeSchedule: false, startSchedules: !quitting);
                     else if (runtime.KeepAwake.IsOn) runtime.KeepAwake.TurnOff();
                     break;
                 case SceneAction.RestoreKeepAwake restore:
@@ -269,7 +264,7 @@ internal sealed class SceneService : IDisposable
             try
             {
                 var transition = engine.Deactivate(CaptureLive());
-                Apply(transition.Actions);
+                Apply(transition.Actions, restoringKeepAwake: true, quitting: true);
             }
             catch (Exception e) { Log.Warn("Could not restore active scene on shutdown: " + e.Message); }
         }

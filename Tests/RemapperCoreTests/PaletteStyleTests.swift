@@ -13,7 +13,7 @@ struct PaletteStyleTests {
         #expect(PaletteStyle.soft.storedValue == "soft")
         let d = try #require(SettingsRegistry.standard.find("computer.appearance.paletteStyle"))
         #expect(d.defaultValue == .string("vivid"))
-        #expect(d.platforms == ["mac"], "the Material look is Mac only")
+        #expect(d.platforms == ["mac", "windows"], "Windows has the Material look since 2.15.0")
         #expect(d.scopeKind == .computer)
     }
 

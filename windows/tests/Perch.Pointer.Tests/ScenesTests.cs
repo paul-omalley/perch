@@ -286,6 +286,19 @@ public class ScenesTests
     }
 
     [Fact]
+    public void ExitLeavesAMicMutedByHandMutedWhenTheDefaultWasChangedBetweenScenes()
+    {
+        var engine = new SceneEngine();
+        SceneLiveState Live(string def, bool muted, bool builtMuted, bool xlrMuted) => new(AudioInputUid: def, AudioInputMuted: muted,
+            Inputs: new[] { new SceneAudioEndpoint("in-built", "Built-in Mic", builtMuted), new SceneAudioEndpoint("in-xlr", "Wave XLR", xlrMuted) });
+        engine.Activate(new PerchScene { Id = "a", Name = "A", AudioInputMute = true }, Live("in-built", false, false, false));
+        // The default is changed by hand, to a mic already muted by hand.
+        engine.Activate(new PerchScene { Id = "b", Name = "B", AudioInputMute = true }, Live("in-xlr", true, true, true));
+        var exit = engine.Deactivate(Live("in-xlr", true, false, true));
+        Assert.DoesNotContain(new SceneAction.SetAudioInputMute("in-xlr", false), exit.Actions);
+    }
+
+    [Fact]
     public void ExitDoesNotUnmuteAMicrophoneTheSceneNeverChanged()
     {
         var engine = new SceneEngine();

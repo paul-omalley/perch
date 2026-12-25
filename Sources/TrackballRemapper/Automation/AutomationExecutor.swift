@@ -184,7 +184,10 @@ final class AutomationExecutor {
         if let problem = deskKvmProblem(verb, inv) { return .failure(problem) }
         let flash = self.flash
         Task { @MainActor in
-            if case .failure(let error) = await self.performDeskKvm(verb, inv) { flash(error.message) }
+            switch await self.performDeskKvm(verb, inv) {
+            case .failure(let error): flash(error.message)
+            case .success(let reply): if verb == "read" { flash(reply.message) }     // reading changes nothing you can see
+            }
         }
         return .success(AutomationReply("Sent to Desk KVM"))
     }

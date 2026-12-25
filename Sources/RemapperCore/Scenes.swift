@@ -468,11 +468,13 @@ public final class SceneEngine {
         }
         if cur.touched.contains(.audioInputMute), let baseIn = b.audioInputUid, !baseIn.isEmpty {
             let muteTarget = cur.touched.contains(.audioInput) ? baseIn : (live.audioInputUid ?? baseIn)
+            // The default mic may have been changed by hand since, so a mic a scene set goes back to its own earlier state.
+            let wanted = cur.mutedBefore[muteTarget] ?? b.audioInputMuted
             if let mic = live.inputs.first(where: { $0.uid == muteTarget }),
-               // Never unmute a mic the scene did not change: it was muted by hand since.
-               b.audioInputMuted || cur.mutedBefore[muteTarget] != nil || !Self.isMuted(mic, live: live) {
-                if live.audioInputMuted != b.audioInputMuted || muteTarget != live.audioInputUid {
-                    actions.append(.setAudioInputMute(uid: muteTarget, muted: b.audioInputMuted))
+               // A mic picked by hand that no scene set is left alone, and so is one muted by hand since.
+               cur.mutedBefore[muteTarget] != nil || (muteTarget == baseIn && (b.audioInputMuted || !Self.isMuted(mic, live: live))) {
+                if live.audioInputMuted != wanted || muteTarget != live.audioInputUid {
+                    actions.append(.setAudioInputMute(uid: muteTarget, muted: wanted))
                 }
             }
         }

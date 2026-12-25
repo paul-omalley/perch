@@ -84,7 +84,7 @@ final class SettingsModuleTests: XCTestCase {
         let (rig, _) = rig()
         for key in ["audio.enabled", "audio.keepMuted", "audio.hiddenDevices", "audio.mutedOutputs", "audio.mutedInputs"] {
             let d = try XCTUnwrap(SettingsRegistry.standard.find(key), key)
-            XCTAssertEqual(d.platforms, ["mac"], key)
+            XCTAssertEqual(d.platforms, ["mac", "windows"], key)
             XCTAssertEqual(d.tier, .safe, key)
         }
         let put = rig.request("PUT", "/v2/settings/audio.mutedOutputs", body: ["value": ["uid-1"]])
