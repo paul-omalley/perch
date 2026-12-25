@@ -40,7 +40,7 @@ The Scenes page includes three starter presets you can add with one click and cu
 - Perch only changes tools whose current state differs from what the scene requests.
 - Audio devices are matched by UID first, then exact name (case-insensitive), then unique substring. If a saved audio device is disconnected, Perch shows a warning and continues applying the rest of the scene.
 - Exiting a scene by hand keeps it off while its trigger apps stay open, however it was turned on.
-- A microphone the scene muted or unmuted goes back to how it was, even when the scene had switched to it.
+- A microphone the scene muted or unmuted goes back to how it was, even when the scene had switched to it, or the default was changed by hand since.
 - Keep Awake goes back to the session that was running (until turned off, until a time, while an app is open, or a schedule).
 - Exiting Perch automatically restores any active scene.
 - No scene starts automatically on launch unless you turn on app auto-triggers for that scene.

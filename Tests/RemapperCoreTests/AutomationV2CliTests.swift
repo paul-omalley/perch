@@ -48,7 +48,9 @@ struct CliTableTests {
         // Hidden: never in help, schema or completion.
         let command = try #require(table.command(at: ["workspace", "run"]))
         #expect(command.shownOptions.isEmpty)
-        #expect(!CliHelp.command(command, table: table).contains("--name") && !CliCompletion.script(shell: "bash", table: table).contains("--id"))
+        // Other commands (scene on, desk-kvm preset) offer --id and --name, so complete this command alone.
+        let alone = CliTable(commands: [command])
+        #expect(!CliHelp.command(command, table: table).contains("--name") && !CliCompletion.script(shell: "bash", table: alone).contains("--id"))
         #expect(table.schemaJSON().jsonText.contains("standsFor") == false)
     }
 

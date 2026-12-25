@@ -12,6 +12,7 @@ final class DeskKvmService: ObservableObject {
     /// A display was attached, removed or rearranged since the list was read; its ids may no longer work.
     private var stale = false
     private var refreshTask: Task<Void, Never>?
+    private var settleTask: Task<Void, Never>?
     @Published private(set) var lastPresetID: String?
     @Published private(set) var lastPresetName: String?
 
@@ -29,7 +30,15 @@ final class DeskKvmService: ObservableObject {
     private func displaysChanged() {
         stale = true
         guard !monitors.isEmpty || refreshTask != nil else { return }     // never read: the first command reads it
-        Task { await refreshMonitors() }
+        // A monitor that has just come back often does not answer DDC yet: read after a moment, and once more later.
+        settleTask?.cancel()
+        settleTask = Task {
+            for seconds in [2, 6] {
+                try? await Task.sleep(for: .seconds(seconds))
+                if Task.isCancelled { return }
+                await refreshMonitors()
+            }
+        }
     }
 
     private func refreshIfNeeded() async {

@@ -174,7 +174,7 @@ internal static class AppInfo
     {
         get
         {
-            var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "2.19.0";
+            var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version?.ToString(3) ?? "2.19.1";
             return v + " (Windows)";
         }
     }

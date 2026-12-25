@@ -97,6 +97,12 @@ final class KeepAwakeService: ObservableObject {
         }
     }
 
+    /// A scene putting Keep Awake back to off. Not turnOff(): that would hold a running schedule window off.
+    func endForScene() {
+        if isOn { stop(); clearRecord() }
+        checkSchedules()
+    }
+
     /// Put back a session a scene replaced. A time that has passed, or an app that has closed, leaves it off.
     func restore(_ session: SceneKeepAwakeSession) {
         switch session {
@@ -110,9 +116,7 @@ final class KeepAwakeService: ObservableObject {
         case .schedule:
             suppressedUntil = nil
         }
-        // Not turnOff(): that counts as the user's own off, which would hold a running schedule window off.
-        if isOn { stop(); clearRecord() }
-        checkSchedules()
+        endForScene()
     }
 
     /// Called as Perch quits.

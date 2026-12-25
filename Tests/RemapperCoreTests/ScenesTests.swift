@@ -157,6 +157,22 @@ struct ScenesTests {
         #expect(!engine.deactivate(live: live).actions.contains(.setAudioInputMute(uid: "in-built", muted: false)))
     }
 
+    @Test func exitLeavesAMicMutedByHandMutedWhenTheDefaultWasChangedBetweenScenes() {
+        let engine = SceneEngine()
+        var live = SceneLiveState(audioInputUid: "in-built",
+                                  inputs: [SceneAudioEndpoint(uid: "in-built", title: "Built-in Mic"), SceneAudioEndpoint(uid: "in-xlr", title: "Wave XLR")])
+        _ = engine.activate(PerchScene(id: "a", name: "A", audioInputMute: true), live: live)
+
+        live.audioInputUid = "in-xlr"     // the default is changed by hand, to a mic already muted by hand
+        live.audioInputMuted = true
+        live.inputs[1].muted = true
+        live.inputs[0].muted = true
+        _ = engine.activate(PerchScene(id: "b", name: "B", audioInputMute: true), live: live)
+        live.inputs[0].muted = false      // switching scenes put the first mic back
+
+        #expect(!engine.deactivate(live: live).actions.contains(.setAudioInputMute(uid: "in-xlr", muted: false)))
+    }
+
     @Test func exitRestoresTheKeepAwakeSessionNotJustOn() {
         let engine = SceneEngine()
         let scene = PerchScene(id: "demo", name: "Demo", keepAwake: true, keepAwakeMinutes: 120)
@@ -223,7 +239,7 @@ struct ScenesTests {
         #expect(search[0].destination == .command("scene.toggle", args: ["id": live.id]))
         #expect(search[1].anchor == "scene:\(live.id)")
 
-        var config = AppConfig()
+        var config = AppConfig(bindings: [])
         config.scenes = list
         let undo = ConfigEdits.deleteScene(live.id, in: &config)
         #expect(undo != nil && config.scenes.count == 2)

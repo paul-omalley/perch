@@ -839,7 +839,7 @@ import Foundation
             for (field, expected) in fields {
                 let key = "\(prefix).\(field)"
                 let desc = try #require(registry.find(key), "\(key) is not in the settings table")
-                #expect(desc.platforms == ["mac"], "\(key)")
+                #expect(desc.platforms == ["mac", "windows"], "\(key)")
                 #expect(desc.tier == .safe, "\(key)")
                 #expect(ConfigSettings.same(desc.defaultValue, expected), "\(key): table default \(desc.defaultValue.jsonText), model default \(expected.jsonText)")
                 if field.hasSuffix("glide") || field.hasSuffix("firmness") || field.hasSuffix("sensitivity") {
@@ -2359,7 +2359,7 @@ import Foundation
     @Test func theSettingIsInTheTableAndRoundTripsThroughTheConfig() throws {
         let desc = try #require(SettingsRegistry.standard.find("sharedWheel.momentumOnTrackpad"))
         #expect(desc.type == .bool)
-        #expect(desc.platforms == ["mac"])
+        #expect(desc.platforms == ["mac", "windows"])
         #expect(desc.tier == .safe)
         #expect(ConfigSettings.same(desc.defaultValue, .bool(false)))
         var config = AppConfig.default

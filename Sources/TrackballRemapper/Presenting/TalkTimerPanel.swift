@@ -44,7 +44,7 @@ final class TalkTimerPanel: NSPanel {
         isFloatingPanel = true
         isMovableByWindowBackground = true
 
-        let hosting = NSHostingView(rootView: TalkTimerPillView(model: viewModel))
+        let hosting = NSHostingView(rootView: TalkTimerPillView(model: viewModel).perchWindowRoot(fillsSurface: false))
         hosting.translatesAutoresizingMaskIntoConstraints = false
         contentView = hosting
 

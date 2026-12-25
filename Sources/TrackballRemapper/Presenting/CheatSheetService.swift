@@ -73,14 +73,14 @@ final class CheatSheetService {
 
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main
         guard let visible = screen?.visibleFrame else { return }
-        let host = NSHostingView(rootView: view)
+        let host = NSHostingView(rootView: view.perchWindowRoot(fillsSurface: false))
         let fit = host.fittingSize
         // Shrink to fit a small screen: the panel is click-through, so there is nothing to scroll with.
         let scale = min(1, (visible.width - 40) / max(fit.width, 1), (visible.height - 40) / max(fit.height, 1))
         let size = CGSize(width: fit.width * scale, height: fit.height * scale)
         let p = NSPanel(contentRect: CGRect(x: visible.midX - size.width / 2, y: visible.midY - size.height / 2, width: size.width, height: size.height),
                         styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        p.contentView = NSHostingView(rootView: view.scaleEffect(scale).frame(width: size.width, height: size.height))
+        p.contentView = NSHostingView(rootView: view.scaleEffect(scale).frame(width: size.width, height: size.height).perchWindowRoot(fillsSurface: false))
         p.isOpaque = false
         p.backgroundColor = .clear
         p.hasShadow = false
@@ -142,7 +142,7 @@ private struct CheatSheetView: View {
 
     private var appBadge: some View {
         Text("This app").font(.caption2.weight(.semibold)).padding(.horizontal, 7).padding(.vertical, 2)
-            .background(Color.accentColor.opacity(0.22), in: Capsule())
+            .background(Color.material(PerchRoles.accent).opacity(0.22), in: Capsule())
     }
 
     /// The bubbles where the ring would put them: clockwise from the top.
