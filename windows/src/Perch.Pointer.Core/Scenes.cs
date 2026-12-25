@@ -531,7 +531,8 @@ public sealed class SceneEngine
             // Never unmute a mic the scene did not change: it was muted by hand since.
             // The default mic may have been changed by hand since, so a mic a scene set goes back to its own earlier state.
             var wanted = muteTarget != null && cur.MutedBefore.TryGetValue(muteTarget, out var earlier) ? earlier : b.AudioInputMuted;
-            if (!string.IsNullOrEmpty(muteTarget) && mic != null && (wanted || cur.MutedBefore.ContainsKey(muteTarget) || !IsMuted(mic, live)))
+            // A mic picked by hand that no scene set is left alone, and so is one muted by hand since.
+            if (!string.IsNullOrEmpty(muteTarget) && mic != null && (cur.MutedBefore.ContainsKey(muteTarget) || (muteTarget == b.AudioInputUid && (b.AudioInputMuted || !IsMuted(mic, live)))))
             {
                 if (live.AudioInputMuted != wanted || !string.Equals(muteTarget, live.AudioInputUid, StringComparison.Ordinal))
                     actions.Add(new SceneAction.SetAudioInputMute(muteTarget, wanted));

@@ -98,9 +98,9 @@ final class KeepAwakeService: ObservableObject {
     }
 
     /// A scene putting Keep Awake back to off. Not turnOff(): that would hold a running schedule window off.
-    func endForScene() {
+    func endForScene(startSchedules: Bool = true) {
         if isOn { stop(); clearRecord() }
-        checkSchedules()
+        if startSchedules { checkSchedules() }
     }
 
     /// Put back a session a scene replaced. A time that has passed, or an app that has closed, leaves it off.

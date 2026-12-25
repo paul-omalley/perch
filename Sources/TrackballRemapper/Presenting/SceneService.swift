@@ -133,13 +133,13 @@ final class SceneService: ObservableObject {
     }
 
     /// `restoringKeepAwake`: an "off" among the actions puts an earlier state back; the scene itself did not ask for it.
-    private func apply(_ actions: [SceneAction], restoringKeepAwake: Bool) {
+    private func apply(_ actions: [SceneAction], restoringKeepAwake: Bool, quitting: Bool = false) {
         guard !actions.isEmpty else { return }
         for action in actions {
             switch action {
             case .setKeepAwake(let on, let minutes):
                 if on { KeepAwakeService.shared.turnOn(minutes: minutes) }
-                else if restoringKeepAwake { KeepAwakeService.shared.endForScene() }
+                else if restoringKeepAwake { KeepAwakeService.shared.endForScene(startSchedules: !quitting) }
                 else if KeepAwakeService.shared.isOn { KeepAwakeService.shared.turnOff() }
             case .restoreKeepAwake(let session):
                 KeepAwakeService.shared.restore(session)
@@ -200,7 +200,7 @@ final class SceneService: ObservableObject {
         triggerTimer = nil
         if engine.active != nil {
             let transition = engine.deactivate(live: captureLive())
-            apply(transition.actions, restoringKeepAwake: true)
+            apply(transition.actions, restoringKeepAwake: true, quitting: true)
             status = engine.status
         }
     }
