@@ -5,6 +5,11 @@ using Perch.Platform;
 using Perch.Pointer.Core;
 using Velopack;
 using Velopack.Sources;
+using Perch.Platform.Ui;
+using Wpf.Ui.Controls;
+using MessageBox = System.Windows.MessageBox;
+using MessageBoxButton = System.Windows.MessageBoxButton;
+using MessageBoxResult = System.Windows.MessageBoxResult;
 
 namespace Perch.Windows;
 
@@ -20,7 +25,7 @@ internal static class Updates
 
     public static async void Check(Action quit)
     {
-        if (busy) return;
+        if (busy) { Say("Perch is already checking for updates."); return; }
         busy = true;
         try { await Run(quit); }
         catch (Exception e)
@@ -53,12 +58,31 @@ internal static class Updates
             return;
         }
         if (!Ask($"Perch {latest.Version} is available; you have {Diagnose.Version}.\n\nDownload it and restart Perch?")) return;
+        ToastCenter.Show($"Downloading Perch {latest.Version}. It restarts when ready.", SymbolRegular.ArrowDownload24);
         await manager.DownloadUpdatesAsync(info);
-        manager.WaitExitThenApplyUpdates(info.TargetFullRelease, silent: false, restart: true);
+        manager.WaitExitThenApplyUpdates(info.TargetFullRelease, silent: false, restart: true, restartArgs: ConfigArguments(Environment.GetCommandLineArgs()));
         quit();       // the normal way out, so hooks and hidden windows are put back before the files change
     }
 
-    private static void Say(string text) => MessageBox.Show(text, "Perch", MessageBoxButton.OK, MessageBoxImage.Information);
-    private static bool Ask(string text) => MessageBox.Show(text, "Perch", MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    /// <summary>The restarted copy keeps a config chosen on the command line. A link is not repeated.</summary>
+    private static string[] ConfigArguments(string[] args)
+    {
+        var at = Array.FindIndex(args, a => a is "--config" or "--config-file");
+        return at >= 0 && at + 1 < args.Length ? new[] { args[at], args[at + 1] } : Array.Empty<string>();
+    }
+
+    private static void Say(string text) => Box(text, MessageBoxButton.OK, MessageBoxImage.Information);
+    private static bool Ask(string text) => Box(text, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+
+    /// <summary>A tray app has no window in front, so the box gets a topmost owner or it can open unseen.</summary>
+    private static MessageBoxResult Box(string text, MessageBoxButton buttons, MessageBoxImage image)
+    {
+        var owner = new Window { Width = 0, Height = 0, WindowStyle = WindowStyle.None, ShowInTaskbar = false, Topmost = true, WindowStartupLocation = WindowStartupLocation.CenterScreen };
+        owner.Show();
+        owner.Activate();
+        try { return MessageBox.Show(owner, text, "Perch", buttons, image); }
+        finally { owner.Close(); }
+    }
+
     private static void Open(string url) => Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
 }

@@ -10,7 +10,7 @@ enum Updates {
     private static var busy = false
 
     static func check() {
-        guard !busy else { return }
+        guard !busy else { say("Perch is already checking for updates.", "It will tell you when it is done."); return }
         busy = true
         Task {
             defer { busy = false }
@@ -37,7 +37,8 @@ enum Updates {
             say("Perch \(latest.version) is available.", "Its download or checksum is missing, so get it from the releases page on GitHub.")
             return
         }
-        guard ask("Perch \(latest.version) is available.", "You have \(current). Download it?") else { return }
+        guard await ask("Perch \(latest.version) is available.", "You have \(current). Download it?") else { return }
+        say("Downloading Perch \(latest.version)…", "You can close this; Perch will tell you when it is ready.")
         let listing = String(decoding: try await fetch(sums), as: UTF8.self)
         let data = try await fetch(image)
         let hash = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
@@ -52,21 +53,19 @@ enum Updates {
         NSWorkspace.shared.open(file)
     }
 
+    /// The dialog on show: it only lives while something holds it.
+    private static var dialog: MaterialAlertSession?
+
     private static func say(_ title: String, _ text: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        NSApp.activate()
-        alert.runModal()
+        dialog?.end(false)
+        dialog = MaterialAlert.present(.notice(title, message: text)) { _ in }
     }
 
-    private static func ask(_ title: String, _ text: String) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = text
-        alert.addButton(withTitle: "Download")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate()
-        return alert.runModal() == .alertFirstButtonReturn
+    /// Waits for the answer without holding up the main thread.
+    private static func ask(_ title: String, _ text: String) async -> Bool {
+        dialog?.end(false)
+        return await withCheckedContinuation { answer in
+            dialog = MaterialAlert.present(.confirmation(title, message: text, confirmTitle: "Download", onConfirm: {})) { answer.resume(returning: $0) }
+        }
     }
 }

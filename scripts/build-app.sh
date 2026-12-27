@@ -58,13 +58,13 @@ for bundle in "$(dirname "$BIN")"/*.bundle; do
   [ -d "$bundle" ] && cp -R "$bundle" "$APP/Contents/Resources/"
 done
 
-# ELECOM artwork for the settings window (personal use only; kept in the private repository).
+# ELECOM artwork for the settings window (personal use only; kept in the repository).
 for img in Resources/VendorArt/*.png; do
   [ -e "$img" ] && cp "$img" "$APP/Contents/Resources/"
 done
 
 # ELECOM's catalogue of the mice its own app supports (names, button counts, pin positions, pictures).
-# Personal use only; kept in the private repository. Make it with scripts/extract-elecom-catalog.py.
+# Personal use only; kept in the repository. Make it with scripts/extract-elecom-catalog.py.
 if [ -f Resources/ElecomCatalog/catalog.json ]; then
   cp Resources/ElecomCatalog/catalog.json "$APP/Contents/Resources/elecom-catalog.json"
   for img in Resources/ElecomCatalog/*.png; do cp "$img" "$APP/Contents/Resources/"; done
@@ -80,7 +80,7 @@ for def in Resources/KeyboardDefs/*.json; do
   [ -e "$def" ] && cp "$def" "$APP/Contents/Resources/via-def-$(basename "$def")"
 done
 
-# Keyboard sound packs for Keystrokes (decoded from an installed Klack by scripts/import-klack-sounds.py; private repository only).
+# Keyboard sound packs for Keystrokes (decoded from an installed Klack by scripts/import-klack-sounds.py; kept in the repository).
 if [ -d Resources/KeyboardSounds ]; then
   rm -rf "$APP/Contents/Resources/KeyboardSounds"
   cp -R Resources/KeyboardSounds "$APP/Contents/Resources/KeyboardSounds"

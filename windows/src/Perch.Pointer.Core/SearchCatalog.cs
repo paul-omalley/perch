@@ -233,6 +233,7 @@ public static class SearchCatalog
             Setting("settings.menubar", "Tray icon picture", "menubar.rectangle", general, sharedPerch, W("menu bar icon", "status item", "bird", "mouse", "trackball", "keyboard", "keep awake mark", "notification area", "near the clock")),
             Setting("settings.config", "Configuration file", "doc.text", general, sharedPerch, W("json", "open in editor", "open folder", "settings file")),
             Setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", general, sharedPerch, W("reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe", "undo")),
+            Setting("settings.updates", "Check for Updates", "arrow.triangle.2.circlepath", general, sharedPerch, W("update", "upgrade", "new version", "latest")),
             Setting("settings.welcome", "Show the welcome window", "house", general, sharedPerch, W("welcome", "first run", "greeting", "where perch lives", "tray", "getting started", "intro")),
             // Typing Test
             Setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", typing, new[] { Shared, "Typing Test" }, W("show keyboard", "next key lit", "missed keys", "touch typing", "key guide")),

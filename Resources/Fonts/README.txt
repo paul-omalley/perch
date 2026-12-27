@@ -13,4 +13,4 @@ They are free to use, embed and redistribute with this notice.
 
 Allo is the exception: it is not under a licence file this repository holds. Allo-Regular, -Medium, -SemiBold and -Bold (.otf) are
 Copyright 2026 Josh Puckett (joshpuckett.me), with portions from Inter (SIL OFL 1.1). No licence file shipped with the font; the owner
-states it is open source and free for personal use. Keep it in this private repository only. See docs/third-party/allo-NOTICE.txt.
+states it is open source and free for personal use. It is kept in this public repository by the owner's choice. See docs/third-party/allo-NOTICE.txt.

@@ -173,6 +173,7 @@ struct PerchSettingsContent: View {
                     MaterialButton(title: "Check for Updates", style: .tonal, size: .small) { Updates.check() }
                 }
             }
+            .searchAnchor("settings.updates")
             MaterialSettingsSection("Configuration file") {
                 SystemActionsBlock {
                     MaterialButton(title: "Open in editor", style: .tonal, size: .small) { actions.openConfigFile() }

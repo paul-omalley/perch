@@ -178,6 +178,7 @@ public enum SearchCatalog {
         setting("settings.login", "Open Perch at login", "power", .page("perchSettings"), [shared, "Perch Settings"], ["startup", "launch at login", "start with the mac"]),
         setting("settings.haptic", "Haptic feedback", "hand.tap", .page("perchSettings"), [shared, "Perch Settings"], ["vibration", "buzz", "trackpad tap", "snap"]),
         setting("settings.config", "Configuration file", "doc.text", .page("perchSettings"), [shared, "Perch Settings"], ["json", "open in editor", "show in finder", "settings file"]),
+        setting("settings.updates", "Check for Updates", "arrow.triangle.2.circlepath", .page("perchSettings"), [shared, "Perch Settings"], ["update", "upgrade", "new version", "latest"]),
         setting("settings.reset", "Reset everything to defaults", "arrow.counterclockwise", .page("perchSettings"), [shared, "Perch Settings"], ["reset everything", "factory reset", "start again", "clear all settings", "default settings", "wipe"]),
         // Typing Test
         setting("typing.keyboard", "Typing Test: show the on-screen keyboard", "keyboard", .page("typingTest"), [shared, "Typing Test"], ["show keyboard", "next key lit", "missed keys", "touch typing", "key guide"]),

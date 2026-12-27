@@ -37,8 +37,14 @@ if [ -n "$VPK" ]; then
     --packDir dist/stage/"Perch for Windows" --mainExe Perch.exe --icon src/Perch.Windows/Assets/Perch.ico \
     --shortcuts StartMenuRoot,Desktop --outputDir dist/installer
   cp dist/installer/*Setup.exe dist/Perch-Windows-"$VERSION"-Setup.exe
-  # What Check for Updates reads: attach both, names unchanged, to the v$VERSION-windows release.
-  cp dist/installer/releases.win.json dist/installer/*-full.nupkg dist/
+  # What Check for Updates reads: attach both, names unchanged, to the v$VERSION-windows release. Releases are public, so
+  # these are only produced for a clean build (no personal config or server address in them).
+  rm -f dist/releases.win.json dist/*-full.nupkg
+  if [ -n "${PERCH_CLEAN:-}" ]; then
+    cp dist/installer/releases.win.json dist/installer/*-full.nupkg dist/
+  else
+    echo "(not a PERCH_CLEAN=1 build: no update files to publish)"
+  fi
   shasum -a 256 dist/Perch-Windows-"$VERSION"-Setup.exe
   ls -la dist/Perch-Windows-"$VERSION"-Setup.exe
 else

@@ -776,7 +776,7 @@ Without an Apple Developer ID the app is ad-hoc signed. It runs normally, but a 
 
 With a Developer ID and a notarytool profile, `CODESIGN_IDENTITY="Developer ID Application: ..." NOTARY_PROFILE=<profile> scripts/package.sh` signs with the hardened runtime, notarises and staples, so it opens with no prompt anywhere. That path is written but untested, since no Developer ID is installed here.
 
-**This repository holds other companies' images.** ELECOM's and Logitech's artwork and ELECOM's model catalogue (`Resources/VendorArt`, `Resources/ElecomCatalog`) and a product photo (`archive/insta360-link`) are committed on purpose, so that a fresh clone is the complete app. They are for the owner's personal use only. The code is in the private GitHub repository `paul-omalley/perch`: never make it public, and do not share a clone or a built package. Built packages (`dist/`) are not committed; the latest DMG is in Google Drive (`Apps/Perch`).
+**This repository holds other companies' images.** ELECOM's and Logitech's artwork and ELECOM's model catalogue (`Resources/VendorArt`, `Resources/ElecomCatalog`) and a product photo (`archive/insta360-link`) are committed on purpose, so that a fresh clone is the complete app. They are included for the owner's personal use and belong to their makers. The code is in the public GitHub repository `paul-omalley/perch`. Built packages (`dist/`) are not committed; the latest DMG is in Google Drive (`Apps/Perch`).
 
 The icon source is `Resources/AppIcon.icon` (Icon Composer format: a bird layer over a mouse layer on a teal gradient). The earlier trackball icon is kept in `archive/AppIcon-trackball.icon`.
 
