@@ -135,6 +135,8 @@ struct MenuPanelModelTests {
                                       "talkTimer", "talkTimer.status", "talkTimer.pause", "talkTimer.resume", "talkTimer.add1", "talkTimer.add5", "talkTimer.sub1", "talkTimer.stop", "talkTimer.start", "talkTimer.settings",
                                       // Live draw (2.20.0) came after the old menu.
                                       "zoom.live", "zoom.through",
+                                      // Cover boxes and the curtain (2.22.0).
+                                      "zoom.cover", "zoom.coverEdit", "zoom.curtain",
                                       // Desk KVM (2026-12-23) came after the old menu.
                                       "deskKvm", "deskKvm.none", "deskKvm.settings", "deskKvm.brightness.100", "deskKvm.brightness.75", "deskKvm.brightness.50", "deskKvm.brightness.25"]
         + ["5", "10", "15", "20", "30", "45", "60"].map { "talkTimer.preset." + $0 }

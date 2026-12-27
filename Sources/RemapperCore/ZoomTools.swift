@@ -23,6 +23,14 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
     public var liveLaser = false
     public var laserSeconds = 2.5
 
+    /// Screen share covers: show or hide the boxes, and put up or take down the curtain.
+    public var coverKeyCode: Int?
+    public var coverModifiers: [String] = []
+    public var curtainKeyCode: Int?
+    public var curtainModifiers: [String] = []
+    /// What the curtain says.
+    public var curtainText = "Back in a moment"
+
     /// The level a still zoom opens at (1.25 to 8).
     public var zoomStartLevel: Double
     /// Glide between levels instead of jumping.
@@ -79,6 +87,9 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
         liveKeyCode = optionalInt(.liveKeyCode); liveModifiers = get(.liveModifiers, d.liveModifiers)
         liveThroughKeyCode = optionalInt(.liveThroughKeyCode); liveThroughModifiers = get(.liveThroughModifiers, d.liveThroughModifiers)
         liveLaser = get(.liveLaser, d.liveLaser); laserSeconds = get(.laserSeconds, d.laserSeconds)
+        coverKeyCode = optionalInt(.coverKeyCode); coverModifiers = get(.coverModifiers, d.coverModifiers)
+        curtainKeyCode = optionalInt(.curtainKeyCode); curtainModifiers = get(.curtainModifiers, d.curtainModifiers)
+        curtainText = get(.curtainText, d.curtainText)
         zoomStartLevel = get(.zoomStartLevel, d.zoomStartLevel); zoomAnimates = get(.zoomAnimates, d.zoomAnimates)
         penColor = get(.penColor, d.penColor); penWidth = get(.penWidth, d.penWidth)
         highlighterOpacity = get(.highlighterOpacity, d.highlighterOpacity); textSize = get(.textSize, d.textSize)
@@ -100,6 +111,9 @@ public struct ZoomToolsSettings: Codable, Equatable, Sendable {
         s.liveModifiers = WindowToolsSettings.cleanModifiers(liveModifiers)
         s.liveThroughModifiers = WindowToolsSettings.cleanModifiers(liveThroughModifiers)
         s.laserSeconds = number(laserSeconds, LiveInk.laserRange.lowerBound, LiveInk.laserRange.upperBound, 2.5)
+        s.coverModifiers = WindowToolsSettings.cleanModifiers(coverModifiers)
+        s.curtainModifiers = WindowToolsSettings.cleanModifiers(curtainModifiers)
+        s.curtainText = String(curtainText.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
         s.zoomStartLevel = number(zoomStartLevel, ZoomMath.minStartLevel, ZoomMath.maxLevel, 2)
         s.penColor = colour(penColor, Self.defaultPenColor)
         s.penWidth = number(penWidth, DrawingBoard.widthRange.lowerBound, DrawingBoard.widthRange.upperBound, 4)

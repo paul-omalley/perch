@@ -53,6 +53,15 @@ final class AutomationExecutor {
             PointerToolsService.shared.showJump(); return .success(AutomationReply("Mouse Jump shown"))
         case "zoom" where verb == "show": return zoomMode(.zoom)
         case "draw" where verb == "show": return zoomMode(.draw)
+        case "cover" where verb == "toggle":
+            if let problem = ZoomToolsService.shared.cover.toggleCovers() { return .failure(AutomationError(problem, kind: .unsupported)) }
+            return .success(AutomationReply(ZoomToolsService.shared.cover.coversOn ? "Cover boxes on" : "Cover boxes off"))
+        case "cover" where verb == "edit":
+            if let problem = ZoomToolsService.shared.cover.toggleEdit() { return .failure(AutomationError(problem, kind: .busy)) }
+            return .success(AutomationReply("Cover boxes editor"))
+        case "cover" where verb == "curtain":
+            if let problem = ZoomToolsService.shared.cover.toggleCurtain() { return .failure(AutomationError(problem, kind: .unsupported)) }
+            return .success(AutomationReply(ZoomToolsService.shared.cover.curtainOn ? "Curtain up" : "Curtain down"))
         case "draw" where verb == "live":
             if let problem = ZoomToolsService.shared.toggleLive() { return .failure(AutomationError(problem, kind: .busy)) }
             return .success(AutomationReply(ZoomToolsService.shared.liveMode == .off ? "Live draw ended" : "Live draw"))

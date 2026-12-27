@@ -41,7 +41,10 @@ internal sealed class ZoomToolsService : IDisposable
     }
 
     private readonly Slot zoomSlot = new("Zoom"), drawSlot = new("Draw"), breakSlot = new("Break timer"),
-        liveSlot = new("Live draw"), throughSlot = new("Live draw click-through");
+        liveSlot = new("Live draw"), throughSlot = new("Live draw click-through"),
+        coverSlot = new("Cover boxes"), curtainSlot = new("Privacy curtain");
+    /// <summary>Cover boxes and the curtain. They stay up while Perch is paused: taking them away could show what they hide.</summary>
+    public CoverService Cover { get; } = new();
     private LiveDrawWindow? live;
     private ZoomToolsSettings settings = new();
     private ZoomOverlayWindow? overlay;
@@ -70,6 +73,8 @@ internal sealed class ZoomToolsService : IDisposable
     public string? BreakShortcutProblem => breakSlot.Problem;
     public string? LiveShortcutProblem => liveSlot.Problem;
     public string? ThroughShortcutProblem => throughSlot.Problem;
+    public string? CoverShortcutProblem => coverSlot.Problem;
+    public string? CurtainShortcutProblem => curtainSlot.Problem;
     public LiveDrawMode LiveMode => live?.Mode ?? LiveDrawMode.Off;
 
     public ZoomToolsService()
@@ -79,6 +84,10 @@ internal sealed class ZoomToolsService : IDisposable
         breakSlot.Key.Pressed += () => Report(StartBreak(null, toggle: true));
         liveSlot.Key.Pressed += () => Report(ToggleLive());
         throughSlot.Key.Pressed += () => Report(ToggleLiveThrough());
+        coverSlot.Key.Pressed += () => Report(Cover.ToggleCovers());
+        curtainSlot.Key.Pressed += () => Report(Cover.ToggleCurtain());
+        Cover.Changed += () => Changed?.Invoke();
+        Cover.Say = text => Say?.Invoke(text);
     }
 
     private void Report((bool Ok, string Message) result) { if (!result.Ok) Say?.Invoke(result.Message); }
@@ -93,6 +102,9 @@ internal sealed class ZoomToolsService : IDisposable
         liveSlot.Configure(settings.LiveHotKey);
         throughSlot.Configure(settings.LiveThroughHotKey);
         live?.Apply(settings);
+        coverSlot.Configure(settings.CoverHotKey);
+        curtainSlot.Configure(settings.CurtainHotKey);
+        Cover.CurtainText = settings.CurtainText;
     }
 
     // ---- the modes
@@ -229,6 +241,7 @@ internal sealed class ZoomToolsService : IDisposable
         if (disposed) return;
         CloseAll();
         disposed = true;
-        zoomSlot.Dispose(); drawSlot.Dispose(); breakSlot.Dispose(); liveSlot.Dispose(); throughSlot.Dispose();
+        zoomSlot.Dispose(); drawSlot.Dispose(); breakSlot.Dispose(); liveSlot.Dispose(); throughSlot.Dispose(); coverSlot.Dispose(); curtainSlot.Dispose();
+        Cover.Dispose();
     }
 }

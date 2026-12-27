@@ -92,8 +92,20 @@ internal sealed class ZoomDrawPage : PresentingPageBase
             Shortcut("Break timer", "A full-screen countdown. Press it again to end the break.", s.BreakKeyCode, s.BreakModifiers, (x, c, m) => { x.BreakKeyCode = c; x.BreakModifiers = m; }),
             Shortcut("Live draw", "Draw over the running apps. Press it again to end.", s.LiveKeyCode, s.LiveModifiers, (x, c, m) => { x.LiveKeyCode = c; x.LiveModifiers = m; }).Anchor("draw.live"),
             Shortcut("Live draw: click through", "Switch between drawing and using the apps underneath. The ink stays.", s.LiveThroughKeyCode, s.LiveThroughModifiers, (x, c, m) => { x.LiveThroughKeyCode = c; x.LiveThroughModifiers = m; }),
+            Shortcut("Cover boxes", "Show or hide the boxes on your displays.", s.CoverKeyCode, s.CoverModifiers, (x, c, m) => { x.CoverKeyCode = c; x.CoverModifiers = m; }),
+            Shortcut("Privacy curtain", "Cover the whole display the pointer is on.", s.CurtainKeyCode, s.CurtainModifiers, (x, c, m) => { x.CurtainKeyCode = c; x.CurtainModifiers = m; }),
             problemHost);
         RefreshProblem();
+
+        var coverButtons = new StackPanel { Orientation = Orientation.Horizontal };
+        coverButtons.Children.Add(Ui.ButtonFor("Edit cover boxes", () => Run(PointerFeature.ToggleCoverEdit()), SymbolRegular.EyeOff24));
+        coverButtons.Children.Add(Ui.ButtonFor("Show or hide", () => Run(PointerFeature.ToggleCovers()), SymbolRegular.EyeOff24));
+        coverButtons.Children.Add(Ui.ButtonFor("Curtain", () => Run(PointerFeature.ToggleCurtain()), SymbolRegular.EyeOff24));
+        var curtainText = new System.Windows.Controls.TextBox { Text = s.CurtainText, Width = 280, MaxLength = 200 };
+        curtainText.LostFocus += (_, _) => { if (curtainText.Text != local.CurtainText) { Z(x => x.CurtainText = curtainText.Text); CommitNow(); } };
+        yield return Ui.Section("Screen share covers", "Solid boxes and a full-screen curtain. Viewers of a whole-display share see them, and so do you. A share of one window or tab does not include them.",
+            Ui.Row("Cover boxes", "Drawn on the display the pointer is on and kept on this computer.", coverButtons).Anchor("cover.boxes"),
+            Ui.Row("Curtain text", "Esc, a double click or the shortcut takes the curtain down.", curtainText));
 
         yield return Ui.Section("Zoom", null,
             PageRows.Slider("Start at", "How far the zoom goes in to begin with. The wheel or Up and Down change it by a quarter at a time, from 1x to 8x.", 1.25, 8, Math.Clamp(s.ZoomStartLevel, 1.25, 8),
@@ -151,7 +163,7 @@ internal sealed class ZoomDrawPage : PresentingPageBase
         if (problemHost == null) return;
         problemHost.Children.Clear();
         var service = Service;
-        foreach (var (what, problem) in new[] { ("Zoom", service?.ZoomShortcutProblem), ("Draw", service?.DrawShortcutProblem), ("Break timer", service?.BreakShortcutProblem), ("Live draw", service?.LiveShortcutProblem), ("Click through", service?.ThroughShortcutProblem) })
+        foreach (var (what, problem) in new[] { ("Zoom", service?.ZoomShortcutProblem), ("Draw", service?.DrawShortcutProblem), ("Break timer", service?.BreakShortcutProblem), ("Live draw", service?.LiveShortcutProblem), ("Click through", service?.ThroughShortcutProblem), ("Cover boxes", service?.CoverShortcutProblem), ("Privacy curtain", service?.CurtainShortcutProblem) })
             if (problem != null) problemHost.Children.Add(Ui.Notice(what + ": " + problem, StatusTone.Warning));
     }
 

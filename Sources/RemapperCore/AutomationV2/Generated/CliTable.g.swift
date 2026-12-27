@@ -1784,6 +1784,75 @@ public enum CliTableData {
  },
  {
   "area": "core",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "cover",
+   "toggle"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "cover.toggle"
+   }
+  },
+  "summary": "Show or hide the screen share cover boxes",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "cover",
+   "edit"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "cover.edit"
+   }
+  },
+  "summary": "Draw and move the cover boxes (or finish)",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
+  "output": {
+   "kind": "message"
+  },
+  "path": [
+   "cover",
+   "curtain"
+  ],
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "request": {
+   "method": "POST",
+   "route": "/v2/command",
+   "rpc": {
+    "command": "cover.curtain"
+   }
+  },
+  "summary": "Put up or take down the privacy curtain",
+  "tier": "guarded"
+ },
+ {
+  "area": "core",
   "path": [
    "break"
   ],

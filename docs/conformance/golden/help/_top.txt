@@ -57,6 +57,7 @@ Commands:
   history           Snapshots of a device's settings
   health            Battery and key use
   home              The Home page's quick actions
+  cover             toggle, edit, curtain
 
 Global options:
       --json                Machine output: JSON instead of text

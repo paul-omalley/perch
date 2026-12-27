@@ -279,6 +279,7 @@ private struct SceneSectionView: View {
                 MaterialPickItem(title: "Auto Hide Cursor", options: Self.triChoices, selection: triBinding(\.autoHideCursor))
                 MaterialPickItem(title: "Find my pointer", options: Self.triChoices, selection: triBinding(\.spotlight))
                 MaterialPickItem(title: "Teleprompter", options: Self.triChoices, selection: triBinding(\.teleprompter))
+                MaterialPickItem(title: "Cover boxes", options: Self.triChoices, selection: triBinding(\.coverBoxes))
 
                 MaterialPickItem(
                     title: "Audio output",

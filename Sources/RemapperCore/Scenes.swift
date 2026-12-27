@@ -26,6 +26,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
     public var autoHideCursor: Bool?
     public var spotlight: Bool?
     public var teleprompter: Bool?
+    public var coverBoxes: Bool?
 
     public var audioOutput: String?
     public var audioInput: String?
@@ -41,7 +42,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
 
     private static let knownKeys: Set<String> = [
         "id", "name", "icon", "keepAwake", "keepAwakeMinutes", "hideDesktop", "focusDim", "mirror",
-        "cursorRing", "keystrokes", "cursorWrap", "autoHideCursor", "spotlight", "teleprompter",
+        "cursorRing", "keystrokes", "cursorWrap", "autoHideCursor", "spotlight", "teleprompter", "coverBoxes",
         "audioOutput", "audioInput", "audioInputMute", "workspaceId", "triggerApps", "autoActivate",
     ]
 
@@ -63,6 +64,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
         autoHideCursor: Bool? = nil,
         spotlight: Bool? = nil,
         teleprompter: Bool? = nil,
+        coverBoxes: Bool? = nil,
         audioOutput: String? = nil,
         audioInput: String? = nil,
         audioInputMute: Bool? = nil,
@@ -85,6 +87,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
         self.autoHideCursor = autoHideCursor
         self.spotlight = spotlight
         self.teleprompter = teleprompter
+        self.coverBoxes = coverBoxes
         self.audioOutput = audioOutput
         self.audioInput = audioInput
         self.audioInputMute = audioInputMute
@@ -126,6 +129,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
         autoHideCursor = optBool("autoHideCursor")
         spotlight = optBool("spotlight")
         teleprompter = optBool("teleprompter")
+        coverBoxes = optBool("coverBoxes")
 
         audioOutput = optString("audioOutput")
         audioInput = optString("audioInput")
@@ -169,6 +173,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
         if let autoHideCursor { try c.encode(autoHideCursor, forKey: AnyKey("autoHideCursor")) }
         if let spotlight { try c.encode(spotlight, forKey: AnyKey("spotlight")) }
         if let teleprompter { try c.encode(teleprompter, forKey: AnyKey("teleprompter")) }
+        if let coverBoxes { try c.encode(coverBoxes, forKey: AnyKey("coverBoxes")) }
         if let audioOutput { try c.encode(audioOutput, forKey: AnyKey("audioOutput")) }
         if let audioInput { try c.encode(audioInput, forKey: AnyKey("audioInput")) }
         if let audioInputMute { try c.encode(audioInputMute, forKey: AnyKey("audioInputMute")) }
@@ -199,6 +204,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
         tool(autoHideCursor, "Auto Hide Cursor")
         tool(spotlight, "Find my pointer")
         tool(teleprompter, "Teleprompter")
+        tool(coverBoxes, "Cover boxes")
         if let out = audioOutput, !out.isEmpty { parts.append("Output: \(out)") }
         if let inp = audioInput, !inp.isEmpty { parts.append("Input: \(inp)") }
         if audioInputMute == true { parts.append("Mute mic") }
@@ -210,7 +216,7 @@ public struct PerchScene: Codable, Equatable, Sendable, Identifiable {
 }
 
 public enum SceneField: String, Codable, Equatable, Sendable, CaseIterable {
-    case keepAwake, hideDesktop, focusDim, mirror, cursorRing, keystrokes, cursorWrap, autoHideCursor, spotlight, teleprompter
+    case keepAwake, hideDesktop, focusDim, mirror, cursorRing, keystrokes, cursorWrap, autoHideCursor, spotlight, teleprompter, coverBoxes
     case audioOutput, audioInput, audioInputMute
 }
 
@@ -241,6 +247,7 @@ public struct SceneLiveState: Equatable, Sendable {
     public var autoHideCursor: Bool
     public var spotlight: Bool
     public var teleprompter: Bool
+    public var coverBoxes: Bool
     public var audioOutputUid: String?
     public var audioInputUid: String?
     public var audioInputMuted: Bool
@@ -264,7 +271,8 @@ public struct SceneLiveState: Equatable, Sendable {
         audioInputMuted: Bool = false,
         outputs: [SceneAudioEndpoint] = [],
         inputs: [SceneAudioEndpoint] = [],
-        keepAwakeSession: SceneKeepAwakeSession? = nil
+        keepAwakeSession: SceneKeepAwakeSession? = nil,
+        coverBoxes: Bool = false
     ) {
         self.keepAwake = keepAwake; self.hideDesktop = hideDesktop; self.focusDim = focusDim; self.mirror = mirror
         self.cursorRing = cursorRing; self.keystrokes = keystrokes; self.cursorWrap = cursorWrap; self.autoHideCursor = autoHideCursor
@@ -272,6 +280,7 @@ public struct SceneLiveState: Equatable, Sendable {
         self.audioOutputUid = audioOutputUid; self.audioInputUid = audioInputUid; self.audioInputMuted = audioInputMuted
         self.outputs = outputs; self.inputs = inputs
         self.keepAwakeSession = keepAwakeSession
+        self.coverBoxes = coverBoxes
     }
 }
 
@@ -287,6 +296,7 @@ public enum SceneAction: Equatable, Sendable {
     case setAutoHideCursor(Bool)
     case setSpotlight(Bool)
     case setTeleprompter(Bool)
+    case setCoverBoxes(Bool)
     case setAudioOutput(uid: String)
     case setAudioInput(uid: String)
     case setAudioInputMute(uid: String, muted: Bool)
@@ -382,6 +392,7 @@ public final class SceneEngine {
         boolField(.autoHideCursor, scene.autoHideCursor, live.autoHideCursor, baseline.autoHideCursor, { .setAutoHideCursor($0) })
         boolField(.spotlight, scene.spotlight, live.spotlight, baseline.spotlight, { .setSpotlight($0) })
         boolField(.teleprompter, scene.teleprompter, live.teleprompter, baseline.teleprompter, { .setTeleprompter($0) })
+        boolField(.coverBoxes, scene.coverBoxes, live.coverBoxes, baseline.coverBoxes, { .setCoverBoxes($0) })
 
         if let outQuery = scene.audioOutput, !outQuery.trimmingCharacters(in: .whitespaces).isEmpty {
             if let resolved = Self.resolveAudio(outQuery, in: live.outputs) {
@@ -459,6 +470,7 @@ public final class SceneEngine {
         restoreBool(.autoHideCursor, live.autoHideCursor, b.autoHideCursor, { .setAutoHideCursor($0) })
         restoreBool(.spotlight, live.spotlight, b.spotlight, { .setSpotlight($0) })
         restoreBool(.teleprompter, live.teleprompter, b.teleprompter, { .setTeleprompter($0) })
+        restoreBool(.coverBoxes, live.coverBoxes, b.coverBoxes, { .setCoverBoxes($0) })
 
         if cur.touched.contains(.audioOutput), let baseOut = b.audioOutputUid, live.audioOutputUid != baseOut {
             if live.outputs.contains(where: { $0.uid == baseOut }) { actions.append(.setAudioOutput(uid: baseOut)) }

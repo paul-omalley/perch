@@ -1778,6 +1778,75 @@
   },
   {
     "path": [
+      "cover",
+      "toggle"
+    ],
+    "summary": "Show or hide the screen share cover boxes",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cover.toggle"
+      }
+    },
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cover",
+      "edit"
+    ],
+    "summary": "Draw and move the cover boxes (or finish)",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cover.edit"
+      }
+    },
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
+      "cover",
+      "curtain"
+    ],
+    "summary": "Put up or take down the privacy curtain",
+    "tier": "guarded",
+    "platforms": [
+      "mac",
+      "windows"
+    ],
+    "area": "core",
+    "request": {
+      "method": "POST",
+      "route": "/v2/command",
+      "rpc": {
+        "command": "cover.curtain"
+      }
+    },
+    "output": {
+      "kind": "message"
+    }
+  },
+  {
+    "path": [
       "break"
     ],
     "summary": "Break timer: a full-screen countdown",

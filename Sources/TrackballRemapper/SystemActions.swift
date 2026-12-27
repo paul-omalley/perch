@@ -15,7 +15,7 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "cheatSheet", "cheatSheetToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "liveDraw", "liveDrawThrough", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "cheatSheet", "cheatSheetToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "liveDraw", "liveDrawThrough", "coverBoxes", "coverEdit", "privacyCurtain", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
@@ -40,6 +40,9 @@ enum SystemActions {
         case "zoomDraw": DispatchQueue.main.async { ZoomToolsService.shared.toggleDraw() }
         case "liveDraw": DispatchQueue.main.async { ZoomToolsService.shared.toggleLive() }
         case "liveDrawThrough": DispatchQueue.main.async { ZoomToolsService.shared.toggleLiveThrough() }
+        case "coverBoxes": DispatchQueue.main.async { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCovers()) }
+        case "coverEdit": DispatchQueue.main.async { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleEdit()) }
+        case "privacyCurtain": DispatchQueue.main.async { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCurtain()) }
         case "breakTimer": DispatchQueue.main.async { ZoomToolsService.shared.toggleBreak() }
         // The teleprompter: TeleprompterService is not main-actor isolated, so every entry point hops to the main thread first.
         case "teleprompterToggle": DispatchQueue.main.async { TeleprompterService.shared.toggle() }

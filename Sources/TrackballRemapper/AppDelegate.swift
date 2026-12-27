@@ -1180,6 +1180,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         s.pinOn = pinned.isOn; s.pinDetail = pinned.detail; s.pinCount = pinned.count
         let z = ZoomToolsService.shared, zs = z.settings
         s.liveDraw = z.liveMode
+        s.coversOn = z.cover.coversOn
+        s.curtainOn = z.cover.curtainOn
+        s.coverShortcut = zs.coverKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.coverModifiers) }
+        s.curtainShortcut = zs.curtainKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.curtainModifiers) }
         s.liveShortcut = zs.liveKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.liveModifiers) }
         s.liveThroughShortcut = zs.liveThroughKeyCode.map { KeyNames.description(keyCode: $0, modifiers: zs.liveThroughModifiers) }
         s.zoomShowing = z.isZoomShowing; s.drawShowing = z.isDrawShowing; s.breakRunning = z.isBreakRunning; s.breakMinutes = zs.breakMinutes
@@ -1257,6 +1261,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The panel has closed; these start a moment later, once the pointer's display is the one you were using.
         case .toggleZoom: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleZoom() }
         case .toggleDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleDraw() }
+        case .toggleCovers: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCovers()) }
+        case .editCovers: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleEdit()) }
+        case .toggleCurtain: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCurtain()) }
         case .toggleLiveDraw: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleLive() }
         case .toggleLiveThrough: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleLiveThrough() }
         case .toggleBreak: DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { ZoomToolsService.shared.toggleBreak() }

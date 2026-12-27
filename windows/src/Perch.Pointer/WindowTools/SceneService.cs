@@ -38,6 +38,9 @@ internal sealed class SceneService : IDisposable
     }
 
     public SceneStatus Status => engine.Status;
+    /// <summary>Why the last scene change could not cover the screen, shown with its message.</summary>
+    private string? coverProblem;
+    private string WithCoverProblem(string message) => coverProblem == null ? message : message + ". " + coverProblem;
 
     public void RefreshConfig()
     {
@@ -87,7 +90,8 @@ internal sealed class SceneService : IDisposable
             AudioInputMuted: defInMuted,
             Outputs: outputs,
             Inputs: inputs,
-            KeepAwakeSession: CaptureKeepAwake());
+            KeepAwakeSession: CaptureKeepAwake(),
+            CoverBoxes: runtime.ZoomTools.Cover.CoversOn);
     }
 
     private SceneKeepAwakeSession? CaptureKeepAwake()
@@ -127,14 +131,15 @@ internal sealed class SceneService : IDisposable
         if (scene == null) return (false, error ?? "Scene not found.", code);
 
         var transition = engine.Activate(scene, CaptureLive(), by);
+        coverProblem = null;
         Apply(transition.Actions, restoringKeepAwake: scene.KeepAwake == null);
         RefreshConfig();
         if (!transition.AlreadyActive)
         {
-            FlashHud.Show(transition.Message, 2.4);
+            FlashHud.Show(WithCoverProblem(transition.Message), coverProblem == null ? 2.4 : 5);
             Changed?.Invoke();
         }
-        return (true, transition.Message, null);
+        return (true, WithCoverProblem(transition.Message), null);
     }
 
     public (bool Ok, string Message) Deactivate(bool manual = true)
@@ -144,14 +149,15 @@ internal sealed class SceneService : IDisposable
             triggerMachine.SuppressManualExit(active.SceneId, active.ActivatedBy);
 
         var transition = engine.Deactivate(CaptureLive());
+        coverProblem = null;
         Apply(transition.Actions, restoringKeepAwake: true);
         RefreshConfig();
         if (active != null)
         {
-            FlashHud.Show(transition.Message, 2.4);
+            FlashHud.Show(WithCoverProblem(transition.Message), coverProblem == null ? 2.4 : 5);
             Changed?.Invoke();
         }
-        return (true, transition.Message);
+        return (true, WithCoverProblem(transition.Message));
     }
 
     public (bool Ok, string Message, string? Code) Toggle(string idOrName)
@@ -214,6 +220,10 @@ internal sealed class SceneService : IDisposable
                 case SceneAction.SetTeleprompter tp:
                     if (tp.On) runtime.Teleprompter.Show();
                     else runtime.Teleprompter.Hide();
+                    break;
+                case SceneAction.SetCoverBoxes cb:
+                    // A scene that could not cover what it promised must say so.
+                    if (runtime.ZoomTools.Cover.CoversOn != cb.On && runtime.ZoomTools.Cover.SetCovers(cb.On) is { Ok: false } problem) coverProblem = problem.Message;
                     break;
                 case SceneAction.SetAudioOutput ao:
                     runtime.Audio.ChooseDefault(ao.Uid, AudioScope.Output);

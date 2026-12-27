@@ -54,6 +54,10 @@ public struct MenuPanelState: Equatable, Sendable {
     public var zoomShowing = false
     public var drawShowing = false
     public var liveDraw = LiveDrawMode.off
+    public var coversOn = false
+    public var curtainOn = false
+    public var coverShortcut: String?
+    public var curtainShortcut: String?
     public var liveShortcut: String?
     public var liveThroughShortcut: String?
     public var breakRunning = false
@@ -115,7 +119,7 @@ public struct MenuPanelState: Equatable, Sendable {
 public enum MenuPanelAction: Equatable, Sendable {
     case setUpNewMouse, quitMouseAssistant
     case toggleEnabled, stopAllMacros, toggleScene(String), exitScene, openScenes, runWorkspace(String), openWorkspaces, togglePin, unpinAll
-    case toggleZoom, toggleDraw, toggleLiveDraw, toggleLiveThrough, toggleBreak, startBreak(minutes: Int)
+    case toggleZoom, toggleDraw, toggleCovers, editCovers, toggleCurtain, toggleLiveDraw, toggleLiveThrough, toggleBreak, startBreak(minutes: Int)
     case toggleTeleprompter, toggleTeleprompterPlay
     case startTalkTimer(Int?), stopTalkTimer, pauseTalkTimer, resumeTalkTimer, adjustTalkTimer(Int), openTalkTimer
     case runDeskKvmPreset(String), deskKvmBrightness(Int), openDeskKvm
@@ -144,7 +148,7 @@ public enum MenuPanelAction: Equatable, Sendable {
     /// pointer is the one in use.
     public var startsAfterClosing: Bool {
         switch self {
-        case .toggleZoom, .toggleDraw, .toggleLiveDraw, .toggleLiveThrough, .toggleBreak, .startBreak: return true
+        case .toggleZoom, .toggleDraw, .toggleCovers, .editCovers, .toggleCurtain, .toggleLiveDraw, .toggleLiveThrough, .toggleBreak, .startBreak: return true
         default: return false
         }
     }
@@ -389,6 +393,9 @@ extension MenuPanelModel {
             MenuPanelRow(id: "zoom.live", title: "Live draw", systemImage: "pencil.and.outline", kind: .toggle(s.liveDraw != .off), shortcutHint: s.liveShortcut, action: .toggleLiveDraw),
             MenuPanelRow(id: "zoom.through", title: s.liveDraw == .clickThrough ? "Live draw: draw again" : "Live draw: click through", systemImage: "cursorarrow.rays",
                          kind: .action, shortcutHint: s.liveThroughShortcut, action: .toggleLiveThrough),
+            MenuPanelRow(id: "zoom.cover", title: "Cover boxes", systemImage: "eye.slash", kind: .toggle(s.coversOn), shortcutHint: s.coverShortcut, action: .toggleCovers),
+            MenuPanelRow(id: "zoom.coverEdit", title: "Edit cover boxes", systemImage: "rectangle.dashed", kind: .action, shortcutHint: nil, action: .editCovers),
+            MenuPanelRow(id: "zoom.curtain", title: "Privacy curtain", systemImage: "rectangle.fill", kind: .toggle(s.curtainOn), shortcutHint: s.curtainShortcut, action: .toggleCurtain),
             MenuPanelRow(id: "zoom.break", title: s.breakRunning ? "End the break timer" : "Start a break (\(s.breakMinutes) minutes)", systemImage: "timer",
                          kind: .toggle(s.breakRunning), shortcutHint: s.breakShortcut, action: .toggleBreak),
         ]
