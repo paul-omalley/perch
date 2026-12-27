@@ -27,8 +27,13 @@ public enum SlideFollow {
         return Int(digits)
     }
 
-    /// The slide the given position is in: the last slide heading at or before it, else 1.
+    /// The slide the given position is in. At the very top the show is on slide 1, even when the first notes are for a later one.
     public static func at(_ sections: [ScriptNavigation.Section], position: Double) -> Int {
+        position <= 0.5 ? 1 : chosen(sections, position: position)
+    }
+
+    /// The slide of the heading at or before a position the user picked: a section jump or the section menu.
+    public static func chosen(_ sections: [ScriptNavigation.Section], position: Double) -> Int {
         var slide = 1
         for s in sections where Double(s.word) <= position + 0.5 {
             if let n = number(s.title) { slide = n }
@@ -36,11 +41,8 @@ public enum SlideFollow {
         return slide
     }
 
-    /// One click on or back, from the first slide to the last one the script has notes for.
-    public static func step(_ sections: [ScriptNavigation.Section], slide: Int, delta: Int) -> Int {
-        let last = max(sections.compactMap { number($0.title) }.max() ?? 1, 1)
-        return min(max(slide + delta, 1), last)
-    }
+    /// One click on or back. Not capped at the last slide with notes: the deck may carry on past it.
+    public static func step(slide: Int, delta: Int) -> Int { max(1, slide + delta) }
 
     /// Where the slide's notes start, or nil when it has none.
     public static func word(_ sections: [ScriptNavigation.Section], slide: Int) -> Int? {

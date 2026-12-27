@@ -30,8 +30,12 @@ public static class SlideFollow
 
     public static int? Number(string heading) => Title.Match(heading) is { Success: true } m ? int.Parse(m.Groups[1].Value) : null;
 
-    /// <summary>The slide the given position is in: the last slide heading at or before it, else 1.</summary>
-    public static int At(IReadOnlyList<ScriptNavigation.Section> sections, double position)
+    /// <summary>The slide the given position is in. At the very top the show is on slide 1, even when the first notes are for a later one.</summary>
+    public static int At(IReadOnlyList<ScriptNavigation.Section> sections, double position) =>
+        position <= 0.5 ? 1 : Chosen(sections, position);
+
+    /// <summary>The slide of the heading at or before a position the user picked: a section jump or the section menu.</summary>
+    public static int Chosen(IReadOnlyList<ScriptNavigation.Section> sections, double position)
     {
         var slide = 1;
         foreach (var s in sections)
@@ -39,14 +43,8 @@ public static class SlideFollow
         return slide;
     }
 
-    /// <summary>One click on or back, from the first slide to the last one the script has notes for.</summary>
-    public static int Step(IReadOnlyList<ScriptNavigation.Section> sections, int slide, int delta)
-    {
-        var last = 1;
-        foreach (var s in sections)
-            if (Number(s.Title) is { } n) last = Math.Max(last, n);
-        return Math.Clamp(slide + delta, 1, last);
-    }
+    /// <summary>One click on or back. Not capped at the last slide with notes: the deck may carry on past it.</summary>
+    public static int Step(int slide, int delta) => Math.Max(1, slide + delta);
 
     /// <summary>Where the slide's notes start, or null when it has none.</summary>
     public static int? Word(IReadOnlyList<ScriptNavigation.Section> sections, int slide)

@@ -15,15 +15,28 @@ internal sealed class SlideKeyHook : IDisposable
     private readonly Action<int> step;
     private readonly HookProc proc;
     private IntPtr hook;
+    private Dispatcher? own;
 
     public SlideKeyHook(Dispatcher ui, Action<int> step)
     {
         this.ui = ui;
         this.step = step;
         proc = Callback;
-        hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, proc, Win32.GetModuleHandle(null), 0);
-        if (hook == IntPtr.Zero) Log.Warn("teleprompter: could not watch for slide keys (error " + Marshal.GetLastWin32Error() + ")");
+        // Its own thread: a low-level hook on a busy UI thread delays typing everywhere, and Windows drops one that is too slow.
+        var thread = new Thread(() =>
+        {
+            own = Dispatcher.CurrentDispatcher;
+            hook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, proc, Win32.GetModuleHandle(null), 0);
+            if (hook == IntPtr.Zero) Log.Warn("teleprompter: could not watch for slide keys (error " + Marshal.GetLastWin32Error() + ")");
+            ready.Set();
+            Dispatcher.Run();
+            if (hook != IntPtr.Zero) Win32.UnhookWindowsHookEx(hook);
+        }) { IsBackground = true, Name = "Perch slide keys", Priority = ThreadPriority.Highest };
+        thread.Start();
+        ready.Wait(TimeSpan.FromSeconds(2));
     }
+
+    private readonly ManualResetEventSlim ready = new();
 
     private IntPtr Callback(int code, IntPtr wParam, IntPtr lParam)
     {
@@ -52,8 +65,5 @@ internal sealed class SlideKeyHook : IDisposable
     [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 
-    public void Dispose()
-    {
-        if (hook != IntPtr.Zero) { Win32.UnhookWindowsHookEx(hook); hook = IntPtr.Zero; }
-    }
+    public void Dispose() => own?.BeginInvokeShutdown(DispatcherPriority.Send);
 }
