@@ -36,6 +36,10 @@ final class GlobalHotKey {
     static let liveDraw = GlobalHotKey(id: 21, name: "Live draw")
     static let liveDrawThrough = GlobalHotKey(id: 22, name: "Live draw click-through")
 
+    /// Screen share covers.
+    static let coverBoxes = GlobalHotKey(id: 23, name: "Cover boxes")
+    static let privacyCurtain = GlobalHotKey(id: 24, name: "Privacy curtain")
+
     private static var instances: [UInt32: GlobalHotKey] = [:]
     private static var handlerInstalled = false
 

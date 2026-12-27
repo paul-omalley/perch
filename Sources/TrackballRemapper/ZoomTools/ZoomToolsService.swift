@@ -14,6 +14,8 @@ final class ZoomToolsService {
     private var resignObserver: NSObjectProtocol?
     private var token = 0
     private var live: LiveDrawOverlay?
+    /// Cover boxes and the curtain. They stay up while Perch is paused: taking them away could show what they hide.
+    let cover = CoverService()
 
     /// Shows a short message on screen. Set by the app.
     var flash: ((String) -> Void)?
@@ -38,6 +40,12 @@ final class ZoomToolsService {
         GlobalHotKey.liveDraw.register(keyCode: settings.liveKeyCode, modifiers: settings.liveModifiers)
         GlobalHotKey.liveDrawThrough.register(keyCode: settings.liveThroughKeyCode, modifiers: settings.liveThroughModifiers)
         live?.apply(settings)
+        cover.curtainText = settings.curtainText
+        cover.say = { [weak self] text in self?.flash?(text) }
+        GlobalHotKey.coverBoxes.onPress = { [weak self] in self?.report(self?.cover.toggleCovers()) }
+        GlobalHotKey.privacyCurtain.onPress = { [weak self] in self?.report(self?.cover.toggleCurtain()) }
+        GlobalHotKey.coverBoxes.register(keyCode: settings.coverKeyCode, modifiers: settings.coverModifiers)
+        GlobalHotKey.privacyCurtain.register(keyCode: settings.curtainKeyCode, modifiers: settings.curtainModifiers)
         GlobalHotKey.zoomStill.register(keyCode: settings.zoomKeyCode, modifiers: settings.zoomModifiers)
         GlobalHotKey.zoomDraw.register(keyCode: settings.drawKeyCode, modifiers: settings.drawModifiers)
         GlobalHotKey.breakTimer.register(keyCode: settings.breakKeyCode, modifiers: settings.breakModifiers)
@@ -69,6 +77,10 @@ final class ZoomToolsService {
         }
         return nil
     }
+
+    // MARK: Covers
+
+    func report(_ problem: String??) { if let text = problem ?? nil { flash?(text) } }
 
     // MARK: Live draw
 

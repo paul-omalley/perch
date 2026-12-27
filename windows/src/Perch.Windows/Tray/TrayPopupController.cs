@@ -712,6 +712,25 @@ internal sealed class TrayPopupController : IDisposable
             },
             new()
             {
+                Id = "zoom.cover", Title = "Cover boxes", Icon = SymbolRegular.EyeOff24, Kind = TrayPanelRowKind.Toggle,
+                Checked = Perch.Pointer.PointerFeature.CoversOn,
+                ShortcutHint = MacKeyMap.Describe(settings.CoverKeyCode, settings.CoverModifiers),
+                StartsAfterClosing = true, OnActivate = () => Report(Perch.Pointer.PointerFeature.ToggleCovers()),
+            },
+            new()
+            {
+                Id = "zoom.coverEdit", Title = "Edit cover boxes", Icon = SymbolRegular.EyeOff24, Kind = TrayPanelRowKind.Action,
+                StartsAfterClosing = true, OnActivate = () => Report(Perch.Pointer.PointerFeature.ToggleCoverEdit()),
+            },
+            new()
+            {
+                Id = "zoom.curtain", Title = "Privacy curtain", Icon = SymbolRegular.EyeOff24, Kind = TrayPanelRowKind.Toggle,
+                Checked = Perch.Pointer.PointerFeature.CurtainOn,
+                ShortcutHint = MacKeyMap.Describe(settings.CurtainKeyCode, settings.CurtainModifiers),
+                StartsAfterClosing = true, OnActivate = () => Report(Perch.Pointer.PointerFeature.ToggleCurtain()),
+            },
+            new()
+            {
                 Id = "zoom.break", Title = breakOn ? "End the break timer" : $"Start a break ({settings.BreakMinutes} minutes)", Icon = SymbolRegular.Timer24, Kind = TrayPanelRowKind.Toggle,
                 Checked = breakOn,
                 ShortcutHint = MacKeyMap.Describe(settings.BreakKeyCode, settings.BreakModifiers),

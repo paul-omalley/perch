@@ -60,6 +60,9 @@ public sealed class PerchScene : IEquatable<PerchScene>
     [JsonPropertyName("teleprompter")]
     public bool? Teleprompter { get; set; }
 
+    [JsonPropertyName("coverBoxes")]
+    public bool? CoverBoxes { get; set; }
+
     [JsonPropertyName("audioOutput")]
     public string? AudioOutput { get; set; }
 
@@ -104,7 +107,7 @@ public sealed class PerchScene : IEquatable<PerchScene>
         var known = new HashSet<string>(StringComparer.Ordinal)
         {
             "id", "name", "icon", "keepAwake", "keepAwakeMinutes", "hideDesktop", "focusDim", "mirror",
-            "cursorRing", "keystrokes", "cursorWrap", "autoHideCursor", "spotlight", "teleprompter",
+            "cursorRing", "keystrokes", "cursorWrap", "autoHideCursor", "spotlight", "teleprompter", "coverBoxes",
             "audioOutput", "audioInput", "audioInputMute", "workspaceId", "triggerApps", "autoActivate",
         };
         foreach (var p in el.EnumerateObject())
@@ -125,6 +128,7 @@ public sealed class PerchScene : IEquatable<PerchScene>
                 case "autoHideCursor": s.AutoHideCursor = OptBool(p.Value); break;
                 case "spotlight": s.Spotlight = OptBool(p.Value); break;
                 case "teleprompter": s.Teleprompter = OptBool(p.Value); break;
+                case "coverBoxes": s.CoverBoxes = OptBool(p.Value); break;
                 case "audioOutput": s.AudioOutput = OptString(p.Value); break;
                 case "audioInput": s.AudioInput = OptString(p.Value); break;
                 case "audioInputMute": s.AudioInputMute = OptBool(p.Value); break;
@@ -195,6 +199,7 @@ public sealed class PerchScene : IEquatable<PerchScene>
         Tool(AutoHideCursor, "Auto Hide Cursor");
         Tool(Spotlight, "Find my pointer");
         Tool(Teleprompter, "Teleprompter");
+        Tool(CoverBoxes, "Cover boxes");
         if (!string.IsNullOrWhiteSpace(AudioOutput)) parts.Add($"Output: {AudioOutput}");
         if (!string.IsNullOrWhiteSpace(AudioInput)) parts.Add($"Input: {AudioInput}");
         if (AudioInputMute == true) parts.Add("Mute mic");
@@ -220,6 +225,7 @@ public sealed class PerchScene : IEquatable<PerchScene>
         AutoHideCursor == o.AutoHideCursor &&
         Spotlight == o.Spotlight &&
         Teleprompter == o.Teleprompter &&
+        CoverBoxes == o.CoverBoxes &&
         string.Equals(AudioOutput, o.AudioOutput, StringComparison.Ordinal) &&
         string.Equals(AudioInput, o.AudioInput, StringComparison.Ordinal) &&
         AudioInputMute == o.AudioInputMute &&
@@ -247,6 +253,7 @@ public enum SceneField
     AudioOutput,
     AudioInput,
     AudioInputMute,
+    CoverBoxes,
 }
 
 /// <param name="Muted">Whether this microphone is muted now, so exiting can put a mic the scene muted or unmuted back.</param>
@@ -273,7 +280,8 @@ public sealed record SceneLiveState(
     bool AudioInputMuted = false,
     IReadOnlyList<SceneAudioEndpoint>? Outputs = null,
     IReadOnlyList<SceneAudioEndpoint>? Inputs = null,
-    SceneKeepAwakeSession? KeepAwakeSession = null)
+    SceneKeepAwakeSession? KeepAwakeSession = null,
+    bool CoverBoxes = false)
 {
     public IReadOnlyList<SceneAudioEndpoint> OutputList => Outputs ?? Array.Empty<SceneAudioEndpoint>();
     public IReadOnlyList<SceneAudioEndpoint> InputList => Inputs ?? Array.Empty<SceneAudioEndpoint>();
@@ -292,6 +300,7 @@ public abstract record SceneAction
     public sealed record SetAutoHideCursor(bool On) : SceneAction;
     public sealed record SetSpotlight(bool On) : SceneAction;
     public sealed record SetTeleprompter(bool On) : SceneAction;
+    public sealed record SetCoverBoxes(bool On) : SceneAction;
     public sealed record SetAudioOutput(string Uid) : SceneAction;
     public sealed record SetAudioInput(string Uid) : SceneAction;
     public sealed record SetAudioInputMute(string Uid, bool Muted) : SceneAction;
@@ -407,6 +416,7 @@ public sealed class SceneEngine
         BoolField(SceneField.AutoHideCursor, scene.AutoHideCursor, live.AutoHideCursor, baseline.AutoHideCursor, v => new SceneAction.SetAutoHideCursor(v));
         BoolField(SceneField.Spotlight, scene.Spotlight, live.Spotlight, baseline.Spotlight, v => new SceneAction.SetSpotlight(v));
         BoolField(SceneField.Teleprompter, scene.Teleprompter, live.Teleprompter, baseline.Teleprompter, v => new SceneAction.SetTeleprompter(v));
+        BoolField(SceneField.CoverBoxes, scene.CoverBoxes, live.CoverBoxes, baseline.CoverBoxes, v => new SceneAction.SetCoverBoxes(v));
 
         // Audio output
         if (!string.IsNullOrWhiteSpace(scene.AudioOutput))
@@ -511,6 +521,7 @@ public sealed class SceneEngine
         RestoreBool(SceneField.AutoHideCursor, live.AutoHideCursor, b.AutoHideCursor, v => new SceneAction.SetAutoHideCursor(v));
         RestoreBool(SceneField.Spotlight, live.Spotlight, b.Spotlight, v => new SceneAction.SetSpotlight(v));
         RestoreBool(SceneField.Teleprompter, live.Teleprompter, b.Teleprompter, v => new SceneAction.SetTeleprompter(v));
+        RestoreBool(SceneField.CoverBoxes, live.CoverBoxes, b.CoverBoxes, v => new SceneAction.SetCoverBoxes(v));
 
         if (cur.Touched.Contains(SceneField.AudioOutput) && b.AudioOutputUid != null && !string.Equals(live.AudioOutputUid, b.AudioOutputUid, StringComparison.Ordinal))
         {

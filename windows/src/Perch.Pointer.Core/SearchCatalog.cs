@@ -193,6 +193,7 @@ public static class SearchCatalog
             // Zoom and Draw
             Setting("zoom.shortcuts", "Zoom, Draw and break timer shortcuts", "plus.magnifyingglass", zoom, zd, W("hotkey", "keys")),
             Setting("zoom.start", "Zoom start level", "plus.magnifyingglass", zoom, new[] { Presenting, "Zoom and Draw", "Zoom" }, W("magnification", "start at")),
+            Setting("cover.boxes", "Cover boxes and privacy curtain", "eye.slash", zoom, new[] { Presenting, "Zoom and Draw", "Screen share covers" }, W("redact", "hide", "blur", "privacy", "curtain", "screen share")),
             Setting("draw.live", "Live draw and laser ink", "pencil.tip", zoom, new[] { Presenting, "Zoom and Draw", "Live draw" }, W("annotate", "laser", "step stamps", "click through")),
             Setting("draw.colour", "Pen colour", "pencil.tip", zoom, new[] { Presenting, "Zoom and Draw", "Draw" }, W("color", "ink")),
             Setting("draw.width", "Pen width", "pencil.tip", zoom, new[] { Presenting, "Zoom and Draw", "Draw" }, W("thickness", "ink", "stroke")),

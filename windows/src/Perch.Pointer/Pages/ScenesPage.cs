@@ -243,6 +243,7 @@ internal sealed class ScenesPage : PresentingPageBase
         rows.Add(Tri("Auto Hide Cursor", s.AutoHideCursor, v => UpdateScene(id, x => x.AutoHideCursor = v)));
         rows.Add(Tri("Find my pointer", s.Spotlight, v => UpdateScene(id, x => x.Spotlight = v)));
         rows.Add(Tri("Teleprompter", s.Teleprompter, v => UpdateScene(id, x => x.Teleprompter = v)));
+        rows.Add(Tri("Cover boxes", s.CoverBoxes, v => UpdateScene(id, x => x.CoverBoxes = v)));
 
         // Audio
         var outItems = new List<(string? Value, string Label)> { (null, "Leave as is") };

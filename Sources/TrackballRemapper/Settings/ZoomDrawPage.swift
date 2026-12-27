@@ -51,6 +51,8 @@ struct ZoomDrawPage: View {
                 MaterialShortcutItem(title: "Zoom", keyCode: binding(\.zoomKeyCode), modifiers: binding(\.zoomModifiers), anchor: "zoom.shortcuts")
                 MaterialShortcutItem(title: "Draw", keyCode: binding(\.drawKeyCode), modifiers: binding(\.drawModifiers))
                 MaterialShortcutItem(title: "Break timer", keyCode: binding(\.breakKeyCode), modifiers: binding(\.breakModifiers))
+                MaterialShortcutItem(title: "Cover boxes", keyCode: binding(\.coverKeyCode), modifiers: binding(\.coverModifiers))
+                MaterialShortcutItem(title: "Privacy curtain", keyCode: binding(\.curtainKeyCode), modifiers: binding(\.curtainModifiers))
                 MaterialShortcutItem(title: "Live draw", keyCode: binding(\.liveKeyCode), modifiers: binding(\.liveModifiers), anchor: "draw.live")
                 MaterialShortcutItem(title: "Live draw: click through", keyCode: binding(\.liveThroughKeyCode), modifiers: binding(\.liveThroughModifiers))
             }
@@ -68,6 +70,18 @@ struct ZoomDrawPage: View {
                 MaterialSliderItem(title: "Highlighter strength", value: Binding(get: { s.highlighterOpacity * 100 }, set: { store.config.zoomTools.highlighterOpacity = $0 / 100 }),
                                    range: 10...80, step: 5, format: "%.0f%%")
                 MaterialSliderItem(title: "Text size", value: binding(\.textSize), range: 12...200, step: 2, format: "%.0f pt")
+            }
+
+            MaterialSettingsSection("Screen share covers", footer: "Solid boxes and a full-screen curtain. Viewers of a whole-display share see them, and so do you. A share of one window or tab does not include them.") {
+                MaterialActionsBlock {
+                    MaterialButton(title: "Edit cover boxes", systemImage: "rectangle.dashed", style: .tonal, size: .small) { start("zoom.coverEdit") { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleEdit()) } }
+                    MaterialButton(title: "Show or hide", systemImage: "eye.slash", style: .tonal, size: .small) { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCovers()) }
+                    MaterialButton(title: "Curtain", systemImage: "rectangle.fill", style: .tonal, size: .small) { start("zoom.curtain") { ZoomToolsService.shared.report(ZoomToolsService.shared.cover.toggleCurtain()) } }
+                }
+                MaterialListBlock {
+                    MaterialTextField(text: binding(\.curtainText), label: "Curtain text")
+                }
+                .searchAnchor("cover.boxes")
             }
 
             MaterialSettingsSection("Live draw", footer: "The apps keep running underneath. Space clicks through, L switches laser ink, N numbered steps, E erases, Command Z undoes, Esc ends.") {

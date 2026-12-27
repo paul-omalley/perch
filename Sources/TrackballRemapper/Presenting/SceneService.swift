@@ -42,6 +42,9 @@ final class SceneService: ObservableObject {
         }
     }
 
+    /// Why the last scene change could not cover the screen, shown with its message.
+    private var coverProblem: String?
+
     func captureLive() -> SceneLiveState {
         let menu = AudioRuntime.controller?.menuModel() ?? AudioMenuModel()
         let rows = AudioRuntime.controller?.deviceRows() ?? []
@@ -80,7 +83,8 @@ final class SceneService: ObservableObject {
             audioInputMuted: defInMuted,
             outputs: outputs,
             inputs: inputs,
-            keepAwakeSession: KeepAwakeService.shared.sceneSession
+            keepAwakeSession: KeepAwakeService.shared.sceneSession,
+            coverBoxes: ZoomToolsService.shared.cover.coversOn
         )
     }
 
@@ -93,11 +97,12 @@ final class SceneService: ObservableObject {
         case .failure(let error): return .failure(error)
         }
         let transition = engine.activate(scene, live: captureLive(), by: by)
+        coverProblem = nil
         apply(transition.actions, restoringKeepAwake: scene.keepAwake == nil)
         status = engine.status
         refreshConfig()
         if !transition.alreadyActive {
-            flash(transition.message)
+            flash(coverProblem.map { "\(transition.message). \($0)" } ?? transition.message)
         }
         return .success(transition.message)
     }
@@ -109,11 +114,12 @@ final class SceneService: ObservableObject {
             triggerMachine.suppressManualExit(sceneId: active.sceneId, activatedBy: active.activatedBy)
         }
         let transition = engine.deactivate(live: captureLive())
+        coverProblem = nil
         apply(transition.actions, restoringKeepAwake: true)
         status = engine.status
         refreshConfig()
         if wasActive != nil {
-            flash(transition.message)
+            flash(coverProblem.map { "\(transition.message). \($0)" } ?? transition.message)
         }
         return transition.message
     }
@@ -169,6 +175,9 @@ final class SceneService: ObservableObject {
             case .setTeleprompter(let on):
                 if on { TeleprompterService.shared.show() }
                 else { TeleprompterService.shared.hide() }
+            case .setCoverBoxes(let on):
+                // A scene that could not cover what it promised must say so.
+                if ZoomToolsService.shared.cover.coversOn != on, let problem = ZoomToolsService.shared.cover.setCovers(on) { coverProblem = problem }
             case .setAudioOutput(let uid):
                 _ = AudioRuntime.controller?.chooseDefault(uid: uid, scope: .output)
             case .setAudioInput(let uid):

@@ -4079,6 +4079,137 @@ public enum SettingsTableData {
   "type": "list"
  },
  {
+  "default": null,
+  "description": "The key code of the shortcut that shows or hides the cover boxes (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "zoomTools.coverKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Cover boxes shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the cover boxes shortcut: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "zoomTools.coverModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "guarded",
+  "title": "Cover boxes shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": null,
+  "description": "The key code of the shortcut that puts up the privacy curtain (a macOS virtual key code, 0 to 255). Empty means no shortcut.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "key": "zoomTools.curtainKeyCode",
+  "max": 255,
+  "min": 0,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "step": 1,
+  "tier": "guarded",
+  "title": "Privacy curtain shortcut key",
+  "type": "int"
+ },
+ {
+  "default": [],
+  "description": "The modifier keys held with the privacy curtain shortcut: control, option, command, shift.",
+  "effects": [
+   "changes-what-runs"
+  ],
+  "enum": [
+   {
+    "value": "control"
+   },
+   {
+    "value": "option"
+   },
+   {
+    "value": "command"
+   },
+   {
+    "value": "shift"
+   }
+  ],
+  "itemType": "enum",
+  "key": "zoomTools.curtainModifiers",
+  "maxItems": 4,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "guarded",
+  "title": "Privacy curtain shortcut modifiers",
+  "type": "list"
+ },
+ {
+  "default": "Back in a moment",
+  "description": "What the privacy curtain says.",
+  "key": "zoomTools.curtainText",
+  "maxLength": 200,
+  "platforms": [
+   "mac",
+   "windows"
+  ],
+  "scope": {
+   "kind": "global"
+  },
+  "section": "zoomTools",
+  "tier": "safe",
+  "title": "Curtain text",
+  "type": "string"
+ },
+ {
   "default": false,
   "description": "Whether live draw starts with laser ink, which fades away by itself.",
   "key": "zoomTools.liveLaser",

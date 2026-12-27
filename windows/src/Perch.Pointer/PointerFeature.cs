@@ -199,6 +199,11 @@ public sealed class PointerFeature : IPerchFeature
     public static (bool Ok, string Message) ShowZoom() => Current?.ZoomTools.ShowZoom() ?? (false, "Perch is not ready yet.");
     public static (bool Ok, string Message) ShowDraw() => Current?.ZoomTools.ShowDraw() ?? (false, "Perch is not ready yet.");
     public static (bool Ok, string Message) ToggleLiveDraw() => Current?.ZoomTools.ToggleLive() ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) ToggleCovers() => Current?.ZoomTools.Cover.ToggleCovers() ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) ToggleCoverEdit() => Current?.ZoomTools.Cover.ToggleEdit() ?? (false, "Perch is not ready yet.");
+    public static (bool Ok, string Message) ToggleCurtain() => Current?.ZoomTools.Cover.ToggleCurtain() ?? (false, "Perch is not ready yet.");
+    public static bool CoversOn => Current?.ZoomTools.Cover.CoversOn ?? false;
+    public static bool CurtainOn => Current?.ZoomTools.Cover.CurtainOn ?? false;
     public static (bool Ok, string Message) ToggleLiveDrawThrough() => Current?.ZoomTools.ToggleLiveThrough() ?? (false, "Perch is not ready yet.");
     public static LiveDrawMode LiveDrawState => Current?.ZoomTools.LiveMode ?? LiveDrawMode.Off;
     /// <summary>Starts the break timer for the given minutes (the setting's when null). <paramref name="toggle"/>: starting it while it runs ends it (the tray and buttons); automation starts it again instead.</summary>

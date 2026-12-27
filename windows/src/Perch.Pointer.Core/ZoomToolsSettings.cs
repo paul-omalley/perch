@@ -35,6 +35,15 @@ public sealed class ZoomToolsSettings : IEquatable<ZoomToolsSettings>
     public bool LiveLaser { get; set; }
     public double LaserSeconds { get; set; } = LiveInk.DefaultLaserSeconds;
 
+    /// <summary>Screen share covers: show or hide the boxes, and put up or take down the curtain.</summary>
+    public int? CoverKeyCode { get; set; }
+    public List<string> CoverModifiers { get; set; } = new();
+    public int? CurtainKeyCode { get; set; }
+    public List<string> CurtainModifiers { get; set; } = new();
+    public const string DefaultCurtainText = "Back in a moment";
+    /// <summary>What the curtain says.</summary>
+    public string CurtainText { get; set; } = DefaultCurtainText;
+
     /// <summary>The level a zoom starts at (1.25 to 8).</summary>
     public double ZoomStartLevel { get; set; } = 2;
     /// <summary>Whether the level eases in and out.</summary>
@@ -69,6 +78,8 @@ public sealed class ZoomToolsSettings : IEquatable<ZoomToolsSettings>
         c.BreakModifiers = new List<string>(BreakModifiers);
         c.LiveModifiers = new List<string>(LiveModifiers);
         c.LiveThroughModifiers = new List<string>(LiveThroughModifiers);
+        c.CoverModifiers = new List<string>(CoverModifiers);
+        c.CurtainModifiers = new List<string>(CurtainModifiers);
         c.PenColor = PenColor.Clone();
         c.BreakBackground = BreakBackground.Clone();
         c.Extra = TolerantJson.CloneExtra(Extra);
@@ -85,6 +96,8 @@ public sealed class ZoomToolsSettings : IEquatable<ZoomToolsSettings>
         s.TextSize = Math.Clamp(TextSize, MinTextSize, MaxTextSize);
         s.LaserSeconds = Math.Clamp(LaserSeconds, LiveInk.MinLaserSeconds, LiveInk.MaxLaserSeconds);
         s.BreakMinutes = Math.Clamp(BreakMinutes, MinBreakMinutes, MaxBreakMinutes);
+        var curtain = (CurtainText ?? "").Trim();
+        s.CurtainText = curtain.Length > 200 ? curtain[..200] : curtain;
         var soundName = (BreakSoundName ?? "").Trim();
         s.BreakSoundName = soundName.Length > 64 ? soundName[..64] : soundName;
         s.PenColor.R = Math.Clamp(PenColor.R, 0, 1); s.PenColor.G = Math.Clamp(PenColor.G, 0, 1); s.PenColor.B = Math.Clamp(PenColor.B, 0, 1); s.PenColor.A = 1;
@@ -98,6 +111,9 @@ public sealed class ZoomToolsSettings : IEquatable<ZoomToolsSettings>
 
     public HotKeySpec? LiveHotKey => HotKeySpec.From(LiveKeyCode, LiveModifiers);
     public HotKeySpec? LiveThroughHotKey => HotKeySpec.From(LiveThroughKeyCode, LiveThroughModifiers);
+
+    public HotKeySpec? CoverHotKey => HotKeySpec.From(CoverKeyCode, CoverModifiers);
+    public HotKeySpec? CurtainHotKey => HotKeySpec.From(CurtainKeyCode, CurtainModifiers);
 
     /// <summary>The Windows system sound aliases Perch offers for the end of a break, with what each is called.</summary>
     public static readonly IReadOnlyList<(string Alias, string Title)> BreakSounds = new[]
@@ -126,6 +142,8 @@ public sealed class ZoomToolsSettings : IEquatable<ZoomToolsSettings>
         o != null && ZoomKeyCode == o.ZoomKeyCode && ZoomModifiers.SequenceEqual(o.ZoomModifiers) && DrawKeyCode == o.DrawKeyCode && DrawModifiers.SequenceEqual(o.DrawModifiers)
         && BreakKeyCode == o.BreakKeyCode && BreakModifiers.SequenceEqual(o.BreakModifiers)
         && LiveKeyCode == o.LiveKeyCode && LiveModifiers.SequenceEqual(o.LiveModifiers) && LiveThroughKeyCode == o.LiveThroughKeyCode && LiveThroughModifiers.SequenceEqual(o.LiveThroughModifiers)
+        && CoverKeyCode == o.CoverKeyCode && CoverModifiers.SequenceEqual(o.CoverModifiers) && CurtainKeyCode == o.CurtainKeyCode && CurtainModifiers.SequenceEqual(o.CurtainModifiers)
+        && CurtainText == o.CurtainText
         && LiveLaser == o.LiveLaser && LaserSeconds == o.LaserSeconds && ZoomStartLevel == o.ZoomStartLevel && ZoomAnimates == o.ZoomAnimates
         && SameColour(PenColor, o.PenColor) && PenWidth == o.PenWidth && HighlighterOpacity == o.HighlighterOpacity && TextSize == o.TextSize
         && BreakMinutes == o.BreakMinutes && SameColour(BreakBackground, o.BreakBackground) && BreakShowElapsed == o.BreakShowElapsed
@@ -183,6 +201,11 @@ internal sealed class ZoomToolsSettingsConverter : JsonConverter<ZoomToolsSettin
                 case "liveModifiers": s.LiveModifiers = TolerantJson.Strings(v, d.LiveModifiers); break;
                 case "liveThroughKeyCode": s.LiveThroughKeyCode = TolerantJson.WholeNumber(v); break;
                 case "liveThroughModifiers": s.LiveThroughModifiers = TolerantJson.Strings(v, d.LiveThroughModifiers); break;
+                case "coverKeyCode": s.CoverKeyCode = TolerantJson.WholeNumber(v); break;
+                case "coverModifiers": s.CoverModifiers = TolerantJson.Strings(v, d.CoverModifiers); break;
+                case "curtainKeyCode": s.CurtainKeyCode = TolerantJson.WholeNumber(v); break;
+                case "curtainModifiers": s.CurtainModifiers = TolerantJson.Strings(v, d.CurtainModifiers); break;
+                case "curtainText": s.CurtainText = TolerantJson.Text(v) ?? d.CurtainText; break;
                 case "liveLaser": s.LiveLaser = TolerantJson.Bool(v, d.LiveLaser); break;
                 case "laserSeconds": s.LaserSeconds = TolerantJson.Number(v, d.LaserSeconds); break;
                 case "zoomStartLevel": s.ZoomStartLevel = TolerantJson.Number(v, d.ZoomStartLevel); break;
@@ -230,6 +253,11 @@ internal sealed class ZoomToolsSettingsConverter : JsonConverter<ZoomToolsSettin
         WriteModifiers(w, "liveModifiers", s.LiveModifiers);
         if (s.LiveThroughKeyCode is { } lt) w.WriteNumber("liveThroughKeyCode", lt);
         WriteModifiers(w, "liveThroughModifiers", s.LiveThroughModifiers);
+        if (s.CoverKeyCode is { } ck) w.WriteNumber("coverKeyCode", ck);
+        WriteModifiers(w, "coverModifiers", s.CoverModifiers);
+        if (s.CurtainKeyCode is { } uk) w.WriteNumber("curtainKeyCode", uk);
+        WriteModifiers(w, "curtainModifiers", s.CurtainModifiers);
+        w.WriteString("curtainText", s.CurtainText);
         w.WriteBoolean("liveLaser", s.LiveLaser);
         w.WriteNumber("laserSeconds", s.LaserSeconds);
         w.WriteNumber("zoomStartLevel", s.ZoomStartLevel);
