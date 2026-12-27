@@ -46,6 +46,7 @@ internal sealed class ButtonsPage : PerchPage
     {
         ctx = context;
         rightPane = new StackPanel();      // the shell reuses a page instance, and an element can only have one parent
+        modifierPane = new StackPanel { Margin = new Thickness(0, 18, 0, 0) };
         diagram = null;
         layout = DeviceLayout.For(DeviceKind);
         var host = ctx.Host;
@@ -180,6 +181,7 @@ internal sealed class ButtonsPage : PerchPage
             Ui.Section(null, null, scopeRow),
             Ui.Notice("Left and right click are never remapped. An action marked \"not on Windows yet\" is kept in your file but does nothing, and its button keeps its normal behaviour.", StatusTone.Info),
             main,
+            modifierPane,
         };
         Refresh();
         return Ui.ScrollPage(Ui.PageHeader("Buttons", ctx.Device?.Title), body.ToArray());
@@ -252,8 +254,76 @@ internal sealed class ButtonsPage : PerchPage
 
     private bool IsCustomised(Trigger t) => ctx.Host.Config.OwnBindings(Scope).Any(b => b.Trigger == t);
 
+    private StackPanel modifierPane = new();
+
+    // Only controls Perch sees while they keep their normal job: the rest would be dead without the keys.
+    private static readonly Trigger[] ModifierControls =
+    {
+        Trigger.Button(2), Trigger.Button(3), Trigger.Button(4), Trigger.WheelNotch(WheelDirection.Up), Trigger.WheelNotch(WheelDirection.Down),
+        Trigger.WheelNotch(WheelDirection.TiltLeft), Trigger.WheelNotch(WheelDirection.TiltRight),
+    };
+
+    private static string KeyName(string modifier) => modifier switch { "control" => "Ctrl", "option" => "Alt", "shift" => "Shift", "command" => "Win", _ => modifier };
+
+    private void EditModifiers(Func<List<ModifierBinding>, bool> change)
+    {
+        var clone = ConfigStore.Decode(ConfigStore.Encode(ctx.Host.Config));
+        var list = ModifierBindings.Read(clone);
+        if (!change(list)) return;
+        ModifierBindings.Write(clone, list);
+        ctx.Host.UpdateConfig(clone);
+        Refresh();
+    }
+
+    private void RefreshModifiers()
+    {
+        var scope = Scope;
+        bool Here(ModifierBinding b) => b.Device == scope.Device && b.App == scope.App;
+        var s = new StackPanel();
+        s.Children.Add(Ui.Text("With modifier keys", 16, FontWeights.SemiBold));
+        s.Children.Add(Ui.Text("A different action for a button or the wheel while Ctrl, Alt, Shift or Win is held.", 13, null, secondary: true).WithMargin(0, 2, 0, 8));
+        foreach (var b in ModifierBindings.Read(ctx.Host.Config).Where(Here))
+        {
+            var row = new DockPanel { Margin = new Thickness(0, 2, 0, 2) };
+            var remove = Ui.ButtonFor("Remove", () => EditModifiers(list => list.RemoveAll(x => Here(x) && x.Trigger == b.Trigger && x.Modifiers.SequenceEqual(b.Modifiers)) > 0));
+            DockPanel.SetDock(remove, Dock.Right);
+            row.Children.Add(remove);
+            row.Children.Add(Ui.Text($"{string.Join(" + ", b.Modifiers.Select(KeyName))} + {ControlCatalog.Title(b.Trigger, scope.Device)}: {Summary(b.Action)}", 13, null));
+            s.Children.Add(row);
+        }
+
+        var keys = ModifierBindings.Names.Select(n => new CheckBox { Content = KeyName(n), Tag = n, Margin = new Thickness(0, 0, 12, 0), MinWidth = 0 }).ToList();
+        var control = new ComboBox { MinWidth = 160, Margin = new Thickness(0, 0, 12, 0), ItemsSource = ModifierControls.Select(t => ControlCatalog.Title(t, scope.Device)).ToList(), SelectedIndex = 0 };
+        var add = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var k in keys) add.Children.Add(k);
+        add.Children.Add(control);
+        add.Children.Add(Ui.ButtonFor("Add...", () =>
+        {
+            var mods = keys.Where(k => k.IsChecked == true).Select(k => (string)k.Tag).ToList();
+            if (mods.Count == 0 || control.SelectedIndex < 0) return;
+            var trigger = ModifierControls[control.SelectedIndex];
+            var dlg = new ActionPickerWindow(string.Join(" + ", mods.Select(KeyName)) + " + " + ControlCatalog.Title(trigger, scope.Device), null,
+                nested: true, allowRing: false) {       // nested: no presses, gestures or macros, which run after the keys are back
+                 Owner = Window.GetWindow(rightPane) };
+            if (dlg.ShowDialog() != true || dlg.Result == null || dlg.Result.Kind == ActionKinds.Passthrough) return;
+            var result = dlg.Result;
+            EditModifiers(list =>
+            {
+                list.RemoveAll(x => Here(x) && x.Trigger == trigger && x.Modifiers.ToHashSet().SetEquals(mods));
+                list.Add(new ModifierBinding { Trigger = trigger, Modifiers = mods, Action = result, Device = scope.Device, App = scope.App });
+                return true;
+            });
+        }));
+        s.Children.Add(add);
+        modifierPane.Children.Clear();
+        modifierPane.Children.Add(Ui.Card(s, 18));
+    }
+
+    private string Summary(ActionSpec a) => Perch.Macros.MacroCatalog.IsMacro(a) ? Perch.Macros.MacroCatalog.Title(ctx.Host.Config, a) : ActionPickerWindow.Describe(a);
+
     private void Refresh()
     {
+        RefreshModifiers();
         controls = ComputeControls();
         if (selected == null || controls.All(c => c.Trigger != selected)) selected = controls.FirstOrDefault()?.Trigger;
         diagram?.SetState(IsCustomised, selected);

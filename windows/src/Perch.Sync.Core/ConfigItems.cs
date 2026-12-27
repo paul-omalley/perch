@@ -54,6 +54,8 @@ public static class ConfigItems
         new("pointerTools", "Pointer tools (wrap, auto hide, spotlight, Mouse Jump)"),
         // The Mac's global/macros: the same array as the macros section of config.json.
         new("macros", "Macros (all devices)", Kind: JsonValueKind.Array),
+        // The Mac's global/modifierBindings: what controls do while Ctrl, Alt, Shift or the Windows key is held.
+        new("modifierBindings", "Buttons with modifier keys", Kind: JsonValueKind.Array),
         // The Mac's global/windowTools (Always On Top) and global/workspaces (named sets of apps and window places; an array).
         new("windowTools", "Always On Top"),
         new("workspaces", "Workspaces", Kind: JsonValueKind.Array),

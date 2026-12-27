@@ -138,6 +138,16 @@ final class Engine {
     /// The bindings in force for the current device and frontmost app.
     private var current: ResolvedBindings {
         let scope = BindingScope(device: activeDevice, app: frontmostApp)
+        if config.modifierBindings?.isEmpty == false {
+            let flags = CGEventSource.flagsState(.combinedSessionState)
+            var held: Set<String> = []
+            if flags.contains(.maskControl) { held.insert("control") }
+            if flags.contains(.maskAlternate) { held.insert("option") }
+            if flags.contains(.maskShift) { held.insert("shift") }
+            if flags.contains(.maskCommand) { held.insert("command") }
+            // Looked up each time rather than cached: the keys change between presses.
+            if !held.isEmpty { return config.resolved(device: activeDevice, app: frontmostApp, modifiers: held) }
+        }
         if let hit = resolvedCache[scope] { return hit }
         let r = config.resolved(device: activeDevice, app: frontmostApp)
         resolvedCache[scope] = r
@@ -229,7 +239,13 @@ final class Engine {
             binding = b
         }
         Log.info("button \(trigger.kind) \(trigger.value) \(down ? "down" : "up") -> \(binding.action.kind.rawValue)")
+        // An action from a modifier entry is not sent with the keys that chose it.
+        if down, config.modifierBindings?.contains(where: { $0.trigger == trigger && $0.action == binding.action }) == true,
+           config.resolved(device: activeDevice, app: frontmostApp).binding(for: trigger)?.action != binding.action {
+            ActionRunner.ignoreHeldModifiers = true
+        }
         perform(binding.action, trigger: trigger, down: down)
+        ActionRunner.ignoreHeldModifiers = false
     }
 
     /// A Logitech control that has been taken over (diverted) but has no binding in the
