@@ -211,7 +211,7 @@ internal sealed class GeneralPage : PerchPage
         var s = Engine.ShortcutTranslation.Settings;
         void Change(Func<Perch.Core.TranslationSettings, Perch.Core.TranslationSettings> edit) =>
             Engine.ShortcutTranslation.Settings = edit(Engine.ShortcutTranslation.Settings);
-        return Ui.Section("Mac-style shortcuts", "Command + a key sends the Windows shortcut listed below. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, and apps run as administrator are not translated.",
+        return Ui.Section("Mac-style shortcuts", "Command + a key sends the Windows shortcut listed below. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, apps run as administrator are not translated, and nor is Perch itself. An editor with a built-in terminal sends Ctrl+C there too.",
             Ui.ToggleRow("Use Mac-style shortcuts", null, s.Enabled, on => Change(x => x with { Enabled = on })),
             Ui.ComboRow("Command key", "Alt sits where Command does on a Mac keyboard.", new[] { false, true }, s.UseAlt ? 1 : 0,
                         alt => alt ? "Alt (left)" : "Windows key", alt => Change(x => x with { UseAlt = alt })),
@@ -244,8 +244,9 @@ internal sealed class GeneralPage : PerchPage
             list.Children.Add(Ui.Row("Change another key", "Click, then press the key on its own, or with Shift.", new ChordRecorder(null, pressed =>
             {
                 if (pressed == null || pressed.Contains("ctrl+") || pressed.Contains("alt+") || pressed.Contains("win+")) return;
-                // Starts as Ctrl with the same key, ready to be changed.
-                Set(pressed, "ctrl+" + pressed);
+                if (Perch.Core.TranslationSettings.BuiltinKeys.Contains(pressed) || Engine.ShortcutTranslation.Settings.ChangeMap().ContainsKey(pressed)) return;
+                // A key Perch already translates starts as "left to Windows"; any other starts as Ctrl with the same key.
+                Set(pressed, Perch.Core.TranslationSettings.Builtin(pressed) == "none" ? "ctrl+" + pressed : "none");
             })));
         }
         Draw();

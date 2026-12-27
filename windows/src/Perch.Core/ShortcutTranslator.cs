@@ -77,7 +77,8 @@ public sealed class ShortcutTranslator
     private static readonly HashSet<string> Terminals = new(StringComparer.OrdinalIgnoreCase)
     {
         "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe", "conhost.exe", "openconsole.exe",
-        "wezterm-gui.exe", "alacritty.exe", "warp.exe", "mintty.exe",
+        "wezterm-gui.exe", "alacritty.exe", "warp.exe", "mintty.exe", "wsl.exe", "bash.exe", "ubuntu.exe", "putty.exe",
+        "conemu.exe", "conemu64.exe", "tabby.exe", "hyper.exe",
     };
 
     private readonly HashSet<ushort> swallowed = new();
@@ -104,7 +105,9 @@ public sealed class ShortcutTranslator
         if (switching != 0 || !s.Enabled || app == null || app == "(unknown)" || s.Excludes(app)) return null;
 
         ushort source = s.UseAlt ? (isDown(LAlt) ? LAlt : (ushort)0) : isDown(LWin) ? LWin : isDown(RWin) ? RWin : (ushort)0;
-        if (source == 0 || isDown(Ctrl)) return null;
+        // The Command key let go first: the letter still held must not start typing.
+        if (source == 0) return swallowed.Contains(vk) ? Array.Empty<KeyStroke>() : null;
+        if (isDown(Ctrl)) return null;
         if (s.UseAlt ? isDown(LWin) || isDown(RWin) : isDown(Alt)) return null;
         var shift = isDown(Shift);
         var terminal = Terminals.Contains(app);
@@ -122,8 +125,7 @@ public sealed class ShortcutTranslator
                 var modifiers = chord[..^1].Where(m => !(shift && m == LShift)).ToArray();
                 var sent = Lifted(source, modifiers, chord[^1]);
                 if (!shift || chord.Contains(LShift)) return sent;
-                var held = isDown(RShift) ? RShift : LShift;
-                return sent.Prepend(new KeyStroke(held, false)).Append(new KeyStroke(held, true)).ToArray();
+                return WithoutShift(sent, isDown(RShift) ? RShift : LShift);
             }
         }
 
@@ -158,11 +160,23 @@ public sealed class ShortcutTranslator
         if (terminal) return Lifted(source, shift ? new[] { LCtrl } : new[] { LCtrl, LShift }, vk);   // Ctrl+C alone would interrupt
         if (vk == 'Z' && shift)                               // redo
         {
-            var held = isDown(RShift) ? RShift : LShift;
-            var redo = Lifted(source, new[] { LCtrl }, (ushort)'Y');
-            return redo.Prepend(new KeyStroke(held, false)).Append(new KeyStroke(held, true)).ToArray();
+            return WithoutShift(Lifted(source, new[] { LCtrl }, (ushort)'Y'), isDown(RShift) ? RShift : LShift);
         }
         return Lifted(source, new[] { LCtrl }, vk);
+    }
+
+    /// <summary>
+    /// Let go of Shift for the chord and press it again. The masking key sits between Shift and Alt at both ends, or Windows would read
+    /// Alt+Shift as "change keyboard layout".
+    /// </summary>
+    private static IReadOnlyList<KeyStroke> WithoutShift(IReadOnlyList<KeyStroke> sent, ushort shift)
+    {
+        var list = new List<KeyStroke> { new(Mask, true), new(Mask, false), new(shift, false) };
+        list.AddRange(sent.Skip(2));
+        list.Add(new(shift, true));
+        list.Add(new(Mask, true));
+        list.Add(new(Mask, false));
+        return list;
     }
 
     /// <summary>Let go of the held key, press the chord, and press the held key again.</summary>

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Perch.Core;
 using Perch.Input;
 using Perch.Platform;
+using Perch.Platform.Native;
 
 namespace Perch.Windows.Engine;
 
@@ -34,10 +35,17 @@ internal sealed class ShortcutTranslation : IKeyRewriter
 
     public bool OnKey(ushort vk, bool down)
     {
-        var send = translator.Handle(vk, down, settings, frontApp(), k => (GetAsyncKeyState(k) & 0x8000) != 0);
+        // Never inside Perch itself: a shortcut being recorded there must arrive as it was pressed.
+        var send = translator.Handle(vk, down, settings, InPerch() ? null : frontApp(), k => (GetAsyncKeyState(k) & 0x8000) != 0);
         if (send == null) return false;
         InputSender.Strokes(send);
         return true;
+    }
+
+    private static bool InPerch()
+    {
+        Win32.GetWindowThreadProcessId(Win32.GetForegroundWindow(), out var pid);
+        return pid == (uint)Environment.ProcessId;
     }
 
     public void Reset() => InputSender.Strokes(translator.Reset());

@@ -192,7 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.updateBadge(); self?.refreshMenuPanelSoon() }
             .store(in: &badgeCancellables)
         installMenuPanel()
-        ShortcutTranslationService.shared.start()
+        ShortcutTranslationService.shared.start(isPaused: { [weak self] in !(self?.engine.enabled ?? true) })
 
         hid.onButton = { [weak self] bit, down, pid in
             guard let self else { return }

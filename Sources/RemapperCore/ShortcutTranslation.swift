@@ -18,8 +18,16 @@ public enum ShortcutTranslation {
     private static let terminalLetters: Set<Int> = [8, 9, 3, 45, 17, 13]
     private static let terminals: Set<String> = [
         "com.apple.terminal", "com.googlecode.iterm2", "net.kovidgoyal.kitty", "com.github.wez.wezterm",
-        "dev.warp.warp-stable", "io.alacritty", "org.alacritty", "com.mitchellh.ghostty",
+        "dev.warp.warp-stable", "io.alacritty", "org.alacritty", "com.mitchellh.ghostty", "co.zeit.hyper", "org.tabby",
     ]
+
+    /// Editors with a terminal inside: the app cannot say which has the keyboard, so Control+C is left alone to interrupt.
+    private static func hasTerminalInside(_ app: String) -> Bool {
+        app.hasPrefix("com.jetbrains.") || ["com.microsoft.vscode", "com.microsoft.vscodeinsiders", "com.todesktop.230313mzl4w4u92", "dev.zed.zed"].contains(app)
+    }
+
+    /// The ANSI key code of a letter, which is what `translate` speaks.
+    public static func keyCode(forLetter letter: String) -> Int? { WindowsShortcut.keys[letter] }
 
     public static func excludes(_ app: String, list: String) -> Bool {
         list.split(separator: ",").contains { $0.trimmingCharacters(in: .whitespaces).lowercased() == app.lowercased() }
@@ -60,6 +68,7 @@ public enum ShortcutTranslation {
         if terminals.contains(app.lowercased()) {
             return shift && terminalLetters.contains(keyCode) ? Chord(keyCode: keyCode, modifiers: ["command"]) : nil
         }
+        if keyCode == 8, !shift, hasTerminalInside(app.lowercased()) { return nil }
         if keyCode == 16, !shift { return Chord(keyCode: 6, modifiers: ["command", "shift"]) }   // Control+Y redoes: Command+Shift+Z
         guard letters.contains(keyCode) else { return nil }
         return Chord(keyCode: keyCode, modifiers: shift ? ["command", "shift"] : ["command"])

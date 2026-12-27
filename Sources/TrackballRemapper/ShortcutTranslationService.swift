@@ -12,6 +12,8 @@ final class ShortcutTranslationService {
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var observer: NSObjectProtocol?
+    private var retrying = false
+    private var isPaused: () -> Bool = { false }
     /// Keys being held that went down translated, so they come up the same way.
     private var held: [Int: ShortcutTranslation.Chord] = [:]
 
@@ -20,7 +22,8 @@ final class ShortcutTranslationService {
         set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
     }
 
-    func start() {
+    func start(isPaused: @escaping () -> Bool) {
+        self.isPaused = isPaused
         observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             self?.apply()
         }
@@ -42,6 +45,11 @@ final class ShortcutTranslationService {
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
                                            callback: callback, userInfo: Unmanaged.passUnretained(self).toOpaque()) else {
             Log.info("shortcut translation: could not watch the keyboard (Accessibility is needed)")
+            // Granting the permission tells nobody, so try again shortly while the switch is on.
+            if !retrying {
+                retrying = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.retrying = false; self?.apply() }
+            }
             return
         }
         tap = port
@@ -65,14 +73,19 @@ final class ShortcutTranslationService {
         guard event.getIntegerValueField(.eventSourceUserData) != ActionRunner.sourceTag else { return }
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = event.flags
-        let chord: ShortcutTranslation.Chord?
+        var chord: ShortcutTranslation.Chord?
+        // Letters are matched by what the keyboard layout types, so Control+A on AZERTY is not mistaken for Control+Q.
+        let typed = NSEvent(cgEvent: event)?.charactersIgnoringModifiers?.lowercased()
+        let letter = typed.flatMap { $0.count == 1 && $0.first?.isLetter == true ? ShortcutTranslation.keyCode(forLetter: $0) : nil } ?? key
         if type == .keyDown {
-            chord = ShortcutTranslation.translate(
-                keyCode: key, control: flags.contains(.maskControl), shift: flags.contains(.maskShift),
+            chord = isPaused() ? nil : ShortcutTranslation.translate(
+                keyCode: letter, control: flags.contains(.maskControl), shift: flags.contains(.maskShift),
                 command: flags.contains(.maskCommand), option: flags.contains(.maskAlternate),
                 app: NSWorkspace.shared.frontmostApplication?.bundleIdentifier,
                 exclusions: UserDefaults.standard.string(forKey: Self.exclusionsKey) ?? ShortcutTranslation.defaultExclusions,
                 changes: UserDefaults.standard.string(forKey: Self.changesKey) ?? "")
+            // A chord on the same letter keeps the key that was pressed.
+            if let c = chord, c.keyCode == letter { chord = .init(keyCode: key, modifiers: c.modifiers) }
             held[key] = chord
         } else {
             chord = held.removeValue(forKey: key)

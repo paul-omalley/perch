@@ -50,7 +50,7 @@ public class ShortcutTranslatorTests
     public void Redo_drops_Shift_and_puts_it_back()
     {
         var sent = Press(new ShortcutTranslator(), 'Z', held: new[] { Win, Shift })!;
-        Assert.Equal(new KeyStroke(LShift, false), sent[0]);
+        Assert.Equal(new KeyStroke(LShift, false), sent[2]);      // after the masking key
         Assert.Equal("A2 59 5B A0", Downs(sent));
     }
 
@@ -79,6 +79,7 @@ public class ShortcutTranslatorTests
         var alt = On with { UseAlt = true };
         var t = new ShortcutTranslator();
         Assert.Equal("A2 56 A4", Downs(Press(t, 'V', alt, held: LAlt)));
+        t.Handle('V', false, alt, "notepad.exe", _ => false);
         Assert.Null(Press(t, 'V', alt, held: Win));
         Assert.Null(Press(t, '\t', alt, held: LAlt));
     }
@@ -100,7 +101,7 @@ public class ShortcutTranslatorTests
         Assert.Equal("A2 A0 52 5B", Downs(Press(t, 'R', s, held: Win)));
         Assert.Null(Press(t, 'C', s, held: Win));
         var sent = Press(t, 'S', s, held: new[] { Win, Shift })!;      // Shift is lifted and put back
-        Assert.Equal(new KeyStroke(LShift, false), sent[0]);
+        Assert.Equal(new KeyStroke(LShift, false), sent[2]);      // after the masking key
         Assert.Equal("A2 53 5B A0", Downs(sent));
     }
 
@@ -111,6 +112,16 @@ public class ShortcutTranslatorTests
         Assert.Equal("c=ctrl+k", s.Changes);
         Assert.Equal("", s.WithChange("c", "ctrl+c").Changes);
         Assert.Equal("", s.WithChange("c", null).Changes);
+    }
+
+    [Fact]
+    public void Letting_go_of_the_command_key_first_types_nothing()
+    {
+        var t = new ShortcutTranslator();
+        Press(t, 'V', held: Win);
+        Assert.Empty(Press(t, 'V')!);
+        Assert.Empty(t.Handle('V', false, On, "notepad.exe", _ => false)!);
+        Assert.Null(Press(t, 'V'));
     }
 
     [Fact]
