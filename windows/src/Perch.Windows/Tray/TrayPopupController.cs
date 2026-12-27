@@ -191,6 +191,7 @@ internal sealed class TrayPopupController : IDisposable
             var footer = new[]
             {
                 new TrayPanelRow { Id = "settings", Title = "Settings…", Icon = SymbolRegular.Settings24, Kind = TrayPanelRowKind.Action, ShortcutHint = "Ctrl+,", OnActivate = () => showPage(null) },
+                new TrayPanelRow { Id = "updates", Title = "Check for Updates…", Icon = SymbolRegular.ArrowSync24, Kind = TrayPanelRowKind.Action, OnActivate = () => (System.Windows.Application.Current as App)?.CheckForUpdates() },
                 new TrayPanelRow { Id = "quit", Title = "Quit Perch", Icon = SymbolRegular.Power24, Kind = TrayPanelRowKind.Action, OnActivate = quit },
             };
 

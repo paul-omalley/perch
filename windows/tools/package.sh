@@ -3,7 +3,7 @@
 # Usage: tools/package.sh [version]     Output: dist/Perch-Windows-<version>.zip
 set -e
 cd "$(dirname "$0")/.."
-VERSION="${1:-2.23.0}"
+VERSION="${1:-2.24.0}"
 dotnet test Perch.sln
 rm -rf dist/stage && mkdir -p dist/stage/"Perch for Windows"
 dotnet publish src/Perch.Windows -c Release -r win-x64 --self-contained true -p:Version="$VERSION" -o dist/stage/"Perch for Windows"
@@ -37,6 +37,8 @@ if [ -n "$VPK" ]; then
     --packDir dist/stage/"Perch for Windows" --mainExe Perch.exe --icon src/Perch.Windows/Assets/Perch.ico \
     --shortcuts StartMenuRoot,Desktop --outputDir dist/installer
   cp dist/installer/*Setup.exe dist/Perch-Windows-"$VERSION"-Setup.exe
+  # What Check for Updates reads: attach both, names unchanged, to the v$VERSION-windows release.
+  cp dist/installer/releases.win.json dist/installer/*-full.nupkg dist/
   shasum -a 256 dist/Perch-Windows-"$VERSION"-Setup.exe
   ls -la dist/Perch-Windows-"$VERSION"-Setup.exe
 else
