@@ -81,3 +81,4 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 - Gaps: the API description still ignores a Windows shortcut on the Mac.
 - Mac not compiled or tested: WindowsShortcut.swift and its tests, Engine, MacroPlayer, ButtonRow, CheatSheet, ButtonsPage.
 - Also in 2.31.0: fixed the Windows tray panel hanging off the screen on its first open (unverified by hand).
+- 2.31.1: fixed Open Perch at login on Windows (stale or disabled entry). Not yet tried by hand: signing out and in.
