@@ -9,7 +9,9 @@ public class PlainWindowTests
     // The theme's implicit style for Window sets AllowsTransparency as the window is shown, which WPF refuses with an exception.
     // A plain "new Window" must therefore set AllowsTransparency itself or turn the style off.
     [Fact]
-    public void EveryPlainWindowGuardsAgainstTheThemeStyle([CallerFilePath] string here = "")
+    public void EveryPlainWindowGuardsAgainstTheThemeStyle() => Check();
+
+    private static void Check([CallerFilePath] string here = "")
     {
         var src = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(here)!, "..", "..", "src"));
         var bad = new List<string>();
