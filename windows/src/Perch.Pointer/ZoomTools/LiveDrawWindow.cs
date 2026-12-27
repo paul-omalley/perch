@@ -38,6 +38,7 @@ internal sealed class LiveDrawWindow : Window
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private IntPtr previous;
     private bool stamping, tabHeld, closing;
+    private bool? laserSetting;
 
     public LiveDrawMode Mode { get; private set; } = LiveDrawMode.Off;
     public Action<string>? Say { get; set; }
@@ -74,7 +75,13 @@ internal sealed class LiveDrawWindow : Window
     private double Now => clock.Elapsed.TotalSeconds;
 
     /// <summary>New settings while it is up: they apply from the next stroke.</summary>
-    public void Apply(ZoomToolsSettings s) { ink.Laser = s.LiveLaser; ink.LaserSeconds = s.LaserSeconds; }
+    public void Apply(ZoomToolsSettings s)
+    {
+        // Only a changed setting overrides what L has done since.
+        if (laserSetting != s.LiveLaser) ink.Laser = s.LiveLaser;
+        laserSetting = s.LiveLaser;
+        ink.LaserSeconds = s.LaserSeconds;
+    }
 
     public void Present()
     {
@@ -188,7 +195,11 @@ internal sealed class LiveDrawWindow : Window
                     case DrawCommandKind.WidthDown: StepWidth(-1); break;
                     case DrawCommandKind.WidthUp: StepWidth(1); break;
                     case DrawCommandKind.EraseAll: ink.EraseAll(); break;
-                    case DrawCommandKind.Undo: ink.Undo(); break;
+                    case DrawCommandKind.Undo:
+                        ink.Expire(Now);                       // never bring back ink whose time has passed
+                        ink.Undo();
+                        if (ink.HasLaserInk) timer.Start();
+                        break;
                 }
                 break;
             default: return;

@@ -78,11 +78,11 @@ public struct LiveInk: Sendable {
         return min(max((end - now) / fadeSeconds, 0), 1)
     }
 
-    /// Drop laser ink that has faded away. True when anything went.
+    /// Drop laser ink that has faded away, from the screen and from what undo could bring back. True when something on screen went.
     @discardableResult
     public mutating func expire(at now: Double) -> Bool {
         func dead(_ item: LiveItem) -> Bool { item.diesAt.map { $0 <= now } ?? false }
-        guard items.contains(where: dead) else { return false }
+        let before = items.count
         items.removeAll(where: dead)
         history = history.compactMap { step in
             switch step {
@@ -92,7 +92,7 @@ public struct LiveInk: Sendable {
                 return left.isEmpty ? nil : .erased(left)
             }
         }
-        return true
+        return items.count != before
     }
 
     private mutating func add(_ item: LiveItem) { items.append(item); history.append(.added(item)) }

@@ -11,6 +11,7 @@ final class LiveDrawOverlay {
     private let panel: Panel
     private let view: LiveDrawView
     private var timer: Timer?
+    private var resignObserver: NSObjectProtocol?
     private(set) var mode: LiveDrawMode = .off
     var onModeChange: (() -> Void)?
     var say: ((String) -> Void)?
@@ -31,6 +32,14 @@ final class LiveDrawOverlay {
         view.onThrough = { [weak self] in self?.set(.clickThrough) }
         view.onSay = { [weak self] in self?.say?($0) }
         view.onLaserInk = { [weak self] in self?.startTimer() }
+        // Cmd+Tab and the like take the keys away: stop holding the mouse too, and keep the ink.
+        resignObserver = NotificationCenter.default.addObserver(forName: NSWindow.didResignKeyNotification, object: panel, queue: .main) { [weak self] _ in
+            if self?.mode == .draw { self?.set(.clickThrough) }
+        }
+    }
+
+    deinit {
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
     }
 
     func apply(_ settings: ZoomToolsSettings) { view.apply(settings) }
@@ -79,6 +88,7 @@ final class LiveDrawOverlay {
 private final class LiveDrawView: NSView {
     private var ink: LiveInk
     private var stamping = false
+    private var laserSetting: Bool?
     var drawing = false
     var onLeave: (() -> Void)?
     var onThrough: (() -> Void)?
@@ -94,7 +104,12 @@ private final class LiveDrawView: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("not used") }
 
-    func apply(_ s: ZoomToolsSettings) { ink.laser = s.liveLaser; ink.laserSeconds = s.laserSeconds }
+    func apply(_ s: ZoomToolsSettings) {
+        // Only a changed setting overrides what L has done since.
+        if laserSetting != s.liveLaser { ink.laser = s.liveLaser }
+        laserSetting = s.liveLaser
+        ink.laserSeconds = s.laserSeconds
+    }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -150,7 +165,9 @@ private final class LiveDrawView: NSView {
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard drawing, event.modifierFlags.contains(.command), event.charactersIgnoringModifiers?.lowercased() == "z" else { return false }
+        ink.expire(at: now)                  // never bring back ink whose time has passed
         ink.undo()
+        if ink.hasLaserInk { onLaserInk?() }
         needsDisplay = true
         return true
     }

@@ -33,8 +33,8 @@ final class ZoomToolsService {
         GlobalHotKey.zoomStill.onPress = { [weak self] in self?.toggleZoom() }
         GlobalHotKey.zoomDraw.onPress = { [weak self] in self?.toggleDraw() }
         GlobalHotKey.breakTimer.onPress = { [weak self] in self?.toggleBreak() }
-        GlobalHotKey.liveDraw.onPress = { [weak self] in self?.toggleLive() }
-        GlobalHotKey.liveDrawThrough.onPress = { [weak self] in self?.toggleLiveThrough() }
+        GlobalHotKey.liveDraw.onPress = { [weak self] in _ = self?.toggleLive() }
+        GlobalHotKey.liveDrawThrough.onPress = { [weak self] in _ = self?.toggleLiveThrough() }
         GlobalHotKey.liveDraw.register(keyCode: settings.liveKeyCode, modifiers: settings.liveModifiers)
         GlobalHotKey.liveDrawThrough.register(keyCode: settings.liveThroughKeyCode, modifiers: settings.liveThroughModifiers)
         live?.apply(settings)
@@ -73,15 +73,22 @@ final class ZoomToolsService {
     // MARK: Live draw
 
     /// Ink over the running apps. Starting it while it is up ends it. No permission is needed: nothing is captured.
-    func toggleLive() { setLive(liveMode.toggled) }
+    /// Both return why they could not, or nil when they did.
+    @discardableResult
+    func toggleLive() -> String? { setLive(liveMode.toggled) }
 
-    func toggleLiveThrough() { setLive(liveMode.toggledThrough) }
+    @discardableResult
+    func toggleLiveThrough() -> String? { setLive(liveMode.toggledThrough) }
 
-    private func setLive(_ mode: LiveDrawMode) {
-        if mode == .off { live?.close(); return }
-        if breakSession != nil { flash?("A break is on. End it first."); return }
+    private func setLive(_ mode: LiveDrawMode) -> String? {
+        if mode == .off { live?.close(); return nil }
+        if breakSession != nil {
+            let problem = "A break is on. End it first."
+            flash?(problem)
+            return problem
+        }
         if session != nil { endSession() }
-        if let live { live.set(mode); return }
+        if let live { live.set(mode); return nil }
         let screen = OverlaySession.screen(containing: NSEvent.mouseLocation) ?? NSScreen.main ?? NSScreen.screens[0]
         let overlay = LiveDrawOverlay(screen: screen, settings: settings)
         overlay.say = { [weak self] text in self?.flash?(text) }
@@ -90,6 +97,7 @@ final class ZoomToolsService {
         }
         live = overlay
         overlay.set(mode)
+        return nil
     }
 
     // MARK: Zoom and Draw

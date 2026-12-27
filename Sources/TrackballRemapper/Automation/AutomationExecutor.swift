@@ -54,10 +54,10 @@ final class AutomationExecutor {
         case "zoom" where verb == "show": return zoomMode(.zoom)
         case "draw" where verb == "show": return zoomMode(.draw)
         case "draw" where verb == "live":
-            ZoomToolsService.shared.toggleLive()
+            if let problem = ZoomToolsService.shared.toggleLive() { return .failure(AutomationError(problem, kind: .busy)) }
             return .success(AutomationReply(ZoomToolsService.shared.liveMode == .off ? "Live draw ended" : "Live draw"))
         case "draw" where verb == "through":
-            ZoomToolsService.shared.toggleLiveThrough()
+            if let problem = ZoomToolsService.shared.toggleLiveThrough() { return .failure(AutomationError(problem, kind: .busy)) }
             return .success(AutomationReply(ZoomToolsService.shared.liveMode == .clickThrough ? "Live draw: click-through" : "Live draw"))
         case "break" where verb == "start": return startBreak(inv)
         case "break" where verb == "stop":

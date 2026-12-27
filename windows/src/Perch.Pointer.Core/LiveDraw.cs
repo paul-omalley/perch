@@ -68,18 +68,17 @@ public sealed class LiveInk
     /// <summary>How solid an item is now, 0 to 1 (before the highlighter's own opacity).</summary>
     public static double Opacity(LiveItem item, double now) => item.DiesAt is { } end ? Math.Clamp((end - now) / FadeSeconds, 0, 1) : 1;
 
-    /// <summary>Drop laser ink that has faded away. True when anything went.</summary>
+    /// <summary>Drop laser ink that has faded away, from the screen and from what undo could bring back. True when something on screen went.</summary>
     public bool Expire(double now)
     {
         bool Dead(LiveItem i) => i.DiesAt is { } end && end <= now;
-        if (!items.Any(Dead)) return false;
-        items.RemoveAll(Dead);
+        var went = items.RemoveAll(Dead) > 0;
         for (var i = undo.Count - 1; i >= 0; i--)
         {
             undo[i].RemoveAll(Dead);
             if (undo[i].Count == 0) { undo.RemoveAt(i); wasErase.RemoveAt(i); }
         }
-        return true;
+        return went;
     }
 
     private void Add(LiveItem item) { items.Add(item); undo.Add(new() { item }); wasErase.Add(false); }

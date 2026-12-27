@@ -34,6 +34,16 @@ struct LiveDrawTests {
         #expect(!ink.undo())
     }
 
+    @Test func undoingAnEraseNeverBringsBackFadedInk() {
+        var ink = LiveInk()
+        ink.laser = true; ink.laserSeconds = 2
+        line(&ink, at: 0)
+        ink.eraseAll()
+        #expect(!ink.expire(at: 5))         // nothing on screen went
+        #expect(!ink.undo())
+        #expect(ink.items.isEmpty)
+    }
+
     @Test func laserSecondsAreHeldToTheirLimits() {
         for (asked, used) in [(0.1, 1.5), (99.0, 4.0)] {
             var ink = LiveInk()

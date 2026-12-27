@@ -45,6 +45,17 @@ public class LiveDrawTests
         Assert.False(ink.Undo());
     }
 
+    [Fact]
+    public void UndoingAnEraseNeverBringsBackFadedInk()
+    {
+        var ink = new LiveInk { Laser = true, LaserSeconds = 2 };
+        Line(ink, 0);
+        ink.EraseAll();
+        Assert.False(ink.Expire(5));             // nothing on screen went
+        Assert.False(ink.Undo());
+        Assert.Empty(ink.Items);
+    }
+
     [Theory]
     [InlineData(0.1, 1.5)]
     [InlineData(99, 4)]
