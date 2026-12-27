@@ -1,3 +1,4 @@
+using Perch.Platform.Ui;
 using System.IO;
 using System.Diagnostics;
 using System.Windows.Threading;
@@ -232,6 +233,7 @@ internal sealed class PointerRuntime
             handlers.Add(h);
             host.RegisterActionHandler(h);
         }
+        ScreenFlash.Show = text => FlashHud.Show(text);
         var micHandler = new MicHandler(this);
         handlers.Add(micHandler);
         host.RegisterActionHandler(micHandler);
@@ -972,6 +974,7 @@ internal sealed class PointerRuntime
     {
         var own = ActionExecutor.Run(action);
         if (own == null) return;
+        if (own.Feature != "pointer") { host.RunOnce(own.Spec); return; }      // another feature's action, such as the ratchet toggle
         Dispatch(own.Kind, own.Spec, default, down: true);
         Dispatch(own.Kind, own.Spec, default, down: false);
     }

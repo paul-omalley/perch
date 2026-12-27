@@ -15,7 +15,7 @@ enum SystemActions {
         "screenshotScreenClipboard", "screenshotFrontWindow", "screenshotFrontWindowClipboard",
         "screenshotPointerScreen", "screenshotTimer",
         "copyTextFromScreen", "pickColour", "typeDate", "typeDateTime", "typeDateLong",
-        "cheatSheet", "cheatSheetToggle", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "liveDraw", "liveDrawThrough", "coverBoxes", "coverEdit", "privacyCurtain", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
+        "cheatSheet", "cheatSheetToggle", "toggleRatchet", "pushToTalk", "pushToMute", "toggleCursorRing", "toggleKeystrokes", "toggleKeepAwake", "toggleHideDesktop", "toggleFocusDim", "toggleMirror", "toggleAlwaysOnTop", "zoomStill", "zoomDraw", "liveDraw", "liveDrawThrough", "coverBoxes", "coverEdit", "privacyCurtain", "breakTimer", "teleprompterToggle", "teleprompterPlayPause", "teleprompterFaster", "teleprompterSlower", "teleprompterBack", "teleprompterForward", "teleprompterPrevSection", "teleprompterNextSection", "ringLens", "ringLensToggle", "snapLeft", "snapRight", "firstTwoThirds", "lastThird", "centreHalf", "topLeft", "topRight", "bottomLeft", "bottomRight", "firstThird", "centreThird", "centreTwoThirds", "lastTwoThirds", "almostMaximise", "maximiseHeight", "restoreWindow", "makeSmaller", "makeLarger", "moveLeft", "moveRight", "moveUp", "moveDown", "previousDisplay", "snapTop", "snapBottom", "maximise", "centreWindow", "nextDisplay",
     ]
 
     /// Shows a short message on screen. Set by the app.
@@ -24,11 +24,16 @@ enum SystemActions {
     /// Turns the always-on cursor ring on or off. Set by the app.
     nonisolated(unsafe) static var toggleRing: (() -> Void)?
 
+    /// Switches the wheel between ratchet and free spin. Set by the app.
+    nonisolated(unsafe) static var toggleRatchet: (() -> Void)?
+
     /// Turns Keystrokes on or off. Set by the app.
     nonisolated(unsafe) static var toggleKeystrokes: (() -> Void)?
 
     static func run(_ name: String) {
         switch name {
+        case "toggleRatchet": toggleRatchet?()
+        case "pushToTalk", "pushToMute": Log.info("\(name) needs a held button")   // the engine handles the held ones
         case "toggleCursorRing": DispatchQueue.main.async { toggleRing?() }
         case "toggleKeystrokes": DispatchQueue.main.async { toggleKeystrokes?() }
         case "toggleKeepAwake": DispatchQueue.main.async { KeepAwakeService.shared.toggle() }

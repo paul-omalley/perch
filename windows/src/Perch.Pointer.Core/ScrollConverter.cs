@@ -16,7 +16,7 @@ public sealed class ScrollConverter
     public (int Horizontal, int Vertical) Convert(double dx, double dy, ScrollSettings s)
     {
         double mx = dx, my = dy;
-        if (s.LockAxis)
+        if (s.LockAxis && s.Horizontal)          // with sideways off there is nothing to lock out
         {
             // The first direction moved wins and is kept until the lock is released, so a wobble cannot switch axis mid-scroll.
             if (lockedVertical == null)

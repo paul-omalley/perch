@@ -103,7 +103,6 @@ internal sealed class LogitechService
         LogitechRegistration.RegisterKinds();
         host.RegisterActionHandler(new HapticActionHandler(this));
         host.RegisterActionHandler(new RatchetActionHandler(this));
-        ActionPlanner.RegisterSystemAction("toggleRatchet", a => new FeaturePlan("logitech", "ratchet", a));
         host.RegisterHaptics(HasHaptics, (kind, waveform) => PlayHaptic(waveform, kind));
         host.RegisterEasySwitch(EasySwitchDevices, SwitchEasySwitchHostAsync);
         lastSettings = DeviceSettingsStore.ReadRaw(host.Config);       // what is stored at start-up is not "a change"
@@ -879,18 +878,42 @@ internal sealed class LogitechService
 
     /// <summary>Flip the wheel between ratchet and free spin on every connected mouse that can (the one the button is on, if it can).
     /// Saved as the device's wheel mode, the same as choosing it on the settings page.</summary>
-    public void ToggleRatchet(string? sourceKind = null)
+    public async void ToggleRatchet(string? sourceKind = null)
     {
-        List<string> kinds;
-        lock (gate) kinds = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Kind != null && d.Dev.S.Status.HasSmartShift).Select(d => d.Dev.S.Kind!).Distinct().ToList();
-        if (sourceKind != null && kinds.Contains(sourceKind)) kinds = new List<string> { sourceKind };
-        if (kinds.Count == 0) { ToastCenter.Show("No connected mouse has a ratchet to switch"); return; }
-        foreach (var kind in kinds)
+        try
         {
-            var now = DeviceSettingsStore.For(host.Config, kind)?.WheelModeValue ?? StatusFor(kind)?.WheelMode ?? WheelStyle.Ratchet;
-            var next = now == WheelStyle.FreeSpin ? WheelStyle.Ratchet : WheelStyle.FreeSpin;
-            ChangeSettings(kind, d => d.WheelModeValue = next);
-            ToastCenter.Show(next == WheelStyle.FreeSpin ? "Scroll wheel: free spin" : "Scroll wheel: ratchet");
+            List<string> kinds;
+            lock (gate) kinds = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Kind != null && d.Dev.S.Status.HasSmartShift).Select(d => d.Dev.S.Kind!).Distinct().ToList();
+            if (sourceKind != null && kinds.Contains(sourceKind)) kinds = new List<string> { sourceKind };
+            if (kinds.Count == 0) { ScreenFlash.Show("No connected mouse has a ratchet to switch"); return; }
+            foreach (var kind in kinds)
+            {
+                await RefreshAsync(kind);          // the mouse's own button may have changed it since it was last read
+                var saved = DeviceSettingsStore.For(host.Config, kind)?.WheelModeValue;
+                var next = (StatusFor(kind)?.WheelMode ?? saved) == WheelStyle.FreeSpin ? WheelStyle.Ratchet : WheelStyle.FreeSpin;
+                ChangeSettings(kind, d => d.WheelModeValue = next);
+                if (saved == next) Resend(kind);   // nothing changed in the config, so nothing else would send it
+                ScreenFlash.Show(next == WheelStyle.FreeSpin ? "Scroll wheel: free spin" : "Scroll wheel: ratchet");
+            }
+        }
+        catch (Exception e) { Log.Error("Could not switch the wheel", e); }
+    }
+
+    private void Resend(string kind)
+    {
+        var settings = DeviceSettingsStore.For(host.Config, kind);
+        if (settings == null) return;
+        List<LogitechDevice> targets;
+        lock (gate) targets = devices.Values.Where(d => d.Dev.S.Ready && d.Dev.S.Kind == kind).ToList();
+        foreach (var t in targets)
+        {
+            var ld = t;
+            RunAsync(() => ld.RunExclusive(async () =>
+            {
+                await SettingsApplier.Apply(ld.Dev, settings, SettingGroups.Wheel, onArrival: false).ConfigureAwait(false);
+                await StatusReader.Read(ld.Dev).ConfigureAwait(false);
+                RaiseChangedIfNeeded();
+            }));
         }
     }
 

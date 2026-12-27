@@ -59,7 +59,7 @@ public struct ScrollConverter {
     public mutating func convert(dx: Double, dy: Double, settings s: ScrollSettings)
         -> (horizontal: Int, vertical: Int) {
         var mx = dx, my = dy
-        if s.lockAxis {
+        if s.lockAxis && s.horizontal {          // with sideways off there is nothing to lock out
             // The first direction moved wins and is kept until the lock is released, so a wobble cannot switch axis mid-scroll.
             if lockedVertical == nil {
                 travelX += abs(mx); travelY += abs(my)
