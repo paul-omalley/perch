@@ -168,6 +168,7 @@ struct PerchSettingsContent: View {
                 MaterialSwitchItem("Haptic feedback", isOn: bind(\.haptics, actions.setHaptics), anchor: "settings.haptic")
             }
             startup
+            ShortcutTranslationSection()
             MaterialSettingsSection("Updates", footer: "Asks GitHub for a newer version, only when you press this.") {
                 MaterialActionsBlock {
                     MaterialButton(title: "Check for Updates", style: .tonal, size: .small) { Updates.check() }

@@ -84,6 +84,9 @@ public static class InputSender
         }
     }
 
+    /// <summary>Send presses and releases in one go, in the order given.</summary>
+    public static void Strokes(IReadOnlyList<Perch.Core.KeyStroke> strokes) => Send(strokes.Select(k => Key(k.Vk, !k.Down)).ToArray());
+
     /// <summary>Press the keys in order and leave them down.</summary>
     public static void ChordDown(IReadOnlyList<ushort> keys) => Send(keys.Select(k => Key(k, false)).ToArray());
 

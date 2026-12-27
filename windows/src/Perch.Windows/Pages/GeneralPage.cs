@@ -206,6 +206,53 @@ internal sealed class GeneralPage : PerchPage
         return Ui.Row("Interface font", "Roboto Flex is bundled with Perch. Falls back to Segoe UI Variable if unavailable.", box);
     }
 
+    private static FrameworkElement TranslationSection()
+    {
+        var s = Engine.ShortcutTranslation.Settings;
+        void Change(Func<Perch.Core.TranslationSettings, Perch.Core.TranslationSettings> edit) =>
+            Engine.ShortcutTranslation.Settings = edit(Engine.ShortcutTranslation.Settings);
+        return Ui.Section("Mac-style shortcuts", "Command + a key sends the Windows shortcut listed below. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, apps run as administrator are not translated, and nor is Perch itself. An editor with a built-in terminal sends Ctrl+C there too.",
+            Ui.ToggleRow("Use Mac-style shortcuts", null, s.Enabled, on => Change(x => x with { Enabled = on })),
+            Ui.ComboRow("Command key", "Alt sits where Command does on a Mac keyboard.", new[] { false, true }, s.UseAlt ? 1 : 0,
+                        alt => alt ? "Alt (left)" : "Windows key", alt => Change(x => x with { UseAlt = alt })),
+            Ui.ToggleRow("Command + arrows move to the start or end", "Instead of snapping windows.", s.Arrows, on => Change(x => x with { Arrows = on })),
+            Ui.TextRow("Apps to leave alone", "Program names, separated by commas.", s.Exclude, v => Change(x => x with { Exclude = v })),
+            KeyList());
+    }
+
+    /// <summary>One row for each key, and a box to add another. Redrawn in place after a change.</summary>
+    private static FrameworkElement KeyList()
+    {
+        var list = new System.Windows.Controls.StackPanel();
+        void Set(string from, string? to)
+        {
+            Engine.ShortcutTranslation.Settings = Engine.ShortcutTranslation.Settings.WithChange(from, to);
+            Draw();
+        }
+        void Draw()
+        {
+            list.Children.Clear();
+            var changes = Engine.ShortcutTranslation.Settings.ChangeMap();
+            foreach (var from in Perch.Core.TranslationSettings.BuiltinKeys.Concat(changes.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                var to = changes.TryGetValue(from, out var changed) ? changed : Perch.Core.TranslationSettings.Builtin(from);
+                var title = "Command + " + Perch.Core.Actions.ChordText.Describe(from);
+                list.Children.Add(Ui.Row(title, to == "none" ? "Left to Windows." : changes.ContainsKey(from) ? "Changed." : null, Ui.Horizontal(
+                    new ChordRecorder(to == "none" ? null : to, chord => Set(from, chord ?? "none")),
+                    Ui.ButtonFor("Default", () => Set(from, null), SymbolRegular.ArrowReset24))));
+            }
+            list.Children.Add(Ui.Row("Change another key", "Click, then press the key on its own, or with Shift.", new ChordRecorder(null, pressed =>
+            {
+                if (pressed == null || pressed.Contains("ctrl+") || pressed.Contains("alt+") || pressed.Contains("win+")) return;
+                if (Perch.Core.TranslationSettings.BuiltinKeys.Contains(pressed) || Engine.ShortcutTranslation.Settings.ChangeMap().ContainsKey(pressed)) return;
+                // A key Perch already translates starts as "left to Windows"; any other starts as Ctrl with the same key.
+                Set(pressed, Perch.Core.TranslationSettings.Builtin(pressed) == "none" ? "ctrl+" + pressed : "none");
+            })));
+        }
+        Draw();
+        return list;
+    }
+
     public override FrameworkElement Build(PageContext ctx)
     {
         var host = ctx.Host;
@@ -243,6 +290,7 @@ internal sealed class GeneralPage : PerchPage
         var note = Ui.Caption("The Windows side of Perch. It reads and writes the same config.json as the Mac app. ELECOM Mouse Assistant can stay installed (its drivers are used) but must not be running at the same time.");
         return Ui.ScrollPage(Ui.FormColumn, Ui.PageHeader("Perch Settings", "Settings for Perch itself."),
             Ui.Section("App", null, rows.ToArray()),
+            TranslationSection(),
             Ui.Section("Files", null, files.ToArray()),
             Ui.Section("About", null,
                 Ui.Row("Updates", "Asks GitHub for a newer version, only when you press this. Nothing is installed without asking.",

@@ -192,6 +192,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .sink { [weak self] _ in self?.updateBadge(); self?.refreshMenuPanelSoon() }
             .store(in: &badgeCancellables)
         installMenuPanel()
+        ShortcutTranslationService.shared.start(isPaused: { [weak self] in !(self?.engine.enabled ?? true) })
 
         hid.onButton = { [weak self] bit, down, pid in
             guard let self else { return }
@@ -1130,6 +1131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func checkForUpdates() { Updates.check() }
+    @objc private func toggleShortcutTranslation() { ShortcutTranslationService.isEnabled.toggle() }
 
     private func showEscapeHatchMenu() {
         menuPanel?.close(.otherMenu)
@@ -1140,6 +1142,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
         updates.target = self
         menu.addItem(updates)
+        let translate = NSMenuItem(title: "Windows-style shortcuts", action: #selector(toggleShortcutTranslation), keyEquivalent: "")
+        translate.target = self
+        translate.state = ShortcutTranslationService.isEnabled ? .on : .off
+        menu.addItem(translate)
         menu.addItem(.separator())
         let quitItem = NSMenuItem(title: "Quit Perch", action: #selector(quit), keyEquivalent: "q")
         quitItem.target = self

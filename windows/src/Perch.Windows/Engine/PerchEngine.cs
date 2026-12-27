@@ -73,6 +73,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         config = LoadConfig();
         attributor = TryCreateAttributor();
         hooks = new HookEngine(this);
+        hooks.Rewriter = new ShortcutTranslation(() => foreground.Current);
         elecom = new ElecomEngine(() => PlainResolved(DeviceKinds.IstPro).Raw);
         elecom.ButtonEvent += OnElecomButton;
         elecom.StatusChanged += () => StatusChanged?.Invoke();
