@@ -82,6 +82,7 @@ internal sealed class App : Application
             wait.Start();
             return;
         }
+        try { Startup.Repair(); } catch (Exception e) { Log.Warn("Could not check the start-at-login entry: " + e.Message); }
         StartNormally();
     }
 
