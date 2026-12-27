@@ -238,14 +238,14 @@ internal sealed class EffectsPage : PointerPageBase, IAnchorAware
         }
         ShowLive(fx.MagnifierLive);
         var shapes = new[] { LensShape.Circle, LensShape.RoundedSquare, LensShape.Squircle, LensShape.Rhombus };
-        yield return Ui.Section("Magnifier", "Live needs Windows 10 (version 2004) or newer. It copies only the patch of screen under the lens.",
+        yield return Ui.Section("Magnifier", "A screen share of the whole display shows the lens.",
             Ui.ComboRow("Lens shape", null, shapes, Array.IndexOf(shapes, fx.MagnifierShape), s => s switch { LensShape.Circle => "Circle", LensShape.RoundedSquare => "Rounded square", LensShape.Squircle => "Squircle", _ => "Diamond" }, s => Fx(e => e.MagnifierShape = s), 200),
             Ui.ComboRow("Scroll wheel or two-finger scroll changes the zoom", "While the lens is showing. With Shift held, an ordinary scroll still scrolls the page.", ScrollModes, Array.IndexOf(ScrollModes, fx.MagnifierScrollMode), ScrollModeName,
                 m => Fx(e => { e.MagnifierScrollMode = m; e.MagnifierScrollZoom = m == ScrollZoomMode.WhileOpen; }), 230),
             PageRows.Slider("Size", "Lens diameter, as a share of the screen height.", 10, 100, fx.MagnifierDiameterPercent, v => Fx(e => e.MagnifierDiameterPercent = Math.Round(v)), v => $"{v:0}%", 1).Anchor("magnifier.size"),
             PageRows.Slider("Magnification", null, 1.25, 8, fx.Magnification, v => Fx(e => e.Magnification = Math.Round(v / 0.25) * 0.25), v => $"{v:0.00}x", 0.25).Anchor("magnifier.magnification"),
             ColourRow("Rim colour", "A hex colour such as #FFFFFF. A black band always sits outside it.", fx.MagnifierColor, hex => Fx(e => e.MagnifierColor.TrySetHex(hex))),
-            Ui.ToggleRow("Show the picture as sharp pixels", "Off smooths the magnified picture.", fx.MagnifierCrisp, on => Fx(e => e.MagnifierCrisp = on)),
+            Ui.ToggleRow("Show the picture as sharp pixels", "For the frozen snapshot, and for a live lens only where Windows cannot make one itself.", fx.MagnifierCrisp, on => Fx(e => e.MagnifierCrisp = on)),
             Ui.ToggleRow("Live: update as the screen changes", null, fx.MagnifierLive, on => { Fx(e => e.MagnifierLive = on); ShowLive(on); }).Anchor("magnifier.live"),
             liveHost);
     }
