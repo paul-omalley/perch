@@ -1,3 +1,4 @@
+import UserNotifications
 import Carbon.HIToolbox
 import Combine
 import Foundation
@@ -38,7 +39,9 @@ final class HealthService: ObservableObject {
         self.settings = settings
         settings.$logitechStatuses.receive(on: DispatchQueue.main).sink { [weak self] statuses in
             MainActor.assumeIsolated {
-                for s in statuses { if let kind = s.kind, let pct = s.batteryPercent { self?.logBattery(kind, pct, charging: s.charging) } }
+                // One per kind: two mice of one model share a history and a notice.
+                var seen: Set<DeviceKind> = []
+                for s in statuses { if let kind = s.kind, let pct = s.batteryPercent, seen.insert(kind).inserted { self?.logBattery(kind, pct, charging: s.charging) } }
             }
         }.store(in: &cancellables)
         // Bluetooth devices macOS reads the battery of itself (Magic devices and most Bluetooth keyboards and mice).
@@ -50,7 +53,35 @@ final class HealthService: ObservableObject {
     // MARK: Battery
 
     func logBattery(_ kind: DeviceKind, _ percent: Int, charging: Bool) {
+        noteLowBattery(kind, percent, charging: charging)
         if batteryStore.record(BatterySample(date: Date(), percent: percent, charging: charging), deviceID: kind.rawValue) { revision += 1 }
+    }
+
+    static let lowBatteryKey = "lowBatteryNotices"
+
+    private func noteLowBattery(_ kind: DeviceKind, _ percent: Int, charging: Bool) {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.lowBatteryKey) else { return }
+        let key = "lowBatteryWarned.\(kind.rawValue)"
+        let before = defaults.integer(forKey: key)
+        let next = LowBatteryAlerts.next(warned: before, percent: percent, charging: charging)
+        guard next.notify else { if next.warned != before { defaults.set(next.warned, forKey: key) }; return }
+        let title = kind.title
+        let center = UNUserNotificationCenter.current()
+        center.delegate = ForegroundNotices.shared          // or nothing shows while Perch is in front
+        center.getNotificationSettings { settings in
+            // Not remembered as said unless it can be shown, so allowing notices later still tells.
+            guard settings.authorizationStatus == .authorized else { return }
+            UserDefaults.standard.set(next.warned, forKey: key)
+            let content = UNMutableNotificationContent()
+            content.title = "Low battery"
+            content.body = "\(title) is at \(percent)%."
+            center.add(UNNotificationRequest(identifier: key, content: content, trigger: nil))
+        }
+    }
+
+    func forgetLowBatteryWarnings() {
+        for kind in DeviceKind.allCases { UserDefaults.standard.removeObject(forKey: "lowBatteryWarned.\(kind.rawValue)") }
     }
 
     func batterySamples(for kind: DeviceKind) -> [BatterySample] { _ = revision; return batteryStore.samples(deviceID: kind.rawValue) }
@@ -305,5 +336,13 @@ final class KeyActivityMonitor {
             logs[id] = log
             dirty = true
         }
+    }
+}
+
+private final class ForegroundNotices: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let shared = ForegroundNotices()
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list])
     }
 }

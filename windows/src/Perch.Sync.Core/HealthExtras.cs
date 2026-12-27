@@ -16,6 +16,12 @@ public static class BatteryStores
     /// <summary>Raised (on the thread that recorded) with the device kind when a reading was kept. Handlers must not throw and should hop to the UI thread.</summary>
     public static event Action<string>? Recorded;
 
+    /// <summary>Tell listeners to look at a device's last reading again, such as when notices have just been switched on.</summary>
+    public static void Announce(string deviceKind)
+    {
+        try { Recorded?.Invoke(deviceKind); } catch (Exception) { }
+    }
+
     public static BatteryStore For(string directory)
     {
         var key = Path.GetFullPath(directory);

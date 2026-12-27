@@ -1,3 +1,4 @@
+using Perch.Sync.Core;
 using Microsoft.Win32;
 using Perch.Core.Tray;
 using Perch.Platform;
@@ -27,6 +28,18 @@ internal sealed class TrayIcon : IDisposable
     private readonly Action settingsChanged, systemChanged;
 
     public TrayPopupController Popup => popup;
+
+    // A native notification, so it shows with every Perch window closed. Raised on the thread that read the battery.
+    private void OnBattery(string kind) => engine.RunOnUi(() =>
+    {
+        try
+        {
+            var folder = System.IO.Path.Combine(engine.DataDir, "health");
+            if (BatteryStores.For(folder).Samples(kind).LastOrDefault() is not { } last || !LowBatteryAlerts.Note(folder, kind, last.Percent, last.Charging)) return;
+            icon.ShowBalloonTip(10000, "Low battery", $"{Perch.Core.Config.DeviceKinds.Title(kind)} is at {last.Percent}%.", WF.ToolTipIcon.Warning);
+        }
+        catch (Exception e) { Log.Error("The low-battery notice failed", e); }
+    });
 
     public TrayIcon(PerchEngine engine, FeatureHost features, Action<string?> show, Action quit)
     {
@@ -59,6 +72,7 @@ internal sealed class TrayIcon : IDisposable
             catch (Exception ex) { Log.Error("Tray icon click handler failed", ex); }
         };
         engine.StatusChanged += () => engine.RunOnUi(RefreshStatus);
+        BatteryStores.Recorded += OnBattery;
         awakeWatch.Tick += (_, _) => RefreshIcon();
         awakeWatch.Start();
 
@@ -104,6 +118,7 @@ internal sealed class TrayIcon : IDisposable
     public void Dispose()
     {
         awakeWatch.Stop();
+        BatteryStores.Recorded -= OnBattery;
         AppearanceSettings.TrayIconChanged -= settingsChanged;
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
