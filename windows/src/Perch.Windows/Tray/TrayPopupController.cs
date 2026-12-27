@@ -296,6 +296,9 @@ internal sealed class TrayPopupController : IDisposable
         {
             new() { Id = "enabled", Title = "Enabled", Icon = SymbolRegular.Power24, Kind = TrayPanelRowKind.Toggle, Checked = !engine.IsPaused, ClosesPanel = false, OnActivate = () => engine.IsPaused = !engine.IsPaused },
         };
+        controls.Add(new TrayPanelRow { Id = "macShortcuts", Title = "Mac-style shortcuts", Icon = SymbolRegular.Keyboard24, Kind = TrayPanelRowKind.Toggle,
+            Checked = Engine.ShortcutTranslation.Settings.Enabled, ClosesPanel = false,
+            OnActivate = () => Engine.ShortcutTranslation.Settings = Engine.ShortcutTranslation.Settings with { Enabled = !Engine.ShortcutTranslation.Settings.Enabled } });
         var macroCount = Perch.Macros.Core.MacroStore.Read(engine.Config).Count;
         if (TrayMenuText.OffersStopAllMacros(macroCount))
         {

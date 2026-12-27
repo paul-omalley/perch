@@ -76,8 +76,19 @@ public interface IHyperKeyHook
     void OnMouseDown();
 }
 
+/// <summary>Turns one shortcut into another. Sees real (not injected) keys only, on the hook thread.</summary>
+public interface IKeyRewriter
+{
+    /// <summary>Returns true to swallow the key event.</summary>
+    bool OnKey(ushort vk, bool down);
+    void Reset();
+}
+
 public sealed class HookEngine : IDisposable
 {
+    private volatile IKeyRewriter? rewriter;
+    public IKeyRewriter? Rewriter { get => rewriter; set => rewriter = value; }
+
     private const uint WM_REINSTALL = 0x8001;                   // WM_APP + 1, posted to the hook thread
 
     private readonly IHookHost host;
@@ -172,6 +183,7 @@ public sealed class HookEngine : IDisposable
     /// </summary>
     private void ReleaseSwallowed()
     {
+        rewriter?.Reset();
         if (swallowedDown.Count > 0)
         {
             foreach (var (trigger, device) in swallowedDown.ToList()) host.Fire(new TriggerEvent(device, trigger, false, false));
@@ -375,7 +387,7 @@ public sealed class HookEngine : IDisposable
     private IntPtr KeyProc(int code, IntPtr wParam, IntPtr lParam)
     {
         if (code < 0) return Next(code, wParam, lParam, false);
-        if (host.Paused) { if (swallowedKeys.Count > 0) ReleaseSwallowed(); return Next(code, wParam, lParam, false); }
+        if (host.Paused) { rewriter?.Reset(); if (swallowedKeys.Count > 0) ReleaseSwallowed(); return Next(code, wParam, lParam, false); }
         try
         {
             var s = ReadKey(lParam);
@@ -396,6 +408,8 @@ public sealed class HookEngine : IDisposable
                 if (!isDown) keysDown.Remove(vk);
                 foreach (var o in ko) if (o.WantsKeys) o.OnAnyKey(vk, s.ScanCode, isDown, repeat);
             }
+            if (s.ExtraInfo != Win32.PerchMagic && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0
+                && rewriter?.OnKey(vk, keyDown) == true) return (IntPtr)1;
             var os = observers;
             if (os.Length > 0 && IsDismissKey(vk) && (s.Flags & (Win32.LLKHF_INJECTED | Win32.LLKHF_LOWER_IL_INJECTED)) == 0 && s.ExtraInfo != Win32.PerchMagic)
             {

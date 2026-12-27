@@ -206,6 +206,19 @@ internal sealed class GeneralPage : PerchPage
         return Ui.Row("Interface font", "Roboto Flex is bundled with Perch. Falls back to Segoe UI Variable if unavailable.", box);
     }
 
+    private static FrameworkElement TranslationSection()
+    {
+        var s = Engine.ShortcutTranslation.Settings;
+        void Change(Func<Perch.Core.TranslationSettings, Perch.Core.TranslationSettings> edit) =>
+            Engine.ShortcutTranslation.Settings = edit(Engine.ShortcutTranslation.Settings);
+        return Ui.Section("Mac-style shortcuts", "Command + C, V, X, Z, A, S, F, N, O, P, T and W act as Ctrl, Q closes the app, Tab switches apps and Space opens Search. In a terminal, copy and paste still work and Ctrl+C still interrupts. Windows + L still locks the PC, and apps run as administrator are not translated.",
+            Ui.ToggleRow("Use Mac-style shortcuts", null, s.Enabled, on => Change(x => x with { Enabled = on })),
+            Ui.ComboRow("Command key", "Alt sits where Command does on a Mac keyboard.", new[] { false, true }, s.UseAlt ? 1 : 0,
+                        alt => alt ? "Alt (left)" : "Windows key", alt => Change(x => x with { UseAlt = alt })),
+            Ui.ToggleRow("Command + arrows move to the start or end", "Instead of snapping windows.", s.Arrows, on => Change(x => x with { Arrows = on })),
+            Ui.TextRow("Apps to leave alone", "Program names, separated by commas.", s.Exclude, v => Change(x => x with { Exclude = v })));
+    }
+
     public override FrameworkElement Build(PageContext ctx)
     {
         var host = ctx.Host;
@@ -243,6 +256,7 @@ internal sealed class GeneralPage : PerchPage
         var note = Ui.Caption("The Windows side of Perch. It reads and writes the same config.json as the Mac app. ELECOM Mouse Assistant can stay installed (its drivers are used) but must not be running at the same time.");
         return Ui.ScrollPage(Ui.FormColumn, Ui.PageHeader("Perch Settings", "Settings for Perch itself."),
             Ui.Section("App", null, rows.ToArray()),
+            TranslationSection(),
             Ui.Section("Files", null, files.ToArray()),
             Ui.Section("About", null,
                 Ui.Row("Updates", "Asks GitHub for a newer version, only when you press this. Nothing is installed without asking.",
