@@ -434,6 +434,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
                 IFeatureActionHandler? fh;
                 lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh);
                 if (fh == null) return $"Nothing handles the action kind '{fp.Kind}'.";
+                if (fp.Kind == "micHold") return "Push-to-talk and push-to-mute need a held button.";
                 fh.Down(fp.Spec, default); fh.Up(fp.Spec, default);
                 return null;
             }
@@ -474,7 +475,7 @@ internal sealed class PerchEngine : IHookHost, IHookHostEx, IPerchHost, IDisposa
         {
             h.Timer?.Dispose();
             if (h.Plan is ChordPlan c) InputSender.ChordUp(c.Keys);
-            else if (h.Plan is FeaturePlan fp) { IFeatureActionHandler? fh; lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh); fh?.Up(fp.Spec, h.Source); }
+            else if (h.Plan is FeaturePlan fp) { IFeatureActionHandler? fh; lock (handlerGate) handlers.TryGetValue(fp.Kind, out fh); fh?.Cancel(fp.Spec, h.Source); }
             held.Remove(trigger);
         }
     }

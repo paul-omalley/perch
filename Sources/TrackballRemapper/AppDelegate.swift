@@ -118,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Wave devices (Elgato Wave XLR, Wave:3) ignore CoreAudio mute writes; their input mute goes to Wave Link's local API instead.
         AudioRuntime.controller = AudioController(hardware: RoutedAudioHardware(base: CoreAudioHardware(), waveLink: WaveLinkClient()), stash: UserDefaultsAudioStash(), settings: config.audio,
                                                   settingsChanged: { [weak self] in self?.config.audio = $0 })
+        MicService.shared.flash = { [weak self] in self?.flash($0, seconds: 3) }
+        MicService.shared.apply(config.audio)
         GlobalHotKey.keepAwake.onPress = { KeepAwakeService.shared.toggle() }
         GlobalHotKey.hideDesktop.onPress = { DesktopService.shared.toggleHideDesktop() }
         GlobalHotKey.focusDim.onPress = { DesktopService.shared.toggleDim() }
@@ -657,6 +659,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PointerToolsService.shared.shutdown()
         AlwaysOnTopService.shared.shutdown()
         ZoomToolsService.shared.shutdown()
+        MicService.shared.abort()
         TeleprompterService.shared.shutdown()
         engine.ensurePointerAttached()
         tap.stop()
@@ -1352,6 +1355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         TeleprompterService.shared.apply(cfg.teleprompter)
         TalkTimerService.shared.applySettings()
         AudioRuntime.controller?.apply(settings: cfg.audio)
+        MicService.shared.apply(cfg.audio)
         SceneService.shared.refreshConfig()
     }
 

@@ -15,6 +15,13 @@ public struct AudioSettings: Codable, Equatable, Sendable {
     public var mutedOutputs: [String]
     /// UIDs of input devices Perch keeps muted.
     public var mutedInputs: [String]
+    /// The MIC LIVE / MUTED corner pill.
+    public var micPill = false
+    /// Optional held shortcuts for push-to-talk and push-to-mute.
+    public var talkKeyCode: Int?
+    public var talkModifiers: [String] = []
+    public var muteKeyCode: Int?
+    public var muteModifiers: [String] = []
 
     public init(enabled: Bool = true, keepMuted: Bool = true, hiddenDevices: [String] = [], mutedOutputs: [String] = [], mutedInputs: [String] = []) {
         self.enabled = enabled; self.keepMuted = keepMuted
@@ -27,6 +34,9 @@ public struct AudioSettings: Codable, Equatable, Sendable {
         func get<T: Decodable>(_ key: CodingKeys, _ fallback: T) -> T { (try? c.decodeIfPresent(T.self, forKey: key)) ?? fallback }
         enabled = get(.enabled, d.enabled); keepMuted = get(.keepMuted, d.keepMuted)
         hiddenDevices = get(.hiddenDevices, d.hiddenDevices); mutedOutputs = get(.mutedOutputs, d.mutedOutputs); mutedInputs = get(.mutedInputs, d.mutedInputs)
+        micPill = get(.micPill, false); talkModifiers = get(.talkModifiers, []); muteModifiers = get(.muteModifiers, [])
+        talkKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .talkKeyCode)) ?? nil
+        muteKeyCode = (try? c.decodeIfPresent(Int.self, forKey: .muteKeyCode)) ?? nil
     }
 
     /// The same settings with no empty UID and no repeated UID (the first of each stays, in its place).

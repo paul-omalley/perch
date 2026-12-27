@@ -160,6 +160,7 @@ public static class SearchCatalog
             // Audio
             Setting("audio.enabled", "Show Output and Input in the tray panel", "speaker.wave.2", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled")),
             Setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted")),
+            Setting("audio.micPill", "Push-to-talk and the mic pill", "mic", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("push to talk", "push to mute", "mute", "cough")),
             Setting("audio.show", "Show a device in the menu", "list.bullet", SearchDestination.Page("audio"), new[] { Presenting, "Audio" }, W("show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices")),
             // Teleprompter
             Setting("teleprompter.mode", "Teleprompter mode", "text.alignleft", SearchDestination.Page("teleprompter"), new[] { Presenting, "Teleprompter" }, W("manual", "pace", "voice", "scroll", "follow my voice")),

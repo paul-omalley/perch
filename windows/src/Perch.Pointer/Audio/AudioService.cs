@@ -80,6 +80,15 @@ public sealed class AudioService : IDisposable
         return text;
     }
 
+    public string? DefaultMic() => controller.DefaultInput;
+    public bool? MicMuted(string uid) => controller.InputMuted(uid);
+    public bool HoldMute(string uid, bool muted)
+    {
+        var ok = controller.HoldMute(uid, muted);
+        Changed?.Invoke();
+        return ok;
+    }
+
     public static bool IsFailure(string text) => AudioController.IsFailure(text);
 
     private void SaveSettings(AudioSettings next)

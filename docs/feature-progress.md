@@ -14,18 +14,20 @@ Read this first in a new session. One feature at a time, each with its own minor
 | E part 2: live zoom that shows in shares | 2.21.0 | Windows: the magnifier lens drawn by the Magnification control (`Overlay/ShareableLens.cs`). Full-screen transform does **not** show in shares. |
 | F cover boxes and privacy curtain | 2.22.0 | `docs/screen-cover.md`. Solid boxes only; tied to Scenes; boxes kept per computer. |
 | G Teleprompter v2 | 2.23.0 | `docs/teleprompter.md`. Slides are followed by counting clicks. |
-| M in-app updater | 2.24.0 | `docs/updates.md`. Done early at the user's request. Needs a published release with update files. |
+| M in-app updater | 2.24.0 | `docs/updates.md`. Done early at the user's request. Needs a published release with update files. 2.24.0 is published and installed. |
+| H push-to-talk and push-to-mute | 2.25.0 | `docs/audio.md`. Default input; rests muted after talk is used. |
 
 ## Next
 
 * Possibly: a full-screen cursor-following zoom with the same control, if still wanted. The spotlight and cursor ring are also hidden from shares; ask whether to change that.
-* Then H push-to-talk and push-to-mute, I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.25.0.
+* Then I input extras, J quality of life, K Stream Deck and Raycast, L `perch mcp`. Versions follow on from 2.26.0.
 
 ## Not built on a Mac
 
 No Mac is available, so none of this has been compiled or its Swift tests run:
 
 * All Mac changes from 2.18.1 to 2.19.1 (2.16.0 to 2.18.0 were probably never tested there either).
+* 2.25.0: `RemapperCore/Audio/MicHold.swift`, `holdMute` in `AudioController`, `TrackballRemapper/Audio/MicService.swift`, hot keys, engine and Audio page wiring, `MicHoldTests.swift`.
 * 2.24.0: `RemapperCore/UpdateCheck.swift`, `TrackballRemapper/Updates.swift`, its menu item and settings section, `UpdateCheckTests.swift`.
 * 2.23.0: `RemapperCore/Teleprompter/SlideFollow.swift`, the follow-slides monitor and badge drawing in the teleprompter, its setting and page row, the Home tile and `SlideFollowTests.swift`.
 * 2.22.0: `RemapperCore/ScreenCover.swift`, `ZoomTools/CoverService.swift`, its wiring, the Scenes field and `ScreenCoverTests.swift`.
@@ -33,6 +35,7 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 
 ## Unverified by hand
 
+* 2.25.0: push-to-talk and push-to-mute on a real microphone, the pill, the shortcuts and the lost-release paths.
 * 2.24.0: downloading and installing an update (no release has update files yet).
 * 2.23.0: following a real slideshow or clicker, the Home tile and the settings row.
 * 2.22.0: the Windows cover windows were checked on their own on two displays (click-through, curtain blocks clicks, editor saves). Not tried: drawing boxes with a real mouse, shortcuts, tray, page, Scenes, or what a viewer sees in a call.

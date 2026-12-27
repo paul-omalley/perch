@@ -8,6 +8,7 @@ using Perch.Input;
 using Perch.Platform;
 using Perch.Platform.Features;
 using Perch.Pointer.Core;
+using Perch.Pointer.Core.Audio;
 using Perch.Pointer.Overlay;
 using Perch.Pointer.PointerTools;
 using Perch.Pointer.Presenting;
@@ -35,6 +36,18 @@ internal sealed class PointerRuntime
         public Handler(PointerRuntime rt, string kind) { this.rt = rt; Kind = kind; }
         public void Down(ActionSpec action, TriggerEvent source) => rt.Post(() => rt.Dispatch(Kind, action, source, down: true));
         public void Up(ActionSpec action, TriggerEvent source) => rt.Post(() => rt.Dispatch(Kind, action, source, down: false));
+    }
+
+    /// <summary>Push-to-talk and push-to-mute: a press, a release, and a cancel that must not unmute.</summary>
+    private sealed class MicHandler : IFeatureActionHandler
+    {
+        private readonly PointerRuntime rt;
+        public MicHandler(PointerRuntime rt) => this.rt = rt;
+        public string Kind => "micHold";
+        private static string Holder(TriggerEvent source) => source.Trigger.ToString();
+        public void Down(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Down(a.SystemAction == "pushToMute" ? MicHoldKind.Mute : MicHoldKind.Talk, Holder(source)));
+        public void Up(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Up(Holder(source)));
+        public void Cancel(ActionSpec a, TriggerEvent source) => rt.Post(() => rt.mic.Abort());
     }
 
     private sealed class EffectsOutput : IEffectsOutput
@@ -95,6 +108,7 @@ internal sealed class PointerRuntime
     private readonly ZoomToolsService zoomTools;
     private readonly Momentum.MomentumService momentum;
     private readonly Audio.AudioService audio;
+    private readonly Audio.MicService mic;
     private readonly HyperKey.HyperKeyController hyperKey;
     private readonly Teleprompter.TeleprompterService teleprompter;
     private readonly Presenting.TalkTimerService talkTimer;
@@ -114,6 +128,7 @@ internal sealed class PointerRuntime
     private DispatcherTimer? slowTestTimer;
 
     internal Audio.AudioService Audio => audio;
+    internal Audio.MicService Mic => mic;
     internal HyperKey.HyperKeyController HyperKey => hyperKey;
     internal Teleprompter.TeleprompterService Teleprompter => teleprompter;
     internal Presenting.TalkTimerService TalkTimer => talkTimer;
@@ -127,6 +142,7 @@ internal sealed class PointerRuntime
         wheel = new WheelPipeline(host);
         momentum = new Momentum.MomentumService(host, () => frames);
         audio = new Audio.AudioService(host);
+        mic = new Audio.MicService(audio, host.DataDir);
         hyperKey = new HyperKey.HyperKeyController(host, ui);
         teleprompter = new Teleprompter.TeleprompterService(host, ui);
         talkTimer = new Presenting.TalkTimerService(host, ui, teleprompter);
@@ -213,6 +229,11 @@ internal sealed class PointerRuntime
             handlers.Add(h);
             host.RegisterActionHandler(h);
         }
+        var micHandler = new MicHandler(this);
+        handlers.Add(micHandler);
+        host.RegisterActionHandler(micHandler);
+        foreach (var name in new[] { "pushToTalk", "pushToMute" })
+            ActionPlanner.RegisterSystemAction(name, a => new FeaturePlan("pointer", "micHold", a));
         RefreshMonitors();
         host.AddPointerFilter(tools.Filter);         // first, so Cursor Wrap sees every move before the slow pointer can take it
         host.AddPointerFilter(filter);
@@ -245,6 +266,7 @@ internal sealed class PointerRuntime
         host.RemovePointerFilter(tools.Filter);
         tools.Dispose();
         pins.Dispose();                // every pinned window is let go before Perch exits
+        mic.Dispose();                 // muted if a talk hold was used
         zoomTools.Dispose();           // a zoom or a break on screen is closed and the three hot keys are given back
         keystrokes.Dispose();
         keepAwake.Dispose(); desktop.Dispose(); mirror.Dispose();
@@ -304,6 +326,8 @@ internal sealed class PointerRuntime
         catch (Exception e) { Log.Error("Could not read the pointer tools settings", e); }
         try { pins.Apply(PointerConfig.WindowTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Always On Top settings", e); }
+        try { mic.Apply(host.Config); }
+        catch (Exception e) { Log.Warn("Could not apply the microphone settings: " + e.Message); }
         try { zoomTools.Apply(PointerConfig.ZoomTools(host.Config)); }
         catch (Exception e) { Log.Error("Could not read the Zoom and Draw settings", e); }
     }
@@ -347,6 +371,7 @@ internal sealed class PointerRuntime
         Safely("cursor ring lens", () => ring.ReleaseHolds());
         Safely("pointer tools", () => tools.ReleaseAll());
         Safely("zoom and draw", () => zoomTools.CloseAll());
+        Safely("microphone", () => mic.Abort());
         effectsBit = gestureBit = scrollBit = slowBit = 0;
         Safely("timers", AfterEffects);
         Safely("raw", UpdateRawWanted);

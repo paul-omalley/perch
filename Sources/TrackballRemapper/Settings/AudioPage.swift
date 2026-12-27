@@ -15,7 +15,7 @@ struct AudioPage: View {
     @State private var rows: [AudioPageRow]?
     @State private var notice: String?
 
-    private func binding(_ keyPath: WritableKeyPath<AudioSettings, Bool>) -> Binding<Bool> {
+    private func binding<Value>(_ keyPath: WritableKeyPath<AudioSettings, Value>) -> Binding<Value> {
         Binding(get: { store.config.audio[keyPath: keyPath] }, set: { store.config.audio[keyPath: keyPath] = $0 })
     }
 
@@ -35,6 +35,12 @@ struct AudioPage: View {
                 MaterialSettingsSection(nil, footer: Self.statusLine(for: s)) {
                     MaterialSwitchItem("Show Output and Input in the menu bar", isOn: binding(\.enabled), anchor: "audio.enabled")
                     MaterialSwitchItem("Keep muted devices muted", isOn: binding(\.keepMuted), anchor: "audio.keepMuted").disabled(!s.enabled)
+                }
+
+                MaterialSettingsSection("Push-to-talk and push-to-mute", footer: "Bind them to a button on the Buttons page, or hold a shortcut. A lost release leaves the microphone muted.") {
+                    MaterialSwitchItem("Show the MIC LIVE / MUTED pill", isOn: binding(\.micPill), anchor: "audio.micPill")
+                    MaterialShortcutItem(title: "Push-to-talk", keyCode: binding(\.talkKeyCode), modifiers: binding(\.talkModifiers))
+                    MaterialShortcutItem(title: "Push-to-mute", keyCode: binding(\.muteKeyCode), modifiers: binding(\.muteModifiers))
                 }
 
                 if rows != nil && connected.isEmpty {

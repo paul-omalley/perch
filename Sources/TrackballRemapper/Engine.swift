@@ -284,6 +284,10 @@ final class Engine {
                     }
                 }
             case "cheatSheetToggle": if down { DispatchQueue.main.async { MainActor.assumeIsolated { CheatSheetService.shared.toggle() } } }
+            case "pushToTalk", "pushToMute":
+                let kind: MicHoldKind = action.systemAction == "pushToMute" ? .mute : .talk
+                let holder = "\(trigger.kind.rawValue):\(trigger.value)"
+                DispatchQueue.main.async { MainActor.assumeIsolated { down ? MicService.shared.down(kind, holder: holder) : MicService.shared.up(holder) } }
             default: if down, let name = action.systemAction { SystemActions.run(name) }
             }
         case .mouseClick:
@@ -1529,7 +1533,7 @@ final class Engine {
         MacroPlayer.shared.stopAll()        // lets go of every key and button a macro holds, before this returns
         cancelPresses()
         closeRing("reset")
-        DispatchQueue.main.async { MainActor.assumeIsolated { CheatSheetService.shared.close() } }
+        DispatchQueue.main.async { MainActor.assumeIsolated { CheatSheetService.shared.close(); MicService.shared.abort() } }
         gesture = nil
         gestureStepper = nil
         feedback?.finish(labelLinger: 0)

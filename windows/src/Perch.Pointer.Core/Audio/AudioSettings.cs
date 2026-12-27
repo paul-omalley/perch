@@ -14,6 +14,13 @@ public sealed class AudioSettings : IEquatable<AudioSettings>
     public List<string> HiddenDevices { get; set; } = new();
     public List<string> MutedOutputs { get; set; } = new();
     public List<string> MutedInputs { get; set; } = new();
+    /// <summary>The MIC LIVE / MUTED corner pill.</summary>
+    public bool MicPill { get; set; }
+    /// <summary>Optional held shortcuts for push-to-talk and push-to-mute (Mac virtual key codes and modifier names).</summary>
+    public int? TalkKeyCode { get; set; }
+    public List<string> TalkModifiers { get; set; } = new();
+    public int? MuteKeyCode { get; set; }
+    public List<string> MuteModifiers { get; set; } = new();
 
     [JsonExtensionData] public Dictionary<string, JsonElement>? Extra { get; set; }
 
@@ -31,6 +38,8 @@ public sealed class AudioSettings : IEquatable<AudioSettings>
     public AudioSettings Clone() => new(Enabled, KeepMuted, new List<string>(HiddenDevices), new List<string>(MutedOutputs), new List<string>(MutedInputs))
     {
         Extra = Extra == null ? null : new Dictionary<string, JsonElement>(Extra),
+        MicPill = MicPill, TalkKeyCode = TalkKeyCode, TalkModifiers = new List<string>(TalkModifiers),
+        MuteKeyCode = MuteKeyCode, MuteModifiers = new List<string>(MuteModifiers),
     };
 
     /// <summary>The same settings with no empty ID and no repeated ID (the first of each stays, in its place).</summary>
@@ -54,7 +63,10 @@ public sealed class AudioSettings : IEquatable<AudioSettings>
         && KeepMuted == other.KeepMuted
         && HiddenDevices.SequenceEqual(other.HiddenDevices, StringComparer.Ordinal)
         && MutedOutputs.SequenceEqual(other.MutedOutputs, StringComparer.Ordinal)
-        && MutedInputs.SequenceEqual(other.MutedInputs, StringComparer.Ordinal);
+        && MutedInputs.SequenceEqual(other.MutedInputs, StringComparer.Ordinal)
+        && MicPill == other.MicPill
+        && TalkKeyCode == other.TalkKeyCode && TalkModifiers.SequenceEqual(other.TalkModifiers, StringComparer.Ordinal)
+        && MuteKeyCode == other.MuteKeyCode && MuteModifiers.SequenceEqual(other.MuteModifiers, StringComparer.Ordinal);
 
     public override bool Equals(object? obj) => Equals(obj as AudioSettings);
 

@@ -173,7 +173,7 @@ struct WindowsActionTests {
 
     @Test func theDescriptorsCoverTheWholeCatalogue() {
         #expect(all.map(\.id) == ActionCatalog.entries.map(\.id))
-        #expect(all.count == 162)
+        #expect(all.count == 164)
         #expect(Set(all.map(\.id)).count == all.count)
     }
 

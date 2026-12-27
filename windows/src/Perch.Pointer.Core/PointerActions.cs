@@ -30,10 +30,10 @@ public static class PointerActions
     /// Whether a catalogue choice may be picked for an action that sits inside a gesture or a short and long press. Those cannot hold another gesture,
     /// press or ring, and a macro must not nest.
     /// </summary>
-    public static bool AllowedInside(string id) => id is not (Gesture or Press or Ring or "macro");
+    public static bool AllowedInside(string id) => id is not (Gesture or Press or Ring or "macro" or "pushToTalk" or "pushToMute");
 
     /// <summary>Whether a catalogue choice may be picked for an Actions Ring slot (macros are allowed in ring slots).</summary>
-    public static bool AllowedInRingSlot(string id) => id is not (Gesture or Press or Ring);
+    public static bool AllowedInRingSlot(string id) => id is not (Gesture or Press or Ring or "pushToTalk" or "pushToMute");
 
     /// <summary>The picker's choice for a stored action, or null if the action is not one of the pointer choices.</summary>
     public static string? ChoiceOf(ActionSpec? a) => a?.Kind switch

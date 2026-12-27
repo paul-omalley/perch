@@ -131,6 +131,32 @@ public final class AudioController {
         settingsChanged(next)
     }
 
+    private var heldLive: String?
+
+    public var defaultInput: String? { hardware.defaultUID(.input) }
+
+    /// Whether a microphone is silent right now, as it reports itself; nil when it is not there or cannot say.
+    public func inputMuted(uid: String) -> Bool? {
+        guard let device = hardware.devices().first(where: { $0.uid == uid }), device.has(.input) else { return nil }
+        let level = hardware.level(AudioKey(uid: uid, scope: .input))
+        switch device.muteControl(for: .input) {
+        case .mute: return level.muted
+        case .volumeOnly: return level.volume.map { $0 == 0 }
+        default: return nil
+        }
+    }
+
+    /// Mute or unmute a microphone for as long as a button is held. Nothing is saved: the remembered mute list stands, and applies
+    /// again once the hold mutes. Returns whether the writes were accepted.
+    public func holdMute(uid: String, muted: Bool) -> Bool {
+        guard let device = hardware.devices().first(where: { $0.uid == uid }), device.has(.input), device.muteControl(for: .input).canSilence else { return false }
+        let key = AudioKey(uid: uid, scope: .input)
+        heldLive = muted ? nil : uid
+        guard muted else { return release(key) }
+        let level = [key: hardware.level(key)]
+        return perform(AudioEnforcement.mutePlan(devices: [device], levels: level, settings: AudioSettings(mutedInputs: [uid])), levels: level)
+    }
+
     /// The rows for the Audio settings page.
     public func deviceRows() -> [AudioPageRow] {
         let s = settings.clamped
@@ -173,7 +199,8 @@ public final class AudioController {
         guard settings.enabled, settings.keepMuted else { return }
         let s = settings.clamped
         let at = now()
-        let listed: [AudioScope: Set<String>] = [.output: Set(s.mutedOutputs), .input: Set(s.mutedInputs)]
+        // Push-to-talk may be speaking through a muted microphone.
+        let listed: [AudioScope: Set<String>] = [.output: Set(s.mutedOutputs), .input: Set(s.mutedInputs.filter { $0 != heldLive })]
         var levels: [AudioKey: AudioLevel] = [:]
         var skippedEcho = false
         for d in devices {

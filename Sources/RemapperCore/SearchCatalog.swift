@@ -87,6 +87,7 @@ public enum SearchCatalog {
         // Audio
         setting("audio.enabled", "Show Output and Input in the menu bar", "speaker.wave.2", .page("audio"), [presenting, "Audio"], ["audio switcher", "sound menu", "speakers", "microphone", "on or off", "audio.enabled"]),
         setting("audio.keepMuted", "Keep muted devices muted", "speaker.slash", .page("audio"), [presenting, "Audio"], ["mute", "persistent mute", "stay muted", "unmute", "re-mute", "headphones unplugged", "audio.keepMuted"]),
+        setting("audio.micPill", "Push-to-talk and the mic pill", "mic", .page("audio"), [presenting, "Audio"], ["push to talk", "push to mute", "mute", "cough"]),
         setting("audio.show", "Show a device in the menu", "list.bullet", .page("audio"), [presenting, "Audio"], ["show in menu", "hide a device", "hide zoom", "virtual device", "output list", "input list", "audio.hiddenDevices"]),
         // Hide Desktop and Focus Dim
         setting("desktop.hide", "Hide the desktop icons", "rectangle.dashed", .page("desktop"), [presenting, "Hide Desktop and Focus Dim"], ["clean desktop", "wallpaper"]),

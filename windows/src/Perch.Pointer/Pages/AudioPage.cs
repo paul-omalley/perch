@@ -81,6 +81,11 @@ internal sealed class AudioPage : PresentingPageBase
             Ui.ToggleRow("Show Output and Input in the tray panel", null, s.Enabled, v => W(a => a.Enabled = v, rebuild: true)).Anchor("audio.enabled"),
             EnableIf(Ui.ToggleRow("Keep muted devices muted", null, s.KeepMuted, v => W(a => a.KeepMuted = v, rebuild: true)).Anchor("audio.keepMuted"), s.Enabled));
 
+        yield return Ui.Section("Push-to-talk and push-to-mute", "Bind them to a button on the Buttons page, or hold a shortcut. A lost release leaves the microphone muted.",
+            Ui.ToggleRow("Show the MIC LIVE / MUTED pill", "A corner pill showing what the microphone reports. Screen shares do not include it.", s.MicPill, v => W(a => a.MicPill = v)).Anchor("audio.micPill"),
+            Ui.Row("Push-to-talk shortcut", PointerFeature.TalkShortcutProblem, new ShortcutRecorder(s.TalkKeyCode, s.TalkModifiers, (c, m) => W(a => { a.TalkKeyCode = c; a.TalkModifiers = m.ToList(); }, rebuild: true))),
+            Ui.Row("Push-to-mute shortcut", PointerFeature.MuteShortcutProblem, new ShortcutRecorder(s.MuteKeyCode, s.MuteModifiers, (c, m) => W(a => { a.MuteKeyCode = c; a.MuteModifiers = m.ToList(); }, rebuild: true))));
+
         var rows = PointerFeature.AudioRows();
         lastRows = rows;
         var connected = rows.Where(r => r.Connected).ToList();
