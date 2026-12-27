@@ -44,6 +44,7 @@ final class SceneService: ObservableObject {
 
     /// Why the last scene change could not cover the screen, shown with its message.
     private var coverProblem: String?
+    private func withCoverProblem(_ message: String) -> String { coverProblem.map { "\(message). \($0)" } ?? message }
 
     func captureLive() -> SceneLiveState {
         let menu = AudioRuntime.controller?.menuModel() ?? AudioMenuModel()
@@ -102,9 +103,9 @@ final class SceneService: ObservableObject {
         status = engine.status
         refreshConfig()
         if !transition.alreadyActive {
-            flash(coverProblem.map { "\(transition.message). \($0)" } ?? transition.message)
+            flash(withCoverProblem(transition.message))
         }
-        return .success(transition.message)
+        return .success(withCoverProblem(transition.message))
     }
 
     @discardableResult
@@ -119,9 +120,9 @@ final class SceneService: ObservableObject {
         status = engine.status
         refreshConfig()
         if wasActive != nil {
-            flash(coverProblem.map { "\(transition.message). \($0)" } ?? transition.message)
+            flash(withCoverProblem(transition.message))
         }
-        return transition.message
+        return withCoverProblem(transition.message)
     }
 
     @discardableResult

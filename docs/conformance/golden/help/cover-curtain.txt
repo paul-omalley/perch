@@ -3,6 +3,8 @@ perch cover curtain: Put up or take down the privacy curtain
 Usage:
   perch cover curtain [options]
 
+[guarded]
+
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

@@ -28,6 +28,7 @@ struct ScreenCoverTests {
         #expect(again.boxes(for: "1920x1080@0,0").count == 1)
         #expect(again.boxes(for: "1920x1080@-1920,0").count == 1)
         #expect(again.boxes(for: "2560x1440@0,0").isEmpty)
+        #expect(again.boxes(for: "1920x1080@1920,0", connected: ["1920x1080@0,0", "1920x1080@1920,0"]).isEmpty)
         #expect(CoverLayouts.parse(Data("nonsense".utf8)).boxes(for: "1x1@0,0").isEmpty)
     }
 }

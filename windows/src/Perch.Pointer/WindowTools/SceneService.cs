@@ -40,6 +40,7 @@ internal sealed class SceneService : IDisposable
     public SceneStatus Status => engine.Status;
     /// <summary>Why the last scene change could not cover the screen, shown with its message.</summary>
     private string? coverProblem;
+    private string WithCoverProblem(string message) => coverProblem == null ? message : message + ". " + coverProblem;
 
     public void RefreshConfig()
     {
@@ -135,10 +136,10 @@ internal sealed class SceneService : IDisposable
         RefreshConfig();
         if (!transition.AlreadyActive)
         {
-            FlashHud.Show(coverProblem == null ? transition.Message : transition.Message + ". " + coverProblem, coverProblem == null ? 2.4 : 5);
+            FlashHud.Show(WithCoverProblem(transition.Message), coverProblem == null ? 2.4 : 5);
             Changed?.Invoke();
         }
-        return (true, transition.Message, null);
+        return (true, WithCoverProblem(transition.Message), null);
     }
 
     public (bool Ok, string Message) Deactivate(bool manual = true)
@@ -153,10 +154,10 @@ internal sealed class SceneService : IDisposable
         RefreshConfig();
         if (active != null)
         {
-            FlashHud.Show(coverProblem == null ? transition.Message : transition.Message + ". " + coverProblem, coverProblem == null ? 2.4 : 5);
+            FlashHud.Show(WithCoverProblem(transition.Message), coverProblem == null ? 2.4 : 5);
             Changed?.Invoke();
         }
-        return (true, transition.Message);
+        return (true, WithCoverProblem(transition.Message));
     }
 
     public (bool Ok, string Message, string? Code) Toggle(string idOrName)

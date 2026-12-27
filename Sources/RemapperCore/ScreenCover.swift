@@ -38,10 +38,11 @@ public struct CoverLayouts: Equatable, Sendable {
     public static func key(x: Int, y: Int, width: Int, height: Int) -> String { "\(width)x\(height)@\(x),\(y)" }
 
     /// The boxes for a display. When displays have been rearranged, those drawn on one of the same size still apply: better covered than not.
-    public func boxes(for key: String) -> [CoverBox] {
+    /// Another connected display's boxes are never borrowed.
+    public func boxes(for key: String, connected: Set<String> = []) -> [CoverBox] {
         if let exact = displays[key] { return exact }
         let size = String(key.prefix(while: { $0 != "@" })) + "@"
-        return displays.filter { $0.key.hasPrefix(size) }.min { $0.key < $1.key }?.value ?? []
+        return displays.filter { $0.key.hasPrefix(size) && !connected.contains($0.key) }.min { $0.key < $1.key }?.value ?? []
     }
 
     public mutating func set(_ key: String, _ boxes: [CoverBox]) { displays[key] = boxes.map(\.clamped) }

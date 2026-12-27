@@ -8,7 +8,10 @@ final class CoverService {
         override var canBecomeKey: Bool { true }
     }
 
-    private var boxes: [NSPanel] = []
+    private var boxes: [(display: String, panel: NSPanel)] = []
+    private var curtainKey = ""
+    /// Covers were on when the displays changed to ones no box fits; they come back when one does.
+    private var waiting = false
     private var curtain: NSPanel?
     private var editor: (panel: NSPanel, view: CoverEditorView, key: String)?
     private(set) var coversOn = false
@@ -40,6 +43,7 @@ final class CoverService {
     func setCovers(_ on: Bool) -> String? {
         finishEditing()
         closeBoxes()
+        waiting = false
         coversOn = on
         if on && showBoxes() == 0 {
             coversOn = false
@@ -50,24 +54,26 @@ final class CoverService {
 
     private func showBoxes() -> Int {
         let layouts = Self.load()
+        let connected = Set(NSScreen.screens.map(Self.key))
         for screen in NSScreen.screens {
             let f = screen.frame
-            for b in layouts.boxes(for: Self.key(screen)) {
+            for b in layouts.boxes(for: Self.key(screen), connected: connected) {
                 // Fractions run from the top; screen coordinates run from the bottom.
                 let rect = NSRect(x: f.minX + b.x * f.width, y: f.maxY - (b.y + b.h) * f.height, width: b.w * f.width, height: b.h * f.height).integral
                 let panel = Self.panel(rect)
                 panel.backgroundColor = .black
                 panel.ignoresMouseEvents = true
                 panel.orderFrontRegardless()
-                boxes.append(panel)
+                boxes.append((Self.key(screen), panel))
             }
         }
         return boxes.count
     }
 
-    private func closeBoxes() {
-        boxes.forEach { $0.orderOut(nil) }
-        boxes = []
+    /// Take down the boxes of one display, or of all of them.
+    private func closeBoxes(_ display: String? = nil) {
+        for box in boxes where display == nil || box.display == display { box.panel.orderOut(nil) }
+        boxes.removeAll { display == nil || $0.display == display }
     }
 
     /// Draw, move and resize the boxes of the display the pointer is on. Ending it leaves the covers on.
@@ -76,10 +82,10 @@ final class CoverService {
         if editor != nil { finishEditing(); return nil }
         if curtain != nil { return "The curtain is up. Take it down first." }
         guard let screen = Self.screenUnderPointer else { return "There is no display to draw on." }
-        closeBoxes()
         let key = Self.key(screen)
+        closeBoxes(key)                                   // the other displays stay covered
         let panel = Self.panel(screen.frame)
-        let view = CoverEditorView(frame: NSRect(origin: .zero, size: screen.frame.size), boxes: Self.load().boxes(for: key))
+        let view = CoverEditorView(frame: NSRect(origin: .zero, size: screen.frame.size), boxes: Self.load().boxes(for: key, connected: Set(NSScreen.screens.map(Self.key))))
         view.onDone = { [weak self] in self?.finishEditing() }
         panel.contentView = view
         editor = (panel, view, key)
@@ -101,6 +107,7 @@ final class CoverService {
             say?("Those boxes could not be saved.")
         }
         closeBoxes()
+        waiting = false
         coversOn = showBoxes() > 0
     }
 
@@ -113,6 +120,7 @@ final class CoverService {
         view.onDone = { [weak self] in _ = self?.toggleCurtain() }
         panel.contentView = view
         curtain = panel
+        curtainKey = Self.key(screen)
         panel.makeKeyAndOrderFront(nil)
         panel.makeFirstResponder(view)
         return nil
@@ -132,9 +140,24 @@ final class CoverService {
     }
 
     private func screensChanged() {
-        guard coversOn, editor == nil else { return }
+        if let curtain { refit(curtain) }
+        guard editor == nil, coversOn || waiting else { return }
         closeBoxes()
-        if showBoxes() == 0 { say?("The displays changed and no cover boxes fit them. Nothing is covered.") }
+        let shown = showBoxes()
+        // Never say "on" while nothing is covered.
+        if shown == 0 && !waiting { say?("The displays changed and no cover boxes fit them. Nothing is covered.") }
+        waiting = shown == 0
+        coversOn = shown > 0
+    }
+
+    /// Keep the curtain over its display: the same one, else one of the same size, else the main one.
+    private func refit(_ panel: NSPanel) {
+        let screens = NSScreen.screens
+        let size = String(curtainKey.prefix(while: { $0 != "@" })) + "@"
+        guard let screen = screens.first(where: { Self.key($0) == curtainKey }) ?? screens.first(where: { Self.key($0).hasPrefix(size) }) ?? screens.first else { return }
+        curtainKey = Self.key(screen)
+        panel.setFrame(screen.frame, display: true)
+        panel.orderFrontRegardless()
     }
 
     func shutdown() {

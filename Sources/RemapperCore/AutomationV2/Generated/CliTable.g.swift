@@ -1803,7 +1803,7 @@ public enum CliTableData {
    }
   },
   "summary": "Show or hide the screen share cover boxes",
-  "tier": "safe"
+  "tier": "guarded"
  },
  {
   "area": "core",
@@ -1826,7 +1826,7 @@ public enum CliTableData {
    }
   },
   "summary": "Draw and move the cover boxes (or finish)",
-  "tier": "safe"
+  "tier": "guarded"
  },
  {
   "area": "core",
@@ -1849,7 +1849,7 @@ public enum CliTableData {
    }
   },
   "summary": "Put up or take down the privacy curtain",
-  "tier": "safe"
+  "tier": "guarded"
  },
  {
   "area": "core",

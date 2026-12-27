@@ -36,12 +36,15 @@ public sealed class CoverLayouts
 
     public static string Key(int x, int y, int width, int height) => $"{width}x{height}@{x},{y}";
 
-    /// <summary>The boxes for a display. When displays have been rearranged, those drawn on one of the same size still apply: better covered than not.</summary>
-    public IReadOnlyList<CoverBox> For(string key)
+    /// <summary>
+    /// The boxes for a display. When displays have been rearranged, those drawn on one of the same size still apply: better covered than not.
+    /// Another connected display's boxes are never borrowed.
+    /// </summary>
+    public IReadOnlyList<CoverBox> For(string key, IReadOnlyCollection<string>? connected = null)
     {
         if (displays.TryGetValue(key, out var exact)) return exact;
         var size = key[..(key.IndexOf('@') + 1)];
-        return displays.Where(d => d.Key.StartsWith(size, StringComparison.Ordinal)).OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => d.Value).FirstOrDefault()
+        return displays.Where(d => d.Key.StartsWith(size, StringComparison.Ordinal) && connected?.Contains(d.Key) != true).OrderBy(d => d.Key, StringComparer.Ordinal).Select(d => d.Value).FirstOrDefault()
                ?? (IReadOnlyList<CoverBox>)Array.Empty<CoverBox>();
     }
 

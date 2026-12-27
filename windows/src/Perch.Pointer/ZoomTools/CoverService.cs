@@ -20,7 +20,10 @@ namespace Perch.Pointer.ZoomTools;
 /// </summary>
 internal sealed class CoverService : IDisposable
 {
-    private readonly List<Window> boxes = new();
+    private readonly List<(string Display, Window Window)> boxes = new();
+    private string curtainKey = "";
+    /// <summary>Covers were on when the displays changed to ones no box fits; they come back when one does.</summary>
+    private bool waiting;
     private readonly DispatcherTimer onTop = new() { Interval = TimeSpan.FromMilliseconds(500) };
     private Window? curtain;
     private CoverEditor? editor;
@@ -38,7 +41,7 @@ internal sealed class CoverService : IDisposable
     public CoverService()
     {
         // Other windows also ask to be on top; a cover has to stay there.
-        onTop.Tick += (_, _) => { foreach (var w in boxes) Raise(w); if (curtain != null) Raise(curtain); };
+        onTop.Tick += (_, _) => { foreach (var (_, w) in boxes) Raise(w); if (curtain != null) Raise(curtain); };
         SystemEvents.DisplaySettingsChanged += OnDisplaysChanged;
     }
 
@@ -57,6 +60,7 @@ internal sealed class CoverService : IDisposable
         if (disposed) return (false, "Perch is closing.");
         editor?.Close();
         CloseBoxes();
+        waiting = false;
         if (on && ShowBoxes() == 0)
         {
             Finish(false);
@@ -71,20 +75,23 @@ internal sealed class CoverService : IDisposable
     private int ShowBoxes()
     {
         var layouts = Load();
-        foreach (var m in OverlayWindow.Monitors())
-            foreach (var b in layouts.For(KeyOf(m)))
+        var monitors = OverlayWindow.Monitors();
+        var connected = monitors.Select(KeyOf).ToList();
+        foreach (var m in monitors)
+            foreach (var b in layouts.For(KeyOf(m), connected))
             {
                 var w = Plain(new Border { Background = Brushes.Black, BorderBrush = Brushes.DimGray, BorderThickness = new Thickness(1) }, clickThrough: true);
                 Put(w, m.X + (int)Math.Floor(b.X * m.Width), m.Y + (int)Math.Floor(b.Y * m.Height), (int)Math.Ceiling(b.W * m.Width), (int)Math.Ceiling(b.H * m.Height));
-                boxes.Add(w);
+                boxes.Add((KeyOf(m), w));
             }
         return boxes.Count;
     }
 
-    private void CloseBoxes()
+    /// <summary>Take down the boxes of one display, or of all of them.</summary>
+    private void CloseBoxes(string? display = null)
     {
-        foreach (var w in boxes) w.Close();
-        boxes.Clear();
+        foreach (var (key, w) in boxes) if (display == null || key == display) w.Close();
+        boxes.RemoveAll(b => display == null || b.Display == display);
     }
 
     /// <summary>Draw, move and resize the boxes of the display the pointer is on. Ending it leaves the covers on.</summary>
@@ -94,9 +101,9 @@ internal sealed class CoverService : IDisposable
         if (editor != null) { editor.Close(); return (true, "Cover boxes saved"); }
         if (curtain != null) return (false, "The curtain is up. Take it down first.");
         if (FullDisplayWindow.DisplayUnderPointer() is not { } d) return (false, "Windows would not say which display the pointer is on.");
-        CloseBoxes();
+        CloseBoxes(KeyOf(d));                            // the other displays stay covered
         var layouts = Load();
-        var window = new CoverEditor(layouts.For(KeyOf(d)));
+        var window = new CoverEditor(layouts.For(KeyOf(d), OverlayWindow.Monitors().Select(KeyOf).ToList()));
         window.Closed += (_, _) =>
         {
             editor = null;
@@ -104,6 +111,8 @@ internal sealed class CoverService : IDisposable
             try { Directory.CreateDirectory(Paths.DataDir); File.WriteAllText(FilePath, layouts.ToJson()); }
             catch (Exception e) { Log.Warn("Could not keep the cover boxes: " + e.Message); Say?.Invoke("Those boxes could not be saved."); }
             if (disposed) return;
+            CloseBoxes();
+            waiting = false;
             CoversOn = ShowBoxes() > 0;
             Watch();
             Changed?.Invoke();
@@ -132,6 +141,7 @@ internal sealed class CoverService : IDisposable
         window.MouseDoubleClick += (_, _) => window.Close();
         window.Closed += (_, _) => { curtain = null; Watch(); Changed?.Invoke(); };
         curtain = window;
+        curtainKey = KeyOf(d);
         Put(window, d.X, d.Y, d.Width, d.Height);
         window.Activate();
         window.Focus();
@@ -172,10 +182,30 @@ internal sealed class CoverService : IDisposable
 
     private void OnDisplaysChanged(object? sender, EventArgs e) => Application.Current?.Dispatcher.BeginInvoke(() =>
     {
-        if (disposed || !CoversOn || editor != null) return;
+        if (disposed) return;
+        if (curtain != null) RefitCurtain(curtain);
+        if (editor != null || !(CoversOn || waiting)) return;
         CloseBoxes();
-        if (ShowBoxes() == 0) Say?.Invoke("The displays changed and no cover boxes fit them. Nothing is covered.");
+        var shown = ShowBoxes();
+        // Never say "on" while nothing is covered.
+        if (shown == 0 && !waiting) Say?.Invoke("The displays changed and no cover boxes fit them. Nothing is covered.");
+        waiting = shown == 0;
+        CoversOn = shown > 0;
+        Watch();
+        Changed?.Invoke();
     });
+
+    /// <summary>Keep the curtain over its display: the same one, else one of the same size, else the main one.</summary>
+    private void RefitCurtain(Window window)
+    {
+        var monitors = OverlayWindow.Monitors();
+        var size = curtainKey[..(curtainKey.IndexOf('@') + 1)];
+        var found = monitors.Where(m => KeyOf(m) == curtainKey).Concat(monitors.Where(m => KeyOf(m).StartsWith(size, StringComparison.Ordinal)))
+            .Concat(monitors.Where(m => m.Primary)).Concat(monitors).Take(1).ToList();
+        if (found.Count == 0) return;
+        curtainKey = KeyOf(found[0]);
+        Put(window, found[0].X, found[0].Y, found[0].Width, found[0].Height);
+    }
 
     public void Dispose()
     {

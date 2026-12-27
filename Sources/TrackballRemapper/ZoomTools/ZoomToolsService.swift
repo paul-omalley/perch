@@ -52,7 +52,7 @@ final class ZoomToolsService {
     }
 
     /// Perch is quitting: nothing may be left on screen.
-    func shutdown() { endEverything(refocus: false) }
+    func shutdown() { cover.shutdown(); endEverything(refocus: false) }
 
     // MARK: Entry points (hot keys, the menu, automation and button actions)
 

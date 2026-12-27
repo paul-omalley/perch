@@ -3,6 +3,8 @@ perch cover edit: Draw and move the cover boxes (or finish)
 Usage:
   perch cover edit [options]
 
+[guarded]
+
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

@@ -3,6 +3,8 @@ perch cover toggle: Show or hide the screen share cover boxes
 Usage:
   perch cover toggle [options]
 
+[guarded]
+
 Global options: --json, --envelope, --quiet, --timeout, --yes, --wait,
 --dry-run, --port, --host-file, --launch, --fuzzy, --exact, --lenient (see perch
 --help).

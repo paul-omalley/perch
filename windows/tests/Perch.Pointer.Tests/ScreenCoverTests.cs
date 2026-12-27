@@ -37,6 +37,8 @@ public class ScreenCoverTests
         Assert.Single(again.For("1920x1080@0,0"));
         Assert.Single(again.For("1920x1080@-1920,0"));
         Assert.Empty(again.For("2560x1440@0,0"));
+        // A second display of the same size does not borrow from the first while it is still there.
+        Assert.Empty(again.For("1920x1080@1920,0", new[] { "1920x1080@0,0", "1920x1080@1920,0" }));
     }
 
     [Theory]

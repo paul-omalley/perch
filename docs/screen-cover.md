@@ -5,6 +5,7 @@ Hide part of a screen, or all of one, while you share it. Mac and Windows.
 * **Cover boxes:** solid rectangles over parts of a display. **Edit cover boxes** (tray or menu bar, Zoom and Draw page, a button, `perch cover edit`) dims the display under the pointer: drag to draw, drag a box to move it or its corner to resize, right click or Delete to remove, Esc or Enter when done. The covers stay on afterwards. Then show or hide them all with the shortcut, the tray, a button (`coverBoxes`) or `perch cover toggle`. Clicks pass through them.
 * **Privacy curtain:** covers the whole display under the pointer with your text ("Back in a moment"). It takes the mouse. Esc, a double click, the shortcut, the tray or `perch cover curtain` takes it down.
 * **Scenes:** a Scene's **Cover boxes** choice turns them on or off and puts them back when the Scene ends. If there are no boxes yet, the Scene says so.
+* **Links:** the `perch://` links for these are guarded, so a web page cannot uncover your screen unless you have let links run any command.
 * **Paused Perch** leaves covers and the curtain up, so nothing is uncovered by accident. Quitting Perch removes them.
 
 ## Limits
