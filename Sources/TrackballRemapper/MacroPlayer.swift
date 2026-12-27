@@ -117,6 +117,7 @@ final class MacroEventRunner: MacroRunner {
     /// hand-edited file cannot make a macro run a shell command or another macro.
     private func run(_ spec: ActionSpec) {
         guard MacroPlanner.isPlayable(spec) else { return }
+        let spec = spec.translatedForMac
         switch spec.kind {
         case .shortcut:
             guard let code = spec.keyCode else { return }

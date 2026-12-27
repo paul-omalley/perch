@@ -70,7 +70,7 @@ public enum MacroPlanner {
         guard MacroStep.allowedActionKinds.contains(spec.kind) else { return false }
         func filled(_ s: String?) -> Bool { !(s ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         switch spec.kind {
-        case .shortcut: return spec.keyCode != nil
+        case .shortcut: return spec.translatedForMac.keyCode != nil
         case .system: return filled(spec.systemAction)
         case .media: return filled(spec.mediaKey)
         case .launch, .typeText: return filled(spec.target)

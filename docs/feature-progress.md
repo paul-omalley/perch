@@ -73,3 +73,10 @@ No Mac is available, so none of this has been compiled or its Swift tests run:
 - Next: 2.31.0 Windows to Mac shortcut translation; 2.32.0 Mac catch-up is held until a Mac is available; then K.
 - Deferred: per-mouse acceleration (made no noticeable difference on this PC and there is no trackpad to protect; revisit on a Mac).
 - Unverified: a real notification. Mac not compiled.
+
+## 2.31.0: Windows to Mac shortcut translation
+
+- Done: parity gap A8, both directions now. Mac only.
+- Next: K (Stream Deck and Raycast). 2.32.0 Mac catch-up stays held until a Mac is available.
+- Gaps: onboard-memory export and the API description still ignore a Windows shortcut on the Mac.
+- Mac not compiled or tested: WindowsShortcut.swift and its tests, Engine, MacroPlayer, ButtonRow, CheatSheet, ButtonsPage.

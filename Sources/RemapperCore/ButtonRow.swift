@@ -135,7 +135,8 @@ public struct ButtonRow: Equatable, Sendable {
             if let match = ActionCatalog.entries.first(where: { $0.spec == bare }) {
                 self.init(actionID: match.id)
             } else {
-                self.init(actionID: ActionCatalog.customShortcut, keyCode: a.keyCode, modifiers: a.modifiers ?? [])
+                // A shortcut recorded on Windows keeps its text, so editing something else does not rewrite or lose it.
+                self.init(actionID: ActionCatalog.customShortcut, keyCode: a.keyCode, modifiers: a.modifiers ?? [], target: a.target ?? "")
             }
         case .launch:
             // A target that matches a catalogue place (Finder, Downloads) shows as that entry.
@@ -208,6 +209,7 @@ public struct ButtonRow: Equatable, Sendable {
         // The binding is kept while the detail is still empty so the choice sticks and the
         // detail field appears; the engine does nothing for an empty one.
         case ActionCatalog.customShortcut:
+            if keyCode == nil, !target.isEmpty { return binding(ActionSpec(.shortcut, target: target)) }
             return binding(ActionSpec(.shortcut, keyCode: keyCode, modifiers: modifiers))
         case ActionCatalog.launch:
             return binding(ActionSpec(.launch, target: target))

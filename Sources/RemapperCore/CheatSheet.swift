@@ -120,7 +120,7 @@ public enum CheatSheet {
         }
         if let entry = ActionCatalog.entries.first(where: { $0.spec == action }) { return entry.title }
         switch action.kind {
-        case .shortcut: return MacChord.describe(keyCode: action.keyCode, modifiers: action.modifiers) ?? "Keyboard shortcut"
+        case .shortcut: return MacChord.describe(keyCode: action.translatedForMac.keyCode, modifiers: action.translatedForMac.modifiers) ?? "Keyboard shortcut"
         case .effects: return "Highlighter / magnifier"
         case .pointerSpeed: return "Slow pointer"
         case .scrollMode: return "Scroll mode"
